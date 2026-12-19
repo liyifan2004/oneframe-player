@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent、android.os（Handler、Looper）、java.io.File、java.util.concurrent.atomic.AtomicBoolean、util.AppLog、ui.player（markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity）、kotlinx.coroutines（CoroutineScope、launch）与同包 UpdateInstallPolicy/UpdateInstaller/UpdateErrorKind
+[INPUT]: 依赖 android.content.Context/Intent、android.os（Handler、Looper）、java.io.File、java.util.concurrent.atomic.AtomicBoolean、util.AppLog、ui.player（markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity）、kotlinx.coroutines（CoroutineScope、launch）与同包 UpdateDownloadSessionStore/UpdateApkVerifier/UpdateDownloadException/UpdateInstallPolicy/UpdateInstaller/UpdateErrorKind
 [OUTPUT]: 导出 UpdateInstallCoordinator（canRequestInstall、startInstall、continuePendingInstall、launchInstaller）
-[POS]: update 包的安装流程执行器。UpdateManager 在用户主动安装与授权返回续装时委托它：构造期不解析 filesDir 更新目录，经 updatesDirectoryProvider 在 IO 协程校验 APK 与安装权限、构造 FileProvider Intent，主线程打开权限设置或启动安装器前统一经 ui.player.markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity(suppressPause = false) 标记应用内主动启动，仅抑制 API 26-30 自动画中画而不抑制后台播放暂停（系统设置与安装器均为单向跳转），启动失败立即清除抑制标记；通过回调把权限需求、需清空就绪状态与错误写回 UpdateManager 状态流，避免自动拉起安装器打断当前界面。
+[POS]: update 包的安装流程执行器。UpdateManager 在用户主动安装与授权返回续装时委托它：构造期不解析 filesDir 更新目录，经 updatesDirectoryProvider 在 IO 协程校验 APK 路径、复验「已校验」标记（版本/长度/修改时间）并重跑 UpdateApkVerifier（包名/版本/签名），不一致或失败时经 onClearReady 清除就绪状态、删除损坏文件并给出失败提示，不拉起安装器也不进入权限引导；校验通过后查询安装权限、构造 FileProvider Intent，主线程打开权限设置或启动安装器前统一经 ui.player.markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity(suppressPause = false) 标记应用内主动启动，仅抑制 API 26-30 自动画中画而不抑制后台播放暂停（系统设置与安装器均为单向跳转），启动失败立即清除抑制标记；通过回调把权限需求、需清空就绪状态与错误写回 UpdateManager 状态流，避免自动拉起安装器打断当前界面。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -38,6 +38,8 @@ internal class UpdateInstallCoordinator(
     ) -> Unit,
 ) {
     private val installer = UpdateInstaller(appContext)
+    private val apkVerifier = UpdateApkVerifier(appContext)
+    private val sessionStore = UpdateDownloadSessionStore(appContext)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val installInFlight = AtomicBoolean(false)
 
@@ -63,7 +65,10 @@ internal class UpdateInstallCoordinator(
                         null,
                     )
                     is ApkValidation.Ready -> {
-                        if (!installer.canRequestInstall()) {
+                        val verificationError = verifyReadyApk(validation.apkFile)
+                        if (verificationError != null) {
+                            clearUnverifiedReady(validation.apkFile, verificationError)
+                        } else if (!installer.canRequestInstall()) {
                             onNeedsPermission()
                             mainHandler.post { openPermissionSettings() }
                         } else {
@@ -90,9 +95,54 @@ internal class UpdateInstallCoordinator(
             true
         }
         is ApkValidation.Ready -> {
-            launchInstaller(validation.apkFile)
+            val verificationError = verifyReadyApk(validation.apkFile)
+            if (verificationError != null) {
+                clearUnverifiedReady(validation.apkFile, verificationError)
+            } else {
+                launchInstaller(validation.apkFile)
+            }
             true
         }
+    }
+
+    /** 安装前复验：已校验标记必须与文件长度/修改时间一致，并重跑包名、versionCode、versionName 与签名校验。 */
+    private fun verifyReadyApk(apkFile: File): UpdateDownloadException? {
+        val marker = sessionStore.load()
+        if (!UpdateInstallPolicy.isReadyMarkerValid(marker, apkFile)) {
+            return UpdateDownloadException(
+                kind = UpdateErrorKind.DOWNLOAD_APK_EMPTY,
+                message = "已下载的更新包校验未通过，请重新下载",
+            )
+        }
+        val expectedVersion = marker?.versionName ?: return UpdateDownloadException(
+            kind = UpdateErrorKind.DOWNLOAD_APK_EMPTY,
+            message = "已下载的更新包校验未通过，请重新下载",
+        )
+        return try {
+            apkVerifier.validate(apkFile, expectedVersion)
+            null
+        } catch (error: UpdateDownloadException) {
+            error
+        } catch (error: Exception) {
+            AppLog.w(TAG, "复验已下载更新包失败 file=${apkFile.name}", error)
+            UpdateDownloadException(
+                kind = UpdateErrorKind.DOWNLOAD_APK_UNPARSEABLE,
+                message = "已下载的更新包校验未通过，请重新下载",
+                detail = error.message,
+            )
+        }
+    }
+
+    private fun clearUnverifiedReady(apkFile: File, error: UpdateDownloadException) {
+        AppLog.w(TAG, "安装前复验失败，清除就绪更新包 kind=${error.kind}")
+        runCatching { if (apkFile.exists()) apkFile.delete() }
+            .onFailure { AppLog.w(TAG, "删除校验失败更新包失败 file=${apkFile.name}", it) }
+        onClearReady(
+            error.kind,
+            error.message ?: "已下载的更新包校验未通过，请重新下载",
+            error.detail,
+            null,
+        )
     }
 
     fun launchInstaller(apkFile: File) {

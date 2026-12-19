@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、ConnectivityManager/NetworkCapabilities、SystemClock、BuildConfig、domain.AppVersion/SettingsCodec、util.AppLog、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler/UpdateInstallCoordinator/UpdateErrorPolicy（含 isInstallIncompatibleErrorKind/shouldSilentlyClearDownloadError/shouldAutoClearUpdateError/shouldRetryBackgroundDownload）/shouldKeepPromptDismissed/shouldSkipDownloadForCancelledVersion/UpdateNotificationController/resolveUpdateNotification/withoutSilentDownloadFailure/resolveCancelledDownloadReset、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException/CoroutineStart/CompletableDeferred/cancel/flow.collect）、java.util.concurrent.atomic.AtomicReference
-[OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload(requireUnmetered) 返回 BackgroundCheckOutcome、downloadOnCurrentNetwork、retryDownload、cancelWaitingDownload、dismissDownloadFailureNotification、refreshLocalization、clearTransientError、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed、onHostPaused、hasNetworkConnection、release、companion releaseInstance）
-[POS]: update 包的核心协调者。构造期不读取 SharedPreferences、不扫描更新包也不注册网络回调，改由 IO 协程执行初始状态加载与默认网络回调注册，并把离线模式与「稍后」版本/时间读入进程内缓存供后续主线程判定复用；另在 IO 作用域收集状态流并经 UpdateNotificationController 与 resolveUpdateNotification 同步更新下载进度、等待 Wi-Fi 与就绪安装通知（无通知态清理残留）；前台按节流通过 releases/latest 重定向探测 GitHub Release，检查路径只探测版本并统一经 UpdateScheduler.enqueueDownload 交给 UpdateDownloadWorker 下载，不内联下载；下载仅在 Worker 调用的 backgroundDownloadLocked 内执行并订阅下载进度写入状态流，完成后写入预置并更新状态流弹出应用内提示；等待 Wi-Fi 切到不计费网络时也重新入队唯一 Worker 并进入下载中状态；下载中 checkOnForeground/manualCheck 直接返回，检查任务取消只清 checking 不重置 Worker 下载态；Worker 下载取消（约束丢失或外部取消）在 CancellationException 重抛前经 resolveCancelledDownloadReset 清零下载态并按场景回到 waitingForWifi 或空闲后刷新通知；安装仅由用户主动调用 startInstall 触发，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；就绪版本被忽略后 UpdateSettingsCard 提供取消忽略入口，手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略；稍后版本 24 小时后宿主回前台或手动检查时重新提醒并清除过期记录），并支持播放页期间暂缓弹窗；cancelWaitingDownload 可取消等待 Wi-Fi 或下载中的任务并回到仅有新版本状态，同时把被取消版本持久化到 app_update（cancelled_version，经 IO 协程 updateCancelledVersion 用 commit 写盘并返回可等待 Job，IO 初始化恢复到 cancelledVersionName 缓存且不覆盖进程内新记录）使自动检查/网络恢复在进程重启后仍对同一版本跳过入队下载（仍保持可发现更新），手动检查、用户点击重新下载/下载按钮、发现其他新版本、无更新与下载完成时清除持久化记录；通知接收器经 cancelWaitingDownloadFromNotification 在 IO 协程等待初始化完成后传入通知携带的目标版本并 join 等待 commit 写盘 Job 完成后再返回，使接收器 finally finish 前取消记录已落盘，冷进程空状态也能记录取消；检查任务引用经 AtomicReference 原子替换取消避免网络回调线程与主线程竞态，后台检查与后台下载均返回 BackgroundCheckOutcome（成功 SUCCESS、临时失败 RETRY、永久失败 FAILURE），下载失败经 shouldRetryBackgroundDownload 仅将临时网络/超时与可重试 HTTP 状态判为 RETRY，403/404、URL/重定向校验与包校验等永久失败判为 FAILURE 不再被 Worker 重试；下载遇到签名不匹配、包名/版本不匹配或更新包无法解析等安装不兼容错误时，后台自动下载经 shouldSilentlyClearDownloadError 记录 AppLog 后以 withoutSilentDownloadFailure 静默清理下载态与可用版本并返回 SUCCESS（不展示错误、不写状态错误、不重试），仅手动检查或用户主动重试下载（userInitiatedDownload 标记）写入结构化错误供界面展示中性友好提示；临时网络/持续错误可经 clearTransientError 在离开界面时自动清除；backgroundDownload(requireUnmetered) 接收 Worker 输入数据并记录当前下载网络要求、将 backgroundDownloadLocked 的 BackgroundCheckOutcome 原样返回 Worker，dismissDownloadFailureNotification 关闭失败通知且保留最近 spec 避免同一失败状态立即重复弹出，onHostResumed 刷新通知以在授权返回后补发通知；refreshLocalization 在应用语言切换后重置通知控制器去重并重发当前通知渠道与活跃通知；startInstall 等待异步初始化加载就绪状态后交由安装协调器在 IO 协程校验 APK 路径与查询安装权限、构造 FileProvider Intent（支持通知安装动作冷启动进程场景），主线程仅打开权限设置或启动安装器，授权返回后仅在用户曾主动安装时续装一次；仅离线模式在 IO 初始化时读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；setOfflineMode 在状态与缓存均与目标一致时早返回避免重复触发节流；retryDownload(requireUnmetered = true) 默认在计费网络等待 Wi-Fi，仅在用户确认后以 requireUnmetered = false 立即下载；retryDownload 与 downloadOnCurrentNetwork 在无网络连接时直接写入 NETWORK_UNAVAILABLE 错误并清除下载态；所有用户错误经 withUpdateError 写入结构化字段与兼容 errorMessage，检查异常归类委托 UpdateErrorPolicy，清除错误时经 withoutUpdateError 同步清空；release 注销网络回调并取消协程作用域，OneFrameApplication.onTerminate 调用 releaseInstance 收口单例生命周期；检查、下载、删包与启动安装器失败均记录 AppLog。
+[INPUT]: 依赖 android.content.Context、ConnectivityManager/NetworkCapabilities、SystemClock、BuildConfig、domain.AppVersion/SettingsCodec、util.AppLog、同包 UpdateReleaseSource/GitHubReleaseSource/UpdateDownloader/UpdateDownloadSessionStore/UpdateDownloadFiles/UpdateDownloadSession/UpdateResumeRules/UpdateVerification/UpdateScheduler（含 enqueueResumeIfActive）/UpdateInstallCoordinator/UpdateInstallPolicy/UpdateErrorPolicy（含 isInstallIncompatibleErrorKind/shouldSilentlyClearDownloadError/shouldAutoClearUpdateError/shouldRetryBackgroundDownload）/shouldKeepPromptDismissed/shouldSkipDownloadForCancelledVersion/UpdateNotificationController/resolveUpdateNotification/withoutSilentDownloadFailure/resolveCancelledDownloadReset、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException/CoroutineStart/CompletableDeferred/cancel/flow.collect）、java.util.concurrent.atomic.AtomicReference
+[OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload(requireUnmetered) 返回 BackgroundCheckOutcome、downloadOnCurrentNetwork、retryDownload、cancelWaitingDownload(versionName)/cancelWaitingDownloadFromNotification、dismissDownloadFailureNotification、refreshLocalization、clearTransientError、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed、onHostPaused、hasNetworkConnection、release、companion releaseInstance；内部 handleDownloadWorkerStopped 供 Worker 停止兜底续传）
+[POS]: update 包的核心协调者。构造可内部注入 UpdateReleaseSource 与 UpdateDownloader 供测试，构造期不读 SharedPreferences、不扫描更新包也不注册网络回调，由 IO 协程加载初始状态：恢复 ready/dismissed/skipped/pending_install/lastChecked、从进行中下载会话与临时文件长度恢复 availableVersion/downloading/downloadProgress 并清理缺失临时文件或旧版本的过期会话，把离线模式与稍后提醒读入缓存；冷启动初始化完成前不向通知层同步空状态，完成后刷新当前状态，避免误清进行中会话通知；在 IO 作用域收集状态流经 UpdateNotificationController.sync(resolveUpdateNotification(state)) 同步下载进度、等待 Wi-Fi、失败与就绪安装通知；前台按节流经 releases/latest 重定向探测最新版本，检查路径只探测并统一经 UpdateScheduler.enqueueDownload 交给 UpdateDownloadWorker 下载，不内联下载；backgroundDownloadLocked 经 prepareDownloadTarget：sessionStore 有进行中会话且临时文件存在时直接续传不重新探测，否则只在 mutex 内探测最新版本并写入新会话（清理旧临时文件）；backgroundDownload 不全程持 mutex，下载进行中或存在可续传会话时 checkInternal 直接返回当前状态；下载订阅进度与响应元数据回调，把期望总长与续传校验子持久化到会话；完成时用 commit 写就绪键并保存 VERIFIED 会话标记（版本、文件长度、lastModified），写入状态流并清除取消记录；下载失败仅在校验失败（DOWNLOAD_APK_EMPTY 或安装不兼容）时清理会话与临时文件，网络/超时等失败保留断点供续传；Worker 下载协程取消在 CancellationException 重抛前经 resolveCancelledDownloadReset 复位并按场景回到 waitingForWifi 或空闲，非用户取消时经 UpdateScheduler.enqueueResumeIfActive 以 KEEP 补入队续传；用户 cancelWaitingDownload 置 userCancelledDownload 标记、取消检查与 Worker、复位下载态，并在 IO 协程清理会话与临时文件、commit 持久化 cancelled_version（通知接收器 join 等待），使自动检查与网络恢复在重启后仍对同版本跳过下载，手动检查、重新下载、新版本、无更新与下载完成清除该记录；等 Wi-Fi 切到不计费网络时重新入队并进入下载中；downloadOnCurrentNetwork、retryDownload 与离线关闭恢复会话等用户明确动作允许 REPLACE 活跃会话并保留临时文件；retryDownload(requireUnmetered = true) 默认计费网络等待 Wi-Fi，确认后传 false 立即下载，无网络时写 NETWORK_UNAVAILABLE；设置 offlineMode 开启取消下载但保留断点，关闭时若存在进行中会话恢复下载态并重新入队，否则前台检查；安装仅由用户主动 startInstall 触发，等待初始化后委托 UpdateInstallCoordinator 复验已校验标记与 APK、查询安装权限、构造 FileProvider Intent 并启动，授权返回后续装；支持持久化「稍后」「忽略此版本」与取消版本、24 小时稍后提醒、播放页暂缓弹窗、结构化错误与安装不兼容错误静默清理、clearTransientError 离开界面清理瞬时错误、refreshLocalization 重发通知、release 注销网络回调并取消协程、releaseInstance 收口单例；检查、下载、取消清理、删包与启动安装器失败均记录 AppLog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,10 +35,17 @@ import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
-class UpdateManager private constructor(context: Context) {
+class UpdateManager internal constructor(
+    context: Context,
+    private val releaseSource: UpdateReleaseSource = GitHubReleaseSource(),
+    private val downloader: UpdateDownloader = UpdateDownloader(context.applicationContext),
+) {
     private val appContext = context.applicationContext
     private val preferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    }
+    private val sessionStore: UpdateDownloadSessionStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        UpdateDownloadSessionStore(preferences)
     }
     private val settingsPreferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         appContext.getSharedPreferences(SettingsCodec.PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -46,8 +53,6 @@ class UpdateManager private constructor(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val checkJobRef = AtomicReference<Job?>(null)
     private val mutex = Mutex()
-    private val releaseSource = GitHubReleaseSource()
-    private val downloader = UpdateDownloader(appContext)
     private val notificationController = UpdateNotificationController(appContext)
     private val updatesDirectory: File by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         File(appContext.filesDir, UpdateDownloader.UPDATES_DIRECTORY)
@@ -99,6 +104,14 @@ class UpdateManager private constructor(context: Context) {
     @Volatile
     private var userInitiatedDownload: Boolean = false
 
+    /** 用户明确取消下载后置位，防止 Worker 取消清理路径误将同一会话重新入队；新下载启动时复位。 */
+    @Volatile
+    private var userCancelledDownload: Boolean = false
+
+    /** 冷启动初始状态加载完成前置位，期间状态流不清理残留通知，避免误清进行中会话的通知。 */
+    @Volatile
+    private var initialLoadCompleted: Boolean = false
+
     /** 本次进程内已被后台静默放弃的不兼容版本，避免自动检查重复下载同一安装不兼容更新包；手动检查会解除。 */
     @Volatile
     private var suppressedIncompatibleVersion: String? = null
@@ -135,7 +148,7 @@ class UpdateManager private constructor(context: Context) {
         scope.launch { initializeOnIo() }
         scope.launch {
             _state.collect { state ->
-                syncNotification(state)
+                if (initialLoadCompleted) syncNotification(state)
             }
         }
     }
@@ -187,15 +200,20 @@ class UpdateManager private constructor(context: Context) {
                 cancelledVersionName = preferences.getString(KEY_CANCELLED_VERSION, null)
             }
             pendingInstallAfterPermission = preferences.getBoolean(KEY_PENDING_INSTALL, false)
+            val offlineRestored = if (offlineModeTouched) _state.value.offlineMode else initial.offlineMode
             _state.update { current ->
                 current.copy(
+                    availableVersionName = initial.availableVersionName,
+                    downloading = initial.downloading && !offlineRestored,
+                    downloadProgress = if (offlineRestored) null else initial.downloadProgress,
+                    waitingForWifi = false,
                     readyVersionName = initial.readyVersionName,
                     readyApkPath = initial.readyApkPath,
                     promptDismissed = initial.promptDismissed,
                     needsInstallPermission = initial.needsInstallPermission,
                     lastCheckedAtMs = initial.lastCheckedAtMs,
                     skippedVersion = initial.skippedVersion,
-                    offlineMode = if (offlineModeTouched) current.offlineMode else initial.offlineMode,
+                    offlineMode = offlineRestored,
                 )
             }
             registerNetworkCallback()
@@ -204,7 +222,9 @@ class UpdateManager private constructor(context: Context) {
         } catch (error: Exception) {
             AppLog.w(TAG, "异步加载更新初始状态失败", error)
         } finally {
+            initialLoadCompleted = true
             initialization.complete(Unit)
+            refreshNotification()
         }
     }
 
@@ -281,6 +301,51 @@ class UpdateManager private constructor(context: Context) {
         checkJobRef.getAndSet(null)?.cancel()
     }
 
+    private data class RestoredDownloadSession(
+        val versionName: String,
+        val progress: Float?,
+    )
+
+    /** 就绪包必须位于更新目录、仍为新版本且与持久化「已校验」标记的长度/修改时间一致。 */
+    private fun isValidStoredReady(
+        storedReadyVersion: String?,
+        storedReadyFile: File?,
+        marker: UpdateDownloadSession?,
+    ): Boolean {
+        if (storedReadyVersion == null || storedReadyFile == null) return false
+        if (!AppVersion.isNewer(storedReadyVersion, BuildConfig.VERSION_NAME)) return false
+        if (!UpdateVerification.isPathInsideUpdatesDir(updatesDirectory, storedReadyFile)) return false
+        if (!storedReadyFile.exists()) return false
+        return UpdateInstallPolicy.isReadyMarkerValid(marker, storedReadyFile) &&
+            marker?.versionName == storedReadyVersion
+    }
+
+    /** 可续传会话：状态为进行中、目标版本仍新于当前版本且临时文件存在；否则清理过期会话。 */
+    private fun resumableSession(): UpdateDownloadSession? {
+        val session = sessionStore.load() ?: return null
+        if (session.state != UpdateDownloadSessionState.IN_PROGRESS) return null
+        if (restoredDownloadFromSession(session) == null) return null
+        return session
+    }
+
+    private fun restoredDownloadFromSession(session: UpdateDownloadSession): RestoredDownloadSession? {
+        val tempFile = UpdateDownloadFiles.tempFile(updatesDirectory, session.versionName)
+        if (!AppVersion.isNewer(session.versionName, BuildConfig.VERSION_NAME)) {
+            sessionStore.clear()
+            runCatching { if (tempFile.exists()) tempFile.delete() }
+            return null
+        }
+        if (!tempFile.exists()) {
+            sessionStore.clear()
+            return null
+        }
+        val localBytes = tempFile.length().coerceAtLeast(0L)
+        return RestoredDownloadSession(
+            versionName = session.versionName,
+            progress = UpdateResumeRules.progressFraction(localBytes, session.expectedTotalBytes),
+        )
+    }
+
     private fun loadInitialState(): UpdateUiState {
         val currentVersion = BuildConfig.VERSION_NAME
         val storedReadyVersion = preferences.getString(KEY_READY_VERSION, null)
@@ -289,11 +354,11 @@ class UpdateManager private constructor(context: Context) {
         val storedDismissedAtMs = preferences.getLong(KEY_DISMISSED_AT, 0L)
         val storedSkippedVersion = preferences.getString(KEY_SKIPPED_VERSION, null)
         val storedReadyFile = storedReadyPath?.let(::File)
-        val validReady = storedReadyVersion != null &&
-            storedReadyFile != null &&
-            UpdateVerification.isPathInsideUpdatesDir(updatesDirectory, storedReadyFile) &&
-            storedReadyFile.exists() &&
-            AppVersion.isNewer(storedReadyVersion, currentVersion)
+        val storedSession = sessionStore.load()
+        val validReady = isValidStoredReady(storedReadyVersion, storedReadyFile, storedSession)
+        if (storedSession?.state == UpdateDownloadSessionState.VERIFIED && !validReady) {
+            sessionStore.clear()
+        }
         if (!validReady &&
             (
                 storedReadyVersion != null ||
@@ -349,8 +414,16 @@ class UpdateManager private constructor(context: Context) {
         val promptDismissed = validReady && dismissedStillActive
         cachedDismissedVersion = if (promptDismissed) storedDismissedVersion else null
         cachedDismissedAtMs = if (promptDismissed) storedDismissedAtMs else 0L
+        val offlineMode = readOfflineModePreference()
+        val restoredDownload = storedSession
+            ?.takeIf { it.state == UpdateDownloadSessionState.IN_PROGRESS }
+            ?.let(::restoredDownloadFromSession)
         return UpdateUiState(
             currentVersionName = currentVersion,
+            availableVersionName = restoredDownload?.versionName,
+            downloading = restoredDownload != null && !offlineMode,
+            downloadProgress = if (offlineMode) null else restoredDownload?.progress,
+            waitingForWifi = false,
             readyVersionName = if (validReady) storedReadyVersion else null,
             readyApkPath = if (validReady) storedReadyPath else null,
             promptDismissed = promptDismissed,
@@ -361,7 +434,7 @@ class UpdateManager private constructor(context: Context) {
             } else {
                 null
             },
-            offlineMode = readOfflineModePreference(),
+            offlineMode = offlineMode,
         )
     }
 
@@ -380,8 +453,28 @@ class UpdateManager private constructor(context: Context) {
         } else {
             lastForegroundCheckElapsedMs = 0L
             _state.update { it.copy(offlineMode = false) }
+            if (resumeSessionAfterOfflineDisabled()) return
             checkOnForeground()
         }
+    }
+
+    /** 关闭仅离线模式时若存在进行中会话，直接恢复下载态并以 KEEP 重新入队续传。 */
+    private fun resumeSessionAfterOfflineDisabled(): Boolean {
+        val session = sessionStore.load()
+            ?.takeIf { it.state == UpdateDownloadSessionState.IN_PROGRESS }
+            ?: return false
+        val restored = restoredDownloadFromSession(session) ?: return false
+        activeDownloadRequiresUnmetered = session.requireUnmetered
+        _state.update {
+            it.copy(
+                availableVersionName = restored.versionName,
+                downloading = true,
+                downloadProgress = restored.progress,
+                waitingForWifi = false,
+            )
+        }
+        UpdateScheduler.enqueueDownload(appContext, requireUnmetered = session.requireUnmetered)
+        return true
     }
 
     private fun readOfflineModePreference(): Boolean = runCatching {
@@ -473,8 +566,9 @@ class UpdateManager private constructor(context: Context) {
             return
         }
         userInitiatedDownload = true
+        userCancelledDownload = false
         activeDownloadRequiresUnmetered = false
-        UpdateScheduler.enqueueDownload(appContext, requireUnmetered = false)
+        UpdateScheduler.enqueueDownload(appContext, requireUnmetered = false, replaceActiveSession = true)
         _state.update {
             it.copy(downloading = true, downloadProgress = 0f, waitingForWifi = false).withoutUpdateError()
         }
@@ -505,8 +599,13 @@ class UpdateManager private constructor(context: Context) {
             onUnmeteredNetwork = isOnUnmeteredNetwork(),
         )
         userInitiatedDownload = true
+        userCancelledDownload = false
         activeDownloadRequiresUnmetered = requireUnmetered
-        UpdateScheduler.enqueueDownload(appContext, requireUnmetered = requireUnmetered)
+        UpdateScheduler.enqueueDownload(
+            appContext,
+            requireUnmetered = requireUnmetered,
+            replaceActiveSession = true,
+        )
         _state.update {
             if (waitForWifi) {
                 it.copy(
@@ -532,10 +631,9 @@ class UpdateManager private constructor(context: Context) {
             return BackgroundCheckOutcome.SUCCESS
         }
         activeDownloadRequiresUnmetered = requireUnmetered
+        userCancelledDownload = false
         val manual = consumeUserInitiatedDownload()
-        return mutex.withLock {
-            backgroundDownloadLocked(manual = manual)
-        }
+        return backgroundDownloadLocked(manual = manual)
     }
 
     /** 取消等待 Wi-Fi 或进行中的自动下载：取消排队任务、记录被取消版本并回到仅有可用新版本的状态，不记住忽略。 */
@@ -556,6 +654,7 @@ class UpdateManager private constructor(context: Context) {
             ?: versionName
             ?: cancelledVersionName
         val persistJob = if (targetVersion != null) updateCancelledVersion(targetVersion) else null
+        userCancelledDownload = true
         userInitiatedDownload = false
         activeDownloadRequiresUnmetered = false
         cancelCheckJob()
@@ -563,7 +662,21 @@ class UpdateManager private constructor(context: Context) {
         _state.update {
             it.copy(downloading = false, downloadProgress = null, waitingForWifi = false)
         }
-        return persistJob
+        return scope.launch {
+            clearDownloadSessionAndTemp(targetVersion)
+            persistJob?.join()
+        }
+    }
+
+    /** 清除持久化下载会话并删除目标版本临时文件；IO 协程调用。null 仅清会话。 */
+    private fun clearDownloadSessionAndTemp(versionName: String?) {
+        runCatching {
+            sessionStore.clear()
+            if (versionName != null) {
+                val tempFile = UpdateDownloadFiles.tempFile(updatesDirectory, versionName)
+                if (tempFile.exists()) tempFile.delete()
+            }
+        }.onFailure { AppLog.w(TAG, "清理下载会话与临时文件失败 version=$versionName", it) }
     }
 
     /**
@@ -602,10 +715,21 @@ class UpdateManager private constructor(context: Context) {
         notificationController.dismiss()
     }
 
+    /** Worker 因系统停止（含约束丢失与 Android 15 dataSync 6 小时上限）结束且非用户取消时补入队续传。 */
+    internal fun handleDownloadWorkerStopped() {
+        if (userCancelledDownload || isOfflineActive()) return
+        runCatching { UpdateScheduler.enqueueResumeIfActive(appContext) }
+            .onFailure { AppLog.w(TAG, "Worker 停止后补入队续传失败", it) }
+    }
+
     private suspend fun checkInternal(manual: Boolean): BackgroundCheckOutcome {
         initialization.await()
+        if (isDownloadSessionActive()) return BackgroundCheckOutcome.SUCCESS
         return mutex.withLock { checkInternalLocked(manual) }
     }
+
+    /** 存在进行中下载会话或正在下载时检查直接返回当前状态，不探测也不等待下载互斥锁。 */
+    private fun isDownloadSessionActive(): Boolean = _state.value.downloading || resumableSession() != null
 
     private sealed interface ReleaseProbe {
         /** 已完成探测：无新版本、已被忽略、已就绪、已抑制或离线，无需下载或入队。 */
@@ -687,11 +811,7 @@ class UpdateManager private constructor(context: Context) {
                 _state.update { it.copy(skippedVersion = null) }
             }
         }
-        if (readyVersion == latest.versionName &&
-            readyPath != null &&
-            UpdateVerification.isPathInsideUpdatesDir(updatesDirectory, File(readyPath)) &&
-            File(readyPath).exists()
-        ) {
+        if (readyVersion == latest.versionName && isReadyFileValid(latest.versionName, readyPath)) {
             _state.update {
                 it.copy(
                     checking = false,
@@ -716,6 +836,15 @@ class UpdateManager private constructor(context: Context) {
             ).withoutUpdateError()
         }
         return ReleaseProbe.Downloadable(latest = latest, skippedForLatest = skippedForLatest)
+    }
+
+    private fun isReadyFileValid(versionName: String, path: String?): Boolean {
+        if (path == null) return false
+        val file = File(path)
+        if (!UpdateVerification.isPathInsideUpdatesDir(updatesDirectory, file)) return false
+        if (!file.exists()) return false
+        val marker = sessionStore.load()
+        return UpdateInstallPolicy.isReadyMarkerValid(marker, file) && marker?.versionName == versionName
     }
 
     /** 前台/后台检查只探测最新版本并统一经 UpdateScheduler.enqueueDownload 入队 Worker，不内联下载。 */
@@ -806,94 +935,186 @@ class UpdateManager private constructor(context: Context) {
         }
     }
 
-    /**
-     * 仅在 UpdateDownloadWorker 协程内执行真实下载：共用探测最新 Release 并校验预置与忽略状态，
-     * 再调用 UpdateDownloader 下载、保存就绪包并更新状态流与通知。
-     */
-    private suspend fun backgroundDownloadLocked(manual: Boolean): BackgroundCheckOutcome {
-        try {
-            val probe = probeLatestLocked(manual)
-            if (probe !is ReleaseProbe.Downloadable) {
-                _state.update {
-                    it.copy(downloading = false, downloadProgress = null, waitingForWifi = false)
-                }
-                return BackgroundCheckOutcome.SUCCESS
+    private data class PreparedDownload(
+        val release: ReleaseInfo,
+        val session: UpdateDownloadSession,
+        val skippedForLatest: String?,
+    )
+
+    /** 会话进行中且临时文件存在时直接续传不重新探测；否则在互斥锁内探测并写入新会话。 */
+    private suspend fun prepareDownloadTarget(manual: Boolean): PreparedDownload? {
+        val resumable = resumableSession()
+        if (resumable != null) {
+            return PreparedDownload(
+                release = ReleaseInfo(
+                    versionName = resumable.versionName,
+                    tagName = resumable.versionName,
+                    apkUrl = resumable.apkUrl,
+                    releaseNotes = "",
+                    releaseUrl = "",
+                ),
+                session = resumable,
+                skippedForLatest = null,
+            )
+        }
+        return mutex.withLock { probeAndCreateDownloadSession(manual) }
+    }
+
+    private suspend fun probeAndCreateDownloadSession(manual: Boolean): PreparedDownload? {
+        val probe = probeLatestLocked(manual)
+        if (probe !is ReleaseProbe.Downloadable) {
+            _state.update {
+                it.copy(downloading = false, downloadProgress = null, waitingForWifi = false)
             }
-            val latest = probe.latest
-            val skippedForLatest = probe.skippedForLatest
-            if (shouldSkipDownloadForCancelledVersion(
-                    latestVersion = latest.versionName,
-                    cancelledVersion = cancelledVersionName,
-                    manual = manual,
-                )
-            ) {
-                _state.update {
-                    it.copy(
-                        checking = false,
-                        downloading = false,
-                        downloadProgress = null,
-                        waitingForWifi = false,
-                    )
-                }
-                return BackgroundCheckOutcome.SUCCESS
-            }
-            if (isOfflineActive()) {
-                applyOfflineState()
-                return BackgroundCheckOutcome.SUCCESS
-            }
+            return null
+        }
+        val latest = probe.latest
+        val skippedForLatest = probe.skippedForLatest
+        if (shouldSkipDownloadForCancelledVersion(
+                latestVersion = latest.versionName,
+                cancelledVersion = cancelledVersionName,
+                manual = manual,
+            )
+        ) {
             _state.update {
                 it.copy(
                     checking = false,
+                    downloading = false,
+                    downloadProgress = null,
+                    waitingForWifi = false,
+                )
+            }
+            return null
+        }
+        if (isOfflineActive()) {
+            applyOfflineState()
+            return null
+        }
+        val tempFile = UpdateDownloadFiles.tempFile(updatesDirectory, latest.versionName)
+        if (tempFile.exists()) runCatching { tempFile.delete() }
+        val session = UpdateDownloadSession(
+            versionName = latest.versionName,
+            apkUrl = latest.apkUrl,
+            expectedTotalBytes = 0L,
+            resumeValidator = "",
+            requireUnmetered = activeDownloadRequiresUnmetered,
+            state = UpdateDownloadSessionState.IN_PROGRESS,
+        )
+        sessionStore.save(session)
+        return PreparedDownload(latest, session, skippedForLatest)
+    }
+
+    /** 下载响应头确定期望总长与续传校验子后立即持久化到当前进行中会话。 */
+    private fun persistDownloadMetadata(
+        versionName: String,
+        expectedTotalBytes: Long,
+        resumeValidator: String,
+    ) {
+        val current = sessionStore.load() ?: return
+        if (current.state != UpdateDownloadSessionState.IN_PROGRESS || current.versionName != versionName) {
+            return
+        }
+        if (current.expectedTotalBytes == expectedTotalBytes && current.resumeValidator == resumeValidator) {
+            return
+        }
+        sessionStore.save(
+            current.copy(
+                expectedTotalBytes = expectedTotalBytes,
+                resumeValidator = resumeValidator,
+            ),
+        )
+    }
+
+    private fun completeDownloadSuccess(
+        release: ReleaseInfo,
+        apkFile: File,
+        skippedForLatest: String?,
+        session: UpdateDownloadSession,
+    ) {
+        val skippedOnComplete = (_state.value.skippedVersion ?: skippedForLatest)
+            ?.takeIf { it == release.versionName }
+        val readyEditor = preferences.edit()
+            .putString(KEY_READY_VERSION, release.versionName)
+            .putString(KEY_READY_PATH, apkFile.absolutePath)
+            .remove(KEY_PENDING_INSTALL)
+            .remove(KEY_DISMISSED_VERSION)
+            .remove(KEY_DISMISSED_AT)
+        if (skippedOnComplete == null) readyEditor.remove(KEY_SKIPPED_VERSION)
+        if (!readyEditor.commit()) {
+            AppLog.w(TAG, "保存就绪更新状态失败 version=${release.versionName} commit=false")
+        }
+        val verifiedSession = session.copy(
+            expectedTotalBytes = apkFile.length(),
+            state = UpdateDownloadSessionState.VERIFIED,
+            verifiedLength = apkFile.length(),
+            verifiedLastModifiedMs = apkFile.lastModified(),
+        )
+        sessionStore.save(verifiedSession)
+        cachedDismissedVersion = null
+        cachedDismissedAtMs = 0L
+        updateCancelledVersion(null)
+        pendingInstallAfterPermission = false
+        _state.update {
+            it.copy(
+                checking = false,
+                downloading = false,
+                downloadProgress = null,
+                waitingForWifi = false,
+                readyVersionName = release.versionName,
+                readyApkPath = apkFile.absolutePath,
+                promptDismissed = false,
+                skippedVersion = skippedOnComplete,
+                needsInstallPermission = !installCoordinator.canRequestInstall(),
+            ).withoutUpdateError()
+        }
+    }
+
+    /**
+     * 仅在 UpdateDownloadWorker 协程内执行真实下载：会话进行中且有临时文件时直接续传不重新探测；
+     * 否则探测最新 Release 并写入新会话，再调用 UpdateDownloader 下载、校验、保存就绪包并更新状态流与通知。
+     */
+    private suspend fun backgroundDownloadLocked(manual: Boolean): BackgroundCheckOutcome {
+        try {
+            val prepared = prepareDownloadTarget(manual)
+            if (prepared == null) {
+                return BackgroundCheckOutcome.SUCCESS
+            }
+            val release = prepared.release
+            val session = prepared.session.copy(requireUnmetered = activeDownloadRequiresUnmetered)
+            if (session != prepared.session) sessionStore.save(session)
+            val tempFile = UpdateDownloadFiles.tempFile(updatesDirectory, release.versionName)
+            val initialBytes = if (tempFile.exists()) tempFile.length().coerceAtLeast(0L) else 0L
+            _state.update {
+                it.copy(
+                    checking = false,
+                    availableVersionName = release.versionName,
                     downloading = true,
-                    downloadProgress = 0f,
+                    downloadProgress = UpdateResumeRules.progressFraction(initialBytes, session.expectedTotalBytes),
                     waitingForWifi = false,
                 ).withoutUpdateError()
             }
             try {
-                val apkFile = downloader.download(latest) { downloadedBytes, totalBytes ->
-                    if (isOfflineActive()) throw CancellationException("仅离线模式已开启")
-                    val progress = if (totalBytes > 0L) {
-                        (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
-                    } else {
-                        null
-                    }
-                    _state.update { current ->
-                        if (current.downloading) current.copy(downloadProgress = progress) else current
-                    }
-                }
-                val skippedOnComplete = (_state.value.skippedVersion ?: skippedForLatest)
-                    ?.takeIf { it == latest.versionName }
-                val preferencesEditor = preferences.edit()
-                    .putString(KEY_READY_VERSION, latest.versionName)
-                    .putString(KEY_READY_PATH, apkFile.absolutePath)
-                    .remove(KEY_PENDING_INSTALL)
-                    .remove(KEY_DISMISSED_VERSION)
-                    .remove(KEY_DISMISSED_AT)
-                if (skippedOnComplete == null) preferencesEditor.remove(KEY_SKIPPED_VERSION)
-                preferencesEditor.apply()
-                cachedDismissedVersion = null
-                cachedDismissedAtMs = 0L
-                updateCancelledVersion(null)
-                pendingInstallAfterPermission = false
-                _state.update {
-                    it.copy(
-                        checking = false,
-                        downloading = false,
-                        downloadProgress = null,
-                        waitingForWifi = false,
-                        readyVersionName = latest.versionName,
-                        readyApkPath = apkFile.absolutePath,
-                        promptDismissed = false,
-                        skippedVersion = skippedOnComplete,
-                        needsInstallPermission = !installCoordinator.canRequestInstall(),
-                    ).withoutUpdateError()
-                }
+                val apkFile = downloader.download(
+                    release = release,
+                    session = session,
+                    onProgress = { downloadedBytes, totalBytes ->
+                        if (isOfflineActive()) throw CancellationException("仅离线模式已开启")
+                        val progress = UpdateResumeRules.progressFraction(downloadedBytes, totalBytes)
+                        _state.update { current ->
+                            if (current.downloading) current.copy(downloadProgress = progress) else current
+                        }
+                    },
+                    onResponseMetadata = { totalBytes, validator ->
+                        persistDownloadMetadata(release.versionName, totalBytes, validator)
+                    },
+                )
+                completeDownloadSuccess(release, apkFile, prepared.skippedForLatest, session)
                 return BackgroundCheckOutcome.SUCCESS
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 AppLog.w(TAG, "后台下载处理失败", error)
-                return handleDownloadError(latest = latest, manual = manual, error = error)
+                return handleDownloadError(latest = release, manual = manual, error = error)
             }
         } catch (error: CancellationException) {
             if (isOfflineActive()) {
@@ -901,6 +1122,10 @@ class UpdateManager private constructor(context: Context) {
                 return BackgroundCheckOutcome.SUCCESS
             }
             resetDownloadStateAfterCancellation()
+            if (!userCancelledDownload) {
+                runCatching { UpdateScheduler.enqueueResumeIfActive(appContext) }
+                    .onFailure { AppLog.w(TAG, "取消后补入队续传失败", it) }
+            }
             throw error
         } catch (error: Exception) {
             AppLog.w(TAG, "后台下载更新失败 manual=$manual", error)
@@ -941,8 +1166,12 @@ class UpdateManager private constructor(context: Context) {
                 "更新包与当前设备不兼容，已静默清理下载状态 version=${latest.versionName} kind=$downloadKind",
             )
             suppressedIncompatibleVersion = latest.versionName
+            clearDownloadSessionAndTemp(latest.versionName)
             _state.update { it.withoutSilentDownloadFailure() }
             return BackgroundCheckOutcome.SUCCESS
+        }
+        if (downloadKind == UpdateErrorKind.DOWNLOAD_APK_EMPTY) {
+            clearDownloadSessionAndTemp(latest.versionName)
         }
         val isTimeout = downloadKind == UpdateErrorKind.DOWNLOAD_TIMEOUT ||
             error is java.net.SocketTimeoutException ||
@@ -963,6 +1192,7 @@ class UpdateManager private constructor(context: Context) {
             return BackgroundCheckOutcome.RETRY
         }
         if (isInstallIncompatibleErrorKind(downloadKind)) {
+            clearDownloadSessionAndTemp(latest.versionName)
             _state.update {
                 it.copy(
                     checking = false,
@@ -1022,6 +1252,9 @@ class UpdateManager private constructor(context: Context) {
                 .remove(KEY_DISMISSED_AT)
                 .remove(KEY_SKIPPED_VERSION)
                 .apply()
+            if (sessionStore.load()?.state == UpdateDownloadSessionState.VERIFIED) {
+                sessionStore.clear()
+            }
             cachedDismissedVersion = null
             cachedDismissedAtMs = 0L
             pendingInstallAfterPermission = false
@@ -1155,6 +1388,9 @@ class UpdateManager private constructor(context: Context) {
                     AppLog.w(TAG, "删除不可用更新包失败 file=${apkFile.name}", error)
                 }
             }
+        }
+        if (sessionStore.load()?.state == UpdateDownloadSessionState.VERIFIED) {
+            sessionStore.clear()
         }
         preferences.edit()
             .remove(KEY_READY_VERSION)
