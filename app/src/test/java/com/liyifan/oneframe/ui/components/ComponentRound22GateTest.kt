@@ -27,13 +27,13 @@ class ComponentRound22GateTest {
     fun text_button_provides_label_large_default_without_regressing_states() {
         val button = codeOf("ui/components/AppTextButton.kt")
         assertTrue(
-            "AppTextButton 内容外层必须经 ProvideTextStyle 提供 MaterialTheme.typography.labelLarge",
-            button.contains("ProvideTextStyle(value = MaterialTheme.typography.labelLarge) {"),
+            "AppTextButton 内容外层必须经 ProvideTextStyle 提供 AppTextStyles.label",
+            button.contains("ProvideTextStyle(value = AppTextStyles.label) {"),
         )
         assertTrue(
             "ProvideTextStyle 必须包裹内容 Row，调用方显式 style 覆盖保持兼容",
             Regex(
-                """ProvideTextStyle\(value = MaterialTheme\.typography\.labelLarge\)\s*\{\s*Row\(""",
+                """ProvideTextStyle\(value = AppTextStyles\.label\)\s*\{\s*Row\(""",
             ).containsMatchIn(button),
         )
         assertTrue(
@@ -41,13 +41,16 @@ class ComponentRound22GateTest {
             button.contains("import androidx.compose.material3.ProvideTextStyle"),
         )
         assertTrue(
-            "AppTextButton 保留禁用内容色默认值、显式 colors 覆盖、48dp 最小触控与焦点环",
-            button.contains("disabledContentColor = appColors.textTertiary") &&
+            "AppTextButton 默认 ghost 视觉：accent 内容色、无底无描边、TAP 触觉、显式 colors 覆盖与 48dp 触控",
+            button.contains("disabledContentColor = appDesignPalette.textTertiary") &&
+                button.contains("contentColor = appDesignPalette.accent") &&
+                button.contains("ButtonDefaults.textButtonColors(") &&
                 button.contains("colors.disabledContainerColor") &&
                 button.contains("colors.disabledContentColor") &&
                 button.contains("minimumInteractiveComponentSize()") &&
                 button.contains("indication = focusIndication") &&
                 button.contains(".defaultMinSize(") &&
+                button.contains("haptics.perform(HapticTier.TAP)") &&
                 button.contains("content = content,"),
         )
         assertTrue(

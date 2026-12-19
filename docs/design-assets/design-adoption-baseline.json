@@ -2,16 +2,20 @@
   "schema": 1,
   "source": "scripts/design-adoption-audit.py",
   "metrics": {
-    "hardcoded_colors": 58,
-    "raw_dp_lines": 225,
-    "rounded_corner_shape": 3,
-    "inline_font_weight": 18,
-    "bare_alert_dialog": 2,
-    "bare_outlined_text_field": 6,
-    "bare_icon_button": 4,
-    "xml_literal_colors": 52,
-    "app_colors_refs": 882,
-    "token_coverage_percent": 93.83
+    "hardcoded_colors": 5,
+    "raw_dp_lines": 0,
+    "rounded_corner_shape": 0,
+    "inline_font_weight": 6,
+    "bare_alert_dialog": 0,
+    "bare_outlined_text_field": 0,
+    "bare_icon_button": 3,
+    "xml_literal_colors": 48,
+    "legacy_app_colors_refs": 756,
+    "legacy_typography_refs": 377,
+    "legacy_motion_refs": 110,
+    "toast_make_text": 8,
+    "app_colors_refs": 754,
+    "token_coverage_percent": 99.34
   },
   "directories": {
     ".": {
@@ -22,7 +26,11 @@
       "bare_alert_dialog": 0,
       "bare_outlined_text_field": 0,
       "bare_icon_button": 0,
-      "xml_literal_colors": 0
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 0,
+      "legacy_typography_refs": 0,
+      "legacy_motion_refs": 0,
+      "toast_make_text": 0
     },
     "about": {
       "hardcoded_colors": 0,
@@ -32,77 +40,123 @@
       "bare_alert_dialog": 0,
       "bare_outlined_text_field": 0,
       "bare_icon_button": 0,
-      "xml_literal_colors": 0
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 2,
+      "legacy_typography_refs": 2,
+      "legacy_motion_refs": 0,
+      "toast_make_text": 0
     },
     "components": {
-      "hardcoded_colors": 4,
-      "raw_dp_lines": 28,
+      "hardcoded_colors": 0,
+      "raw_dp_lines": 0,
       "rounded_corner_shape": 0,
-      "inline_font_weight": 5,
-      "bare_alert_dialog": 2,
-      "bare_outlined_text_field": 1,
-      "bare_icon_button": 1,
-      "xml_literal_colors": 0
+      "inline_font_weight": 0,
+      "bare_alert_dialog": 0,
+      "bare_outlined_text_field": 0,
+      "bare_icon_button": 0,
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 0,
+      "legacy_typography_refs": 2,
+      "legacy_motion_refs": 2,
+      "toast_make_text": 0
+    },
+    "components/tv": {
+      "hardcoded_colors": 0,
+      "raw_dp_lines": 0,
+      "rounded_corner_shape": 0,
+      "inline_font_weight": 0,
+      "bare_alert_dialog": 0,
+      "bare_outlined_text_field": 0,
+      "bare_icon_button": 0,
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 0,
+      "legacy_typography_refs": 0,
+      "legacy_motion_refs": 0,
+      "toast_make_text": 0
     },
     "favorites": {
       "hardcoded_colors": 1,
-      "raw_dp_lines": 12,
+      "raw_dp_lines": 0,
       "rounded_corner_shape": 0,
       "inline_font_weight": 0,
       "bare_alert_dialog": 0,
       "bare_outlined_text_field": 0,
       "bare_icon_button": 0,
-      "xml_literal_colors": 0
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 24,
+      "legacy_typography_refs": 6,
+      "legacy_motion_refs": 0,
+      "toast_make_text": 0
     },
     "folder": {
-      "hardcoded_colors": 1,
-      "raw_dp_lines": 31,
+      "hardcoded_colors": 0,
+      "raw_dp_lines": 0,
       "rounded_corner_shape": 0,
-      "inline_font_weight": 2,
+      "inline_font_weight": 1,
       "bare_alert_dialog": 0,
       "bare_outlined_text_field": 0,
       "bare_icon_button": 0,
-      "xml_literal_colors": 0
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 119,
+      "legacy_typography_refs": 50,
+      "legacy_motion_refs": 0,
+      "toast_make_text": 0
     },
     "hidden": {
       "hardcoded_colors": 0,
-      "raw_dp_lines": 2,
+      "raw_dp_lines": 0,
       "rounded_corner_shape": 0,
       "inline_font_weight": 0,
       "bare_alert_dialog": 0,
       "bare_outlined_text_field": 0,
       "bare_icon_button": 0,
-      "xml_literal_colors": 0
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 13,
+      "legacy_typography_refs": 9,
+      "legacy_motion_refs": 0,
+      "toast_make_text": 0
     },
     "history": {
-      "hardcoded_colors": 1,
-      "raw_dp_lines": 12,
+      "hardcoded_colors": 0,
+      "raw_dp_lines": 0,
       "rounded_corner_shape": 0,
       "inline_font_weight": 0,
       "bare_alert_dialog": 0,
       "bare_outlined_text_field": 0,
       "bare_icon_button": 0,
-      "xml_literal_colors": 0
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 44,
+      "legacy_typography_refs": 19,
+      "legacy_motion_refs": 0,
+      "toast_make_text": 0
     },
     "home": {
-      "hardcoded_colors": 1,
-      "raw_dp_lines": 15,
+      "hardcoded_colors": 0,
+      "raw_dp_lines": 0,
       "rounded_corner_shape": 0,
-      "inline_font_weight": 4,
+      "inline_font_weight": 3,
       "bare_alert_dialog": 0,
       "bare_outlined_text_field": 0,
       "bare_icon_button": 0,
-      "xml_literal_colors": 0
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 85,
+      "legacy_typography_refs": 49,
+      "legacy_motion_refs": 0,
+      "toast_make_text": 2
     },
     "importflow": {
       "hardcoded_colors": 0,
-      "raw_dp_lines": 10,
-      "rounded_corner_shape": 3,
+      "raw_dp_lines": 0,
+      "rounded_corner_shape": 0,
       "inline_font_weight": 0,
       "bare_alert_dialog": 0,
       "bare_outlined_text_field": 0,
       "bare_icon_button": 0,
-      "xml_literal_colors": 0
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 61,
+      "legacy_typography_refs": 24,
+      "legacy_motion_refs": 4,
+      "toast_make_text": 0
     },
     "navigation": {
       "hardcoded_colors": 0,
@@ -112,17 +166,39 @@
       "bare_alert_dialog": 0,
       "bare_outlined_text_field": 0,
       "bare_icon_button": 0,
-      "xml_literal_colors": 0
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 7,
+      "legacy_typography_refs": 1,
+      "legacy_motion_refs": 40,
+      "toast_make_text": 6
+    },
+    "notice": {
+      "hardcoded_colors": 0,
+      "raw_dp_lines": 0,
+      "rounded_corner_shape": 0,
+      "inline_font_weight": 0,
+      "bare_alert_dialog": 0,
+      "bare_outlined_text_field": 0,
+      "bare_icon_button": 0,
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 0,
+      "legacy_typography_refs": 0,
+      "legacy_motion_refs": 0,
+      "toast_make_text": 0
     },
     "player": {
-      "hardcoded_colors": 48,
-      "raw_dp_lines": 76,
+      "hardcoded_colors": 3,
+      "raw_dp_lines": 0,
       "rounded_corner_shape": 0,
-      "inline_font_weight": 7,
+      "inline_font_weight": 2,
       "bare_alert_dialog": 0,
       "bare_outlined_text_field": 0,
       "bare_icon_button": 3,
-      "xml_literal_colors": 0
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 208,
+      "legacy_typography_refs": 125,
+      "legacy_motion_refs": 44,
+      "toast_make_text": 0
     },
     "res": {
       "hardcoded_colors": 0,
@@ -132,47 +208,67 @@
       "bare_alert_dialog": 0,
       "bare_outlined_text_field": 0,
       "bare_icon_button": 0,
-      "xml_literal_colors": 52
+      "xml_literal_colors": 48,
+      "legacy_app_colors_refs": 0,
+      "legacy_typography_refs": 0,
+      "legacy_motion_refs": 0,
+      "toast_make_text": 0
     },
     "search": {
-      "hardcoded_colors": 1,
-      "raw_dp_lines": 9,
+      "hardcoded_colors": 0,
+      "raw_dp_lines": 0,
       "rounded_corner_shape": 0,
       "inline_font_weight": 0,
       "bare_alert_dialog": 0,
-      "bare_outlined_text_field": 1,
+      "bare_outlined_text_field": 0,
       "bare_icon_button": 0,
-      "xml_literal_colors": 0
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 26,
+      "legacy_typography_refs": 12,
+      "legacy_motion_refs": 0,
+      "toast_make_text": 0
     },
     "settings": {
       "hardcoded_colors": 1,
-      "raw_dp_lines": 21,
+      "raw_dp_lines": 0,
       "rounded_corner_shape": 0,
       "inline_font_weight": 0,
       "bare_alert_dialog": 0,
       "bare_outlined_text_field": 0,
       "bare_icon_button": 0,
-      "xml_literal_colors": 0
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 91,
+      "legacy_typography_refs": 43,
+      "legacy_motion_refs": 12,
+      "toast_make_text": 0
     },
     "tags": {
       "hardcoded_colors": 0,
-      "raw_dp_lines": 2,
-      "rounded_corner_shape": 0,
-      "inline_font_weight": 0,
-      "bare_alert_dialog": 0,
-      "bare_outlined_text_field": 4,
-      "bare_icon_button": 0,
-      "xml_literal_colors": 0
-    },
-    "update": {
-      "hardcoded_colors": 0,
-      "raw_dp_lines": 7,
+      "raw_dp_lines": 0,
       "rounded_corner_shape": 0,
       "inline_font_weight": 0,
       "bare_alert_dialog": 0,
       "bare_outlined_text_field": 0,
       "bare_icon_button": 0,
-      "xml_literal_colors": 0
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 39,
+      "legacy_typography_refs": 16,
+      "legacy_motion_refs": 0,
+      "toast_make_text": 0
+    },
+    "update": {
+      "hardcoded_colors": 0,
+      "raw_dp_lines": 0,
+      "rounded_corner_shape": 0,
+      "inline_font_weight": 0,
+      "bare_alert_dialog": 0,
+      "bare_outlined_text_field": 0,
+      "bare_icon_button": 0,
+      "xml_literal_colors": 0,
+      "legacy_app_colors_refs": 37,
+      "legacy_typography_refs": 19,
+      "legacy_motion_refs": 8,
+      "toast_make_text": 0
     }
   }
 }

@@ -45,38 +45,38 @@ class ChipVisualStateTest {
     fun choice_chip_uses_tonal_selection_and_always_draws_hairline_border() {
         val code = codeOnly("ui/components/ChoiceChip.kt")
         assertTrue(
-            "选中态必须为 accentContainer 底、onAccentContainer 文字与 accent 描边",
-            code.contains("ChipVisualState.SELECTED -> appColors.accentContainer") &&
-                code.contains("ChipVisualState.SELECTED -> appColors.onAccentContainer") &&
-                code.contains("ChipVisualState.SELECTED -> appColors.accent"),
+            "选中态必须为 accentSoft 底、onAccentSoft 文字与 accent 描边",
+            code.contains("ChipVisualState.SELECTED -> palette.accentSoft") &&
+                code.contains("ChipVisualState.SELECTED -> palette.onAccentSoft") &&
+                code.contains("ChipVisualState.SELECTED -> palette.accent"),
         )
         assertFalse(
             "选中态不得再使用实色 accent 底或 onAccent 文字抢占视觉",
             code.contains("selected -> appColors.accent") || code.contains("selected -> appColors.onAccent"),
         )
         assertTrue(
-            "未选态保持 surfaceElevated 底、textSecondary 文字与 controlBorder 3:1 描边",
-            code.contains("ChipVisualState.UNSELECTED -> appColors.surfaceElevated") &&
-                code.contains("ChipVisualState.UNSELECTED -> appColors.textSecondary") &&
-                code.contains("ChipVisualState.UNSELECTED -> appColors.controlBorder"),
+            "未选态保持 surface 底、textSecondary 文字与 borderControl 发丝描边",
+            code.contains("ChipVisualState.UNSELECTED -> palette.surface") &&
+                code.contains("ChipVisualState.UNSELECTED -> palette.textSecondary") &&
+                code.contains("ChipVisualState.UNSELECTED -> palette.borderControl"),
         )
         assertTrue(
-            "禁用态保持 surface 底、textTertiary 文字与 borderSubtle 描边",
-            code.contains("ChipVisualState.DISABLED -> appColors.surface") &&
-                code.contains("ChipVisualState.DISABLED -> appColors.textTertiary") &&
-                code.contains("ChipVisualState.DISABLED -> appColors.borderSubtle"),
+            "禁用态保持 surfaceSunken 底、textTertiary 文字与 borderHairline 描边",
+            code.contains("ChipVisualState.DISABLED -> palette.surfaceSunken") &&
+                code.contains("ChipVisualState.DISABLED -> palette.textTertiary") &&
+                code.contains("ChipVisualState.DISABLED -> palette.borderHairline"),
         )
         assertTrue(
             "共享容器对选中与未选态统一绘制 1dp 描边",
-            code.contains(".border(AppComponentTokens.CardBorderWidth, colors.border, shape)") &&
+            code.contains(".border(AppComponentTokens.HairlineWidth, colors.border, shape)") &&
                 !code.contains("if (selected && enabled)"),
         )
         assertTrue(
-            "选中芯片必须渲染左侧 14dp AppIcons.Check 勾选图标作为非颜色线索且不参与语义",
+            "选中芯片必须渲染左侧 16dp AppIcons.Check 勾选图标作为非颜色线索且不参与语义",
             code.contains("shouldShowChipSelectedMark(selected = selected, enabled = enabled)") &&
                 code.contains("AppIcons.Check") &&
                 code.contains("contentDescription = null") &&
-                code.contains("AppIconSize.s14") &&
+                code.contains("AppIconSize.inline") &&
                 code.contains("if (showSelectedMark)"),
         )
     }
@@ -105,7 +105,7 @@ class ChipVisualStateTest {
                 val masked = KotlinSourceScanner.maskNonCode(block.text)
                 masked.contains("role = Role.Button") &&
                     masked.contains("indication = focusIndication") &&
-                    masked.contains("onClick = onClick") &&
+                    masked.contains("onClick = handleClick") &&
                     masked.contains("enabled = enabled")
             },
         )
@@ -130,23 +130,25 @@ class ChipVisualStateTest {
                 filterToggle.contains("shouldShowChipSelectedMark(selected = checked, enabled = enabled)"),
         )
         assertTrue(
-            "FilterToggleChip 选中时必须在文字左侧显示 14dp Check 勾选图标作为非颜色线索且不参与语义",
-            filterToggle.contains("AppIcons.Check") &&
-                filterToggle.contains("contentDescription = null") &&
-                filterToggle.contains("AppIconSize.s14") &&
-                filterToggle.contains("if (showSelectedMark)"),
+            "FilterToggleChip 选中时复用 ChoiceChip 的 ChipContentRow 勾选线索且不参与语义",
+            filterToggle.contains("ChipContentRow(") &&
+                choice.contains("imageVector = AppIcons.Check") &&
+                choice.contains("contentDescription = null") &&
+                choice.contains("AppIconSize.inline") &&
+                choice.contains("if (showSelectedMark)"),
         )
         assertTrue(
-            "FilterToggleChip 选中态水平内边距收窄为 Spacing.s8 抵消图标占位，未选态保持 Spacing.s16",
-            filterToggle.contains("val horizontalPadding = if (showSelectedMark) Spacing.s8 else Spacing.s16") &&
-                filterToggle.contains("padding(horizontal = horizontalPadding, vertical = Spacing.s8)"),
+            "FilterToggleChip 与 ChoiceChip 共用 36dp 高度与 SELECT 触觉",
+            filterToggle.contains("heightIn(min = AppChipHeight)") &&
+                filterToggle.contains("haptics.perform(HapticTier.SELECT)") &&
+                choice.contains("heightIn(min = AppChipHeight)"),
         )
         assertTrue(
             "FilterToggleChip 保持 toggleable Role.Switch 与 Row 垂直居中布局",
             filterToggle.contains(".toggleable(") &&
                 filterToggle.contains("role = role") &&
-                filterToggle.contains("Row(") &&
-                filterToggle.contains("verticalAlignment = Alignment.CenterVertically"),
+                choice.contains("Row(") &&
+                choice.contains("verticalAlignment = Alignment.CenterVertically"),
         )
     }
 }

@@ -1,14 +1,25 @@
 /*
-[INPUT]: 依赖 androidx.compose.ui.unit.dp 与 Dp
-[OUTPUT]: 导出 AppComponentTokens（TouchTarget 48dp、ButtonHeight 48dp、ButtonCornerRadius 12dp、FieldLeadingIconSize 20dp、ChipMinHeight 48dp/ChipMinWidth 48dp、IconButtonSize 48dp 与 IconButtonCornerRadius 24dp、形状体系圆角 ShapeCornerRadiusExtraSmall 8dp/ShapeCornerRadiusSmall 12dp/ShapeCornerRadiusMedium 16dp/ShapeCornerRadiusLarge 24dp/ShapeCornerRadiusExtraLarge 24dp（large 别名）、CardBorderWidth 1dp、SelectionBorderWidth 2dp/紧凑 1.5dp、CheckboxSize 24dp/边框 1.5dp、GroupedCardCornerRadius 16dp、NoElevation 0dp、SemanticsAnchorSize 1dp、BadgePaddingVertical 2dp/BadgeContentGap 2dp/BadgeMaxWidth 96dp/StatusDotSize 6dp、EmptyStateIconContainerSize 56dp、BrandMarkSize 72dp、SwitchFocusCornerRadius 24dp、BadgeRadius 8dp、ProgressHeight 4dp、ProgressThinHeight 2dp、ProgressSeparatorWidth 1dp、MenuShadowElevation 3dp、Spinner 小/中/大三档尺寸与线宽、ScrubBubbleWidth 76dp 最小宽/ScrubBubblePreviewWidth 188dp 最小宽/ScrubPreviewWidth 176dp/ScrubPreviewHeight 100dp/ScrubPreviewLift 140dp）、AppLayout（页面左右/底部基线、顶栏分隔线间距、分组 inset、对话框尺寸、单栏/横幅限宽）、AppList（列表行最小高度/内边距/行距/媒体缩略图尺寸）、AppCard（卡片内边距与行内边距）、AppHomeLayout（首页 Hero 横竖屏最小高度）、AppThemePreviewTokens（主题迷你样张色块与线条尺寸及 previewHeight 64dp 预览容器高度）、AppSettingsLayout（设置一级菜单与入口行尺寸）、AppPlayerLayout（播放器布局与进度条/按钮保留尺寸、步进按钮最小边 52dp 自适应胶囊宽与 28dp 圆角、中心控制组 304dp 常规所需宽与 48/48/48dp 紧凑尺寸/24dp 圆角 token 与横屏音频页歌词块/封面信息区/封面最小边长预留 token）
-[POS]: ui/theme 的组件级 token 真相源。按钮、芯片、图标按钮、描边与角标尺寸统一引用，避免界面散落魔法常量；播放器步进按钮按宽度自适应胶囊且中心控制组在窄宽下切换紧凑尺寸。
+[INPUT]: 依赖 androidx.compose.ui.unit.dp 与 Dp、androidx.compose.foundation.shape.CircleShape 与 androidx.compose.ui.graphics.Shape
+[OUTPUT]: 导出 AppRadii（small 8dp、control 12dp、card 18dp、sheet 24dp、pill 全圆角 CircleShape）、AppComponentTokens（HairlineWidth 1dp、TouchTarget 48dp、ButtonHeight 48dp、ButtonCornerRadius 12dp、FieldLeadingIconSize 20dp、ChipMinHeight 48dp/ChipMinWidth 48dp、IconButtonSize 48dp 与 IconButtonCornerRadius 24dp、形状体系圆角 ShapeCornerRadiusExtraSmall 8dp/ShapeCornerRadiusSmall 12dp/ShapeCornerRadiusMedium 18dp/ShapeCornerRadiusLarge 24dp/ShapeCornerRadiusExtraLarge 24dp（large 别名）、CardBorderWidth 1dp、SelectionBorderWidth 2dp/紧凑 1.5dp、CheckboxSize 24dp/边框 1.5dp、GroupedCardCornerRadius 18dp、NoElevation 0dp、SemanticsAnchorSize 1dp、BadgePaddingVertical 2dp/BadgeContentGap 2dp/BadgeMaxWidth 96dp/StatusDotSize 6dp、EmptyStateIconContainerSize 56dp、BrandMarkSize 72dp、SwitchFocusCornerRadius 24dp、BadgeRadius 8dp、ProgressHeight 4dp、ProgressThinHeight 2dp、ProgressSeparatorWidth 1dp、MenuShadowElevation 3dp、Spinner 小/中/大三档尺寸与线宽、ScrubBubbleWidth 76dp 最小宽/ScrubBubblePreviewWidth 188dp 最小宽/ScrubPreviewWidth 176dp/ScrubPreviewHeight 100dp/ScrubPreviewLift 140dp）、AppLayout（页面左右/底部基线、顶栏分隔线间距、分组 inset、对话框尺寸、单栏/横幅限宽）、AppList（列表行最小高度/内边距/行距/媒体缩略图尺寸，新增共享媒体列表行 mediaRowMinHeight 64dp / mediaRowPaddingHorizontal 16dp / mediaRowPaddingVertical 12dp / mediaRowThumbWidth 96dp / mediaRowThumbHeight 54dp）、AppCard（卡片内边距与行内边距）、AppHomeLayout（首页 Hero 横竖屏最小高度）、AppThemePreviewTokens（主题迷你样张色块与线条尺寸及 previewHeight 64dp 预览容器高度）、AppSettingsLayout（设置一级菜单与入口行尺寸）、AppPlayerLayout（播放器布局与进度条/按钮保留尺寸、步进按钮最小边 52dp 自适应胶囊宽与 28dp 圆角、中心控制组 304dp 常规所需宽与 48/48/48dp 紧凑尺寸/24dp 圆角 token 与横屏音频页歌词块/封面信息区/封面最小边长预留 token）
+[POS]: ui/theme 的组件级 token 真相源。AppRadii 定义新四档圆角与胶囊形状，legacy AppComponentTokens.ShapeCornerRadius* 与 AppShapes 同源重指向 8/12/18/24/24；按钮、芯片、图标按钮、描边与角标尺寸统一引用，避免界面散落魔法常量；播放器步进按钮按宽度自适应胶囊且中心控制组在窄宽下切换紧凑尺寸。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.theme
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/** 形状圆角语义 token：小 8 / 控件 12 / 卡片 18 / 弹层顶角 24 / 胶囊全圆角。 */
+object AppRadii {
+    val small: Dp = 8.dp
+    val control: Dp = 12.dp
+    val card: Dp = 18.dp
+    val sheet: Dp = 24.dp
+    val pill: Shape = CircleShape
+}
 
 object AppComponentTokens {
     /** 全局最小触控高度（48dp）。 */
@@ -23,12 +34,15 @@ object AppComponentTokens {
     /** ChoiceChip 最小宽度（短标签同样保证 48dp 触控热区）。 */
     val ChipMinWidth: Dp = TouchTarget
 
-    /** 形状体系各档圆角（与 AppShapes 同源，供焦点环按 shape 对齐角半径；extraLarge 复用 large 的 24dp 以兼容 Material3 弹层槽位）。 */
-    val ShapeCornerRadiusExtraSmall: Dp = 8.dp
-    val ShapeCornerRadiusSmall: Dp = 12.dp
-    val ShapeCornerRadiusMedium: Dp = 16.dp
-    val ShapeCornerRadiusLarge: Dp = 24.dp
-    val ShapeCornerRadiusExtraLarge: Dp = 24.dp
+    /** 发丝描边宽度（1dp）。 */
+    val HairlineWidth: Dp = 1.dp
+
+    /** 形状体系各档圆角（与 AppRadii 同源，供焦点环按 shape 对齐角半径；extraLarge 复用 large 的 24dp 以兼容 Material3 弹层槽位）。 */
+    val ShapeCornerRadiusExtraSmall: Dp = AppRadii.small
+    val ShapeCornerRadiusSmall: Dp = AppRadii.control
+    val ShapeCornerRadiusMedium: Dp = AppRadii.card
+    val ShapeCornerRadiusLarge: Dp = AppRadii.sheet
+    val ShapeCornerRadiusExtraLarge: Dp = AppRadii.sheet
 
     /** 独立图标按钮触达尺寸。 */
     val IconButtonSize: Dp = TouchTarget
@@ -152,6 +166,13 @@ object AppList {
     val mediaThumbHeight: Dp = 64.dp
     val compactThumbWidth: Dp = 84.dp
     val compactThumbHeight: Dp = 48.dp
+
+    /** 共享媒体列表行规格：左右 16、上下 12、最小高 64、缩略图 96×54。 */
+    val mediaRowMinHeight: Dp = 64.dp
+    val mediaRowPaddingHorizontal: Dp = Spacing.s16
+    val mediaRowPaddingVertical: Dp = Spacing.s12
+    val mediaRowThumbWidth: Dp = 96.dp
+    val mediaRowThumbHeight: Dp = 54.dp
 }
 
 /** 首页 Hero 卡片最小高度。 */

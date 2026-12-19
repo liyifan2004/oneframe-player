@@ -47,11 +47,13 @@ kover {
             excludes {
                 androidGeneratedClasses()
                 classes(
-                    "*_Impl",
-                    "*_Factory",
-                    "*ComposableSingletons$*",
-                    "*${'$'}WhenMappings",
-                    "*_MembersInjector",
+                    "*.*_Impl",
+                    "*.*_Impl$*",
+                    "*.*_Factory",
+                    "*.*_Factory$*",
+                    "*.*ComposableSingletons$*",
+                    "*.*${'$'}WhenMappings",
+                    "*.*_MembersInjector",
                 )
             }
         }

@@ -82,18 +82,19 @@ class AppDropdownMenuFocusGateTest {
         val start = code.indexOf("fun AppDropdownMenuItem(")
         val end = code.indexOf("\n}\n", start)
         val itemCode = code.substring(start, end)
+        val slotStart = code.indexOf("private fun MenuItemIconSlot(")
+        assertTrue("AppDropdownMenu.kt 必须提供固定图标槽 MenuItemIconSlot", slotStart >= 0)
+        val slotCode = code.substring(slotStart, start)
         assertTrue(
-            "AppDropdownMenuItem 必须无条件渲染固定 20dp 前导图标槽",
-            Regex("""Box\(\s*modifier = Modifier\.size\(AppIconSize\.s20\)""").containsMatchIn(itemCode),
+            "MenuItemIconSlot 必须无条件渲染固定 20dp 图标槽",
+            Regex("""Box\(\s*modifier = Modifier\.size\(AppIconSize\.control\),""").containsMatchIn(slotCode) &&
+                slotCode.contains("if (icon != null)"),
         )
-        val iconSlotIndex = itemCode.indexOf("Modifier.size(AppIconSize.s20)")
-        val leadingConditionIndex = itemCode.indexOf("if (leadingIcon != null)")
+        val leadingIndex = itemCode.indexOf("MenuItemIconSlot(icon = leadingIcon")
         val gapIndex = itemCode.indexOf("Spacer(Modifier.width(Spacing.s12))")
         assertTrue(
             "无图标项也必须保留前导槽与固定间距，保证带图标项与纯文字项文字左对齐",
-            iconSlotIndex >= 0 &&
-                leadingConditionIndex > iconSlotIndex &&
-                gapIndex > leadingConditionIndex,
+            leadingIndex >= 0 && gapIndex > leadingIndex,
         )
     }
 
@@ -111,14 +112,15 @@ class AppDropdownMenuFocusGateTest {
         )
         assertTrue(
             "AppDropdownMenu 必须在 expanded 且 TV/键盘输入时等待一帧聚焦首项",
-            menuCode.contains("LaunchedEffect(expanded, televisionOrKeyboardInput)") &&
-                menuCode.contains("withFrameNanos") &&
-                menuCode.contains("menuFocusRequester.requestFocus()"),
+            code.contains("LaunchedEffect(expanded, televisionOrKeyboardInput)") &&
+                code.contains("withFrameNanos") &&
+                code.contains("menuFocusRequester.requestFocus()") &&
+                code.contains("var focused = state.hasFocus"),
         )
         assertTrue(
             "AppDropdownMenu 必须以菜单容器 onFocusChanged 的真实 hasFocus 判定聚焦成败",
-            menuCode.contains(".onFocusChanged { menuHasFocus = it.hasFocus }") &&
-                menuCode.contains("var focused = menuHasFocus"),
+            menuCode.contains(".onFocusChanged { focusState.hasFocus = it.hasFocus }") &&
+                code.contains("var focused = state.hasFocus"),
         )
         assertTrue(
             "AppDropdownMenu 首次聚焦失败必须 moveFocusOrClear/moveFocus(Next) 兜底",

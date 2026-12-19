@@ -164,12 +164,12 @@ class FolderMetaAndActionGateTest {
         val mediaRow = items.substring(mediaRowStart, mediaRowEnd)
         val sharedRow = codeOf("ui/components/MediaListRow.kt")
         assertTrue(
-            "目录媒体列表行复用共享 MediaListRow 并沿用 shapes.small 圆角",
+            "目录媒体列表行复用共享 MediaListRow 并沿用 AppRadii.control 圆角",
             mediaRow.contains("SharedMediaListRow(") &&
                 !mediaRow.contains("MaterialTheme.shapes.medium") &&
-                sharedRow.contains("val shape = MaterialTheme.shapes.small") &&
+                sharedRow.contains("val shape = RoundedCornerShape(AppRadii.control)") &&
                 sharedRow.contains(".clip(shape)") &&
-                sharedRow.contains("shape = shape,"),
+                sharedRow.contains("shape = thumbnailShape,"),
         )
         val grid = codeOf("ui/folder/FolderMediaGridTile.kt")
         assertTrue(

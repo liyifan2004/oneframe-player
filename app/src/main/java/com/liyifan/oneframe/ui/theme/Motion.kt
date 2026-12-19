@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.compose.animation.core（CubicBezierEasing、Easing、SpringSpec、spring）
-[OUTPUT]: 导出 MotionDuration（Micro/Fast/Standard/Comfortable/Entrance/Slow/BreadcrumbScroll 毫秒 token）、MotionEasing（Standard、Emphasized 强减速、EmphasizedDecelerate 进入减速、EmphasizedAccelerate 退出加速曲线）与 MotionSpring（Smooth 弹簧 token）
-[POS]: ui/theme 的动效唯一真相源。页面转场、浮层显隐、缩略图淡入与选中变色统一引用这里的时长与缓动 token，同类进入淡入使用 EmphasizedDecelerate、退出淡出使用 EmphasizedAccelerate，界面代码不写动画魔法数字；按住重复与 HUD/自动隐藏等交互停留时序位于 domain.InteractionTiming。
+[INPUT]: 依赖 androidx.compose.animation.core（CubicBezierEasing、Easing、SpringSpec、spring）与 androidx.compose.ui.unit.dp / Dp
+[OUTPUT]: 导出 MotionDuration（Micro/Fast/Standard/Comfortable/Entrance/Slow/BreadcrumbScroll 毫秒 token）、MotionEasing（Standard、Emphasized、EmphasizedDecelerate、EmphasizedAccelerate）、MotionSpring（Smooth 弹簧保留）、Motion（micro/short/medium 三档阻尼比 1.0 spring 与 Enter/Exit 进出预设：淡入 + Y 8dp→0、淡出 + Y 0→4dp 用 micro）
+[POS]: ui/theme 的动效唯一真相源。新组件使用 Motion.micro(1200)/short(700)/medium(420) 无回弹 spring 与进/出预设（进用 short、出用 micro，位移 Y 8→0 与 0→4dp），旧 MotionDuration/MotionEasing/MotionSpring.Smooth 保留供 W1–W4 迁移；界面代码不写动画魔法数字、tween 与自定义曲线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,8 +11,10 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
-/** 全局动效时长阶梯（毫秒）。 */
+/** 全局动效时长阶梯（毫秒）。legacy 保留，W1–W4 迁移后删除。 */
 object MotionDuration {
     /** 120ms：微反馈、加载淡出与 HUD 淡入。 */
     const val Micro: Int = 120
@@ -36,7 +38,7 @@ object MotionDuration {
     const val BreadcrumbScroll: Int = 60
 }
 
-/** 全局动效缓动 token。 */
+/** 全局动效缓动 token。legacy 保留，W1–W4 迁移后删除。 */
 object MotionEasing {
     /** M3 标准曲线 (0.2, 0, 0, 1)，用于位置与尺寸变化。 */
     val Standard: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -51,8 +53,36 @@ object MotionEasing {
     val EmphasizedAccelerate: Easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 }
 
-/** 全局弹簧动效 token（可中断的物理过渡）。 */
+/** 全局弹簧动效 token（可中断的物理过渡）。legacy Smooth 保留，W1–W4 迁移后删除。 */
 object MotionSpring {
     /** 柔和落位：卡片与浮层位置过渡。 */
     val Smooth: SpringSpec<Float> = spring(dampingRatio = 0.9f, stiffness = 260f)
+}
+
+/** 新三档 spring：阻尼比固定 1.0（无回弹/过冲），stiffness 1200 / 700 / 420。 */
+object Motion {
+    /** 约 120ms：按压、开关、选中态、退出、快速状态切换。 */
+    val micro: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 1200f)
+
+    /** 约 180ms：提示进出、底栏显隐、列表项入场、页面转场。 */
+    val short: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 700f)
+
+    /** 约 220ms：底部弹层、展开与收回（同一元素）。 */
+    val medium: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 420f)
+
+    /** 进入预设：淡入 + 位移 Y 8dp→0，用 short。 */
+    object Enter {
+        val offsetY: Dp = 8.dp
+        val spec: SpringSpec<Float> = short
+        const val alphaFrom: Float = 0f
+        const val alphaTo: Float = 1f
+    }
+
+    /** 退出预设：淡出 + 位移 Y 0→4dp，用 micro。 */
+    object Exit {
+        val offsetY: Dp = 4.dp
+        val spec: SpringSpec<Float> = micro
+        const val alphaFrom: Float = 1f
+        const val alphaTo: Float = 0f
+    }
 }

@@ -42,8 +42,8 @@ class ComponentRound14GateTest {
         )
         assertTrue(
             "菜单首个可聚焦项请求失败后必须经弹窗自身 FocusManager 执行 moveFocusOrClear",
-            menuCode.contains("menuFocusFallbackRequested = true") &&
-                contentCode.contains("LaunchedEffect(menuFocusFallbackRequested)") &&
+            code.contains("state.fallbackRequested = true") &&
+                contentCode.contains("LaunchedEffect(focusState.fallbackRequested)") &&
                 contentCode.contains("menuFocusManager.moveFocusOrClear()"),
         )
         assertFalse(
@@ -52,9 +52,9 @@ class ComponentRound14GateTest {
         )
         assertTrue(
             "菜单展开首焦与重试逻辑保持保留",
-            menuCode.contains("LaunchedEffect(expanded, televisionOrKeyboardInput)") &&
-                menuCode.contains("menuFocusRequester.requestFocus()") &&
-                menuCode.contains("var focused = menuHasFocus"),
+            code.contains("LaunchedEffect(expanded, televisionOrKeyboardInput)") &&
+                code.contains("menuFocusRequester.requestFocus()") &&
+                code.contains("var focused = state.hasFocus"),
         )
     }
 
@@ -74,9 +74,10 @@ class ComponentRound14GateTest {
         )
         val card = codeOf("ui/components/AppCardContainer.kt")
         assertTrue(
-            "自有调用方 AppCardClickableContainer 必须透传 onClickLabel",
-            card.contains("onClickLabel: String? = null") &&
-                card.contains("onClickLabel = onClickLabel"),
+            "死代码 AppCardClickableContainer 已删除，静态卡片保持无描边且可点击卡由 AppClickableSurface 承担",
+            !card.contains("fun AppCardClickableContainer(") &&
+                !card.contains("BorderStroke(") &&
+                surface.contains("hapticTier: HapticTier = HapticTier.TAP"),
         )
     }
 
@@ -89,7 +90,7 @@ class ComponentRound14GateTest {
         )
         assertTrue(
             "标签菜单媒体计数必须使用 tabular() 等宽数字避免选中态数字宽度跳动",
-            code.contains("style = MaterialTheme.typography.bodySmall.tabular()") &&
+            code.contains("style = AppTextStyles.caption.tabular()") &&
                 code.contains("text = trailingText"),
         )
     }
@@ -98,9 +99,10 @@ class ComponentRound14GateTest {
     fun text_button_defaults_disabled_content_to_text_tertiary() {
         val code = codeOf("ui/components/AppTextButton.kt")
         assertTrue(
-            "AppTextButton 默认 colors 的禁用内容色必须取 appColors.textTertiary",
-            code.contains("disabledContentColor = appColors.textTertiary") &&
-                code.contains("import com.liyifan.oneframe.ui.theme.appColors"),
+            "AppTextButton 默认 colors 的内容色取 appDesignPalette.accent、禁用内容色取 appDesignPalette.textTertiary",
+            code.contains("contentColor = appDesignPalette.accent") &&
+                code.contains("disabledContentColor = appDesignPalette.textTertiary") &&
+                code.contains("import com.liyifan.oneframe.ui.theme.appDesignPalette"),
         )
         assertFalse(
             "不得继续使用 M3 默认 38% onSurface 禁用色",
@@ -113,6 +115,12 @@ class ComponentRound14GateTest {
                 code.contains("colors.disabledContainerColor") &&
                 code.contains("colors.contentColor") &&
                 code.contains("colors.disabledContentColor"),
+        )
+        assertTrue(
+            "AppTextButton ghost 默认无底无描边并接入 TAP 触觉与按下 0.98",
+            code.contains("haptics.perform(HapticTier.TAP)") &&
+                code.contains("animationSpec = Motion.micro") &&
+                code.contains("AppTextStyles.label"),
         )
     }
 

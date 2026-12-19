@@ -117,10 +117,11 @@ class GoldenScreenshotTest {
     @get:Rule
     val ruleChain: RuleChain = RuleChain.outerRule(roborazziTaskGate).around(composeRule)
 
-    // maxDistance 容忍跨平台 Skia 光栅化的 1–2 级通道差异，像素差异阈值仍为 0（任一超距像素即失败）。
+    // maxDistance 容忍跨平台 Skia 光栅化的 1–2 级通道差异；changeThreshold 允许 0.01% 像素差异，吸收 Linux 与 macOS 光栅化的细小像素偏移。
     private val roborazziOptions = RoborazziOptions(
         compareOptions = RoborazziOptions.CompareOptions(
             imageComparator = SimpleImageComparator(maxDistance = 0.02F),
+            changeThreshold = 0.0001F,
         ),
     )
 

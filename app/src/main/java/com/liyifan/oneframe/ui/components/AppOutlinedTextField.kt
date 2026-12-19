@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BasicTextField、interaction.MutableInteractionSource/collectIsFocusedAsState、background/border/clip、offset、布局、shape.Shape）、Material3（Icon/Text/MaterialTheme/LocalContentColor）、runtime（Composable/CompositionLocalProvider/getValue/setValue/mutableIntStateOf/remember）、foundation 文本键盘（KeyboardOptions/KeyboardActions）、ui.graphics（Color、SolidColor、ImageVector）、ui.layout.onSizeChanged、ui.platform（LocalFocusManager、LocalSoftwareKeyboardController）、ui.semantics（clearAndSetSemantics、contentDescription、error、semantics）、ui.text.TextStyle、ui.unit.IntOffset、同包 appFocusRingForShape/rememberTelevisionOrKeyboardInput/releaseFocusOnBack、ui.theme（appColors、controlBorder、hiddenLabelSlotColor、AppComponentTokens、Spacing）
-[OUTPUT]: 导出 AppOutlinedTextField 统一填充式输入框组件与 internal 纯规则 resolveTextFieldVisualState、shouldShowTextFieldLabel、textFieldEmptyHint、textFieldEmptyInputOffsetPx；surfaceElevated 填充容器、1dp controlBorder/accent/error/borderSubtle 描边、shapes.small/medium 圆角、48dp 最小高度、聚焦时经共享 interactionSource 与 appFocusRingForShape 按实体 shape 叠加 focus 焦点环、可选 label/placeholder/supportingText/errorMessage/leading/trailing 图标、IME/键盘动作、禁用态与 error 语义关联、内置 TV/键盘 Back/Escape 释放焦点与软键盘；label 行始终预留固定结构高度，空值仅显示 placeholder（缺省回退 label）并以 label 作为可访问名称，空值态经 textFieldEmptyInputOffsetPx 将输入区上移标签行高一半与前置图标及整行垂直居中对齐，非空值时 label 以小标签显示于输入区上方
-[POS]: ui/components 的唯一输入框入口。搜索框、重命名与网络地址弹窗、标签输入等统一经 BasicTextField + decorationBox 绘制填充式外观，保持调用方传入 modifier 上的 focusRequester/semantics/liveRegion；聚焦态复用 BasicTextField 的 interactionSource 经 appFocusRingForShape 在输入框容器上绘制 accent/onAccent 焦点环并随输入模式增强，与错误红描边语义分离；候选 label 存在时始终渲染同一行高的小标签槽（未展示时以 appColors.hiddenLabelSlotColor 完全透明占位且 clearAndSetSemantics 清空语义），使空值/有值/聚焦切换时输入框高度稳定不跳动；空值仅渲染一行 placeholder（无 placeholder 时回退 label），非空时标签槽显示 label 颜色，空值态通过语义 contentDescription 保留 label 可访问名称避免双行重复；内置 Modifier.releaseFocusOnBack 在 TV/键盘输入下先消费 Back/Escape 释放焦点与软键盘（触屏透传）；error 语义只取非空 errorMessage，缺省时即使 isError 也不把 supportingText/计数当错误描述或设置 error 语义。
+[INPUT]: 依赖 Compose foundation（BasicTextField、interaction.MutableInteractionSource/collectIsFocusedAsState、background/border/clip、offset、布局、shape.Shape）、Material3（Icon/Text/LocalContentColor）、runtime（Composable/CompositionLocalProvider/getValue/setValue/mutableIntStateOf/remember）、foundation 文本键盘（KeyboardOptions/KeyboardActions）、ui.graphics（Color、SolidColor、ImageVector）、ui.layout.onSizeChanged、ui.platform（LocalFocusManager、LocalSoftwareKeyboardController）、ui.semantics（clearAndSetSemantics、contentDescription、error、semantics）、ui.text.TextStyle、ui.unit.IntOffset、同包 appFocusRingForShape/rememberTelevisionOrKeyboardInput/releaseFocusOnBack、ui.theme（AppComponentTokens、AppSpacing、AppTextStyles、AppTransparent、Spacing、appDesignPalette）
+[OUTPUT]: 导出 AppOutlinedTextField 统一输入框组件与 internal 纯规则 resolveTextFieldVisualState、shouldShowTextFieldLabel、textFieldEmptyHint、textFieldEmptyInputOffsetPx；surface 填充容器（禁用 surfaceSunken）、1dp borderControl/danger/borderHairline 描边、radiusControl 12dp 圆角、48dp 最小高度、聚焦时经共享 interactionSource 与 appFocusRingForShape 按实体 shape 叠加 2dp focusRing 焦点环（TV/键盘 3dp）、可选 label/placeholder/supportingText/errorMessage/leading/trailing 图标、IME/键盘动作、禁用态与 error 语义关联、内置 TV/键盘 Back/Escape 释放焦点与软键盘；输入文字 AppTextStyles.body、标签/占位/支持文案 AppTextStyles.caption，label 行始终预留固定结构高度
+[POS]: ui/components 的唯一输入框入口。搜索框、重命名与网络地址弹窗、标签输入等统一经 BasicTextField + decorationBox 绘制填充式外观，保持调用方传入 modifier 上的 focusRequester/semantics/liveRegion；聚焦态复用 BasicTextField 的 interactionSource 经 appFocusRingForShape 在输入框容器上绘制焦点环并随输入模式增强，与错误 danger 描边语义分离；候选 label 存在时始终渲染同一行高的小标签槽（未展示时以 AppTransparent 完全透明占位且 clearAndSetSemantics 清空语义），使空值/有值/聚焦切换时输入框高度稳定不跳动；空值仅渲染一行 placeholder（无 placeholder 时回退 label），非空时标签槽显示 label，空值态通过语义 contentDescription 保留 label 可访问名称；内置 Modifier.releaseFocusOnBack；error 语义只取非空 errorMessage。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,7 +26,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -50,10 +49,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.IntOffset
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.AppTransparent
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.controlBorder
-import com.liyifan.oneframe.ui.theme.hiddenLabelSlotColor
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 internal enum class AppTextFieldVisualState {
     DISABLED,
@@ -102,9 +102,10 @@ fun AppOutlinedTextField(
     trailingIcon: (@Composable () -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
-    shape: Shape = MaterialTheme.shapes.small,
+    textStyle: TextStyle = AppTextStyles.body,
+    shape: Shape = AppShapeControl,
 ) {
+    val palette = appDesignPalette
     val normalizedError = errorMessage?.takeIf { it.isNotBlank() }
     val visibleSupporting = when {
         isError && normalizedError != null -> normalizedError
@@ -131,25 +132,26 @@ fun AppOutlinedTextField(
         isError = isError,
         focused = focused,
     )
+    val containerColor = if (enabled) palette.surface else palette.surfaceSunken
     val borderColor = when (visualState) {
-        AppTextFieldVisualState.DISABLED -> appColors.borderSubtle
-        AppTextFieldVisualState.ERROR -> appColors.error
-        AppTextFieldVisualState.FOCUSED -> appColors.accent
-        AppTextFieldVisualState.DEFAULT -> appColors.controlBorder
+        AppTextFieldVisualState.DISABLED -> palette.borderHairline
+        AppTextFieldVisualState.ERROR -> palette.danger
+        AppTextFieldVisualState.FOCUSED -> palette.borderControl
+        AppTextFieldVisualState.DEFAULT -> palette.borderControl
     }
     val labelColor = when (visualState) {
-        AppTextFieldVisualState.DISABLED -> appColors.textTertiary
-        AppTextFieldVisualState.ERROR -> appColors.error
-        AppTextFieldVisualState.FOCUSED -> appColors.accent
-        AppTextFieldVisualState.DEFAULT -> appColors.textTertiary
+        AppTextFieldVisualState.DISABLED -> palette.textTertiary
+        AppTextFieldVisualState.ERROR -> palette.danger
+        AppTextFieldVisualState.FOCUSED -> palette.textSecondary
+        AppTextFieldVisualState.DEFAULT -> palette.textTertiary
     }
     val iconTint = when (visualState) {
-        AppTextFieldVisualState.DISABLED -> appColors.textTertiary
-        AppTextFieldVisualState.ERROR -> appColors.error
-        else -> appColors.textSecondary
+        AppTextFieldVisualState.DISABLED -> palette.textTertiary
+        AppTextFieldVisualState.ERROR -> palette.danger
+        else -> palette.textSecondary
     }
-    val textColor = if (enabled) appColors.textPrimary else appColors.textTertiary
-    val supportingColor = if (isError && normalizedError != null) appColors.error else appColors.textTertiary
+    val textColor = if (enabled) palette.textPrimary else palette.textTertiary
+    val supportingColor = if (isError && normalizedError != null) palette.danger else palette.textSecondary
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -168,7 +170,7 @@ fun AppOutlinedTextField(
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         interactionSource = interactionSource,
-        cursorBrush = SolidColor(if (isError) appColors.error else appColors.accent),
+        cursorBrush = SolidColor(if (isError) palette.danger else palette.accent),
         decorationBox = { innerTextField ->
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -176,8 +178,8 @@ fun AppOutlinedTextField(
                         .fillMaxWidth()
                         .heightIn(min = AppComponentTokens.TouchTarget)
                         .clip(shape)
-                        .background(appColors.surfaceElevated)
-                        .border(AppComponentTokens.CardBorderWidth, borderColor, shape)
+                        .background(containerColor)
+                        .border(AppComponentTokens.HairlineWidth, borderColor, shape)
                         .appFocusRingForShape(
                             interactionSource = interactionSource,
                             shape = shape,
@@ -202,8 +204,8 @@ fun AppOutlinedTextField(
                         if (accessibleLabel != null) {
                             Text(
                                 text = accessibleLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (showFloatingLabel) labelColor else appColors.hiddenLabelSlotColor,
+                                style = AppTextStyles.caption,
+                                color = if (showFloatingLabel) labelColor else AppTransparent,
                                 modifier = Modifier
                                     .onSizeChanged { size ->
                                         labelHeightPx = size.height
@@ -233,15 +235,15 @@ fun AppOutlinedTextField(
                             if (value.isEmpty() && emptyHint != null) {
                                 Text(
                                     text = emptyHint,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = appColors.textTertiary,
+                                    style = AppTextStyles.caption,
+                                    color = palette.textTertiary,
                                 )
                             }
                             innerTextField()
                         }
                     }
                     if (trailingIcon != null) {
-                        Spacer(Modifier.width(Spacing.s4))
+                        Spacer(Modifier.width(AppSpacing.tightGap))
                         CompositionLocalProvider(LocalContentColor provides iconTint) {
                             trailingIcon()
                         }
@@ -250,7 +252,7 @@ fun AppOutlinedTextField(
                 if (visibleSupporting != null) {
                     Text(
                         text = visibleSupporting,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = AppTextStyles.caption,
                         color = supportingColor,
                         modifier = Modifier.padding(start = Spacing.s12, top = Spacing.s4),
                     )

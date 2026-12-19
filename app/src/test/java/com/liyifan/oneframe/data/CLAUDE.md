@@ -12,7 +12,7 @@ members:
   MediaAssociationSnapshotTest.kt: 移除前外挂字幕/歌词关联快照、空输入与缺失存储回退、按 URI 过滤、移除后清理与撤销写回、读取/写回失败记录 AppLog 且不外泄异常的纯 JVM 测试（6 个用例）
   MediaRepositoryRecentHistoryTest.kt: getRecentHistory 按 lastPlayedAt/id 倒序、排除隐藏与未播放条目、limit 截断与默认上限测试；getHistoryIncludingHidden 保留隐藏已播条目顺序测试
   MediaItemProgressTest.kt: MediaItemEntity.progressFraction() 扩展单测（正常比例、越界夹取、未播放/未知时长回退 0）
-  MediaLibrarySchemaGateTest.kt: 纯 JVM 迁移/索引源码门禁（校验 schema 9.json 版本 9 与 identityHash 闭环、四个 media_items 索引含复合搜索索引 index_media_items_isHidden_addedAt_id 的列顺序、不含 media_items_fts 与 FTS 触发器；校验 8.json 历史基线无 FTS 与 7.json 仍保留 FTS4 配置；校验数据库 version 9、MIGRATION_8_9 新建复合索引并注册、MIGRATION_7_8 删除触发器与虚拟表、MIGRATION_6_7 历史保留、FTS 实体文件已删与 DAO 含 searchIdsByPatterns 且无 FTS 查询）
+  MediaLibrarySchemaGateTest.kt: 纯 JVM 迁移/索引源码门禁（校验 schema 10.json 版本 10 与 identityHash 闭环、undo_log 建表字段与 index_undo_log_expiresAt 索引且既有五表保留；校验 schema 9.json 版本 9 与 identityHash 闭环、四个 media_items 索引含复合搜索索引 index_media_items_isHidden_addedAt_id 的列顺序、不含 media_items_fts 与 FTS 触发器；校验 8.json 历史基线无 FTS 与 7.json 仍保留 FTS4 配置；校验数据库 version 10、MIGRATION_9_10 新建 undo_log 与 expiresAt 索引且不修改既有表并注册、MIGRATION_8_9 新建复合索引并注册、MIGRATION_7_8 删除触发器与虚拟表、MIGRATION_6_7 历史保留、FTS 实体文件已删与 DAO 含 searchIdsByPatterns 且无 FTS 查询）
   MediaRepositorySearchTest.kt: MediaRepository.searchItems 搜索路径单测（单次多模式 id 查询后批量取实体保序与多词 AND/隐藏过滤/排序、man 同时命中 Man 与 Batman、tar 命中 Star Wars 词中子串且 art 不误命中的子串语义、词元跨标题与文件名命中、LIKE 通配符转义与空格查询不查库、与 matchesQuery 语义一致）
   PlaybackStateSnapshotStoreTest.kt: 进程内播放状态快照单测（初始未观测、noteEngineObserved、record 写入并标记观测、覆盖旧快照、noteEngineObserved 保留既有快照、resetForTest 清空快照与观测标记、并发读写快照配对一致）
   SubtitleCandidateQueryTest.kt: 同目录字幕候选扫描查询参数纯 JVM 单测（真实存储根相对目录样例下 API 29 RELATIVE_PATH = `目录/` 查询与 LIKE 通配符转义、API 26–28 DATA 前缀回退、Android 11+ 与根目录/空目录/空主干不构造查询、共享平台能力判定矩阵，5 个用例）
@@ -27,4 +27,5 @@ members:
   MediaBackupRepositoryTest.kt: 媒体库备份仓储单测（导出仅含进度/收藏/标签/隐藏条目并按 URI 排序与标签自然序、导入写回进度/时间/收藏/隐藏并按 URI 新建或复用标签且未知 URI 跳过、空条目零统计、未注入 TagDao 全部标签关联计入失败、标签创建异常记录日志并按关联计失败、重复 URI 合并与空标签过滤，6 个用例）
   MissingMediaScannerTest.kt: 失效媒体扫描执行器与仓库入口单测（三态分类保序、检查异常计 UNKNOWN 并记录日志、UNKNOWN 过半中止清空候选、缺少权限原因、恰好半数不中止、固定 4 并发上限、取消异常重抛、findMissingMediaIds 未注入/空库/无权限预检/含隐藏条目扫描，11 个用例）
   PreferencesConvergenceGateTest.kt: ENG-11 偏好存储源码门禁（AppPreferences 惰性获取/异常记录/安全编辑/可注入后端、AppSettingsRepository 与歌词/字幕关联存储统一走 AppPreferences、AppLanguageStore 保留 attach 上下文直接读取例外、ui 层目录偏好/网络媒体历史/导入浏览/通知权限/搜索/播放器存储统一经 AppPreferences 且无直接 getSharedPreferences）
+  undo/CLAUDE.md: 撤销基础设施单元测试子包（载荷编解码类型无损与非法载荷拒绝、Robolectric 内存 Room 删除/更新/新增主键撤销恢复、事务回滚、过期清理、offers 与损坏载荷）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

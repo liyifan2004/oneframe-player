@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.tv.material3 的 ListItem、ListItemDefaults、Border；依赖 Compose foundation（BorderStroke、layout.Arrangement/Box/Column/Row/Spacer/fillMaxWidth/height/heightIn/padding/width、draw.clip）、Material3（MaterialTheme 别名 M3MaterialTheme）、runtime Composable、ui（Alignment、Modifier、focus.focusRequester 透传、semantics Role.Button/contentDescription/onClick/onLongClick/role/selected/semantics、text.style.TextOverflow）、domain.MediaType、同包 ui.components（DurationBadge、HighlightedText、MediaThumbnail、PlaybackProgressBar）、ui.theme（AppComponentTokens、AppIconSize、AppList、AppTransparent、MediaOverlayTokens、Spacing、appColors）与同包 TvComponentPolicy、TvTheme
+[INPUT]: 依赖 androidx.tv.material3 的 ListItem、ListItemDefaults、Border；依赖 Compose foundation（BorderStroke、layout.Arrangement/Box/Column/Row/Spacer/fillMaxWidth/height/heightIn/padding/width、draw.clip）、Material3（LocalContentColor、ProvideTextStyle）、runtime（Composable、CompositionLocalProvider）、ui（Alignment、Modifier、focus.focusRequester 透传、semantics Role.Button/contentDescription/onClick/onLongClick/role/selected/semantics、text.style.TextOverflow）、domain.MediaType、同包 ui.components（DurationBadge、HighlightedText、MediaThumbnail、PlaybackProgressBar、HapticTier、LocalAppHaptics）、ui.theme（AppComponentTokens、AppIconSize、AppList、AppRadii、AppSpacing、AppTextStyles、AppTransparent、MediaOverlayTokens、Spacing、appDesignPalette）与同包 TvComponentPolicy、TvTheme
 [OUTPUT]: 导出内部组合函数 TvMediaListRow(title, uri, mediaType, onClick, modifier, itemModifier, durationMs, progressFraction, stackActions, onClickLabel, contentDescription, highlightQuery, subtitle, metadata, trailing, leading, onLongClick, onLongClickLabel, selected)
-[POS]: ui/components/tv 的 TV 媒体列表行组件，映射 tv-material ListItem。ListItem 经 ListItemDefaults.shape/colors/scale/border 配置 shapes.small 圆角、accentContainer 焦点/选中底色、3dp accent 焦点描边、focusedScale 取自 resolveTvComponentVisualPolicy 与 48dp 最小行高；外层 Box mergeDescendants 声明 Role.Button、点击与长按标签及选中语义；前导槽与 112×63 无描边缩略图（时长角标与续播进度条）置入 leadingContent，副标题与元信息槽置入 supportingContent，行尾操作置于 ListItem 外侧以保证收藏/更多按钮保持独立可聚焦语义节点，stackActions 时移至行下方右对齐；供目录媒体列表行在电视设备上替换手机行。
+[POS]: ui/components/tv 的 TV 媒体列表行组件，映射 tv-material ListItem。ListItem 经 ListItemDefaults.shape/colors/scale/border 配置 AppRadii.control 圆角、surfaceSunken 聚焦/按下底色、accentSoft 选中底色与 onAccentSoft 选中文字、3dp focusRing 焦点描边、不缩放焦点与 48dp 最小行高；外层 Box mergeDescendants 声明 Role.Button、点击与长按标签及选中语义，点击触发 tap 档触觉；前导槽与 96×54 圆角 8dp 无描边缩略图（时长角标与续播进度条）置入 leadingContent，item 字阶高亮标题置于 headlineContent，caption 副标题与元信息槽置入 supportingContent，行尾操作置于 ListItem 外侧以保证收藏/更多按钮保持独立可聚焦语义节点，stackActions 时移至行下方右对齐；供目录媒体列表行在电视设备上替换手机行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,7 +18,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,17 +39,21 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.DurationBadge
+import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.HighlightedText
+import com.liyifan.oneframe.ui.components.LocalAppHaptics
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppList
+import com.liyifan.oneframe.ui.theme.AppRadii
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.AppTransparent
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
-import androidx.compose.material3.MaterialTheme as M3MaterialTheme
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 @Composable
 internal fun TvMediaListRow(
@@ -149,16 +157,19 @@ private fun TvListRowItem(
     onLongClickLabel: String? = null,
     selected: Boolean? = null,
 ) {
+    val palette = appDesignPalette
+    val haptics = LocalAppHaptics.current
     val clampedProgress = progressFraction.coerceIn(0f, 1f)
-    val shape = M3MaterialTheme.shapes.small
+    val shape = RoundedCornerShape(AppRadii.control)
+    val thumbnailShape = RoundedCornerShape(AppRadii.small)
     val policy = resolveTvComponentVisualPolicy()
     val focusBorder = Border(
-        border = BorderStroke(policy.focusedBorderWidth, appColors.accent),
+        border = BorderStroke(policy.focusedBorderWidth, palette.focusRing),
         inset = Spacing.none,
         shape = shape,
     )
     val selectedBorder = Border(
-        border = BorderStroke(AppComponentTokens.SelectionBorderWidthCompact, appColors.accent),
+        border = BorderStroke(AppComponentTokens.SelectionBorderWidthCompact, palette.focusRing),
         inset = Spacing.none,
         shape = shape,
     )
@@ -166,14 +177,18 @@ private fun TvListRowItem(
     val performLongClick = onLongClick
     val supportingContent: (@Composable () -> Unit)? = if (subtitle != null || metadata != null) {
         {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                if (subtitle != null) {
-                    Spacer(Modifier.height(Spacing.s4))
-                    subtitle()
-                }
-                if (metadata != null) {
-                    Spacer(Modifier.height(Spacing.s4))
-                    metadata()
+            CompositionLocalProvider(LocalContentColor provides palette.textSecondary) {
+                ProvideTextStyle(AppTextStyles.caption) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        if (subtitle != null) {
+                            Spacer(Modifier.height(AppSpacing.tightGap))
+                            subtitle()
+                        }
+                        if (metadata != null) {
+                            Spacer(Modifier.height(AppSpacing.tightGap))
+                            metadata()
+                        }
+                    }
                 }
             }
         }
@@ -203,7 +218,10 @@ private fun TvListRowItem(
     ) {
         ListItem(
             selected = selected == true,
-            onClick = performClick,
+            onClick = {
+                haptics.perform(HapticTier.TAP)
+                performClick()
+            },
             headlineContent = {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -212,9 +230,9 @@ private fun TvListRowItem(
                     HighlightedText(
                         text = title,
                         query = highlightQuery,
-                        style = M3MaterialTheme.typography.titleMedium,
-                        color = appColors.textPrimary,
-                        highlightColor = appColors.accent,
+                        style = AppTextStyles.item,
+                        color = palette.textPrimary,
+                        highlightColor = palette.accentSoft,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -224,23 +242,28 @@ private fun TvListRowItem(
             modifier = modifier
                 .fillMaxWidth()
                 .heightIn(min = AppComponentTokens.TouchTarget),
-            onLongClick = performLongClick,
+            onLongClick = performLongClick?.let { longClick ->
+                {
+                    haptics.perform(HapticTier.TAP)
+                    longClick()
+                }
+            },
             supportingContent = supportingContent,
             leadingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     leading?.invoke()
                     Box(
                         modifier = Modifier
-                            .width(AppList.mediaThumbWidth)
-                            .height(AppList.mediaThumbHeight)
-                            .clip(shape),
+                            .width(AppList.mediaRowThumbWidth)
+                            .height(AppList.mediaRowThumbHeight)
+                            .clip(thumbnailShape),
                     ) {
                         MediaThumbnail(
                             uri = uri,
                             mediaType = mediaType,
                             modifier = Modifier.matchParentSize(),
-                            shape = shape,
-                            iconSize = AppIconSize.s24,
+                            shape = thumbnailShape,
+                            iconSize = AppIconSize.nav,
                             showBorder = false,
                         )
                         if (durationMs > 0L) {
@@ -259,25 +282,25 @@ private fun TvListRowItem(
                             )
                         }
                     }
-                    Spacer(Modifier.width(Spacing.s4))
+                    Spacer(Modifier.width(AppSpacing.cardGap))
                 }
             },
             shape = ListItemDefaults.shape(shape = shape),
             colors = ListItemDefaults.colors(
                 containerColor = AppTransparent,
-                contentColor = appColors.textPrimary,
-                focusedContainerColor = appColors.accentContainer,
-                focusedContentColor = appColors.textPrimary,
-                pressedContainerColor = appColors.accentContainer,
-                pressedContentColor = appColors.textPrimary,
-                selectedContainerColor = appColors.accentContainer,
-                selectedContentColor = appColors.onAccentContainer,
+                contentColor = palette.textPrimary,
+                focusedContainerColor = palette.surfaceSunken,
+                focusedContentColor = palette.textPrimary,
+                pressedContainerColor = palette.surfaceSunken,
+                pressedContentColor = palette.textPrimary,
+                selectedContainerColor = palette.accentSoft,
+                selectedContentColor = palette.onAccentSoft,
                 disabledContainerColor = AppTransparent,
-                disabledContentColor = appColors.textTertiary,
-                focusedSelectedContainerColor = appColors.accentContainer,
-                focusedSelectedContentColor = appColors.onAccentContainer,
-                pressedSelectedContainerColor = appColors.accentContainer,
-                pressedSelectedContentColor = appColors.onAccentContainer,
+                disabledContentColor = palette.textTertiary,
+                focusedSelectedContainerColor = palette.accentSoft,
+                focusedSelectedContentColor = palette.onAccentSoft,
+                pressedSelectedContainerColor = palette.accentSoft,
+                pressedSelectedContentColor = palette.onAccentSoft,
             ),
             scale = ListItemDefaults.scale(focusedScale = policy.focusedScale),
             border = ListItemDefaults.border(

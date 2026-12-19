@@ -78,18 +78,24 @@ class InputFieldVisualGateTest {
             code.contains("material3.OutlinedTextField") || code.contains("OutlinedTextFieldDefaults"),
         )
         assertTrue(
-            "填充容器必须使用 surfaceElevated 底色、shapes.small 默认圆角与 48dp 最小触达",
-            code.contains("background(appColors.surfaceElevated)") &&
-                code.contains("shape: Shape = MaterialTheme.shapes.small") &&
+            "填充容器必须使用 surface 底色（禁用 surfaceSunken）、shapes.small 默认圆角与 48dp 最小触达",
+            code.contains("val containerColor = if (enabled) palette.surface else palette.surfaceSunken") &&
+                code.contains("background(containerColor)") &&
+                code.contains("shape: Shape = AppShapeControl") &&
                 code.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
         )
         assertTrue(
-            "描边必须为 1dp 且区分错误/聚焦/默认/禁用语义色",
-            code.contains(".border(AppComponentTokens.CardBorderWidth, borderColor, shape)") &&
-                code.contains("AppTextFieldVisualState.DISABLED -> appColors.borderSubtle") &&
-                code.contains("AppTextFieldVisualState.ERROR -> appColors.error") &&
-                code.contains("AppTextFieldVisualState.FOCUSED -> appColors.accent") &&
-                code.contains("AppTextFieldVisualState.DEFAULT -> appColors.controlBorder"),
+            "描边必须为 1dp 且区分错误 danger、默认 borderControl 与禁用 borderHairline 语义色",
+            code.contains(".border(AppComponentTokens.HairlineWidth, borderColor, shape)") &&
+                code.contains("AppTextFieldVisualState.DISABLED -> palette.borderHairline") &&
+                code.contains("AppTextFieldVisualState.ERROR -> palette.danger") &&
+                code.contains("AppTextFieldVisualState.DEFAULT -> palette.borderControl") &&
+                code.contains("AppTextFieldVisualState.FOCUSED -> palette.borderControl"),
+        )
+        assertTrue(
+            "支持文案使用 caption 字阶，错误文案取 danger 色",
+            code.contains("style = AppTextStyles.caption") &&
+                code.contains("if (isError && normalizedError != null) palette.danger else palette.textSecondary"),
         )
         assertTrue(
             "错误语义仍只关联非空 errorMessage，且保留 supportingText 错误槽",
@@ -107,7 +113,7 @@ class InputFieldVisualGateTest {
         )
         assertTrue(
             "标签槽必须始终占位且未展示时透明并清空语义，避免空值/有值切换时输入框高度跳动",
-            code.contains("color = if (showFloatingLabel) labelColor else appColors.hiddenLabelSlotColor") &&
+            code.contains("color = if (showFloatingLabel) labelColor else AppTransparent") &&
                 code.contains("Modifier.clearAndSetSemantics { }") &&
                 code.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
         )
@@ -138,7 +144,7 @@ class InputFieldVisualGateTest {
             "enabled: Boolean = true",
             "singleLine: Boolean = true",
             "isError: Boolean = false",
-            "textStyle: TextStyle = MaterialTheme.typography.bodyMedium",
+            "textStyle: TextStyle = AppTextStyles.body",
         ).forEach { signaturePart ->
             assertTrue("AppOutlinedTextField 必须保持参数 API：缺少 $signaturePart", code.contains(signaturePart))
         }

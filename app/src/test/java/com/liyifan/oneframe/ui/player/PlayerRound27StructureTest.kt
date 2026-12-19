@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、主源码 ui.player 纯规则 resolveTabletopCenterControlsPlacement、resolveTabletopAudioContentBudget、tabletopLyricsMinViewportHeightDp；读取 ui/player/PlayerAudioLayout.kt、PlayerScreenLayout.kt、PlayerGestureHost.kt、PlayerScreenActions.kt、docs/design-system.md 与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerRound27StructureTest（tabletop 紧凑主播放键不与底栏重叠且过矮隐藏、音频 tabletop 复用同一 placement/compact 判定并传 primaryOnly、tabletop 音频歌词视口下限与 weight 实测剩余高度滚动及整块上区滚动兜底、静音 HUD 文案与 VolumeX 一致性、键盘播停 HUD 与设计规范 2.35 同步，共 4 个用例）
+[OUTPUT]: 导出 PlayerRound27StructureTest（tabletop 紧凑主播放键不与底栏重叠且过矮隐藏、音频 tabletop 复用同一 placement/compact 判定并传 primaryOnly、tabletop 音频歌词视口下限与 weight 实测剩余高度滚动及整块上区滚动兜底、静音 HUD 文案与 VolumeX 一致性、键盘播停 HUD 与设计规范 v3.1 音量 HUD 图标/HUD 通道/触觉/手势语法条款同步，共 4 个用例）
 [POS]: test/ui/player 的第二十七轮验收结构门禁与纯规则。锁定半折态歌词视口、紧凑主播放键、静音 HUD 文案与文档同构，防止大字号裁切、底栏重叠与静音文案不一致回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -34,6 +34,11 @@ class PlayerRound27StructureTest {
         )
         return candidates.firstOrNull { it.isDirectory }
             ?: throw AssertionError("找不到 res 目录：${workingDir.absolutePath}")
+    }
+
+    private fun versionKey(version: String): Int {
+        val parts = version.split(".")
+        return parts[0].toInt() * 1000 + parts[1].toInt()
     }
 
     private fun designSystemDoc(): String {
@@ -258,45 +263,50 @@ class PlayerRound27StructureTest {
         )
 
         val doc = designSystemDoc()
-        assertTrue(
-            "设计规范版本必须不低于 2.35",
-            Regex("""  version: (?:2\.(?:3[5-9]|[4-9]\d)|[3-9]\.\d+)\n""").containsMatchIn(doc),
+        val frontmatterVersion = Regex("""  version: (\S+)\n""").find(doc)?.groupValues?.get(1)
+        assertTrue("设计规范 frontmatter 必须有版本号", frontmatterVersion != null)
+        val changelog = doc.substringAfter("## 18. 变更记录")
+        val versionRows = Regex("""^\| (\d+\.\d+) \| active \|""", RegexOption.MULTILINE)
+            .findAll(changelog)
+            .map { it.groupValues[1] }
+            .toList()
+        assertEquals(
+            "变更记录首行必须与 frontmatter 版本一致：$frontmatterVersion",
+            frontmatterVersion,
+            versionRows.firstOrNull(),
         )
-        val changelog = doc.substringAfter("## 10. 变更记录")
-        val newRow = changelog.indexOf("| 2.35 | verified |")
-        val oldRow = changelog.indexOf("| 2.34 | verified |")
-        assertTrue("变更记录必须新增 2.35 行并按版本倒序", newRow >= 0 && oldRow > newRow)
-        val section43 = doc.substringAfter("### 4.3 触控目标")
-            .substringBefore("## 5.")
         assertTrue(
-            "§4.3 必须登记半折态 48dp primaryOnly 紧凑主播放键",
-            section43.contains("48dp") &&
-                section43.contains("primaryOnly") &&
-                section43.contains("tabletop"),
+            "变更记录必须按版本倒序排列：$versionRows",
+            versionRows.zipWithNext().all { (a, b) -> versionKey(a) > versionKey(b) },
         )
-        val section65 = doc.substringAfter("### 6.5 播放器（视频）")
-            .substringBefore("### 6.6 播放器（音频）")
+        val iconsSection = doc.substringAfter("### 6.2 图标语义表")
+            .substringBefore("**图标表统计**")
         assertTrue(
-            "§6.5 必须登记半折态紧凑主播放键、静音 HUD、键盘播停 HUD 与 tabletop 判定",
-            section65.contains("primaryOnly") &&
-                section65.contains("48") &&
-                section65.contains("底栏") &&
-                section65.contains("已静音") &&
-                section65.contains("VolumeX") &&
-                section65.contains("player_hud_muted") &&
-                section65.contains("player_hud_playing") &&
-                section65.contains("player_hud_paused") &&
-                section65.contains("tabletop"),
+            "§6.2 必须登记 VolumeX 静音 / 音量 0 HUD 与 VolumeUp 音量 HUD",
+            iconsSection.contains("| `VolumeX` | 静音 | 静音按钮、音量 0 HUD |") &&
+                iconsSection.contains("| `VolumeUp` | 音量 | 音量按钮、音量 HUD、音量设置 |"),
         )
-        val section66 = doc.substringAfter("### 6.6 播放器（音频）")
-            .substringBefore("### 6.7")
+        val noticeSection = doc.substringAfter("### 11.2 其他反馈通道")
+            .substringBefore("## 12.")
         assertTrue(
-            "§6.6 必须登记 tabletop 音频仅歌词滚动、视口一行下限、整块上区滚动与 primaryOnly 复用",
-            section66.contains("tabletop") &&
-                section66.contains("weight") &&
-                section66.contains("一行当前歌词") &&
-                section66.contains("整块上区滚动") &&
-                section66.contains("primaryOnly"),
+            "§11.2 必须登记 HUD 仅播放器覆盖层使用、1.1s 自动消失且不承载可撤销操作",
+            noticeSection.contains(
+                "| HUD | 播放器瞬时状态（音量、倍速、步进、定时） | 仅播放器覆盖层使用，1.1s 自动消失；不承载可撤销操作。 |",
+            ),
+        )
+        val hapticsSection = doc.substringAfter("## 8. 触觉反馈")
+            .substringBefore("## 9.")
+        assertTrue(
+            "§8 必须登记连续移动仅在起步与停止各一次 tap 触觉且禁用不触发",
+            hapticsSection.contains("连续移动（长按加速、进度条拖动）只在起步与停止各触发一次 `tap`") &&
+                hapticsSection.contains("禁用、加载中与不可用控件不触发触觉"),
+        )
+        val gesturesSection = doc.substringAfter("## 9. 手势语法（播放器）")
+            .substringBefore("## 11.")
+        assertTrue(
+            "§9 必须登记长按倍速与按住快进快退连续加速并显示 HUD",
+            gesturesSection.contains("| 长按任意位置 | 临时倍速 |") &&
+                gesturesSection.contains("HUD 显示累计位移"),
         )
     }
 }

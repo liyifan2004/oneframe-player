@@ -1,0 +1,37 @@
+/*
+[INPUT]: 依赖 kotlinx.coroutines.flow（Flow、emptyFlow）
+[OUTPUT]: 导出 data class UndoOfferUi(id、summary)、类型别名 UndoOffer 与 UndoOfferSource 接口（offers、pendingRecovery、undo 与空实现 None）
+[POS]: ui/notice 的撤销提示来源契约，隔离 AppNoticeHost 与撤销数据层（data.undo 尚不存在）。集成阶段由适配器把 UndoRepository 的撤销记录映射为 UndoOfferUi 传入 AppNoticeHost；宿主据此投递带「撤销」动作的提示并在启动首帧消费一次未过期恢复记录。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.notice
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+
+/** 撤销提示的最小视图模型：id 用于去重与执行撤销，summary 为提示正文。 */
+data class UndoOfferUi(
+    val id: Long,
+    val summary: String,
+)
+
+/** 与 data.undo.UndoOffer 字段一致的别名，供撤销提示消费方按原接口约定书写。 */
+typealias UndoOffer = UndoOfferUi
+
+/** 撤销记录来源：活动撤销流、启动首帧恢复查询与按 id 执行撤销。 */
+interface UndoOfferSource {
+    val offers: Flow<UndoOffer>
+
+    suspend fun pendingRecovery(): UndoOffer?
+
+    suspend fun undo(id: Long)
+
+    object None : UndoOfferSource {
+        override val offers: Flow<UndoOffer> = emptyFlow()
+
+        override suspend fun pendingRecovery(): UndoOffer? = null
+
+        override suspend fun undo(id: Long) = Unit
+    }
+}

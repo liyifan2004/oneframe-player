@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、util.AppLog/AppLogLevel/AppLogWriter 与 data.ImportTaskRunner/ImportTaskTracker/ImportTaskState 及 domain.PlannedImportFolder
 [OUTPUT]: 导出 AppLogTest（分级日志写入、DEBUG 开关抑制 d 而不抑制 w/e、failure 携带操作名与上下文、测试输出异常不反噬业务、导入任务失败写入 ERROR 日志并保留 Failed 状态）
-[POS]: test/quality 的日志与失败传播单元测试。锁定统一日志门面的最小契约与后台导入失败可观测性。
+[POS]: test/quality 的日志与失败传播单元测试。锁定统一日志门面的最小契约与后台导入失败可观测性；测试前开启 DEBUG 开关，使 d 级断言在 debug 与 release 变体一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,6 +42,7 @@ class AppLogTest {
     @Before
     fun setUp() {
         originalDebugEnabled = AppLog.isDebugEnabled
+        AppLog.isDebugEnabled = true
         entries.clear()
         AppLog.installWriterForTest(
             AppLogWriter { level, tag, message, throwable ->

@@ -57,21 +57,23 @@ class ComponentRound15GateTest {
     @Test
     fun app_top_bar_actions_use_eight_dp_spacing_row() {
         val topBar = codeOf("ui/components/AppTopBar.kt")
-        val actionsStart = topBar.indexOf("actions = {")
-        assertTrue("AppTopBar 必须显式包装 TopAppBar actions 槽", actionsStart >= 0)
-        val colorsStart = topBar.indexOf("colors = TopAppBarDefaults", actionsStart)
-        assertTrue("AppTopBar TopAppBar 调用必须保留 colors 参数", colorsStart > actionsStart)
-        val actionsWrapper = topBar.substring(actionsStart, colorsStart)
+        assertTrue(
+            "AppTopBar 必须去除 Material3 TopAppBar 外观改为自绘",
+            !topBar.contains("TopAppBar(") &&
+                !topBar.contains("TopAppBarDefaults") &&
+                !topBar.contains("HorizontalDivider("),
+        )
+        val actionsStart = topBar.indexOf("actions()")
+        assertTrue("AppTopBar 必须直接调用 actions 槽", actionsStart >= 0)
+        val actionsWrapper = topBar.substring(topBar.lastIndexOf("Row(", actionsStart), actionsStart)
         assertTrue(
             "AppTopBar actions 必须用 Row 包裹并以 Spacing.s8 设 8dp 间距且垂直居中",
-            actionsWrapper.contains("Row(") &&
-                actionsWrapper.contains("horizontalArrangement = Arrangement.spacedBy(Spacing.s8)") &&
-                actionsWrapper.contains("verticalAlignment = Alignment.CenterVertically") &&
-                actionsWrapper.contains("actions()"),
+            actionsWrapper.contains("horizontalArrangement = Arrangement.spacedBy(Spacing.s8)") &&
+                actionsWrapper.contains("verticalAlignment = Alignment.CenterVertically"),
         )
         assertFalse(
-            "actions 容器不得额外叠加尾部内边距，避免与 TopAppBar 右侧内边距错位",
-            actionsWrapper.contains("padding(") || actionsWrapper.contains("Padding"),
+            "actions 容器不得额外叠加尾部内边距，避免与顶栏右侧内边距错位",
+            actionsWrapper.contains("horizontal = Spacing.s8") || actionsWrapper.contains("Padding"),
         )
         assertTrue(
             "AppTopBar 必须导入 Spacing 间距 token",
@@ -133,9 +135,8 @@ class ComponentRound15GateTest {
         assertTrue("errorContainerColor 扩展属性后必须保留 overlayAccent 声明", errorContainerEnd > errorContainerStart)
         val errorContainerBody = color.substring(errorContainerStart, errorContainerEnd)
         assertTrue(
-            "errorContainerColor 必须由 error 与表面层混色派生且浅深主题分别取 surfaceElevated/surfaceHigh",
-            errorContainerBody.contains("mixColors(surfaceElevated, error, ErrorContainerLightRatio)") &&
-                errorContainerBody.contains("mixColors(surfaceHigh, error, ErrorContainerDarkRatio)"),
+            "errorContainerColor 必须重指向 dangerSoft：error(danger) 按浅色 12% / 深色与纯黑 16% 叠 surface",
+            errorContainerBody.contains("error.copy(alpha = if (isLight) LEGACY_DANGER_SOFT_LIGHT_ALPHA else LEGACY_DANGER_SOFT_DARK_ALPHA).compositeOver(surface)"),
         )
         val schemeStart = color.indexOf("fun AppColors.toColorScheme()")
         assertTrue("Color.kt 必须声明 AppColors.toColorScheme", schemeStart >= 0)

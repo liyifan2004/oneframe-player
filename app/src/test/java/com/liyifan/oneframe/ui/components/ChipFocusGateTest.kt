@@ -49,7 +49,8 @@ class ChipFocusGateTest {
         val code = codeOnly("ui/components/ChoiceChip.kt")
         assertTrue(
             "ChoiceChip 必须经 rememberAppFocusIndicationForShape 按 shape 推导焦点环并启用按压覆盖层",
-            code.contains("rememberAppFocusIndicationForShape(") &&
+            code.contains("rememberAppFocusIndication(") &&
+                code.contains("appFocusCornerRadiusFor(shape)") &&
                 code.contains("drawPressOverlay = true"),
         )
         assertTrue(
@@ -59,9 +60,14 @@ class ChipFocusGateTest {
                 code.contains("role = role"),
         )
         assertTrue(
-            "ChoiceChip 必须保留 48dp 最小宽高触控热区",
-            code.contains("widthIn(min = AppComponentTokens.ChipMinWidth)") &&
-                code.contains("heightIn(min = AppComponentTokens.ChipMinHeight)"),
+            "ChoiceChip 必须使用 36dp 芯片高与 44dp 最小宽 token 并对齐 8dp radiusSmall 圆角",
+            code.contains("widthIn(min = AppChipMinWidth)") &&
+                code.contains("heightIn(min = AppChipHeight)") &&
+                code.contains("shape: Shape = AppShapeSmall"),
+        )
+        assertTrue(
+            "ChoiceChip 选中切换必须触发 SELECT 触觉",
+            code.contains("haptics.perform(HapticTier.SELECT)"),
         )
     }
 
@@ -93,7 +99,8 @@ class ChipFocusGateTest {
         val code = codeOnly("ui/components/FilterChips.kt")
         assertTrue(
             "FilterToggleChip 必须经 rememberAppFocusIndicationForShape 按 shape 推导焦点环并启用按压覆盖层",
-            code.contains("rememberAppFocusIndicationForShape(") &&
+            code.contains("rememberAppFocusIndication(") &&
+                code.contains("appFocusCornerRadiusFor(shape)") &&
                 code.contains("drawPressOverlay = true"),
         )
         assertTrue(
@@ -103,9 +110,10 @@ class ChipFocusGateTest {
                 code.contains("role = role"),
         )
         assertTrue(
-            "FilterToggleChip 必须保留 48dp 最小宽高触控热区",
-            code.contains("widthIn(min = AppComponentTokens.ChipMinWidth)") &&
-                code.contains("heightIn(min = AppComponentTokens.ChipMinHeight)"),
+            "FilterToggleChip 必须保留 36dp 芯片高与 44dp 最小宽 token 与 SELECT 触觉",
+            code.contains("widthIn(min = AppChipMinWidth)") &&
+                code.contains("heightIn(min = AppChipHeight)") &&
+                code.contains("haptics.perform(HapticTier.SELECT)"),
         )
     }
 
@@ -119,30 +127,31 @@ class ChipFocusGateTest {
                 choice.contains("internal fun Modifier.appChipContainer("),
         )
         assertTrue(
-            "共享配色必须统一定义禁用态 surface 底、borderSubtle 描边与 textTertiary 内容色",
-            choice.contains("ChipVisualState.DISABLED -> appColors.surface") &&
-                choice.contains("ChipVisualState.DISABLED -> appColors.textTertiary") &&
-                choice.contains("ChipVisualState.DISABLED -> appColors.borderSubtle"),
+            "共享配色必须统一定义禁用态 surfaceSunken 底、borderHairline 描边与 textTertiary 内容色",
+            choice.contains("ChipVisualState.DISABLED -> palette.surfaceSunken") &&
+                choice.contains("ChipVisualState.DISABLED -> palette.textTertiary") &&
+                choice.contains("ChipVisualState.DISABLED -> palette.borderHairline"),
         )
         assertTrue(
-            "选中态必须收敛为 tonal accentContainer 底、onAccentContainer 文字与 accent 描边，未选态保持 surfaceElevated 与 controlBorder 描边",
-            choice.contains("ChipVisualState.SELECTED -> appColors.accentContainer") &&
-                choice.contains("ChipVisualState.SELECTED -> appColors.onAccentContainer") &&
-                choice.contains("ChipVisualState.SELECTED -> appColors.accent") &&
-                choice.contains("ChipVisualState.UNSELECTED -> appColors.surfaceElevated") &&
-                choice.contains("ChipVisualState.UNSELECTED -> appColors.textSecondary") &&
-                choice.contains("ChipVisualState.UNSELECTED -> appColors.controlBorder"),
+            "选中态必须收敛为 accentSoft 底、onAccentSoft 文字与 accent 描边，未选态保持 surface 与 borderControl 描边",
+            choice.contains("ChipVisualState.SELECTED -> palette.accentSoft") &&
+                choice.contains("ChipVisualState.SELECTED -> palette.onAccentSoft") &&
+                choice.contains("ChipVisualState.SELECTED -> palette.accent") &&
+                choice.contains("ChipVisualState.UNSELECTED -> palette.surface") &&
+                choice.contains("ChipVisualState.UNSELECTED -> palette.textSecondary") &&
+                choice.contains("ChipVisualState.UNSELECTED -> palette.borderControl"),
         )
         assertTrue(
             "共享容器必须为选中与未选态统一绘制 1dp 描边并在禁用态保留描边",
-            choice.contains(".border(AppComponentTokens.CardBorderWidth, colors.border, shape)") &&
+            choice.contains(".border(AppComponentTokens.HairlineWidth, colors.border, shape)") &&
                 !choice.contains("if (selected && enabled)"),
         )
         assertTrue(
-            "FilterToggleChip 必须暴露 enabled 参数并委托共享容器与配色",
+            "FilterToggleChip 必须暴露 enabled 参数并委托共享容器、配色与 ChipContentRow",
             filter.contains("enabled: Boolean = true") &&
                 filter.contains("appChipColors(selected = checked, enabled = enabled).content") &&
                 filter.contains(".appChipContainer(selected = checked, enabled = enabled, shape = shape)") &&
+                filter.contains("ChipContentRow(") &&
                 filter.contains("enabled = enabled,"),
         )
         assertTrue(
@@ -153,15 +162,12 @@ class ChipFocusGateTest {
         )
         val toggleCode = filter.substringBefore("fun TagFilterChip(")
         assertTrue(
-            "FilterToggleChip 选中态必须复用 ChoiceChip 的 14dp AppIcons.Check 勾选图标非颜色线索并收窄内边距",
+            "FilterToggleChip 选中态必须复用 shouldShowChipSelectedMark 与共享 ChipContentRow 勾选线索",
             toggleCode.contains("shouldShowChipSelectedMark(selected = checked, enabled = enabled)") &&
-                toggleCode.contains("AppIcons.Check") &&
-                toggleCode.contains("AppIconSize.s14") &&
-                toggleCode.contains("contentDescription = null") &&
-                toggleCode.contains("if (showSelectedMark)") &&
-                toggleCode.contains("horizontalPadding") &&
-                toggleCode.contains("Spacing.s8") &&
-                toggleCode.contains("Spacing.s16"),
+                toggleCode.contains("ChipContentRow(") &&
+                choice.contains("imageVector = AppIcons.Check") &&
+                choice.contains("AppIconSize.inline") &&
+                choice.contains("if (showSelectedMark)"),
         )
         assertTrue(
             "FilterToggleChip 保持 toggleable Role.Switch 语义与焦点环接线",
@@ -177,9 +183,9 @@ class ChipFocusGateTest {
         val tagChipStart = code.indexOf("fun TagFilterChip(")
         val tagChipCode = code.substring(tagChipStart)
         assertTrue(
-            "TagFilterChip 必须复用 ChoiceChip 获得统一焦点环与 48dp 触达",
+            "TagFilterChip 必须复用 ChoiceChip 获得统一焦点环与 36dp 芯片 height",
             tagChipCode.contains("ChoiceChip(") &&
-                tagChipCode.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
+                tagChipCode.contains("shape = AppShapeSmall,"),
         )
         assertTrue(
             "TagFilterChip 必须是 Button 角色并保留菜单关闭后的焦点归还",

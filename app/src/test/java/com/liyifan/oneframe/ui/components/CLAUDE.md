@@ -2,13 +2,22 @@ module: test/ui/components/
 level: L2
 parent: ../CLAUDE.md
 members:
+  AppButtonTest.kt: AppButton Robolectric + Compose UI 测试（四变体点击与触觉档映射、禁用/加载不触发点击与触觉、状态描述语义、internal 内容色纯规则 token 断言），经 CompositionLocalProvider 注入记录用 AppHapticsController
+  AppConfirmSheetTest.kt: AppConfirmSheet Robolectric + Compose UI 测试（默认焦点在取消按钮、取消点击触发 onDismiss 与 TAP 触觉、破坏确认按钮触发 onConfirm 与 DESTRUCTIVE 触觉、确认中禁用确认并保留加载态）
+  AppControlsTest.kt: AppSwitch 与 AppCheckbox Robolectric + Compose UI 测试（开关切换、三态语义、Role、SELECT 触觉、禁用不触发与颜色解析纯规则 token 断言）
+  AppIconButtonTest.kt: AppIconButton Robolectric + Compose UI 测试（hint 必填源码断言、hint 同时作 contentDescription 与 Role.Button、点击触发 TAP 触觉、长按 400ms 显示 AppHintBubble、禁用不点击不触觉）
+  AppTextFieldTest.kt: AppTextField Robolectric + Compose UI 测试（聚焦态、错误态与错误语义、输入回调、禁用态及视觉状态/描边/底色/文字色纯规则 token 断言）
+  EmptyStateTest.kt: EmptyState Robolectric + Compose UI 语义与 token 测试（空态图标 32dp 与容器 token 56dp、标题 AppTextStyles.heading 带 heading 语义、说明 AppTextStyles.caption、错误图标 danger 与警告图标 warning 纯规则映射，5 个用例）
+  FoundationComponentsUiTest.kt: 设计基座交互测试（AppTopBar 自绘标题与 56dp 高度、AppButtons 主/次/禁用高度 44dp 与 PRIMARY/TAP 触觉、ChoiceChip 选中态与 SELECT 触觉、AppAlertDialog 自绘标题 heading 与确认动作、AppTooltip 长按 400ms 显示气泡、松手后 1.5 秒内仍可见且超过后淡出消失），以语义节点与 token 值断言新组件行为，不依赖截图
+  MediaListRowTest.kt: MediaListRow Robolectric + Compose UI 语义、字阶与触觉测试（标题使用 AppTextStyles.item 15/500、副信息槽默认承接 AppTextStyles.caption 13/400、整行点击触发 tap 档触觉并回调 onClick，3 个用例）
+  SectionHeaderTest.kt: SectionHeader Robolectric + Compose UI 语义与字阶测试（标题严格使用 AppTextStyles.heading 并带 heading 语义、计数使用 AppTextStyles.caption 与等宽数字特性、两者字号不同锁定层级，2 个用例）
   SharedControlsConvergenceGateTest.kt: 共享菜单与撤销 Snackbar 收敛门禁（DS-30：AppSortMenu/AppPlayQueueMenu 结构、搜索/收藏/目录复用共享组件且禁止页面私有 SortMenu/PlayQueueMenu 或残留私有文件、共享排序资源中英键；CP-100：AppUndoSnackbarMessage/showAppUndoSnackbar/AppUndoSnackbarHost 结构与目录/历史/收藏三页复用、消息模型纯行为、页面禁止直接操作 SnackbarHostState，3 个用例）
   ComponentRound22GateTest.kt: 第二十二轮验收修复源码门禁（AppTextButton 内容外层经 ProvideTextStyle 默认提供 MaterialTheme.typography.labelLarge 并保留禁用内容色/显式 colors 覆盖/48dp 触达/焦点环/Role.Button/无 ripple，appSheetWindowInsets 底部 safeDrawing 排除 WindowInsets.ime 后叠加 TV 过扫描且不混入顶部/横向 safeDrawing，2 个用例）
   ComponentRound20GateTest.kt: 第二十轮验收修复源码门禁（SectionHeader 标题 weight(1f) 两行省略与 meta 保留内容宽/大字号下移纯规则及收藏分组计数完整展示、AppClickableSurface/AppButtons/AppTextButton/AppFocusIconButton 统一 AppFocusIndication 16% accent + 12% onAccent 按压覆盖层且不叠加 ripple、移除 Material3 可点击 Surface/TextButton/IconButton 并保持语义/48dp/禁用态、Theme 全局 LocalIndication 与按压覆盖层 token，4 个用例）
   ComponentRound19GateTest.kt: 第十九轮组件源码门禁（MediaListRow 共享形状焦点环与 Role.Button/onClickLabel/48dp、AppSnackbarHost 仅消息 Text polite liveRegion 且不合并操作与关闭按钮、AppOutlinedTextField 空值标签测量垂直居中与固定高度（隐藏标签槽 Color.Transparent）、ChoiceChip 三行不截断，4 个用例）
   M3uPlaylistExportControllerTest.kt: 公共 M3U 导出控制器纯函数与进程内缓存测试及源码门禁（条目过滤、空载荷、数量顺序、建议文件名与时区规则、条目数上限边界 M3U_EXPORT_MAX_ENTRY_COUNT 与超限拒绝、字节上限边界 M3U_EXPORT_MAX_PAYLOAD_BYTES 与超限拒绝、轻量保存状态 encode/decode 往返与损坏回退、快照字节统计、进程内 token 恢复与消费/缺失、最多 4 份逐出最旧与 discard、rememberSaveable 仅存 token 元数据及 Rejected/缺失 token 回调 Failure、进程级 M3uPlaylistExportExecutor 后台写入与成功/失败结果恢复、组合收集必须使用 collectAsStateWithLifecycle 源码门禁，12 个用例）
   ComponentRound15GateTest.kt: 第十五轮组件与主题源码门禁（ui 与 MainActivity 禁止 collectAsState()/非生命周期导入必须使用 collectAsStateWithLifecycle、AppTopBar actions 槽经 Row 与 Arrangement.spacedBy(Spacing.s8) 间隔 8dp 且垂直居中不叠加尾部内边距、所属 ui/theme、ui/components、ui/navigation 与根文件所有 tween 调用必须显式传 easing、Color.kt 顶层导出 AppColors.errorContainerColor 且 toColorScheme 复用并与不透明 textTertiary thumbnailPlaceholderIcon 匹配，4 个用例）
-  AppHapticsTest.kt: AppHaptics 语义触觉映射与禁用过滤测试（2 个用例）
+  AppHapticsTest.kt: 四档 HapticTier 到 HapticFeedbackConstants 映射（API 30+ CLOCK_TICK/CONTEXT_CLICK/CONFIRM/REJECT）与 API 26–29 回退 LONG_PRESS、legacy light/confirm/warning 委托新档位与 enabled=false 过滤、legacy perform 透传，5 个用例
   AppTopBarFontScaleTest.kt: AppTopBar 大字号换行阈值边界、顶栏高度与副标题等宽数字纯规则测试（FontScaleOption.XLARGE.scale=1.3 触发，1.299/1.25/1.15 不触发，1.31/1.4/2.0 持续触发；普通字号恒取最小高度、大字号无副标题只预留两行标题、有副标题增加两行副标题、不低于最小高度；AppTopBar 与 appTopBarHeight 同源共用 computeAppTopBarExpandedHeight 及副标题 tabular() 源码门禁）
   PlayerSeekBarSemanticsTest.kt: PlayerSeekBar 纯逻辑单测（SemanticProgressThrottle 1 秒差值/拖动实时/松手节流、clampSeekBubbleOffset 两端夹取、resolveSeekBubbleFraction RTL 镜像与气泡中心对齐滑块物理位置、ScrubBubbleWidth 最小宽与 ProgressSeparatorWidth token 断言、resolveSeekStepMs/seekStepLabelSeconds 步长解析与动态秒数、clampSetProgressFraction 夹取、seekRelativeTargetPositionMs 夹取、时长未知时 player_time_unknown 中英状态描述与 progressBarRangeInfo/setProgress/自定义动作仅在时长已知时设置的源码门禁、SetProgress 语义/动态本地化动作文案与 RTL 气泡接线源码门禁，12 个用例）
   WatchStatusBadgeVisibilityTest.kt: WatchStatusBadge 可见性纯规则测试（未看返回 null 隐藏、观看中与片尾阈值已看完返回状态、零进度有播放时间按已看完判定）
@@ -29,4 +38,5 @@ members:
   AppMediaCardConvergenceGateTest.kt: DSAD-08 媒体卡与媒体行收敛源码门禁（AppMediaCard 统一缩略图/时长角标/进度条/标题/副标题与元信息槽且目录网格卡与首页轨道卡复用并移除私有重复组合；目录 MediaListRow 复用共享组件并传递前导/长按/选中/尾操作插槽且移除私有正文实现，2 个用例）
   TvComponentPolicyTest.kt: TV 组件准入与焦点视觉策略纯 JVM 单测（仅电视设备启用 TV 组件、手机与平板保持手机组件；TV 组件焦点缩放与描边宽度复用 AppFocusDefaults 现有 token，2 个用例）
   TvComponentsGateTest.kt: AND-23 第一阶段 TV 组件源码门禁（androidx.tv:tv-material:1.1.0 仅 implementation 引入、ui/components/tv 包文件齐备与 L3 文件头完备且无通配符导入、TvCard/TvFolderCard/TvMediaCard/TvMediaListRow/TvButton 分别映射 tv-material Card/ListItem/Button 与局部 TvMaterialThemeScope、Role.Button/打开文件夹标签/48dp 触控/焦点缩放与描边策略、首页文件夹卡与目录子文件夹网格卡与目录媒体网格卡/列表行入口按 shouldUseTvComponents(rememberTelevisionDevice()) 分流且手机路径与全局过扫描容器保留，5 个用例）
+  IconButtonHintGateTest.kt: 图标按钮长按说明覆盖率门禁。W0 新组件 AppIconButton / AppHudPill / SelectionActionBarButton / AppSearchField 的 hint 与 clearHint 非空零容忍；旧 AppFocusIconButton 缺 tooltip 计数为严格棘轮，高于或低于基线都失败并提示收紧；另报告总调用数与覆盖率
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

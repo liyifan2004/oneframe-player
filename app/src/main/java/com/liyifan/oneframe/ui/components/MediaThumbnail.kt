@@ -1,19 +1,21 @@
 /*
-[INPUT]: 依赖 Compose Foundation（Image/background/border/clip）、Animation、Material3（MaterialTheme）、android.graphics.Bitmap；依赖 data.ThumbnailStore、domain.MediaType、ui.theme 的 AppIconSize/AppComponentTokens/AppIcons/MotionDuration/MotionEasing/appColors 与同包 MediaPlaceholderCover
-[OUTPUT]: 导出 LocalThumbnailStore（CompositionLocal）与 MediaThumbnail 可组合函数（shape 为 null 时取 MaterialTheme.shapes.medium，iconSize 默认 AppIconSize.s28，showBorder 控制 1dp borderSubtle 描边，showPlaceholderIcon 控制生成占位封面是否显示类型图标）
-[POS]: ui/components 的缩略图展示组件。首页封面拼图、最近播放卡片、目录媒体卡片与播放器音频封面共用它；加载前以 MediaPlaceholderCover 按 uri 派生的生成封面为底并叠加类型图标（可经 showPlaceholderIcon 隐藏），加载完成按 Emphasized 曲线淡入真实画面，外圈默认带 AppComponentTokens.CardBorderWidth 发丝描边并可按需关闭。
+[INPUT]: 依赖 Compose Foundation（Image/background/border/clip）、Animation、Material3（Icon、MaterialTheme）、android.graphics.Bitmap；依赖 data.ThumbnailStore、domain.MediaType、ui.theme（AppIconSize、AppComponentTokens、AppIcons、Motion、appDesignPalette）与同包 MediaPlaceholderCover
+[OUTPUT]: 导出 LocalThumbnailStore（CompositionLocal）与 MediaThumbnail 可组合函数（shape 为 null 时取 AppRadii.card 圆角，iconSize 默认 AppIconSize.nav 24dp，showBorder 默认 false 控制可选 1dp borderHairline 描边，showPlaceholderIcon 控制占位类型图标）
+[POS]: ui/components 的缩略图展示组件。首页封面拼图、最近播放卡片、目录媒体卡片与播放器音频封面共用它；加载中占位为 surfaceSunken + 24dp textTertiary 类型图标，加载完成按 Motion.short 淡入真实画面，加载失败无画面时回落到暖调生成封面 MediaPlaceholderCover；默认不绘制静态描边。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.data.ThumbnailStore
@@ -34,9 +37,9 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.MotionDuration
-import com.liyifan.oneframe.ui.theme.MotionEasing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppRadii
+import com.liyifan.oneframe.ui.theme.Motion
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 val LocalThumbnailStore = staticCompositionLocalOf<ThumbnailStore> {
     error("LocalThumbnailStore 未提供：请在 MainActivity 注入 AppContainer.thumbnailStore")
@@ -49,45 +52,53 @@ fun MediaThumbnail(
     modifier: Modifier = Modifier,
     shape: Shape? = null,
     contentScale: ContentScale = ContentScale.Crop,
-    iconSize: Dp = AppIconSize.s28,
-    showBorder: Boolean = true,
+    iconSize: Dp = AppIconSize.nav,
+    showBorder: Boolean = false,
     showPlaceholderIcon: Boolean = true,
 ) {
-    val resolvedShape = shape ?: MaterialTheme.shapes.medium
+    val palette = appDesignPalette
+    val resolvedShape = shape ?: RoundedCornerShape(AppRadii.card)
     val thumbnailStore = LocalThumbnailStore.current
+    val typeIcon = if (mediaType == MediaType.VIDEO) AppIcons.Movie else AppIcons.MusicNote
     var bitmap by remember(uri, mediaType) {
         mutableStateOf(thumbnailStore.peek(uri))
+    }
+    var loadCompleted by remember(uri, mediaType) {
+        mutableStateOf(bitmap != null)
     }
     LaunchedEffect(uri, mediaType) {
         if (bitmap == null) {
             bitmap = thumbnailStore.load(uri, mediaType)
+            loadCompleted = true
         }
     }
 
     Box(
         modifier = modifier
             .clip(resolvedShape)
-            .background(appColors.surfaceElevated)
+            .background(palette.surfaceSunken)
             .then(
                 if (showBorder) {
-                    Modifier.border(AppComponentTokens.CardBorderWidth, appColors.borderSubtle, resolvedShape)
+                    Modifier.border(AppComponentTokens.HairlineWidth, palette.borderHairline, resolvedShape)
                 } else {
                     Modifier
                 },
             ),
         contentAlignment = Alignment.Center,
     ) {
-        MediaPlaceholderCover(
-            seed = uri,
-            icon = if (mediaType == MediaType.VIDEO) AppIcons.Movie else AppIcons.MusicNote,
-            modifier = Modifier.matchParentSize(),
-            iconSize = iconSize,
-            showIcon = showPlaceholderIcon,
-        )
         val imageBitmap = bitmap?.asImageBitmap()
+        if (imageBitmap == null) {
+            MediaThumbnailPlaceholder(
+                uri = uri,
+                typeIcon = typeIcon,
+                iconSize = iconSize,
+                showPlaceholderIcon = showPlaceholderIcon,
+                loadCompleted = loadCompleted,
+            )
+        }
         val imageAlpha = animateFloatAsState(
             targetValue = if (imageBitmap != null) 1f else 0f,
-            animationSpec = tween(durationMillis = MotionDuration.Slow, easing = MotionEasing.Emphasized),
+            animationSpec = Motion.short,
             label = "media-thumbnail-alpha",
         )
         if (imageBitmap != null) {
@@ -100,5 +111,31 @@ fun MediaThumbnail(
                     .graphicsLayer { alpha = imageAlpha.value },
             )
         }
+    }
+}
+
+@Composable
+private fun BoxScope.MediaThumbnailPlaceholder(
+    uri: String,
+    typeIcon: ImageVector,
+    iconSize: Dp,
+    showPlaceholderIcon: Boolean,
+    loadCompleted: Boolean,
+) {
+    if (loadCompleted) {
+        MediaPlaceholderCover(
+            seed = uri,
+            icon = typeIcon,
+            modifier = Modifier.matchParentSize(),
+            iconSize = iconSize,
+            showIcon = showPlaceholderIcon,
+        )
+    } else if (showPlaceholderIcon) {
+        Icon(
+            imageVector = typeIcon,
+            contentDescription = null,
+            tint = appDesignPalette.textTertiary,
+            modifier = Modifier.size(iconSize),
+        )
     }
 }

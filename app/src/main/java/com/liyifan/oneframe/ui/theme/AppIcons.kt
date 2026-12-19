@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.ui.graphics（Color、SolidColor、StrokeCap、StrokeJoin）、androidx.compose.ui.graphics.vector（ImageVector、PathParser）与 androidx.compose.ui.unit.dp
-[OUTPUT]: 导出 AppIcons（69 个 Lucide ISC 图标 ImageVector：导航、媒体控制、列表操作、状态与工具图标）
-[POS]: ui/theme 的界面图标唯一来源。路径以 lucide-static v0.468.0 的 24×24 SVG 路径为基准（几何规约：24dp 视口、2dp 描边、Round 线帽与圆角连接；Star 为实心变体），少量图标为按同一规约手写的等价路径；属性名按界面语义以 UpperCamelCase 命名，部分沿用既有 Material 风格语义名（如 ArrowBack、PlayArrow、MoreVert），已发布名称固定不变，新增图标不得单独换风格。res/drawable 下的系统表面图标（ic_notification_oneframe、ic_tile_*、ic_widget_*）共用同一 24dp/2dp 圆角描边几何并由各自表面着色；界面通过 AppIcons.X 引用并接受主题 tint 着色。
+[OUTPUT]: 导出 AppIcons（71 个 Lucide ISC 图标 ImageVector：导航、媒体控制、列表操作、状态与工具图标；含新增 Library、MicVocal、RotateCcw、Download，已删除 Delete 与 MicOff）
+[POS]: ui/theme 的界面图标唯一来源。路径以 lucide-static v0.468.0 的 24×24 SVG 路径为基准（Library、MicVocal、RotateCcw、Download 于 2026-12-19 从 lucide-static@0.468.0 官方 SVG 取得；几何规约：24dp 视口、2dp 描边、Round 线帽与圆角连接；Star 为实心变体），少量图标为按同一规约手写的等价路径；属性名按界面语义以 UpperCamelCase 命名，部分沿用既有 Material 风格语义名（如 ArrowBack、PlayArrow、MoreVert），已发布名称固定不变，新增图标不得单独换风格。res/drawable 下的系统表面图标（ic_notification_oneframe、ic_tile_*、ic_widget_*）共用同一 24dp/2dp 圆角描边几何并由各自表面着色；界面通过 AppIcons.X 引用并接受主题 tint 着色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,8 +29,8 @@ object AppIcons {
     val CheckBoxOutlineBlank: ImageVector by lazy { lucide("CheckBoxOutlineBlank", listOf("M5,3 H19 A2,2 0 0 1 21,5 V19 A2,2 0 0 1 19,21 H5 A2,2 0 0 1 3,19 V5 A2,2 0 0 1 5,3 Z"), filled = false) }
     val ChevronRight: ImageVector by lazy { lucide("ChevronRight", listOf("m9 18 6-6-6-6"), filled = false) }
     val Close: ImageVector by lazy { lucide("Close", listOf("M18 6 6 18", "m6 6 12 12"), filled = false) }
-    val Delete: ImageVector by lazy { lucide("Delete", listOf("M3 6h18", "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6", "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2", "M10,11 L10,17", "M14,11 L14,17"), filled = false) }
     val DeleteOutline: ImageVector by lazy { lucide("DeleteOutline", listOf("M3 6h18", "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6", "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"), filled = false) }
+    val Download: ImageVector by lazy { lucide("Download", listOf("M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10 L12 15 L17 10", "M12 3v12"), filled = false) }
     val Edit: ImageVector by lazy { lucide("Edit", listOf("M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z", "m15 5 4 4"), filled = false) }
     val ErrorOutline: ImageVector by lazy { lucide("ErrorOutline", listOf("M2,12 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0 Z", "M12,8 L12,12", "M12,16 L12.01,16"), filled = false) }
     val FastForward: ImageVector by lazy { lucide("FastForward", listOf("M13,19 L22,12 L13,5 L13,19 Z", "M2,19 L11,12 L2,5 L2,19 Z"), filled = false) }
@@ -43,11 +43,12 @@ object AppIcons {
     val History: ImageVector by lazy { lucide("History", listOf("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2"), filled = false) }
     val IndeterminateCheckBox: ImageVector by lazy { lucide("IndeterminateCheckBox", listOf("M5,3 H19 A2,2 0 0 1 21,5 V19 A2,2 0 0 1 19,21 H5 A2,2 0 0 1 3,19 V5 A2,2 0 0 1 5,3 Z", "M8 12h8"), filled = false) }
     val Info: ImageVector by lazy { lucide("Info", listOf("M2,12 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0 Z", "M12 16v-4", "M12 8h.01"), filled = false) }
+    val Library: ImageVector by lazy { lucide("Library", listOf("m16 6 4 14", "M12 6v14", "M8 8v12", "M4 4v16"), filled = false) }
     val Link: ImageVector by lazy { lucide("Link", listOf("M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71", "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"), filled = false) }
     val Lock: ImageVector by lazy { lucide("Lock", listOf("M5,11 H19 A2,2 0 0 1 21,13 V20 A2,2 0 0 1 19,22 H5 A2,2 0 0 1 3,20 V13 A2,2 0 0 1 5,11 Z", "M7 11V7a5 5 0 0 1 10 0v4"), filled = false) }
     val LockOpen: ImageVector by lazy { lucide("LockOpen", listOf("M5,11 H19 A2,2 0 0 1 21,13 V20 A2,2 0 0 1 19,22 H5 A2,2 0 0 1 3,20 V13 A2,2 0 0 1 5,11 Z", "M7 11V7a5 5 0 0 1 9.9-1"), filled = false) }
     val Merge: ImageVector by lazy { lucide("Merge", listOf("m8 6 4-4 4 4", "M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22", "m20 22-5-5"), filled = false) }
-    val MicOff: ImageVector by lazy { lucide("MicOff", listOf("M2,2 L22,22", "M18.89 13.23A7.12 7.12 0 0 0 19 12v-2", "M5 10v2a7 7 0 0 0 12 5", "M15 9.34V5a3 3 0 0 0-5.68-1.33", "M9 9v3a3 3 0 0 0 5.12 2.12", "M12,19 L12,22"), filled = false) }
+    val MicVocal: ImageVector by lazy { lucide("MicVocal", listOf("m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12", "M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2-2.072-.356-2.775-3.369-1.5-4.5", "M21,7 a5,5 0 1,0 -10,0 a5,5 0 1,0 10,0 Z"), filled = false) }
     val MoreVert: ImageVector by lazy { lucide("MoreVert", listOf("M11,12 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z", "M11,5 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z", "M11,19 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z"), filled = false) }
     val Movie: ImageVector by lazy { lucide("Movie", listOf("M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z", "m6.2 5.3 3.1 3.9", "m12.4 3.4 3.1 4", "M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"), filled = false) }
     val MusicNote: ImageVector by lazy { lucide("MusicNote", listOf("M9 18V5l12-2v13", "M3,18 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z", "M15,16 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z"), filled = false) }
@@ -62,6 +63,7 @@ object AppIcons {
     val Remove: ImageVector by lazy { lucide("Remove", listOf("M5 12h14"), filled = false) }
     val Repeat: ImageVector by lazy { lucide("Repeat", listOf("m17 2 4 4-4 4", "M3 11v-1a4 4 0 0 1 4-4h14", "m7 22-4-4 4-4", "M21 13v1a4 4 0 0 1-4 4H3"), filled = false) }
     val Replay: ImageVector by lazy { lucide("Replay", listOf("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"), filled = false) }
+    val RotateCcw: ImageVector by lazy { lucide("RotateCcw", listOf("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"), filled = false) }
     val Search: ImageVector by lazy { lucide("Search", listOf("M3,11 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z", "m21 21-4.3-4.3"), filled = false) }
     val SearchOff: ImageVector by lazy { lucide("SearchOff", listOf("m13.5 8.5-5 5", "m8.5 8.5 5 5", "M3,11 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z", "m21 21-4.3-4.3"), filled = false) }
     val Sell: ImageVector by lazy { lucide("Sell", listOf("M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z", "M7,7.5 a0.5,0.5 0 1,0 1,0 a0.5,0.5 0 1,0 -1,0 Z"), filled = false) }

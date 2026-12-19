@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、主源码 ui.player 的 PlayerKeyboardShortcut 与映射/步进/静音纯规则、Compose ui.input.key.Key
-[OUTPUT]: 导出 PlayerKeyboardShortcutsTest（硬件键盘快捷键映射与修饰键透传、根焦点/控制层隐藏/D-pad 冲突准入矩阵、隐藏控制层非电视硬件键盘快捷键先于唤出分支消费且 F/M/DirectionCenter 回退不被吞纯规则、音量/亮度步进与静音切换纯规则，以及 PlayerScreenLayout 抢占分支条件/播放暂停与音量静音 HUD（含 VolumeX 静音图标）/touchControls 反馈、AppTooltip 鼠标悬停、interactivePointerIcon 手型指针与图标按钮 tooltip 源码门禁）
+[OUTPUT]: 导出 PlayerKeyboardShortcutsTest（硬件键盘快捷键映射与修饰键透传、根焦点/控制层隐藏/D-pad 冲突准入矩阵、隐藏控制层非电视硬件键盘快捷键先于唤出分支消费且 F/M/DirectionCenter 回退不被吞纯规则、音量/亮度步进与静音切换纯规则，以及 PlayerScreenLayout 抢占分支条件/播放暂停与音量静音 HUD（含 VolumeX 静音图标）/touchControls 反馈、AppTooltip 自建气泡长按 400ms/悬停 500ms 与不使用 TooltipBox/PlainTooltip、interactivePointerIcon 手型指针与图标按钮 tooltip 源码门禁）
 [POS]: test/ui/player 的桌面输入纯规则与源码门禁。锁定快捷键只在 TV/键盘且非模态下经 onPreviewKeyEvent 消费、不抢占控制按钮的 D-pad/Enter 语义，并锁定悬停提示与指针类型接线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -545,19 +545,49 @@ class PlayerKeyboardShortcutsTest {
     @Test
     fun app_tooltip_shows_on_mouse_hover_without_changing_touch_long_press() {
         val tooltip = codeOf("ui/components/AppTooltip.kt")
+        assertTooltipDelaysAndHover(tooltip)
+        assertTooltipFocusAndLongPress(tooltip)
+        assertPageTooltipLabels()
+    }
+
+    private fun assertTooltipDelaysAndHover(tooltip: String) {
         assertTrue(
-            "AppTooltip 必须经 hoverable 收集鼠标悬停态并保留焦点态",
+            "AppTooltip 长按 400ms 与悬停 500ms 延迟常量",
+            tooltip.contains("internal const val APP_TOOLTIP_LONG_PRESS_MS: Long = 400L") &&
+                tooltip.contains("internal const val APP_TOOLTIP_HOVER_MS: Long = 500L"),
+        )
+        assertTrue(
+            "AppTooltip 必须经 hoverable 收集鼠标悬停态并按 500ms 延迟显示",
             tooltip.contains("val hoverInteractionSource = remember { MutableInteractionSource() }") &&
                 tooltip.contains("hoverInteractionSource.collectIsHoveredAsState()") &&
                 tooltip.contains(".hoverable(hoverInteractionSource)") &&
-                tooltip.contains("LaunchedEffect(focused, hovered)") &&
-                tooltip.contains("if (focused || hovered) tooltipState.show() else tooltipState.dismiss()"),
+                tooltip.contains("LaunchedEffect(hovered)") &&
+                tooltip.contains("delay(APP_TOOLTIP_HOVER_MS)") &&
+                tooltip.contains("hoverVisible = true"),
+        )
+    }
+
+    private fun assertTooltipFocusAndLongPress(tooltip: String) {
+        assertTrue(
+            "AppTooltip 保留焦点态与长按 400ms 显示并在锚点旁弹出气泡",
+            tooltip.contains(".onFocusChanged { focused = it.hasFocus }") &&
+                tooltip.contains("withTimeoutOrNull(APP_TOOLTIP_LONG_PRESS_MS)") &&
+                tooltip.contains("val visible = hoverVisible || focused || longPressVisible") &&
+                tooltip.contains("Popup(") &&
+                tooltip.contains("TooltipBubble("),
         )
         assertTrue(
-            "AppTooltip 必须保留 Material3 TooltipBox/PlainTooltip 长按能力",
-            tooltip.contains("TooltipBox(") &&
-                tooltip.contains("PlainTooltip("),
+            "气泡自绘 surface + borderHairline + radiusSmall 不再使用 Material3 TooltipBox/PlainTooltip",
+            tooltip.contains("AppShapeSmall") &&
+                tooltip.contains("palette.surface") &&
+                tooltip.contains("palette.borderHairline") &&
+                tooltip.contains("AppTextStyles.caption") &&
+                !tooltip.contains("TooltipBox(") &&
+                !tooltip.contains("PlainTooltip("),
         )
+    }
+
+    private fun assertPageTooltipLabels() {
         val search = codeOf("ui/search/SearchScreen.kt")
         val folder = codeOf("ui/folder/FolderScreen.kt")
         val home = codeOf("ui/home/HomeScreen.kt")

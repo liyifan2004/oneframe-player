@@ -24,27 +24,31 @@ class DesignPrincipleSeparationGateTest {
     private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawSource(path))
 
     @Test
-    fun static_and_clickable_cards_keep_hairline_border() {
+    fun static_and_clickable_cards_follow_flat_surface_separation() {
         val code = codeOf("ui/components/AppCardContainer.kt")
         val staticStart = code.indexOf("fun AppCardContainer(")
-        val clickableStart = code.indexOf("fun AppCardClickableContainer(", staticStart)
-        assertTrue("应找到 AppCardContainer 与 AppCardClickableContainer", staticStart >= 0 && clickableStart > staticStart)
-        val staticBody = code.substring(staticStart, clickableStart)
+        assertTrue("应找到 AppCardContainer", staticStart >= 0)
+        val staticBody = code.substring(staticStart)
         assertTrue(
-            "静态 AppCardContainer 保留 borderSubtle 发丝描边，让卡片边界与页面背景分得开",
-            staticBody.contains("border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle)"),
+            "静态 AppCardContainer 不描边、不投影，靠 surface 与 surfaceSunken 色阶分层",
+            !staticBody.contains("BorderStroke") &&
+                !staticBody.contains("border =") &&
+                staticBody.contains("palette.surfaceSunken") &&
+                staticBody.contains("palette.surface") &&
+                staticBody.contains("AppShapeCard") &&
+                staticBody.contains("AppComponentTokens.NoElevation"),
         )
         assertTrue(
-            "静态 AppCardContainer 保留底色分层与圆角",
-            staticBody.contains("appColors.surfaceElevated") &&
-                staticBody.contains("appColors.surface") &&
-                staticBody.contains("MaterialTheme.shapes.medium"),
+            "死代码 AppCardClickableContainer 已删除",
+            !code.contains("fun AppCardClickableContainer("),
         )
-        val clickableBody = code.substring(clickableStart)
+        val surface = codeOf("ui/components/AppClickableSurface.kt")
         assertTrue(
-            "可点击 AppCardClickableContainer 保留 borderSubtle 外框与 AppClickableSurface 焦点环",
-            clickableBody.contains("BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle)") &&
-                clickableBody.contains("AppClickableSurface("),
+            "可点击表面按下 0.98 并切换 surfaceSunken 底，焦点环按 shape 推导",
+            surface.contains("SURFACE_PRESS_SCALE = 0.98f") &&
+                surface.contains("animationSpec = Motion.micro") &&
+                surface.contains("palette.surfaceSunken") &&
+                surface.contains("rememberAppFocusIndication("),
         )
     }
 
@@ -60,13 +64,15 @@ class DesignPrincipleSeparationGateTest {
             badgeBody.contains("BorderStroke") || badgeBody.contains("border ="),
         )
         assertTrue(
-            "WatchStatusBadge 保留状态底色与图标",
-            badgeBody.contains("color = container") && badgeBody.contains("contentColor = content"),
+            "WatchStatusBadge 保留状态底色与内容色，播放中状态不借 PlayArrow",
+            badgeBody.contains("background(container)") &&
+                badgeBody.contains("color = content") &&
+                !badgeBody.contains("AppIcons.PlayArrow"),
         )
         val tagsBody = code.substring(tagsStart)
         assertTrue(
-            "可点击标签与添加入口保留 controlBorder 描边标识可操作性",
-            tagsBody.contains("BorderStroke(AppComponentTokens.CardBorderWidth, appColors.controlBorder)"),
+            "可点击标签与添加入口保留 borderControl 描边标识可操作性",
+            tagsBody.contains("border(AppComponentTokens.HairlineWidth, palette.borderControl, shape)"),
         )
     }
 

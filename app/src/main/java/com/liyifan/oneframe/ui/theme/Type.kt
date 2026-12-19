@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.compose.material3.Typography、Shapes、androidx.compose.ui.text.TextStyle、FontFamily、FontWeight、sp 与 foundation.shape.RoundedCornerShape；依赖 domain.FontScalePolicy
-[OUTPUT]: 导出 AppTypography、AppShapes、TabularNumberFeature、TextStyle.tabular()、TV 字号倍率常量与 computeCombinedFontScale(systemFontScale, themeFontScale, television)
-[POS]: ui/theme 的字体层级、数字对齐、圆角形状与 TV 字号策略唯一真相源。AppTypography 定义 12 个在用字体角色（displaySmall 36/44、headlineMedium 28/36、headlineSmall 24/32、titleLarge 20/28、titleMedium 17/24、titleSmall 15/22、bodyLarge 16/24、bodyMedium 14/21、bodySmall 13/18、labelLarge 14/20、labelMedium 12/16、labelSmall 11/14），全部使用 AppFontFamily；标题统一 SemiBold，12sp 及以下标签只用 Medium，全部标题字距归零，时间与数字统一等宽数字特性；AppShapes 映射组件圆角阶梯 extraSmall 8 / small 12 / medium 16 / large 24（extraLarge 与 large 同为 24 供 Material3 弹层槽位使用）；TV 设备在应用倍率之上叠加 1.2× 字号并受总倍率 2.0× 封顶，触屏手机保持原倍率。
+[INPUT]: 依赖 androidx.compose.material3.Typography、Shapes、androidx.compose.ui.text.TextStyle、FontFamily、FontWeight、sp 与 foundation.shape.RoundedCornerShape；依赖 domain.FontScalePolicy 与同包 AppComponentTokens / AppRadii
+[OUTPUT]: 导出 AppTextStyles（8 个语义字体角色：display 28/600、title 22/600、heading 17/600、item 15/500、body 15/400、caption 13/400、label 13/500、micro 11/500，行高统一字号 ×1.35 取整、字距 0、不内置颜色）、legacy AppTypography（15 个 Material3 槽位重指向 AppTextStyles 角色，W1–W4 迁移后删除）、TabularNumberFeature、TextStyle.tabular()、TV 字号倍率常量与 computeCombinedFontScale(systemFontScale, themeFontScale, television)、legacy AppShapes（五槽重指向 8/12/18/24/24）
+[POS]: ui/theme 的字体层级、数字对齐、圆角形状与 TV 字号策略真相源。字号只允许 11/13/15/17/22/28sp，字重只允许 400/500/600，全部使用系统无衬线字体；AppTextStyles 为唯一语义字阶入口，AppTypography 仅保留旧角色名并映射到同名字号与字重供 W1–W4 迁移；AppShapes 旧槽位与 AppRadii 同源（medium 改为 18dp 卡片圆角）；TV 设备在应用倍率之上叠加 1.2× 字号并受总倍率 2.0× 封顶，触屏手机保持原倍率。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.liyifan.oneframe.domain.FontScalePolicy
+import kotlin.math.roundToInt
 
 /** TV 10-foot 字号在应用倍率之上额外放大的倍率。 */
 internal const val TELEVISION_FONT_SCALE_MULTIPLIER: Float = 1.2f
@@ -41,93 +42,51 @@ const val TabularNumberFeature: String = "tnum"
 
 fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = TabularNumberFeature)
 
-val AppTypography = Typography(
-    displaySmall = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 36.sp,
-        lineHeight = 44.sp,
-        letterSpacing = 0.sp,
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = 0.sp,
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
-        letterSpacing = 0.sp,
-    ),
-    titleLarge = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp,
-    ),
-    titleMedium = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 17.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.sp,
-    ),
-    titleSmall = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.sp,
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.1.sp,
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 21.sp,
-        letterSpacing = 0.1.sp,
-    ),
-    bodySmall = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.2.sp,
-    ),
-    labelLarge = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
-    ),
-    labelMedium = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.2.sp,
-    ),
-    labelSmall = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.3.sp,
-    ),
+private const val LINE_HEIGHT_RATIO = 1.35f
+
+private fun appTextStyle(sizeSp: Int, weight: FontWeight): TextStyle = TextStyle(
+    fontFamily = AppFontFamily,
+    fontWeight = weight,
+    fontSize = sizeSp.sp,
+    lineHeight = (sizeSp * LINE_HEIGHT_RATIO).roundToInt().sp,
+    letterSpacing = 0.sp,
 )
 
+/** 八个语义字体角色唯一入口；不内置颜色，由调用方按语义选择前景 token。 */
+object AppTextStyles {
+    val display: TextStyle = appTextStyle(sizeSp = 28, weight = FontWeight.SemiBold)
+    val title: TextStyle = appTextStyle(sizeSp = 22, weight = FontWeight.SemiBold)
+    val heading: TextStyle = appTextStyle(sizeSp = 17, weight = FontWeight.SemiBold)
+    val item: TextStyle = appTextStyle(sizeSp = 15, weight = FontWeight.Medium)
+    val body: TextStyle = appTextStyle(sizeSp = 15, weight = FontWeight.Normal)
+    val caption: TextStyle = appTextStyle(sizeSp = 13, weight = FontWeight.Normal)
+    val label: TextStyle = appTextStyle(sizeSp = 13, weight = FontWeight.Medium)
+    val micro: TextStyle = appTextStyle(sizeSp = 11, weight = FontWeight.Medium)
+}
+
+/**
+ * legacy 字体槽位（W1–W4 迁移后删除）：12 个在用 M3 槽位与 3 个历史未定义槽位
+ * 全部重指向 AppTextStyles 语义角色，不再回落 Material3 默认字号。
+ */
+val AppTypography = Typography(
+    displayLarge = AppTextStyles.display,
+    displayMedium = AppTextStyles.display,
+    displaySmall = AppTextStyles.display,
+    headlineLarge = AppTextStyles.title,
+    headlineMedium = AppTextStyles.display,
+    headlineSmall = AppTextStyles.title,
+    titleLarge = AppTextStyles.title,
+    titleMedium = AppTextStyles.heading,
+    titleSmall = AppTextStyles.item,
+    bodyLarge = AppTextStyles.body,
+    bodyMedium = AppTextStyles.body,
+    bodySmall = AppTextStyles.caption,
+    labelLarge = AppTextStyles.label,
+    labelMedium = AppTextStyles.label,
+    labelSmall = AppTextStyles.micro,
+)
+
+/** legacy 形状槽位（W1–W4 迁移后删除）：五槽重指向 AppRadii 8/12/18/24/24。 */
 val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(AppComponentTokens.ShapeCornerRadiusExtraSmall),
     small = RoundedCornerShape(AppComponentTokens.ShapeCornerRadiusSmall),

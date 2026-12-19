@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局/背景/aspectRatio/clip、ui.platform.LocalDensity、同包 rememberAppWindowSize、Material3（MaterialTheme、Shapes、Typography）、runtime Composable、semantics（contentDescription、polite liveRegion、semantics）、ui.res.stringResource 与 R.string.components_loading、ui.Modifier、ui.graphics.RectangleShape、ui.unit.Dp、domain.ScreenLayoutPolicy（GRID_LARGE_FONT_SCALE），同包 AppSpinnerDefaults，ui.theme（appColors、AppSpacing、Spacing、AppHomeLayout）
+[INPUT]: 依赖 Compose foundation 布局/背景/aspectRatio/clip、ui.platform.LocalDensity、同包 rememberAppWindowSize、Material3（MaterialTheme、Shapes）、runtime Composable、semantics（contentDescription、polite liveRegion、semantics）、ui.res.stringResource 与 R.string.components_loading、ui.Modifier、ui.graphics.RectangleShape、ui.unit.Dp、domain.ScreenLayoutPolicy（GRID_LARGE_FONT_SCALE），同包 AppSpinnerDefaults，ui.theme（AppTextStyles、AppHomeLayout、AppSize、AppSpacing、Spacing、appDesignPalette）
 [OUTPUT]: 导出 SkeletonPlaceholder(modifier, shape) 与 HomeSkeletonPlaceholder(modifier, columns = 2) 可组合函数
-[POS]: ui/components 的骨架屏占位组件。首页数据加载时展示静态卡片占位，不使用无限 shimmer（天然遵循减弱动态效果）；Hero 占位高度随横竖屏取 AppHomeLayout.heroMinHeightLandscape/heroMinHeightPortrait；文件夹卡片占位与真实 FolderTile 同构：surface 底色 shapes.medium 卡片内 16:9 封面块 + 12dp 内容区，标题按 titleMedium 两行行高、路径按 bodySmall 行高、页脚按 max(AppSpinnerDefaults.SmallSize, bodySmall 行高 × 字体倍率对应的最大行数) 预留，使加载完成切到真实卡片不跳动；列数由调用方经 ScreenLayoutPolicy.gridColumns 传入；HomeSkeletonPlaceholder 根节点携带「加载中」contentDescription 与 polite liveRegion，加载完成后由真实内容替换。
+[POS]: ui/components 的骨架屏占位组件。首页数据加载时展示静态卡片占位，不使用无限 shimmer（天然遵循减弱动态效果）；占位块底色统一 surfaceSunken；Hero 占位高度随横竖屏取 AppHomeLayout.heroMinHeightLandscape/heroMinHeightPortrait；文件夹卡片占位与真实 FolderTile 同构：surface 底色 radiusCard 圆角卡片内 16:9 封面块 + 12dp 内容区，标题按 AppTextStyles.item 两行行高预留、路径与页脚按 AppTextStyles.caption 行高预留，使加载完成切到真实卡片不跳动；列数由调用方经 ScreenLayoutPolicy.gridColumns 传入；HomeSkeletonPlaceholder 根节点携带「加载中」contentDescription 与 polite liveRegion。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,18 +36,19 @@ import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.theme.AppHomeLayout
 import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 @Composable
 fun SkeletonPlaceholder(
     modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.medium,
+    shape: Shape = AppShapeCard,
 ) {
     Spacer(
         modifier = modifier
             .clip(shape)
-            .background(appColors.surfaceElevated),
+            .background(appDesignPalette.surfaceSunken),
     )
 }
 
@@ -95,20 +95,21 @@ fun HomeSkeletonPlaceholder(
 /** 与 FolderTile 同构的文件夹卡片占位：16:9 封面 + 标题/路径/页脚占位，高度按真实行高预留。 */
 @Composable
 private fun FolderCardSkeleton(modifier: Modifier = Modifier) {
+    val palette = appDesignPalette
     val density = LocalDensity.current
     val titleLineHeight = with(density) {
-        MaterialTheme.typography.titleMedium.lineHeight.toDp()
+        AppTextStyles.item.lineHeight.toDp()
     }
     val titleMinHeight = titleLineHeight + titleLineHeight
     val bodySmallLineHeight = with(density) {
-        MaterialTheme.typography.bodySmall.lineHeight.toDp()
+        AppTextStyles.caption.lineHeight.toDp()
     }
     val footerMaxLines = if (density.fontScale >= ScreenLayoutPolicy.GRID_LARGE_FONT_SCALE) 2 else 1
     val footerMinHeight = maxOf(AppSpinnerDefaults.SmallSize, bodySmallLineHeight * footerMaxLines)
     Column(
         modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
-            .background(appColors.surface),
+            .clip(AppShapeCard)
+            .background(palette.surface),
     ) {
         SkeletonPlaceholder(
             modifier = Modifier

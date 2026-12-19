@@ -85,6 +85,17 @@ jobs:
       - name: Assemble release APK (verification build only; debug-signed fallback; not distributable)
         run: ./gradlew assembleRelease --console=plain
 
+      # upload-artifact v4 拒绝含冒号的路径。Compose 编译器报告默认以 Gradle 模块路径
+      # （oneframe-player:app）作文件名前缀，上传前把冒号替换为连字符，内容不变。
+      - name: Normalize Compose compiler report filenames
+        if: always()
+        run: |
+          if [ -d app/build/reports/compose ]; then
+            find app/build/reports/compose -type f -name '*:*' | while IFS= read -r file; do
+              mv -- "$file" "${file//:/-}"
+            done
+          fi
+
       - name: Upload Compose compiler reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

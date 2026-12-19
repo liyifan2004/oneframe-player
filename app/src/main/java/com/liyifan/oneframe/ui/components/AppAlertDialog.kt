@@ -1,23 +1,31 @@
 /*
-[INPUT]: 依赖 Android View.requestFocusFromTouch、Compose Material3（AlertDialog、AlertDialogDefaults、BasicAlertDialog、ExperimentalMaterial3Api、MaterialTheme、Surface、Text）、foundation.layout.Box、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue、withFrameNanos）、ui（Modifier、focus.FocusRequester、focus.focusProperties、focus.focusTarget、focus.onFocusChanged、graphics.Color、graphics.Shape、platform.LocalFocusManager、platform.LocalView、platform.LocalWindowInfo、semantics.heading、semantics.semantics、text.TextStyle、unit.Dp、window.DialogProperties）；依赖 ui.theme.appColors；依赖同包 rememberTelevisionOrKeyboardInput、initialFocusGroup、FocusObservationRegistry、requestFocusBestEffort、moveFocusOrClear、restoreFocusOrFallback
-[OUTPUT]: 导出 AppAlertDialog（标准 AlertDialog 同构包装与自定义 content 重载，默认 shapes.extraLarge 24dp 圆角与 surfaceElevated/textPrimary/textSecondary 语义色，标准 title 统一包裹为合并 heading 语义节点）、AppDialogTitle（自定义内容对话框标题统一入口，带 heading 语义）、AlertDialogInitialFocus（CONFIRM/DISMISS/NONE）与 rememberFocusReturnOnDismiss(visible, restoreRequester, enabled)
-[POS]: ui/components 的统一对话框包装。默认形状取 MaterialTheme.shapes.extraLarge（24dp）并默认使用 appColors.surfaceElevated 容器、textPrimary 标题、textSecondary 图标/正文语义色，调用方传参可显式覆盖；TV/键盘输入下在弹窗内容自身的 FocusManager 内于弹窗窗口获得焦点后确定性聚焦确认或取消按钮（危险操作默认取消、输入弹窗设为 NONE 保留输入框焦点），以按钮容器 onFocusChanged 的真实 FocusState.hasFocus 判定成败，首次请求失败时先对弹窗视图调用 requestFocusFromTouch 退出触摸模式再重试一次并回退到另一个按钮，仍失败经弹窗内 moveFocusOrClear 兜底，避免跳出弹窗落到遮罩后的父窗口；关闭时仅在显式提供 returnFocusRequester 时经它归还打开前节点（请求失败由 restoreFocusOrFallback 兜底），未提供时不调用父窗 moveFocus，保留父窗打开前焦点避免跳回顶部；标准 title 槽统一经 mergeDescendants + heading 语义包裹，调用方自有标题可复用 AppDialogTitle 或传入 title 槽，合并节点只声明一次 heading 不重复播报；保留全部原参数并以显式传参覆盖默认值，ui/ 下所有 AlertDialog 唯一入口；rememberFocusReturnOnDismiss 仅在显式请求失败时兜底，已观测目标以实际 hasFocus 判定，未观测外部目标以 focusRequester 请求是否抛出判定并重试一次，不覆盖调用方自身聚焦逻辑。
+[INPUT]: 依赖 Android View.requestFocusFromTouch、Compose ui.window.Dialog/DialogProperties、foundation（background、gestures.detectTapGestures、input.pointer.pointerInput）、Material3（LocalContentColor、ProvideTextStyle、Surface）、foundation（layout.Box/Column/Row/Spacer/Arrangement/fillMaxWidth/height/width/widthIn/padding）、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue、withFrameNanos）、ui（Modifier、focus.FocusRequester、focus.focusProperties、focus.focusTarget、focus.onFocusChanged、graphics.Color、graphics.Shape、platform.LocalFocusManager、platform.LocalView、platform.LocalWindowInfo、semantics.heading、semantics.semantics、unit.Dp、window.DialogProperties）；依赖 ui.theme（AppComponentTokens、AppLayout、AppSpacing、AppTextStyles、appDesignPalette）；依赖同包 rememberTelevisionOrKeyboardInput、initialFocusGroup、FocusObservationRegistry、requestFocusBestEffort、moveFocusOrClear、restoreFocusOrFallback
+[OUTPUT]: 导出 AppAlertDialog（标准对话框包装与自定义 content 重载，默认 shapes.medium 18dp radiusCard 圆角、surface 底、scrim 遮罩、无投影无色调抬升、内边距 24dp、标题 heading、按钮右对齐间距 8dp）、AlertDialogInitialFocus（CONFIRM/DISMISS/NONE）与 rememberFocusReturnOnDismiss(visible, restoreRequester, enabled)
+[POS]: ui/components 的统一对话框包装。重载经自建全屏 scrim 遮罩 + 非点击 Surface 自绘内容，不再使用 Material3 AlertDialog 外观：palette.scrim 遮罩、surface 底、radiusCard 18dp、内边距 24dp、标题 AppTextStyles.heading、正文 AppTextStyles.body、按钮右对齐间距 8dp；TV/键盘输入下在弹窗内容自身的 FocusManager 内于弹窗窗口获得焦点后确定性聚焦确认或取消按钮（危险操作默认取消、输入弹窗设为 NONE 保留输入框焦点），以按钮容器 onFocusChanged 的真实 FocusState.hasFocus 判定成败，失败时先对弹窗视图调用 requestFocusFromTouch 退出触摸模式再重试一次并回退到另一个按钮，仍失败经弹窗内 moveFocusOrClear 兜底；关闭时仅在显式提供 returnFocusRequester 时经它归还打开前节点，未提供时不调用父窗 moveFocus；标准 title 槽统一经 mergeDescendants + heading 语义包裹；rememberFocusReturnOnDismiss 仅在显式请求失败时兜底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
 import android.view.View
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -33,15 +42,21 @@ import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppLayout
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 /** 对话框打开后的初始焦点目标；[NONE] 保留自定义内容（如输入框）自己的焦点处理。 */
 enum class AlertDialogInitialFocus {
@@ -51,26 +66,7 @@ enum class AlertDialogInitialFocus {
 }
 
 /**
- * 自定义内容对话框的标题统一入口：设置 titleLarge 样式并声明 heading 语义。
- * 与 [AppAlertDialog] 标准标题槽的合并 heading 语义同源，避免调用方重复声明。
- */
-@Composable
-fun AppDialogTitle(
-    text: String,
-    modifier: Modifier = Modifier,
-    style: TextStyle = MaterialTheme.typography.titleLarge,
-    color: Color? = null,
-) {
-    Text(
-        text = text,
-        modifier = modifier.semantics { heading() },
-        style = style,
-        color = color ?: LocalContentColor.current,
-    )
-}
-
-/**
- * 统一确认对话框包装：保留 Material3 AlertDialog 全部参数与默认外观，
+ * 统一确认对话框包装：自绘 surface 卡片、radiusCard 圆角与 24dp 内边距，无投影无色调抬升；
  * 在 TV/键盘输入下把焦点确定性落到 [initialFocus] 指定按钮的焦点组，
  * 关闭时仅在提供 [returnFocusRequester] 时归还焦点，未提供时保留父窗口原有焦点。
  */
@@ -83,12 +79,12 @@ fun AppAlertDialog(
     icon: (@Composable () -> Unit)? = null,
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
-    shape: Shape = MaterialTheme.shapes.extraLarge,
-    containerColor: Color = appColors.surfaceElevated,
-    iconContentColor: Color = appColors.textSecondary,
-    titleContentColor: Color = appColors.textPrimary,
-    textContentColor: Color = appColors.textSecondary,
-    tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
+    shape: Shape = AppShapeCard,
+    containerColor: Color = appDesignPalette.surface,
+    iconContentColor: Color = appDesignPalette.textSecondary,
+    titleContentColor: Color = appDesignPalette.textPrimary,
+    textContentColor: Color = appDesignPalette.textSecondary,
+    tonalElevation: Dp = AppComponentTokens.NoElevation,
     properties: DialogProperties = DialogProperties(),
     initialFocus: AlertDialogInitialFocus = AlertDialogInitialFocus.CONFIRM,
     returnFocusRequester: FocusRequester? = null,
@@ -102,12 +98,18 @@ fun AppAlertDialog(
     var confirmButtonHasFocus by remember { mutableStateOf(false) }
     var dismissButtonHasFocus by remember { mutableStateOf(false) }
     val titleContent = title
+    val iconContent = icon
+    val textContent = text
     val renderedTitle: (@Composable () -> Unit)? = if (titleContent != null) {
         {
             Box(
                 modifier = Modifier.semantics(mergeDescendants = true) { heading() },
             ) {
-                titleContent()
+                CompositionLocalProvider(LocalContentColor provides titleContentColor) {
+                    ProvideTextStyle(AppTextStyles.heading) {
+                        titleContent()
+                    }
+                }
             }
         }
     } else {
@@ -124,117 +126,144 @@ fun AppAlertDialog(
         }
     }
 
-    AlertDialog(
+    AppDialogContainer(
         onDismissRequest = onDismissRequest,
-        confirmButton = {
-            Box(
+        properties = properties,
+    ) {
+        Surface(
+            modifier = modifier,
+            shape = shape,
+            color = containerColor,
+            contentColor = textContentColor,
+            tonalElevation = tonalElevation.coerceAtMost(AppComponentTokens.NoElevation),
+            shadowElevation = AppComponentTokens.NoElevation,
+        ) {
+            Column(
                 modifier = Modifier
-                    .onFocusChanged { confirmButtonHasFocus = it.hasFocus }
-                    .initialFocusGroup(confirmFocusRequester),
+                    .widthIn(max = AppLayout.dialogMaxWidth)
+                    .padding(Spacing.s24),
             ) {
-                val focusManager = LocalFocusManager.current
-                val dialogView = LocalView.current
-                val dialogWindowFocused = LocalWindowInfo.current.isWindowFocused
-                var initialFocusApplied by remember(initialFocus) { mutableStateOf(false) }
-                LaunchedEffect(
-                    initialFocus,
-                    focusRequestEnabled,
-                    dismissButton != null,
-                    dialogWindowFocused,
-                ) {
-                    if (!focusRequestEnabled ||
-                        initialFocus == AlertDialogInitialFocus.NONE ||
-                        !dialogWindowFocused ||
-                        initialFocusApplied
-                    ) {
-                        return@LaunchedEffect
+                if (iconContent != null) {
+                    CompositionLocalProvider(LocalContentColor provides iconContentColor) {
+                        iconContent()
                     }
-                    initialFocusApplied = true
-                    val preferred = if (
-                        initialFocus == AlertDialogInitialFocus.DISMISS && dismissButton != null
-                    ) {
-                        dismissFocusRequester
-                    } else {
-                        confirmFocusRequester
-                    }
-                    val fallback = if (preferred === confirmFocusRequester && dismissButton != null) {
-                        dismissFocusRequester
-                    } else {
-                        confirmFocusRequester
-                    }
-                    val preferredHasFocus: () -> Boolean = if (preferred === confirmFocusRequester) {
-                        { confirmButtonHasFocus }
-                    } else {
-                        { dismissButtonHasFocus }
-                    }
-                    val fallbackHasFocus: () -> Boolean = if (fallback === confirmFocusRequester) {
-                        { confirmButtonHasFocus }
-                    } else {
-                        { dismissButtonHasFocus }
-                    }
-                    confirmButtonHasFocus = false
-                    dismissButtonHasFocus = false
-                    withFrameNanos { }
-                    runCatching { preferred.requestFocus() }
-                    withFrameNanos { }
-                    var focused = preferredHasFocus()
-                    if (!focused) {
-                        runCatching { dialogView.requestFocusFromTouch() }
-                        withFrameNanos { }
-                        runCatching { preferred.requestFocus() }
-                        withFrameNanos { }
-                        focused = preferredHasFocus()
-                    }
-                    if (!focused) {
-                        runCatching { fallback.requestFocus() }
-                        withFrameNanos { }
-                        if (!fallbackHasFocus()) {
-                            focusManager.moveFocusOrClear()
+                    Spacer(Modifier.height(AppSpacing.blockGap))
+                }
+                if (renderedTitle != null) {
+                    renderedTitle()
+                    Spacer(Modifier.height(AppSpacing.inlineGap))
+                }
+                if (textContent != null) {
+                    CompositionLocalProvider(LocalContentColor provides textContentColor) {
+                        ProvideTextStyle(AppTextStyles.body) {
+                            textContent()
                         }
                     }
+                    Spacer(Modifier.height(AppSpacing.sectionGap))
                 }
-                confirmButton()
-            }
-        },
-        modifier = modifier,
-        dismissButton = dismissButton?.let { content ->
-            {
-                Box(
-                    modifier = Modifier
-                        .onFocusChanged { dismissButtonHasFocus = it.hasFocus }
-                        .initialFocusGroup(dismissFocusRequester),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    content()
+                    val dismissContent = dismissButton
+                    if (dismissContent != null) {
+                        Box(
+                            modifier = Modifier
+                                .onFocusChanged { dismissButtonHasFocus = it.hasFocus }
+                                .initialFocusGroup(dismissFocusRequester),
+                        ) {
+                            dismissContent()
+                        }
+                        Spacer(Modifier.width(AppSpacing.controlGap))
+                    }
+                    Box(
+                        modifier = Modifier
+                            .onFocusChanged { confirmButtonHasFocus = it.hasFocus }
+                            .initialFocusGroup(confirmFocusRequester),
+                    ) {
+                        val focusManager = LocalFocusManager.current
+                        val dialogView = LocalView.current
+                        val dialogWindowFocused = LocalWindowInfo.current.isWindowFocused
+                        var initialFocusApplied by remember(initialFocus) { mutableStateOf(false) }
+                        LaunchedEffect(
+                            initialFocus,
+                            focusRequestEnabled,
+                            dismissContent != null,
+                            dialogWindowFocused,
+                        ) {
+                            if (!focusRequestEnabled ||
+                                initialFocus == AlertDialogInitialFocus.NONE ||
+                                !dialogWindowFocused ||
+                                initialFocusApplied
+                            ) {
+                                return@LaunchedEffect
+                            }
+                            initialFocusApplied = true
+                            val preferred = if (
+                                initialFocus == AlertDialogInitialFocus.DISMISS && dismissContent != null
+                            ) {
+                                dismissFocusRequester
+                            } else {
+                                confirmFocusRequester
+                            }
+                            val fallback = if (preferred === confirmFocusRequester && dismissContent != null) {
+                                dismissFocusRequester
+                            } else {
+                                confirmFocusRequester
+                            }
+                            val preferredHasFocus: () -> Boolean = if (preferred === confirmFocusRequester) {
+                                { confirmButtonHasFocus }
+                            } else {
+                                { dismissButtonHasFocus }
+                            }
+                            val fallbackHasFocus: () -> Boolean = if (fallback === confirmFocusRequester) {
+                                { confirmButtonHasFocus }
+                            } else {
+                                { dismissButtonHasFocus }
+                            }
+                            confirmButtonHasFocus = false
+                            dismissButtonHasFocus = false
+                            withFrameNanos { }
+                            runCatching { preferred.requestFocus() }
+                            withFrameNanos { }
+                            var focused = preferredHasFocus()
+                            if (!focused) {
+                                runCatching { dialogView.requestFocusFromTouch() }
+                                withFrameNanos { }
+                                runCatching { preferred.requestFocus() }
+                                withFrameNanos { }
+                                focused = preferredHasFocus()
+                            }
+                            if (!focused) {
+                                runCatching { fallback.requestFocus() }
+                                withFrameNanos { }
+                                if (!fallbackHasFocus()) {
+                                    focusManager.moveFocusOrClear()
+                                }
+                            }
+                        }
+                        confirmButton()
+                    }
                 }
             }
-        },
-        icon = icon,
-        title = renderedTitle,
-        text = text,
-        shape = shape,
-        containerColor = containerColor,
-        iconContentColor = iconContentColor,
-        titleContentColor = titleContentColor,
-        textContentColor = textContentColor,
-        tonalElevation = tonalElevation,
-        properties = properties,
-    )
+        }
+    }
 }
 
 /**
  * 自定义内容对话框重载：使用同一套表面样式与 [AppAlertDialog] 焦点策略，
  * 内容由调用方完全掌控，可经 [initialFocusRequester] 指定首个聚焦控件。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppAlertDialog(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     properties: DialogProperties = DialogProperties(),
-    shape: Shape = MaterialTheme.shapes.extraLarge,
-    containerColor: Color = appColors.surfaceElevated,
-    contentColor: Color = appColors.textSecondary,
-    tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
+    shape: Shape = AppShapeCard,
+    containerColor: Color = appDesignPalette.surface,
+    contentColor: Color = appDesignPalette.textSecondary,
+    tonalElevation: Dp = AppComponentTokens.NoElevation,
     initialFocusRequester: FocusRequester? = null,
     returnFocusRequester: FocusRequester? = null,
     content: @Composable () -> Unit,
@@ -255,7 +284,7 @@ fun AppAlertDialog(
         }
     }
 
-    BasicAlertDialog(
+    AppDialogContainer(
         onDismissRequest = onDismissRequest,
         properties = properties,
     ) {
@@ -265,7 +294,8 @@ fun AppAlertDialog(
             shape = shape,
             color = containerColor,
             contentColor = contentColor,
-            tonalElevation = tonalElevation,
+            tonalElevation = tonalElevation.coerceAtMost(AppComponentTokens.NoElevation),
+            shadowElevation = AppComponentTokens.NoElevation,
         ) {
             Box(
                 modifier = Modifier
@@ -292,6 +322,49 @@ fun AppAlertDialog(
                         dialogFocusManager.moveFocusOrClear()
                     }
                 }
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppDialogContainer(
+    onDismissRequest: () -> Unit,
+    properties: DialogProperties,
+    content: @Composable () -> Unit,
+) {
+    val palette = appDesignPalette
+    val dialogProperties = DialogProperties(
+        dismissOnBackPress = properties.dismissOnBackPress,
+        dismissOnClickOutside = properties.dismissOnClickOutside,
+        securePolicy = properties.securePolicy,
+        usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = false,
+    )
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = dialogProperties,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(palette.scrim)
+                .then(
+                    if (properties.dismissOnClickOutside) {
+                        Modifier.pointerInput(onDismissRequest) {
+                            detectTapGestures(onTap = { onDismissRequest() })
+                        }
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = Spacing.s20),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
+            ) {
                 content()
             }
         }

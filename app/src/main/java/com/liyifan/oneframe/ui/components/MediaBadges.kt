@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、Canvas、clip、layout）、geometry（Offset、Size）、shape.CircleShape、material3.Text/MaterialTheme、semantics（progressBarRangeInfo、semantics）、platform.LocalLayoutDirection 与 ui.unit.LayoutDirection；依赖 ui.formatDuration、ui.theme 的 MediaOverlayTokens、AppComponentTokens、Spacing、appColors、inactiveTrack、inactiveTrackSeparator 与等宽数字扩展 tabular()
-[OUTPUT]: 导出 DurationBadge（时长角标）、AppLinearProgress（线性进度条基础组件，默认 surface 场景 trackColor 取 inactiveTrack、progressColor 取 accent、separatorColor 取 inactiveTrackSeparator、showSeparator 可关闭）与 PlaybackProgressBar（续播进度条）及 internal shouldDrawTrackOverlay、resolveProgressBoundaryX、clampProgressSeparatorLeft 纯规则
-[POS]: ui/components 的媒体卡片叠加信息组件。首页最近观看/最近播放、目录网格与列表卡片共用，统一角标底色 MediaOverlayTokens.scrim 与形状 extraSmall；主题表面上的线性进度条默认用高对比 inactiveTrack 轨道（对 surface/background/surfaceElevated ≥3:1）+ accent 填充，并在已播与未激活之间绘制 1dp inactiveTrackSeparator（=surface）双色分隔带，使分隔带对两侧均 ≥3:1，调用方无需覆写即可受益；分隔带边界经 resolveProgressBoundaryX 按 LocalLayoutDirection 与填充段同源计算（LTR 取 width × fraction，RTL 取 width × (1 - fraction)），再经 clampProgressSeparatorLeft 居中夹取在条内；PlaybackProgressBar 复用 AppLinearProgress 基础组件（ProgressHeight 4dp 胶囊形、CircleShape、MediaOverlayTokens.scrim 60% 黑底轨 + ProgressFill 固定白填充 + 可选叠加轨色，分隔带透明），叠加轨仅在与底轨不同且非透明时绘制（shouldDrawTrackOverlay 判定，调用方传同色 scrim 不形成双重半透明轨道），并暴露 progressBarRangeInfo(0..1) 供 TalkBack 播报进度；后续更新卡片/播放器细条可直接复用 AppLinearProgress 与 ProgressThinHeight。
+[INPUT]: 依赖 Compose foundation（Canvas、background、clip、布局）、geometry（Offset、Size）、material3（MaterialTheme、Text）、semantics（progressBarRangeInfo、semantics）、platform.LocalLayoutDirection 与 ui.unit.LayoutDirection；依赖 ui.formatDuration、ui.theme（MediaOverlayTokens、AppComponentTokens、AppRadii、AppTextStyles、Spacing、AppTransparent、appDesignPalette、tabular()）
+[OUTPUT]: 导出 DurationBadge（micro 等宽白字 + 媒体遮罩 scrim 圆角 8dp 时长角标）、AppLinearProgress（线性进度条基础组件，默认 surface 场景 trackColor 取 surfaceSunken、progressColor 取 accent、圆形胶囊轨道 AppRadii.pill、默认不绘制分隔带）与 PlaybackProgressBar（续播进度条）及 internal shouldDrawTrackOverlay、resolveProgressBoundaryX、clampProgressSeparatorLeft 纯规则
+[POS]: ui/components 的媒体卡片叠加信息组件。首页最近观看/最近播放、目录网格与列表卡片共用，统一角标底色 MediaOverlayTokens.scrim 与 shapes.extraSmall（AppRadii.small 8dp）；主题表面上的线性进度条默认以 surfaceSunken 为轨道、accent 为已播填充，不再使用旧高对比轨道与双色分隔带（保留可选参数与纯规则供调用方兼容）；PlaybackProgressBar 复用 AppLinearProgress 基础组件（ProgressHeight 4dp 胶囊形、MediaOverlayTokens.scrim 底轨 + ProgressFill 固定白填充 + 可选叠加轨色），叠加轨仅在与底轨不同且非透明时绘制（shouldDrawTrackOverlay 判定），并暴露 progressBarRangeInfo(0..1) 供 TalkBack 播报进度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,8 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -31,10 +30,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppRadii
+import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.AppTransparent
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.inactiveTrackSeparator
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
 
 @Composable
@@ -46,13 +47,13 @@ fun DurationBadge(
         modifier = modifier
             .background(
                 color = MediaOverlayTokens.scrim,
-                shape = MaterialTheme.shapes.extraSmall,
+                shape = RoundedCornerShape(AppRadii.small),
             )
             .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
     ) {
         Text(
             text = formatDuration(durationMs),
-            style = MaterialTheme.typography.labelSmall.tabular(),
+            style = AppTextStyles.micro.tabular(),
             color = MediaOverlayTokens.OverlayTextPrimary,
         )
     }
@@ -64,12 +65,12 @@ fun AppLinearProgress(
     progress: Float,
     modifier: Modifier = Modifier,
     height: Dp = AppComponentTokens.ProgressHeight,
-    trackColor: Color = appColors.inactiveTrack,
-    progressColor: Color = appColors.accent,
-    trackOverlayColor: Color = Color.Transparent,
-    separatorColor: Color = appColors.inactiveTrackSeparator,
-    showSeparator: Boolean = true,
-    shape: Shape = CircleShape,
+    trackColor: Color = appDesignPalette.surfaceSunken,
+    progressColor: Color = appDesignPalette.accent,
+    trackOverlayColor: Color = AppTransparent,
+    separatorColor: Color = AppTransparent,
+    showSeparator: Boolean = false,
+    shape: Shape = AppRadii.pill,
 ) {
     val clamped = progress.coerceIn(0f, 1f)
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -118,7 +119,7 @@ fun AppLinearProgress(
 }
 
 /** 仅在叠加轨非透明且与底轨不同色时绘制，避免同色半透明轨叠两层形成双重轨道。 */
-internal fun shouldDrawTrackOverlay(trackColor: Color, trackOverlayColor: Color): Boolean = trackOverlayColor != Color.Transparent && trackOverlayColor != trackColor
+internal fun shouldDrawTrackOverlay(trackColor: Color, trackOverlayColor: Color): Boolean = trackOverlayColor != AppTransparent && trackOverlayColor != trackColor
 
 /** 线性进度条已播段与未激活段的物理边界 x：与 fillMaxWidth 起始边同源，RTL 时镜像到 width * (1 - fraction)。 */
 internal fun resolveProgressBoundaryX(
@@ -139,7 +140,7 @@ internal fun clampProgressSeparatorLeft(
 fun PlaybackProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
-    trackColor: Color = Color.Transparent,
+    trackColor: Color = AppTransparent,
 ) {
     AppLinearProgress(
         progress = progress,

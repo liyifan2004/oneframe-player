@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 android.annotation.SuppressLint、android.content.Context、androidx.annotation.StringRes、Compose runtime.Composable、ui.Modifier、Material3（SnackbarDuration/SnackbarResult/SnackbarHostState）；同包 AppSnackbarHost 提供主题化 Snackbar 宿主
+[INPUT]: 依赖 android.annotation.SuppressLint、android.content.Context、androidx.annotation.StringRes、Compose runtime.Composable、ui.Modifier、Material3（SnackbarDuration/SnackbarResult/SnackbarHostState）；同包 AppSnackbarHost 提供 surface 底 + 1dp borderHairline + radiusControl 的主题化 Snackbar 宿主
 [OUTPUT]: 导出统一消息模型 AppUndoSnackbarMessage（Info 纯提示 / Undoable 带撤销操作）、appSnackbarMessage 构造器、AppUndoSnackbarHost 主题化宿主、挂起函数 showAppUndoSnackbar 与 resolveAppSnackbarText 本地化文案解析
 [POS]: ui/components 的共享可撤销提示基础设施。目录、历史与收藏三页以同一消息模型映射各自业务消息后经 showAppUndoSnackbar 展示：先关闭当前尚未结束的 Snackbar，再按 Info/Undoable 展示短时或带撤销操作的长时（SnackbarDuration.Long）提示，操作触发时回调撤销；resolveAppSnackbarText 统一按 string/plurals 与可选 quantity 解析资源文案，供各页消息模型复用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

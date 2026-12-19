@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.room RoomDatabase、TypeConverter；依赖同包的 ImportedFolderEntity、MediaItemEntity、TagEntity、MediaTagCrossRef、四个 DAO 与 domain.MediaType
-[OUTPUT]: 导出 MediaLibraryDatabase（单例 Room 数据库）与 MediaTypeConverter
-[POS]: data 层的持久化入口，数据库名 local_media_library.db，当前 version 9，包含 imported_folders、media_items、tags、media_tags 与 media_resume_states 五张表；MIGRATION_1_2 为 media_items 增加 isFavorite 列，MIGRATION_2_3 新建 tags 与 media_tags 表及其索引，MIGRATION_3_4 为 media_items 增加 isHidden 列，MIGRATION_4_5 新建 media_resume_states 移除快照账本并从现有条目回填，MIGRATION_5_6 为 media_items 新建 index_last_played_at、index_is_favorite 与 index_is_hidden 索引，MIGRATION_6_7 新建 media_items_fts 虚拟表与四条内容同步触发器并重建既有索引，MIGRATION_7_8 删除该四条触发器与 media_items_fts 虚拟表，MIGRATION_8_9 为 media_items 新建复合索引 index_media_items_isHidden_addedAt_id 服务可见搜索排序。由 AppContainer 持有唯一实例。
+[INPUT]: 依赖 androidx.room RoomDatabase、TypeConverter；依赖同包的 ImportedFolderEntity、MediaItemEntity、TagEntity、MediaTagCrossRef、五个业务 DAO、undo.UndoLogEntity 与 undo.UndoLogDao 与 domain.MediaType
+[OUTPUT]: 导出 MediaLibraryDatabase（单例 Room 数据库，暴露 importedFolderDao、mediaItemDao、tagDao、mediaResumeStateDao 与 undoLogDao）与 MediaTypeConverter
+[POS]: data 层的持久化入口，数据库名 local_media_library.db，当前 version 10，包含 imported_folders、media_items、tags、media_tags、media_resume_states 与 undo_log 六张表；MIGRATION_1_2 为 media_items 增加 isFavorite 列，MIGRATION_2_3 新建 tags 与 media_tags 表及其索引，MIGRATION_3_4 为 media_items 增加 isHidden 列，MIGRATION_4_5 新建 media_resume_states 移除快照账本并从现有条目回填，MIGRATION_5_6 为 media_items 新建 index_last_played_at、index_is_favorite 与 index_is_hidden 索引，MIGRATION_6_7 新建 media_items_fts 虚拟表与四条内容同步触发器并重建既有索引，MIGRATION_7_8 删除该四条触发器与 media_items_fts 虚拟表，MIGRATION_8_9 为 media_items 新建复合索引 index_media_items_isHidden_addedAt_id 服务可见搜索排序，MIGRATION_9_10 新建 undo_log 表与 index_undo_log_expiresAt 索引且不改既有表。由 AppContainer 持有唯一实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,8 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.liyifan.oneframe.data.undo.UndoLogDao
+import com.liyifan.oneframe.data.undo.UndoLogEntity
 import com.liyifan.oneframe.domain.MediaType
 
 @Database(
@@ -24,8 +26,9 @@ import com.liyifan.oneframe.domain.MediaType
         TagEntity::class,
         MediaTagCrossRef::class,
         MediaResumeStateEntity::class,
+        UndoLogEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 @TypeConverters(MediaTypeConverter::class)
@@ -38,8 +41,11 @@ abstract class MediaLibraryDatabase : RoomDatabase() {
 
     abstract fun mediaResumeStateDao(): MediaResumeStateDao
 
+    abstract fun undoLogDao(): UndoLogDao
+
     companion object {
         private const val DATABASE_NAME = "local_media_library.db"
+        private const val UNDO_LOG_SCHEMA_VERSION = 10
 
         val MIGRATION_1_2: Migration = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -189,6 +195,25 @@ abstract class MediaLibraryDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_9_10: Migration = object : Migration(9, UNDO_LOG_SCHEMA_VERSION) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `undo_log` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`expiresAt` INTEGER NOT NULL, " +
+                        "`action` TEXT NOT NULL, " +
+                        "`summary` TEXT NOT NULL, " +
+                        "`payloadJson` TEXT NOT NULL, " +
+                        "`restored` INTEGER NOT NULL DEFAULT 0)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_undo_log_expiresAt` " +
+                        "ON `undo_log` (`expiresAt`)",
+                )
+            }
+        }
+
         fun create(context: Context): MediaLibraryDatabase = Room.databaseBuilder(
             context.applicationContext,
             MediaLibraryDatabase::class.java,
@@ -202,6 +227,7 @@ abstract class MediaLibraryDatabase : RoomDatabase() {
             MIGRATION_6_7,
             MIGRATION_7_8,
             MIGRATION_8_9,
+            MIGRATION_9_10,
         ).build()
     }
 }

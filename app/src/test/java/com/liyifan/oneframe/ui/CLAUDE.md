@@ -6,7 +6,7 @@ members:
   navigation/CLAUDE.md: 导航单元测试子包（播放页打开目录复用/替换返回栈策略与 AppNavHost 结构门禁）
   home/CLAUDE.md: 首页单元测试子包（文件夹重命名结果文案映射、HomeViewModel 单测）
   about/CLAUDE.md: 关于页单元测试子包（LazyColumn 稳定 contentType 源码门禁）
-  components/CLAUDE.md: 通用组件单元测试子包（共享排序/播放队列菜单与撤销 Snackbar 收敛门禁、M3U 导出控制器纯逻辑、TV 组件准入纯规则与第一阶段源码门禁）
+  components/CLAUDE.md: 通用组件单元测试子包（新设计契约组件 AppButton/AppConfirmSheet/AppControls/AppIconButton/AppTextField/EmptyState/FoundationComponentsUi/MediaListRow/SectionHeader 交互与 token 测试、共享排序/播放队列菜单与撤销 Snackbar 收敛门禁、M3U 导出控制器纯逻辑、TV 组件准入纯规则与第一阶段源码门禁）
   favorites/CLAUDE.md: 收藏页单元测试子包（可见收藏展平、播放顺序、行紧凑规则与 FavoritesViewModel 单测）
   hidden/CLAUDE.md: 隐藏媒体单元测试子包（隐藏媒体行紧凑规则单测）
   folder/CLAUDE.md: 目录页单元测试子包（批量移除撤销快照与提示文案、FolderViewModel 单测）
@@ -18,6 +18,7 @@ members:
   tags/CLAUDE.md: 标签页单元测试子包（TagsViewModel 校验/防重/合并单测）
   update/CLAUDE.md: 更新错误映射单元测试子包（结构化错误详情解析与资源映射、更新提示决策矩阵）
   a11y/CLAUDE.md: 无障碍源码门禁子包（Icon contentDescription、图标按钮可访问名称与焦点环包装扫描）
-  theme/CLAUDE.md: ui/theme 配色测试子包（八套主题 WCAG AA 对比度与浅深色标记断言）
+  theme/CLAUDE.md: ui/theme 契约测试子包（4 模式 × 3 强调色新色板对比度、色板工厂与旧主题映射、legacy 别名、字阶、形状、动效与资源一致性断言）
+  notice/CLAUDE.md: 提示通道单元测试子包（AppNoticeQueuePolicy 纯 JVM 排队/去重/保护/动作/到期规则单测与 AppNoticeHost Robolectric + Compose 交互单测）
   ux/CLAUDE.md: UX 预算配置纯 JVM 测试子包（读取 ux-static-budget.json 校验静态指标阈值与核心旅程预算格式并对齐 docs/flow-audit.md）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、captureToImage）、Android Bitmap 与文件输出、AppSettingsRepository、ThumbnailStore、SettingsRoute、FolderGridContent、FolderUiState、HomeRoute、HomeViewModel、AudioPlayerLayout、TopBarOverlay、PlayerCenterControls、PlayerBottomControls、OneFrameTheme、data（ImportedFolderEntity、MediaItemEntity、MediaLibraryDatabase、MediaRepository、ThumbnailStore）、domain（AppThemeId、MediaType、MediaCandidate、PlannedImportFolder、PlannedImportItem）、Room.inMemoryDatabaseBuilder 与 kotlinx.coroutines.runBlocking
 [OUTPUT]: 导出 ThemeAuditScreenshotTest（遍历九套主题渲染设置页、目录网格页、首页与音频播放器布局，并生成字号线（1.3×/1.5×/2.0× 设置页与 2.0× 目录网格）JPEG 巡检截图到应用外部文件目录 theme-audit/）
-[POS]: androidTest 的主题巡检截图生成器。配合 scripts/theme-audit.sh 拉取九套主题设置页截图用于视觉评审与回归对照。
+[POS]: androidTest 的主题巡检截图生成器。配合 scripts/theme-audit.sh 拉取九套主题设置页截图用于视觉评审与回归对照；首页巡检按当前 HomeRoute 签名传入 onOpenTab 一级页签回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -221,10 +221,8 @@ class ThemeAuditScreenshotTest {
                         importResultMessage = null,
                         onImportResultMessageShown = {},
                         onImportClick = {},
-                        onSettingsClick = {},
                         onSearchClick = {},
-                        onHistoryClick = {},
-                        onFavoritesClick = {},
+                        onOpenTab = {},
                         onFolderClick = { _, _ -> },
                         onPlayItem = {},
                         onOpenNetworkMedia = {},

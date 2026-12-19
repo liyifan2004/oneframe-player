@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与 test/testing.makeMediaItem；读取 ui/home/HomeComponents.kt、ui/home/HomeRails.kt、ui/home/HomeDialogs.kt 与 ui/home/HomeScreen.kt
-[OUTPUT]: 导出 HomeVisualModernizationTest（首页文件夹卡无描边并使用 large 圆角与 titleMedium 标题、封面 16:9 比例与单一内容类型单格规则、加载骨架与 FolderTile 同构的 16:9 封面与标题/路径/页脚行高预留及列数接线、空态限宽、多按钮空态动作全宽等宽与 Hero 按钮层级统一、轨道头复用 SectionHeader、共享 AppMediaCard（标题封面 8dp 间距）与 medium 圆角卡片、最近播放清空常规色与确认弹窗危险色、分组头紧凑合并文字按钮、FolderTile 重扫进度与占用原因接线，9 个用例）
+[OUTPUT]: 导出 HomeVisualModernizationTest（首页文件夹卡无描边并使用 large 圆角与 titleMedium 标题、封面 16:9 比例与单一内容类型单格规则、加载骨架使用 AppShapeCard/surface 与 AppTextStyles.item/caption 行高预留并保持与 FolderTile 同构及列数接线、空态限宽、多按钮空态动作全宽等宽与 Hero 按钮层级统一、轨道头复用 SectionHeader、共享 AppMediaCard（标题封面 8dp 间距）与 medium 圆角卡片、最近播放清空常规色与确认弹窗危险色、分组头紧凑合并文字按钮、FolderTile 重扫进度与占用原因接线，9 个用例）
 [POS]: test/ui/home 的首页视觉现代化源码门禁。锁定首页卡片去描边改底色分层、标题元信息层级、封面比例与拼图规则、加载骨架与真实卡片同构不跳动、空态说明宽度上限、Hero 次级按钮底色统一、轨道头统一 SectionHeader 并复用共享 AppMediaCard、清空操作克制配色与合并操作内联到分组头。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -202,19 +202,20 @@ class HomeVisualModernizationTest {
         val components = codeOf("ui/home/HomeComponents.kt")
         val home = codeOf("ui/home/HomeScreen.kt")
         assertTrue(
-            "文件夹卡占位必须使用与真实卡片一致的 surface 底色、shapes.medium 圆角与 16:9 封面块",
+            "文件夹卡占位必须使用与真实卡片一致的 surface 底色、radiusCard 圆角与 16:9 封面块",
             skeleton.contains("private const val FolderCoverAspectRatio = 16f / 9f") &&
                 skeleton.contains("aspectRatio(FolderCoverAspectRatio)") &&
-                skeleton.contains("MaterialTheme.shapes.medium") &&
-                skeleton.contains("background(appColors.surface)") &&
+                skeleton.contains("shape: Shape = AppShapeCard") &&
+                skeleton.contains(".clip(AppShapeCard)") &&
+                skeleton.contains("background(palette.surface)") &&
                 !skeleton.contains("1.9f") &&
                 !skeleton.contains("FolderPlaceholderAspectRatio"),
         )
         assertTrue(
-            "占位必须保留标题/路径/页脚三段结构与真实行高预留",
-            skeleton.contains("MaterialTheme.typography.titleMedium.lineHeight.toDp()") &&
+            "占位必须保留标题/路径/页脚三段结构并按新语义字阶预留行高",
+            skeleton.contains("AppTextStyles.item.lineHeight.toDp()") &&
                 skeleton.contains("val titleMinHeight = titleLineHeight + titleLineHeight") &&
-                skeleton.contains("MaterialTheme.typography.bodySmall.lineHeight.toDp()") &&
+                skeleton.contains("AppTextStyles.caption.lineHeight.toDp()") &&
                 skeleton.contains("ScreenLayoutPolicy.GRID_LARGE_FONT_SCALE") &&
                 skeleton.contains("val footerMinHeight = maxOf(AppSpinnerDefaults.SmallSize, bodySmallLineHeight * footerMaxLines)") &&
                 skeleton.contains("SkeletonLine("),

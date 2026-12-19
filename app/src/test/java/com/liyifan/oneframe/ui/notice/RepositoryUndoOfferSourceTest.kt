@@ -1,0 +1,148 @@
+/*
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、first、flow、toList）；依赖主源码 data（MediaLibraryDatabase）与 data.undo（UndoRepository、UndoResult、UndoTable）与同包 AppNotice、AppNoticeBus、AppNoticeTone、RepositoryUndoOfferSource、UndoOfferUi、mapUndoOffers 与 util（AppLog、AppLogLevel、AppLogWriter）
+[OUTPUT]: 导出 RepositoryUndoOfferSourceTest（记录与待恢复映射为 UndoOfferUi、撤销成功后不投递提示、撤销失败时投递 danger 提示、仓库抛非 SQLite 异常时 pendingRecovery 记 warning 返回 null、offers 上游抛异常时记 warning 正常结束，5 个用例）
+[POS]: test/ui/notice 的撤销接线测试。锁定提示宿主消费的撤销来源与真实撤销仓库字段一致，且失败与数据库异常均不静默、不崩溃。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.notice
+
+import android.app.Application
+import android.content.Context
+import android.database.sqlite.SQLiteException
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.MediaLibraryDatabase
+import com.liyifan.oneframe.data.undo.UndoRepository
+import com.liyifan.oneframe.data.undo.UndoTable
+import com.liyifan.oneframe.util.AppLog
+import com.liyifan.oneframe.util.AppLogLevel
+import com.liyifan.oneframe.util.AppLogWriter
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import com.liyifan.oneframe.data.undo.UndoOffer as RepositoryUndoOffer
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], application = Application::class)
+class RepositoryUndoOfferSourceTest {
+    private lateinit var database: MediaLibraryDatabase
+    private lateinit var repository: UndoRepository
+    private lateinit var source: RepositoryUndoOfferSource
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        database = Room.inMemoryDatabaseBuilder(context, MediaLibraryDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = UndoRepository(database)
+        source = RepositoryUndoOfferSource(repository)
+    }
+
+    @After
+    fun tearDown() {
+        AppNoticeBus.controller.current.value?.let { AppNoticeBus.dismiss(it.id) }
+        database.close()
+    }
+
+    @Test
+    fun offers_and_pending_recovery_map_to_notice_model() = runBlocking {
+        val offer = recordOfferAndAwait()
+
+        assertEquals(UndoOfferUi(id = offer.id, summary = SUMMARY), offer)
+        assertEquals(offer, source.pendingRecovery())
+    }
+
+    @Test
+    fun successful_undo_posts_no_failure_notice() = runBlocking {
+        val offer = recordOfferAndAwait()
+
+        source.undo(offer.id)
+
+        assertNull("撤销成功不应有提示", AppNoticeBus.controller.current.value)
+    }
+
+    @Test
+    fun failed_undo_posts_danger_notice() = runBlocking {
+        source.undo(missingId)
+
+        val notice = AppNoticeBus.controller.current.value
+        assertEquals(AppNoticeTone.DANGER, notice?.tone)
+        assertEquals("undo-failed-$missingId", notice?.id)
+        assertEquals(R.string.notice_undo_failed, (notice?.text as? AppNoticeText.Resource)?.resId)
+    }
+
+    @Test
+    fun pending_recovery_returns_null_and_logs_warning_when_database_throws_non_sqlite_exception() = runBlocking {
+        val warnings = mutableListOf<Pair<String, Throwable?>>()
+        installWarningRecorder(warnings)
+        try {
+            database.close()
+
+            val offer = source.pendingRecovery()
+
+            assertNull(offer)
+            assertEquals(1, warnings.size)
+            val error = warnings.single().second
+            assertTrue(error is IllegalStateException && error !is SQLiteException)
+        } finally {
+            AppLog.installWriterForTest(null)
+        }
+    }
+
+    @Test
+    fun offers_flow_logs_warning_and_completes_when_upstream_throws() = runBlocking {
+        val warnings = mutableListOf<Pair<String, Throwable?>>()
+        installWarningRecorder(warnings)
+        try {
+            val failingOffers = flow<RepositoryUndoOffer> {
+                throw IllegalStateException("offers 上游异常")
+            }
+
+            val collected = mapUndoOffers(failingOffers).toList()
+
+            assertTrue(collected.isEmpty())
+            assertEquals(1, warnings.size)
+            assertTrue(warnings.single().second is IllegalStateException)
+        } finally {
+            AppLog.installWriterForTest(null)
+        }
+    }
+
+    private fun installWarningRecorder(warnings: MutableList<Pair<String, Throwable?>>) {
+        AppLog.installWriterForTest(
+            AppLogWriter { level, _, message, throwable ->
+                if (level == AppLogLevel.WARN) warnings += message to throwable
+            },
+        )
+    }
+
+    /** 先订阅再记录：撤销仓库的 offers 是无回放的 SharedFlow，没有订阅者时事件不补发。 */
+    private suspend fun recordOfferAndAwait(): UndoOfferUi = coroutineScope {
+        val awaited = async(start = CoroutineStart.UNDISPATCHED) { source.offers.first { it.summary == SUMMARY } }
+        repository.perform(summary = SUMMARY, action = "test") {
+            captureDeleted(UndoTable.MEDIA_ITEMS, "id = ?", listOf(-1L))
+        }
+        awaited.await()
+    }
+
+    private companion object {
+        const val SUMMARY = "已移除 1 项"
+        const val missingId = 9_999L
+    }
+}

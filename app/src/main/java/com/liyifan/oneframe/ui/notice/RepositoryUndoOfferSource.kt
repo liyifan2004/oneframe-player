@@ -1,0 +1,65 @@
+/*
+[INPUT]: 依赖 data.undo（UndoRepository、UndoResult）与同包 AppNotice、AppNoticeBus、AppNoticeTone、UndoOffer、UndoOfferSource、UndoOfferUi、util.AppLog；依赖 R.string.notice_undo_failed 与 kotlinx.coroutines（CancellationException、Flow、catch、map）
+[OUTPUT]: 导出 RepositoryUndoOfferSource（把撤销仓库的记录映射为提示宿主可消费的 UndoOfferSource）与 internal mapUndoOffers 流映射入口
+[POS]: ui/notice 与 data/undo 之间唯一的接线。MainActivity 用它把 container.undoRepository 交给 AppNoticeHost；撤销失败时经 AppNoticeBus 投递一条 danger 提示；读取待恢复记录经 runCatching 兜底异常（取消仍重抛），offers 流异常经 Flow.catch 兜底，两者均用 AppLog 记录 warning 后降级，不崩溃也不静默
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.notice
+
+import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.undo.UndoRepository
+import com.liyifan.oneframe.data.undo.UndoResult
+import com.liyifan.oneframe.util.AppLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
+
+private const val UNDO_OFFER_TAG = "RepositoryUndoOfferSource"
+
+/** 撤销仓库适配器：把 data.undo 的记录映射为提示宿主契约。 */
+class RepositoryUndoOfferSource(
+    private val repository: UndoRepository,
+) : UndoOfferSource {
+    override val offers: Flow<UndoOffer> = mapUndoOffers(repository.offers)
+
+    override suspend fun pendingRecovery(): UndoOffer? {
+        val result = runCatching {
+            repository.pendingRecovery()?.let { UndoOfferUi(id = it.id, summary = it.summary) }
+        }
+        return result.getOrElse { error ->
+            if (error is CancellationException && !currentCoroutineContext().isActive) throw error
+            AppLog.failure(UNDO_OFFER_TAG, "读取待恢复撤销失败", error)
+            null
+        }
+    }
+
+    override suspend fun undo(id: Long) {
+        when (repository.undo(id)) {
+            UndoResult.Restored, UndoResult.AlreadyRestored -> Unit
+            UndoResult.NotFound, UndoResult.Expired, is UndoResult.Failed -> AppNoticeBus.post(
+                AppNotice.resource(
+                    id = "$UNDO_FAILED_NOTICE_ID_PREFIX$id",
+                    resId = R.string.notice_undo_failed,
+                    tone = AppNoticeTone.DANGER,
+                ),
+            )
+        }
+    }
+
+    private companion object {
+        const val UNDO_FAILED_NOTICE_ID_PREFIX = "undo-failed-"
+    }
+}
+
+/** 把仓库撤销记录映射为提示模型；上游异常记录 warning 后正常结束流。 */
+internal fun mapUndoOffers(
+    offers: Flow<com.liyifan.oneframe.data.undo.UndoOffer>,
+): Flow<UndoOffer> = offers
+    .map { UndoOfferUi(id = it.id, summary = it.summary) }
+    .catch { error ->
+        AppLog.failure(UNDO_OFFER_TAG, "收集撤销提示失败", error)
+    }

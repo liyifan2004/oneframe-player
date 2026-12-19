@@ -138,23 +138,25 @@ class ComponentRound20GateTest {
         val textButton = codeOf("ui/components/AppTextButton.kt")
         assertTrue(
             "AppTextButton 保留禁用内容色默认值、显式 colors 覆盖、48dp 触达与 RowScope 内容",
-            textButton.contains("disabledContentColor = appColors.textTertiary") &&
+            textButton.contains("disabledContentColor = appDesignPalette.textTertiary") &&
                 textButton.contains("colors: ButtonColors = ButtonDefaults.textButtonColors(") &&
                 textButton.contains("colors.disabledContainerColor") &&
                 textButton.contains("colors.disabledContentColor") &&
                 textButton.contains("minimumInteractiveComponentSize()") &&
                 textButton.contains("content: @Composable RowScope.() -> Unit") &&
-                textButton.contains("content = content,"),
+                textButton.contains("content = content,") &&
+                textButton.contains("haptics.perform(HapticTier.TAP)"),
         )
 
         val iconButton = codeOf("ui/components/AppFocusIconButton.kt")
         val iconButtonRaw = rawSource("ui/components/AppFocusIconButton.kt")
         assertTrue(
-            "AppFocusIconButton 不得再包装 Material3 IconButton 且保持 48dp 触达、启用态与禁用内容色",
+            "AppFocusIconButton 不得再包装 Material3 IconButton 且保持 48dp 触达、启用态、TAP 触觉与禁用内容色",
             KotlinSourceScanner.callBlocks(iconButtonRaw, "IconButton").isEmpty() &&
                 iconButton.contains("AppComponentTokens.IconButtonSize") &&
                 iconButton.contains("enabled = enabled,") &&
-                iconButton.contains("appColors.textTertiary") &&
+                iconButton.contains("palette.textTertiary") &&
+                iconButton.contains("haptics.perform(HapticTier.TAP)") &&
                 iconButton.contains("appFocusRing") == false,
         )
     }

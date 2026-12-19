@@ -41,12 +41,12 @@ class ComponentRound11GateTest {
         assertTrue(
             "标准 title 槽必须包裹合并 heading 语义节点且不重复",
             dialog.contains("val renderedTitle: (@Composable () -> Unit)? = if (titleContent != null)") &&
-                dialog.contains("title = renderedTitle") &&
-                dialog.contains("Modifier.semantics(mergeDescendants = true) { heading() }"),
+                dialog.contains("Modifier.semantics(mergeDescendants = true) { heading() }") &&
+                dialog.contains("renderedTitle()"),
         )
         assertTrue(
-            "必须导出自定义内容标题统一入口 AppDialogTitle",
-            dialog.contains("fun AppDialogTitle(") && dialog.contains("modifier = modifier.semantics { heading() }"),
+            "已删除死代码 AppDialogTitle，标题排版由标准 title 槽统一提供 heading 语义",
+            !dialog.contains("fun AppDialogTitle("),
         )
     }
 
@@ -54,25 +54,32 @@ class ComponentRound11GateTest {
     fun app_alert_dialog_defaults_use_shape_token_and_semantic_colors() {
         val dialog = codeOf("ui/components/AppAlertDialog.kt")
         assertTrue(
-            "标准 AppAlertDialog 默认形状必须取 MaterialTheme.shapes.extraLarge（24dp）",
-            dialog.contains("shape: Shape = MaterialTheme.shapes.extraLarge"),
+            "AppAlertDialog 默认形状必须取 radiusCard（MaterialTheme.shapes.medium 18dp）",
+            dialog.contains("shape: Shape = AppShapeCard"),
         )
         assertTrue(
-            "默认容器/标题/正文/图标配色必须取 appColors 语义 token",
-            dialog.contains("containerColor: Color = appColors.surfaceElevated") &&
-                dialog.contains("iconContentColor: Color = appColors.textSecondary") &&
-                dialog.contains("titleContentColor: Color = appColors.textPrimary") &&
-                dialog.contains("textContentColor: Color = appColors.textSecondary") &&
-                dialog.contains("contentColor: Color = appColors.textSecondary"),
+            "默认容器/标题/正文/图标配色必须取 appDesignPalette 语义 token",
+            dialog.contains("containerColor: Color = appDesignPalette.surface") &&
+                dialog.contains("iconContentColor: Color = appDesignPalette.textSecondary") &&
+                dialog.contains("titleContentColor: Color = appDesignPalette.textPrimary") &&
+                dialog.contains("textContentColor: Color = appDesignPalette.textSecondary") &&
+                dialog.contains("contentColor: Color = appDesignPalette.textSecondary"),
+        )
+        val withoutM3Appearance = !dialog.contains("import androidx.compose.material3.AlertDialog") &&
+            !dialog.contains("AlertDialogDefaults")
+        assertTrue("对话框必须去 Material3 AlertDialog 外观", withoutM3Appearance)
+        assertTrue("对话框必须经自建 Dialog 与 palette.scrim 遮罩自绘 24dp 内边距", dialog.contains("palette.scrim") && dialog.contains(".padding(Spacing.s24)"))
+        assertTrue("对话框按钮必须右对齐并保持 8dp 间距", dialog.contains("Arrangement.End") && dialog.contains("AppSpacing.controlGap"))
+        assertTrue(
+            "显式形状与容器色必须透传给 Surface",
+            dialog.contains("shape = shape,") && dialog.contains("color = containerColor,"),
         )
         assertTrue(
-            "显式参数覆盖必须仍透传给 M3 AlertDialog 与 BasicAlertDialog Surface",
-            dialog.contains("shape = shape,") &&
-                dialog.contains("containerColor = containerColor,") &&
-                dialog.contains("titleContentColor = titleContentColor,") &&
-                dialog.contains("textContentColor = textContentColor,") &&
-                dialog.contains("iconContentColor = iconContentColor,") &&
-                dialog.contains("contentColor = contentColor,"),
+            "显式内容色必须透传给各语义色槽",
+            dialog.contains("contentColor = contentColor,") &&
+                dialog.contains("LocalContentColor provides titleContentColor") &&
+                dialog.contains("LocalContentColor provides textContentColor") &&
+                dialog.contains("LocalContentColor provides iconContentColor"),
         )
     }
 
@@ -81,18 +88,24 @@ class ComponentRound11GateTest {
         val snackbar = codeOf("ui/components/AppSnackbarHost.kt")
         assertTrue(
             "仅消息 Text 节点声明 polite liveRegion 播报撤销/导入，不得合并 Snackbar 操作与关闭按钮",
-            snackbar.contains("Modifier.semantics { liveRegion = LiveRegionMode.Polite }") &&
+            snackbar.contains("liveRegion = LiveRegionMode.Polite") &&
                 !snackbar.contains("mergeDescendants = true"),
         )
         assertTrue(
-            "Snackbar 操作按钮必须使用带焦点环的 AppTextButton 并覆写反色焦点环配色",
+            "Snackbar 操作与关闭按钮必须使用带焦点环的 AppTextButton 与 AppFocusIconButton",
             snackbar.contains("AppTextButton(") &&
-                snackbar.contains("LocalAppColors provides snackbarFocusColors") &&
-                snackbar.contains("colorScheme.inversePrimary"),
+                snackbar.contains("AppFocusIconButton(") &&
+                snackbar.contains("appDesignPalette") &&
+                snackbar.contains("palette.accent") &&
+                snackbar.contains("palette.borderHairline"),
         )
         assertFalse(
             "不得继续使用 Material3 Snackbar(snackbarData = data) 默认无焦点环按钮",
             snackbar.contains("snackbarData = data"),
+        )
+        assertFalse(
+            "不得继续使用 Material3 反色 Snackbar 外观 token",
+            snackbar.contains("inverseSurface") || snackbar.contains("inversePrimary"),
         )
     }
 
@@ -105,17 +118,17 @@ class ComponentRound11GateTest {
                 chip.contains("enabled = enabled"),
         )
         assertTrue(
-            "禁用态必须切换中性底、borderSubtle 描边与 textTertiary 内容色",
-            chip.contains("ChipVisualState.DISABLED -> appColors.surface") &&
-                chip.contains("ChipVisualState.DISABLED -> appColors.textTertiary") &&
-                chip.contains("ChipVisualState.DISABLED -> appColors.borderSubtle") &&
+            "禁用态必须切换 surfaceSunken 底、borderHairline 描边与 textTertiary 内容色",
+            chip.contains("ChipVisualState.DISABLED -> palette.surfaceSunken") &&
+                chip.contains("ChipVisualState.DISABLED -> palette.textTertiary") &&
+                chip.contains("ChipVisualState.DISABLED -> palette.borderHairline") &&
                 chip.contains("LocalContentColor provides contentColor"),
         )
         assertTrue(
-            "选中态使用 tonal accentContainer 底与 onAccentContainer 文字，未选态保留 surfaceElevated 底",
-            chip.contains("ChipVisualState.SELECTED -> appColors.accentContainer") &&
-                chip.contains("ChipVisualState.SELECTED -> appColors.onAccentContainer") &&
-                chip.contains("ChipVisualState.UNSELECTED -> appColors.surfaceElevated"),
+            "选中态使用 accentSoft 底与 onAccentSoft 文字，未选态使用 surface 底",
+            chip.contains("ChipVisualState.SELECTED -> palette.accentSoft") &&
+                chip.contains("ChipVisualState.SELECTED -> palette.onAccentSoft") &&
+                chip.contains("ChipVisualState.UNSELECTED -> palette.surface"),
         )
     }
 
@@ -127,8 +140,8 @@ class ComponentRound11GateTest {
             highlighted.contains("FontWeight"),
         )
         assertTrue(
-            "高亮仅保留颜色差异",
-            highlighted.contains("SpanStyle(color = highlightColor)"),
+            "高亮仅以 accentSoft 作为底色，不改写前景色",
+            highlighted.contains("SpanStyle(background = highlightColor)"),
         )
     }
 

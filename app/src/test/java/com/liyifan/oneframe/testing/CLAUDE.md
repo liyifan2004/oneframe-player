@@ -2,6 +2,7 @@ module: test/testing/
 level: L2
 parent: ../../../../../../CLAUDE.md
 members:
+  DebugVariantComposeUiRule.kt: JUnit TestRule，在 release 变体下经 assumeTrue(BuildConfig.DEBUG) 以明确原因跳过 Robolectric + Compose UI 测试，需经 RuleChain 包在 createComposeRule 外层以便在 Activity 启动前判定
   DomainStringsTestRule.kt: 领域文案测试支撑（TestUserFacingStrings 按 DomainStringKey/DomainPluralKey.resourceName 解析 values/strings*.xml 中文资源并按参数格式化，DomainStringsTestRule 测试前注入 UserFacingText 结束后 reset）
   MainDispatcherRule.kt: JUnit TestWatcher 规则，测试前 setMain 为测试调度器（默认 StandardTestDispatcher）并在结束后 resetMain
   FakeMediaStorage.kt: 内存 Fake DAO（FakeImportedFolderDao/FakeMediaItemDao/FakeTagDao/FakeMediaResumeStateDao）与 makeMediaItem 工厂，支持失败注入（含 insertAllFailureUri）与 Flow 推送，FakeMediaItemDao 对齐 DAO 契约在观察流排除隐藏条目并提供 observeRecentHistory、getRecentHistory 与含隐藏条目的 getHistoryIncludingHidden、searchByPatterns 与 searchIdsByPatterns（8 个 LIKE 模式逐个反解字面量并按多词 AND 子串交集过滤可见条目后按排序投影 id，支持 searchFailure 注入并统计 searchCalls）、observeHiddenCount、observeVisibleTotals、observeVisibleFolderSummaries 聚合投影，FakeImportedFolderDao.runImportTransaction 失败或取消时回滚文件夹与媒体条目快照，FakeMediaResumeStateDao 按 pathKey 读写恢复账本并记录 getByPathKeys 分块与支持读写失败注入，供 ViewModel 与数据层单测构造真实 MediaRepository

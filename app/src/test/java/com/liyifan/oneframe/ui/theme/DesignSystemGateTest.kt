@@ -349,8 +349,8 @@ class DesignSystemGateTest {
         val mediaBadges = kotlinSources().first { relativePath(it) == "ui/components/MediaBadges.kt" }
         val badgesSource = KotlinSourceScanner.maskNonCode(mediaBadges.readText(Charsets.UTF_8))
         assertTrue(
-            "AppLinearProgress 默认 trackColor 必须引用 appColors.inactiveTrack",
-            badgesSource.contains("trackColor: Color = appColors.inactiveTrack"),
+            "AppLinearProgress 默认 trackColor 必须引用 appDesignPalette.surfaceSunken",
+            badgesSource.contains("trackColor: Color = appDesignPalette.surfaceSunken"),
         )
     }
 

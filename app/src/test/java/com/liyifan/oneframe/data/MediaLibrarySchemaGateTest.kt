@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/schemas 导出的 7.json、8.json、9.json、MediaItemEntity.kt、MediaItemDao.kt 与 MediaLibraryDatabase.kt
-[OUTPUT]: 导出 MediaLibrarySchemaGateTest（校验 schema 9 导出版本与 identityHash 闭环、四个 media_items 索引（含复合搜索排序索引 index_media_items_isHidden_addedAt_id）与无 FTS；校验 schema 8 历史基线含三个索引无 FTS；校验 schema 7 历史基线仍保留 FTS4 配置；校验数据库 version 9、MIGRATION_8_9 新建复合索引、MIGRATION_7_8 删除触发器与虚拟表、MIGRATION_6_7 历史保留以及 FTS 实体与查询已移除）
-[POS]: test/data 的纯 JVM 迁移与索引门禁。守护 media_items 索引与 FTS 撤回在实体、迁移与导出 schema 三处一致，防止 Room 版本、索引或历史基线漂移。
+[INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/schemas 导出的 7.json、8.json、9.json、10.json、MediaItemEntity.kt、MediaItemDao.kt 与 MediaLibraryDatabase.kt
+[OUTPUT]: 导出 MediaLibrarySchemaGateTest（校验 schema 10 版本与 identityHash 闭环、undo_log 表结构列与 expiresAt 索引且既有表保留；校验 schema 9 导出版本与 identityHash 闭环、四个 media_items 索引（含复合搜索排序索引 index_media_items_isHidden_addedAt_id）与无 FTS；校验 schema 8 历史基线含三个索引无 FTS；校验 schema 7 历史基线仍保留 FTS4 配置；校验数据库 version 10、MIGRATION_9_10 仅新建 undo_log 与索引、MIGRATION_8_9 新建复合索引、MIGRATION_7_8 删除触发器与虚拟表、MIGRATION_6_7 历史保留以及 FTS 实体与查询已移除）
+[POS]: test/data 的纯 JVM 迁移与索引门禁。守护 undo_log 建表与索引、media_items 索引与 FTS 撤回在实体、迁移与导出 schema 三处一致，防止 Room 版本、索引或历史基线漂移。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,6 +47,9 @@ class MediaLibrarySchemaGateTest {
     private val schemaNine: String
         get() = File(schemaDir, "9.json").readText()
 
+    private val schemaTen: String
+        get() = File(schemaDir, "10.json").readText()
+
     private val entitySource: String
         get() = File(appDir, "src/main/java/com/liyifan/oneframe/data/MediaItemEntity.kt").readText()
 
@@ -87,6 +90,48 @@ class MediaLibrarySchemaGateTest {
                     "VALUES(42, '$identityHash')",
             ),
         )
+    }
+
+    @Test
+    fun schema_v10_exports_undo_log_table_index_and_keeps_existing_tables() {
+        val schema = schemaTen
+        assertTrue("schema 10 版本不是 10", schema.contains("\"version\": 10"))
+        assertIdentityHashClosed(schema, "schema 10")
+        assertTrue("schema 10 缺少 undo_log 表", schema.contains("\"tableName\": \"undo_log\""))
+        assertTrue(
+            "schema 10 的 undo_log 建表 SQL 不符合预期",
+            schema.contains(
+                "CREATE TABLE IF NOT EXISTS `\${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, `expiresAt` INTEGER NOT NULL, `action` TEXT NOT NULL, " +
+                    "`summary` TEXT NOT NULL, `payloadJson` TEXT NOT NULL, `restored` INTEGER NOT NULL DEFAULT 0)",
+            ),
+        )
+        assertTrue(
+            "schema 10 缺少 undo_log 的 expiresAt 索引",
+            schema.contains("\"name\": \"index_undo_log_expiresAt\""),
+        )
+        assertTrue(
+            "schema 10 缺 expiresAt 索引建索引 SQL",
+            schema.contains(
+                "CREATE INDEX IF NOT EXISTS `index_undo_log_expiresAt` " +
+                    "ON `\${TABLE_NAME}` (`expiresAt`)",
+            ),
+        )
+        listOf(
+            "\"columnNames\": [\n              \"expiresAt\"\n            ]",
+            "\"restored\"",
+        ).forEach { expected ->
+            assertTrue("schema 10 undo_log 缺少 $expected", schema.contains(expected))
+        }
+        listOf(
+            "imported_folders",
+            "media_items",
+            "tags",
+            "media_tags",
+            "media_resume_states",
+        ).forEach { tableName ->
+            assertTrue("schema 10 缺少既有表 $tableName", schema.contains("\"tableName\": \"$tableName\""))
+        }
     }
 
     @Test
@@ -176,7 +221,7 @@ class MediaLibrarySchemaGateTest {
     }
 
     @Test
-    fun database_declares_version_9_and_migration_8_9_adds_search_order_index() {
+    fun database_declares_version_10_and_media_item_schema_without_fts() {
         val entity = entitySource
         expectedIndices.forEach { expected ->
             assertTrue(
@@ -199,13 +244,17 @@ class MediaLibrarySchemaGateTest {
         assertTrue("MediaItemDao 缺少只投影 id 的搜索查询 searchIdsByPatterns", dao.contains("searchIdsByPatterns("))
         assertFalse("MediaItemDao 不应残留 searchIdsByFts", dao.contains("searchIdsByFts"))
         assertFalse("MediaItemDao 不应再查询 media_items_fts", dao.contains("media_items_fts"))
-
         val database = databaseSource
-        assertTrue("数据库版本未升到 9", database.contains("version = 9"))
+        assertTrue("数据库版本未升到 10", database.contains("version = 10"))
         assertFalse(
             "MediaLibraryDatabase 不应再注册 MediaItemFtsEntity",
             database.contains("MediaItemFtsEntity"),
         )
+    }
+
+    @Test
+    fun database_registers_existing_migrations_and_sql() {
+        val database = databaseSource
         assertTrue("缺少 MIGRATION_7_8", database.contains("MIGRATION_7_8"))
         assertTrue("缺少 MIGRATION_8_9", database.contains("MIGRATION_8_9"))
         assertTrue(
@@ -248,5 +297,36 @@ class MediaLibrarySchemaGateTest {
                 database.contains("DROP TRIGGER IF EXISTS `$triggerName`"),
             )
         }
+    }
+
+    @Test
+    fun migration_9_10_creates_undo_log_without_touching_existing_tables() {
+        val database = databaseSource
+        assertTrue("缺少 MIGRATION_9_10", database.contains("MIGRATION_9_10"))
+        assertTrue(
+            "addMigrations 未注册 MIGRATION_9_10",
+            Regex("addMigrations\\([\\s\\S]*MIGRATION_9_10[\\s\\S]*\\)").containsMatchIn(database),
+        )
+        assertTrue(
+            "MIGRATION_9_10 缺少 undo_log 建表语句",
+            database.contains("CREATE TABLE IF NOT EXISTS `undo_log`"),
+        )
+        assertTrue(
+            "MIGRATION_9_10 缺少 restored 默认值 0",
+            database.contains("`restored` INTEGER NOT NULL DEFAULT 0"),
+        )
+        assertTrue(
+            "MIGRATION_9_10 缺少 expiresAt 索引",
+            database.contains("CREATE INDEX IF NOT EXISTS `index_undo_log_expiresAt`"),
+        )
+        assertTrue(
+            "MIGRATION_9_10 的 expiresAt 索引未指向 (expiresAt)",
+            database.contains("ON `undo_log` (`expiresAt`)"),
+        )
+        val migrationBlock = database
+            .substringAfter("val MIGRATION_9_10", "")
+            .substringBefore("fun create(", "")
+        assertFalse("MIGRATION_9_10 不应修改既有表", migrationBlock.contains("ALTER TABLE"))
+        assertFalse("MIGRATION_9_10 不应删除既有表", migrationBlock.contains("DROP "))
     }
 }

@@ -144,9 +144,17 @@ class AppTopBarFontScaleTest {
                 topBar.contains("hasSubtitle = subtitle != null"),
         )
         assertTrue(
-            "AppTopBar 副标题统一启用 tabular() 等宽数字避免目录/标签计数跳动",
-            topBar.contains("MaterialTheme.typography.bodySmall.tabular()") &&
-                topBar.contains("import com.liyifan.oneframe.ui.theme.tabular"),
+            "AppTopBar 副标题统一启用 AppTextStyles.caption 与 tabular() 等宽数字避免目录/标签计数跳动",
+            topBar.contains("AppTextStyles.caption.tabular()") &&
+                topBar.contains("import com.liyifan.oneframe.ui.theme.tabular") &&
+                topBar.contains("AppTextStyles.title"),
+        )
+        assertTrue(
+            "AppTopBar 使用单 Text 节点 + animateContentSize 同元素过渡并去除 M3 TopAppBar",
+            topBar.contains("animateContentSize()") &&
+                !topBar.contains("AnimatedContent(") &&
+                !topBar.contains("TopAppBar(") &&
+                !topBar.contains("HorizontalDivider("),
         )
         val insets = codeOf("ui/components/AppWindowInsets.kt")
         assertTrue(

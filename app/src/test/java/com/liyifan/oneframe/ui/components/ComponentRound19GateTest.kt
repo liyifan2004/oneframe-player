@@ -40,9 +40,9 @@ class ComponentRound19GateTest {
                 row.contains("semantics(mergeDescendants = onClick != null)"),
         )
         assertTrue(
-            "主点击目标保持 48dp 最小触达与 small 形状圆角裁切",
-            row.contains("heightIn(min = AppComponentTokens.TouchTarget)") &&
-                row.contains("val shape = MaterialTheme.shapes.small"),
+            "主点击目标保持 64dp 最小行高与 small 形状圆角裁切",
+            row.contains("heightIn(min = AppList.mediaRowMinHeight)") &&
+                row.contains("val shape = RoundedCornerShape(AppRadii.control)"),
         )
     }
 
@@ -51,7 +51,7 @@ class ComponentRound19GateTest {
         val snackbar = codeOf("ui/components/AppSnackbarHost.kt")
         assertTrue(
             "liveRegion 仅挂在消息 Text 节点上",
-            snackbar.contains("modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },") &&
+            snackbar.contains("liveRegion = LiveRegionMode.Polite") &&
                 snackbar.contains("text = data.visuals.message,"),
         )
         assertFalse(
@@ -80,7 +80,7 @@ class ComponentRound19GateTest {
         )
         assertTrue(
             "透明标签槽仍参与布局且清空语义，空值/有值切换高度稳定",
-            field.contains("appColors.hiddenLabelSlotColor") &&
+            field.contains("AppTransparent") &&
                 field.contains("Modifier.clearAndSetSemantics { }") &&
                 Regex("""\.then\(\s*if \(showFloatingLabel\)""").containsMatchIn(field),
         )
@@ -95,10 +95,10 @@ class ComponentRound19GateTest {
     fun choice_chip_allows_three_lines_for_full_option_labels() {
         val chip = codeOf("ui/components/ChoiceChip.kt")
         assertTrue(
-            "ChoiceChip 文本最多三行并以 Ellipsis 兜底，配合 heightIn 自适应高度",
+            "ChoiceChip 文本最多三行并以 Ellipsis 兜底，配合 36dp heightIn 自适应高度",
             chip.contains("maxLines = 3,") &&
                 chip.contains("overflow = TextOverflow.Ellipsis,") &&
-                chip.contains("heightIn(min = AppComponentTokens.ChipMinHeight)"),
+                chip.contains("heightIn(min = AppChipHeight)"),
         )
     }
 }

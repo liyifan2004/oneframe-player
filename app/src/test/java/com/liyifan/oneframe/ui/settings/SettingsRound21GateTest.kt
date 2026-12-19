@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing（KotlinSourceScanner、FakeImportedFolderDao、FakeMediaItemDao）、data（ImportedFolderDao、ImportedFolderEntity、MediaRepository）、kotlinx.coroutines（runBlocking、Dispatchers、flow.first/onStart）与 strings_settings 中英资源；读取 ui/settings 下 SettingsScreen.kt、SettingsOverviewPage.kt、SettingsAboutPage.kt、SettingsComponents.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsLibraryStatsSection.kt、SubtitlePreviewSection.kt、SettingsThemeSection.kt、data/MediaRepository.kt 与 docs/design-system.md
-[OUTPUT]: 导出 SettingsRound21GateTest（备份导出/导入进行中按钮文案/加载/stateDescription/liveRegion 与中英资源、概览首块顶留白收敛 8dp、字幕预览标题 titleMedium 与 SettingLabel 对齐、统计视频/音频值占位符资源化、observeLibraryStats 经 flowOn(Dispatchers.Default) 后台聚合源码与运行线程断言、设计规范与实现同构门禁，共 6 个用例）
+[OUTPUT]: 导出 SettingsRound21GateTest（备份导出/导入进行中按钮文案/加载/stateDescription/liveRegion 与中英资源、概览首块顶留白收敛 8dp、字幕预览标题 titleMedium 与 SettingLabel 对齐、统计视频/音频值占位符资源化、observeLibraryStats 经 flowOn(Dispatchers.Default) 后台聚合源码与运行线程断言、设计规范 v3.1 与实现同构门禁（覆盖层/语义 token/字阶/描边/动效/主题卡），共 6 个用例）
 [POS]: test/ui/settings 的第二十一轮验收回归门禁。锁定设置备份进行中反馈、顶部留白一致性、标题层级、统计文案资源化、媒体库统计后台调度与设计规范同构，防止本轮验收问题复发。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -230,34 +230,72 @@ class SettingsRound21GateTest {
     @Test
     fun design_system_doc_matches_implementation_truths() {
         val doc = designSystemDoc()
+        assertDesignSystemVersionThirtyOne(doc)
+        assertDesignSystemOverlayAndSemanticTokens(doc)
+        assertDesignSystemTypographyAndBorders(doc)
+        assertDesignSystemMotionAndThemeSectionComment(doc)
+    }
+
+    private fun assertDesignSystemVersionThirtyOne(doc: String) {
         assertTrue(
-            "设计规范版本不低于 2.30 且保留 2.30 变更记录",
-            designSystemVersionAtLeast(doc, 2, 30) && doc.contains("| 2.30 | verified |"),
+            "设计规范版本为 3.1 且变更记录首行同步",
+            designSystemVersionAtLeast(doc, 3, 1) &&
+                doc.contains("| 3.1 | active |") &&
+                doc.contains("| 3.0 | active |"),
         )
+    }
+
+    private fun assertDesignSystemOverlayAndSemanticTokens(doc: String) {
+        val overlaySection = doc.substringAfter("### 1.7 媒体覆盖层组件 Token（例外层）")
+            .substringBefore("### 1.8")
         assertTrue(
-            "播放器顶/底栏遮罩已同步为 MediaOverlayTokens",
-            doc.contains("TopBarScrimStops") &&
-                doc.contains("BottomBarScrimStops") &&
-                !doc.contains("当前仍使用独立色标"),
+            "播放器顶/底栏遮罩统一使用 MediaOverlayTokens 固定档位且仅限覆盖层",
+            overlaySection.contains("`scrimSoft` / `scrim` / `scrimStrong` / `scrimDense`") &&
+                overlaySection.contains("`ProgressFill` / `ScrubTrack` / `ScrubBufferedTrack` / `HudTrack`") &&
+                overlaySection.contains("非覆盖层界面一律不得引用本节 token"),
         )
+        val semanticSection = doc.substringAfter("### 1.3 语义 Token 表")
+            .substringBefore("### 1.4")
         assertTrue(
-            "Hero 顶部不显示「播放中 N%」且文案为继续观看/接下来观看",
-            doc.contains("顶部不显示「播放中 N%」") &&
-                doc.contains("继续观看/接下来观看"),
+            "三层表面与三级文字语义 token 在 §1.3 登记",
+            semanticSection.contains("| `bg` |") &&
+                semanticSection.contains("| `surface` |") &&
+                semanticSection.contains("| `surfaceSunken` |") &&
+                semanticSection.contains("| `textPrimary` |") &&
+                semanticSection.contains("| `textSecondary` |") &&
+                semanticSection.contains("| `textTertiary` |"),
         )
+    }
+
+    private fun assertDesignSystemTypographyAndBorders(doc: String) {
+        val typographySection = doc.substringAfter("### 2.2 语义角色表（固定八个）")
+            .substringBefore("### 2.3")
         assertTrue(
-            "导入子文件夹分组无 borderSubtle 描边",
-            doc.contains("无描边，组内以缩进 `borderSubtle` 分隔线分层") &&
-                !doc.contains("子文件夹分组容器（`surface` + `borderSubtle`）"),
+            "分组标题 heading 17/600、条目标题 item 15/500、说明 caption 13/400 在 §2.2 登记",
+            typographySection.contains("| `heading` | 17 / 23 / 600 | `textPrimary` |") &&
+                typographySection.contains("| `item` | 15 / 20 / 500 | `textPrimary` |") &&
+                typographySection.contains("| `caption` | 13 / 18 / 400 | `textSecondary` |"),
         )
+        val borderSection = doc.substringAfter("## 5. 描边与投影")
+            .substringBefore("## 6.")
         assertTrue(
-            "竖屏音频封面上限 256dp",
-            doc.contains("请求尺寸上限 256dp") && !doc.contains("封面 196dp"),
+            "静态容器不描边不投影，borderHairline 只用于分隔线、弱边界与可点击卡片例外",
+            borderSection.contains(
+                "| 静态容器 | 内容卡片、列表容器、弹层、页面区块不描边、不投影，靠留白与 `surfaceSunken` 区分。 |",
+            ) &&
+                borderSection.contains("| 可点击卡片例外 | 可点击卡片用 1dp `borderHairline`") &&
+                borderSection.contains("| 列表分隔线 | 仅同组条目之间使用 1dp `borderHairline`"),
         )
+    }
+
+    private fun assertDesignSystemMotionAndThemeSectionComment(doc: String) {
+        val motionSection = doc.substringAfter("## 7. 动效")
+            .substringBefore("## 8.")
         assertTrue(
-            "按压覆盖层规范覆盖底部导航/侧栏并说明 AppFocusRing 仅叠加焦点环",
-            doc.contains("所有交互项（含底部导航与侧栏导航项）均使用同一覆盖层") &&
-                doc.contains("`AppFocusRing` 仅叠加焦点环，相应用户控件经共享 indication 覆盖层"),
+            "按压反馈缩放至 0.98 并由 motionMicro 驱动且禁止回弹",
+            motionSection.contains("| 按压反馈 | 缩放至 0.98 | 回到 1.0 | `motionMicro` |") &&
+                motionSection.contains("禁止回弹或过冲") &&
+                motionSection.contains("`dampingRatio` 不得小于 1.0"),
         )
         val themeSection = rawSource("ui/settings/SettingsThemeSection.kt")
         assertTrue(

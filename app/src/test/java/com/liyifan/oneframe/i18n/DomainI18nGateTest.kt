@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、javax.xml.parsers.DocumentBuilderFactory 与 test/testing/KotlinSourceScanner；读取主源码 domain/ 与 data/ 全部 Kotlin 源文件、app/src/main/res/values 与 values-en 全部 strings*.xml 与 data/AndroidUserFacingStrings.kt
-[OUTPUT]: 导出 DomainI18nGateTest（domain/data 用户可见硬编码中文源码门禁、domain 键到中英资源存在性与类型一致性门禁、Android 资源映射与 domain 键 resourceName 一致性及安装接线门禁，3 个用例）
+[OUTPUT]: 导出 DomainI18nGateTest（domain/data 用户可见硬编码中文源码门禁（放行撤销载荷解析异常等内部诊断与仓库回退原因）、domain 键到中英资源存在性与类型一致性门禁、Android 资源映射与 domain 键 resourceName 一致性及安装接线门禁，3 个用例）
 [POS]: test/i18n 的领域层 i18n 门禁测试。禁止 domain 与 data 新增面向用户的中文硬编码字面量（仅放行内部解析关键词、旧存储兼容键与内部日志/异常调用），并校验 DomainStringKey/DomainPluralKey 在 values 与 values-en 均有对应资源且 Android 映射完整同源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -48,7 +48,7 @@ class DomainI18nGateTest {
             val path = KotlinSourceScanner.relativePath(file, mainJavaDir)
             val raw = file.readText(Charsets.UTF_8)
             val stripped = KotlinSourceScanner.stripComments(raw)
-            val internalRanges = internalDiagnosticCallRanges(stripped)
+            val internalRanges = internalDiagnosticCallRanges(path, stripped)
             val legacyRange = if (path == "domain/PlaybackTrackPolicy.kt") {
                 legacyLanguageMapRange(stripped)
             } else {
@@ -58,6 +58,11 @@ class DomainI18nGateTest {
                 if (!CJK.containsMatchIn(literal.content)) continue
                 if (internalRanges.any { literal.start in it }) continue
                 if (legacyRange != null && literal.start in legacyRange) continue
+                if (path == "data/undo/UndoRepository.kt" &&
+                    literal.content == UNDO_FALLBACK_REASON
+                ) {
+                    continue
+                }
                 if (path == "domain/PlaybackErrorPolicy.kt" &&
                     literal.content in PLAYBACK_ERROR_MATCH_KEYWORDS
                 ) {
@@ -223,9 +228,16 @@ class DomainI18nGateTest {
         } ?: throw AssertionError("找不到资源目录：${workingDir.absolutePath}")
     }
 
-    private fun internalDiagnosticCallRanges(strippedSource: String): List<IntRange> = INTERNAL_DIAGNOSTIC_CALLS.flatMap { callName ->
-        KotlinSourceScanner.callBlocks(strippedSource, callName).map { block ->
-            block.start until (block.start + block.text.length)
+    private fun internalDiagnosticCallRanges(path: String, strippedSource: String): List<IntRange> {
+        val calls = if (path.startsWith("data/undo/")) {
+            INTERNAL_DIAGNOSTIC_CALLS + UNDO_INTERNAL_DIAGNOSTIC_CALLS
+        } else {
+            INTERNAL_DIAGNOSTIC_CALLS
+        }
+        return calls.flatMap { callName ->
+            KotlinSourceScanner.callBlocks(strippedSource, callName).map { block ->
+                block.start until (block.start + block.text.length)
+            }
         }
     }
 
@@ -320,6 +332,17 @@ class DomainI18nGateTest {
             "preferences.removeAll",
             "preferences.edit",
         )
+
+        /** 撤销载荷解析异常与恢复校验消息只写入内部诊断日志，不展示给用户。 */
+        val UNDO_INTERNAL_DIAGNOSTIC_CALLS = listOf(
+            "UndoPayloadFormatException",
+            "requirePayload",
+            "requireObject",
+            "requireIdentifier",
+        )
+
+        /** 撤销仓库无异常消息时的内部回退原因；界面统一展示资源化 notice_undo_failed。 */
+        const val UNDO_FALLBACK_REASON = "撤销失败"
 
         /** PlaybackErrorPolicy 用于匹配播放器原始异常文案的内部关键词，不展示给用户。 */
         val PLAYBACK_ERROR_MATCH_KEYWORDS = setOf(

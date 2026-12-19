@@ -1,51 +1,74 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、interaction.MutableInteractionSource、layout.Box、layout.size）、Material3（LocalContentColor、minimumInteractiveComponentSize）、runtime（Composable、CompositionLocalProvider、remember）、ui（Modifier、Alignment）、ui.unit.Dp、semantics.Role；依赖 ui.theme（AppComponentTokens、appColors、rememberAppFocusIndication、tvFocusScale）与同包 AppTooltip、InputDeviceFocus.interactivePointerIcon
-[OUTPUT]: 导出 internal 的 AppFocusIconButton(onClick, modifier, enabled, focusCornerRadius, tooltip, tooltipDescription, content) 组合函数
-[POS]: ui/components 的图标按钮统一实现。以 48dp 圆形触达容器经 foundation clickable 与共享 AppFocusIndication（drawPressOverlay = true）统一绘制焦点环与 16% accent + 12% onAccent 按压覆盖层且不叠加 Material3 ripple；外层经 tvFocusScale 在 TV/键盘输入下按实际焦点态放大 1.05×（触屏保持 1.0），经 interactivePointerIcon 在桌面鼠标悬停时显示手型指针；禁用态内容色取 appColors.textTertiary，显式 tint 保持优先；供全部页面顶栏、行内图标操作与播放器按钮复用，是 ui/ 下唯一允许的图标按钮实现。
+[INPUT]: 依赖 Compose foundation（background、clickable、interaction.MutableInteractionSource、interaction.collectIsPressedAsState、layout.Box、clip、fillMaxSize、padding、size）、animation.core.animateFloatAsState、graphics.graphicsLayer、Material3（LocalContentColor、MaterialTheme、minimumInteractiveComponentSize）、runtime（Composable、CompositionLocalProvider、getValue、remember）、ui（Alignment、Modifier）、ui.unit.Dp、semantics.Role；依赖 ui.theme（AppComponentTokens、AppTransparent、Motion、appDesignPalette、rememberAppFocusIndication）与同包 AppTooltip、InputDeviceFocus.interactivePointerIcon、LocalAppHaptics、HapticTier
+[OUTPUT]: 导出 internal 的 AppFocusIconButton(onClick, modifier, enabled, focusCornerRadius, tooltip, tooltipDescription, content) 组合函数（热区 48dp、视觉 40dp、radiusControl 焦点圆角、按下 surfaceSunken 底与 0.98 缩放、触觉 TAP、tooltip 可空且走 AppTooltip 自建气泡）
+[POS]: ui/components 的图标按钮统一实现。以 48dp 触达容器经 foundation clickable 与共享 AppFocusIndication（drawPressOverlay = true）统一绘制焦点环与按压覆盖层且不叠加 Material3 ripple；内部 40dp 视觉容器在按下时铺 surfaceSunken 底并裁切 radiusControl；外层经 Motion.micro 缩放至 0.98 并经 interactivePointerIcon 在桌面鼠标悬停时显示手型指针；禁用态内容色取 textTertiary，显式 tint 保持优先；tooltip 为空时行为不变，非空时经 AppTooltip 长按 400ms 或悬停 500ms 显示气泡；供全部页面顶栏、行内图标操作与播放器按钮复用，是 ui/ 下唯一允许的图标按钮实现。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppTransparent
+import com.liyifan.oneframe.ui.theme.Motion
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
-import com.liyifan.oneframe.ui.theme.tvFocusScale
+
+private const val ICON_BUTTON_PRESS_SCALE = 0.98f
 
 @Composable
 internal fun AppFocusIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    focusCornerRadius: Dp = AppComponentTokens.IconButtonCornerRadius,
+    focusCornerRadius: Dp = AppComponentTokens.ButtonCornerRadius,
     tooltip: String? = null,
     tooltipDescription: String? = null,
     content: @Composable () -> Unit,
 ) {
+    val palette = appDesignPalette
     val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) ICON_BUTTON_PRESS_SCALE else 1f,
+        animationSpec = Motion.micro,
+        label = "icon-button-press",
+    )
     val focusIndication = rememberAppFocusIndication(
         cornerRadius = focusCornerRadius,
         drawPressOverlay = true,
     )
-    val focusScale = Modifier.tvFocusScale(interactionSource)
+    val haptics = LocalAppHaptics.current
     val button: @Composable () -> Unit = {
-        val contentColor = if (enabled) LocalContentColor.current else appColors.textTertiary
+        val contentColor = if (enabled) LocalContentColor.current else palette.textTertiary
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             Box(
-                modifier = focusScale
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
                     .then(modifier)
                     .interactivePointerIcon()
                     .minimumInteractiveComponentSize()
@@ -55,11 +78,14 @@ internal fun AppFocusIconButton(
                         indication = focusIndication,
                         enabled = enabled,
                         role = Role.Button,
-                        onClick = onClick,
+                        onClick = {
+                            haptics.perform(HapticTier.TAP)
+                            onClick()
+                        },
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                content()
+                IconButtonVisualBox(pressedAndEnabled = pressed && enabled, content = content)
             }
         }
     }
@@ -67,5 +93,23 @@ internal fun AppFocusIconButton(
         button()
     } else {
         AppTooltip(label = tooltip, description = tooltipDescription) { button() }
+    }
+}
+
+@Composable
+private fun IconButtonVisualBox(
+    pressedAndEnabled: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val palette = appDesignPalette
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(Spacing.s4)
+            .clip(AppShapeControl)
+            .background(if (pressedAndEnabled) palette.surfaceSunken else AppTransparent),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
     }
 }

@@ -84,8 +84,8 @@ class AppMediaCardConvergenceGateTest {
                 shared.contains("selected: Boolean? = null") &&
                 shared.contains("combinedClickable(") &&
                 shared.contains("this.selected = selected") &&
-                shared.contains("val shape = MaterialTheme.shapes.small") &&
-                shared.contains("heightIn(min = AppComponentTokens.TouchTarget)") &&
+                shared.contains("val shape = RoundedCornerShape(AppRadii.control)") &&
+                shared.contains("heightIn(min = AppList.mediaRowMinHeight)") &&
                 shared.contains("val focusIndication = rememberAppFocusIndicationForShape(shape)") &&
                 shared.contains("mainRow(Modifier.weight(1f))") &&
                 shared.contains("trailing?.invoke()"),

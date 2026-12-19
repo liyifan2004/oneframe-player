@@ -70,11 +70,12 @@ class UpdatePromptProgressContrastTest {
     }
 
     @Test
-    fun app_linear_progress_defaults_reference_high_contrast_tokens() {
+    fun app_linear_progress_defaults_reference_new_semantic_tokens() {
         val mediaBadges = File(mainJavaDir, "com/liyifan/oneframe/ui/components/MediaBadges.kt")
         val code = syntaxOnly(mediaBadges)
-        assertTrue(code.contains("trackColor: Color = appColors.inactiveTrack"))
-        assertTrue(code.contains("separatorColor: Color = appColors.inactiveTrackSeparator"))
-        assertTrue(code.contains("showSeparator: Boolean = true"))
+        assertTrue(code.contains("trackColor: Color = appDesignPalette.surfaceSunken"))
+        assertTrue(code.contains("progressColor: Color = appDesignPalette.accent"))
+        assertTrue(code.contains("separatorColor: Color = AppTransparent"))
+        assertTrue(code.contains("showSeparator: Boolean = false"))
     }
 }

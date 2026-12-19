@@ -1,9 +1,11 @@
 /*
-[INPUT]: 依赖 androidx.compose.material3.darkColorScheme/lightColorScheme/ColorScheme、androidx.compose.ui.graphics.Color、androidx.compose.runtime 的 CompositionLocal；依赖 domain.AppThemeId
-[OUTPUT]: 导出 AppColors（含 isLight、borderSubtle、高对比 inactiveTrack 未激活轨道、audioProgressTrack/audioProgressBuffered/audioProgressFill 音频页进度 token 与 inactiveTrackSeparator 双色分隔派生色）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、AppTransparent（全透明色令牌）、PlaceholderCoverTokens（无缩略图生成封面的暖调双色配色表）、MediaOverlayTokens（四档纯黑遮罩 scrimSoft 40% / scrim 60% / scrimStrong 78% / scrimDense 88%，两档白色半透明叠层 overlayTextSoft 64% / overlayText 88% 与纯白 OverlayTextPrimary，以及媒体遮罩固定色 SubtitlePreviewBackground 字幕预览中灰暖调纯色底 #5E5953、PlayIconInk、ProgressFill 纯白、ScrubTrack 38% 白、ScrubBufferedTrack 88% 白、ScrubFill 纯白、ScrubThumbHaloAlpha 24%、HudTrack 44% 白、HudFill 纯白、AbLoopHighlight 35% 白、OverlayPrimaryBackground/OverlayPrimaryContent、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops，以及固定透明度派生函数 scrimColors/disabledOverlayTint/emphasizedOverlayText/scrubThumbHalo/abLoopHighlight）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（不透明 textTertiary 占位图标，对 surfaceElevated ≥3:1）、themePreviewPrimaryLine/themePreviewSecondaryLine（迷你样张 90%/80% 固定透明度派生线条）、hiddenLabelSlotColor（输入框隐藏标签槽完全透明占位）、errorContainerColor（不透明错误容器派生色，对 background/surface/surfaceElevated/surfaceHigh ≥3:1 且与 toColorScheme.errorContainer 同源）、playerAudioSeekBarColors 音频进度派生配色、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary 容器由调色板混合派生，errorContainer 取 errorContainerColor，onErrorContainer 复用 onError 反色，inversePrimary 由 accent 朝高亮/压暗目标混色至对 inverseSurface ≥4.5:1 且不复用正文 onAccent）
-[POS]: ui/theme 的唯一配色真相源与派生色唯一构造点。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1；inactiveTrack、thumbnailPlaceholderIcon 与 errorContainerColor 对 surface/background/surfaceElevated ≥3:1，errorContainerColor 对 surfaceHigh ≥3:1，音频页与媒体遮罩进度 token 全部按最坏合成底校准至 ≥3:1；媒体遮罩只保留四档纯黑遮罩与两档白色半透明叠层，全部遮罩场景与渐变遮罩色标引用同一档位，界面不得再调用 copy(alpha = …)。
+[INPUT]: 依赖 androidx.compose.material3（ColorScheme、darkColorScheme、lightColorScheme）、androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color、domain.AppThemeId 与同包 DesignTokens（AppDesignPalette、AppThemeMode、AppAccentId、appDesignPalette、toDesignSelection）
+[OUTPUT]: 导出兼容层 AppColors（19 个 legacy 字段 + isLight，逐字段重指向 AppDesignPalette 语义 token，全部标注 legacy，W1–W4 迁移后删除）、九套旧主题名保留的兼容调色板 val（ZincLight/ZincDark/PaperCinnabar/InkGilt/PinePersimmon/MoonBamboo/RosePlum/NightBerry/AmoledBlack，内部调用工厂生成）、AppThemeId.toPalette()、LocalAppColors/appColors、派生扩展 widgetProgressTrack（挂件进度底轨，textTertiary 以 75% 叠 surface）、controlBorder/inactiveTrackSeparator/playerAudioSeekBarColors/thumbnailPlaceholderIcon/hiddenLabelSlotColor/themePreviewPrimaryLine/themePreviewSecondaryLine/errorContainerColor/scrim/overlayAccent/overlayWarning/withHighContrast、toColorScheme、AppTransparent、PlaceholderCoverTokens 与 MediaOverlayTokens
+[POS]: ui/theme 的旧颜色兼容边界。唯一配色真相源已迁移至 DesignTokens.appDesignPalette；本文件只做旧名字到新语义 token 的重指向与 Material3 ColorScheme 桥接，派生色仍在 Color.kt 统一构造（界面禁止就地 copy(alpha)）。MediaOverlayTokens 与 PlaceholderCoverTokens 作为媒体覆盖层与生成封面的组件层 token 保持不变。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+
+@file:Suppress("DEPRECATION")
 
 package com.liyifan.oneframe.ui.theme
 
@@ -14,235 +16,96 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import com.liyifan.oneframe.domain.AppThemeId
 import kotlin.math.pow
 
+/** 桌面挂件进度底轨的不透明度：textTertiary 以此比例叠 surface。 */
+private const val WIDGET_PROGRESS_TRACK_ALPHA = 0.75f
+
+/**
+ * 桌面挂件进度底轨：textTertiary 以 75% 叠 surface，对表面 ≥3:1。
+ * 应用内控件用发丝描边，挂件进度条没有卡片衬托，底轨需要看得见，所以单独派生。
+ */
+val AppDesignPalette.widgetProgressTrack: Color
+    get() = textTertiary.copy(alpha = WIDGET_PROGRESS_TRACK_ALPHA).compositeOver(surface)
+
 data class AppColors(
     val isLight: Boolean,
-    val background: Color,
-    val surface: Color,
-    val surfaceElevated: Color,
-    val surfaceHigh: Color,
-    val outline: Color,
-    val borderSubtle: Color,
-    /**
-     * 滑块与线性进度条未激活轨道：对 surface/background/surfaceElevated ≥3:1 的高对比中性色。
-     * 6 套主题 accent/surface <9:1，数学上不存在同时与 accent 和 surface ≥3:1 的单一实色；
-     * 因此轨道取满足表面对比的边界亮度并保持低彩度，与 accent 以亮度差和彩度差区分；
-     * AppLinearProgress 另以 inactiveTrackSeparator（=surface）在已播与未激活之间绘制分隔带，
-     * 使分隔带对 accent 与 inactiveTrack 均 ≥3:1，形成双色轨道。
-     */
-    val inactiveTrack: Color,
-    /** 音频页非遮罩进度条底轨：与 inactiveTrack 同值，对 surface/background/surfaceElevated ≥3:1。 */
-    val audioProgressTrack: Color,
-    /** 音频页缓冲段：对底轨 ≥3:1 且对 surface/background ≥3:1 的中性高对比色。 */
-    val audioProgressBuffered: Color,
-    /** 音频页已播段：保持 accent 色相并按需压暗/提亮至对底轨 ≥3:1、对表面 ≥3:1。 */
-    val audioProgressFill: Color,
-    val accent: Color,
-    val onAccent: Color,
-    val accentContainer: Color,
-    val onAccentContainer: Color,
-    val warning: Color,
-    val error: Color,
-    val textPrimary: Color,
-    val textSecondary: Color,
-    val textTertiary: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val background: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val surface: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val surfaceElevated: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val surfaceHigh: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val outline: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val borderSubtle: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val inactiveTrack: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val audioProgressTrack: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val audioProgressBuffered: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val audioProgressFill: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val accent: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val onAccent: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val accentContainer: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val onAccentContainer: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val warning: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val error: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val textPrimary: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val textSecondary: Color,
+    @Deprecated("legacy，W1–W4 迁移后删除") val textTertiary: Color,
 )
 
-/** 锌白石墨：shadcn/ui 风格的中性 Zinc 浅色主题，近黑主色与发丝描边。 */
-val ZincLightPalette = AppColors(
-    isLight = true,
-    background = Color(0xFFF4F4F5),
-    surface = Color(0xFFFFFFFF),
-    surfaceElevated = Color(0xFFF4F4F5),
-    surfaceHigh = Color(0xFFE4E4E7),
-    outline = Color(0xFFD4D4D8),
-    borderSubtle = Color(0xFFE4E4E7),
-    inactiveTrack = Color(0xFF8C8C8E),
-    audioProgressTrack = Color(0xFF8C8C8E),
-    audioProgressBuffered = Color(0xFF3D3D44),
-    audioProgressFill = Color(0xFF18181B),
-    accent = Color(0xFF18181B),
-    onAccent = Color(0xFFFAFAFA),
-    accentContainer = Color(0xFFE4E4E7),
-    onAccentContainer = Color(0xFF18181B),
-    warning = Color(0xFFA34B08),
-    error = Color(0xFFB91C1C),
-    textPrimary = Color(0xFF09090B),
-    textSecondary = Color(0xFF3F3F46),
-    textTertiary = Color(0xFF52525B),
+/** 将 AppDesignPalette 语义 token 映射为旧 AppColors 兼容字段。 */
+internal fun AppDesignPalette.toLegacyAppColors(isLight: Boolean): AppColors = AppColors(
+    isLight = isLight,
+    background = bg,
+    surface = surface,
+    surfaceElevated = surfaceSunken,
+    surfaceHigh = mixColors(surfaceSunken, borderControl, LEGACY_SURFACE_HIGH_MIX_RATIO),
+    outline = borderControl,
+    borderSubtle = borderHairline,
+    inactiveTrack = borderControl,
+    audioProgressTrack = surfaceSunken,
+    audioProgressBuffered = borderControl,
+    audioProgressFill = accent,
+    accent = accent,
+    onAccent = onAccent,
+    accentContainer = accentSoft,
+    onAccentContainer = onAccentSoft,
+    warning = warning,
+    error = danger,
+    textPrimary = textPrimary,
+    textSecondary = textSecondary,
+    textTertiary = textTertiary,
 )
 
-/** 锌夜石墨：shadcn/ui 风格的中性 Zinc 深色主题，近白主色与低对比描边。 */
-val ZincDarkPalette = AppColors(
-    isLight = false,
-    background = Color(0xFF050506),
-    surface = Color(0xFF111113),
-    surfaceElevated = Color(0xFF18181B),
-    surfaceHigh = Color(0xFF27272A),
-    outline = Color(0xFF27272A),
-    borderSubtle = Color(0xFF3F3F46),
-    inactiveTrack = Color(0xFF666667),
-    audioProgressTrack = Color(0xFF666667),
-    audioProgressBuffered = Color(0xFFD4D4D8),
-    audioProgressFill = Color(0xFFFAFAFA),
-    accent = Color(0xFFFAFAFA),
-    onAccent = Color(0xFF18181B),
-    accentContainer = Color(0xFF27272A),
-    onAccentContainer = Color(0xFFFAFAFA),
-    warning = Color(0xFFFBBF24),
-    error = Color(0xFFF87171),
-    textPrimary = Color(0xFFFAFAFA),
-    textSecondary = Color(0xFFD4D4D8),
-    textTertiary = Color(0xFFA1A1AA),
-)
+private const val LEGACY_SURFACE_HIGH_MIX_RATIO = 0.5f
 
-/** 宣纸朱砂：暖纸底、墨色文字与朱砂强调。 */
-val PaperCinnabarPalette = AppColors(
-    isLight = true,
-    background = Color(0xFFF2EDE2),
-    surface = Color(0xFFFAF6EE),
-    surfaceElevated = Color(0xFFEBE4D6),
-    surfaceHigh = Color(0xFFDDD4C3),
-    outline = Color(0xFFCFC4B1),
-    borderSubtle = Color(0xFFDDD3C2),
-    inactiveTrack = Color(0xFF86807A),
-    audioProgressTrack = Color(0xFF86807A),
-    audioProgressBuffered = Color(0xFF38332C),
-    audioProgressFill = Color(0xFF270C08),
-    accent = Color(0xFFA43320),
-    onAccent = Color(0xFFFFF7F0),
-    accentContainer = Color(0xFFF2D8CC),
-    onAccentContainer = Color(0xFF5C1D12),
-    warning = Color(0xFF7D5200),
-    error = Color(0xFFAC251D),
-    textPrimary = Color(0xFF221F1A),
-    textSecondary = Color(0xFF575045),
-    textTertiary = Color(0xFF635A4D),
-)
+/** 兼容旧名字：锌白石墨，内部指向 LIGHT + AMBER 新色板。 */
+val ZincLightPalette: AppColors = appDesignPalette(AppThemeMode.LIGHT, AppAccentId.AMBER).toLegacyAppColors(isLight = true)
 
-/** 墨夜鎏金：暖墨黑底与黄铜强调，适合影院场景。 */
-val InkGiltPalette = AppColors(
-    isLight = false,
-    background = Color(0xFF0B0A08),
-    surface = Color(0xFF191714),
-    surfaceElevated = Color(0xFF23201C),
-    surfaceHigh = Color(0xFF302B24),
-    outline = Color(0xFF3D362D),
-    borderSubtle = Color(0xFF2E2923),
-    inactiveTrack = Color(0xFF6F6B65),
-    audioProgressTrack = Color(0xFF6F6B65),
-    audioProgressBuffered = Color(0xFFD1C9B8),
-    audioProgressFill = Color(0xFFF9F1E5),
-    accent = Color(0xFFD8A25B),
-    onAccent = Color(0xFF2A1907),
-    accentContainer = Color(0xFF332414),
-    onAccentContainer = Color(0xFFF3DEBF),
-    warning = Color(0xFFEF8A5F),
-    error = Color(0xFFEE8B80),
-    textPrimary = Color(0xFFF4EEE2),
-    textSecondary = Color(0xFFCEC5B4),
-    textTertiary = Color(0xFF9D927F),
-)
+/** 兼容旧名字：锌夜石墨，内部指向 DARK + AMBER 新色板。 */
+val ZincDarkPalette: AppColors = appDesignPalette(AppThemeMode.DARK, AppAccentId.AMBER).toLegacyAppColors(isLight = false)
 
-/** 松烟柿渋：松墨绿底与柿渋橘强调。 */
-val PinePersimmonPalette = AppColors(
-    isLight = false,
-    background = Color(0xFF0B0F0C),
-    surface = Color(0xFF17211C),
-    surfaceElevated = Color(0xFF202D26),
-    surfaceHigh = Color(0xFF2C3C33),
-    outline = Color(0xFF384A3F),
-    borderSubtle = Color(0xFF29382E),
-    inactiveTrack = Color(0xFF73756F),
-    audioProgressTrack = Color(0xFF73756F),
-    audioProgressBuffered = Color(0xFFD3D8CD),
-    audioProgressFill = Color(0xFFFFFFFF),
-    accent = Color(0xFFE98C60),
-    onAccent = Color(0xFF2B1308),
-    accentContainer = Color(0xFF3B2217),
-    onAccentContainer = Color(0xFFF7D8C4),
-    warning = Color(0xFFE6B45E),
-    error = Color(0xFFEF8F82),
-    textPrimary = Color(0xFFF2EFE4),
-    textSecondary = Color(0xFFC7CEC3),
-    textTertiary = Color(0xFF9BA79C),
-)
+/** 兼容旧名字：宣纸朱砂，内部指向 LIGHT + BERRY 新色板。 */
+val PaperCinnabarPalette: AppColors = appDesignPalette(AppThemeMode.LIGHT, AppAccentId.BERRY).toLegacyAppColors(isLight = true)
 
-/** 月白竹青：月白底与深竹青强调。 */
-val MoonBambooPalette = AppColors(
-    isLight = true,
-    background = Color(0xFFF1F2EC),
-    surface = Color(0xFFF9FAF5),
-    surfaceElevated = Color(0xFFE8EBE2),
-    surfaceHigh = Color(0xFFD9DED3),
-    outline = Color(0xFFC7CEC1),
-    borderSubtle = Color(0xFFDCE1D7),
-    inactiveTrack = Color(0xFF828683),
-    audioProgressTrack = Color(0xFF828683),
-    audioProgressBuffered = Color(0xFF313934),
-    audioProgressFill = Color(0xFF0D1D17),
-    accent = Color(0xFF2F6B53),
-    onAccent = Color(0xFFF4FAF4),
-    accentContainer = Color(0xFFD3E4D8),
-    onAccentContainer = Color(0xFF143424),
-    warning = Color(0xFF7D5200),
-    error = Color(0xFFB3261E),
-    textPrimary = Color(0xFF1D2420),
-    textSecondary = Color(0xFF4E5A52),
-    textTertiary = Color(0xFF556159),
-)
+/** 兼容旧名字：墨夜鎏金，内部指向 DARK + AMBER 新色板。 */
+val InkGiltPalette: AppColors = appDesignPalette(AppThemeMode.DARK, AppAccentId.AMBER).toLegacyAppColors(isLight = false)
 
-/** 藕粉梅子：灰粉纸底与梅子紫红强调。 */
-val RosePlumPalette = AppColors(
-    isLight = true,
-    background = Color(0xFFF6F1F2),
-    surface = Color(0xFFFCF9FA),
-    surfaceElevated = Color(0xFFEEE6E8),
-    surfaceHigh = Color(0xFFE0D3D7),
-    outline = Color(0xFFD4C5CA),
-    borderSubtle = Color(0xFFE7DBDF),
-    inactiveTrack = Color(0xFF878283),
-    audioProgressTrack = Color(0xFF878283),
-    audioProgressBuffered = Color(0xFF3F3237),
-    audioProgressFill = Color(0xFF281019),
-    accent = Color(0xFF8E3B5B),
-    onAccent = Color(0xFFFFF5F8),
-    accentContainer = Color(0xFFF0D6DF),
-    onAccentContainer = Color(0xFF4A1529),
-    warning = Color(0xFF7D5200),
-    error = Color(0xFFB3261E),
-    textPrimary = Color(0xFF241B1E),
-    textSecondary = Color(0xFF5A4A50),
-    textTertiary = Color(0xFF66575D),
-)
+/** 兼容旧名字：松烟柿渋，内部指向 DARK + AMBER 新色板。 */
+val PinePersimmonPalette: AppColors = appDesignPalette(AppThemeMode.DARK, AppAccentId.AMBER).toLegacyAppColors(isLight = false)
 
-/** 夜莓酒红：近黑紫底与莓果玫瑰强调。 */
-val NightBerryPalette = AppColors(
-    isLight = false,
-    background = Color(0xFF0C090A),
-    surface = Color(0xFF1B1518),
-    surfaceElevated = Color(0xFF261D21),
-    surfaceHigh = Color(0xFF33272C),
-    outline = Color(0xFF41323A),
-    borderSubtle = Color(0xFF2E2429),
-    inactiveTrack = Color(0xFF6F6A6B),
-    audioProgressTrack = Color(0xFF6F6A6B),
-    audioProgressBuffered = Color(0xFFD3C6CA),
-    audioProgressFill = Color(0xFFFAEEF1),
-    accent = Color(0xFFE08A9C),
-    onAccent = Color(0xFF2E1018),
-    accentContainer = Color(0xFF3A1D26),
-    onAccentContainer = Color(0xFFF7D9E0),
-    warning = Color(0xFFE6B566),
-    error = Color(0xFFF08A8A),
-    textPrimary = Color(0xFFF6EEF0),
-    textSecondary = Color(0xFFD0C2C7),
-    textTertiary = Color(0xFFA39299),
-)
+/** 兼容旧名字：月白竹青，内部指向 LIGHT + MOSS 新色板。 */
+val MoonBambooPalette: AppColors = appDesignPalette(AppThemeMode.LIGHT, AppAccentId.MOSS).toLegacyAppColors(isLight = true)
 
-/** 媒体播放遮罩上的固定色 token，不随浅色主题反转为近白。 */
+/** 兼容旧名字：藕粉梅子，内部指向 LIGHT + BERRY 新色板。 */
+val RosePlumPalette: AppColors = appDesignPalette(AppThemeMode.LIGHT, AppAccentId.BERRY).toLegacyAppColors(isLight = true)
+
+/** 兼容旧名字：夜莓酒红，内部指向 DARK + BERRY 新色板。 */
+val NightBerryPalette: AppColors = appDesignPalette(AppThemeMode.DARK, AppAccentId.BERRY).toLegacyAppColors(isLight = false)
+
+/** 兼容旧名字：纯黑 OLED，内部指向 BLACK + AMBER 新色板。 */
+val AmoledBlackPalette: AppColors = appDesignPalette(AppThemeMode.BLACK, AppAccentId.AMBER).toLegacyAppColors(isLight = false)
+
 /** 全透明色令牌。界面需要透明底色时引用它，避免在主题之外直接写 Color.Transparent。 */
 val AppTransparent: Color = Color.Transparent
 
@@ -454,24 +317,13 @@ fun AppColors.withHighContrast(enabled: Boolean): AppColors = if (!enabled) {
     )
 }
 
-private val ControlBorderCache = java.util.concurrent.ConcurrentHashMap<AppColors, Color>()
-
-/**
- * 交互控件边框色：从 textTertiary 向表面色回混至对 surfaceElevated 约 3.2:1，
- * 既满足 WCAG 非文本 ≥3:1，又避免直接使用 textTertiary 形成过重的深色粗边；结果按调色板缓存。
- */
+/** 交互控件边框色：legacy 重指向 borderControl（由 outline 字段承载）。 */
 val AppColors.controlBorder: Color
-    get() = ControlBorderCache.getOrPut(this) {
-        blendColorToContrast(surfaceHigh, textTertiary, 3.2)
-    }
+    get() = outline
 
-/**
- * 双色进度轨道分隔带：取 surface，使已播 accent 与未激活 inactiveTrack 之间形成 1dp 表面色间隙。
- * accent/surface 与 inactiveTrack/surface 均已门禁 ≥3:1，因此分隔带对两侧颜色均 ≥3:1；
- * 用于数学上无法以单一实色同时满足 accent 与 surface ≥3:1 的主题（accent/surface <9:1）。
- */
+/** 双色进度轨道分隔带：legacy 重指向 borderHairline（由 borderSubtle 字段承载）。 */
 val AppColors.inactiveTrackSeparator: Color
-    get() = surface
+    get() = borderSubtle
 
 private const val PlayerAudioSeekStepContrast = 3.0
 
@@ -496,8 +348,8 @@ private fun blendColorToContrast(
 }
 
 /**
- * 音频页进度条高对比派生配色：PlayerSeekBar 读取 surfaceHigh（底轨）、controlBorder→textTertiary（缓冲轨）
- * 与 accent（已播/滑块）；以背景与 textPrimary 为两端，底轨对背景 3.05:1、缓冲对底轨 3.05:1、
+ * 音频页进度条高对比派生配色：PlayerSeekBar 读取 surfaceHigh（底轨）、textTertiary（缓冲轨）
+ * 与 accent（已播/滑块）；以背景与 textPrimary 为两端，底轨对背景 3:1、缓冲对底轨 3:1、
  * 已播（textPrimary）对底轨 ≥4.6:1，缓冲与已播保持 ≥1.5:1 层级。
  */
 val AppColors.playerAudioSeekBarColors: AppColors
@@ -519,32 +371,42 @@ val AppColors.playerAudioSeekBarColors: AppColors
         )
     }
 
-/** 缩略图加载占位图标前景：不透明 textTertiary，对 surfaceElevated ≥3:1（九套主题）。 */
+/** 缩略图加载占位图标前景：legacy 重指向 textTertiary。 */
 val AppColors.thumbnailPlaceholderIcon: Color
     get() = textTertiary
 
-private const val ThemePreviewPrimaryLineAlpha = 0.9f
-private const val ThemePreviewSecondaryLineAlpha = 0.8f
-
-/** 输入框隐藏标签槽占位色：与标签同色相的完全透明色，仅占位保持高度稳定，不产生视觉。 */
+/** 输入框隐藏标签槽占位色：legacy 重指向 textTertiary。 */
 val AppColors.hiddenLabelSlotColor: Color
-    get() = textSecondary.copy(alpha = 0f)
+    get() = textTertiary
 
-/** 主题迷你样张主线条：textPrimary 固定 90% 透明度，绘制在调色板背景上。 */
+/** 主题迷你样张主线条：legacy 重指向 accent。 */
 val AppColors.themePreviewPrimaryLine: Color
-    get() = textPrimary.copy(alpha = ThemePreviewPrimaryLineAlpha)
+    get() = accent
 
-/** 主题迷你样张次线条：textSecondary 固定 80% 透明度，绘制在调色板背景上。 */
+/** 主题迷你样张次线条：legacy 重指向 borderControl（由 outline 字段承载）。 */
 val AppColors.themePreviewSecondaryLine: Color
-    get() = textSecondary.copy(alpha = ThemePreviewSecondaryLineAlpha)
+    get() = outline
 
-/** 错误容器底色：不透明派生色，对 background/surface/surfaceElevated/surfaceHigh ≥3:1，与 toColorScheme.errorContainer 同源。 */
+/** 错误容器底色：legacy 重指向 dangerSoft（danger 浅色 12% / 深色与纯黑 16% 叠 surface，与 toColorScheme.errorContainer 同源）。 */
 val AppColors.errorContainerColor: Color
-    get() = if (isLight) {
-        mixColors(surfaceElevated, error, ErrorContainerLightRatio)
-    } else {
-        mixColors(surfaceHigh, error, ErrorContainerDarkRatio)
-    }
+    get() = error.copy(alpha = if (isLight) LEGACY_DANGER_SOFT_LIGHT_ALPHA else LEGACY_DANGER_SOFT_DARK_ALPHA).compositeOver(surface)
+
+private const val LEGACY_DANGER_SOFT_LIGHT_ALPHA = 0.12f
+private const val LEGACY_DANGER_SOFT_DARK_ALPHA = 0.16f
+
+private fun AppColors.legacyMode(): AppThemeMode = when {
+    isLight -> AppThemeMode.LIGHT
+    background == Color.Black -> AppThemeMode.BLACK
+    else -> AppThemeMode.DARK
+}
+
+/** 模态遮罩色：legacy 重指向模式相关 scrim（浅色 40%、深色 60%、纯黑 70%）。 */
+val AppColors.scrim: Color
+    get() = appDesignPalette(legacyMode(), AppAccentId.AMBER).scrim
+
+/** danger 实底上的前景色：浅色纯白，深色与纯黑墨色。 */
+private val AppColors.onDangerColor: Color
+    get() = appDesignPalette(legacyMode(), AppAccentId.AMBER).onDanger
 
 /** 媒体遮罩上的强调色：浅色主题用白，深色主题保留色相并在最坏遮罩合成底上提亮至 ≥4.5:1。 */
 fun AppColors.overlayAccent(darkBackground: Boolean): Color = if (!darkBackground) {
@@ -560,40 +422,11 @@ fun AppColors.overlayWarning(darkBackground: Boolean): Color = if (!darkBackgrou
     ensureOverlayContrast(if (isLight) Color.White else warning, OverlayTextMinimumContrast)
 }
 
-/** 纯黑 OLED：纯黑背景与高对比浅色强调，适合夜间省电场景。 */
-val AmoledBlackPalette = AppColors(
-    isLight = false,
-    background = Color(0xFF000000),
-    surface = Color(0xFF0A0A0B),
-    surfaceElevated = Color(0xFF151517),
-    surfaceHigh = Color(0xFF242428),
-    outline = Color(0xFF3F3F46),
-    borderSubtle = Color(0xFF2A2A2E),
-    inactiveTrack = Color(0xFF646464),
-    audioProgressTrack = Color(0xFF646464),
-    audioProgressBuffered = Color(0xFFD4D4D8),
-    audioProgressFill = Color(0xFFFAFAFA),
-    accent = Color(0xFFFAFAFA),
-    onAccent = Color(0xFF18181B),
-    accentContainer = Color(0xFF27272A),
-    onAccentContainer = Color(0xFFFAFAFA),
-    warning = Color(0xFFFBBF24),
-    error = Color(0xFFF87171),
-    textPrimary = Color(0xFFFAFAFA),
-    textSecondary = Color(0xFFD4D4D8),
-    textTertiary = Color(0xFFA1A1AA),
-)
-
-fun AppThemeId.toPalette(): AppColors = when (this) {
-    AppThemeId.ZINC_LIGHT -> ZincLightPalette
-    AppThemeId.ZINC_DARK -> ZincDarkPalette
-    AppThemeId.PAPER_CINNABAR -> PaperCinnabarPalette
-    AppThemeId.INK_GILT -> InkGiltPalette
-    AppThemeId.PINE_PERSIMMON -> PinePersimmonPalette
-    AppThemeId.MOON_BAMBOO -> MoonBambooPalette
-    AppThemeId.ROSE_PLUM -> RosePlumPalette
-    AppThemeId.NIGHT_BERRY -> NightBerryPalette
-    AppThemeId.AMOLED_BLACK -> AmoledBlackPalette
+/** 旧 AppThemeId → 兼容 AppColors：经 toDesignSelection 查表后由新色板工厂生成。 */
+fun AppThemeId.toPalette(): AppColors {
+    val selection = toDesignSelection(followSystemTheme = false, systemDark = false)
+    return appDesignPalette(selection.mode, selection.accent)
+        .toLegacyAppColors(isLight = selection.mode == AppThemeMode.LIGHT)
 }
 
 val LocalAppColors = staticCompositionLocalOf { ZincLightPalette }
@@ -627,8 +460,6 @@ private fun inversePrimaryFor(inverseSurface: Color, accent: Color): Color {
 
 private const val SecondaryContainerAccentRatio = 0.22f
 private const val TertiaryContainerWarningRatio = 0.18f
-private const val ErrorContainerLightRatio = 0.84f
-private const val ErrorContainerDarkRatio = 0.72f
 
 private fun mixColors(base: Color, overlay: Color, overlayRatio: Float): Color {
     val ratio = overlayRatio.coerceIn(0f, 1f)
@@ -644,7 +475,7 @@ fun AppColors.toColorScheme(): ColorScheme {
     val base = if (isLight) lightColorScheme() else darkColorScheme()
     val secondaryContainerColor = mixColors(surfaceHigh, accent, SecondaryContainerAccentRatio)
     val tertiaryContainerColor = mixColors(surfaceHigh, warning, TertiaryContainerWarningRatio)
-    val onErrorColor = if (isLight) onAccent else background
+    val onDangerForeground = onDangerColor
     return base.copy(
         primary = accent,
         onPrimary = onAccent,
@@ -655,7 +486,7 @@ fun AppColors.toColorScheme(): ColorScheme {
         secondaryContainer = secondaryContainerColor,
         onSecondaryContainer = textPrimary,
         tertiary = warning,
-        onTertiary = if (isLight) onAccent else background,
+        onTertiary = onDangerForeground,
         tertiaryContainer = tertiaryContainerColor,
         onTertiaryContainer = textPrimary,
         background = background,
@@ -678,9 +509,9 @@ fun AppColors.toColorScheme(): ColorScheme {
         outline = controlBorder,
         outlineVariant = borderSubtle,
         error = error,
-        onError = onErrorColor,
+        onError = onDangerForeground,
         errorContainer = errorContainerColor,
-        onErrorContainer = onErrorColor,
-        scrim = Color.Black,
+        onErrorContainer = error,
+        scrim = scrim,
     )
 }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.compose.foundation.layout（Column、Row、Spacer、fillMaxWidth、padding、width）、material3.Text、MaterialTheme、platform.LocalDensity、semantics heading 与 semantics；依赖 ui.theme（appColors、AppSpacing、tabular）
+[INPUT]: 依赖 androidx.compose.foundation.layout（Column、Row、Spacer、fillMaxWidth、padding、width）、runtime.Composable、ui（Alignment、Modifier、platform.LocalDensity、semantics heading 与 semantics、text.style.TextOverflow）；依赖 ui.theme（appDesignPalette、AppSpacing、AppTextStyles、tabular）
 [OUTPUT]: 导出 SectionHeader 区块标题组件（带标题语义的主标题 + 可选数量说明 + 可选右侧 trailing 操作槽）与 internal shouldStackSectionHeaderMeta 纯规则及 SECTION_HEADER_MAX_TITLE_LINES / SECTION_HEADER_MAX_META_LINES 常量
-[POS]: ui/components 的区块标题统一组件。首页、目录页、导入页与收藏分组共用，仅用字号与颜色区分层级，不使用装饰性色条；计数 meta 使用等宽数字特性；标题占 weight(1f) 并最多两行省略，meta 保留内容宽不参与权重分配，最多两行允许换行，保证分组计数不被长标题挤压；字体倍率 ≥1.3× 时 meta 下移到标题下方独占整行；trailing 槽供区块标题右侧放置文本按钮等操作。
+[POS]: ui/components 的区块标题统一组件。首页、目录页、导入页与收藏分组共用，仅用字阶与颜色区分层级，不使用装饰性色条；标题使用 heading 17/600 主文字色确保高于条目 item 15/500，计数使用 caption 13/400 次级文字色与等宽数字特性；标题占 weight(1f) 并最多两行省略，meta 保留内容宽不参与权重分配，最多两行允许换行；字体倍率 ≥1.3× 时 meta 下移到标题下方独占整行；trailing 槽供区块标题右侧放置文本按钮等操作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,7 +22,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
 
 internal const val SECTION_HEADER_MAX_TITLE_LINES = 2
@@ -82,8 +82,8 @@ fun SectionHeader(
 private fun SectionHeaderTitle(title: String, modifier: Modifier = Modifier) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleMedium,
-        color = appColors.textPrimary,
+        style = AppTextStyles.heading,
+        color = appDesignPalette.textPrimary,
         maxLines = SECTION_HEADER_MAX_TITLE_LINES,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.semantics { heading() },
@@ -94,8 +94,8 @@ private fun SectionHeaderTitle(title: String, modifier: Modifier = Modifier) {
 private fun SectionHeaderMeta(meta: String, modifier: Modifier = Modifier) {
     Text(
         text = meta,
-        style = MaterialTheme.typography.bodySmall.tabular(),
-        color = appColors.textTertiary,
+        style = AppTextStyles.caption.tabular(),
+        color = appDesignPalette.textSecondary,
         maxLines = SECTION_HEADER_MAX_META_LINES,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier,

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 domain/SubtitleStylePolicy.kt、ui/settings 下 SettingsLibraryStatsSection.kt、SettingsComponents.kt、SettingsResetSection.kt、SettingsCacheSection.kt、SettingsResetViewModel.kt、SettingsCacheViewModel.kt、SettingsLabelMappings.kt、SubtitlePreviewSection.kt、ui/player/PlayerScreenLayout.kt、ui/theme/Color.kt、ui/components/AppOutlinedTextField.kt、drawable/ic_notification_oneframe.xml、values/values-en 的 strings_settings.xml 与 docs/design-system.md
-[OUTPUT]: 导出 SettingsRound22GateTest（统计已导入文件夹专用复数、应用图标选中卡勾选徽标、设计规范 v2.30 与实现同构、设置备份确认列出应用语言、字幕无背景/描边透明与琥珀色资源源码、字幕预览中灰暖调纯色底四色文字 ≥4.5:1 对比度与设计规范 v2.34 §2.1 token 登记门禁、设计规范 v2.34 隐藏标签槽 token 与通知图标资源引用同步、恢复默认与缓存清理 ViewModel 作用域门禁，共 8 个用例）
-[POS]: test/ui/settings 的第二十二轮验收回归门禁。锁定图表/文案/字幕样式与异步操作作用域的验收修复，防止统计单位、选中态单一颜色线索、设计文档失同步、备份确认遗漏语言、字幕假透明/禁用青色、字幕预览渐变亮底或绿色低对比不可读与组合作用域任务丢失复发。
+[OUTPUT]: 导出 SettingsRound22GateTest（统计已导入文件夹专用复数、应用图标选中卡勾选徽标、设计规范 v3.1 主题/语义 token/形状/布局基线/组件清单/禁忌与实现同构、设置备份确认列出应用语言、字幕无背景/描边透明与琥珀色资源源码、字幕预览中灰暖调纯色底四色文字 ≥4.5:1 对比度与设计规范 §1.7 token 登记门禁、设计规范 §1.8 隐藏标签槽 token 迁移与通知图标资源引用同步、恢复默认与缓存清理 ViewModel 作用域门禁，共 8 个用例）
+[POS]: test/ui/settings 的第二十二轮验收回归门禁。锁定图表/文案/字幕样式与异步操作作用域的验收修复，防止统计单位、选中态单一颜色线索、设计规范 v3.1 契约失同步、备份确认遗漏语言、字幕假透明/禁用青色、字幕预览渐变亮底或绿色低对比不可读与组合作用域任务丢失复发。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -122,37 +122,90 @@ class SettingsRound22GateTest {
     }
 
     @Test
-    fun design_system_doc_v230_syncs_settings_home_folder_import_and_long_press_truth() {
+    fun design_system_doc_v31_syncs_theme_color_shape_and_component_truth() {
         val doc = designSystemDoc()
+        assertDocVersionAndThemePalette(doc)
+        assertDocSemanticAndShapeTokens(doc)
+        assertDocLayoutBaseline(doc)
+        assertDocComponentAndTabooRules(doc)
+    }
+
+    private fun assertDocVersionAndThemePalette(doc: String) {
         assertTrue(
-            "设计规范版本升至 2.30 且变更记录首行同步",
-            designSystemVersionAtLeast(doc, 2, 30) &&
-                doc.contains("| 2.30 | verified |") &&
-                doc.contains("| 2.29 | verified |"),
+            "设计规范版本为 3.1 且变更记录按版本倒序",
+            designSystemVersionAtLeast(doc, 3, 1) &&
+                doc.contains("| 3.1 | active |") &&
+                doc.contains("| 3.0 | active |"),
+        )
+        val themeSection = doc.substringAfter("### 1.1 主题模式与强调色")
+            .substringBefore("### 1.2")
+        assertTrue(
+            "§1.1 登记 4 模式 × 3 强调色与禁止冷蓝色相",
+            themeSection.contains("`system` / `light` / `dark` / `black`") &&
+                themeSection.contains("`amber`（默认）/ `moss` / `berry`") &&
+                themeSection.contains("禁止色相 | 任何冷蓝色相"),
+        )
+    }
+
+    private fun assertDocSemanticAndShapeTokens(doc: String) {
+        val semanticSection = doc.substringAfter("### 1.3 语义 Token 表")
+            .substringBefore("### 1.4")
+        assertTrue(
+            "§1.3 固定 18 个语义 token 且不设 success 色",
+            semanticSection.contains("18 个固定名字") &&
+                semanticSection.contains("`onAccentSoft`") &&
+                semanticSection.contains("`borderControl`") &&
+                semanticSection.contains("不设 `success` 颜色"),
+        )
+        val shapeSection = doc.substringAfter("## 3. 形状")
+            .substringBefore("## 4.")
+        assertTrue(
+            "§3 登记五档圆角与图标按钮热区 48dp/视觉 40dp",
+            shapeSection.contains("| `radiusSmall` | 8dp |") &&
+                shapeSection.contains("| `radiusControl` | 12dp |") &&
+                shapeSection.contains("| `radiusCard` | 18dp |") &&
+                shapeSection.contains("| `radiusSheet` | 24dp |") &&
+                shapeSection.contains("| `radiusPill` |") &&
+                shapeSection.contains("| 图标按钮热区 / 视觉 | 48dp / 40dp |"),
+        )
+    }
+
+    private fun assertDocLayoutBaseline(doc: String) {
+        val spacingSection = doc.substringAfter("### 4.2 布局基线（强制）")
+            .substringBefore("## 5.")
+        assertTrue(
+            "§4.2 登记页面 20dp、列表行 16/12dp、分组 24dp、卡片 16dp、顶栏 56dp 与底部导航 56dp",
+            spacingSection.contains("| 页面左右留白 | 20dp（`s5`） |") &&
+                spacingSection.contains("| 列表行左右 / 上下内边距 | 16dp（`s4`） / 12dp（`s3`） |") &&
+                spacingSection.contains("| 分组之间 | 24dp（`s6`） |") &&
+                spacingSection.contains("| 卡片内边距 | 16dp（`s4`） |") &&
+                spacingSection.contains("| 顶栏高度 | 56dp，左右内边距 20dp |") &&
+                spacingSection.contains("| 底部导航栏高度 | 56dp + 导航栏安全区 |"),
+        )
+    }
+
+    private fun assertDocComponentAndTabooRules(doc: String) {
+        val componentSection = doc.substringAfter("## 13. 组件清单")
+            .substringBefore("## 14.")
+        assertTrue(
+            "§13 登记 AppButton 四变体、AppTopBar 无底线、AppSwitch/AppCheckbox/AppRadio 与 AppConfirmSheet 默认焦点在取消",
+            componentSection.contains(
+                "| `AppButton` | 文字按钮唯一组件 | `primary` / `secondary` / `destructive` / `ghost` |",
+            ) &&
+                componentSection.contains("| `AppTopBar` | 页面顶栏 |") &&
+                componentSection.contains("`bg` 底、无底线、标题 `textPrimary`、副标题 `textSecondary`") &&
+                componentSection.contains("| `AppSwitch` | 布尔开关 |") &&
+                componentSection.contains("| `AppCheckbox` / `AppRadio` |") &&
+                componentSection.contains("默认焦点在取消；可下滑关闭"),
         )
         assertTrue(
-            "首页顶栏同步搜索/导入/溢出网络媒体与底部导航设置入口",
-            doc.contains("溢出更多菜单（`MoreVert`，收纳网络媒体直链入口）") &&
-                doc.contains("设置、历史与收藏入口位于底部导航栏") &&
-                !doc.contains("右侧设置（`textSecondary`）与导入 `+`"),
-        )
-        assertTrue(
-            "目录页网格/列表切换归入第二行胶囊工具栏而非顶栏",
-            doc.contains("排序与网格/列表切换位于顶栏下方第二行的 `surfaceElevated` 胶囊工具栏") &&
-                !doc.contains("顶栏为文件夹名、媒体总数与网格/列表切换"),
-        )
-        assertTrue(
-            "导入权限页主按钮打开系统设置/允许访问并配次按钮跳过，当前文件夹卡未选 surfaceElevated",
-            doc.contains("永久拒绝时先展示中性说明并将主按钮改为「打开系统设置」") &&
-                doc.contains("次按钮恒为「暂不授权，返回媒体库」") &&
-                doc.contains("当前文件夹整夹选择卡：未选 `surfaceElevated` 无描边") &&
-                !doc.contains("当前文件夹整夹选择卡：`surface`/选中 `accentContainer` + 描边"),
-        )
-        assertTrue(
-            "长按倍速无嵌套底色与描边且高级设置含应用语言入口",
-            doc.contains("长按倍速直接铺陈于高级设置播放卡表面（无嵌套底色、无描边）") &&
-                doc.contains("`AppLanguageSection` 提供「跟随系统 / 简体中文 / English」") &&
-                !doc.contains("长按倍速为 `surfaceElevated` + `borderSubtle` 信息行"),
+            "§15 设计禁忌禁止 Material 3 外观、冷蓝与旧九套主题",
+            doc.substringAfter("## 15. 设计禁忌（清单）")
+                .substringBefore("## 16.")
+                .let { section ->
+                    section.contains("禁止使用 Material 3 组件外观") &&
+                        section.contains("禁止冷蓝色相、旧九套主题色板")
+                },
         )
     }
 
@@ -262,44 +315,57 @@ class SettingsRound22GateTest {
             contrastRatio("000000", backdrop) >= 3.0,
         )
         val doc = designSystemDoc()
-        val tokenSection = doc.substring(
-            doc.indexOf("### 2.1 语义 Token"),
-            doc.indexOf("### 2.2"),
-        )
+        val overlaySection = doc.substringAfter("### 1.7 媒体覆盖层组件 Token（例外层）")
+            .substringBefore("### 1.8")
         assertTrue(
-            "设计规范升至 2.34 并在 §2.1 登记字幕预览 token 与四色 ≥4.5:1 对比度",
-            designSystemVersionAtLeast(doc, 2, 34) &&
-                doc.contains("| 2.34 | verified |") &&
-                doc.contains("| 2.32 | verified |") &&
-                tokenSection.contains("MediaOverlayTokens.SubtitlePreviewBackground") &&
-                tokenSection.contains("绿约 5.16:1"),
+            "设计规范 v3.1 在 §1.7 登记字幕预览纯色底 token 与 #5E5953 值",
+            designSystemVersionAtLeast(doc, 3, 1) &&
+                doc.contains("| 3.1 | active |") &&
+                overlaySection.contains("| `SubtitlePreviewBackground` | `#5E5953` | 字幕样式预览纯色底。 |"),
         )
     }
 
     @Test
-    fun design_system_doc_v234_syncs_hidden_label_slot_token_and_notification_icon_resource() {
+    fun design_system_doc_v31_migrates_legacy_tokens_and_keeps_notification_icon_resource() {
         val doc = designSystemDoc()
         assertTrue(
-            "设计规范版本升至 2.34 且变更记录含字幕绿色提亮与预览保真",
-            designSystemVersionAtLeast(doc, 2, 34) &&
-                doc.contains("| 2.34 | verified |") &&
-                doc.contains("字幕绿色提亮") &&
-                doc.contains("预览保真"),
+            "设计规范版本为 3.1 且变更记录含兼容过渡说明",
+            designSystemVersionAtLeast(doc, 3, 1) &&
+                doc.contains("| 3.1 | active |") &&
+                doc.contains("**兼容过渡（W0）**"),
         )
+        val migrationSection = doc.substringAfter("### 1.8 颜色迁移对照")
+            .substringBefore("### 1.9")
         assertTrue(
-            "隐藏标签槽按真实实现写为 appColors.hiddenLabelSlotColor token 而非 Color.Transparent",
-            doc.contains("隐藏标签槽改用 `appColors.hiddenLabelSlotColor`") &&
-                !doc.contains("隐藏标签槽改用 `Color.Transparent`"),
+            "§1.8 将 hiddenLabelSlotColor 等旧派生色标记为删除并改由 surfaceSunken/textTertiary 表达",
+            migrationSection.contains(
+                "| `hiddenLabelSlotColor` / `thumbnailPlaceholderIcon` / `playerAudioSeekBarColors` | 删除 | 由 `surfaceSunken`、`textTertiary`、新进度 token 直接表达。 |",
+            ),
+        )
+        val colors = rawSource("ui/theme/Color.kt")
+        assertTrue(
+            "Color.kt 在 W0 兼容过渡期保留 hiddenLabelSlotColor 兼容扩展别名",
+            colors.contains("val AppColors.hiddenLabelSlotColor: Color"),
         )
         val textField = rawSource("ui/components/AppOutlinedTextField.kt")
-        assertTrue(textField.contains("appColors.hiddenLabelSlotColor"))
         assertTrue(
-            "通知图标着色按资源写为 @android:color/white 而非 #FFFFFFFF",
-            doc.contains("通知小图标描边取 `@android:color/white`") &&
-                !doc.contains("通知小图标为纯白 `#FFFFFFFF`"),
+            "隐藏标签槽按新规范使用 AppTransparent 透明占位，不再引用已删除的 hiddenLabelSlotColor",
+            textField.contains("AppTransparent") &&
+                textField.contains("clearAndSetSemantics { }") &&
+                !textField.contains("appColors.hiddenLabelSlotColor"),
         )
         val notification = resource("drawable/ic_notification_oneframe.xml")
-        assertTrue(notification.contains("@android:color/white"))
+        assertTrue(
+            "通知小图标描边取 @android:color/white",
+            notification.contains("@android:color/white"),
+        )
+        val iconSection = doc.substringAfter("### 6.1 规格")
+            .substringBefore("### 6.2")
+        assertTrue(
+            "§6.1 规定 Lucide 透明填充与唯一实心例外 Star，着色只用语义 token",
+            iconSection.contains("透明填充；唯一例外 `Star` 为实心变体") &&
+                iconSection.contains("着色只用语义 token"),
+        )
     }
 
     @Test

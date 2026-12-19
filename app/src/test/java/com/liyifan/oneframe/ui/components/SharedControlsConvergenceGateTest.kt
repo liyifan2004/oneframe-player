@@ -47,13 +47,12 @@ class SharedControlsConvergenceGateTest {
                 sortMenu.contains("returnFocusRequester = triggerFocusRequester") &&
                 sortMenu.contains("AppDropdownMenu(") &&
                 sortMenu.contains("AppDropdownMenuItem(") &&
-                sortMenu.contains("heightIn(min = AppComponentTokens.TouchTarget)") &&
                 sortMenu.contains("R.string.components_sort_content_description") &&
                 sortMenu.contains("R.string.components_sort_state_description"),
         )
         val queueMenu = codeOf("ui/components/AppPlayQueueMenu.kt")
         assertTrue(
-            "AppPlayQueueMenu 必须提供共享触发按钮、分组菜单项、48dp 触达、破坏性错误色与焦点归还",
+            "AppPlayQueueMenu 必须提供共享触发按钮、分组菜单项、破坏项 danger 与焦点归还",
             queueMenu.contains("internal fun AppPlayQueueMenu(") &&
                 queueMenu.contains("data class AppPlayQueueMenuItem(") &&
                 queueMenu.contains("AppFocusIconButton(") &&
@@ -63,10 +62,9 @@ class SharedControlsConvergenceGateTest {
                 queueMenu.contains("returnFocusRequester = resolvedTriggerFocusRequester") &&
                 queueMenu.contains("AppDropdownMenu(") &&
                 queueMenu.contains("AppDropdownMenuItem(") &&
-                queueMenu.contains("heightIn(min = AppComponentTokens.TouchTarget)") &&
                 queueMenu.contains("if (groupIndex > 0)") &&
                 queueMenu.contains("HorizontalDivider(") &&
-                queueMenu.contains("item.destructive -> appColors.error"),
+                queueMenu.contains("item.destructive -> palette.danger"),
         )
         val searchScreen = codeOf("ui/search/SearchScreen.kt")
         val favoritesScreen = codeOf("ui/favorites/FavoritesScreen.kt")

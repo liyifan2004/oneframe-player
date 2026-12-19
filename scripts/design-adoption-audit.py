@@ -32,17 +32,54 @@ COUNT_METRICS = (
     "xml_literal_colors",
 )
 
+LEGACY_METRICS = (
+    "legacy_app_colors_refs",
+    "legacy_typography_refs",
+    "legacy_motion_refs",
+    "toast_make_text",
+)
+
+ALL_METRICS = COUNT_METRICS + LEGACY_METRICS
+
+# W0 在 ui/components 新建的组件文件（含预览与多选操作条）；这些文件与 ui/notice/ 下所有文件全指标零容忍。
+W0_NEW_COMPONENT_FILES = (
+    "AppBottomSheet.kt",
+    "AppButton.kt",
+    "AppCard.kt",
+    "AppCheckbox.kt",
+    "AppConfirmSheet.kt",
+    "AppDownloadProgress.kt",
+    "AppHapticModifier.kt",
+    "AppHintBubble.kt",
+    "AppHudPill.kt",
+    "AppIconButton.kt",
+    "AppLinearProgress.kt",
+    "AppRadio.kt",
+    "AppSearchField.kt",
+    "AppSlider.kt",
+    "AppStatusBanner.kt",
+    "AppSwitch.kt",
+    "AppTextField.kt",
+    "NewComponentsPreviews.kt",
+    "SelectionActionBar.kt",
+)
+
 HARDCODED_COLOR_RE = re.compile(
     r"\bColor\.(?:White|Black|Red|Green|Blue|Gray|LightGray|DarkGray|Yellow|Cyan|Magenta|Transparent|Unspecified)\b"
     r"|\bColor\(\s*0x[0-9A-Fa-f]+",
 )
 DP_RE = re.compile(r"\b\d+(?:\.\d+)?\.dp\b")
-ROUNDED_RE = re.compile(r"\bRoundedCornerShape\(")
+# 只统计字面量半径的圆角；RoundedCornerShape(AppRadii.card) 这类引用 token 的写法是规范用法，不计数。
+ROUNDED_RE = re.compile(r"\bRoundedCornerShape\([^)]*(?:\d+(?:\.\d+)?\.dp\b|\b\d+\s*[,)])")
 FONT_WEIGHT_RE = re.compile(r"\bFontWeight\.")
 ALERT_DIALOG_RE = re.compile(r"(?<!App)AlertDialog\(")
 OUTLINED_FIELD_RE = re.compile(r"(?<!App)OutlinedTextField\(")
-ICON_BUTTON_RE = re.compile(r"(?<!AppFocus)IconButton\(")
+ICON_BUTTON_RE = re.compile(r"(?<!App)(?<!AppFocus)IconButton\(")
 APP_COLORS_RE = re.compile(r"\bappColors\.")
+LOCAL_APP_COLORS_RE = re.compile(r"\bLocalAppColors\b")
+LEGACY_TYPOGRAPHY_RE = re.compile(r"\bAppTypography\.|\bMaterialTheme\.typography\b")
+LEGACY_MOTION_RE = re.compile(r"\bMotionDuration\.|\bMotionEasing\.")
+TOAST_MAKE_TEXT_RE = re.compile(r"\bToast\.makeText\(")
 XML_COLOR_RE = re.compile(r"#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?\b")
 
 
@@ -66,7 +103,20 @@ def count_source(text: str) -> dict[str, int]:
         "bare_alert_dialog": len(ALERT_DIALOG_RE.findall(masked)),
         "bare_outlined_text_field": len(OUTLINED_FIELD_RE.findall(masked)),
         "bare_icon_button": len(ICON_BUTTON_RE.findall(masked)),
+        "legacy_app_colors_refs": len(APP_COLORS_RE.findall(masked)) + len(LOCAL_APP_COLORS_RE.findall(masked)),
+        "legacy_typography_refs": len(LEGACY_TYPOGRAPHY_RE.findall(masked)),
+        "legacy_motion_refs": len(LEGACY_MOTION_RE.findall(masked)),
+        "toast_make_text": len(TOAST_MAKE_TEXT_RE.findall(masked)),
     }
+
+
+def is_w0_zero_tolerance_file(relative_path: str) -> bool:
+    """W0 新建组件文件（ui/components 下显式名单）与 ui/notice/ 下所有文件。"""
+    if relative_path.startswith("notice/"):
+        return True
+    if relative_path.startswith("components/") and relative_path.count("/") == 1:
+        return relative_path.split("/", 1)[1] in W0_NEW_COMPONENT_FILES
+    return False
 
 
 def count_xml_colors() -> int:
@@ -86,24 +136,31 @@ def count_xml_colors() -> int:
 
 
 def collect() -> dict:
-    totals = {metric: 0 for metric in COUNT_METRICS}
+    totals = {metric: 0 for metric in ALL_METRICS}
     directories: dict[str, dict[str, int]] = {}
     app_colors_refs = 0
+    zero_tolerance_violations: list[dict] = []
     if UI_ROOT.exists():
         for path in sorted(UI_ROOT.rglob("*.kt")):
             if THEME_DIR in path.parents:
                 continue
+            relative_path = path.relative_to(UI_ROOT).as_posix()
             relative = path.relative_to(UI_ROOT).parent.as_posix()
-            counts = count_source(path.read_text(encoding="utf-8"))
-            masked = mask_kotlin(path.read_text(encoding="utf-8"))
+            text = path.read_text(encoding="utf-8")
+            masked = mask_kotlin(text)
+            counts = count_source(text)
             app_colors_refs += len(APP_COLORS_RE.findall(masked))
-            bucket = directories.setdefault(relative, {metric: 0 for metric in COUNT_METRICS})
+            bucket = directories.setdefault(relative, {metric: 0 for metric in ALL_METRICS})
             for metric, value in counts.items():
                 totals[metric] += value
                 bucket[metric] += value
+                if value > 0 and is_w0_zero_tolerance_file(relative_path):
+                    zero_tolerance_violations.append(
+                        {"file": relative_path, "metric": metric, "count": value}
+                    )
     xml_colors = count_xml_colors()
     totals["xml_literal_colors"] = xml_colors
-    directories.setdefault("res", {metric: 0 for metric in COUNT_METRICS})["xml_literal_colors"] = xml_colors
+    directories.setdefault("res", {metric: 0 for metric in ALL_METRICS})["xml_literal_colors"] = xml_colors
     color_denominator = totals["hardcoded_colors"] + app_colors_refs
     token_coverage = 100.0 if color_denominator == 0 else round(app_colors_refs * 100.0 / color_denominator, 2)
     totals["app_colors_refs"] = app_colors_refs
@@ -113,41 +170,61 @@ def collect() -> dict:
         "source": "scripts/design-adoption-audit.py",
         "metrics": totals,
         "directories": {key: directories[key] for key in sorted(directories)},
+        "zero_tolerance_violations": zero_tolerance_violations,
     }
 
 
 def print_summary(result: dict) -> None:
     metrics = result["metrics"]
     print("设计系统采用度审计（ui/theme 之外）：")
-    for metric in COUNT_METRICS:
+    for metric in ALL_METRICS:
         print(f"  {metric}: {metrics[metric]}")
     print(f"  appColors 引用: {metrics['app_colors_refs']}")
     print(f"  token 覆盖率: {metrics['token_coverage_percent']}%")
+    print(f"  W0 新文件零容忍违规: {len(result.get('zero_tolerance_violations', []))}")
 
 
 def compare(baseline: dict, current: dict) -> list[str]:
     errors: list[str] = []
     base_metrics = baseline.get("metrics", {})
     cur_metrics = current["metrics"]
-    for metric in COUNT_METRICS:
+    for metric in ALL_METRICS:
         before = base_metrics.get(metric)
         after = cur_metrics[metric]
         if before is None:
             errors.append(f"基线缺少指标 {metric}")
         elif after > before:
-            errors.append(f"{metric} 超过基线：{after} > {before}")
+            errors.append(f"总量 {metric} 超过基线：{after} > {before}")
     before_cov = base_metrics.get("token_coverage_percent")
     after_cov = cur_metrics["token_coverage_percent"]
-    if before_cov is not None and after_cov < before_cov:
+    if before_cov is None:
+        errors.append("基线缺少指标 token_coverage_percent")
+    elif after_cov < before_cov:
         errors.append(f"token_coverage_percent 低于基线：{after_cov}% < {before_cov}%")
     base_dirs = baseline.get("directories", {})
     for directory, cur_counts in current["directories"].items():
-        base_counts = base_dirs.get(directory, {})
-        for metric in COUNT_METRICS:
-            before = base_counts.get(metric, 0)
+        base_counts = base_dirs.get(directory)
+        if base_counts is None:
+            nonzero = [
+                f"{metric}={cur_counts.get(metric, 0)}"
+                for metric in ALL_METRICS
+                if cur_counts.get(metric, 0) > 0
+            ]
+            if nonzero:
+                errors.append(f"新目录 {directory} 不在基线中且存在非零指标：{', '.join(nonzero)}")
+            continue
+        for metric in ALL_METRICS:
+            before = base_counts.get(metric)
             after = cur_counts.get(metric, 0)
-            if after > before:
+            if before is None:
+                errors.append(f"基线在目录 {directory} 缺少指标 {metric}")
+            elif after > before:
                 errors.append(f"{directory}: {metric} 超过基线：{after} > {before}")
+    for violation in current.get("zero_tolerance_violations", []):
+        errors.append(
+            f"W0 新文件零容忍失败：{violation['file']} 的 {violation['metric']} = "
+            f"{violation['count']}（要求 0）"
+        )
     return errors
 
 
@@ -162,7 +239,8 @@ def main() -> int:
     result = collect()
     if args.write_baseline:
         args.baseline.parent.mkdir(parents=True, exist_ok=True)
-        args.baseline.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        payload = {key: value for key, value in result.items() if key != "zero_tolerance_violations"}
+        args.baseline.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"已写入基线：{args.baseline.relative_to(ROOT)}")
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -175,7 +253,7 @@ def main() -> int:
         baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
         errors = compare(baseline, result)
         if errors:
-            print(f"设计采用度门禁失败：共 {len(errors)} 项超过基线", file=sys.stderr)
+            print(f"设计采用度门禁失败：共 {len(errors)} 项违规", file=sys.stderr)
             for error in errors:
                 print(f"- {error}", file=sys.stderr)
             return 1

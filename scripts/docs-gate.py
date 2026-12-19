@@ -112,7 +112,8 @@ def check_design_system(errors: list[str]) -> None:
         errors.append("设计规范 frontmatter 缺少 version")
     else:
         expected_version = version_match.group(1).strip()
-        changelog = text.split("## 10. 变更记录", 1)
+        # 变更记录章节号不固定，按标题定位，避免改章节顺序就要改门禁。
+        changelog = re.split(r"^## \d+\. 变更记录\s*$", text, maxsplit=1, flags=re.M)
         rows = re.findall(r"^\|\s*(\d+\.\d+)\s*\|", changelog[1], re.M) if len(changelog) == 2 else []
         if not rows:
             errors.append("设计规范缺少 §10 变更记录版本行")

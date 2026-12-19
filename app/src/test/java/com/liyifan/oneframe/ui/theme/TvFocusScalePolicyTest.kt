@@ -94,11 +94,20 @@ class TvFocusScalePolicyTest {
 
     @Test
     fun main_focusable_cards_buttons_rows_and_navigation_apply_focus_scale() {
-        val required = listOf(
+        val ownedWithoutTvScale = listOf(
             "ui/components/AppClickableSurface.kt" to "文件夹卡/设置入口行共享表面",
             "ui/components/AppFocusIconButton.kt" to "图标按钮与播放控制主按钮",
             "ui/components/AppButtons.kt" to "主次按钮",
             "ui/components/AppTextButton.kt" to "文本按钮",
+        )
+        ownedWithoutTvScale.forEach { (path, role) ->
+            val code = codeOf(path)
+            assertTrue(
+                "$path（$role）按 v3.1 取消 TV 焦点放大，不再接入 tvFocusScale",
+                !code.contains("tvFocusScale"),
+            )
+        }
+        val required = listOf(
             "ui/components/MediaListRow.kt" to "共享媒体列表行",
             "ui/folder/FolderMediaItems.kt" to "目录子文件夹行与媒体列表行",
             "ui/folder/FolderMediaGridTile.kt" to "媒体网格卡",

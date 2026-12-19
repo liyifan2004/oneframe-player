@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 gradle/libs.versions.toml、app/build.gradle.kts、ui/components/tv 全部源码、ui/home/HomeComponents.kt、ui/folder/FolderMediaItems.kt、ui/folder/FolderMediaGridTile.kt 与 ui/navigation/AppNavHost.kt
 [OUTPUT]: 导出 TvComponentsGateTest（tv-material 仅 implementation 依赖、TV 组件包 L3 文件头与无通配符导入、组件映射、语义与焦点策略、三处入口 TV 分支存在且手机路径保留与全局过扫描边距保留的源码门禁，5 个用例）
-[POS]: test/ui/components 的 TV 组件第一阶段源码门禁。锁定 androidx.tv:tv-material:1.1.0 仅经 implementation 引入、ui/components/tv 子包文件齐备且显式导入 tv-material 的 Card/ListItem/Button、TV 卡片与列表行保留 Role.Button、打开文件夹标签、48dp 最小触控与既有 TV 焦点缩放/3dp 焦点描边，并锁定首页文件夹卡、目录子文件夹网格卡、目录媒体网格卡与列表行的入口按 shouldUseTvComponents(rememberTelevisionDevice()) 分流且手机组件路径与过扫描容器不被移除。
+[POS]: test/ui/components 的 TV 组件第一阶段源码门禁。锁定 androidx.tv:tv-material:1.1.0 仅经 implementation 引入、ui/components/tv 子包文件齐备且显式导入 tv-material 的 Card/ListItem、TV 卡片与列表行保留 Role.Button、打开文件夹标签、48dp 最小触控与既有 TV 焦点缩放/3dp 焦点描边，并锁定首页文件夹卡、目录子文件夹网格卡、目录媒体网格卡与列表行的入口按 shouldUseTvComponents(rememberTelevisionDevice()) 分流且手机组件路径与过扫描容器不被移除。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -75,7 +75,6 @@ class TvComponentsGateTest {
     fun tv_component_package_has_l3_headers_and_explicit_imports() {
         val expected = listOf(
             "CLAUDE.md",
-            "TvButton.kt",
             "TvCard.kt",
             "TvComponentPolicy.kt",
             "TvFolderCard.kt",
@@ -147,22 +146,13 @@ class TvComponentsGateTest {
                 listRow.contains("ListItemDefaults.scale(") &&
                 listRow.contains("ListItemDefaults.border("),
         )
-        val button = tvCodeOf("TvButton.kt")
-        assertTrue(
-            "TV 按钮必须显式导入并调用 tv-material Button 与 OutlinedButton",
-            rawCodeOf("ui/components/tv/TvButton.kt").contains("import androidx.tv.material3.Button") &&
-                rawCodeOf("ui/components/tv/TvButton.kt").contains("import androidx.tv.material3.OutlinedButton") &&
-                button.contains("Button(") &&
-                button.contains("OutlinedButton(") &&
-                button.contains("ButtonDefaults.scale(") &&
-                button.contains("OutlinedButtonDefaults.scale("),
-        )
         val theme = tvCodeOf("TvTheme.kt")
         assertTrue(
-            "TV 组件必须在局部 TvMaterialThemeScope 中提供 tv-material 主题且颜色来自 appColors 派生",
+            "TV 组件必须在局部 TvMaterialThemeScope 中提供 tv-material 主题且颜色来自 appDesignPalette 语义 token",
             rawCodeOf("ui/components/tv/TvTheme.kt").contains("import androidx.tv.material3.MaterialTheme as TvMaterialTheme") &&
                 theme.contains("TvMaterialTheme(") &&
-                theme.contains("toColorScheme()") &&
+                theme.contains("appDesignPalette") &&
+                theme.contains("palette.focusRing") &&
                 theme.contains("TvShapes(") &&
                 theme.contains("TvTypography("),
         )
@@ -179,10 +169,10 @@ class TvComponentsGateTest {
                 card.contains("focusProperties { canFocus = enabled }"),
         )
         assertTrue(
-            "TvCard 焦点缩放与焦点描边必须复用 resolveTvComponentVisualPolicy 的现有 TV token",
+            "TvCard 焦点缩放与 3dp focusRing 焦点描边必须复用 resolveTvComponentVisualPolicy 与新 token",
             card.contains("resolveTvComponentVisualPolicy()") &&
                 card.contains("CardDefaults.scale(focusedScale = policy.focusedScale)") &&
-                card.contains("BorderStroke(policy.focusedBorderWidth, appColors.accent)"),
+                card.contains("BorderStroke(policy.focusedBorderWidth, palette.focusRing)"),
         )
         val listRow = tvCodeOf("TvMediaListRow.kt")
         assertTrue(
@@ -192,21 +182,12 @@ class TvComponentsGateTest {
                 listRow.contains("onLongClick(label = onLongClickLabel)") &&
                 listRow.contains("AppComponentTokens.TouchTarget") &&
                 listRow.contains("ListItemDefaults.scale(focusedScale = policy.focusedScale)") &&
-                listRow.contains("BorderStroke(policy.focusedBorderWidth, appColors.accent)"),
+                listRow.contains("BorderStroke(policy.focusedBorderWidth, palette.focusRing)"),
         )
         assertTrue(
             "TV 媒体列表行行尾操作必须位于 ListItem 外侧以保持收藏/更多按钮独立可聚焦",
             listRow.contains("trailing?.invoke()") &&
                 !listRow.contains("trailingContent ="),
-        )
-        val button = tvCodeOf("TvButton.kt")
-        assertTrue(
-            "TV 按钮必须声明 Role.Button、48dp 最小触控、禁用焦点排除与 TV 焦点缩放",
-            button.contains("role = Role.Button") &&
-                button.contains("AppComponentTokens.TouchTarget") &&
-                button.contains("focusProperties { canFocus = enabled }") &&
-                button.contains("ButtonDefaults.scale(focusedScale = policy.focusedScale)") &&
-                button.contains("OutlinedButtonDefaults.scale(focusedScale = policy.focusedScale)"),
         )
     }
 

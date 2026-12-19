@@ -1,487 +1,647 @@
 ---
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
-  stage: verified
-  version: 2.42
+  stage: active
+  version: 3.3
 palette:
-  themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
-  default: zinc_light
-  accent_rule: 只用于主按钮填充、进度条、选中指示、激活图标；普通文字与普通图标不得使用强调色
-  forbidden_hues: [blue, sky, cyan, teal]
+  modes: [system, light, dark, black]
+  accents: [amber, moss, berry]
+  default_accent: amber
+  layers: [primitive, semantic, component]
+  forbidden_hues: [blue, sky, cyan, teal, indigo]
 typography:
   family: system-sans
-  scale: { display: 36, headline: 28, title: 20, body: 16, caption: 12 }
-  numerals: tabular
+  scale: [11, 13, 15, 17, 22, 28]
+  weights: [400, 500, 600]
+  roles: [display, title, heading, item, body, caption, label, micro]
+  line_height_ratio: 1.35
 shape:
-  radius: [8, 12, 16, 24]
+  radius: { small: 8, control: 12, card: 18, sheet: 24, pill: 999 }
   spacing_grid: 4
-  touch_min: 48
+  icon_button_hit: 48
+  icon_button_visual: 40
 motion:
-  press_feedback: 0-160ms
-  enter: 180-220ms
-  exit: 140-200ms
-  sheet: follow Material3 ModalBottomSheet
-  reduced_motion: follow system animator scale
+  engine: spring
+  damping_ratio: 1.0
+  tiers: { micro: 1200, short: 700, medium: 420 }
+  press_scale: 0.98
+haptics: [tap, select, primary, destructive]
+icons:
+  set: Lucide
+  viewport: 24
+  stroke: 2
+  sizes: [16, 20, 24, 32]
+  hint_delay_ms: { long_press: 400, hover: 500 }
+notice:
+  host: global-root
+  durations_ms: { normal: 4000, undoable: 6000 }
+  swipe: [up, left, right]
+  single_visible: true
+  queue_max: 3
+  drop_oldest_normal: true
 omitted: []
 ---
 
 # 设计系统规范（一格 OneFrame）
+> 本文件是一格 App 视觉与交互的唯一事实源。任何界面改动先改本规范，再改 Compose 代码；代码是规范的渲染产物。
+> 唯一需求事实源：`docs/backlog/redesign-2026-12/00-brief.md`；播放手势决策：`docs/backlog/redesign-2026-12/02-interaction-decisions.md`。
 
-> 本文件是一格 App 设计的唯一事实源。任何视觉、布局、组件状态或交互调整，先修改本规范，再同步 Compose 代码；代码是规范的渲染产物。
+## 0. 设计原则（一页纸）
+**气质**：简洁、克制、现代、优雅，对标 Arc / T3 Chat。**不使用 Google Material 3 观感**。
+**画面**：暖调近单色表面，一个克制强调色，清晰字阶，大留白，极简导航。
 
-## 0. 设计原则（美为第零原则）
-
-**第零原则 · 美**：美是永远不变的第零原则，设计水准必须保证，追求优雅、现代、简洁、克制、和谐。任何功能与实现不得以「能跑就行」降低视觉与交互品质；冲突时先保美，再保一致，最后才堆功能。
-
-下列四条原则优先于局部样式偏好；新增或调整界面时先按此判断，再落到 token 与共享组件。
-
-1. **用够用的最弱方式分隔**：按「留白 → 分割线 → 底色 → 外框」由轻到重尝试，够用即止。留白用 `Spacing`/`AppSpacing`；分割线用 `HorizontalDivider` + `borderSubtle`；成组底色用 `surfaceElevated`/`surfaceHigh`；外框（`BorderStroke`/`CardBorderWidth`）只留给可单独操作的对象（`AppClickableSurface`、`AppCardClickableContainer`、`ChoiceChip` 与选中态 `SelectionBorderWidth`），静态 `AppCardContainer` 不描边。
-2. **让位置承担含义**：同一类信息跨页固定位置——卡片左上 `WatchStatusBadge`、右下 `DurationBadge`、底边 `PlaybackProgressBar`；行尾/卡片操作行固定放 `AppFocusIconButton` 与 `AppDropdownMenu`，不随收藏或状态改变位置。
-3. **把零散信息组织成块**：短小、同类、常一起看的信息用 `Row`/`FlowRow` 合成一行或两列块，内联用 `tightGap`/`inlineGap`，块间用 `blockGap` 或 `HorizontalDivider`；长标题、路径与文件名独占一行并配 `TextOverflow.Ellipsis`。
-4. **让组件匹配信息的类型**：比例用 `PlaybackProgressBar`/`AppLinearProgress`/`PlayerSeekBar`；可修改状态用 `SwitchRow`/`ChoiceChip`/`RadioButton` 或 `AppDropdownMenu` 选择器；操作按使用频率分主次，高频用 `AppPrimaryButton`/`AppSecondaryButton`，低频与破坏操作收进 `AppDropdownMenu` 并配 `AppAlertDialog`。
-5. **克制与降噪**：全页只保留 1 个强调色 + 中性黑白灰；去掉多余装饰、角标、边框和废话文案，信息用留白与层级表达。
-6. **直觉交互**：用最少控件完成操作，替用户做好最优默认选择；参数按用户心智而非底层技术定义。
-7. **严格对齐**：复用现有设计系统变量；同级标题与容器左对齐，同组操作按钮等宽。
-8. **轻量操作**：列表行内次要操作用无边框文字或图标，避免一排排框线按钮。
-9. **移动端「一级概览 → 二级操作」**：先展示概览，再进入操作；禁止窄条横向滑动。
-10. **友好容错**：瞬时异常用中性状态提示并自动静默恢复，禁止向用户暴露红色技术报错。
-
-## 1. 整体设计与全局规则
-
-界面图标统一使用开源 Lucide（ISC）图标集，通过 `ui/theme/AppIcons.kt` 暴露为 24dp 描边 ImageVector，由主题 tint 着色；不再依赖 Material 图标库。
-
-**画面锚点**：熄灯后的一间小型放映厅，幕布是暖纸或干净的白；播放键是唯一最亮的光。
-
-**视觉语言**：Material 3 负责结构、导航与原生控件语义；shadcn/ui 式的干净组件作为表面语言——圆角卡片（12dp）、1dp 发丝描边、克制的单一强调色、无装饰渐变与无意义阴影。
-
-### 1.1 不可违背的全局规则
-
-1. 界面不出现蓝色、天蓝、青色、青绿等冷蓝色相；强调色由各主题的暖调或中性色承担。
-2. 一屏只有一个主操作焦点；视频覆盖层的 72dp 白色主播放键权重最高，音频页主播放键使用主题 `accent` 实底 + `onAccent` 图标。
-3. 一级文字与背景对比度 ≥ 7:1，二级/三级文字、强调色、警告与错误色 ≥ 4.5:1；由 `PaletteContrastTest` 自动断言。
-4. 全部间距使用 4dp 网格；触控目标最小 48dp（`ChoiceChip` 最小宽高均为 48dp），相邻可点控件间距 ≥ 8dp。
-5. 所有时间、时长、进度、倍速、音量百分比与计数启用等宽数字 `TextStyle.tabular()`。
-6. 颜色只能通过 `appColors` 语义 Token 与 `MediaOverlayTokens` 读取；媒体画面上的中性黑遮罩与白色文字是唯一例外。固定透明度派生色统一声明在 `Color.kt`（`AppColors` 派生 token 与 `MediaOverlayTokens` 派生函数），界面不得就地调用 `copy(alpha = …)`；唯一白名单为 `AppFocusIndication` 按压/焦点覆盖层动画，由 `DesignSystemGateTest` 断言。
-7. 底部弹层统一 `ModalBottomSheet`；确认与破坏性操作才使用 `AlertDialog`；瞬时反馈使用 HUD 或 Snackbar。
-8. 手势、动画与分布反馈遵循 `docs/interaction-design.md`；系统 Back、边到边安全区与系统字体缩放必须可用。
-
-### 1.2 冲突取舍顺序（从高到低）
-
-1. **内容可读**：标题、时长、文件名不被遮挡或截断。
-2. **无障碍与对比度**：WCAG AA、48dp 触控、语义标签、系统减弱动态效果。
-3. **信息层级**：一屏一个主焦点。
-4. **品牌气质**：暖纸墨色或干净锌灰、单一强调色、编辑感。
-5. **组件复用与成本**：优先扩展既有 `ui/components`。
-6. **装饰与动效**：永远最后，删掉不影响理解。
-
-### 1.3 设计禁忌
-
-- 禁止蓝色系强调色与 Tailwind 冷灰底（Slate / Zinc + Blue 组合）。
-- 禁止高饱和 400 号强调色大面积铺底或一屏出现六处以上。
-- 禁止装饰渐变、渐变文字、玻璃描边；仅媒体图上的黑色可读性遮罩例外。
-- 禁止卡片套卡片与无意义圆角框；禁止胶囊标签滥用。
-- 禁止裸色值；禁止混用图标风格（功能图标统一 Lucide 描边图标，经 `AppIcons` 与 `AppIconSize` 引用；品牌标记只用选定方案一套）。
-- 禁止用 emoji 充当图标；禁止颜色成为唯一状态编码。
-- 禁止去掉可见按压反馈、焦点态或减少动画降级。
-
-### 1.4 Token 三层架构
-
-| 层级 | 载体 | 职责 |
+| 编号 | 原则 | 落地要求 |
 |---|---|---|
-| Primitive | `ui/theme/Color.kt` 中九套调色板原始色值 | 墨/纸色阶原始色，禁止界面直接引用 |
-| Semantic | `AppColors`（background/surface/outline/accent/warning/error/text…）与 `Spacing`/`AppSpacing`/`AppTypography`/`AppShapes` | 表达角色与层级，界面唯一可引用的主题语义 |
-| Component | `ComponentTokens`、`AppIconSize`、`MotionDuration/MotionEasing/MotionSpring`、`ControlColors`、`MediaOverlayTokens` | 组件级高度/圆角/图标尺寸/动效/开关配色 |
+| P1 | 克制 | 一屏只有一个主操作；强调色只用于主操作、选中态与进度；一个区域只有一个视觉焦点。 |
+| P2 | 层级靠排版 | 分组标题 → 条目标题 → 说明文字三级必须可区分；静态容器不描边、不投影。 |
+| P3 | 用够用的最弱方式分隔 | 顺序：留白 → `surfaceSunken` 底色 → 1dp 发丝描边；够用即止。 |
+| P4 | 一图一义 | 每个图标只有一个含义；需要解释的图标换成文字或收进「更多」菜单。 |
+| P5 | 操作可逆 | 可逆操作先执行再给撤销提示；不可逆操作必须先确认。 |
+| P6 | 提示不强制 | 全部提示可滑动或点按关闭，不阻塞操作；对话框优先用可下滑关闭的底部弹层。 |
+| P7 | 反馈即时克制 | 可点控件必有触觉；状态变化用 spring；禁止回弹与放大超过 1.0 的弹出。 |
+| P8 | 同一元素过渡 | 同一事物的状态变化由同一元素完成；禁止两个元素交叉淡入淡出。 |
+| P9 | 无障碍底线 | 文字对比 ≥ 4.5:1（大号 ≥ 3:1）；可操作对象有可访问名称；遵循系统减动与触觉设置。 |
+| P10 | 内容优先 | 先展示内容与状态，再展示操作；低频操作收进菜单，禁止遮住内容或用框线堆层级。 |
 
-- 新增视觉常量先判断层级，禁止跳过 semantic/component 直接写魔法数（`DesignSystemGateTest` 门禁颜色与动画/图标尺寸）。
-- 调色板变更需通过 `PaletteContrastTest` 全部对比度、色弱与表面 ΔL 断言。
+**冲突取舍顺序（从高到低）**：内容可读 → 无障碍与对比度 → 信息层级 → 一致性 → 品牌气质 → 动效与装饰。
 
-## 2. 色彩系统（`ui/theme/Color.kt`）
+**Token 三层结构**
 
-九套主题 = 一套完整自建中性色阶（浅色或深色） + 一个强调色。全部主题不含蓝色系；浅色主题走 `lightColorScheme`，深色主题走 `darkColorScheme`。Zinc 浅/深保持中性骨架，全部主题的强调色只用于主按钮填充、进度条、选中指示与激活图标，普通文字与普通图标不得使用强调色；其余七套主题保留各自色相，强调色对比度由 `PaletteContrastTest` 自动断言。
+| 层级 | 代码载体 | 职责与约束 |
+|---|---|---|
+| 原始色阶 Primitive | `ui/theme/Color.kt` 的 `ColorPrimitives` | 只存原始色值；界面与组件禁止直接引用。 |
+| 语义 Token Semantic | `AppColors`（18 个 token） | 表达角色；界面唯一可引用的颜色入口。 |
+| 组件 Token Component | `AppComponentTokens`、`MediaOverlayTokens`、`AppSpacing`、`AppShapes`、`Motion`、`AppIconSize` | 组件尺寸、圆角、间距、动效、图标档位与媒体遮罩。 |
 
-| 主题 | 明暗 | 背景 | 表面 | 抬升表面 | 强调色 | 定位 |
+新增视觉常量先判定层级；禁止跳过语义层或组件层写魔法数。颜色只在 `Color.kt` 的 token 定义与合成函数中调用 `copy(alpha = …)`，界面不得就地改透明度。
+
+## 1. 颜色
+### 1.1 主题模式与强调色
+主题 = **4 档模式 × 3 个强调色**，由调色板工厂生成，不再有整包主题。
+
+| 维度 | 取值 | 说明 |
+|---|---|---|
+| 模式 | `system` / `light` / `dark` / `black` | 跟随系统 / 浅色 / 深色 / 纯黑（AMOLED）。`system` 跟随系统明暗解析为浅色或深色，不进入纯黑。 |
+| 强调色 | `amber`（默认）/ `moss` / `berry` | 琥珀 / 墨绿 / 莓红。旧九套主题（Zinc、宣纸、墨夜、松烟、月白、藕粉、夜莓、AMOLED 独立主题）直接删除，不再保留。 |
+| 禁止色相 | 任何冷蓝色相 | 蓝、天蓝、青、青绿、靛、紫一律禁止。 |
+
+### 1.2 原始色阶表（Primitive，禁止界面直接引用）
+暖中性色阶 `neutral`：
+
+| 原始 token | 值 | 原始 token | 值 |
+|---|---|---|---|
+| `neutral.0` | `#FFFFFF` | `neutral.25` | `#FBFBFA` |
+| `neutral.50` | `#F4F3F1` | `neutral.100` | `#E7E5E2` |
+| `neutral.200` | `#D6D3CF` | `neutral.300` | `#A8A49D` |
+| `neutral.400` | `#8C8881` | `neutral.500` | `#706C66` |
+| `neutral.600` | `#57534E` | `neutral.700` | `#3A3835` |
+| `neutral.800` | `#2A2927` | `neutral.850` | `#1F1E1D` |
+| `neutral.900` | `#171716` | `neutral.925` | `#141414` |
+| `neutral.950` | `#0E0E0D` | `neutral.975` | `#0A0A0A` |
+| `neutral.1000` | `#000000` | `warm.ink` | `#1C1B19` |
+| `warm.paper` | `#F2F0EC` | `neutral.350` | `#8F8A82` |
+| `neutral.550` | `#6E6A64` | | |
+
+强调色与状态原始色：
+
+| 原始 token | 值 | 用途落点 |
+|---|---|---|
+| `amber.600` / `amber.500` | `#C2410C` / `#EA580C` | 琥珀：浅色 accent / 深色与纯黑 accent |
+| `amber.800` / `amber.300` | `#9A3412` / `#FDBA74` | 琥珀 onAccentSoft：浅色 / 深色与纯黑 |
+| `moss.700` / `moss.400` | `#3F6212` / `#8FB05A` | 墨绿：浅色 accent / 深色与纯黑 accent |
+| `berry.700` / `berry.300` | `#BE185D` / `#E879A6` | 莓红：浅色 accent / 深色与纯黑 accent |
+| `red.700` / `red.400` | `#B42318` / `#F97066` | danger：浅色 / 深色与纯黑 |
+| `gold.700` / `gold.400` | `#A15C07` / `#E5A93B` | warning：浅色 / 深色与纯黑 |
+| `pure.white` / `warm.ink` | `#FFFFFF` / `#1C1B19` | onAccent、onDanger：浅色 / 深色与纯黑 |
+
+### 1.3 语义 Token 表（`AppColors`，18 个固定名字）
+| Token | 浅色 | 深色 | 纯黑 | 用途 |
+|---|---|---|---|---|
+| `bg` | `#FBFBFA` | `#0E0E0D` | `#000000` | 页面底色。 |
+| `surface` | `#FFFFFF` | `#171716` | `#0A0A0A` | 卡片、列表容器、弹层、菜单、提示条底色。 |
+| `surfaceSunken` | `#F4F3F1` | `#1F1E1D` | `#141414` | 页面内次级容区块、缩略图占位、输入区、按下态底、进度轨道。 |
+| `borderHairline` | `#E7E5E2` | `#2A2927` | `#1E1E1E` | 列表内分隔线、菜单与气泡/提示条的弱边界、可点击卡片（例外）。 |
+| `borderControl` | `#E7E5E2` | `#2A2927` | `#1E1E1E` | 次要按钮、芯片、输入框、复选框、开关轨道等控件边界；与 `borderHairline` 同值（§17 第 11 条）。 |
+| `textPrimary` | `#1C1B19` | `#F2F0EC` | `#F2F0EC` | 标题、条目名、主文字。 |
+| `textSecondary` | `#57534E` | `#A8A49D` | `#A8A49D` | 说明文字、次信息、未选控件。 |
+| `textTertiary` | `#706C66` | `#8C8881` | `#8C8881` | 角标、时间戳、占位、禁用文字。 |
+| `scrim` | `#1C1B19` @40% | `#000000` @60% | `#000000` @70% | 模态遮罩：底部弹层、对话框。 |
+| `danger` | `#B42318` | `#F97066` | `#F97066` | 破坏操作与错误状态（文字、图标、错误描边）。 |
+| `onDanger` | `#FFFFFF` | `#1C1B19` | `#1C1B19` | danger 实底上的文字与图标。 |
+| `dangerSoft` | danger 12% 叠 surface | danger 16% 叠 surface | danger 16% 叠 surface | 错误提示容器、破坏操作次级底。 |
+| `warning` | `#A15C07` | `#E5A93B` | `#E5A93B` | 非阻塞警告文字与图标。 |
+| `focusRing` | 同 accent | 同 accent | 同 accent | 键盘/TV/输入框聚焦描边。 |
+| `accent` | 见 §1.4 | 见 §1.4 | 见 §1.4 | 主操作、选中态、进度填充、激活图标。 |
+| `onAccent` | 见 §1.4 | 见 §1.4 | 见 §1.4 | accent 实底上的文字与图标。 |
+| `accentSoft` | accent 12% 叠 surface | accent 16% 叠 surface | accent 16% 叠 surface | 选中行、选中芯片、强调容器底。 |
+| `onAccentSoft` | 见 §1.4 | 见 §1.4 | 见 §1.4 | accentSoft 上的文字与图标（独立 token，不取 accent 本身）。 |
+
+不设 `success` 颜色。成功状态用中性色（`textPrimary`/`textSecondary`）+ 对勾图标（`Check`/`CheckCircle`）表达。
+
+### 1.4 强调色表
+| 强调色 | 浅色 `accent` | 浅色 `onAccent` | 浅色 `onAccentSoft` | 深色/纯黑 `accent` | 深色/纯黑 `onAccent` | 深色/纯黑 `onAccentSoft` |
 |---|---|---|---|---|---|---|
-| 锌白石墨（默认） | 浅色 | `#FAFAFA` | `#FFFFFF` | `#F4F4F5` | `#18181B` | shadcn/ui 中性 Zinc · 近黑主色 · 发丝描边 |
-| 锌夜石墨 | 深色 | `#09090B` | `#111113` | `#18181B` | `#FAFAFA` | 深 Zinc · 近白主色 · 低对比描边 |
-| 宣纸朱砂 | 浅色 | `#F2EDE2` | `#FAF6EE` | `#EBE4D6` | `#A43320` | 暖纸底 + 墨色文字 + 朱砂 |
-| 墨夜鎏金 | 深色 | `#100F0D` | `#191714` | `#23201C` | `#D8A25B` | 暖墨底 + 黄铜 · 影院感 |
-| 松烟柿渋 | 深色 | `#101713` | `#17211C` | `#202D26` | `#E98C60` | 松墨绿底 + 柿渋橘 |
-| 月白竹青 | 浅色 | `#F1F2EC` | `#F9FAF5` | `#E8EBE2` | `#2F6B53` | 月白底 + 深竹青 |
-| 藕粉梅子 | 浅色 | `#F6F1F2` | `#FCF9FA` | `#EEE6E8` | `#8E3B5B` | 灰粉纸底 + 梅子紫红 |
-| 夜莓酒红 | 深色 | `#120E10` | `#1B1518` | `#261D21` | `#E08A9C` | 近黑紫底 + 莓果玫瑰 |
-| 纯黑 OLED | 深色 | `#000000` | `#0A0A0B` | `#151517` | `#FAFAFA` | 纯黑底 + 高对比浅色强调 · 夜间省电 |
+| 琥珀（默认） | `#C2410C` | `#FFFFFF` | `#9A3412` | `#EA580C` | `#1C1B19` | `#FDBA74` |
+| 墨绿 | `#3F6212` | `#FFFFFF` | `#3F6212` | `#8FB05A` | `#1C1B19` | `#8FB05A` |
+| 莓红 | `#BE185D` | `#FFFFFF` | `#BE185D` | `#E879A6` | `#1C1B19` | `#E879A6` |
 
-### 2.1 语义 Token
+- `accentSoft`：浅色模式为 `accent` 以 12% 叠在 `surface` 上；深色与纯黑模式为 16%。计算入 `Color.kt`，界面不得手写透明度。
+- `onAccentSoft` 是独立 token，不是 `accent` 本身：琥珀取上表 `#9A3412` / `#FDBA74`；墨绿与莓红取该模式 `accent`。
+- `focusRing`：取该模式下的 `accent`。`onDanger`：浅色 `#FFFFFF`，深色与纯黑 `#1C1B19`；`dangerSoft`：`danger` 浅色 12% / 深色与纯黑 16% 叠在 `surface` 上。
 
-| Token | 用途 |
-|---|---|
-| `isLight` | 当前主题是否为浅色；驱动 `lightColorScheme`、系统栏图标明暗与窗口底色 |
-| `background` | 页面底色 |
-| `surface` | 卡片、列表容器、底部弹层基底 |
-| `surfaceElevated` | 次级控件底、输入区、弹层内未选项、图标容器 |
-| `surfaceHigh` | 轨道底、开关关闭轨道、强按压层 |
-| `outline` | 低对比装饰轮廓（不可用于交互控件描边） |
-| `controlBorder` | 交互控件描边（次按钮、输入框、开关与拖拽条，对表面 ≥3:1） |
-| `borderSubtle` | 卡片、顶栏底部分隔线、缩略图与列表分隔线的 1dp 发丝描边 |
-| `accent` | 仅用于主按钮填充、进度条、选中指示与激活图标；普通文字与普通图标不得使用强调色 |
-| `onAccent` | 强调色上的文字/图标 |
-| `accentContainer` | 选中行/选中卡/标签的强调容器底 |
-| `onAccentContainer` | 强调容器上的文字 |
-| `warning` | 仅用于非阻塞限制提示（导入受限横幅图标、网络媒体最近/收藏上限提示）；音量 >100% 软件增益改用中性文字与图标 |
-| `error` | 仅用于校验错误与危险操作确认（输入框校验、危险确认按钮、危险操作入口与错误状态） |
-| `textPrimary` | 标题、正文强调 |
-| `textSecondary` | 次要文案、未选选项、元信息 |
-| `textTertiary` | 辅助说明、计数、路径、占位 |
-| `themePreviewPrimaryLine` / `themePreviewSecondaryLine` | 主题迷你样张主/次线条：分别固定 90% / 80% 透明度的 `textPrimary` / `textSecondary` 派生 token，由 `Color.kt` 提供，界面不得再对调色板直接 `copy(alpha = …)` |
-| `MediaOverlayTokens.scrimSoft` / `scrim` / `scrimStrong` / `scrimDense` | 媒体遮罩四档纯黑半透明：40% 轻量整屏弱化、60% 角标与次级圆底、78% 锁定浮层/提示胶囊/终态、88% 全屏锁定与加重遮罩；全部离散遮罩与渐变遮罩色标只引用这四档 |
-| `MediaOverlayTokens.overlayTextSoft` / `overlayText` | 媒体遮罩白色半透明前景两档：64% 弱化与次级提示、88% 次级文字/次级图标/强调文字；一级文字使用纯白 `OverlayTextPrimary` |
-| `MediaOverlayTokens.scrimColors(stops)` | 固定黑色渐变遮罩色标转换入口（Hero / 顶栏 / 底栏 / 常驻标题遮罩共用），输出位置→`Color.Black` 半透明色标，色标 alpha 取自四档黑遮罩 |
-| `MediaOverlayTokens.disabledOverlayTint(tint)` | 遮罩禁用图标着色：保留着色 RGB，透明度固定为 `overlayTextSoft` 64% |
-| `MediaOverlayTokens.emphasizedOverlayText(foreground)` | 遮罩强调文字与步长着色：保留前景 RGB，透明度固定为 `overlayText` 88% |
-| `MediaOverlayTokens.scrubThumbHalo(accent)` | 进度条拖动手柄光晕：保留遮罩强调 RGB，透明度固定为 `ScrubThumbHaloAlpha` 24% |
-| `MediaOverlayTokens.abLoopHighlight(markerColor)` | A-B 循环区间高亮：保留标记 RGB，透明度固定为 `AbLoopHighlight` 35% |
-| `MediaOverlayTokens.HeroScrimStops` | 首页 Hero 四段中性黑遮罩色标（位置→alpha：0→0.78、0.30→0.78、0.60→0.88、1→0.88，取自 `scrimStrong`/`scrimDense`），自顶向下单调加深 |
-| `MediaOverlayTokens.TopBarScrimStops` / `BottomBarScrimStops` / `PersistentTitleScrimStops` | 播放器遮罩色标，全部取自四档黑遮罩：顶栏与常驻标题 0.88→0.78→0.60，底栏 0→0.78→0.88→0.88（工具区最低 0.78） |
-| `MediaOverlayTokens.OverlayPrimaryBackground` / `OverlayPrimaryContent` | 媒体暗遮罩上的主按钮配色（固定纯白底 + `PlayIconInk` 深墨内容） |
-| `MediaOverlayTokens.overlayText` / `PlayIconInk` | 视频透明覆盖层 72dp 主播放键（88% 白底 + 深墨图标） |
-| `MediaOverlayTokens.scrim` / `ProgressFill` | 媒体缩略图与常驻进度条（60% 黑底轨 + 固定白填充） |
-| `MediaOverlayTokens.SubtitlePreviewBackground` | 字幕实时预览的中灰暖调纯色画面底（`#5E5953`，无渐变）；白色文字约 6.93:1、黄/琥珀约 5.68/4.91:1、绿约 5.16:1（`#FFC8E6C9`），四种文字色均 ≥4.5:1；黑色描边约 3.03:1，白字与黑色描边均可辨，透明底与描边预设可区分 |
-| `AppLinearProgress` 默认轨道 | 表面场景使用 `inactiveTrack` + 1dp `inactiveTrackSeparator` 高对比轨道/分隔带；更新下载进度条不得覆写 `trackColor`/`progressColor` |
-| `mediaPrimaryButtonColors(onMediaOverlay)` | 播放器 72dp 主播放键三色解析：覆盖层白圆，主题表面 `accent` 底 + `onAccent` 图标 |
+**`onAccentSoft` 对比度核验（全部 ≥ 4.5:1）**
 
-### 2.2 对比度与用色规则
+| 强调色 | 模式 | `onAccentSoft` | `accentSoft` 合成底 | 对 `accentSoft` | 对 `surface` |
+|---|---|---|---|---|---|
+| 琥珀 | 浅色 | `#9A3412` | `#F8E8E2` | 6.14:1 | 7.31:1 |
+| 琥珀 | 深色 | `#FDBA74` | `#392114` | 8.88:1 | 10.64:1 |
+| 琥珀 | 纯黑 | `#FDBA74` | `#2E160A` | 10.08:1 | 11.74:1 |
+| 墨绿 | 浅色 | `#3F6212` | `#E8ECE3` | 5.91:1 | 7.08:1 |
+| 墨绿 | 深色 | `#8FB05A` | `#2A2F21` | 5.58:1 | 7.28:1 |
+| 墨绿 | 纯黑 | `#8FB05A` | `#1F2517` | 6.39:1 | 8.04:1 |
+| 莓红 | 浅色 | `#BE185D` | `#F7E3EC` | 4.93:1 | 6.04:1 |
+| 莓红 | 深色 | `#E879A6` | `#38272D` | 5.16:1 | 6.59:1 |
+| 莓红 | 纯黑 | `#E879A6` | `#2E1C23` | 5.91:1 | 7.28:1 |
 
-- `textPrimary` 对 `background` / `surface` / `surfaceElevated` / `surfaceHigh` ≥ 7:1；`textSecondary`、`textTertiary`、`accent`、`warning`、`error` 对四级表面层（含 `surfaceElevated` / `surfaceHigh`）≥ 4.5:1；`onAccent` / `accent`、`accent` / `accentContainer`、`onAccentContainer` / `accentContainer`、`onError` / `error` ≥ 4.5:1。
-- 字幕预览样张：`SubtitlePreviewBackground` 上白 / 黄 / 琥珀 / 绿四种 `SubtitleTextColor` 文字均 ≥4.5:1，黑色描边 ≥3:1；`SubtitleColorSection` 不含青蓝色选项，旧 `cyan` 存储值映射为 `AMBER`。
-- 媒体遮罩按真实半透明合成验收：以白、中灰、纯黑缩略图为底，按 `HeroScrimStops` 每段 alpha 合成后，白字、`overlayAccent(darkBackground = true)` 与 `overlayWarning(darkBackground = true)` 均 ≥ 4.5:1；深色主题保留色相并在最坏遮罩合成底上提亮至达标。播放器顶栏/底栏遮罩与常驻标题遮罩（`PlayerControls`、`PlayerScreenLayout`）统一引用 `MediaOverlayTokens.TopBarScrimStops` / `BottomBarScrimStops` / `PersistentTitleScrimStops` 固定色标（alpha 只取自 `scrimSoft`/`scrim`/`scrimStrong`/`scrimDense` 四档），并纳入同一真实合成对比度矩阵验收。
-- 强调色只用于：主按钮填充、进度条、选中指示、激活图标。普通文字与普通图标不得使用强调色；Zinc 浅/深保持中性色，其余主题保留各自色相且不引入蓝色系。
-- 浅色主题靠 `borderSubtle` 1dp 发丝描边 + 表面色阶分层；深色主题同样保留 1dp `borderSubtle` 描边，维持 shadcn 式的清晰边界。
-- 媒体图上的黑遮罩、白色文字与播放器控件属于覆盖层：黑遮罩只取 `scrimSoft`/`scrim`/`scrimStrong`/`scrimDense` 四档，白色前景只取 `overlayTextSoft` 64%、`overlayText` 88% 与纯白 `OverlayTextPrimary` 三档。Hero 主按钮使用 `OverlayPrimaryBackground/Content`（白底深字，边界对遮罩 ≥3:1、文字对比 ≥4.5:1），Hero 圆点使用 `overlayAccent(darkBackground = true)`，进度条使用 `ProgressFill` 白色填充、底轨取 `scrim` 60% 黑；视频覆盖层主播放键为 88% 白 `overlayText` 圆底 + `PlayIconInk`，音频页主播放键使用 `accent` 底 + `onAccent` 图标。
-- 焦点环触屏手机固定双色双 2dp 内描边：外圈 `accent` 2dp + 内圈 `onAccent` 2dp；TV/键盘输入启用 `enhancedForTv`：3dp `accent` 外圈 + 2dp `onAccent` 内圈 + 16% `accent` 焦点底色，全部绘制在组件边界内侧避免父级裁剪；焦点环颜色对表面与 accent 实底均 ≥3:1。
-- 首页 `NavigationRail`/`NavigationBar` 导航项、所有下拉菜单项（`AppDropdownMenuItem`）、帮助页说明条目与弹窗首个输入控件必须具备统一可见焦点环；`AppDropdownMenuItem` 与帮助页说明条目以共享 `InteractionSource` + `AppFocusIndication` 绘制，禁止裸用 Material3 `DropdownMenuItem`。
-- 焦点成功判定禁止使用 `runCatching { requestFocus() }.isSuccess`（`requestFocus` 返回 Unit 恒真）；页面改用 `onFocusChanged`/`FocusState` 实际焦点状态判定，并在失败时重试一次再 `moveFocus(FocusDirection.Next)` 回退；搜索页以 `lastRequestedKey` 记忆首焦点、`LifecycleResume` 无焦点补焦且清空查询与进入/返回共用同一聚焦入口。软件更新卡在离线/检查/下载禁用态保留可聚焦状态行，关于页首屏初始焦点与无焦点补焦目标恒为始终可见的更新卡（不再回退未组合的 GitHub 按钮），更新卡恢复可聚焦后重新请求焦点。
-- TV/键盘输入下展开 `AppDropdownMenu` 必须等待一帧聚焦首个可聚焦项（失败重试并 `moveFocus(Next)` 兜底）并保留关闭归还；搜索提交、选择最近搜索与新建标签成功后仅触屏清焦点，TV/键盘保持输入框或聚焦目标项；进入/退出多选时关闭搜索并按 `searchFocused` 归还搜索按钮或内容首项。
-- 禁用态图标与文本按钮使用 `textTertiary`（禁止保留 `accent` / `error` 启用色）；按钮保持 48dp 热区与可读标签。
-- 系统栏图标在浅色主题为深色、深色主题为浅色；视频播放器内强制白色系统栏图标，离开恢复为当前主题。
-- `themes.xml` 的九套主题在 `values-v27` 与 `values-v31` 均有完整覆盖：`windowBackground` 指向 `@color/startup_*`，`windowLightNavigationBar` 按浅深主题设置，`values-v31` 的 `windowSplashScreenBackground` 与窗口底色一致；纯黑 OLED 的启动背景、导航栏与 `colorEdgeEffect` 均为纯黑/深色，不回落到浅色父主题。导航栏图标运行时仍由 `enableEdgeToEdge` 与 `MainActivity` 同步。
-
-## 3. 字体与排版（`ui/theme/Type.kt`）
-
-系统无衬线字体（中文由系统回退）。每个角色字号唯一，标题与正文靠字号与字重同时区分；标题统一 SemiBold，12sp 及以下标签只用 Medium；全部标题字距为 0。
-
-| 样式 | 字号 / 行高 / 字重 | 典型用途 |
+### 1.5 对比度约束
+| 规则 | 阈值 | 验收方式 |
 |---|---|---|
-| displaySmall | 36 / 44sp SemiBold，字距 0 | 大数字（弹层倍速、音量、亮度与统计数值） |
-| headlineMedium | 28 / 36sp SemiBold，字距 0 | 大标题（关于页品牌名、首页 Hero 标题） |
-| headlineSmall | 24 / 32sp SemiBold，字距 0 | 播放页媒体标题（音频页封面标题） |
-| titleLarge | 20 / 28sp SemiBold，字距 0 | 顶栏标题 |
-| titleMedium | 17 / 24sp SemiBold | 卡片与列表主标题、设置项标题 |
-| titleSmall | 15 / 22sp SemiBold | 次级标题、分组标题 |
-| bodyLarge | 16 / 24sp Normal | 长文、弹层正文 |
-| bodyMedium | 14 / 21sp Normal | 列表副标题、摘要 |
-| bodySmall | 13 / 18sp Normal | 辅助说明、路径、元信息 |
-| labelLarge | 14 / 20sp SemiBold | 按钮文字 |
-| labelMedium | 12 / 16sp Medium | 角标、芯片、工具按钮文字 |
-| labelSmall | 11 / 14sp Medium | 最小标签、时长角标、小计数 |
+| 任何文字色与其背景 | ≥ 4.5:1 | 启动值自动测试遍历 3 模式 × 3 强调色；不达标调值并回写本规范。 |
+| `onAccent` 与 `accent` | ≥ 4.5:1 | 同上。 |
+| 大号文字（≥ 17sp 半粗体及以上） | ≥ 3:1 | 同上。 |
+| 焦点环与相邻表面 | ≥ 3:1 | 同上。 |
 
-- `AppTypography` 显式定义上述 12 个在用字体角色且全部使用系统无衬线字体；未被界面引用的 `displayLarge` / `displayMedium` / `headlineLarge` 沿用 Material 3 默认值，不在应用阶梯内。
-- 标题层级不超过三档：页面标题 `titleLarge` → 区块/卡片标题 `titleMedium` → 次级标题 `titleSmall`。
-- 12sp 及以下的 `labelMedium` / `labelSmall` 只用 Medium，不使用 SemiBold，避免低字号中文笔画粘连。
-- 所有时间、时长、进度、倍速、音量百分比与计数使用 `TextStyle.tabular()`（含搜索/历史/收藏结果计数、目录多选总时长、隐藏媒体时长与缓存占用统计）。
-- 中英文混排：中文由系统无衬线回退，英文/数字主字体；标题字距归零避免中文紧排，不在中文正文添加额外负字距。
-- 标点、行首禁则、省略与对比度分级详见 `docs/copywriting-guide.md`。
-- 字号使用 `sp`，跟随系统字体缩放；按钮与关键标签保持 `maxLines = 1` 与省略号保护。
+- 文字色含：`textPrimary`、`textSecondary`、`textTertiary`、作为文字的 `accent`、`danger`、`warning`、`onAccent`、`onAccentSoft`、`onDanger`；背景含：`bg`、`surface`、`surfaceSunken`、`accentSoft`、`dangerSoft`、`accent`、`danger`。
+- 启动值实测通过：`textTertiary` 对 `surfaceSunken` 浅色 4.70:1、深色 4.72:1、纯黑 5.22:1；`onAccent` 对 `accent` 最低 4.84:1；`accent` 文字对 `surfaceSunken` 最低 4.67:1；`danger`/`warning` 对三级表面最低 4.68:1。
+- `onAccentSoft` 对比度：3 强调色 × 3 模式对 `accentSoft` 与 `surface` 均 ≥ 4.5:1（最低 4.93:1，明细见 §1.4）。
+- `borderControl` 与 `borderHairline` 同值，控件边界不设 3:1 阈值：主控拍板应用内控件用发丝描边，优先克制感（§17 第 11 条）。控件的可操作性同时由按压反馈、聚焦环与文字标识传达。
 
-## 4. 间距、圆角与触控尺寸
+- 所有时间、时长、进度、倍速、音量百分比与计数使用等宽数字 `TextStyle.tabular()`。
+- 系统高对比度文字开启时：`textSecondary`、`textTertiary` 并入 `textPrimary`；`borderHairline`、`borderControl` 并入 `textPrimary`。
 
-卡片密度提供两档内边距：标准 `cardPadding`（16dp）与紧凑 `cardPaddingCompact`（12dp），分别用于主要卡片与列表行/紧凑卡片；按钮/芯片尺寸由 `ComponentTokens` 统一。
+### 1.6 禁用色
+- 禁止蓝、天蓝、青、青绿、靛、紫等任何冷蓝色相；禁止 `success` 色、绿色通过色、红色大面积铺底。
+- 禁止装饰渐变、渐变文字、玻璃模糊、彩色光晕与彩色投影。
+- 禁止颜色作为唯一状态编码（选中、错误、警告必须同时有图标、文字或形状线索）。
+- 禁止旧九套主题的色值与新 token 并存；迁移完成后 `Color.kt` 只保留 4 模式 × 3 强调色的生成结果。
+- 禁止裸色值（`Color(0x…)`、`Color.Red` 等）出现在 `Color.kt` 之外；`AppTransparent` 替代 `Color.Transparent`。
 
-组件级与页面级 Token 统一在 `ui/theme/ComponentTokens.kt`：
-- `AppComponentTokens`：`ButtonHeight 48dp`、`ButtonCornerRadius 12dp`、`ChipMinHeight 48dp`、`ChipMinWidth 48dp`、`IconButtonSize 48dp`、`CardBorderWidth 1dp`、`BadgeRadius 8dp`。
-- `AppLayout`：`screenHorizontal 16dp`、`screenBottom 32dp`、`topBarDividerGap 8dp`、`groupedInset 8dp`、`rowContentInset 8dp`。
-- `AppList`：`rowMinHeight 52dp`、`rowPaddingHorizontal/Vertical 8dp`、`rowGapCompact 4dp`、`rowGapCard 12dp`、`mediaThumbWidth 112dp`、`mediaThumbHeight 64dp`。
-- `AppCard`：`padding 16dp`、`paddingDense 12dp`、`rowPaddingHorizontal 16dp`、`rowPaddingVertical 12dp`。
-- `AppSettingsLayout`：`menuRowMinHeight 56dp`、`menuRowPaddingHorizontal 16dp`、`menuRowPaddingVertical 12dp`、`menuRowGap 12dp`、`entryRowMinHeight 52dp`。
-- `AppPlayerLayout`：`topClearance 56dp`、`contentHorizontal 24dp`、`bottomReserved 148dp`、`topControlsClearance 44dp`。
-`DesignSystemGateTest` 禁止页面散落媒体缩略图硬编码尺寸与 `screenHorizontal -` 边距减法，并要求设置一级菜单引用对应语义 token。
-
-### 4.1 间距（`ui/theme/Spacing.kt`）
-
-`Spacing` 提供 4dp 网格阶梯（仅保留被引用的 `none / s4 / s8 / s12 / s16 / s20 / s24 / s32`，零引用档位已删除）；`AppSpacing` 提供语义间距。组件尺寸与布局阈值拆分为独立令牌对象：
-
-- `AppSize`：组件自身宽高、偏移与占位尺寸（`TouchTarget 48dp`、`NavigationRailWidth 80dp`、`NavigationBarMinHeight 64dp`、`NavigationRailItemMinHeight 56dp`、`NavigationBarIndicatorWidth 64dp`、`NavigationRailIndicatorWidth 56dp`、`NavigationIndicatorHeight 32dp`、`MediaInfoLabelMinWidth 72dp`、`EqualizerFrequencyLabelMinWidth 60dp`、`EqualizerGainLabelMinWidth 64dp`、`PlayerHudVerticalOffset 112dp`、`IconPreviewSize 56dp`、`SelectionBadgeSize 16dp`、`LoadingStateMinHeight 96dp`、`ImportRowDividerInset 56dp`、`SkeletonBarVerticalInset 4dp`、`SkeletonBarMinHeight 8dp`）。
-- `AppThreshold`：窄宽退化边界（`CompactRowWidth 308dp`、`MediaInfoTwoColumnMinWidth 304dp`、`FolderDualPaneListMinWidth 280dp`、`FolderDualPaneLargeFontListMinWidth 336dp`）。
-- `DesignSystemGateTest` 禁止 `Spacing` 出现在 `width` / `height` / `size` / `offset` 及其 `*In` 变体、像素换算或算术表达式中（`Spacer` 的间距尺寸除外）。
-
-`AppSpacing` 语义间距：
-
-| 语义 Token | 值 | 用途 |
-|---|---|---|
-| `tightGap` | 4dp | 标题↔副标题、主文案↔辅助文案 |
-| `inlineGap` | 8dp | 图标↔文字、按钮图标↔文案 |
-| `controlGap` | 8dp | 同级选项/按钮之间 |
-| `cardGap` | 12dp | 同级卡片、列表项之间 |
-| `sectionHeaderGap` | 12dp | 区块标题与内容之间 |
-| `cardPaddingCompact` / `cardPadding` | 12dp / 16dp | 紧凑行 / 卡片内边距 |
-| `blockGap` | 16dp | 独立卡片或模块之间 |
-| `sectionGap` | 24dp | 不同语义大区块之间、弹层大分段 |
-| `screenHorizontal` | 16dp | 全部页面左右栅格基线 |
-| `screenTop` | 4dp | 顶栏下首块内容起始 |
-| `screenBottom` | 32dp | 列表底部安全留白 |
-| `sheetHorizontal` / `sheetBottom` | 20dp / 24dp | 底部弹层左右与底部内边距 |
-
-### 4.2 圆角形状（`AppShapes = MaterialTheme.shapes`）
-
-圆角统一回到 4dp 网格：
+### 1.7 媒体覆盖层组件 Token（例外层）
+视频/缩略图上的覆盖层不随主题反转，使用组件层 `MediaOverlayTokens`，只允许以下固定档位：
 
 | Token | 值 | 用途 |
 |---|---|---|
-| extraSmall | 8dp | 时长角标、小图标容器、面包屑点击态、工具按钮按压态 |
-| small | 12dp | 按钮与输入框、选择芯片、缩略图、列表行、次级容器 |
-| medium | 16dp | 内容卡片、文件夹卡、空态图标容器、主题卡 |
-| large | 24dp | 首页 Hero 卡片、对话框、底部弹层 |
-| extraLarge | 24dp（与 large 同值，Material 3 弹层槽位兼容） | 现有弹层与对话框调用保持 24dp |
-| CircleShape / `RoundedCornerShape(percent = 50)` | full 全圆角 | 圆形图标按钮、主播放键、开关、胶囊 |
+| `scrimSoft` / `scrim` / `scrimStrong` / `scrimDense` | 黑 40% / 60% / 78% / 88% | 媒体缩略图角标、Hero 与播放器顶底遮罩、终态遮罩。 |
+| `overlayTextPrimary` / `overlayText` / `overlayTextSoft` | 纯白 / 白 88% / 白 64% | 遮罩上的一级文字 / 次级文字与图标 / 弱化文字。 |
+| `PlayIconInk` | `#14120F` | 白色主播放键圆底上的图标。 |
+| `ProgressFill` / `ScrubTrack` / `ScrubBufferedTrack` / `HudTrack` | 纯白 / 白 38% / 白 88% / 白 44% | 媒体进度条填充、底轨、缓冲轨、HUD 轨道。 |
+| `AbLoopHighlight` | 白 35% | A-B 循环区间高亮。 |
+| `SubtitlePreviewBackground` | `#5E5953` | 字幕样式预览纯色底。 |
 
-组件尺寸同步归整：媒体行缩略图高 63→64dp、进度条帧预览高 99→100dp、主题样张色块宽 30→32dp 与强调色条宽 26→28dp、播放器步进按钮圆角 26→28dp。`AppFocusIndication` 焦点环圆角按形状反查同一组圆角令牌，`ImportComponents` 分组行形状引用 `GroupedCardCornerRadius`（= medium 16dp）。
+覆盖层上的白色文字与固定白填充不受浅色主题影响；非覆盖层界面一律不得引用本节 token。
 
-### 4.3 触控目标
-
-- 顶栏图标按钮、主/次按钮、底部工具按钮、进度条热区、更多菜单按钮：48dp。
-- 面包屑每一级：48dp 高；选项芯片（`ChoiceChip`）：最小 48dp 宽高（短标签同样保证 48dp 触控热区）；定时选项行：最小高度 52dp。
-- 相邻热区保持 ≥ 8dp 间距；媒体卡片整卡可点。
-- 主播放/暂停按钮 72dp；半折态（tabletop）下区空间不足时的紧凑主播放键 48dp（`primaryOnly` 仅保留主播放键，位于底栏与净距上方且不重叠；下区连 48dp 也放不下时隐藏中心控制组）；快进/快退步长按钮 52dp（紧凑 48dp）；上一个/下一个 48dp。
-
-## 5. 通用组件（`ui/components`）
-
-| 文件 | 组件 | 规范要点 |
+### 1.8 颜色迁移对照（`Color.kt` 旧字段 → 新 token）
+| 旧字段 / 派生 | 新 token | 处理说明 |
 |---|---|---|
-| `AppTopBar.kt` | `AppTopBar` | 统一顶栏：返回、标题/副标题、右侧 48dp 操作区；底部 1dp `borderSubtle` 发丝分隔线 |
-| `AppButtons.kt` | `AppPrimaryButton` / `AppSecondaryButton` | 实色 `accent` 主按钮（加载态、前置图标）；`surfaceElevated` + 1dp `controlBorder` 次按钮（危险操作改用 `error` 文字与描边）；统一 48dp 高与 12dp 圆角 |
-| `SectionHeader.kt` | `SectionHeader` | `titleMedium` 标题 + 可选 `bodySmall` 计数，无装饰色条 |
-| `BreadcrumbBar.kt` | `BreadcrumbBar` | 横向滚动路径；当前层级 `textPrimary` SemiBold；父级可点并自动滚到末尾；每级 48dp 热区 |
-| `EmptyState.kt` | `EmptyState` | 56dp 图标容器 + 标题 + 说明 + 可选操作 |
-| `ChoiceChip.kt` | `ChoiceChip` | 单选芯片/分段选项：选中态 tonal `accentContainer` 底 + `onAccentContainer` 文字 + `accent` 1dp 描边 + 左侧 14dp `Check` 勾选图标（非颜色选中线索，禁用时不显示）；未选 `surfaceElevated` + `textSecondary` + `controlBorder` 1dp 描边；禁用态 `surface` + `textTertiary` + `borderSubtle`；默认 `shapes.small`；`Role.RadioButton` 语义（可配置 `Role.Button`）；`labelMedium` 最多 3 行；最小 48dp 宽高 |
-| `MediaThumbnail.kt` | `MediaThumbnail` | 内存首帧 + 异步加载淡入；`surfaceElevated` 占位与类型图标；1dp `borderSubtle` 发丝描边 |
-| `MediaBadges.kt` | `DurationBadge` / `PlaybackProgressBar` | `scrim` 60% 黑底白字等宽时长；4dp 进度条，可指定轨道色 |
-| `AppDropdownMenu.kt` | `AppDropdownMenu` / `AppDropdownMenuItem` | 菜单项统一入口：共享 `MutableInteractionSource` + `AppFocusIndication` 焦点环、`Role.Button`、最小 48dp 触达；页面禁止裸用 Material3 `DropdownMenuItem` |
-| `FilterChips.kt` | `FilterToggleChip` / `TagFilterChip` | 跨页面共享筛选芯片（Switch/Button 角色、48dp 触达、焦点环）；搜索/历史/收藏/目录筛选均复用 |
-| `PlayerSeekBar.kt` | `PlayerSeekBar` | 48dp 热区；已播/缓冲/底轨；拖动时轨道 6dp、滑块 8dp + 光晕；两端 1.2% 磁吸；起步与吸附端点轻触觉反馈；指针取消回滚；76dp 纯时间气泡，含 176×100dp 帧预览时扩展为 188dp（`AppComponentTokens.ScrubBubbleWidth` / `ScrubBubblePreviewWidth` / `ScrubPreviewWidth` / `ScrubPreviewHeight`）；「播放进度」内容描述、`stateDescription` 当前/总时长与前进/后退 10 秒、跳转首尾自定义 TalkBack 动作 |
-| `PlayerGestures.kt` | `PlayerGestureLayer` | 双击手势开启时，单击延迟到系统 `doubleTapTimeout`（约 300ms 防双击窗口）后触发，窗口内第二击触发双击并取消待定单击；关闭双击时单击抬起立即触发；长按、横纵拖动、取消回调；`touchSlop` 轴锁定；左右半屏亮度/音量；TalkBack 触摸探索开启时禁用手势层 |
-| `DelayedLoadingIndicator.kt` | `DelayedLoadingIndicator` | 延迟 180ms 后才淡入转圈；本地数据快速返回时不闪现加载态；首页、目录、导入、播放器加载态共用 |
+| `isLight` | 由 `mode` 判断 | `light` 为 true；`dark`/`black` 为 false。 |
+| `background` / `surface` | `bg` / `surface` | 直接改名；`surfaceElevated`、`surfaceHigh` 合并为 `surfaceSunken`。 |
+| `outline` / `borderSubtle` | `borderHairline` | 装饰轮廓与 1dp 发丝描边。 |
+| `controlBorder`（派生） | `borderControl` | 交互控件 1dp 发丝描边。 |
+| `inactiveTrack` / `audioProgressTrack` / `inactiveTrackSeparator` | `surfaceSunken` | 轨道统一用 `surfaceSunken`，删除高对比补丁与双色分隔带。 |
+| `audioProgressBuffered` / `audioProgressFill` | `borderControl` / `accent` | 缓冲段用控件边界色；已播段用强调色。 |
+| `accent` / `onAccent` | `accent` / `onAccent` | 直接保留，改由模式 × 强调色生成。 |
+| `accentContainer` / `onAccentContainer` | `accentSoft` / `onAccentSoft` | 改名并改透明度派生。 |
+| `warning` | `warning` | 直接保留。 |
+| `error` | `danger` | 改名；`dangerSoft` 替代 `errorContainerColor`。 |
+| `onError` / `errorContainerColor` | `onDanger` / `dangerSoft` | 派生色收口到语义 token。 |
+| `textPrimary` / `textSecondary` / `textTertiary` | 同名 | 直接保留。 |
+| `scrim`（M3 `Color.Black`） | `scrim` | 改为模式相关 token：浅 40%、深 60%、纯黑 70%。 |
+| `themePreviewPrimaryLine` / `themePreviewSecondaryLine` | 删除 | 主题样张改用 4 模式 × 3 强调色语义 token 渲染。 |
+| `hiddenLabelSlotColor` / `thumbnailPlaceholderIcon` / `playerAudioSeekBarColors` | 删除 | 由 `surfaceSunken`、`textTertiary`、新进度 token 直接表达。 |
+| `MediaOverlayTokens` / `PlaceholderCoverTokens` | 保留 | 组件层 token；封面配色保持 6 组暖调双色，不得含冷蓝。 |
+| 旧九套 `*Palette` | 删除（设计含义） | 由 `paletteFor(mode, accent)` 生成；旧名字保留为兼容别名（见下）。 |
 
-### 5.1 缩略图比例
+**兼容过渡（W0）**：W0 期间旧的公开名字（`AppColors` 旧字段、`AppTypography` 旧角色、`AppShapes` 旧槽位、`AppIconSize` 旧档位、`MotionDuration` / `MotionEasing`、九套 `*Palette`）全部保留为指向新 token 的兼容别名，保证业务页面继续编译；统一标注 `legacy`，待 W1–W4 迁完后由 W5 删除。本规范中的「删除」指界面不再使用，不是立刻删符号。
 
-目录媒体卡采用 16:10（信息密度更高），首页继续观看与最近播放卡采用 16:9（与视频帧比例一致）；两者服务场景不同，保留差异并在组件内各自固定。
+### 1.9 旧主题存储映射
+| 旧 `AppThemeId` | 新模式 | 新强调色 |
+|---|---|---|
+| `ZINC_LIGHT` | 浅色 | 琥珀 |
+| `ZINC_DARK` | 深色 | 琥珀 |
+| `PAPER_CINNABAR` | 浅色 | 莓红 |
+| `INK_GILT` | 深色 | 琥珀 |
+| `PINE_PERSIMMON` | 深色 | 琥珀 |
+| `MOON_BAMBOO` | 浅色 | 墨绿 |
+| `ROSE_PLUM` | 浅色 | 莓红 |
+| `NIGHT_BERRY` | 深色 | 莓红 |
+| `AMOLED_BLACK` | 纯黑 | 琥珀 |
 
-## 6. 页面布局与交互规范
+跟随系统时按旧主题的明暗解析后再查表（浅色旧主题按浅色模式映射，深色旧主题按深色模式映射；`AMOLED_BLACK` 始终纯黑）。W0 不改设置页与旧枚举，只在 `ui/theme` 提供映射函数；W3 再把设置页换成「模式 + 强调色」。
 
-### 6.1 首页
-- `AppTopBar("媒体库")`：右侧手机为搜索（`textSecondary`）、导入文件夹 `+`（`accent`）与溢出更多菜单（`MoreVert`，收纳网络媒体直链入口）；宽屏（≥600dp 展开侧栏布局）隐藏顶栏搜索图标并常驻网络媒体入口（`textSecondary`），导入仍为 `accent`；设置、历史与收藏入口位于底部导航栏（宽屏为侧栏，四项：媒体库/历史/收藏/设置），顶栏不再放置设置图标。
-- **继续观看 Hero**：`shapes.large`，竖屏 184dp / 横屏 168dp（宽屏按 16:9 限宽居中）；缩略图满铺 + `MediaOverlayTokens.HeroScrimStops` 四段单调中性黑遮罩（0.78→0.78→0.88→0.88，取自 `scrimStrong`/`scrimDense`）；顶部白色「继续观看/接下来观看」标签与行尾目录按钮（顶部不显示「播放中 N%」）；底部白色标题、时间进度文案与 `PlaybackProgressBar` 白色进度、白底深字 `OverlayPrimaryBackground` 主按钮与深色半透明「下一个」。WATCHED 状态徽标（`WatchStatusBadge`）统一用「已播完 / Finished」，IN_PROGRESS 统一用「播放中 N% / N% played」；未看完统一经 `MediaWatchStatusPolicy.isUnfinished` 判定（含片尾 3 秒阈值），手动标记已播完后 Hero 推进同目录下一个而不是显示 100% 继续播放。
-- **最近播放**：横向 `LazyRow`，168dp 卡片、16:9 缩略图、右下时长角标、底部续播进度条；轨道贴边出血滚动；标题行「查看全部/清空」在字号倍率 ≥1.3 时移至标题下方，按钮单行不压缩并保留 48dp 热区与标题 `heading` 语义。
-- **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `surface` 底色 + `shapes.medium` 16dp 圆角、无描边，上部封面拼图（最多 4 格，内部缩略图关闭自身描边避免卡片双线），右上 48dp 更多按钮作为整卡点击区的同级叠加节点打开 `DropdownMenu`（标题/说明/移除/整理），读屏可独立聚焦且菜单关闭后归还触发按钮焦点；下部文件夹名按 `titleMedium` 两行行高预留最小高度使同行卡片等高、位置说明、分类计数；根文件夹（路径为空）隐藏重命名入口，显示名固定为本地化根名。
-- **空状态**：`EmptyState` +「导入文件夹」主按钮，可垂直滚动居中于内容区并叠加底部/IME 安全 padding，2.0× 字体或横屏下按钮仍可达。
+## 2. 字体
+系统无衬线字体（中文由系统回退），不使用打包字体。字号只有 **11 / 13 / 15 / 17 / 22 / 28 sp** 六档；字重只有 **Regular 400 / Medium 500 / SemiBold 600** 三档；最小字号 **11sp**；字距一律 **0**；行高 = 字号 × 1.35 四舍五入到整数 sp。
 
-### 6.2 目录页
-- 顶栏为文件夹名、媒体总数与返回/播放队列/搜索（多选态为已选数量与退出）；子目录路径经 48dp 热区的 `BreadcrumbBar` 展示在列表首项并随列表滚动；排序与网格/列表切换位于顶栏下方第二行的 `surfaceElevated` 胶囊工具栏，行尾为进入多选文本按钮。
-- 网格：子文件夹卡（`surface` 底色 + `shapes.medium` 16dp 圆角、无描边，图标置于 `surfaceElevated` 圆角瓦片，标题 `titleMedium` 按两行行高预留最小高度使同行卡片底边对齐）、媒体卡（16:10 缩略图 + 左上观看状态徽标 + 右下时长角标 + 进度条 + 标题/元信息）；收藏星标与 48dp 更多按钮位于信息区底部操作行，不与左上角徽标重叠。
-- 列表：子文件夹行与媒体行直接排在页面上，媒体行 112×64 缩略图；行宽低于约 308dp 或字体倍率 ≥1.3 时尾部操作移至正文下方，紧凑标志由列表容器计算后传入行，行内不逐行使用 `BoxWithConstraints`。
-- 顶栏只保留标题/返回、播放队列与搜索；排序/视图/多选位于第二行；面包屑、筛选摘要与筛选芯片作为内容列表首个 header 项随列表滚动，横屏（370–425dp 高度）与 IME 弹出时不再挤占顶栏导致结果区被裁剪。
-- `PlaybackFilter` 与 `MediaTypeFilter` 两个 `selectableGroup` 分别以分组标题作为 `contentDescription`，TalkBack 可区分分组。
-- 排序按钮以 `stateDescription` 播报当前排序字段与方向（`folder_sort_state_description`，随 `uiState` 更新）；搜索展开状态与上次路径使用 `rememberSaveable` 保留，仅 `currentPath` 实际变化时收起搜索（旋转与从播放页返回保留输入与展开）；播放列表导入确认弹窗正文限高可垂直滚动，超大字号把未匹配标题预览折叠为前 2 条并汇总剩余数量。
-- 滚动位置：每个「视图 + 目录路径」独立记忆；进入子目录从顶部开始，返回上级恢复原位；Lazy 状态以 `scrollKey` 为键创建（键变化与配置重建都以锚点行或记忆位置新建状态，首帧不先回顶部再跳；位置只取自 `FolderScrollMemory`，不用 Saver 保存 Lazy 状态），滚动位置持续经 `snapshotFlow` 写回 `FolderScrollMemory`（首帧布局完成后写回）；`scrollKey` 末段区分双窗格与单栏，记忆按不含后缀的键保存布局形态与首个可见媒体 id 锚点，布局切换（旋转、折叠展开收起）时按锚点定位到同一媒体所在行，不复用另一形态的条目索引。TV/键盘输入下目录路径等业务 key 变化时重新请求首项焦点；从下级页面返回且页面无焦点时回落请求首项，已有焦点记忆时不覆盖；进入/退出多选时关闭搜索并聚焦操作栏或归还搜索按钮/首项焦点。
-- 展开宽度（≥840dp）且当前目录有子文件夹、非搜索态时采用「子文件夹 | 当前目录媒体」双窗格：左栏宽 280dp（字体倍率 ≥1.3× 时加宽 56dp，子文件夹计数允许两行），复用面包屑、返回上级与 `SubfolderListRow` 导航语义（`Role.Button`，点击即进入该子目录），不设选中态、不用 `Role.Tab` 或 `accentContainer` 高亮；左栏切换目录后滚动重置到顶部，配置重建与返回页面保留已存位置；多选态隐藏左栏面包屑与返回上级并禁用子文件夹行。左右栏以 1dp `borderSubtle` 分隔线分隔且两侧栅格间距对称（`AppSpacing.screenHorizontal`），左栏消费起始安全区，右栏内容不再重复叠加起始安全区。右栏复用单栏网格/列表渲染当前目录直属媒体与筛选 header，数据源同为 `uiState.items`；右栏与单窗格列表保留 840dp 可读行宽并起始对齐，列表首列与网格首列同样距起始边缘一个栅格间距；有子文件夹但当前目录无直属媒体且非搜索/筛选态时右栏展示引导空态（提示可从左侧进入子文件夹）。当前目录无子文件夹（纯媒体目录）或搜索态收起左栏直接单窗格，紧凑/中等宽度路径不变；顶栏返回与系统返回都直接返回上级目录。
+### 2.1 字阶表
+| 字号 | 行高 | 允许字重 |
+|---|---|---|
+| 11sp | 15sp | 500 |
+| 13sp | 18sp | 400 / 500 |
+| 15sp | 20sp | 400 / 500 |
+| 17sp | 23sp | 600 |
+| 22sp | 30sp | 600 |
+| 28sp | 38sp | 600 |
 
-### 6.3 导入页
-- 权限页 `EmptyState`（锁图标）+ 纵向全宽等宽主次按钮：常规拒绝态主按钮为「允许访问媒体」（再次请求权限），永久拒绝时先展示中性说明并将主按钮改为「打开系统设置」；次按钮恒为「暂不授权，返回媒体库」（`AppSecondaryButton`）；`PermissionContent` Scaffold 显式 `contentWindowInsets = WindowInsets.safeDrawing` 并消费内边距避让显示开孔。
-- 仅授予部分媒体权限且无媒体文件时，空态直接提供「选择更多视频」「去设置」入口与重新扫描，不仅依赖有媒体时的受限访问横幅。
-- 根目录不显示面包屑；进入子目录显示 `BreadcrumbBar`。
-- 当前文件夹整夹选择卡：未选 `surfaceElevated` 无描边、选中 `accentContainer` + `accent` 描边；子文件夹与直属媒体分组容器（`GroupedRowContainer`：`surface` 底色 + 分组圆角，无描边，组内以缩进 `borderSubtle` 分隔线分层）内 Checkbox + 内容区进入；直属媒体独立分组。
-- 底部操作栏仅在有选中文件夹时出现：汇总 + 全宽主按钮；导入中按钮禁用并显示加载态，ViewModel 防重复提交；配置重建后导入成功终态由 ViewModel 暴露并由当前 ImportRoute 消费后返回首页显示汇总。已选文件夹清单弹窗行与移除读屏描述展示相对根路径（如 `Movies / 2024`）并允许两行省略，底栏预览保留短名。
-- TV/键盘输入下进入子目录按 currentPath 重新请求首项焦点并滚到首项；上次路径经 `rememberSaveable` 记忆，仅路径实际变化时列表滚到首项，配置重建由 LazyListState Saver 恢复位置；返回导入页无焦点时回落请求；权限升级触发的强制重扫在首次扫描进行中取消重启。
-- 搜索结果标题、路径与卡片统一 16dp 栅格（`groupedInset` 8dp + `rowContentInset` 8dp）；扫描失败错误条左右均为 `safeStart/End + groupedInset + rowContentInset` 的对称 16dp 栅格；无结果空态消费 `bottomInset`/IME 并可滚动居中，避免清除搜索按钮被键盘遮挡。
+### 2.2 语义角色表（固定八个）
+| 角色 | 字号/行高/字重 | 默认颜色 | 用途 |
+|---|---|---|---|
+| `display` | 28 / 38 / 600 | `textPrimary` | 播放页文件名、大数字（统计、倍速、音量、亮度）。 |
+| `title` | 22 / 30 / 600 | `textPrimary` | 页面标题、底部弹层标题、一级页签页标题。 |
+| `heading` | 17 / 23 / 600 | `textPrimary` | 分组标题、设置分组标题、对话框标题。 |
+| `item` | 15 / 20 / 500 | `textPrimary` | 条目标题、卡片标题、设置项标题、输入正文。 |
+| `body` | 15 / 20 / 400 | `textPrimary` | 长正文、弹层正文、空态说明段落。 |
+| `caption` | 13 / 18 / 400 | `textSecondary` | 说明文字、列表副信息、路径、分类计数。 |
+| `label` | 13 / 18 / 500 | `textPrimary`（按钮内按变体取 `onAccent` / `textSecondary`） | 按钮与芯片内文字、行内文字操作、标签。 |
+| `micro` | 11 / 15 / 500 | `textTertiary` | 角标、时间戳、Tab 标签、计数徽标。 |
 
-### 6.4 设置页
-- 顶栏仅标题「设置」；概览页为分类入口列表（每行带当前值摘要），点击进入二级页。
-- 二级分组：`SettingsPage` 共 11 个状态（概览 + 10 个二级页）：外观、播放、手势与触控、字幕、屏幕与后台、媒体库、高级设置、软件更新（存在更新管理器时显示）、关于与数据、帮助与功能说明；分类入口与二级页内分组使用统一标题层级与 `selectableGroup` 语义；帮助页每个说明条目以共享 `MutableInteractionSource` + `rememberAppFocusIndicationForShape` 绘制可见焦点环并可聚焦（`focusGroup` + `focusable(interactionSource)` + 标题 `heading`），TV 遥控器可逐项移动焦点并滚动，初始焦点失败时 `moveFocus(Next)` 兜底。应用图标切换在 `Dispatchers.IO` 执行 `AppIconManager.apply`，期间禁用卡片选择并显示加载指示，失败回主线程回滚并 Snackbar 提示；网络媒体「清空最近」确认按钮使用 `appColors.error` 危险色。
-- 概览「关于与数据」摘要为「版本 vX，备份与数据」；恢复默认设置位于高级设置页，搜索关键词「重置 / reset」归入高级设置；恢复按钮直接复用 `AppSecondaryButton(destructive = true)`（全宽、最小 48dp 随大字号撑高、进行中禁用并保留 `stateDescription`）。恢复默认设置与清除缩略图/进度预览缓存经 ViewModel 后台任务（IO）执行，旋转后继续并保留结果 Snackbar；恢复默认若切换应用语言触发 Activity 重建，结果事件仍在重建后提示。
-- 关于页 GitHub 仓库区：打开仓库为 `AppPrimaryButton` 强调主操作，复制地址为中性 `AppSecondaryButton` 次操作，两按钮在 `FlowRow` 中以 `weight(1f)` 尽可能等宽排列并保持 48dp 最小高度。
-- **主题选择**：外观页顶部为「跟随系统 / 浅色 / 深色」三段等宽 `ChoiceChip`（`Row` + `weight(1f)` 等宽控件，`AppearanceModeSection`）作为唯一选中真相源；下方只展示 Zinc Light / Zinc Dark 两张并排主题卡，强调「一浅一深」克制默认；其余 7 套历史调色板仅保留在枚举与资源中兼容旧备份与内部对比度门禁，不再出现在设置界面。卡片保留迷你配色预览，作为 `Role.Button` 快捷入口映射到上方三段模式选择，不携带独立选中态或选中描边；旧存储非 Zinc 主题显示「当前使用旧主题」提示，点任一 Zinc 卡即可切换。
-- **概览摘要与搜索**：字幕入口摘要按 `SubtitleStylePolicy` 解析字号/位置/背景并拼装带标签的本地化文本（如「大小标准 · 位置标准 · 半透明背景」）；概览搜索按空白拆词，要求全部词命中同一入口的标题/摘要/关键词，无空格中文复合词由入口已有词条分段覆盖（如「字幕颜色」「清除缓存」）。
-- **分段选项**：倍速生效范围（两段）与双击步长（四段）使用 `ChoiceChip(shape = shapes.small)` 经 `Row` + `weight(1f)`（窄屏单列 `fillMaxWidth()`）等宽分段；倍速范围在可用宽度 <300dp 或字体倍率 ≥1.3× 时改为单列等宽，双击步长同条件下由四列降为两列，避免大字号或窄宽截断。
-- **系统设置跳转**：通知权限设置与应用详情设置等一去不返的单向跳转经 `launchAppInitiatedExternalActivity(suppressPause = false)` 仅抑制自动画中画、不抑制后台暂停（关闭后台播放后仍会暂停）；备份文件选择器等结果型选择器保持默认抑制短窗口暂停。
-- 高级设置页的「应用语言」与首选音轨/字幕语言位于同一卡片内并以 `borderSubtle` 分割线分层：`AppLanguageSection` 提供「跟随系统 / 简体中文 / English」三选一，手动选择覆盖系统每应用语言设置且只影响应用界面；切换后写入设置并重建 Activity 套用新资源 Locale，二级页与概览搜索词经 `rememberSaveable` 保留。设置备份导入时应用语言随备份覆盖（确认弹窗明示「应用语言（导入后界面语言会切换）」）。
-- 长按倍速直接铺陈于高级设置播放卡表面（无嵌套底色、无描边），标题 `titleMedium` heading 与说明 `bodySmall` 左对齐下方 `ChoiceChip` 芯片，与续播回退之间以 `borderSubtle` 分割线分层。
-- 开关卡片整行 `heightIn(min = 52dp).toggleable(role = Role.Switch).padding(vertical = 4dp)`，保证 ≥48dp 热区且焦点环包整行；分隔线用 `borderSubtle`。
-- 更新就绪弹窗使用 `AlertDialog`（`surfaceElevated`，24dp 圆角）；全局更新提示条读取 `CurrentAppRoute.route` 按当前路由顶栏实际结构定位（`appTopSafeInsets()` 状态栏安全区 + `appTopBarHeight()` 顶栏内容高度偏移：搜索页另加搜索输入框高度、目录页按副标题顶栏加第二操作行、标签等带副标题页传 `hasSubtitle = true`、普通页 `hasSubtitle = false`，再叠加 TV 纵向过扫描），不遮挡返回/搜索输入框/目录操作行，关闭与操作按钮保持可达。
+### 2.3 层级规则
+- 分组标题 `heading`（17/600，`textPrimary`）> 条目标题 `item`（15/500，`textPrimary`）> 说明文字 `caption`（13/400，`textSecondary`），三级必须同时在字号、字重或颜色上可区分。
+- 相邻两级不得字号与字重都相同：`heading` 与 `item` 字号、字重均不同；`item` 与 `body` 字号相同，但字重不同（500 vs 400）且用途互斥；`item` 与 `caption` 字号、字重、颜色均不同。
+- `label` 与 `caption` 字号相同、字重不同（500 vs 400），且 `label` 只出现在控件内，`caption` 只出现在说明文字中。
+- 所有时间、时长、进度、倍速、音量百分比与计数叠加 `TextStyle.tabular()`。
+- 字号使用 `sp` 并遵循系统字体缩放；应用倍率与 TV 倍率沿用 `computeCombinedFontScale`（TV 额外 ×1.2，总倍率上限 2.0×）。
+- 每行默认 `maxLines = 1` + `TextOverflow.Ellipsis`；条目标题允许 2 行；`body` 不限行。
 
-### 6.5 播放器（视频）
-```
-顶栏（顶部黑色遮罩 + 状态栏安全区）
-[返回] 标题 / 所在目录        [全屏/退出全屏]* [画中画]* [播放设置]
-（* 全屏仅视频且手机紧凑宽度显示；画中画仅视频且设备支持 PiP 时显示；TV 隐藏全屏与画中画）
-中心控制组（可见控制层时叠加 40% 黑色遮罩 `scrimSoft`）
-[上一个 48] [◀◀ 10秒 52] [播放/暂停 72 白圆] [▶▶ 10秒 52] [下一个 48]
-半折态（tabletop）下区空间不足时收缩为紧凑主播放键：
-[播放/暂停 48]（仅 `primaryOnly` 主播放键，位于底栏与净距上方；下区更矮时隐藏中心控制组）
-底栏（底部黑色遮罩 + 导航栏安全区）
-[定时停止 · mm:ss]（仅定时生效时）
-━━━━━━●━━━━━━ 48dp 热区 · 已播强调 / 缓冲 / 底轨 · 拖动时间气泡
-00:14 / 02:00                             🔊 148%   ⚡ 1.5x
-```
-- 播放/暂停采用乐观更新：点按后立即刷新图标，不等 200ms 进度轮询；并给轻触觉反馈。
-- 次级控制按钮为 `surfaceElevated` 实色圆底、无描边；视频覆盖层主播放为 72dp 88% 白 `overlayText` 圆 + `PlayIconInk` 图标；折叠屏 tabletop 下区空间不足时中心控制组切换 48dp 紧凑 `primaryOnly` 主播放键（按钮始终位于底栏上方，下区高度不足底栏 + 净距 + 48dp 时隐藏中心控制组），音频页 tabletop 复用同一判定且上区仅歌词块按实测剩余高度滚动（详见 §6.6）。
-- 音量归零/静音统一 HUD：图标切换为 Lucide `VolumeX`，文案显示「已静音 / Muted」（`player_hud_muted`），不再显示「音量 0%」；键盘音量与静音键、左右半屏音量手势、音量弹层与底部音量按钮保持一致，非零时显示「音量 N%」与 `VolumeUp`。
-- 键盘播停 HUD：空格/Enter 切换播放暂停时显示 `PlayArrow` +「开始播放」（`player_hud_playing`）或 `Pause` +「已暂停」（`player_hud_paused`），并刷新控制层计时。
-- 进度条靠近 0%/100% 各 1.2% 范围时磁吸到端点，起步与吸附端点触发轻触觉反馈。
-- 控制层显示且视频播放中 5 秒无操作后隐藏控制层与系统栏；拖动、手势、弹层、长按、暂停时不隐藏。
-- 视频页系统栏图标强制为白色（覆盖层为黑色）；离开播放器恢复当前主题明暗。
+### 2.4 字体角色迁移对照（`Type.kt`）
+| 旧角色 | 旧值 | 新角色 | 说明 |
+|---|---|---|---|
+| `displaySmall` / `headlineMedium` | 36/44、28/36 SemiBold | `display` | 大数字、播放页文件名、品牌与 Hero 标题统一 28/600。 |
+| `headlineSmall` / `titleLarge` | 24/32、20/28 SemiBold | `title` | 页面标题与音频封面标题改 22/600。 |
+| `titleMedium` / `titleSmall` | 17/24、15/22 SemiBold | `heading` 或 `item` | 分组标题改 `heading`（17/600）；条目/卡片标题改 `item`（15/500）。 |
+| `bodyLarge` / `bodyMedium` | 16/24、14/21 Normal | `body` 或 `caption` | 长正文改 `body`（15/400）；列表副信息改 `caption`（13/400）。 |
+| `bodySmall` | 13/18 Normal | `caption` | 辅助说明、路径。 |
+| `labelLarge` | 14/20 SemiBold | `label` | 按钮文字改 13/500；禁止局部覆盖字重（如面包屑）。 |
+| `labelMedium` / `labelSmall` | 12/16、11/14 Medium | `label` 或 `micro` | 芯片与按钮文字改 13/500；角标改 `micro`（11/500）。 |
+| `displayLarge` / `displayMedium` / `headlineLarge` | 未定义（回落 M3） | 删除 | 新 `AppTypography` 不继承 M3 槽位，只暴露八个语义角色。 |
 
-### 6.6 播放器（音频）
-- 背景为 `appColors.background`，浅色主题使用纸白/白底与墨色文字，深色主题使用深色底；72dp 主播放键经 `mediaPrimaryButtonColors(onMediaOverlay = false)` 使用 `accent` 底 + `onAccent` 图标（不再使用与浅底融为一体的纯白圆）；折叠屏 tabletop 下区空间不足时切换 48dp 紧凑 `primaryOnly` 主播放键，紧凑主播放键仍放不下时隐藏中心控制组，不与底栏重叠。
-- 竖屏：封面自适应（请求尺寸上限 256dp，并受可用宽度与剩余高度预算约束收缩）+ 标题 `headlineSmall` + 目录 + 控制组 + 进度时间整体居中；横屏左侧封面信息、右侧控制组，封面按可用高度收缩。
-- 折叠屏 tabletop：上区封面、标题、目录与歌词按字体倍率预算布局，放不下时先收缩封面与标题行数；仍不足时仅歌词块以实测剩余高度（weight）垂直滚动且视口至少容纳一行当前歌词，连最小封面与一行歌词都放不下时退回整块上区滚动；下区复用与视频页一致的 tabletop placement/compact 判定并传入 `primaryOnly`。
-- 音频页控制始终可见；系统栏图标跟随当前主题明暗。
+**兼容过渡（W0）**：W0 期间旧的公开名字（`AppColors` 旧字段、`AppTypography` 旧角色、`AppShapes` 旧槽位、`AppIconSize` 旧档位、`MotionDuration` / `MotionEasing`、九套 `*Palette`）全部保留为指向新 token 的兼容别名，保证业务页面继续编译；统一标注 `legacy`，待 W1–W4 迁完后由 W5 删除。上表「删除」指界面不再使用，不是立刻删符号。
 
-### 6.7 底部弹层
-- 统一 `ModalBottomSheet`：`containerColor = surface`，`shape = shapes.extraLarge`（24dp），拖拽条 `controlBorder`（与交互控件一致，对表面 ≥3:1），内容区左右 20dp、底部 24dp + 导航栏安全区；`contentWindowInsets` 统一使用 `appSheetWindowInsets()` = `WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)`（仅底部安全区，对齐 Material3 BottomSheetDefaults），不得再叠加顶部状态栏或横向安全区，避免弹层顶部空白带与横屏横向偏移。
-- 底部弹层显式关闭统一以 `rendered`/`sheetState.hide()` 宿主模式先播放收起动画再移出组合（首页网络媒体、标签弹层与播放器弹层一致），不得直接销毁组合绕过动画；标签弹层以单一 `LazyColumn` 承载标题/预设/输入/错误/标签项/关闭按钮，禁止外层滚动嵌套限高列表。
-- 页面顶栏附加行、正文容器与列表 `contentPadding` 必须叠加 `Scaffold` 内边距的起止横向安全区（横屏、刘海与三键导航不遮挡内容）；全部页面 `Scaffold` 显式 `contentWindowInsets = WindowInsets.safeDrawing` 并消费 `padding`，首页展开宽度 `HomeNavigationRail` 内部 `windowInsets` 归零、Rail 与内容只消费单次 `safeStart`/`safeEnd`；搜索页顶栏输入区按目录页模式消费横向 `safeDrawing` 且不与 `AppTopBar` 重复留白；空态/错误态容器（权限页、导入扫描失败/取消/无媒体、首页、目录加载失败/不存在/空目录、隐藏媒体、收藏、历史、导入搜索无结果、标签无标签/搜索无结果）叠加底部/IME 安全区并可滚动居中，2.0× 字体与横屏下按钮不被裁切；`Scaffold` 的 `WindowInsets.safeDrawing` 内边距已包含 IME，全屏空态/错误态不得再叠加 `.imePadding()`（或须先 `consumeWindowInsets(padding)` 再 `imePadding()`），避免双重留白压缩内容。
+旧字距 0.1 / 0.2 / 0.3sp 全部归零。
 
-- 倍速弹层滑杆靠近预设值 ±0.02x 时磁吸；音量弹层滑杆靠近 0% / 100% / 300% ±0.02 时磁吸；±0.05x 微调与预设芯片保留。
-- 弹层关闭提交设置；弹层打开时暂停控制层自动隐藏。
-- 外挂字幕/歌词自动匹配授权（Android 11+）：仅在无已关联文件、媒体目录可定位且未被已授权树覆盖时于对应节展示「授权文件夹以自动匹配」入口，入口下附选择范围说明（`bodySmall` + `textTertiary`）；已授权文件夹以列表展示目录名并提供「移除」；授权失败、所选文件夹不覆盖媒体目录、缺少文件夹选择器与未命中同名文件各用独立 HUD 文案；文案统一用「文件夹」不用「目录」。
+## 3. 形状
+| Token | 值 | 用途 |
+|---|---|---|
+| `radiusSmall` | 8dp | 芯片、角标、内嵌缩略图、复选框。 |
+| `radiusControl` | 12dp | 按钮（非主操作）、输入框、菜单、图标按钮、提示条、状态条。 |
+| `radiusCard` | 18dp | 卡片、列表容器、对话框、空态图标容器。 |
+| `radiusSheet` | 24dp | 底部弹层顶角（底部两角为 0）。 |
+| `radiusPill` | 全圆角（`CircleShape` / `RoundedCornerShape(50)`） | 主操作按钮、开关轨道与滑块、进度条、圆形按钮。 |
+| 图标按钮热区 / 视觉 | 48dp / 40dp | 所有图标按钮热区 48dp、视觉 40dp。 |
 
-### 6.8 搜索、历史、收藏与标签
-- 搜索页在 `uiState` 有订阅者时观察 `observeAllItems()`（离开搜索页停止全表观察），从播放页返回后把最新进度、观看状态与收藏同步回当前 `rawResults` 并按当前筛选排序重建结果，不重置筛选条件。
-- 搜索结果隐藏、历史移除与隐藏、收藏取消与隐藏的可撤销 Snackbar 均携带目标媒体 id/查询；ViewModel 按条目 id/查询保存快照，撤销回调只恢复对应条目，连续多条操作各自撤销互不影响；搜索历史删除只按原位置重插被删查询（不恢复整份旧快照），后续新增/清空/删除使旧撤销失效；标签连续合并按 mergeId 定向撤销，不误撤销其他合并。
-- 标签页 Loading/Error（重试）/空态/无匹配态与搜索框齐全应用 `bottomInset`/IME 并可滚动居中；标签弹窗、搜索框与导入搜索框的提交仅在触屏清焦点，TV/键盘保持输入框或聚焦首项。
-- 搜索、历史、收藏与标签页的 `liveRegion` 只挂在文本节点或带 `mergeDescendants`/`contentDescription` 的语义节点，不挂在无文本未合并容器；空态/错误态统一由 `EmptyState` 内置合并节点播报，页面不再外层重复声明；多选操作栏以独立已选数量 `contentDescription` 加 polite liveRegion 播报；更新横幅 liveRegion 仅播报阶段消息（下载百分比单独文本不逐%打断），全局横幅显示时设置页更新状态卡不重复播报；首焦点按状态 key 变化重新聚焦并在失败时 moveFocus 兜底。
-- 播放历史与收藏 ViewModel 注入 `computationDispatcher`（默认 `Dispatchers.Default`），派生链经 `flowOn` 移出主线程。
+- 同一层级只用同一档圆角；禁止同一页面出现 10 / 14 / 20 等未定义圆角。
+- 播放器步进按钮、主播放键、解锁按钮统一改用 `radiusPill` 或 `radiusControl`，不得再写 28 / 36 等特例圆角。
+- 焦点环圆角与组件形状一致。
 
-## 7. 交互与动效规范
+## 4. 间距
+### 4.1 基础阶梯（4dp 栅格）
+| Token | 值 | Token | 值 |
+|---|---|---|---|
+| `s1` | 4dp | `s6` | 24dp |
+| `s2` | 8dp | `s8` | 32dp |
+| `s3` | 12dp | `s10` | 40dp |
+| `s4` | 16dp | `s5` | 20dp |
 
-| 主题 | 规范 |
+### 4.2 布局基线（强制）
+| 场景 | 数值 |
 |---|---|
-| 手势参数 | `touchSlop` 来自系统；双击手势开启时单击在系统 `doubleTapTimeout`（约 300ms 防双击窗口）后触发，第二次按下在窗口内触发双击并取消待定单击（防双击误触）；关闭双击时单击抬起立即触发；长按使用系统 `longPressTimeoutMillis`；一次手势锁定横轴或纵轴；手势取消调用 cancel 回调回滚；TalkBack 触摸探索开启时禁用手势层 |
-| 触觉反馈 | 双击跳转、长按倍速起止：`LongPress`；播放/暂停、进度条起步与端点吸附：`TextHandleMove` 轻反馈；不逐帧震动 |
-| 磁吸档位 | 进度条 0%/100% ±1.2%；倍速预设 ±0.02x；音量 0%/100%/300% ±0.02；规则在 `domain` 纯函数并有单测 |
-| 图标尺寸 | 统一引用 `AppIconSize`（12/14/16/18/20/22/24/28/32/36/44dp 与 inline/compact/standard/large/extraLarge 语义别名）；`DesignSystemGateTest` 禁止界面散落数字 dp 图标尺寸 |
-| 按压覆盖层 | 全局唯一按压反馈为 `AppFocusIndication` 16% accent + 12% onAccent 圆角覆盖层（与焦点环同一 indication 节点），禁用 Material3 ripple；所有交互项（含底部导航与侧栏导航项）均使用同一覆盖层，经 `LocalIndication` 或 `clickable/selectable/toggleable(indication = focusIndication)` 接入，禁止再写 `drawPressOverlay = false` 或叠加 ripple，新控件使用非点击 Surface/Box + clickable(indication = focusIndication, role = …)；`AppFocusRing` 仅叠加焦点环，相应用户控件经共享 indication 覆盖层统一绘制按压反馈 |
-| 动效时长 | 统一引用 `ui/theme/Motion.kt` 的 `MotionDuration`：Micro 120 / Fast 140 / Standard 160 / Comfortable 180（同时作为延迟加载指示器出现前等待阈值）/ Entrance 220 / Slow 320ms；路由前进横向轻推 220ms+淡入、退出 160ms 淡出；播放器路由缩放淡入 0.92→1；设置一级/二级页 `AnimatedContent` 横向推入与返回；顶栏标题淡入淡出；主题卡边框与说明展开动画；横竖屏切换图标 0/90° 旋转并显示 HUD；控制层淡入 180ms / 淡出 160ms；HUD 显示 1.1s；自动隐藏 5s |
-| 缓动 | 同类进入与淡入统一 `MotionEasing.EmphasizedDecelerate`，退出与淡出统一 `MotionEasing.EmphasizedAccelerate`；位置与尺寸变化用 `MotionEasing.Standard`，滚动落位用 `MotionSpring.Smooth`；不使用 ease-in 做界面进入；HUD 缩放入场从 0.9 起；`DesignSystemGateTest` 门禁禁止界面散落数字 tween 与自定义曲线 |
-| 可中断与连续性 | 全部使用 Compose 动画 API（`AnimatedVisibility`/`tween`/`animate*AsState`）与系统 `ModalBottomSheet` 手势；弹簧/过渡可中断，不手写关键帧 |
-| 减弱动态效果 | Compose 动画自动遵循系统动画时长缩放（设为 0 时跳过动画）；不使用自定义无限装饰动画 |
-| 加载感知 | Room/本地查询加载指示器延迟 `MotionDuration.Comfortable`（180ms）出现，快速返回不闪现；转圈淡入 160ms、淡出 120ms |
-| 状态连续性 | 目录页按「视图 + 路径」记忆并恢复滚动位置；设置、主题、倍速、亮度开关、后台播放、应用内音量持久化；播放位置 5s 节流落盘（仅位置变化时写库，暂停/退出/切后台另存）；进程重建保留网格/列表模式与定时状态 |
-| 破坏性操作 | 移除导入文件夹先 `AlertDialog` 确认并说明原文件不被删除；导入防重复提交（`isImporting` 守卫 + 按钮禁用/加载态） |
-| TV 10-foot 适配 | 仅 TV 设备字号倍率额外 ×1.2（叠加应用 0.8–1.4 夹取，总倍率封顶 2.0×）；过扫描安全边距统一 32dp 横向 / 24dp 纵向，`AppNavHost` 对全部非播放页统一叠加并经 `LocalAppOverscanInsetsConsumed` 避免顶栏重复叠加，播放器路由由播放器内部处理过扫描，独立窗口与弹层经 `appTopSafeInsets`/`appSheetWindowInsets` 补齐 |
-| 反馈梯度 | HUD（1.1s 淡出）→ Snackbar（导入结果）→ 弹层（倍速/音量/定时）→ AlertDialog（移除确认、更新就绪） |
+| 页面左右留白 | 20dp（`s5`） |
+| 列表行左右 / 上下内边距 | 16dp（`s4`） / 12dp（`s3`） |
+| 分组之间 | 24dp（`s6`） |
+| 卡片内边距 | 16dp（`s4`） |
+| 标题 ↔ 副标题 | 4dp（`s1`） |
+| 图标 ↔ 文字 | 8dp（`s2`） |
+| 按钮 ↔ 按钮、芯片 ↔ 芯片 | 8dp（`s2`） |
+| 卡片 ↔ 卡片 | 12dp（`s3`） |
+| 分组标题 ↔ 首行内容 | 8dp（`s2`） |
+| 顶栏高度 | 56dp，左右内边距 20dp |
+| 底部导航栏高度 | 56dp + 导航栏安全区 |
+| 页面底部滚动留白 | 32dp（`s8`） + 导航栏安全区 |
+| 底部弹层左右 / 底部内边距 | 20dp（`s5`） / 24dp（`s6`） + 导航栏安全区 |
+| 列表可读最大宽 | 840dp（展开宽度居中；目录列表起始对齐） |
 
-主题切换时 LocalAppColors 在浅色或深色同侧主题间逐字段经 `animateColorAsState` 以 `MotionDuration.Comfortable` + `MotionEasing.Standard` 过渡，跨明暗立即取目标值。
+- `Spacing` 只用于间距与内边距，不得用于组件宽高、偏移或像素换算。
+- 禁止字面量 dp 散落在页面/组件：尺寸与内边距必须引用 `AppSpacing`、`AppComponentTokens` 或本规范表格中的组件 token。
 
-更完整的交互概念审计与后续清单见 `docs/interaction-design.md`。
+## 5. 描边与投影
+| 规则 | 要求 |
+|---|---|
+| 控件边界描边 | 1dp `borderControl` 用于可单独操作的控件边界：次要按钮、芯片、输入框、复选框、开关轨道等；取值与 `borderHairline` 相同，不设 3:1 阈值（§17 第 11 条）。 |
+| 弱边界描边 | 1dp `borderHairline` 只用于分隔线、菜单与气泡/提示条的弱边界；选中芯片用 1dp `accent`。 |
+| 可点击卡片例外 | 可点击卡片用 1dp `borderHairline`：卡片以标题文字标识可点击对象，不靠边界识别可点击性，因此用弱边界避免框线堆叠。 |
+| 静态容器 | 内容卡片、列表容器、弹层、页面区块不描边、不投影，靠留白与 `surfaceSunken` 区分。 |
+| 列表分隔线 | 仅同组条目之间使用 1dp `borderHairline`，左右缩进 16dp；分组之间不用分隔线，改用 24dp 留白。 |
+| 弹层 | 底部弹层与对话框只用 `scrim` 遮罩，不投影。 |
+| 锚定浮层 | 菜单、说明气泡、提示条不投影，用 `surface` 底 + 1dp `borderHairline` 区分；不用 scrim。 |
+| 禁止堆叠 | 禁止同一元素同时有描边与投影；禁止任何投影样式。 |
+| 焦点环 | 2dp `focusRing` 内描边；TV/键盘输入 3dp；圆角与组件形状一致。 |
 
-## 8. 素材与交付
+## 6. 图标
+### 6.1 规格
+- 图标集固定为 Lucide：24dp 视口、2dp 描边、圆头线帽与圆角连接、透明填充；唯一例外 `Star` 为实心变体。
+- 尺寸只有 **16 / 20 / 24 / 32dp** 四档，必须显式传 `size`：**16dp** 用于文字行内图标、按钮内前置/尾随图标、面包屑分隔；**20dp** 用于列表行次要操作、芯片内图标、菜单项图标、输入框前导/尾随图标、状态条图标；**24dp** 用于顶栏操作、图标按钮、底部导航栏、一级页签；**32dp** 只用于空态主图标与大面积占位。
+- 着色只用语义 token：默认 `textSecondary`；强调/选中 `textPrimary` 或 `accent`；禁用 `textTertiary`；accent 实底上用 `onAccent`；danger 状态用 `danger`。禁止 emoji 充当图标；禁止混用其他图标集；方向类图标统一 `autoMirror`（RTL 自动镜像）。
+- **长按说明**：所有图标按钮长按 400ms 或悬停 500ms 显示说明气泡；说明文字同时作为该按钮的无障碍描述（`contentDescription`）。覆盖率必须 100%，由门禁扫描全部图标按钮调用验证。
+- 含义需要解释才能懂的图标必须换成文字按钮或收进「更多」菜单；菜单项必须同时显示文字标签。
 
-- 字体：系统无衬线字体，无额外字体文件。
-- 启动图标：临时手绘文件夹+播放图标提供三款可切换样式（设置 → 外观 → 应用图标）：浅色原版、深色反色、黑框白芯（外围涂黑、中央播放三角纯黑）；每款含自适应前景/背景/单色层与 API 26/33 资源，通过 activity-alias 免重启切换；启动画面使用 `Theme.OneFrame.Splash.*`；图标母版与提案归档在 `docs/design-assets/`。
-- 系统表面图标：通知小图标 `ic_notification_oneframe`、快速设置磁贴 `ic_tile_playback` / `ic_tile_play` / `ic_tile_pause`、桌面小组件 `ic_widget_play` / `ic_widget_pause` 统一采用与 `AppIcons` 相同的 Lucide 描边几何（24dp 视口、2dp 线宽、Round 线帽与圆角连接、透明填充、无渐变）。着色按表面语义区分：通知小图标描边取 `@android:color/white` 的纯白单色 alpha 矢量；磁贴描边取 `@android:color/white` 由系统着色；小组件描边取 `@color/widget_progress`，浅色 Zinc 为 `#18181B`、深色为 `#FAFAFA`，在各自挂件表面可辨。例外：三款可切换启动图标（浅色原版 / 深色反色 / 黑框白芯）与自适应/启动画面资源属于品牌标记，保持独立绘制体系，不纳入 Lucide 描边规范；`AppIcons.Star` 为 Lucide 实心变体。`AppIcons.kt` 路径以 lucide-static v0.468.0 的 24×24 SVG 为基准，少量图标为按同一规约手写的等价路径，属性名按界面语义以 UpperCamelCase 命名并保留既有 Material 风格语义名；新增或替换图标不得另起第三套描边风格。`ThemeResourceConsistencyTest` 断言上述六个系统表面图标的网格、线宽、圆角、描边色与共享路径。
-- 主题色板：`ui/theme/Color.kt`；对比度门禁：`app/src/test/java/com/liyifan/oneframe/ui/theme/PaletteContrastTest.kt`；派生色一律在 `Color.kt` 定义，`DesignSystemGateTest` 禁止在 `Color.kt` 与 `AppFocusIndication` 之外调用 `copy(alpha = …)`。
+### 6.2 图标语义表（69 个，一图标一义）
+> 状态说明：`保留` = 含义唯一；`一图多义` = 当前多处语义冲突，须按「修正方案」收敛；`含义不明` = 必须替换；`未使用` = 删除。
 
-## 9. 验收、设计禁忌与速查卡
+| 图标名 | 唯一含义 | 允许使用的场景 | 禁止使用的场景 | 状态 |
+|---|---|---|---|---|
+| `Add` | 添加 / 新建 | 导入文件夹、新建标签、添加网络媒体、添加标签 | 删除、关闭、单纯打开 | 保留 |
+| `ArrowBack` | 返回 / 上一项 | 顶栏返回、上一帧、上一首 | 关闭弹层、收起键盘、前进 | 保留 |
+| `ArrowForward` | 前进 / 下一项 | 下一帧、下一首 | 进入详情、播放 | 保留 |
+| `AspectRatio` | 画面比例 | 播放器画面比例设置 | 屏幕旋转、全屏切换 | 保留 |
+| `Check` | 选中 / 完成标记 | 芯片选中、菜单当前项、勾选态 | 独立操作按钮 | 保留 |
+| `CheckBox` | 全选（三态之全选） | 标签多选全选 | 单选、普通确认 | 保留 |
+| `CheckBoxOutlineBlank` | 未选（三态之未选） | 标签多选无选中 | 普通未选控件、开关 | 保留 |
+| `ChevronRight` | 进入下一级 / 路径分隔 | 设置入口行、面包屑分隔、进入文件夹 | 返回、播放 | 保留 |
+| `Close` | 关闭 / 清除 | 关闭弹层与提示、清空输入、移除标签 | 删除持久数据 | 保留 |
+| `Delete` | 删除数据（与 `DeleteOutline` 重复） | 无 | 全项目禁止使用 | 未使用 |
+| `DeleteOutline` | 删除 / 移除持久数据 | 移除文件夹/媒体/标签/历史、清空确认 | 关闭弹层、清空输入 | 保留 |
+| `Edit` | 编辑 / 重命名 | 重命名文件夹、重命名/编辑标签与标题 | 保存、写入 | 保留 |
+| `ErrorOutline` | 错误状态 | 加载失败、错误空态、错误状态条 | 删除确认、普通提醒 | 保留 |
+| `FastForward` | 快进 | 播放器快进按钮、快进 HUD | 下一集、倍速 | 保留 |
+| `FastRewind` | 快退 | 播放器快退按钮、快退 HUD | 上一集 | 保留 |
+| `FileDownload` | 导出播放列表 / 下载 | 无（须替换：导出播放列表改文字或菜单文字项，下载改专用下载图标并配文字） | 顶栏无文字图标按钮 | 含义不明 |
+| `FileUpload` | 导入播放列表 | 播放列表导入菜单项（必须配文字） | 文件上传、备份导出 | 保留 |
+| `FilterList` | 筛选 | 目录/历史/收藏筛选入口与空态 | 排序、搜索 | 保留 |
+| `FolderOpen` | 文件夹 / 子文件夹 | 子文件夹、打开所在文件夹、空文件夹占位 | 一级页签（改用媒体库图标）、音频/视频占位 | 一图多义 |
+| `GridView` | 网格视图 | 切换为网格视图 | 列表视图、全屏 | 保留 |
+| `History` | 播放历史 | 历史页签与入口 | 最近播放文字入口、重播 | 保留 |
+| `IndeterminateCheckBox` | 部分选中 | 标签三态部分选中 | 全选、未选 | 保留 |
+| `Info` | 信息 / 说明 | 说明入口、信息提示 | 错误、警告 | 保留 |
+| `Link` | 网络链接 / 直链媒体 | 网络媒体入口、外部链接、分享链接 | 本地文件、文件夹 | 保留 |
+| `Lock` | 锁定 | 播放器触控锁定、权限受限说明 | 解锁、隐私说明 | 保留 |
+| `LockOpen` | 解锁 | 播放器解锁按钮、解锁 HUD | 锁定、打开目录 | 保留 |
+| `Merge` | 合并 | 合并文件夹到父级、合并标签 | 拆分、移动 | 保留 |
+| `MicOff` | 麦克风禁用 | 无 | 全项目禁止使用 | 未使用 |
+| `MoreVert` | 更多操作 | 行尾/卡片溢出菜单触发 | 排序、筛选、导航 | 保留 |
+| `Movie` | 视频媒体类型 | 视频缩略图占位与类型标识 | 播放动作、录制 | 保留 |
+| `MusicNote` | 音频媒体类型 | 音频缩略图占位与音轨类型标识 | 歌词占位（改专用歌词图标）、播放动作 | 一图多义 |
+| `OpenInNew` | 外部打开 | 浏览器/系统应用打开入口 | 分享、站内跳转 | 保留 |
+| `Pause` | 暂停 | 播放中控制按钮、暂停 HUD | 停止、关闭 | 保留 |
+| `PhotoCamera` | 截图 / 保存画面 | 保存当前画面、截图 HUD | 录制屏幕、相册 | 保留 |
+| `PictureInPictureAlt` | 画中画 | 进入画中画按钮 | 全屏、小窗开关 | 保留 |
+| `PlayArrow` | 播放动作 | 播放按钮、播放 HUD | 观看中状态徽标（改用文字或 `Clock`） | 一图多义 |
+| `PlaylistPlay` | 播放全部 / 队列开始播放 | 播放全部、播放队列开始 | 队列菜单触发（改用 `QueueMusic`）、导入导出 | 一图多义 |
+| `QueueMusic` | 播放队列 | 播放队列入口、队列页标题 | 播放列表导入/导出、播放全部 | 保留 |
+| `Refresh` | 刷新 / 重新扫描 | 刷新媒体库、重新扫描、重新检测 | 重试播放、同步 | 保留 |
+| `Remove` | 减少 / 减号 | 步进减量（倍速、亮度、定时） | 删除数据、收起 | 保留 |
+| `Repeat` | 循环播放模式 | 循环播放模式按钮与 HUD | A-B 循环（改专用 A-B 图标或文字） | 一图多义 |
+| `Replay` | 重播 / 重试 | 重新播放、重试失败加载 | 重置观看进度（改文字或 `RotateCcw`） | 一图多义 |
+| `Search` | 搜索 | 搜索入口、搜索框前导 | 筛选 | 保留 |
+| `SearchOff` | 无搜索结果 | 搜索无结果空态 | 加载失败 | 保留 |
+| `Sell` | 标签 | 标签徽标、标签选择、添加标签、标签管理 | 价格、收藏 | 保留 |
+| `Settings` | 设置 | 设置页签、播放设置入口 | 更多菜单、筛选 | 保留 |
+| `Share` | 分享 | 分享文件、链接、时间点、录屏 | 外部打开、导出播放列表 | 保留 |
+| `Shuffle` | 随机播放 | 随机播放全部 | 循环、排序乱序 | 保留 |
+| `SkipNext` | 下一项 | 下一集、下一首、播放下一个 | 快进 | 保留 |
+| `SkipPrevious` | 上一项 | 上一集、上一首 | 快退 | 保留 |
+| `Sort` | 排序 | 排序菜单触发与排序菜单项 | 筛选 | 保留 |
+| `Speed` | 倍速 | 倍速入口、倍速 HUD、长按倍速提示 | 快进 | 保留 |
+| `Star` | 已收藏（实心） | 已收藏状态、取消收藏操作 | 评分、推荐 | 保留 |
+| `StarBorder` | 未收藏（描边） | 未收藏状态、添加收藏、收藏页签 | 已收藏状态 | 保留 |
+| `StopCircle` | 停止录制 | 停止屏幕录制 | 停止播放、关闭弹层 | 保留 |
+| `Subtitles` | 字幕 | 字幕入口、字幕轨选择、外挂字幕 | 歌词、说明文字 | 保留 |
+| `Timer` | 定时停止 | 睡眠定时入口与 HUD | 历史时间、计时器录制 | 保留 |
+| `Undo` | 撤销 | 撤销上一步操作、队列移除撤销 | 返回、重做 | 保留 |
+| `Videocam` | 录制屏幕 | 开始录制屏幕、录制成功 | 视频媒体类型、画中画 | 保留 |
+| `VideocamOff` | 录制失败 / 关闭录制 | 录屏失败提示 | 无视频类型、音量静音 | 保留 |
+| `ViewAgenda` | 列表视图 | 切换为列表视图 | 网格视图、菜单 | 保留 |
+| `VisibilityOff` | 隐藏媒体 | 隐藏媒体入口、隐藏媒体页、隐藏状态 | 隐私说明、关闭显示 | 保留 |
+| `VolumeUp` | 音量 | 音量按钮、音量 HUD、音量设置 | 静音状态、音轨 | 保留 |
+| `VolumeX` | 静音 | 静音按钮、音量 0 HUD | 音量正常状态、录制关闭 | 保留 |
+| `WarningAmber` | 警告 | 非阻塞限制提示、警告状态条与空态 | 错误、破坏操作确认 | 保留 |
+| `WbSunny` | 亮度 | 亮度设置入口与亮度 HUD | 浅色主题切换、天气 | 保留 |
+| `Fullscreen` | 进入全屏 | 进入全屏按钮 | 退出全屏、画中画 | 保留 |
+| `ExitFullscreen` | 退出全屏 | 退出全屏按钮 | 进入全屏 | 保留 |
+| `CheckCircle` | 完成 / 就绪 | 成功完成状态、更新就绪、操作完成 | 普通选中、错误 | 保留 |
 
-### 9.1 验收清单
+**图标表统计**：共 69 个；`一图多义` 6 个（`FolderOpen`、`MusicNote`、`PlayArrow`、`PlaylistPlay`、`Repeat`、`Replay`）；`含义不明` 1 个（`FileDownload`）；`未使用` 2 个（`Delete`、`MicOff`）。W0 需按修正方案新增媒体库图标（如 `Library`）、歌词图标、A-B 图标、重置进度图标与下载图标，并删除两个未使用图标。
 
-- [ ] `./gradlew testDebugUnitTest` 通过：`PaletteContrastTest`（9 套主题文字/语义色含 `surfaceElevated`/`surfaceHigh` 与 `onError/error` ≥4.5:1、字幕四种文字色对 `SubtitlePreviewBackground` ≥4.5:1 且黑色描边 ≥3:1、一级文字 ≥7:1、图形与控件边框与焦点环 ≥3:1、开关边界 ≥3:1、媒体遮罩按白/灰/黑合成后白字与 overlay 色 ≥4.5:1、Hero 遮罩单调且顶部/正文 ≥0.78、黑遮罩只暴露四档与白叠层两档、高对比模式全配对 ≥4.5:1、无蓝紫相位、派生色 token 固定透明度与 RGB 一致性）、`ThemeResourceConsistencyTest`（九套主题在 values/v27/v31 与启动色/强调色资源一致，纯黑 OLED 无浅色回落，res 下全部色值字面量与 Color.kt 调色板同源，系统表面图标 24dp/2dp 圆角描边规范与着色语义）、`DesignSystemGateTest`（仅主题内硬编码颜色、仅 `Color.kt`/`AppFocusIndication` 允许 `copy(alpha = …)`、Motion token、AppIconSize 尺寸 token、多形态预览覆盖与首页列数/导航侧栏及设置概览分组摘要保真）、`AccessibilityGateTest`（Icon contentDescription 与图标按钮可访问名称、Rounded 图标白名单）。
-- [ ] 多形态因子预览：`ui/theme/FormFactorPreviews.kt` 提供 Phone / Foldable / Tablet / Desktop 四档 `@Preview`（各覆盖首页文件夹网格组件、目录列表行、设置概览、播放控制层），与 `DesignSystemPreviews.kt` 共 34 个预览；首页为组件级样张（复用 `ScreenLayoutPolicy.gridColumns` 真实列数并在 ≥600dp 接入 `HomeNavigationRail`，不声称为完整首页），设置概览经 `SettingsOverviewPreviewContent` 复用真实 `settingsOverviewGroups`、摘要生成与搜索框；仅用于 Android Studio 与 `android preview render` 无设备出图，不引入截图测试依赖。
-- [ ] `./gradlew assembleDebug`、`./gradlew lintDebug` 通过；`compileDebugAndroidTestKotlin` 与 `connectedDebugAndroidTest` 通过。
-- [ ] 浅色与深色主题分别检查：状态栏/导航栏图标明暗、卡片描边、弹层、输入与选中态对比度。
-- [ ] 触控目标 ≥48dp（芯片 ≥48dp），相邻热区 ≥8dp；屏幕阅读器标签与选中语义完整。
-- [ ] 动态字号：设置页、隐藏管理页在 1.5×/2.0× 字号可见，首页/目录/播放器 2.0× 端到端冒烟通过；提交前补充 320dp 小屏 + 横屏 + 最大字号排版压力检查与固定高度卡片截断检查。
-- [ ] 主题巡检：九套主题 × 四屏（设置/目录/首页/播放器）36 张 + 字号巡检 6 张共 42 张基线已归档在 `docs/design-assets/theme-screens/`（`./scripts/theme-audit.sh` 重新生成）；`./scripts/theme-audit.sh --compare` 使用 ImageMagick RMSE 自动像素对比（默认阈值 0.03，解析失败或截图缺失即失败）；`scripts/docs-gate.py` 断言基线数量 = `AppThemeId.entries.size × 4 + 6`。
-- [ ] golden 截图回归：`app/src/test/screenshots` 共 72 张（Roborazzi）。首页、目录网格、设置概览、音频播放页：宽度 400/600/840dp × 字号 1.0/1.5 × 浅深 Zinc（48 张）；搜索页：3 宽度 × 1.0/1.5 浅色（6 张）；视频控制层：3 宽度 × 1.0/1.5 深色（6 张）；音轨弹层无外挂字幕态与已关联字幕态：400dp × 1.0/1.5/2.0 浅色（6 张）；目录空态与首页错误态：400dp × 1.0/1.5 浅色（4 张）；首页 RTL：400dp × 1.0/1.5 浅色（2 张）。`./gradlew :app:verifyRoborazziDebug` 校验；设置概览版本号在截图中固定为 0.0.0 以免随发版漂移。
-- [ ] 非文本对比与图标对比：开关、控件边框、功能图标、焦点环在各主题下 ≥3:1；媒体遮罩强调色按真实半透明合成底（白/灰/黑）≥4.5:1。
-- [ ] 交互规则（磁吸、触觉、乐观更新、延迟加载、滚动恢复）由单元测试或模拟器实测验证。
+## 7. 动效
+### 7.1 动效 Token（全部 spring，阻尼比固定 1.0，无回弹）
+| Token | Compose 参数 | 视觉时长 | 用途 |
+|---|---|---|---|
+| `motionMicro` | `spring(dampingRatio = 1f, stiffness = 1200f)` | 约 120ms | 按压、开关、选中态、退出、快速状态切换。 |
+| `motionShort` | `spring(dampingRatio = 1f, stiffness = 700f)` | 约 180ms | 提示进出、底栏显隐、列表项入场、页面转场。 |
+| `motionMedium` | `spring(dampingRatio = 1f, stiffness = 420f)` | 约 220ms | 底部弹层、展开与收回（同一元素）。 |
 
-### 9.2 Agent 速查卡
+### 7.2 进入与退出规范
+| 场景 | 进入 | 退出 | 档位 |
+|---|---|---|---|
+| 提示条 / 列表项 / 底栏 | 淡入 + 位移 Y 8dp→0 | 淡出 + 位移 Y 0→4dp | 进 `motionShort`；出 `motionMicro` |
+| 页面转场 | 淡入 + 位移 8dp→0 | 淡出 + 位移 0→4dp | 进 `motionShort`；出 `motionMicro` |
+| 底部弹层 / 展开区 / 进度条展开收回 | 淡入 + 位移 8dp→0（弹层由底部滑入） | 淡出 + 位移 0→4dp（弹层向下滑出） | `motionMedium` |
+| 主题切换 | 同一元素颜色过渡（`animateColorAsState`，短 spring） | 同左 | `motionShort` |
+| 按压反馈 | 缩放至 0.98 | 回到 1.0 | `motionMicro` |
+| 加载指示器 | 延迟 180ms 后才淡入 | 淡出 | 进 `motionShort`；出 `motionMicro` |
 
-三行速查：**默认锌白石墨**；**强调色只给主按钮填充/进度条/选中指示/激活图标，普通文字与图标不用**；**浅深双主题 + 48dp + 发丝描边**。
+- 同一事物的状态变化必须由同一元素完成（如播放器常驻细进度条 ↔ 完整进度条展开收回、锁定态显示 ↔ 解锁入口、顶部标题文本更新），禁止用两个元素交叉淡入淡出。
+- 遵循系统「移除动画」设置：系统动画时长缩放为 0 时，直接到达目标状态，不做位移、缩放与淡入淡出。
+- 禁止无限循环装饰动画；列表滚动落位可用 `motionMedium` spring。
 
-### 9.3 系统辅助功能适配
+### 7.3 禁止项
+- 禁止回弹或过冲（`dampingRatio` 不得小于 1.0）。
+- 禁止放大超过 1.0 的弹出与转场（删除旧播放页 0.92 缩放转场与旧 TV 焦点 1.05 放大）。
+- 禁止两个元素交叉淡入淡出（顶层标题、常驻进度条与完整进度条必须同元素过渡）。
+- 禁止 `tween`、Material 3 easing 曲线、关键帧动画与自写缓动；禁止页面散落数字时长与自定义曲线。
+- 禁止去掉按压反馈或跳过减动降级。
 
-- **高对比度文字**：`OneFrameTheme` 读取系统 `high_text_contrast_enabled`（Secure/Global）后经 `AppColors.withHighContrast` 将次要/三级文字以及 `outline`/`borderSubtle` 并入 `textPrimary`，并把 `accentContainer` 映射到 `surfaceHigh`、`onAccentContainer` 映射到 `textPrimary`；`PaletteContrastTest` 断言增强后全部语义配对（含 `accent`/`accentContainer`、`onAccentContainer`/`accentContainer`、`surfaceHigh` 前景）≥4.5:1。
-- **减弱动态效果**：全部显隐/转场使用 Compose `tween`/`animate*AsState`，自动遵循系统 animator duration scale（设为 0 时跳过动画），无自定义无限装饰动画。
-- **大字号**：`FontScalePolicy` 将 1.3×/1.5×/2.0× 夹取到 0.8–1.4 后叠加系统字体缩放；TV 设备经 `computeCombinedFontScale` 再叠加 1.2× 且总倍率封顶 2.0×；字号巡检截图与端到端冒烟覆盖关键页面。
+## 8. 触觉反馈
+四档语义，全部通过 `AppHaptics` 调用；所有共享可点击组件内置触觉，页面不得手写平台触觉 API。
 
-### 9.4 平面层次与替代手法
+| 档位 | 语义 | 触发场景 | Android 映射 |
+|---|---|---|---|
+| `tap` | 普通点击 | 按钮、图标按钮、列表行、卡片、菜单项点击；单次快进快退位移；连续快进/连续拖动只在起步与停止各一次 | `HapticFeedbackConstants.CLOCK_TICK` |
+| `select` | 选择切换 | 开关、芯片选中、单选与复选框、页签切换、锁定倍速确认 | `HapticFeedbackConstants.CONTEXT_CLICK` |
+| `primary` | 主操作 | 主按钮（播放/暂停、导入、确认主操作） | `HapticFeedbackConstants.CONFIRM`（API 26–29 回退 `LONG_PRESS`） |
+| `destructive` | 破坏操作 | 删除、移除、清空、重置等破坏操作及其确认 | `HapticFeedbackConstants.REJECT`（API 26–29 回退 `LONG_PRESS`） |
 
-- **无投影策略**：全应用采用平面发丝描边与色阶层次，卡片与页面不使用投影；仅系统弹层/模态底部弹层保留平台阴影，`AppDropdownMenu` 保留 `AppComponentTokens.MenuShadowElevation = 3dp` 的平台下拉菜单低阴影。
-- **阴影例外规则**：默认无投影；平台浮层阴影必须采用单一光源（统一向下偏移 + 柔化模糊），禁止零偏移彩色光晕。
-- **禁用渐变/玻璃后的替代手法库**：1dp `borderSubtle` / `controlBorder` 发丝描边、`background → surface → surfaceElevated → surfaceHigh` 四层色阶、留白与负空间、单一 `accent` 强调色、等宽数字与图标形状编码。
+- 遵循系统触觉设置：系统触觉关闭或应用触觉开关关闭时不触发任何触觉。
+- 连续移动（长按加速、进度条拖动）只在起步与停止各触发一次 `tap`，禁止每步或每帧触发。
+- 禁用、加载中与不可用控件不触发触觉。
 
+## 9. 手势语法（播放器）
+> 来源：`docs/backlog/redesign-2026-12/02-interaction-decisions.md`，W1 照此实现。
 
-### 9.5 空态与中文小字号
+| 手势 | 语义 | 参数与边界 |
+|---|---|---|
+| 单击视频画面 | 切换控制层显隐；常驻细进度条展开为完整进度条 | 同一元素状态过渡；常驻细条不接收点击，热区在完整进度条上。 |
+| 双击左 / 右半屏 | 快退 / 快进 | 默认快退 5s、快进 10s，可分别配置；连续双击累加；HUD 显示累计位移。 |
+| 暂停时双击左 / 右半屏 | 逐帧 | 视频约 33ms/帧；音频 1s。 |
+| 按住快退 / 快进按钮 | 连续加速移动 | 按下立即一步；0–0.6s 每 0.3s 1s；0.6–2s 每 0.2s 2s；>2s 每 0.15s 5s；松手即停；HUD 显示累计位移。 |
+| 进度条精细拖动 | 精确落点 | 拖动时时间轴放大并显示帧预览与时间码。 |
+| 长按任意位置 | 临时倍速 | 倍率 = `clamp(当前倍速 × 1.5, 1.5, 3.0)`。 |
+| 临时倍速态 + 横向滑动 | 调速 | 每 24dp 对应 0.1x，范围 0.5–3.0，向右更快。 |
+| 临时倍速态 + 下滑 | 锁定当前倍率 | 松手后倍率保持；绑定常驻倍速胶囊（如 `1.5×`），点击取消锁定。 |
+| 临时倍速态 + 上滑 | 取消临时倍速 | 回到原倍速。 |
+| 死区 | 防止误触滑动 | 进入临时倍速态后位移 < 12dp 不判定为横向/纵向滑动。 |
+| 持久化 | 临时与锁定倍速都不写入持久状态 | 下次打开回到默认 1.0x。 |
 
-- **空态素材体系**：统一采用 Lucide 图标（`AppIcons`，经 `AppIconSize` 着色）+ 56dp 圆角容器（`EmptyState`），空态默认使用 textSecondary 中性图标与 surfaceElevated 容器（可显式传入 error/warning 色），强调色只留给主操作；不使用额外插画色板，保持九套主题一致。
-- **中文小字号字重**：SemiBold 仅用于 14sp 及以上的 `titleSmall` / `labelLarge` 等；12sp/11sp 及以下标签统一 Medium（`labelMedium` / `labelSmall`），禁止在 `NetworkMediaDialog` 收藏标志、`FolderTagDialog` 预设芯片、`FilterChips` 等小字号处覆盖 SemiBold，避免低字号中文笔画粘连；`ChoiceChip` 选中态由组件统一处理。
-- **多窗口最小宽度**：320dp 宽度归类 COMPACT，网格保持最小两列、主题网格两列、内容不强制限宽，由 `ScreenLayoutPolicy.widthClass` 统一判定。
+- 触觉：单次位移一次 `tap`；连续移动只在起步与停止各一次 `tap`；锁定倍速用一次 `select`。
+- 进度条靠近 0% / 100% 各 1.2% 磁吸到端点；倍速预设 ±0.02x、音量 0% / 100% / 300% ±0.02 磁吸。
 
-模块化导航见 `docs/design-system-modules.md`；未实施项决策见 `docs/decision-log.md`；素材与命名规范见 `docs/design-assets/asset-naming.md`。
+## 11. 提示通道
+### 11.1 全局唯一提示宿主
+- `AppNoticeHost` 位于应用根部，全局唯一；禁止各页面自建 Snackbar 宿主，禁止 `Toast.makeText`（门禁扫描）。
+- 同一时刻只显示一条提示。带撤销动作的提示（`undoable`）停留 **6 秒**，普通提示停留 **4 秒**；普通提示与带撤销提示都排队，不丢弃。队列上限 3 条；超出时丢弃最旧的普通提示，带撤销的提示永不丢弃。
+- 关闭方式：可上滑或左右滑动关闭；可点关闭按钮；不阻塞操作、不抢焦点、不覆盖系统栏安全区。
+- 视觉：`surface` 底 + 1dp `borderHairline` + `radiusControl` 12dp，最小高 48dp，左右内边距 16dp、上下 12dp，距底部 16dp + 导航栏安全区，左右各留 20dp；正文 `body` 15/400 `textPrimary`；操作文字 `label` 13/500 `accent`；关闭按钮 `Close` 16dp，热区 48dp、视觉 40dp。
+- 唯一消息模型 `AppNotice`（文本/资源/复数、可选撤销动作）；删除旧 `AppUiMessage` 与 `AppUndoSnackbarMessage` 双模型。
 
+### 11.2 其他反馈通道
+| 通道 | 用途 | 规则 |
+|---|---|---|
+| `AppStatusBanner` | 持久非阻塞状态（更新下载、权限受限、扫描失败） | 内联于内容顶部；`surfaceSunken` 底、`radiusControl` 12dp、无描边、内边距 12/16dp；图标 20dp；可关闭，不遮挡内容。 |
+| `AppBottomSheet` | 设置面板、列表选择、详情 | 顶角 `radiusSheet` 24dp，`surface` 底，只配 `scrim`，可下滑关闭，内容左右 20dp、底部 24dp；拖柄 32×4dp `radiusPill` `borderControl`。 |
+| `AppConfirmSheet` | 确认与破坏性操作 | 优先于对话框；标题 `heading`、正文 `body`；默认焦点在取消；可下滑关闭等于取消；破坏操作按钮用 `danger` 实底。 |
+| `AppAlertDialog` | 仅输入表单等必须模态且不适合弹层的场景 | 宽最大 360dp，`radiusCard` 18dp，`surface` 底，`scrim` 遮罩，无投影，内边距 24dp，按钮右对齐间距 8dp。 |
+| HUD | 播放器瞬时状态（音量、倍速、步进、定时） | 仅播放器覆盖层使用，1.1s 自动消失；不承载可撤销操作。 |
 
-### 9.6 评估记录（Material You / 可读行宽 / APCA / 品牌展示背景）
+## 12. 可逆性与撤销
+### 12.1 判定规则
+| 操作类型 | 执行策略 | 反馈 |
+|---|---|---|
+| 可逆（能通过事务快照或软删除真正恢复） | 先执行，不弹确认；给带「撤销」的提示，停留 6s | 提示带撤销按钮；撤销立即生效并关闭提示。 |
+| 不可逆（无法恢复或恢复成本高） | 必须先确认（优先 `AppConfirmSheet`，默认焦点在取消，确认按钮用 danger） | 确认后才执行；禁止提供假撤销。 |
 
-- **Material You 动态取色（VIS-A23）**：不启用系统动态取色，避免引入用户壁纸中的蓝色/青色系与对比度不可控风险；保留九套人工校准主题。若未来提供动态中性色，须先经过 `PaletteContrastTest` 的对比度、色弱与表面 ΔL 门禁。
-- **可读行宽（VIS-C23）**：设置页与关于页在 expanded 宽度通过 `contentMaxWidthDp = 840dp` 居中限宽，约 65–75ch；长说明文本不跨满屏。目录页列表同样限宽 840dp 但起始对齐，使列表首列与网格首列共享基线；其余列表页居中。
-- **APCA 补充评估（VIS-G13）**：当前以 WCAG 2.1 AA（4.5:1 文本 / 3:1 非文本）作为强制门禁；APCA 仅作为后续可选参考，不替代现有自动断言。
-- **品牌展示背景（VIS-B27）**：采用暖纸编辑（浅色）与深墨影院（深色）两套背景；其余 8 种展示背景（void/frosted/fluid/spotlight/analog_liquid/led_matrix/iridescent/morning/clinical）不纳入应用内视觉，避免玻璃/流体效果与无渐变原则冲突。
+- 撤销必须**真正恢复数据**：写库使用事务快照或软删除标记；撤销栈至少保存最近一条快照；撤销回调必须幂等，连续操作各自独立撤销。
+- 边界：撤销窗口内进程被杀或应用重启时，撤销记录在 24 小时内仍可恢复；撤销记录持久化在数据库。W0 只提供基础设施与单测，各页面在 W1–W4 接入。
+- 撤销提示显示期间，后续提示排队等待，不得顶掉带撤销的提示。
 
-## 10. 变更记录
+### 12.2 操作清单
+| 操作 | 类型 | 执行前确认 | 撤销恢复方式 |
+|---|---|---|---|
+| 清空最近播放 / 清空播放历史 | 可逆 | 否 | 事务快照恢复原记录与顺序。 |
+| 历史单条 / 批量移除、隐藏媒体 | 可逆 | 否 | 按条目 id 快照恢复。 |
+| 导入文件夹合并到父级 | 可逆 | 否 | 事务回滚子文件夹行与关联。 |
+| 目录批量移除、移除当前媒体、移除导入文件夹 | 可逆 | 否 | 软删除/快照恢复记录与标签、字幕、歌词关联；原文件不动。 |
+| 重置观看进度 / 标记未看完 | 可逆 | 否 | 保存进度快照并恢复。 |
+| 标签删除、标签合并 | 可逆 | 否 | 快照恢复标签、媒体关联与顺序。 |
+| 移除播放队列项 | 可逆 | 否 | 按原位置插回。 |
+| 恢复默认设置 | 可逆 | 否 | 保存设置快照 6s 内可恢复。 |
+| 清理缩略图 / 进度预览缓存 | 不可逆 | 是 | 缓存删除后无法真正恢复，不提供假撤销。 |
+| 系统跳转、卸载等外部动作 | 不可逆 | 是 | 无撤销。 |
 
+## 13. 组件清单
+> 通用尺寸约定：按钮/输入框触控高度 44dp 或 48dp；所有可点控件触觉由组件内置；所有图标按钮必须带说明。以下「何时不用」是硬约束。
+
+| 组件 | 用途 | 变体 | 状态 | 尺寸与内边距 | Token 用法 | 何时不用 |
+|---|---|---|---|---|---|---|
+| `AppTopBar` | 页面顶栏 | 标准 / 带副标题 / 搜索态 / 多选态 | 默认 | 高 56dp，左右 20dp；返回与操作图标按钮热区 48dp、视觉 40dp；标题 `title` 22/600，副标题 `caption`；操作间距 8dp | `bg` 底、无底线、标题 `textPrimary`、副标题 `textSecondary` | 播放器沉浸页（用覆盖层顶栏）；空态页可用标题块代替。 |
+| `AppButton` | 文字按钮唯一组件 | `primary` / `secondary` / `destructive` / `ghost` | 默认 / 按下 / 禁用 / 加载 | 热区 48dp、视觉 44dp（`ghost` 视觉 40dp），最小宽 88dp，左右内边距 20dp；文字 `label` 13/500；图标 16dp；图标间距 8dp；按钮间距 8dp | `primary`：`accent` 底 `onAccent` 字 `radiusPill`；`secondary`：`surface` 底 1dp `borderControl` `textPrimary` `radiusControl`；`destructive`：`danger` 底 `onDanger` 字 `radiusPill`；`ghost`：无底无描边 `accent` 字 | 列表行整行操作用行点击；图标专用操作用图标按钮。 |
+| `AppIconButton` | 图标按钮 | 顶栏 / 列表行次要操作 / 圆形（播放器） | 默认 / 按下 / 选中 / 禁用 | 热区 48×48dp、视觉 40×40dp，圆角 `radiusControl` 12dp（圆形变体 `radiusPill`）；图标 24dp（列表行 20dp）；按下缩放 0.98 | `textSecondary` 默认，激活 `textPrimary` 或 `accent`，禁用 `textTertiary`；按下底 `surfaceSunken` | 有文字含义更清楚的操作用 `AppButton` 或菜单文字项；禁止无说明图标按钮。 |
+| `AppTextField` | 单行/多行输入 | 标准 / 错误 / 多行 / 搜索框 | 默认 / 聚焦 / 错误 / 禁用 | 高 48dp，左右内边距 16dp，圆角 `radiusControl` 12dp；输入文字 `body` 15/400 `textPrimary`；标签/占位 `caption`；前置图标 20dp | `surface` 底 + 1dp `borderControl`；聚焦 2dp `focusRing`；错误 1dp `danger` + `caption` `danger`；禁用 `surfaceSunken` + `textTertiary` | 只读信息用文本行；无需输入的筛选用芯片。 |
+| `AppSearchField` | 搜索输入 | 折叠 / 展开 | 默认 / 聚焦 / 有内容 | 高 44dp，左右 12dp，圆角 `radiusControl` 12dp；前导 `Search` 20dp；清除 `Close` 20dp 图标按钮热区 48dp、视觉 40dp | `surfaceSunken` 底无描边；聚焦 2dp `focusRing` | 全局搜索入口用顶栏图标按钮；单项筛选用芯片。 |
+| `AppCard` | 内容卡片 | 静态 / 可点击 | 默认 / 按下 / 选中 | 圆角 `radiusCard` 18dp，内边距 16dp；卡片间距 12dp；可点击卡 1dp 描边 | 静态：`surface` 底无描边；可点击：1dp `borderHairline`（例外：卡片靠标题文字标识可点击性）；按下底 `surfaceSunken` + 0.98；选中 `accentSoft` 底 | 单个条目用列表行；不做无意义卡片套卡片。 |
+| `MediaListRow` | 媒体/文件夹/设置列表行 | 媒体行 / 文件夹行 / 设置项行 / 开关行 | 默认 / 按下 / 选中 / 禁用 | 左右 16dp、上下 12dp，最小高 64dp；缩略图 96×54dp 圆角 `radiusSmall` 8dp；文字与缩略图间距 12dp；标题 `item` 15/500 最多 2 行，副信息 `caption`；行尾图标按钮热区 48dp、视觉 40dp；分隔线 1dp 左右缩进 16dp | `bg` 底、按下 `surfaceSunken`、选中 `accentSoft`；分隔线 `borderHairline`；缩略图无静态描边 | 详情正文用页面段落；空态用 `EmptyState`。 |
+| `AppChoiceChip` | 单选/多选/筛选芯片 | 单选 / 开关筛选 / 标签筛选 | 未选 / 选中 / 禁用 | 热区 48dp、视觉 36dp，最小宽 44dp，左右 12dp，圆角 `radiusSmall` 8dp；文字 `label` 13/500；图标 20dp；芯片间距 8dp | 未选：`surface` 底 + 1dp `borderControl` + `textSecondary`；选中：`accentSoft` 底 + `onAccentSoft` + 1dp `accent`；禁用 `surfaceSunken` + `textTertiary` + `borderHairline` | 长文字选项或 ≥4 项用底部弹层单选列表；纯执行操作不用芯片。 |
+| `AppSwitch` | 布尔开关 | 设置行内 / 独立 | 开 / 关 / 禁用 | 轨道 40×24dp 圆角 `radiusPill`，滑块 20dp，热区 48dp | 开：`accent` 轨道 + `surface` 滑块；关：`surfaceSunken` 轨道 + 1dp `borderControl`；禁用 `textTertiary` | 多选一用分段芯片；立即执行动作不用开关。 |
+| `AppCheckbox` / `AppRadio` | 勾选与单选 | 复选框 / 单选圆点 / 三态 | 未选 / 选中 / 部分 / 禁用 | 图形 20dp，热区 48dp；复选框 `radiusSmall` 8dp，单选 `radiusPill` | 选中 `accent` 填充 + `onAccent` `Check` 20dp；未选 1dp `borderControl` | 单个布尔项用 `AppSwitch`；选项少且需全宽点击用列表行单选。 |
+| `AppSlider` / `AppSeekBar` / `AppLinearProgress` | 滑杆与进度条 | 带滑块滑杆 / 进度条 / 常驻细条 / 线性进度 | 默认 / 拖动 / 禁用 | 进度条高 4dp 圆角 `radiusPill`；滑块 16dp 圆形；触摸热区高 48dp；拖动时间气泡用 `caption` | 轨道 `surfaceSunken`；已播 `accent`；缓冲 `borderControl`；滑块 `accent` + 2dp `surface` 边；下载进度不覆盖颜色 | 精确数值输入用步进按钮 + 数字；多档离散用芯片或弹层；无进度数据用 `AppSpinner`。 |
+| `AppBottomSheet` | 底部弹层 | 设置面板 / 选择列表 / 详情 | 展开 / 关闭中 | 顶角 `radiusSheet` 24dp；左右 20dp、底部 24dp + 导航栏安全区；拖柄 32×4dp；最大高 90% 屏高 | `surface` 底；`scrim` 遮罩；拖柄 `borderControl`；无投影 | 仅确认用 `AppConfirmSheet`；必须输入表单且屏幕空间不足用 `AppAlertDialog`。 |
+| `AppConfirmSheet` | 确认弹层 | 普通确认 / 破坏确认 | 确认中（防重复） | 同底部弹层；标题 `heading` 17/600；正文 `body` 15/400 `textSecondary`；按钮高 44dp，间距 8dp，纵向全宽或横向等宽 | 确认用 `primary` 或 `danger`；取消用 `ghost`/`secondary`；默认焦点在取消；可下滑关闭 | 可逆操作不用它（直接执行给撤销提示）；设置选择不用它。 |
+| `AppAlertDialog` | 极简对话框 | 输入表单 / 系统约束场景 | 默认 / 提交中 | 最大宽 360dp，圆角 `radiusCard` 18dp，内边距 24dp；标题 `heading`，按钮右对齐间距 8dp | `surface` 底、`scrim` 遮罩、无投影 | 其他场景一律用 `AppBottomSheet` 或 `AppConfirmSheet`。 |
+| `AppDropdownMenu` | 下拉菜单 | 操作菜单 / 单选当前项 / 带图标 | 默认 / 禁用项 | 圆角 `radiusControl` 12dp，上下 8dp，项高 44dp，左右 12dp；图标 20dp；项文字 `body` 15/400 | `surface` 底 + 1dp `borderHairline`；破坏项 `danger`；选中 `Check` 20dp `accent`；无投影；关闭归还触发焦点 | 超过 7 项且需说明的选项用底部弹层；主操作不放进菜单。 |
+| `AppTooltip` | 图标说明气泡 | 长按 / 悬停 | 显示 | 圆角 `radiusSmall` 8dp，左右 10dp、上下 6dp；文字 `caption` 13/400 | `surface` 底 + 1dp `borderHairline`；无投影；长按 400ms、悬停 500ms；说明文字同时作 `contentDescription` | 有文字标签的按钮不强制；不要用于承载操作。 |
+| `AppNoticeHost` | 全局唯一提示条 | 普通 / 带撤销 | 显示 / 滑动关闭 | 最小高 48dp，左右 16dp、上下 12dp；圆角 `radiusControl` 12dp；底部 16dp + 安全区；行动文字 `label`；关闭按钮热区 48dp、视觉 40dp | `surface` + 1dp `borderHairline`；`body` 字；操作文字 `accent`；无投影；不阻塞；队列上限 3，溢出丢最旧普通提示 | 页面内持久状态用 `AppStatusBanner`；确认用底部弹层。 |
+| `AppStatusBanner` | 内联状态条 | 信息 / 警告 / 错误 | 默认 / 可关闭 | 内边距 12/16dp，圆角 `radiusControl` 12dp；图标 20dp；标题 `item` 15/500，说明 `caption` | `surfaceSunken` 底无描边；警告 `warning`、错误 `danger`，普通 `textSecondary` | 瞬时提示用 `AppNoticeHost`；不要用它重复顶栏标题。 |
+| `EmptyState` | 空态与错误态 | 空 / 无结果 / 错误 / 权限 | 默认 / 带主操作 | 图标容器 56dp 圆角 `radiusCard` 18dp，内图标 32dp；图标与标题间距 16dp；标题 `heading` 17/600，说明 `caption`；主操作 `AppButton(primary)` | 容器 `surfaceSunken`，图标 `textSecondary`（错误 `danger`，警告 `warning`）；居中且可滚动 | 列表已有内容时不用整页空态；小范围无结果可用单行说明。 |
+| `SelectionActionBar` | 多选底部操作条 | 单选操作 / 批量操作 | 显示 / 隐藏 | 固定底部导航上方，高 56dp + 安全区，左右 20dp；操作按钮热区 48dp、视觉 40dp；文字 `label` | `surface` 底 + 1dp `borderHairline`；数量 `textSecondary`；破坏项 `danger` | 普通浏览态不显示；不把主操作常驻在列表行内。 |
+| `AppSpinner` / `DelayedLoadingIndicator` | 加载指示 | 行内 / 居中 | 加载 | 20dp 直径，2dp 线宽；延迟 180ms 后淡入 | `textSecondary` 或 `accent`；进出用 `motionShort` / `motionMicro` | 已知 0ms 完成不显示；骨架列表用骨架占位。 |
+| `NavigationBar` / `NavigationRail` | 一级页签导航 | 底栏 / 侧栏 | 选中 / 未选 | 底栏高 56dp + 安全区；侧栏宽 80dp；图标 24dp；标签 `micro` 11/500；选中指示 4dp `accent` 圆点 | `surface` 底、无顶部描边；选中 `textPrimary`，未选 `textTertiary` | 二级页不显示一级页签；层级高于 2 不用底栏。 |
+| `MediaThumbnail` | 缩略图与角标 | 16:9 / 16:10 / 封面拼图 | 加载中 / 已加载 / 占位 | 内嵌圆角 `radiusSmall` 8dp；列表缩略图 96×54dp；时长角标 `micro` 11/500 白字 + `scrim` 圆角 8dp | 占位 `surfaceSunken` + 24dp `textTertiary` 类型图标；静态缩略图无描边 | 大图封面用卡片；无缩略图时用生成封面，不用纯色块。 |
+| `BreadcrumbBar` | 路径导航 | 横向滚动路径 | 当前 / 父级 | 每级热区 48dp 高；文字 `label` 13/500；分隔 `ChevronRight` 16dp | 当前 `textPrimary`，父级 `textSecondary`；无底色 | 只有一级时隐藏；禁止做成横向滑动筛选条。 |
+
+## 14. 现有共享组件 → 新规范组件 对照表
+> 供 W0 实施与 W1–W4 消费。处置分四类：保留 / 改造 / 删除 / 新增。
+
+| 现有文件 / 组件 | 处置 | 新规范组件 / 替代 | 要点 |
+|---|---|---|---|
+| `AppAlertDialog.kt`（含未用 `AppDialogTitle`） | 改造 + 删除 | `AppAlertDialog`；`AppConfirmSheet` | 确认场景迁到可下滑确认弹层；`AppDialogTitle` 删除；去 tonalElevation 与投影。 |
+| `AppButtons.kt` + `AppTextButton.kt` | 改造 + 删除 | `AppButton` | 合并 `primary`/`secondary`/`destructive`/`ghost` 四变体；文本按钮 97 处迁 `ghost`。 |
+| `AppCardContainer.kt`（含未用 `AppCardClickableContainer`） | 改造 + 删除 | `AppCard` | 静态卡无描边；死代码删除。 |
+| `AppClickableSurface.kt` | 改造 | 可点表面原子 | 接 `focusRing`、按压 0.98、四档触觉。 |
+| `AppDropdownMenu.kt` + `AppSortMenu.kt` + `AppPlayQueueMenu.kt` | 改造 | `AppDropdownMenu` | 去 3dp 阴影；圆角 12dp；`borderHairline`；统一 `focusReturnRequester`；触发按钮带说明。 |
+| `AppFocusIconButton.kt` + `AppFocusRing.kt` + `AppFocusIndication.kt` | 改造 | `AppIconButton` / 焦点与按压指示 | 热区 48dp、视觉 40dp；说明必填；图标 24/20dp；2dp/3dp `focusRing`；删除 1.05 焦点放大。 |
+| `AppHaptics.kt` | 改造 | `AppHaptics` 四档 | `tap`/`select`/`primary`/`destructive`；读系统与应用触觉开关。 |
+| `AppOutlinedTextField.kt` | 改造 | `AppTextField` | 更名与填充式新 token；错误与聚焦态统一。 |
+| `AppSnackbarHost.kt` + `AppUndoSnackbar.kt` + `AppUiMessage.kt` | 改造 + 删除 | `AppNoticeHost` / `AppNotice` | 合并双模型；单宿主、滑关、关闭按钮、4s/6s、撤销排队。 |
+| `AppStatusMessage.kt` | 改造 | `AppStatusBanner` | 内联非阻塞；无 success 色；无描边。 |
+| `AppTooltip.kt` | 改造 | `AppTooltip` 自建气泡 | 去 `PlainTooltip`；长按 400ms / 悬停 500ms；必填说明。 |
+| `AppTopBar.kt` + `AppTopBarMetrics.kt` | 改造 + 保留 | `AppTopBar` | 去 M3 `TopAppBar`；高 56dp、无底线；标题 `title` 22/600。 |
+| `BreadcrumbBar.kt` | 改造 | `BreadcrumbBar` | `label` 13/500；当前 `textPrimary`；每级热区 48dp。 |
+| `ChoiceChip.kt` + `FilterChips.kt` | 改造 | `AppChoiceChip` | 圆角 8dp；`accentSoft` 选中；删除重复实现；触觉 `select`。 |
+| `EmptyState.kt` | 改造 | `EmptyState` | 56dp `surfaceSunken` 容器 + 32dp 图标；标题 `heading`；单一合并语义节点。 |
+| `AppMediaCard.kt` + `MediaListRow.kt` + `MediaBadges.kt` + `MediaStatusIndicators.kt` + `MediaThumbnail.kt` + `MediaPlaceholderCover.kt` | 改造 | `MediaCard` / `MediaListRow` / 缩略图与角标 | 新字阶行距；无静态描边；缩略图 96×54dp 圆角 8dp；观看中不借 `PlayArrow`；标签用 `Sell`；封面对比 ≥3:1。 |
+| `PlayerGestures.kt` + `PlayerSeekBar.kt` | 保留 + 改造 | 同组件 + `AppSeekBar` | 手势按 §9；触觉走 `AppHaptics`；进度条与常驻条同一元素过渡（W1）。 |
+| `SectionHeader.kt` | 改造 | `SectionHeader` | 分组标题 `heading` 17/600；计数 `caption`。 |
+| `AppSpinner.kt` + `DelayedLoadingIndicator.kt` | 保留 + 改造 | 同组件 | 尺寸/线宽入 token；延迟 180ms。 |
+| `tv/TvButton.kt` | 删除 | `AppButton` | 死代码；TV 复用 `AppButton` 并保留 3dp 焦点环。 |
+| `tv/TvCard.kt` / `TvFolderCard.kt` / `TvMediaCard.kt` / `TvMediaListRow.kt` + `TvComponentPolicy.kt` / `TvTheme.kt` | 改造 + 保留 | 同组件 | 视觉统一到新 token；仅保留 TV 焦点差异；主题注入新 `AppColors`。 |
+| `AppNavigationBackHandler.kt` / `AppWindowInsets.kt` / `AppWindowSize.kt` / `InputDeviceFocus.kt` / `MediaRowStackPolicy.kt` / `UiAction.kt` / `M3uPlaylistExportController.kt` / `HighlightedText.kt` / `SkeletonPlaceholder.kt` / `FolderCoverMosaic.kt` / `FolderCoverLayout.kt` | 保留 | 同组件 | 行为不变；仅替换 token 与图标语义（高亮用 `accentSoft`、骨架用 `surfaceSunken`、拼图去双描边）。 |
+| 主题文件 `Color.kt` / `Type.kt` / `Motion.kt` / `Spacing.kt` / `ComponentTokens.kt` / `IconSize.kt` / `Theme.kt` / `ControlColors.kt` | 改造 | 新 token 与主题入口 | 4×3 色板工厂；8 角色；3 spring；4 图标档；`OneFrameTheme(themeId, followSystemTheme, fontScale, selection)`。 |
+| `AppIcons.kt` | 改造 | 同组件 | 删 `Delete`/`MicOff`；补媒体库、歌词、A-B、重置、下载图标；修正一图多义。 |
+| `AppBottomSheet` / `AppConfirmSheet` / `AppNoticeHost` / `AppStatusBanner` / `AppIconButton` / `AppButton` / `AppTextField` / `AppSearchField` / `AppSwitch` / `AppCheckbox` / `AppSlider` / `SelectionActionBar` | 新增 | 见 §13 | W0 基座先落地并接入全部页面。 |
+
+## 15. 设计禁忌（清单）
+- 禁止使用 Material 3 组件外观（M3 `TopAppBar`、`AlertDialog`、`Snackbar`、`PlainTooltip`、ripple、tonal elevation）。
+- 禁止冷蓝色相、旧九套主题色板、`success` 色、彩色投影、装饰渐变、玻璃模糊。
+- 禁止静态容器描边或投影；禁止描边与投影堆叠；禁止卡片套卡片。
+- 禁止文字对比低于 4.5:1（大号低于 3:1）；禁止颜色成为唯一状态编码。
+- 禁止使用 11/13/15/17/22/28 之外的字号；禁止 11sp 以下文字；禁止非零字距；禁止局部覆盖字重造成相邻层级同字号同字重。
+- 禁止未定义圆角与散落 dp 魔法数；禁止组件内就地 `copy(alpha)` 与裸色值。
+- 禁止一个图标表达两件事；禁止无说明图标按钮；禁止 emoji 充当图标。
+- 禁止回弹、scale > 1.0 的弹出、双元素交叉淡入淡出、tween/M3 缓动曲线。
+- 禁止 Toast、页面自建 Snackbar 宿主、不可滑动关闭的提示、被新提示顶掉的撤销提示。
+- 禁止可逆操作弹确认框；禁止不可逆操作不确认；禁止假撤销。
+- 禁止 `Delete` 与 `MicOff` 在新代码中出现；禁止裸 `Icon` 不传尺寸。
+- 禁止跳过系统「移除动画」与触觉设置。
+
+## 16. 速查卡（一页）
+- **主题**：4 模式（跟随系统 / 浅色 / 深色 / 纯黑）× 3 强调色（琥珀默认 / 墨绿 / 莓红）；无蓝、无 success 色。
+- **颜色**：`bg` → `surface` → `surfaceSunken` 三层；1dp 控件描边 `borderControl` 是发丝，与 `borderHairline` 同值；弹层只用 `scrim` 不投影。
+- **字阶**：11 / 13 / 15 / 17 / 22 / 28；行高 ×1.35；八角色：display 28/600 · title 22/600 · heading 17/600 · item 15/500 · body 15/400 · caption 13/400 · label 13/500 · micro 11/500。
+- **层级**：分组标题 17/600 白 > 条目标题 15/500 白 > 说明 13/400 灰。
+- **形状**：小 8 · 控件 12 · 卡片 18 · 弹层顶角 24 · 主按钮/开关/进度条全圆角；图标按钮热区 48dp、视觉 40dp。
+- **间距**：4 栅格（s1 4 / s2 8 / s3 12 / s4 16 / s5 20 / s6 24 / s8 32 / s10 40）；页面 20；列表行 16/12；分组 24；卡片 16。
+- **图标**：Lucide 24 视口 2 描边；尺寸 16 / 20 / 24 / 32；长按 400ms 或悬停 500ms 说明；覆盖率 100%。
+- **动效与触觉**：全 spring，阻尼 1.0；micro 1200（120ms）/ short 700（180ms）/ medium 420（220ms）；进 淡入 + 8→0；出 淡出 + 0→4（micro）；按压 0.98；触觉 tap / select / primary / destructive；遵循系统设置。
+- **提示**：唯一宿主在根部；普通 4s、撤销 6s；全部排队，队列上限 3，溢出丢最旧普通提示、撤销提示永不丢弃；可上滑/左右滑/点关闭；对话框优先可下滑底部弹层。
+- **可逆**：可逆先执行给撤销；不可逆先确认；撤销真正恢复数据，记录持久化数据库 24 小时内可恢复；清理缓存按不可逆先确认。
+- **组件底线**：按钮 44 高；输入 48 高；顶栏 56 高；导航 56 高；列表行 ≥64 高；弹层左右 20 底部 24；卡片 18 圆角 16 内边距。
+
+## 17. 拍板记录
+| 编号 | 议题 | 结论 |
+|---|---|---|
+| 1 | `onDanger` / `dangerSoft` / `focusRing` | 采纳暂定值：`onDanger` 浅色 `#FFFFFF`、深色与纯黑 `#1C1B19`；`dangerSoft` 为 `danger` 浅色 12% / 深色与纯黑 16% 叠 `surface`；`focusRing` 取该模式 `accent`。 |
+| 2 | 琥珀 `accentSoft` 对比度 | 改 `onAccentSoft`，不改 `accentSoft` 透明度：`onAccentSoft` 为独立 token；琥珀浅 `#9A3412`、深与纯黑 `#FDBA74`；墨绿与莓红取该模式 `accent`。3 强调色 × 3 模式对 `accentSoft` 与 `surface` 均 ≥ 4.5:1。 |
+| 3 | `borderStrong` 对比度 | 改名 `borderControl` 并加深：浅色 `#8F8A82`、深色与纯黑 `#6E6A64`；三模式对 `bg` / `surface` / `surfaceSunken` 均 ≥ 3:1。`borderHairline` 只用于分隔线、菜单与气泡弱边界；可点击卡片用 `borderHairline` 为唯一例外（靠标题文字标识可点击）。 |
+| 4 | 图标按钮热区 | 热区 48dp、视觉 40dp；覆盖图标按钮、顶栏操作、行尾图标按钮、提示条关闭按钮、多选操作条按钮；YAML `icon_button_hit: 48` + `icon_button_visual: 40`。 |
+| 5 | 空态图标 | 图标尺寸改为四档 16 / 20 / 24 / 32dp；32dp 只用于空态主图标与大面积占位；空态用 32dp。 |
+| 6 | 清理缓存可逆性 | 按不可逆处理，先确认；理由：缓存删除后无法真正恢复，不提供假撤销。 |
+| 7 | 提示排队策略 | 普通提示也排队不丢弃；队列上限 3 条，超出丢弃最旧普通提示；带撤销提示永不丢弃。 |
+| 8 | 旧主题存储映射 | 采用确定性映射表（§1.9）；跟随系统时按旧主题明暗解析后查表；W0 不改设置页与旧枚举，只在 `ui/theme` 提供映射函数；W3 换设置页。 |
+| 9 | TV 焦点缩放 | 采纳：TV 与键盘只用 3dp `focusRing`，不缩放；删除旧 1.05× 放大。 |
+| 11 | 控件描边深度 | 应用内控件边界改回发丝描边：`borderControl` 与 `borderHairline` 同值（浅 `#E7E5E2`、深 `#2A2927`、纯黑 `#1E1E1E`），不设非文本 3:1 阈值；第 3 条的加深方案作废。桌面挂件进度底轨仍需看得见，单独取 `textTertiary` 以 75% 叠 `surface`。 |
+| 10 | 组件尺寸 | 全部采纳（按钮 44dp、输入 48dp、顶栏 56dp、芯片 36dp、卡片内边距 16dp、列表缩略图 96×54dp 等）。 |
+
+## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
-| 2.42 | verified | 第四十轮验收：授权入口与已授权文件夹列表的焦点与播报收敛（入口消失按实际焦点状态重试交还稳定按钮、移除后焦点交还首行或稳定按钮、移除按钮带目录名可访问名称、移除结果播报），目录名剥离存储卷前缀，歌词节已关联时仍展示已授权文件夹列表，golden 覆盖清单按实际矩阵改写 |
-| 2.41 | verified | 第三十九轮验收：外挂字幕/歌词自动匹配授权入口仅在无关联、目录可定位且未被已授权树覆盖时展示并附选择范围说明，已授权文件夹列表可移除，授权失败/选错文件夹/选择器缺失/未命中各有独立提示，文案统一为「文件夹」；golden 截图回归扩至 72 张并固定设置概览版本号 |
-| 2.40 | verified | 第三十五轮验收：目录 Lazy 状态不再用 Saver 保存，位置只取自滚动记忆（键变化与配置重建都以锚点行或记忆位置新建状态），避免布局来回切换时命中过期保存态 |
-| 2.39 | verified | 第三十四轮验收：目录滚动恢复收敛为单一机制——Lazy 状态以 `scrollKey` 为输入与保存键创建，布局切换与换目录首帧直接落在锚点行或记忆位置，不再先回顶部再跳；写回等待首帧布局完成，锚点取首个可见媒体项键 |
-| 2.38 | verified | 第三十三轮验收：目录列表限宽 840dp 并起始对齐（单窗格与双窗格右栏均使列表首列与网格首列共享基线），滚动记忆按不含布局后缀的键保存布局形态与首个可见媒体 id 锚点，布局切换时按锚点定位而不复用另一形态的条目索引 |
-| 2.37 | verified | 第三十二轮验收：双窗格滚动与对齐修正——`scrollKey` 末段区分双窗格与单栏使右栏与单栏列表的条目索引基准不混用，左栏仅在路径相对上一次组合变化时重置滚动（配置重建与返回页面保留位置），右栏列表不限宽居中使首列与网格同样距分隔线一个栅格间距，左栏在字体倍率 ≥1.3× 加宽 56dp 且子文件夹计数允许两行 |
-| 2.36 | verified | 第三十一轮验收：展开宽度目录双窗格改为「子文件夹导航 | 当前目录媒体」模型——左栏复用 `SubfolderListRow` 导航语义进入子目录并保留面包屑/返回上级、切换目录重置左栏滚动、多选隐藏面包屑与返回上级，右栏复用单栏网格/列表与筛选 header 且与单栏同源 `uiState.items`、不重复叠加起始安全区并保持分隔线两侧间距对称，无子文件夹/搜索态收起左栏，有子文件夹无直属媒体展示引导空态；移除 detail 选中模型与返回清空分支 |
-| 2.35 | verified | 第二十七轮验收：同步半折态 48dp `primaryOnly` 紧凑主播放键（底栏与净距上方不重叠，空间不足隐藏中心控制组、音频 tabletop 复用同一 placement/compact 判定）、静音 HUD「已静音」文案与 `VolumeX` 图标（键盘/音量手势/弹层一致）、键盘播停 HUD、tabletop 音频歌词区按实测剩余高度（weight）滚动且视口至少容纳一行当前歌词并支持整块上区滚动兜底 |
-| 2.34 | verified | 第二十五轮验收：字幕绿色提亮为 `#FFC8E6C9`（对 `SubtitlePreviewBackground` `#5E5953` 约 5.16:1，白/黄/琥珀/绿四色均 ≥4.5:1、黑色描边 ≥3:1），`SettingsRound22GateTest` 与 `PaletteContrastTest` 收紧四色预览对比度门禁；多形态预览保真：首页文件夹网格复用 `ScreenLayoutPolicy.gridColumns` 真实列数并在 ≥600dp 接入 `HomeNavigationRail`，设置概览经共享 `SettingsOverviewPreviewContent` 复用真实 `settingsOverviewGroups`、摘要生成、`SettingsEntryRow` 与搜索框（首页明确为组件级样张）；文档同步 2.33 隐藏标签槽为 `appColors.hiddenLabelSlotColor`、通知小图标描边为 `@android:color/white` |
-| 2.33 | verified | 残余清单批次：固定透明度派生色收敛为 `Color.kt` token（主题迷你样张主/次线条、`scrimColors`、`disabledOverlayTint`、`emphasizedOverlayText`、`scrubThumbHalo`、`abLoopHighlight`），`DesignSystemGateTest` 禁止界面新增 `copy(alpha = …)`（仅 `AppFocusIndication` 动画白名单），`PaletteContrastTest` 锁定派生 token 取值，`AppOutlinedTextField` 隐藏标签槽改用 `appColors.hiddenLabelSlotColor`；通知/磁贴/小组件六个系统表面图标统一为 Lucide 24dp/2dp 圆角描边并同步 `AppIcons` 命名与路径来源头注释，`ThemeResourceConsistencyTest` 增加表面图标门禁；新增 `FormFactorPreviews.kt` Phone/Foldable/Tablet/Desktop 四档 16 个多形态预览覆盖首页文件夹卡、目录列表行、设置概览与播放控制层 |
-| 2.32 | verified | 第二十四轮验收：字幕预览改中灰暖调纯色底 `SubtitlePreviewBackground`（删渐变与 `SubtitlePreviewBackdropDim`）并登记 §2.1；设置概览高级设置摘要去语言前缀、用紧凑分隔符且三字段摘要恒允许两行；高级设置语言分组标题升 `titleMedium`/`textPrimary` 并去重「应用语言」；冷进程通知取消等待 `commit` 写盘后再 finish；挂件/磁贴后台播放通知权限待引导标记持久化并在消费或响应后清除 |
-| 2.31 | verified | 第二十三轮验收：字幕预览样张改亮画面并新增 SubtitlePreviewBackdropDim 使描边可辨、内联文字按钮统一继承 labelLarge、统计数值去重复、概览摘要带出应用语言并区分界面语言与轨道语言、比例选择器当前项 accent 与已选中语义、RTL 快退快进 HUD 镜像、宽屏 Hero 显式定高 |
-| 2.30 | verified | 第二十二轮验收：同步首页顶栏搜索/导入/溢出网络媒体与底部导航设置入口、目录第二行排序/视图工具栏、导入权限页主次按钮与当前文件夹卡 `surfaceElevated`、高级设置应用语言入口与长按倍速无嵌套描边；媒体库统计文件夹专用复数、应用图标选中卡勾选徽标、备份确认列出应用语言、字幕无背景/描边真透明与琥珀色替换青色 |
-| 2.29 | verified | 第二十一轮验收：设置备份导出/导入按钮进行中文案与加载/读屏状态、设置概览首块顶留白收敛 8dp、字幕预览标题统一 titleMedium、统计视频/音频值资源占位符化、媒体库统计后台 flowOn 聚合、设计规范与实现同构（播放器遮罩 token、Hero 顶部无百分比、导入分组无描边、竖屏音频封面上限 256dp、按压覆盖层覆盖导航项、主题卡 controlBorder 注释） |
-| 2.28 | verified | 第二十轮验收：统一 AppFocusIndication 按压覆盖层并禁用 ripple、空态唯一救援动作统一 AppPrimaryButton、SectionHeader 标题权重与 meta 大字号下移、步进按钮语义与 RTL 进度/气泡、播放器 modalVisible 单宿主、PlayerView 释放解绑、PlaybackService 全路径非粘性、设置等宽分段与搜索分词 |
-| 2.27 | verified | 第二十轮验收：设置搜索按空白分词与中文复合词覆盖、倍速范围/双击步长等宽分段与窄宽大字号降列、字幕概览带标签摘要、单向系统设置跳转 suppressPause=false 保留后台暂停、设计规范芯片 tonal 与 48dp 基线对齐实现 |
-| 2.26 | verified | 第十九轮验收：Snackbar 按钮独立语义、标签/弹层焦点归还与窗口焦点管理、步长/倍速芯片/底栏定时自适应大字号窄屏、音频控制组紧凑布局、列表与卡片共享焦点环、输入框占位居中、导入失败中性化、设置摘要与关于操作主次、播放页隐藏更新横幅 |
-| 2.25 | verified | 第十九轮验收：应用图标已应用样式偏好改为 lazy(SYNCHRONIZED) 首次 IO 读写时获取、关于摘要改「备份与数据」并将「重置 / reset」归入高级设置关键词、恢复默认按钮复用 AppSecondaryButton(destructive = true)、关于页 GitHub 打开改主操作且与复制按钮等宽、warning/error 语义与首页文件夹卡/子文件夹卡无描边 shapes.large 同步实现 |
-| 2.24 | verified | 第十八轮验收：设置入口行统一复用 SettingsEntryRow、图标样式大字号单列、设置搜索关键词与结果数播报、非危险操作去红、相邻操作按钮 ≥8dp、选项组标题间距统一、多按钮空态等宽、播放步长按钮回归 52dp、顶栏/标签计数等宽、进展文案与 RTL 箭头修正 |
-| 2.23 | verified | 残余清单批次：设置概览搜索、关于页许可全文与可聚焦入口、隐藏恢复撤销与空态来源、Room v6 查询索引、五页滚动内容内边距（可滚到系统栏后）、统一进度比例函数、移除未用依赖、Gradle Wrapper 校验和 |
-| 2.22 | verified | 第十七轮收口：搜索空库直达导入、输入框标签槽固定高度与内置返回释放焦点、更新/备份文案中性化与离线关闭引导、忽略按钮非危险色、隐私文案再收敛、主题网格大字号单列、FilterToggleChip 勾选线索、侧栏选中配色、返回焦点统一校验兜底、设置二级页滚动保持、导入扫描进度、首页文件夹移除撤销 |
-| 2.21 | verified | 第十七轮验收同步：搜索空库主按钮直达导入、输入框预留标签行高保持高度稳定并内置 TV/键盘 Back/Escape 释放焦点、更新下载与备份导入统一中性错误文案（技术码仅记日志）、离线模式提供关闭入口与说明、忽略确认改 accent 主色、隐私说明收敛为普通用户表述、音量磁吸同步 0%/100%/300% 与主题卡改 Role.Button 无独立选中态 |
-| 2.20 | verified | 浅色观感与可辨性收口：controlBorder 改按调色板回混至约 3.2:1（避免 textTertiary 过重深边）、未选可点主题/图标卡用 controlBorder、底部导航选中态改 accent 指示器 + onAccent 图标提高对比、设置通知未开启状态改中性 textTertiary |
-| 2.19 | verified | 无障碍与 Compose 收口：填充输入框叠加共享焦点环、选中芯片补勾选标记与紧凑内边距、底部导航/侧栏大字号 heightIn 与两行、设置摘要大字号两行、关于页隐私标题 heading、设置根焦点改非快照持有器、弹层媒体信息展开旋转保留、横屏音频安全区与预算 |
-| 2.18 | verified | 设计/验收收口：音量 ≤100% 直通不改写采样、应用级与启动页图标统一黑框白芯、更新通知权限引导与失败重试/取消复位、播放服务随机会话 ID 与活跃校验、外观三段单一选中模型、输入框空值仅占位提示、标签删除图标中性、多选操作栏 FlowRow、隐私说明去术语 |
-| 2.17 | verified | 设计收口：更新安装不兼容自动静默与中性文案、隐藏后目录状态修正、历史筛选分组换行、浅色 accentContainer 区分 tonal 选中态、目录筛选分组排版、播放器工具两列等宽/菜单图标槽对齐/音量增益中性色/音频封面 256dp 居中 |
-| 2.16 | verified | 细节打磨：英文分隔符尾随空格修正、外观主题/图标文案精简防截断、Snackbar 四周内缩浮动呈现 |
-| 2.15 | verified | 友好容错与去横向筛选条：八页加载错误空态与播放器错误视图中性化（不留红色告警，表单校验/危险确认保留 error）；收藏与历史筛选由横向滚动改为 FlowRow 换行 |
-| 2.14 | verified | 设计三批精修：设置概览三分组（观看/媒体库/其他）与单行摘要、外观页系统/浅色/深色三段选择、底部导航 64dp、控制层自动隐藏对齐 5000ms（ui-research 调研结论） |
-| 2.13 | verified | 现代设计升级二期：输入框改填充式、芯片选中改 tonal、关于页几何品牌标记；首页合并收为行尾文字、清空改中性色、单类型文件夹单图标、目录筛选可折叠、视频顶栏两行元数据、音频封面自适应与占位徽章；补充克制降噪/直觉交互/严格对齐/轻量操作/一级概览二级操作/友好容错六条原则 |
-| 2.12 | verified | 现代设计升级一期：外观主题精简为 Zinc 浅/深双卡，设置概览改为单容器发丝分组列表；首页/目录卡片去描边改底色与 16dp 圆角，底部导航短标签单行紧凑；播放器手势提示移至顶栏下方并精修控制/音频/弹层视觉；关于与帮助页去卡片墙 |
-| 2.11 | verified | 用户追加设计原则：分隔由弱到强（外框只留给可操作对象）、位置固定承担含义、同类信息成块与长内容独占行、组件匹配信息类型；同步默认图标黑框白芯、音量上限 300%、更新下载与后台播放通知规范 |
-| 2.10 | verified | 第十三轮验收同步：TV 过扫描已由 `AppNavHost` 全局接入全部非播放页（播放器内部处理，独立窗口/弹层经安全区助手补齐），同步过扫描段落描述 |
-| 2.9 | verified | 第九轮复验修复：页面焦点成功判定改用 onFocusChanged 实际焦点状态并修正 requestFocus isSuccess 恒真；软件更新/关于页更新卡禁用态保留可聚焦状态行与 GitHub 回退并恢复重聚焦；帮助页条目补共享焦点环；目录页搜索展开经 rememberSaveable 保留且仅路径变化收起；导入已选文件夹清单使用相对根路径；目录排序按钮补 stateDescription；网络媒体清空最近确认改用 error 色；播放列表导入确认弹窗限高可滚动并折叠大字未匹配标题；六页全屏空态/错误态去除重复 imePadding；设置页应用图标切换移至 IO 线程并保留加载/回滚提示 |
-| 2.8 | verified | 第七轮复验修复：弹层 contentWindowInsets 仅底部安全区；导入受限空态补选择更多视频/去设置入口；liveRegion 迁至 Text/合并语义节点并加源码门禁；更新横幅阶段播报与计费网络重试确认；大字体主题卡单列与多行标题；目录筛选分组语义与面包屑/筛选行移入列表首项；导入权限页 safeDrawing；小字号统一 Medium；搜索历史位置撤销与订阅感知库观察；标签合并 mergeId 定向撤销与 Loading/Error 重试；历史/收藏 Error+重试与按状态 key 重聚焦；备份超限专门文案；隐藏空态返回设置；网络媒体删除撤销与标题保留；设置页离线模式重复同步早返回 |
-| 2.7 | verified | 第六轮复验修复：导入搜索/标签空态避让 bottomInset/IME 并可滚动；继续观看改用 MediaWatchStatusPolicy.isUnfinished 且手动标记播完推进下一项；搜索/历史/收藏按目标 id/查询定向撤销；搜索观察库同步播放进度；TV/键盘菜单初始聚焦与提交保焦；隐藏页失败重试恢复焦点；历史/收藏派生链注入 computationDispatcher；目录/导入滚动仅 key 变化时恢复并持续保存；六页 Scaffold safeDrawing 与首页 Rail 安全区去重；导入搜索 16dp 栅格、禁用态 textTertiary、FolderCoverMosaic 去双描边与最近播放大字号标题换行 |
-| 2.6 | verified | 文档与代码同构校正：补齐 15 档字体角色与品牌偏移说明、次按钮描边改为 `controlBorder`、设置页 11 态与播放器顶栏实际按钮、强调色允许清单、下拉菜单阴影例外、42 张主题巡检基线说明与进度气泡 76/188dp 尺寸；版本元数据与变更记录倒序纳入 `scripts/docs-gate.py` 校验 |
-| 2.5 | verified | TV 10-foot 适配：焦点环 TV/键盘增强（3dp + 2dp 双圈 + 16% 焦点底色，手机不变）、TV 字号 ×1.2（总倍率 2.0× 封顶）、32dp/24dp 过扫描安全边距 helper 并接入播放器与搜索页、TV 隐藏画中画/横竖屏入口、播放器遥控器媒体键/Info 键消费、文本输入 Back/Escape 先释放焦点 |
-| 2.4 | verified | 补齐 v27/v31 纯黑 OLED 启动与导航栏资源；Hero 遮罩 token 化并提亮至单调深遮罩、白底深字主按钮与 `overlayAccent` 对比保证；焦点环内圈 2dp 修复 accent 实底可见性；`surfaceHigh/Elevated` 配对与高对比模式门禁；`mediaPrimaryButtonColors` 播放器主键配色 token；PaletteContrastTest 新增真实遮罩合成与资源一致性测试 |
-| 2.3 | verified | 三款可切换桌面图标（浅色原版/深色反色/黑框白芯含实心黑色播放三角）；文档台账同步至 v0.8.7 |
-| 2.2 | verified | 建立 AppLayout/AppList/AppCard/AppSettingsLayout/AppPlayerLayout 页面语义 token 与门禁；新增路由分层转场、设置二级页转场、播放器路由过渡与横竖屏旋转反馈；缩略图时间轴预加载与磁盘/内存缓存；首页文件夹分组/合并/展开与移除重导入继承账本；自动更新冷启动检查/自动下载/安装请求 |
-| 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比；新增系统辅助功能适配说明；补充 §9.4 平面层次、阴影例外与替代手法库，新增 §1.4 Token 三层架构说明与 §9.5 空态/小字号/多窗口说明与 §9.6 技术选型评估记录 |
-| 2.0 | draft | 九套无蓝主题、4dp 间距、圆角与组件规范初版 |
+| 3.3 | active | 按钮与芯片明确双尺寸：触控热区不小于 48dp，视觉维持 `AppButton` 44dp（`ghost` 40dp）、`AppChoiceChip` 36dp；组件外层经 `TouchTargetLayout` 保证可交互语义节点布局尺寸不小于 48dp。 |
+| 3.2 | active | 主控拍板：应用内控件描边改回发丝，`borderControl` 与 `borderHairline` 同值；挂件进度底轨单独取 `textTertiary` 75% 叠 `surface`；`data/undo` 内部诊断文案的多语言门禁豁免保留。 |
+| 3.1 | active | 主控拍板修订：落定 `onDanger`/`dangerSoft`/`focusRing`；琥珀 `onAccentSoft` 改独立 token；`borderStrong` 更名 `borderControl` 并达 ≥3:1；图标按钮热区 48/视觉 40；图标四档新增 32dp 空态；清理缓存按不可逆；提示全排队上限 3；新增旧主题映射表 §1.9；TV 取消焦点缩放；组件尺寸定稿；章节编号修正、变更记录移到文末；§1.8/§2.4 补兼容过渡；触觉连续移动硬规则；撤销 24 小时数据库持久化边界；§17 改为拍板记录。 |
+| 3.0 | active | 2026-12 整体重做：四档模式 × 三强调色、三层色彩 token、六档字阶与八个语义角色、五档形状、4dp 间距与布局基线、描边与投影规则、Lucide 四档尺寸与 69 图标语义表、三档 spring 动效、四档触觉、播放手势语法、全局唯一提示通道、可逆性与撤销、组件清单与迁移对照、设计禁忌、速查卡。 |
+

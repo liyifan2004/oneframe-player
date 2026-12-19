@@ -1,29 +1,34 @@
 {
   "groups": {
     "android": {
-      "covered": 9544,
-      "line_percent": 19.36,
-      "missed": 39746
+      "covered": 12384,
+      "line_percent": 24.08,
+      "missed": 39041
     },
     "domain": {
-      "covered": 4634,
+      "covered": 4640,
       "line_percent": 98.26,
       "missed": 82
     }
   },
   "packages": {
     "com/liyifan/oneframe": {
-      "covered": 54,
-      "line_percent": 37.76,
-      "missed": 89
+      "covered": 68,
+      "line_percent": 45.33,
+      "missed": 82
     },
     "com/liyifan/oneframe/data": {
-      "covered": 1487,
-      "line_percent": 52.03,
-      "missed": 1371
+      "covered": 1635,
+      "line_percent": 60.29,
+      "missed": 1077
+    },
+    "com/liyifan/oneframe/data/undo": {
+      "covered": 308,
+      "line_percent": 93.62,
+      "missed": 21
     },
     "com/liyifan/oneframe/domain": {
-      "covered": 4634,
+      "covered": 4640,
       "line_percent": 98.26,
       "missed": 82
     },
@@ -53,24 +58,24 @@
       "missed": 402
     },
     "com/liyifan/oneframe/ui/components": {
-      "covered": 261,
-      "line_percent": 8.29,
-      "missed": 2889
+      "covered": 2041,
+      "line_percent": 40.48,
+      "missed": 3001
     },
     "com/liyifan/oneframe/ui/components/tv": {
       "covered": 7,
-      "line_percent": 1.19,
-      "missed": 580
+      "line_percent": 1.34,
+      "missed": 515
     },
     "com/liyifan/oneframe/ui/favorites": {
       "covered": 392,
-      "line_percent": 29.02,
-      "missed": 959
+      "line_percent": 28.95,
+      "missed": 962
     },
     "com/liyifan/oneframe/ui/folder": {
-      "covered": 1077,
-      "line_percent": 22.28,
-      "missed": 3756
+      "covered": 1085,
+      "line_percent": 22.34,
+      "missed": 3771
     },
     "com/liyifan/oneframe/ui/hidden": {
       "covered": 28,
@@ -79,13 +84,13 @@
     },
     "com/liyifan/oneframe/ui/history": {
       "covered": 396,
-      "line_percent": 28.76,
-      "missed": 981
+      "line_percent": 29.38,
+      "missed": 952
     },
     "com/liyifan/oneframe/ui/home": {
-      "covered": 641,
-      "line_percent": 19.47,
-      "missed": 2652
+      "covered": 629,
+      "line_percent": 21.17,
+      "missed": 2342
     },
     "com/liyifan/oneframe/ui/importflow": {
       "covered": 215,
@@ -94,13 +99,18 @@
     },
     "com/liyifan/oneframe/ui/navigation": {
       "covered": 48,
-      "line_percent": 8.38,
-      "missed": 525
+      "line_percent": 6.65,
+      "missed": 674
+    },
+    "com/liyifan/oneframe/ui/notice": {
+      "covered": 313,
+      "line_percent": 88.42,
+      "missed": 41
     },
     "com/liyifan/oneframe/ui/player": {
       "covered": 2286,
-      "line_percent": 16.18,
-      "missed": 11841
+      "line_percent": 16.13,
+      "missed": 11888
     },
     "com/liyifan/oneframe/ui/search": {
       "covered": 510,
@@ -108,9 +118,9 @@
       "missed": 920
     },
     "com/liyifan/oneframe/ui/settings": {
-      "covered": 323,
-      "line_percent": 7.8,
-      "missed": 3820
+      "covered": 322,
+      "line_percent": 7.99,
+      "missed": 3706
     },
     "com/liyifan/oneframe/ui/tags": {
       "covered": 217,
@@ -118,9 +128,9 @@
       "missed": 815
     },
     "com/liyifan/oneframe/ui/theme": {
-      "covered": 675,
-      "line_percent": 50.45,
-      "missed": 663
+      "covered": 953,
+      "line_percent": 71.12,
+      "missed": 387
     },
     "com/liyifan/oneframe/ui/update": {
       "covered": 81,
@@ -133,20 +143,20 @@
       "missed": 1329
     },
     "com/liyifan/oneframe/util": {
-      "covered": 23,
-      "line_percent": 52.27,
-      "missed": 21
+      "covered": 24,
+      "line_percent": 54.55,
+      "missed": 20
     },
     "com/liyifan/oneframe/widget": {
-      "covered": 80,
-      "line_percent": 13.05,
-      "missed": 533
+      "covered": 83,
+      "line_percent": 13.41,
+      "missed": 536
     }
   },
   "tolerance": 0.05,
   "total": {
-    "covered": 14178,
-    "line_percent": 26.25,
-    "missed": 39828
+    "covered": 17024,
+    "line_percent": 30.32,
+    "missed": 39123
   }
 }
