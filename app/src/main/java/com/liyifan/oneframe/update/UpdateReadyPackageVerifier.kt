@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、java.io.File、domain.AppVersion、BuildConfig、util.AppLog 与同包 UpdateDownloadSessionStore/UpdateDownloadSession/UpdateDownloadSessionState/UpdateInstallPolicy/UpdateApkVerifier/UpdateVerification/UpdateModels（UpdateErrorKind/UpdateDownloadException）
 [OUTPUT]: 导出 UpdateReadyPackageVerifier（verifyOrMigrate：校验就绪包版本仍新于当前、路径在 updates 目录内且存在；标记与文件长度/lastModified 一致时复验 APK；首次遇到无 VERIFIED 标记的旧就绪包时校验包名/versionCode/versionName/签名通过后补写 VERIFIED 标记；失败返回结构化 UpdateDownloadException）
-[POS]: update 包的就绪包校验与旧版标记迁移器。UpdateManager 冷启动加载就绪状态与 UpdateInstallCoordinator 安装前复验共用：信任边界是签名证书 SHA-256 集合、包名与 versionCode/versionName，标记只校验写入后本地文件未被篡改；可选 apkValidator 供单测注入。
+[POS]: update 包的就绪包校验与旧版标记迁移器。UpdateManager 冷启动加载就绪状态与 UpdateInstallCoordinator 安装前复验共用：信任边界是签名证书 SHA-256 集合、包名与 versionCode/versionName，标记只校验写入后本地文件未被篡改；可选 apkValidator 供单测注入与 onSessionSaved 回调同步 UpdateManager 会话缓存。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,6 +17,7 @@ internal class UpdateReadyPackageVerifier(
     context: Context,
     private val sessionStore: UpdateDownloadSessionStore,
     private val apkValidator: ((File, String) -> Unit)? = null,
+    private val onSessionSaved: ((UpdateDownloadSession) -> Unit)? = null,
 ) {
     private val appContext = context.applicationContext
     private val defaultVerifier = UpdateApkVerifier(appContext)
@@ -65,7 +66,9 @@ internal class UpdateReadyPackageVerifier(
             verifiedLength = apkFile.length(),
             verifiedLastModifiedMs = apkFile.lastModified(),
         )
-        if (!sessionStore.save(migrated)) {
+        if (sessionStore.save(migrated)) {
+            onSessionSaved?.invoke(migrated)
+        } else {
             AppLog.w(TAG, "写入迁移已校验标记失败 version=$expectedVersionName")
         }
     }

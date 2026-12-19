@@ -57,6 +57,9 @@ class UpdateDownloadSessionPersistenceTest {
         updatesDirectory = File(context.filesDir, UpdateDownloader.UPDATES_DIRECTORY)
         updatesDirectory.deleteRecursively()
         ensureWorkManager()
+        val workManager = WorkManager.getInstance(context)
+        workManager.cancelUniqueWork("update_pending_download").result.get(5, TimeUnit.SECONDS)
+        workManager.pruneWork().result.get(5, TimeUnit.SECONDS)
     }
 
     @After
@@ -80,6 +83,10 @@ class UpdateDownloadSessionPersistenceTest {
     }
 
     private fun uniqueDownloadWorkInfos(): List<WorkInfo> = WorkManager.getInstance(context).getWorkInfosForUniqueWork("update_pending_download").get(5, TimeUnit.SECONDS)
+
+    private fun isActiveWorkState(state: WorkInfo.State): Boolean = state == WorkInfo.State.ENQUEUED ||
+        state == WorkInfo.State.RUNNING ||
+        state == WorkInfo.State.BLOCKED
 
     private fun sampleSession(state: UpdateDownloadSessionState = UpdateDownloadSessionState.IN_PROGRESS) = UpdateDownloadSession(
         versionName = "1.2.0",
@@ -356,22 +363,18 @@ class UpdateDownloadSessionPersistenceTest {
         updatesDirectory.mkdirs()
         tempFile.writeBytes(ByteArray(40))
         UpdateDownloadSessionStore(preferences).save(sampleSession())
+        val previousWorkIds = uniqueDownloadWorkInfos().map { it.id }.toSet()
         val manager = UpdateManager(context, releaseSource = CountingReleaseSource())
         try {
             manager.downloadForegroundSpec()
             withTimeout(5_000L) {
-                while (uniqueDownloadWorkInfos().none {
-                        it.state == WorkInfo.State.ENQUEUED ||
-                            it.state == WorkInfo.State.RUNNING ||
-                            it.state == WorkInfo.State.BLOCKED
-                    }
-                ) {
+                while (uniqueDownloadWorkInfos().none { it.id !in previousWorkIds && isActiveWorkState(it.state) }) {
                     delay(20L)
                 }
             }
             assertTrue(
-                "冷启动恢复可续传会话必须补入队续传任务",
-                uniqueDownloadWorkInfos().any { it.state != WorkInfo.State.CANCELLED },
+                "冷启动恢复可续传会话必须补入队新的续传任务",
+                uniqueDownloadWorkInfos().any { it.id !in previousWorkIds },
             )
         } finally {
             manager.release()

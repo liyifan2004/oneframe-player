@@ -130,27 +130,30 @@ class UpdateDownloadWorker(
         val manager = UpdateManager.getInstance(applicationContext)
         if (manager.isOfflineModeEnabled()) return@coroutineScope Result.success()
         val requireUnmetered = inputData.getBoolean(UpdateScheduler.KEY_REQUIRE_UNMETERED, true)
-        manager.beginDownloadWorker()
-        runCatching { setForeground(createForegroundInfo(manager.downloadForegroundSpec())) }
-            .onFailure { AppLog.w(TAG, "设置前台下载失败", it) }
-        val progressJob = launch { updateForegroundProgress(manager) }
         try {
-            when (manager.backgroundDownload(requireUnmetered = requireUnmetered)) {
-                BackgroundCheckOutcome.SUCCESS -> Result.success()
-                BackgroundCheckOutcome.FAILURE -> {
-                    AppLog.w(TAG, "后台下载永久失败，不重试 attempt=$runAttemptCount")
-                    Result.failure()
+            manager.beginDownloadWorker()
+            runCatching { setForeground(createForegroundInfo(manager.downloadForegroundSpec())) }
+                .onFailure { AppLog.w(TAG, "设置前台下载失败", it) }
+            val progressJob = launch { updateForegroundProgress(manager) }
+            try {
+                when (manager.backgroundDownload(requireUnmetered = requireUnmetered)) {
+                    BackgroundCheckOutcome.SUCCESS -> Result.success()
+                    BackgroundCheckOutcome.FAILURE -> {
+                        AppLog.w(TAG, "后台下载永久失败，不重试 attempt=$runAttemptCount")
+                        Result.failure()
+                    }
+                    BackgroundCheckOutcome.RETRY -> if (runAttemptCount < MAX_DOWNLOAD_RETRY_ATTEMPTS) {
+                        AppLog.w(TAG, "后台下载临时失败，安排重试 attempt=$runAttemptCount")
+                        Result.retry()
+                    } else {
+                        AppLog.e(TAG, "后台下载重试次数已用尽 attempt=$runAttemptCount")
+                        Result.failure()
+                    }
                 }
-                BackgroundCheckOutcome.RETRY -> if (runAttemptCount < MAX_DOWNLOAD_RETRY_ATTEMPTS) {
-                    AppLog.w(TAG, "后台下载临时失败，安排重试 attempt=$runAttemptCount")
-                    Result.retry()
-                } else {
-                    AppLog.e(TAG, "后台下载重试次数已用尽 attempt=$runAttemptCount")
-                    Result.failure()
-                }
+            } finally {
+                progressJob.cancel()
             }
         } finally {
-            progressJob.cancel()
             manager.endDownloadWorker()
             if (isStopped) manager.handleDownloadWorkerStopped()
         }

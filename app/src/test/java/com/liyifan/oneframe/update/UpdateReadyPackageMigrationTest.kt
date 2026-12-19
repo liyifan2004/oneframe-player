@@ -72,6 +72,7 @@ class UpdateReadyPackageMigrationTest {
         val apkFile = readyApk()
         val store = UpdateDownloadSessionStore(preferences)
         var validationCalls = 0
+        var savedCallbackSession: UpdateDownloadSession? = null
         val verifier = UpdateReadyPackageVerifier(
             context = context,
             sessionStore = store,
@@ -79,9 +80,11 @@ class UpdateReadyPackageMigrationTest {
                 validationCalls++
                 assertEquals(readyVersion, version)
             },
+            onSessionSaved = { session -> savedCallbackSession = session },
         )
         assertNull(verifier.verifyOrMigrate(updatesDirectory, apkFile, readyVersion))
         assertEquals(1, validationCalls)
+        assertEquals(UpdateDownloadSessionState.VERIFIED, savedCallbackSession?.state)
         val marker = store.load() ?: throw AssertionError("迁移后必须写入 VERIFIED 标记")
         assertEquals(UpdateDownloadSessionState.VERIFIED, marker.state)
         assertEquals(readyVersion, marker.versionName)

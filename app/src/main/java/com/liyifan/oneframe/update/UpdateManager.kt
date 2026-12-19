@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、ConnectivityManager/NetworkCapabilities、SystemClock、BuildConfig、domain.AppVersion/SettingsCodec、util.AppLog、同包 UpdateReleaseSource/GitHubReleaseSource/UpdateDownloader/UpdateDownloadSessionStore/UpdateDownloadFiles/UpdateDownloadSession/UpdateResumeRules/UpdateVerification/UpdateScheduler/UpdateInstallCoordinator/UpdateInstallPolicy/UpdateReadyPackageVerifier/UpdateNotificationSpec/UpdateErrorPolicy（含 isInstallIncompatibleErrorKind/shouldSilentlyClearDownloadError/shouldAutoClearUpdateError/shouldRetryBackgroundDownload）/shouldKeepPromptDismissed/shouldSkipDownloadForCancelledVersion/UpdateNotificationController/resolveUpdateNotification/withoutSilentDownloadFailure/resolveCancelledDownloadReset、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException/CoroutineStart/CompletableDeferred/cancel/flow.collect/withLock）、java.util.concurrent.atomic（AtomicInteger/AtomicLong/AtomicReference）
 [OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload(requireUnmetered) 返回 BackgroundCheckOutcome、downloadOnCurrentNetwork、retryDownload、cancelWaitingDownload(versionName)/cancelWaitingDownloadFromNotification、dismissDownloadFailureNotification、refreshLocalization、clearTransientError、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed、onHostPaused、hasNetworkConnection、release、companion releaseInstance；内部 handleDownloadWorkerStopped、beginDownloadWorker/endDownloadWorker、downloadForegroundSpec 与 buildVerifiedDownloadSession）
-[POS]: update 包的核心协调者。构造可内部注入 UpdateReleaseSource、UpdateDownloader 与 UpdateReadyPackageVerifier 供测试，构造期不读 SharedPreferences、不扫描更新包也不注册网络回调，由 IO 协程加载初始状态：无「已校验」标记的合法旧就绪包经 UpdateReadyPackageVerifier 现场包校验通过后补写 VERIFIED 标记并保留就绪态，失败走删除清理；恢复 ready/dismissed/skipped/pending_install/lastChecked、从进行中下载会话与临时文件长度恢复 availableVersion/downloading/downloadProgress（会话 apkUrl 为空或不在白名单、版本过旧或临时文件缺失时清理会话/临时文件并回退正常探测），把离线模式与稍后提醒读入缓存；会话状态经进程内 cachedSession 镜像管理（writeSession/clearSession 同步更新，调度入队不读磁盘偏好）；冷启动恢复 downloading 时立即 enqueueResumeIfSessionActive 以 KEEP 补入队续传；冷启动初始化完成前不向通知层同步空状态，完成后刷新当前状态，避免误清进行中会话通知；在 IO 作用域收集状态流经 UpdateNotificationController.sync(resolveUpdateNotification(state)) 同步下载进度、等待 Wi-Fi、失败与就绪安装通知；前台按节流经 releases/latest 重定向探测最新版本，检查路径只探测并统一经 UpdateScheduler.enqueueDownload 交给 UpdateDownloadWorker 下载，不内联下载；backgroundDownloadLocked 经 prepareDownloadTarget：sessionStore 有进行中会话且临时文件存在时直接续传不重新探测，否则只在 mutex 内探测最新版本并写入新会话（清理旧临时文件）；backgroundDownload 不全程持 mutex，下载进行中或存在可续传会话时 checkInternal 直接返回当前状态；下载订阅进度与响应元数据回调，把期望总长与续传校验子持久化到会话；完成时用 commit 写就绪键并保存 VERIFIED 会话标记（版本、文件长度、lastModified），写入状态流并清除取消记录；下载失败仅在校验失败（DOWNLOAD_APK_EMPTY 或安装不兼容）时清理会话与临时文件，网络/超时等失败保留断点供续传；Worker 下载协程取消在 CancellationException 重抛前经 resolveCancelledDownloadReset 复位并按场景回到 waitingForWifi 或空闲，非用户取消时经 UpdateScheduler.enqueueResumeIfActive 以 KEEP 补入队续传；用户 cancelWaitingDownload 先置 userCancelledDownload 标记再取消检查与 Worker、复位下载态，并在 IO 协程清理进行中会话与临时文件（不清 VERIFIED 标记及其他版本进行中会话）、commit 持久化 cancelled_version（通知接收器 join 等待），使自动检查与网络恢复在重启后仍对同版本跳过下载，手动检查、重新下载、新版本、无更新与下载完成清除该记录；等 Wi-Fi 切到不计费网络时重新入队并进入下载中；downloadOnCurrentNetwork、retryDownload 与离线关闭恢复会话等用户明确动作允许 REPLACE 活跃会话并保留临时文件；retryDownload(requireUnmetered = true) 默认计费网络等待 Wi-Fi，确认后传 false 立即下载，无网络时写 NETWORK_UNAVAILABLE；设置 offlineMode 开启取消下载但保留断点，关闭时在 IO 协程若存在进行中会话恢复下载态并重新入队，否则前台检查；安装仅由用户主动 startInstall 触发，等待初始化后传入 readyApkPath 与 readyVersionName 委托 UpdateInstallCoordinator 经 UpdateReadyPackageVerifier 复验已校验标记与 APK（无标记旧包校验通过后补标记）、查询安装权限、构造 FileProvider Intent 并启动，授权返回后携带同一版本续装；支持持久化「稍后」「忽略此版本」与取消版本、24 小时稍后提醒、播放页暂缓弹窗、结构化错误与安装不兼容错误静默清理、clearTransientError 离开界面清理瞬时错误、refreshLocalization 重发通知、release 注销网络回调并取消协程、releaseInstance 收口单例；检查、下载、取消清理、删包与启动安装器失败均记录 AppLog。
+[POS]: update 包的核心协调者。构造可内部注入 UpdateReleaseSource、UpdateDownloader 与 UpdateReadyPackageVerifier 供测试，构造期不读 SharedPreferences、不扫描更新包也不注册网络回调，由 IO 协程加载初始状态：无「已校验」标记的合法旧就绪包经 UpdateReadyPackageVerifier 现场包校验通过后补写 VERIFIED 标记并保留就绪态，失败走删除清理；恢复 ready/dismissed/skipped/pending_install/lastChecked、从进行中下载会话与临时文件长度恢复 availableVersion/downloading/downloadProgress（会话 apkUrl 为空或不在白名单、版本过旧或临时文件缺失时清理会话/临时文件并回退正常探测），把离线模式与稍后提醒读入缓存；会话状态经进程内 cachedSession 镜像管理（writeSession/clearSession 同步更新，调度入队不读磁盘偏好）；冷启动恢复 downloading 时立即 enqueueResumeIfSessionActive 以 KEEP 补入队续传；冷启动初始化完成前不向通知层同步空状态，完成后刷新当前状态，避免误清进行中会话通知；在 IO 作用域收集状态流经 UpdateNotificationController.sync(resolveUpdateNotification(state)) 同步下载进度、等待 Wi-Fi、失败与就绪安装通知；前台按节流经 releases/latest 重定向探测最新版本，检查路径只探测并统一经 UpdateScheduler.enqueueDownload 交给 UpdateDownloadWorker 下载，不内联下载；backgroundDownloadLocked 经 prepareDownloadTarget：sessionStore 有进行中会话且临时文件存在时直接续传不重新探测，否则只在 mutex 内探测最新版本并写入新会话（清理旧临时文件）；backgroundDownload 不全程持 mutex，下载进行中或存在可续传会话时 checkInternal 直接返回当前状态；下载订阅进度与响应元数据回调，把期望总长与续传校验子持久化到会话；完成时用 commit 写就绪键并保存 VERIFIED 会话标记（版本、文件长度、lastModified），写入状态流并清除取消记录；下载失败仅在校验失败（DOWNLOAD_APK_EMPTY 或安装不兼容）时清理会话与临时文件，网络/超时等失败保留断点供续传；Worker 下载协程取消在 CancellationException 重抛前经 resolveCancelledDownloadReset 复位并按场景回到 waitingForWifi 或空闲，非用户取消时经 UpdateManager.enqueueResumeIfSessionActive 以 KEEP 补入队续传；用户 cancelWaitingDownload 先置 userCancelledDownload 标记再取消检查与 Worker、复位下载态，并在 IO 协程清理进行中会话与临时文件（不清 VERIFIED 标记及其他版本进行中会话）、commit 持久化 cancelled_version（通知接收器 join 等待），使自动检查与网络恢复在重启后仍对同版本跳过下载，手动检查、重新下载、新版本、无更新与下载完成清除该记录；等 Wi-Fi 切到不计费网络时重新入队并进入下载中；downloadOnCurrentNetwork、retryDownload 与离线关闭恢复会话等用户明确动作允许 REPLACE 活跃会话并保留临时文件；retryDownload(requireUnmetered = true) 默认计费网络等待 Wi-Fi，确认后传 false 立即下载，无网络时写 NETWORK_UNAVAILABLE；设置 offlineMode 开启取消下载但保留断点，关闭时在 IO 协程若存在进行中会话恢复下载态并重新入队，否则前台检查；安装仅由用户主动 startInstall 触发，等待初始化后传入 readyApkPath 与 readyVersionName 委托 UpdateInstallCoordinator 经 UpdateReadyPackageVerifier 复验已校验标记与 APK（无标记旧包校验通过后补标记）、查询安装权限、构造 FileProvider Intent 并启动，授权返回后携带同一版本续装；支持持久化「稍后」「忽略此版本」与取消版本、24 小时稍后提醒、播放页暂缓弹窗、结构化错误与安装不兼容错误静默清理、clearTransientError 离开界面清理瞬时错误、refreshLocalization 重发通知、release 注销网络回调并取消协程、releaseInstance 收口单例；检查、下载、取消清理、删包与启动安装器失败均记录 AppLog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -52,7 +52,11 @@ class UpdateManager internal constructor(
         UpdateDownloadSessionStore(preferences)
     }
     private val readyPackageVerifier: UpdateReadyPackageVerifier by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        readyPackageVerifierOverride ?: UpdateReadyPackageVerifier(appContext, sessionStore)
+        readyPackageVerifierOverride ?: UpdateReadyPackageVerifier(
+            context = appContext,
+            sessionStore = sessionStore,
+            onSessionSaved = { session -> cachedSession = session },
+        )
     }
     private val settingsPreferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         appContext.getSharedPreferences(SettingsCodec.PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -163,6 +167,7 @@ class UpdateManager internal constructor(
 
     private fun writeSession(session: UpdateDownloadSession): Boolean {
         val saved = sessionStore.save(session)
+        // IN_PROGRESS 写盘失败时仍更新进程内缓存：本进程继续下载与续传入队偏保守选择 KEEP，避免误判无会话而重下。
         if (saved || session.state == UpdateDownloadSessionState.IN_PROGRESS) {
             cachedSession = session
         }
@@ -285,7 +290,7 @@ class UpdateManager internal constructor(
             }
             pendingInstallAfterPermission = preferences.getBoolean(KEY_PENDING_INSTALL, false)
             val offlineRestored = if (offlineModeTouched) _state.value.offlineMode else initial.offlineMode
-            val shouldResumeDownload = initial.downloading && !offlineRestored
+            val shouldResumeDownload = !offlineRestored && hasResumableTempFile()
             _state.update { current ->
                 current.copy(
                     availableVersionName = initial.availableVersionName,
@@ -405,6 +410,14 @@ class UpdateManager internal constructor(
         if (!AppVersion.isNewer(storedReadyVersion, BuildConfig.VERSION_NAME)) return false
         if (!UpdateVerification.isPathInsideUpdatesDir(updatesDirectory, storedReadyFile)) return false
         return storedReadyFile.exists()
+    }
+
+    /** 冷启动补偿入队判据：cachedSession 为进行中且临时文件真实存在，避免依赖 loadInitialState 的 offline 快照。 */
+    private fun hasResumableTempFile(): Boolean {
+        val session = activeSession() ?: return false
+        if (!UpdateVerification.isAllowedDownloadUrl(session.apkUrl)) return false
+        if (!AppVersion.isNewer(session.versionName, BuildConfig.VERSION_NAME)) return false
+        return UpdateDownloadFiles.tempFile(updatesDirectory, session.versionName).exists()
     }
 
     /** 可续传会话：状态为进行中、apkUrl 合法、目标版本仍新于当前版本且临时文件存在；否则清理过期/非法会话。 */
@@ -1505,7 +1518,15 @@ class UpdateManager internal constructor(
     fun startInstall() {
         scope.launch {
             initialization.await()
+            invalidateVerifiedCacheForInstall()
             installCoordinator.startInstall(_state.value.readyApkPath, _state.value.readyVersionName)
+        }
+    }
+
+    /** 安装前复验可能由安装协调器迁移补写 VERIFIED 标记；失效旧缓存让后续读取回到磁盘最新标记。 */
+    private fun invalidateVerifiedCacheForInstall() {
+        if (cachedSession?.state == UpdateDownloadSessionState.VERIFIED) {
+            cachedSession = null
         }
     }
 
@@ -1526,6 +1547,7 @@ class UpdateManager internal constructor(
             pendingInstallAfterPermission = false
             preferences.edit().putBoolean(KEY_PENDING_INSTALL, false).apply()
             if (!hostResumed) return
+            invalidateVerifiedCacheForInstall()
             if (installCoordinator.continuePendingInstall(_state.value.readyApkPath, _state.value.readyVersionName)) return
         }
         refreshNotification()

@@ -340,7 +340,7 @@ class UpdateNotificationTest {
         assertTrue(
             "startInstall 必须等待异步初始化完成后再读取就绪路径",
             Regex(
-                """fun startInstall\(\) \{\s*scope\.launch \{\s*initialization\.await\(\)\s*installCoordinator\.startInstall\(_state\.value\.readyApkPath, _state\.value\.readyVersionName\)""",
+                """fun startInstall\(\) \{\s*scope\.launch \{\s*initialization\.await\(\)\s*(?:invalidateVerifiedCacheForInstall\(\)\s*)?installCoordinator\.startInstall\(_state\.value\.readyApkPath, _state\.value\.readyVersionName\)""",
             ).containsMatchIn(manager),
         )
         assertTrue(
