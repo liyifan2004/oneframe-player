@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithTag、onNodeWithContentDescription、assertExists、assertDoesNotExist、assertIsFocused、performClick、performTouchInput、swipe）、Compose foundation（clickable、focusable、focusRequester、layout.Box/fillMaxSize/padding/size、platform.testTag）、Compose geometry.Offset、FocusRequester、Compose runtime、OneFrameTheme、AppThemeId、R 字符串资源与主源码 ui.notice（AppNotice、AppNoticeAction、AppNoticeHost、DefaultAppNoticeController、UndoOfferSource、UndoOfferUi）、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
-[OUTPUT]: 导出 AppNoticeHostTest（显示文案、关闭按钮关闭、上滑关闭、左滑关闭、右滑关闭、提示不阻塞下层按钮、提示不抢焦点、动作回调触发一次、启动恢复撤销提示并执行撤销、启动恢复多条待撤销并受队列上限约束、待恢复与活动流按 id 去重、生命周期 ON_START/ON_STOP 上报宿主挂载计数、已投撤销 id 经 rememberSaveable 跨状态恢复保留，13 个用例）
-[POS]: ui/notice 的 Robolectric + Compose 宿主行为测试。验证 AppNoticeHost 经真实 DefaultAppNoticeController 渲染当前提示、关闭按钮与三向滑动交互、不阻塞下层点击且不抢焦点、动作触发与多条撤销来源接入去重、STARTED/STOPPED 生命周期驱动挂载上报、旋转状态恢复后不重复投递已消费撤销提示。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
+[OUTPUT]: 导出 AppNoticeHostTest（显示文案、关闭按钮关闭、上滑关闭、左滑关闭、右滑关闭、提示不阻塞下层按钮、提示不抢焦点、动作回调触发一次、启动恢复撤销提示并执行撤销、启动恢复多条待撤销并受队列上限约束、待恢复与活动流按 id 去重、生命周期 ON_START/ON_STOP 上报宿主挂载计数、已投撤销 id 经 rememberSaveable 跨状态恢复保留且新 offer 仍投递、跨进程标识变化时旧待撤销 id 重新投递，14 个用例）
+[POS]: ui/notice 的 Robolectric + Compose 宿主行为测试。验证 AppNoticeHost 经真实 DefaultAppNoticeController 渲染当前提示、关闭按钮与三向滑动交互、不阻塞下层点击且不抢焦点、动作触发与多条撤销来源接入去重、STARTED/STOPPED 生命周期驱动挂载上报、旋转状态恢复后不重复投递已消费撤销提示、跨进程恢复时丢弃旧已投集合重新投递。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -425,12 +426,51 @@ class AppNoticeHostTest {
         composeRule.waitUntil(timeoutMillis = 5_000L) { source.undoneIds == listOf(42L) }
         composeRule.waitForIdle()
         assertNull(controller.current.value)
+        source.recoveryOffers += UndoOfferUi(id = 43L, summary = "已删除「新恢复」")
 
         restorationTester.emulateSavedInstanceStateRestore()
         composeRule.waitForIdle()
 
-        assertNull("配置重建后已投递过的待撤销提示不得重复出现", controller.current.value)
+        assertEquals("恢复后新 offer 仍应投递", "undo-offer-43", controller.current.value?.id)
+        composeRule.onNodeWithText("已删除「新恢复」").assertExists()
         composeRule.onNodeWithText("已删除「旋转测试」").assertDoesNotExist()
+    }
+
+    @Test
+    fun posted_offer_ids_are_redelivered_when_process_session_changes() {
+        val previousOverride = AppNoticeBus.processSessionIdOverrideForTest
+        try {
+            AppNoticeBus.processSessionIdOverrideForTest = "process-a"
+            val restorationTester = StateRestorationTester(composeRule)
+            val source = FakeUndoOfferSource(
+                pending = UndoOfferUi(id = 42L, summary = "已删除「跨进程」"),
+            )
+            restorationTester.setContent {
+                OneFrameTheme(
+                    themeId = AppThemeId.ZINC_LIGHT,
+                    followSystemTheme = false,
+                    fontScale = 1f,
+                ) {
+                    AppNoticeHost(controller = controller, undoOfferSource = source)
+                }
+            }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("已删除「跨进程」").assertExists()
+            composeRule.onNodeWithText(context.getString(R.string.notice_undo_action)).performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000L) { source.undoneIds == listOf(42L) }
+            composeRule.waitForIdle()
+            assertNull(controller.current.value)
+
+            AppNoticeBus.processSessionIdOverrideForTest = "process-b"
+            restorationTester.emulateSavedInstanceStateRestore()
+            composeRule.waitForIdle()
+
+            assertNotNull("跨进程恢复后旧待撤销提示必须重新投递", controller.current.value)
+            assertEquals("undo-offer-42", controller.current.value?.id)
+            composeRule.onNodeWithText("已删除「跨进程」").assertExists()
+        } finally {
+            AppNoticeBus.processSessionIdOverrideForTest = previousOverride
+        }
     }
 
     private class RecordingNoticeController : AppNoticeController {
@@ -467,14 +507,15 @@ class AppNoticeHostTest {
 
     private class FakeUndoOfferSource(
         private val pending: UndoOfferUi? = null,
-        private val recoveries: List<UndoOfferUi> = listOfNotNull(pending),
+        recoveries: List<UndoOfferUi> = listOfNotNull(pending),
         override val offers: Flow<UndoOffer> = emptyFlow(),
     ) : UndoOfferSource {
+        val recoveryOffers: MutableList<UndoOfferUi> = recoveries.toMutableList()
         val undoneIds: MutableList<Long> = mutableListOf()
 
         override suspend fun pendingRecovery(): UndoOffer? = pending
 
-        override suspend fun pendingRecoveries(limit: Int): List<UndoOffer> = recoveries.take(limit)
+        override suspend fun pendingRecoveries(limit: Int): List<UndoOffer> = recoveryOffers.take(limit)
 
         override suspend fun undo(id: Long) {
             undoneIds += id

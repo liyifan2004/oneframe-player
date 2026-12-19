@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithTag、onNodeWithText、assertExists、performTouchInput、swipe、click、waitUntil）、Compose runtime、Compose ui.MotionDurationScale、foundation layout（Column、Spacer、height）、Material3.Text、unit（dp、Offset）、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、AppComponentTokens、主源码 AppBottomSheet（AppBottomSheetState、bottomSheetTranslationY、测试标签常量）与 kotlinx.coroutines、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithTag、onNodeWithText、assertExists、getUnclippedBoundsInRoot、performScrollTo、performTouchInput、swipe、swipeWithVelocity、click、waitUntil）、Compose runtime、Compose ui.MotionDurationScale、foundation layout（Column、Spacer、height）、Material3.Text、unit（dp、Offset）、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、AppComponentTokens、主源码 AppBottomSheet（AppBottomSheetState、bottomSheetTranslationY、测试标签常量）与 kotlinx.coroutines、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 AppBottomSheetTest（拖柄下滑超过阈值关闭、内容在顶部时下滑关闭、内容未到顶部时只滚动不关闭、内容滚动回顶后继续下滑关闭、未过阈值回弹不关闭、点遮罩关闭、退出动画结束后才回调 onDismissRequest、拖拽发起退出动画同样先播后回调、dismissEnabled=false 忽略拖拽与遮罩、系统动效缩放为 0 时同步复位并回调、退出位移从拖拽偏移开始且单调不减，11 个用例）
 [POS]: ui/components 的 AppBottomSheet Robolectric + Compose UI 行为测试。锁定拖柄与内容顶部继续下滑关闭、可滚动内容先滚动到顶再交棒弹层拖拽、遮罩关闭与退出动画先播后回调的顺序、禁用关闭保护、无动画同步回调与退出位移纯规则，不依赖截图。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -16,11 +16,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppAccentId
@@ -33,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -159,25 +163,42 @@ class AppBottomSheetTest {
         var dismissed = 0
         setSheetContent(onDismiss = { dismissed += 1 }, scrollable = true)
         val surface = composeRule.onNodeWithTag(APP_BOTTOM_SHEET_SURFACE_TEST_TAG)
+        val content = composeRule.onNodeWithText("弹层内容")
+        val initialTop = content.getUnclippedBoundsInRoot().top
 
         surface.performTouchInput {
-            swipe(
+            swipeWithVelocity(
                 start = center,
                 end = center - Offset(x = 0f, y = AppComponentTokens.TouchTarget.toPx() * 2f),
                 durationMillis = 200,
+                endVelocity = 0f,
             )
         }
         composeRule.waitForIdle()
+        val scrolledTop = content.getUnclippedBoundsInRoot().top
+        assertTrue("上滑后内容应确实滚动离开顶部", scrolledTop < initialTop)
+        assertEquals("内容未到顶部时不得关闭", 0, dismissed)
+
+        content.performScrollTo()
+        composeRule.waitForIdle()
+        val restoredTop = content.getUnclippedBoundsInRoot().top
+        assertTrue(
+            "下滑关闭前必须确认内容已滚回顶部，实际偏移 " + (restoredTop - initialTop),
+            (restoredTop - initialTop).value in -1f..1f,
+        )
+        assertEquals("仅滚回顶部不得触发关闭", 0, dismissed)
+
         surface.performTouchInput {
-            swipe(
+            swipeWithVelocity(
                 start = center,
-                end = center + Offset(x = 0f, y = AppComponentTokens.TouchTarget.toPx() * 5f),
+                end = center + Offset(x = 0f, y = AppComponentTokens.TouchTarget.toPx() * 4f),
                 durationMillis = 200,
+                endVelocity = 0f,
             )
         }
         composeRule.waitUntil(timeoutMillis = 5_000L) { dismissed == 1 }
 
-        assertEquals("滚回顶部后剩余下滑超过阈值应关闭弹层", 1, dismissed)
+        assertEquals("滚回顶部后继续下滑超过阈值应关闭弹层", 1, dismissed)
     }
 
     @Test
