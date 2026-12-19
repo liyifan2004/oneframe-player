@@ -136,7 +136,8 @@ internal object UndoIdentifier {
 
 internal object UndoValues {
     fun requireBindable(argument: Any?) {
-        require(isBindable(argument)) { "不支持的撤销列值类型：${argument?.let { it::class.simpleName }}" }
+        require(argument != null) { "撤销键值不能为空" }
+        require(isBindable(argument)) { "不支持的撤销列值类型：${argument::class.simpleName}" }
     }
 
     fun normalize(argument: Any?): Any? = when (argument) {
@@ -147,7 +148,7 @@ internal object UndoValues {
         is Byte -> argument.toLong()
         is Float -> argument.toDouble()
         is Boolean -> if (argument) 1L else 0L
-        else -> error("不支持的 SQL 参数类型：${argument::class.simpleName}")
+        else -> throw IllegalArgumentException("unsupported sql argument type")
     }
 
     fun toValue(argument: Any?): UndoValue = when (val normalized = normalize(argument)) {
@@ -156,11 +157,11 @@ internal object UndoValues {
         is Double -> UndoValue.RealValue(normalized)
         is String -> UndoValue.TextValue(normalized)
         is ByteArray -> UndoValue.BlobValue(normalized)
-        else -> error("不支持的撤销列值类型：${normalized::class.simpleName}")
+        else -> throw IllegalArgumentException("unsupported undo value type")
     }
 
     private fun isBindable(argument: Any?): Boolean = when (argument) {
-        null, is Long, is Int, is Short, is Byte, is Double, is Float, is String, is ByteArray, is Boolean -> true
+        is Long, is Int, is Short, is Byte, is Double, is Float, is String, is ByteArray, is Boolean -> true
         else -> false
     }
 }
@@ -263,17 +264,30 @@ object UndoPayloadCodec {
         val table = resolveTable(requireString(obj, KEY_TABLE))
         val operation = resolveOperation(requireString(obj, KEY_OPERATION))
         val primaryKeyColumn = requireIdentifier(requireString(obj, KEY_PRIMARY_KEY_COLUMN), "主键列名")
-        val primaryKeyColumns = decodePrimaryKeyColumns(obj, primaryKeyColumn)
         val valuesObject = requireObjectField(obj, KEY_VALUES)
         val values = LinkedHashMap<String, UndoValue>()
         valuesObject.entries.forEach { (column, cell) ->
             values[requireIdentifier(column, "列名")] = decodeValue(cell)
         }
+        val primaryKeyColumns = decodePrimaryKeyColumns(obj, table, operation, primaryKeyColumn, values)
         return UndoRowOperation(table, operation, primaryKeyColumn, values, primaryKeyColumns)
     }
 
-    private fun decodePrimaryKeyColumns(obj: BackupJsonObject, fallback: String): List<String> {
-        val raw = obj.entries[KEY_PRIMARY_KEY_COLUMNS] ?: return listOf(fallback)
+    private fun decodePrimaryKeyColumns(
+        obj: BackupJsonObject,
+        table: UndoTable,
+        operation: UndoOperation,
+        fallback: String,
+        values: Map<String, UndoValue>,
+    ): List<String> {
+        val raw = obj.entries[KEY_PRIMARY_KEY_COLUMNS]
+        if (raw == null) {
+            return when {
+                operation == UndoOperation.DELETE -> table.primaryKeyColumns
+                operation == UndoOperation.UPDATE && table.primaryKeyColumns.all { it in values } -> table.primaryKeyColumns
+                else -> listOf(fallback)
+            }
+        }
         val array = raw as? BackupJsonArray
         if (array == null || array.items.isEmpty()) {
             throw UndoPayloadFormatException("primaryKeyColumns 必须为非空数组")

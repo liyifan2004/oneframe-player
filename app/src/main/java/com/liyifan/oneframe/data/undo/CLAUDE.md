@@ -5,6 +5,6 @@ members:
   UndoLogEntity.kt: undo_log 表实体，记录 createdAt、expiresAt（索引）、action、summary、payloadJson 与 restored（默认 0），由 MediaLibraryDatabase v10 注册
   UndoLogDao.kt: undo_log 访问边界（insert、getById、getLatestPending(now)、getPendingRecoveries(now, limit)、markRestored、deleteExpired，全部 suspend）
   UndoModels.kt: 撤销契约与载荷编解码（UndoOffer、UndoResult、UndoTable 五张业务表与主键列清单、UndoOperation、UndoValue 无损类型、UndoRowKey 单列/多列主键、UndoRowOperation、UndoSnapshot、UndoPayload、UndoPayloadFormatException、UndoPayloadCodec 复用 domain.BackupJson 与 Base64，兼容只有 primaryKeyColumn 的旧格式）
-  UndoRepository.kt: 持久化撤销仓库与捕获作用域（UndoRepository 的 offers 无界 Channel 积压不丢不阻塞、registerSnapshotRestorer、perform 单事务捕获加修改加写日志且空捕获不写日志、undo 单事务先删新增行再按外键序回写前像再按枚举序恢复快照、pendingRecovery、pendingRecoveries、cleanupExpired 与 24 小时 TTL；UndoScope 的 captureDeleted 参数化查询、captureUpdated 单列与多列键快照、noteInserted 单列与多列键、captureSnapshot 非 Room 快照，键列集合必须覆盖表全部主键列）
+  UndoRepository.kt: 持久化撤销仓库与捕获作用域（UndoRepository 的 offers 无界 Channel 积压不丢不阻塞、registerSnapshotRestorer、perform 单事务捕获加修改加写日志且空捕获不写日志、undo 单事务先删新增行再按外键序回写前像再按枚举序恢复快照、pendingRecovery、pendingRecoveries、cleanupExpired 与 24 小时 TTL；UndoScope 的 captureDeleted 参数化查询、captureUpdated 单列 Long 主键快照与 captureUpdatedByKeys 多列/文本键快照（去重）、noteInserted 单列 Long 新增与 noteInsertedByKey 多列/文本键新增、captureSnapshot 非 Room 快照，键列集合必须覆盖表全部主键列且键值非空）
   UndoSnapshot.kt: 非 Room 快照契约（UndoSnapshotKind 封闭枚举 APP_SETTINGS 与 fun interface UndoSnapshotRestorer 的 suspend restore(payload)）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

@@ -33,7 +33,7 @@ class UndoRowKeyTest {
         assertThrows(IllegalArgumentException::class.java) { UndoRowKey(listOf("bad col"), listOf(1L)) }
         assertThrows(IllegalArgumentException::class.java) { UndoRowKey(listOf("1id"), listOf(1L)) }
         assertThrows(IllegalArgumentException::class.java) { UndoRowKey(listOf("id"), listOf(Any())) }
-        assertEquals(listOf<Any?>(null), UndoRowKey(listOf("id"), listOf(null)).values)
+        assertThrows(IllegalArgumentException::class.java) { UndoRowKey(listOf("id"), listOf(null)) }
     }
 
     @Test
@@ -50,7 +50,7 @@ class UndoRowKeyTest {
         assertEquals(0L, UndoValues.normalize(false))
         val bytes = byteArrayOf(1, 2, 3)
         assertEquals(bytes, UndoValues.normalize(bytes) as ByteArray)
-        assertThrows(IllegalStateException::class.java) { UndoValues.normalize(Any()) }
+        assertThrows(IllegalArgumentException::class.java) { UndoValues.normalize(Any()) }
     }
 
     @Test
@@ -61,6 +61,6 @@ class UndoRowKeyTest {
         assertEquals(UndoValue.RealValue(1.25), UndoValues.toValue(1.25f))
         assertEquals(UndoValue.TextValue("x"), UndoValues.toValue("x"))
         assertEquals(UndoValue.BlobValue(bytes), UndoValues.toValue(bytes))
-        assertThrows(IllegalStateException::class.java) { UndoValues.toValue(Any()) }
+        assertThrows(IllegalArgumentException::class.java) { UndoValues.toValue(Any()) }
     }
 }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room.withTransaction、androidx.sqlite.db（SimpleSQLiteQuery、SupportSQLiteDatabase、SupportSQLiteStatement）、android.database（Cursor、sqlite.SQLiteException）、kotlinx.coroutines（CancellationException、Flow、channels.Channel、flow.receiveAsFlow）、java.util.concurrent.ConcurrentHashMap、util.AppLog 与同包的 MediaLibraryDatabase、UndoLogDao、UndoModels、UndoSnapshot 类型
-[OUTPUT]: 导出 UndoRepository（offers、registerSnapshotRestorer、perform、undo、pendingRecovery、pendingRecoveries、cleanupExpired 与 UNDO_TTL_MILLIS）与 UndoScope（captureDeleted、captureUpdated 新旧重载、noteInserted 新旧重载、captureSnapshot）
-[POS]: data/undo 的持久化撤销基础设施入口。perform 在单个 Room 事务内完成前像与非 Room 快照捕获、业务修改与撤销日志写入，空捕获不写日志也不发提示；undo 在单个事务内先删除新增主键行，再按 imported_folders、tags、media_items、media_tags、media_resume_states 顺序用 INSERT OR REPLACE 或 UPDATE 回写前像，随后按枚举顺序调用已注册快照恢复器并标记 restored；offers 经无界 Channel 广播不丢不阻塞；captureUpdated/noteInserted 校验键列集合覆盖表主键列，captureDeleted 参数化 WHERE 子句，全部表名与列名经枚举与数据库 PRAGMA 白名单校验。
+[OUTPUT]: 导出 UndoRepository（offers、registerSnapshotRestorer、perform、undo、pendingRecovery、pendingRecoveries、cleanupExpired 与 UNDO_TTL_MILLIS）与 UndoScope（captureDeleted、captureUpdated、captureUpdatedByKeys、noteInserted、noteInsertedByKey、captureSnapshot）
+[POS]: data/undo 的持久化撤销基础设施入口。perform 在单个 Room 事务内完成前像与非 Room 快照捕获、业务修改与撤销日志写入，空捕获不写日志也不发提示；undo 在单个事务内先删除新增主键行，再按 imported_folders、tags、media_items、media_tags、media_resume_states 顺序用 INSERT OR REPLACE 或 UPDATE 回写前像，随后按枚举顺序调用已注册快照恢复器并标记 restored；offers 经无界 Channel 广播不丢不阻塞；captureUpdated/captureUpdatedByKeys/noteInserted/noteInsertedByKey 校验键列集合覆盖表主键列且键值非空，captureDeleted 参数化 WHERE 子句，全部表名与列名经枚举与数据库 PRAGMA 白名单校验。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -51,36 +51,37 @@ class UndoScope internal constructor(
         primaryKeys: List<Long>,
         primaryKeyColumn: String = "id",
     ) {
-        requireUndoSingleKeyColumn(table, primaryKeyColumn)
         if (primaryKeys.isEmpty()) return
-        captureUpdated(table, primaryKeys.distinct().map { UndoRowKey.ofLong(primaryKeyColumn, it) })
+        requireUndoSingleKeyColumn(table, primaryKeyColumn)
+        captureUpdatedByKeys(table, primaryKeys.distinct().map { UndoRowKey.ofLong(primaryKeyColumn, it) })
     }
 
-    /** 按单列或多列主键键列表捕获修改前整行前像，键列必须覆盖表全部主键列。 */
-    suspend fun captureUpdated(table: UndoTable, keys: List<UndoRowKey>) {
-        if (keys.isEmpty()) return
-        keys.forEach { key -> requireUndoKeyColumns(table, key.columns) }
+    /** 按单列或多列主键键列表捕获修改前整行前像，键列必须覆盖表全部主键列且键值非空。 */
+    suspend fun captureUpdatedByKeys(table: UndoTable, keys: List<UndoRowKey>) {
+        val distinctKeys = keys.distinct()
+        if (distinctKeys.isEmpty()) return
+        distinctKeys.forEach { key -> requireUndoKey(table, key) }
         val db = database.openHelper.writableDatabase
         val tableColumns = loadTableColumns(db, table)
-        keys.forEach { key ->
+        distinctKeys.forEach { key ->
             key.columns.forEach { column ->
                 require(column in tableColumns) { "列不存在：${table.tableName}.$column" }
             }
         }
         val keyColumns = table.primaryKeyColumns
         val chunkSize = maxOf(1, UPDATE_QUERY_CHUNK_SIZE / keyColumns.size)
-        keys.chunked(chunkSize).forEach { chunk -> captureUpdatedChunk(db, table, keyColumns, chunk) }
+        distinctKeys.chunked(chunkSize).forEach { chunk -> captureUpdatedChunk(db, table, keyColumns, chunk) }
     }
 
     /** 记录本次操作新增且自增生成的单列 Long 主键，撤销时先按主键删除该行。 */
     fun noteInserted(table: UndoTable, primaryKey: Long, primaryKeyColumn: String = "id") {
         requireUndoSingleKeyColumn(table, primaryKeyColumn)
-        noteInserted(table, UndoRowKey.ofLong(primaryKeyColumn, primaryKey))
+        noteInsertedByKey(table, UndoRowKey.ofLong(primaryKeyColumn, primaryKey))
     }
 
-    /** 记录本次操作新增的单列或多列主键（含文本主键与复合主键），撤销时按全部主键列删除该行。 */
-    fun noteInserted(table: UndoTable, key: UndoRowKey) {
-        requireUndoKeyColumns(table, key.columns)
+    /** 记录本次操作新增的单列或多列主键（含文本主键与复合主键），主键值必须非空，撤销时按全部主键列删除该行。 */
+    fun noteInsertedByKey(table: UndoTable, key: UndoRowKey) {
+        requireUndoKey(table, key)
         val values = LinkedHashMap<String, UndoValue>()
         table.primaryKeyColumns.forEach { column ->
             val index = key.columns.indexOf(column)
@@ -148,7 +149,10 @@ class UndoRepository(
 
     private val pendingOffers = Channel<UndoOffer>(Channel.UNLIMITED)
 
-    /** 每次成功记录一条撤销日志后发出对应提示；无宿主时积压，宿主下次收集时按顺序全部收到。 */
+    /**
+     * 每次成功记录一条撤销日志后发出对应提示；无宿主时积压，宿主下次收集时按顺序全部收到。
+     * 单消费者：每个 offer 只投递给一个收集者，当前唯一消费者是 AppNoticeHost。
+     */
     val offers: Flow<UndoOffer> = pendingOffers.receiveAsFlow()
 
     /** 注册非 Room 快照恢复器；captureSnapshot 仅接受已注册的 kind。 */
@@ -407,7 +411,8 @@ private class UndoRestoreSql(
     }
 }
 
-private fun requireUndoKeyColumns(table: UndoTable, columns: List<String>) {
+private fun requireUndoKey(table: UndoTable, key: UndoRowKey) {
+    val columns = key.columns
     require(
         columns.isNotEmpty() &&
             columns.size == columns.toSet().size &&
@@ -415,6 +420,7 @@ private fun requireUndoKeyColumns(table: UndoTable, columns: List<String>) {
     ) {
         "撤销键列 $columns 必须覆盖 ${table.tableName} 的全部主键列 ${table.primaryKeyColumns}"
     }
+    require(key.values.all { it != null }) { "撤销键值不能为空" }
 }
 
 private fun requireUndoSingleKeyColumn(table: UndoTable, primaryKeyColumn: String) {

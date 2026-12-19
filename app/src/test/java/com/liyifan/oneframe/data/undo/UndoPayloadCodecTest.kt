@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与主源码 data.undo（UndoPayloadCodec、UndoPayload、UndoRowOperation、UndoRowKey、UndoSnapshot、UndoSnapshotKind、UndoTable、UndoOperation、UndoValue、UndoPayloadFormatException）
-[OUTPUT]: 导出 UndoPayloadCodecTest（各列类型 Long、Double、String、null、ByteArray 与空值往返、特殊 Double 原始位往返、全部表与操作类型往返、多列主键与快照往返、旧格式载荷解码、非法载荷拒绝，6 个用例）
+[OUTPUT]: 导出 UndoPayloadCodecTest（各列类型 Long、Double、String、null、ByteArray 与空值往返、特殊 Double 原始位往返、全部表与操作类型往返、多列主键与快照往返、旧格式载荷解码与复合键推断、非法载荷拒绝，7 个用例）
 [POS]: test/data/undo 的撤销载荷编解码纯 JVM 单测。锁定列值类型无损、特殊浮点与 base64 字节数组可逆、多列主键与快照可逆、只有 primaryKeyColumn 的旧格式仍可解码，以及畸形 JSON 统一抛 UndoPayloadFormatException。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -177,6 +177,17 @@ class UndoPayloadCodecTest {
         assertEquals(payload, decoded)
         assertTrue(encoded.contains("\"primaryKeyColumns\":[\"mediaId\",\"tagId\"]"))
         assertTrue(encoded.contains("\"snapshots\":[{\"kind\":\"APP_SETTINGS\""))
+    }
+
+    @Test
+    fun decodes_legacy_payload_inferring_composite_keys_for_delete_and_full_update() {
+        val legacyDelete = """{"operations":[{"table":"media_tags","operation":"DELETE","primaryKeyColumn":"mediaId","values":{"mediaId":{"type":"long","value":"1"},"tagId":{"type":"long","value":"2"}}}]}"""
+        val legacyUpdate = """{"operations":[{"table":"media_tags","operation":"UPDATE","primaryKeyColumn":"mediaId","values":{"mediaId":{"type":"long","value":"1"},"tagId":{"type":"long","value":"2"}}}]}"""
+        val legacyCompositeInsert = """{"operations":[{"table":"media_tags","operation":"INSERT","primaryKeyColumn":"mediaId","values":{"mediaId":{"type":"long","value":"1"}}}]}"""
+
+        assertEquals(UndoTable.MEDIA_TAGS.primaryKeyColumns, UndoPayloadCodec.decode(legacyDelete).operations.single().primaryKeyColumns)
+        assertEquals(UndoTable.MEDIA_TAGS.primaryKeyColumns, UndoPayloadCodec.decode(legacyUpdate).operations.single().primaryKeyColumns)
+        assertEquals(listOf("mediaId"), UndoPayloadCodec.decode(legacyCompositeInsert).operations.single().primaryKeyColumns)
     }
 
     @Test

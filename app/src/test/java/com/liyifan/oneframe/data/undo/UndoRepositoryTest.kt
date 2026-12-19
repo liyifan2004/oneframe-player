@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、withTimeout、withTimeoutOrNull、flow.first、flow.take、flow.toList）、主源码 data（MediaLibraryDatabase、ImportedFolderEntity、MediaItemEntity、MediaResumeStateEntity、MediaTagCrossRef、TagEntity、MediaType）与 data.undo（UndoRepository、UndoScope、UndoRowKey、UndoSnapshotKind、UndoTable、UndoLogEntity、UndoOffer、UndoResult）
-[OUTPUT]: 导出 UndoRepositoryTest（删除前像逐行恢复、更新前像恢复且不触发外键级联、新增行删除与删除行恢复按外键序、perform 中途失败整体回滚、幂等与 NotFound、24 小时过期与 cleanupExpired、pendingRecovery 最近一条与 offers 发射、损坏载荷返回 Failed、文本主键与复合主键恢复、键列校验、空捕获不写日志不发提示、非 Room 快照恢复与失败回滚、offers 积压不丢、pendingRecoveries 多条倒序、旧载荷兼容与进程重启恢复，共 21 个用例）
+[OUTPUT]: 导出 UndoRepositoryTest（删除前像逐行恢复、更新前像恢复且不触发外键级联、新增行删除与删除行恢复按外键序、perform 中途失败整体回滚、幂等与 NotFound、24 小时过期与 cleanupExpired、pendingRecovery 最近一条与 offers 发射、损坏载荷返回 Failed、文本主键与复合主键恢复、键列校验、空捕获不写日志不发提示、非 Room 快照恢复与失败回滚、offers 积压不丢、pendingRecoveries 多条倒序、旧格式 DELETE/UPDATE/INSERT 载荷兼容、复合键跨分块去重与进程重启恢复，共 25 个用例）
 [POS]: test/data/undo 的撤销仓库 Robolectric 内存 Room 单测。用真实 Room 事务与 DAO 验证跨表快照捕获、单事务原子性、多列键恢复、非 Room 快照通道、外键顺序恢复、提示不丢与过期语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -283,7 +283,7 @@ class UndoRepositoryTest {
         val updated = state.copy(positionMs = 0L, lastPlayedAt = null, updatedAt = 20L)
 
         repository.perform(summary = "已重置观看进度", action = "reset_progress") {
-            captureUpdated(UndoTable.MEDIA_RESUME_STATES, listOf(UndoRowKey.ofText("pathKey", state.pathKey)))
+            captureUpdatedByKeys(UndoTable.MEDIA_RESUME_STATES, listOf(UndoRowKey.ofText("pathKey", state.pathKey)))
             database.mediaResumeStateDao().upsert(updated)
         }
         assertEquals(updated, database.mediaResumeStateDao().getByPathKey(state.pathKey))
@@ -304,7 +304,7 @@ class UndoRepositoryTest {
         )
 
         repository.perform(summary = "已删除标签关联", action = "remove_tags") {
-            captureUpdated(
+            captureUpdatedByKeys(
                 UndoTable.MEDIA_TAGS,
                 listOf(
                     UndoRowKey.of("mediaId" to item.id, "tagId" to firstTag),
@@ -336,7 +336,7 @@ class UndoRepositoryTest {
             database.tagDao().insertCrossRefs(
                 listOf(MediaTagCrossRef(item.id, addedTag), MediaTagCrossRef(item.id, untouchedTag)),
             )
-            noteInserted(
+            noteInsertedByKey(
                 UndoTable.MEDIA_TAGS,
                 UndoRowKey.of("tagId" to addedTag, "mediaId" to item.id),
             )
@@ -358,12 +358,12 @@ class UndoRepositoryTest {
                 .exceptionOrNull() is IllegalArgumentException,
         )
         assertTrue(
-            runCatching { scope.captureUpdated(UndoTable.MEDIA_TAGS, listOf(UndoRowKey.ofLong("mediaId", 10L))) }
+            runCatching { scope.captureUpdatedByKeys(UndoTable.MEDIA_TAGS, listOf(UndoRowKey.ofLong("mediaId", 10L))) }
                 .exceptionOrNull() is IllegalArgumentException,
         )
         assertTrue(
             runCatching {
-                scope.captureUpdated(UndoTable.MEDIA_TAGS, listOf(UndoRowKey.of("mediaId" to 10L, "mediaId" to 11L)))
+                scope.captureUpdatedByKeys(UndoTable.MEDIA_TAGS, listOf(UndoRowKey.of("mediaId" to 10L, "mediaId" to 11L)))
             }.exceptionOrNull() is IllegalArgumentException,
         )
         assertTrue(
@@ -371,7 +371,7 @@ class UndoRepositoryTest {
                 .exceptionOrNull() is IllegalArgumentException,
         )
         assertTrue(
-            runCatching { scope.noteInserted(UndoTable.MEDIA_TAGS, UndoRowKey.ofLong("mediaId", 10L)) }
+            runCatching { scope.noteInsertedByKey(UndoTable.MEDIA_TAGS, UndoRowKey.ofLong("mediaId", 10L)) }
                 .exceptionOrNull() is IllegalArgumentException,
         )
         assertTrue(
@@ -382,7 +382,12 @@ class UndoRepositoryTest {
             runCatching { scope.captureUpdated(UndoTable.MEDIA_RESUME_STATES, listOf(10L)) }
                 .exceptionOrNull() is IllegalArgumentException,
         )
-        scope.captureUpdated(UndoTable.MEDIA_TAGS, emptyList<UndoRowKey>())
+        assertTrue(
+            runCatching { UndoRowKey(listOf("mediaId", "tagId"), listOf(10L, null)) }
+                .exceptionOrNull() is IllegalArgumentException,
+        )
+        scope.captureUpdated(UndoTable.MEDIA_TAGS, emptyList())
+        scope.captureUpdatedByKeys(UndoTable.MEDIA_TAGS, emptyList<UndoRowKey>())
         assertTrue(
             runCatching { repository.perform<Unit>(summary = "空", action = "noop") { } }
                 .exceptionOrNull() == null,
@@ -557,6 +562,98 @@ class UndoRepositoryTest {
         assertEquals(UndoResult.Restored, restarted.undo(offer.id))
         assertFalse(database.mediaItemDao().getAll().isEmpty())
         assertEquals(item, database.mediaItemDao().getById(item.id))
+    }
+
+    @Test
+    fun old_payload_media_tags_delete_restores_tag_associations() = runBlocking {
+        val folderId = database.insertFolder("测试文件夹", "Movies/Test")
+        val item = database.insertItem(folderId, "content://test/1", "第一项")
+        val tagId = database.tagDao().insertTag(TagEntity(name = "标签", createdAt = 1L))
+        database.tagDao().insertCrossRefs(listOf(MediaTagCrossRef(item.id, tagId)))
+        repository.perform(summary = "已移除标签关联", action = "remove_tags") {
+            captureDeleted(UndoTable.MEDIA_TAGS, "mediaId = ?", listOf(item.id))
+            database.tagDao().deleteCrossRefsByMedia(listOf(item.id))
+        }
+        val original = requireNotNull(database.undoLogDao().getLatestPending(currentTime))
+        val oldFormat = original.payloadJson.replace(",\"primaryKeyColumns\":[\"mediaId\",\"tagId\"]", "")
+        assertTrue(oldFormat != original.payloadJson)
+        val oldLogId = database.undoLogDao().insert(original.copy(id = 0L, payloadJson = oldFormat))
+
+        assertEquals(UndoResult.Restored, repository.undo(oldLogId))
+        assertEquals(listOf(MediaTagPair(item.id, tagId)), database.tagDao().getCrossRefsForMedia(listOf(item.id)))
+    }
+
+    @Test
+    fun old_payload_update_restores_full_row_snapshot() = runBlocking {
+        val folderId = database.insertFolder("测试文件夹", "Movies/Test")
+        val item = database.insertItem(folderId, "content://test/1", "第一项")
+        val tagId = database.tagDao().insertTag(TagEntity(name = "标签", createdAt = 1L))
+        database.tagDao().insertCrossRefs(listOf(MediaTagCrossRef(item.id, tagId)))
+        repository.perform(summary = "已删除标签关联", action = "remove_tags") {
+            captureUpdatedByKeys(UndoTable.MEDIA_TAGS, listOf(UndoRowKey.of("mediaId" to item.id, "tagId" to tagId)))
+            database.tagDao().deleteCrossRefsByMedia(listOf(item.id))
+        }
+        val original = requireNotNull(database.undoLogDao().getLatestPending(currentTime))
+        val oldFormat = original.payloadJson.replace(",\"primaryKeyColumns\":[\"mediaId\",\"tagId\"]", "")
+        assertTrue(oldFormat != original.payloadJson)
+        val oldLogId = database.undoLogDao().insert(original.copy(id = 0L, payloadJson = oldFormat))
+
+        assertEquals(UndoResult.Restored, repository.undo(oldLogId))
+        assertEquals(listOf(MediaTagPair(item.id, tagId)), database.tagDao().getCrossRefsForMedia(listOf(item.id)))
+    }
+
+    @Test
+    fun old_payload_insert_deletes_single_column_row_and_rejects_composite_insert() = runBlocking {
+        val tagId = database.tagDao().insertTag(TagEntity(name = "待删除", createdAt = 1L))
+        val singleColumnLog = database.undoLogDao().insert(
+            UndoLogEntity(
+                createdAt = currentTime,
+                expiresAt = currentTime + UndoRepository.UNDO_TTL_MILLIS,
+                action = "add_tag",
+                summary = "添加标签",
+                payloadJson = """{"operations":[{"table":"tags","operation":"INSERT","primaryKeyColumn":"id","values":{"id":{"type":"long","value":"$tagId"}}}]}""",
+            ),
+        )
+        assertEquals(UndoResult.Restored, repository.undo(singleColumnLog))
+        assertNull(database.tagDao().getById(tagId))
+
+        val folderId = database.insertFolder("测试文件夹", "Movies/Test")
+        val item = database.insertItem(folderId, "content://test/1", "第一项")
+        val existingTag = database.tagDao().insertTag(TagEntity(name = "标签", createdAt = 2L))
+        database.tagDao().insertCrossRefs(listOf(MediaTagCrossRef(item.id, existingTag)))
+        val compositeLog = database.undoLogDao().insert(
+            UndoLogEntity(
+                createdAt = currentTime + SECOND_OFFSET_MILLIS,
+                expiresAt = currentTime + UndoRepository.UNDO_TTL_MILLIS + SECOND_OFFSET_MILLIS,
+                action = "add_tag",
+                summary = "添加标签关联",
+                payloadJson = """{"operations":[{"table":"media_tags","operation":"INSERT","primaryKeyColumn":"mediaId","values":{"mediaId":{"type":"long","value":"${item.id}"}}}]}""",
+            ),
+        )
+        val failed = repository.undo(compositeLog)
+        assertTrue(failed is UndoResult.Failed)
+        assertEquals(false, database.undoLogDao().getById(compositeLog)?.restored)
+        assertEquals(listOf(MediaTagPair(item.id, existingTag)), database.tagDao().getCrossRefsForMedia(listOf(item.id)))
+    }
+
+    @Test
+    fun capture_updated_by_keys_chunks_more_than_250_composite_keys_and_dedups() = runBlocking {
+        val folderId = database.insertFolder("测试文件夹", "Movies/Test")
+        val item = database.insertItem(folderId, "content://test/1", "第一项")
+        val tags = (0 until 260).map { index -> TagEntity(name = "标签$index", createdAt = index.toLong()) }
+        val tagIds = database.tagDao().insertTags(tags)
+        database.tagDao().insertCrossRefs(tagIds.map { tagId -> MediaTagCrossRef(item.id, tagId) })
+        val keys = tagIds.map { tagId -> UndoRowKey.of("mediaId" to item.id, "tagId" to tagId) }
+
+        repository.perform(summary = "已移除标签关联", action = "remove_tags") {
+            captureUpdatedByKeys(UndoTable.MEDIA_TAGS, keys + keys.first())
+            assertEquals(260, database.tagDao().deleteCrossRefsByMedia(listOf(item.id)))
+        }
+        val log = requireNotNull(database.undoLogDao().getLatestPending(currentTime))
+        assertEquals(260, UndoPayloadCodec.decode(log.payloadJson).operations.size)
+
+        assertEquals(UndoResult.Restored, repository.undo(log.id))
+        assertEquals(260, database.tagDao().getCrossRefsForMedia(listOf(item.id)).size)
     }
 
     private companion object {
