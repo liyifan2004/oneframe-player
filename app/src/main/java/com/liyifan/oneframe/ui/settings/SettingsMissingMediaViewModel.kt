@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle（ViewModel、viewModelScope）、android.content.Context、kotlinx.coroutines（CancellationException、CoroutineDispatcher、Dispatchers、launch、withContext）、flow（MutableStateFlow、StateFlow、asStateFlow、update）、data（MediaRepository、MissingMediaScanResult）、R.string/plurals settings_missing_media_* 资源、util.withAppLocale 与同包 localizedMissingMediaScanMessage、localizedMissingMediaRemovalMessage、missingMediaRequiresSettingsAction
-[OUTPUT]: 导出 MissingMediaOperationState（scanning、removing、events）、MissingMediaOperationEvent（ScanFailed/ScanCompleted/RemoveCompleted，RemoveCompleted 带 isFailure 标记）与 SettingsMissingMediaViewModel（startScan、confirmRemove、consumeEvent、clearEvents）
-[POS]: ui/settings 的失效媒体扫描与清理状态持有者。扫描与批量移除在 viewModelScope + IO 调度器执行，旋转或重建不取消在途任务且 scanning/removing 经 StateFlow 保留；结果文案经 appContext.withAppLocale() 按当前应用语言读取资源后经一次性事件队列交付页面应用状态并经全局提示总线投递，失败结果带 isFailure = true，事件在提示后消费；权限检查与系统设置跳转仍由页面负责。
+[INPUT]: 依赖 androidx.lifecycle（ViewModel、viewModelScope）、android.content.Context、kotlinx.coroutines（CancellationException、CoroutineDispatcher、Dispatchers、launch、withContext）、flow（MutableStateFlow、StateFlow、asStateFlow、update）、data（MediaRemovalResult、MediaRepository）、data.undo.UndoRepository、R.string/R.plurals settings_missing_media_* 资源、util.withAppLocale 与同包 localizedMissingMediaScanMessage、localizedMissingMediaRemovalMessage、missingMediaRequiresSettingsAction
+[OUTPUT]: 导出 MissingMediaOperationState（scanning、removing、pendingMissing、statusMessage、permissionRequired、events）、MissingMediaOperationEvent（ScanFailed/RemoveCompleted，RemoveCompleted 带 isFailure 标记）与 SettingsMissingMediaViewModel（startScan、removeMissing、clearScanOutcome、consumeEvent、clearEvents）
+[POS]: ui/settings 的失效媒体扫描与清理状态持有者。扫描仍为只读并在 viewModelScope + IO 调度器执行，旋转或重建不取消在途任务；扫描结果写入状态流（待清理的缺失 id/计数与本地化状态行）；点击清理直接调用 MediaRepository.removeMediaByIdsUndoable 在单撤销事务内移除并可真正恢复，成功时由撤销仓库投递带撤销提示，若无条目被移除或失败则发出 RemoveCompleted 事件（失败 isFailure = true 并保留待清理结果可重试），文案经 appContext.withAppLocale() 按当前应用语言读取，事件由页面经全局提示总线投递后按 id 消费；权限检查与系统设置跳转仍由页面负责。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,8 +11,10 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.MediaRemovalResult
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MissingMediaScanResult
+import com.liyifan.oneframe.data.undo.UndoRepository
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.withAppLocale
 import kotlinx.coroutines.CancellationException
@@ -33,13 +35,6 @@ internal sealed interface MissingMediaOperationEvent {
         val message: String,
     ) : MissingMediaOperationEvent
 
-    data class ScanCompleted(
-        override val id: Long,
-        val result: MissingMediaScanResult,
-        val statusMessage: String?,
-        val permissionRequired: Boolean,
-    ) : MissingMediaOperationEvent
-
     data class RemoveCompleted(
         override val id: Long,
         val message: String,
@@ -50,12 +45,16 @@ internal sealed interface MissingMediaOperationEvent {
 internal data class MissingMediaOperationState(
     val scanning: Boolean = false,
     val removing: Boolean = false,
+    val pendingMissing: MissingMediaScanResult? = null,
+    val statusMessage: String? = null,
+    val permissionRequired: Boolean = false,
     val events: List<MissingMediaOperationEvent> = emptyList(),
 )
 
 internal class SettingsMissingMediaViewModel(
     context: Context,
     private val mediaRepository: MediaRepository?,
+    private val undoRepositoryProvider: () -> UndoRepository?,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val appContext: Context = context.applicationContext
@@ -65,85 +64,59 @@ internal class SettingsMissingMediaViewModel(
     val state: StateFlow<MissingMediaOperationState> = _state.asStateFlow()
     private var nextEventId = 0L
 
+    /** 只读扫描失效媒体并更新状态行；发现失效条目时保留待清理结果供页面展示清理入口。 */
     fun startScan(): Boolean {
         val target = mediaRepository ?: return false
         val current = _state.value
         if (current.scanning || current.removing) return false
-        _state.update { it.copy(scanning = true) }
+        _state.update {
+            it.copy(
+                scanning = true,
+                pendingMissing = null,
+                statusMessage = null,
+                permissionRequired = false,
+            )
+        }
         viewModelScope.launch {
             val result = try {
                 withContext(ioDispatcher) { target.findMissingMediaIds() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                AppLog.w("SettingsMissingMediaViewModel", "扫描失效媒体失败", error)
+                AppLog.w(TAG, "扫描失效媒体失败", error)
                 null
             }
-            _state.update { it.copy(scanning = false) }
             if (result == null) {
-                emitEvent(
-                    MissingMediaOperationEvent.ScanFailed(
-                        id = nextEventId++,
-                        message = localizedContext.getString(R.string.settings_missing_media_scan_failed),
-                    ),
+                val event = MissingMediaOperationEvent.ScanFailed(
+                    id = nextEventId++,
+                    message = localizedContext.getString(R.string.settings_missing_media_scan_failed),
                 )
-            } else if (!result.aborted && result.missingIds.isNotEmpty()) {
-                emitEvent(
-                    MissingMediaOperationEvent.ScanCompleted(
-                        id = nextEventId++,
-                        result = result,
-                        statusMessage = null,
-                        permissionRequired = false,
-                    ),
-                )
+                _state.update { it.copy(scanning = false, events = it.events + event) }
             } else {
-                emitEvent(
-                    MissingMediaOperationEvent.ScanCompleted(
-                        id = nextEventId++,
-                        result = result,
-                        statusMessage = localizedMissingMediaScanMessage(localizedContext, result),
-                        permissionRequired = result.aborted &&
-                            missingMediaRequiresSettingsAction(result.abortReason),
-                    ),
-                )
+                applyScanResult(result)
             }
         }
         return true
     }
 
-    fun confirmRemove(pending: MissingMediaScanResult): Boolean {
+    /** 直接清理上次扫描发现的失效媒体并写入可撤销日志；成功时由撤销仓库投递带撤销提示。 */
+    fun removeMissing(): Boolean {
         val target = mediaRepository ?: return false
-        if (_state.value.removing) return false
+        val current = _state.value
+        val pending = current.pendingMissing ?: return false
+        if (current.removing || current.scanning) return false
         _state.update { it.copy(removing = true) }
         viewModelScope.launch {
-            val outcome = try {
-                withContext(ioDispatcher) { target.removeMediaByIds(pending.missingIds) }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                AppLog.w("SettingsMissingMediaViewModel", "扫描失效媒体失败", error)
-                null
-            }
-            _state.update { it.copy(removing = false) }
-            val message = if (outcome == null) {
-                localizedContext.getString(R.string.settings_missing_media_remove_failed)
-            } else {
-                localizedMissingMediaRemovalMessage(
-                    context = localizedContext,
-                    removedCount = outcome.removedCount,
-                    missingCount = outcome.missingCount,
-                    unknownCount = pending.unknownCount,
-                )
-            }
-            emitEvent(
-                MissingMediaOperationEvent.RemoveCompleted(
-                    id = nextEventId++,
-                    message = message,
-                    isFailure = outcome == null,
-                ),
-            )
+            val summary = removalSummary(pending.missingIds.size)
+            val outcome = performRemoval(target, pending, summary)
+            completeRemoval(outcome, pending)
         }
         return true
+    }
+
+    /** 权限变化返回前台时清除上一次扫描遗留的状态行、权限标记与待清理结果。 */
+    fun clearScanOutcome() {
+        _state.update { it.copy(pendingMissing = null, statusMessage = null, permissionRequired = false) }
     }
 
     fun consumeEvent(id: Long) {
@@ -156,7 +129,81 @@ internal class SettingsMissingMediaViewModel(
         _state.update { it.copy(events = emptyList()) }
     }
 
-    private fun emitEvent(event: MissingMediaOperationEvent) {
-        _state.update { it.copy(events = it.events + event) }
+    private fun applyScanResult(result: MissingMediaScanResult) {
+        val hasPending = !result.aborted && result.missingIds.isNotEmpty()
+        _state.update {
+            it.copy(
+                scanning = false,
+                pendingMissing = if (hasPending) result else null,
+                statusMessage = localizedMissingMediaScanMessage(localizedContext, result),
+                permissionRequired = !hasPending &&
+                    result.aborted &&
+                    missingMediaRequiresSettingsAction(result.abortReason),
+            )
+        }
+    }
+
+    private suspend fun performRemoval(
+        target: MediaRepository,
+        pending: MissingMediaScanResult,
+        summary: String,
+    ): MediaRemovalResult? = try {
+        withContext(ioDispatcher) {
+            val undoRepository = undoRepositoryProvider()
+                ?: error("缺少撤销仓库，无法执行可撤销清理")
+            target.removeMediaByIdsUndoable(undoRepository, pending.missingIds, summary)
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        AppLog.w(TAG, "清理失效媒体失败", error)
+        null
+    }
+
+    private fun completeRemoval(outcome: MediaRemovalResult?, pending: MissingMediaScanResult) {
+        if (outcome != null && outcome.removedCount > 0) {
+            _state.update {
+                it.copy(removing = false, pendingMissing = null, statusMessage = null, permissionRequired = false)
+            }
+            return
+        }
+        if (outcome == null) {
+            val event = MissingMediaOperationEvent.RemoveCompleted(
+                id = nextEventId++,
+                message = localizedContext.getString(R.string.settings_missing_media_remove_failed),
+                isFailure = true,
+            )
+            _state.update { it.copy(removing = false, events = it.events + event) }
+            return
+        }
+        val event = MissingMediaOperationEvent.RemoveCompleted(
+            id = nextEventId++,
+            message = localizedMissingMediaRemovalMessage(
+                context = localizedContext,
+                removedCount = outcome.removedCount,
+                missingCount = outcome.missingCount,
+                unknownCount = pending.unknownCount,
+            ),
+            isFailure = false,
+        )
+        _state.update {
+            it.copy(
+                removing = false,
+                pendingMissing = null,
+                statusMessage = null,
+                permissionRequired = false,
+                events = it.events + event,
+            )
+        }
+    }
+
+    private fun removalSummary(count: Int): String = localizedContext.resources.getQuantityString(
+        R.plurals.settings_missing_media_removed_format,
+        count,
+        count,
+    )
+
+    private companion object {
+        const val TAG = "SettingsMissingMediaViewModel"
     }
 }

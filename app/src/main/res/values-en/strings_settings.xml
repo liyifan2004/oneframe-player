@@ -217,7 +217,7 @@
     <string name="settings_missing_media_scanning_description">Checking for missing media</string>
     <string name="settings_missing_media_removing_description">Removing missing items</string>
     <string name="settings_missing_media_removing">Removing…</string>
-    <string name="settings_missing_media_remove_confirm">Remove missing items</string>
+    <string name="settings_missing_media_remove_action">Remove missing items</string>
     <string name="settings_missing_media_permission">Cannot check. Make sure media permission is granted.</string>
     <string name="settings_missing_media_unsupported">This version cannot check for missing media</string>
     <string name="settings_missing_media_scan_failed">Check failed. Try again.</string>
@@ -229,14 +229,13 @@
         <item quantity="one">%1$d missing media item found</item>
         <item quantity="other">%1$d missing media items found</item>
     </plurals>
+    <plurals name="settings_missing_media_found_with_unknown_format">
+        <item quantity="one">%1$d missing media item found; %2$d more could not be determined</item>
+        <item quantity="other">%1$d missing media items found; %2$d more could not be determined</item>
+    </plurals>
     <plurals name="settings_missing_media_unknown_none_format">
         <item quantity="one">No missing media found; %1$d item could not be determined</item>
         <item quantity="other">No missing media found; %1$d items could not be determined</item>
-    </plurals>
-    <string name="settings_missing_media_dialog_message">The original files for these items can no longer be accessed. This removes only records from the media library in this app and deletes no files from this device.</string>
-    <plurals name="settings_missing_media_dialog_message_with_unknown_format">
-        <item quantity="one">%1$s %2$d more item could not be determined and will stay in the media library.</item>
-        <item quantity="other">%1$s %2$d more items could not be determined and will stay in the media library.</item>
     </plurals>
     <plurals name="settings_missing_media_removed_format">
         <item quantity="one">Removed %1$d missing item</item>
@@ -335,9 +334,6 @@
     <string name="settings_reset_button">Reset to defaults</string>
     <string name="settings_reset_in_progress">Resetting…</string>
     <string name="settings_reset_in_progress_description">Resetting to defaults</string>
-    <string name="settings_reset_dialog_title">Reset to defaults?</string>
-    <string name="settings_reset_dialog_message">Resets all settings: appearance and icon, playback, gestures and touch, subtitles, screen and background, advanced switches, and offline mode.\n\nThe following are not affected: media library, playback progress, favorites, tags, thumbnail cache, search history, network media history, import browse history, and folder sort preferences. This action cannot be undone.</string>
-    <string name="settings_reset_confirm">Reset</string>
     <string name="settings_reset_success">Settings reset to defaults</string>
     <string name="settings_reset_failure">Failed to reset settings. Try again.</string>
 

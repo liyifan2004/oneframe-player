@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3.Scaffold、foundation LazyColumn/布局（Box、PaddingValues、WindowInsets.safeDrawing、calculateStart/EndPadding、padding、widthIn）、animation（AnimatedContent 横向推入/返回）、runtime（remember、rememberUpdatedState、rememberSaveable、rememberSaveableStateHolder、mutableIntStateOf、mutableStateMapOf、withFrameNanos、SideEffect、collectAsStateWithLifecycle、LifecycleResumeEffect）、activity-compose AppNavigationBackHandler、ui.focus（focusRestorer、onFocusChanged）、semantics（paneTitle、semantics）、平台上下文与 ui.res.stringResource、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、kotlinx.coroutines（Dispatchers、withContext、flow.flowOf）、ui.player（PipModeState、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）；依赖 ui.home.HomeViewModel 在应用语言切换时通知首页刷新本地化名称；依赖 ui.notice（AppNotice、AppNoticeBus、AppNoticeTone）；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SettingsScreenState、SettingsActions、SettingsPageFocus、SettingsOverviewPageState、settingsOverviewItems、settingsAppearanceItems、settingsPlaybackItems、settingsGesturesItems、settingsSubtitlesItems、settingsLibraryItems、settingsUpdatesItems、settingsAboutItems、SettingsOverviewSearchEntry、buildSettingsOverviewCategories、rememberSettingsBackupControls、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、ThumbnailCacheUiState、SettingsBackupOperation、isPlayerOrientationApplicable、rememberUpdateUiState、updateSettingsCardHasFocusableAction、AppIconStyleApply 与 ui.update.LocalUpdateManager、ui.components（AppTopBar、LocalThumbnailStore、rememberAppWindowSize、rememberInitialScreenFocusRequester、rememberFocusReturnOnDismiss、requestFocusVerified、requestFocusBestEffort、moveFocusOrClear、rememberTelevisionDevice、rememberTelevisionOrKeyboardInput）、ui.theme（AppLayout、AppSpacing、MotionDuration、MotionEasing、Spacing、appDesignPalette）、system.AppIconManager 与 domain（AppIconStyle、AppThemeId、ScreenLayoutPolicy、StartupThemePolicy、TagSummary）
+[INPUT]: 依赖 Compose Material3.Scaffold、foundation LazyColumn/布局（Box、PaddingValues、WindowInsets.safeDrawing、calculateStart/EndPadding、padding、widthIn）、animation（AnimatedContent 横向推入/返回的 fadeIn/fadeOut/slideInHorizontally/slideOutHorizontally）、runtime（remember、rememberUpdatedState、rememberSaveable、rememberSaveableStateHolder、mutableIntStateOf、mutableStateMapOf、withFrameNanos、SideEffect、collectAsStateWithLifecycle、LifecycleResumeEffect）、activity-compose AppNavigationBackHandler、ui.focus（focusRestorer、onFocusChanged）、semantics（paneTitle、semantics）、平台上下文（LocalContext、LocalDensity、LocalLayoutDirection）与 ui.res.stringResource、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、kotlinx.coroutines（Dispatchers、withContext、flow.flowOf）、ui.player（PipModeState、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）；依赖 ui.home.HomeViewModel 在应用语言切换时通知首页刷新本地化名称；依赖 ui.notice（AppNotice、AppNoticeBus、AppNoticeTone）；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SettingsScreenState、SettingsActions、SettingsPageFocus、SettingsOverviewPageState、settingsOverviewItems、settingsAppearanceItems、settingsPlaybackItems、settingsGesturesItems、settingsSubtitlesItems、settingsLibraryItems、settingsUpdatesItems、settingsAboutItems、SettingsOverviewSearchEntry、buildSettingsOverviewCategories、rememberSettingsBackupControls、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、rememberSettingsResetControls、SettingsResetControls、rememberLibraryStatsState、LibraryStatsUiState、ThumbnailCacheUiState、SettingsBackupOperation、isPlayerOrientationApplicable、rememberUpdateUiState、updateSettingsCardHasFocusableAction、AppIconStyleApply 与 ui.update.LocalUpdateManager、ui.components（AppTopBar、LocalThumbnailStore、rememberAppWindowSize、rememberInitialScreenFocusRequester、rememberFocusReturnOnDismiss、requestFocusVerified、requestFocusBestEffort、moveFocusOrClear、rememberTelevisionDevice、rememberTelevisionOrKeyboardInput）、ui.theme（AppLayout、AppSpacing、IntOffset、Motion、Spacing、appDesignPalette）、system.AppIconManager 与 domain（AppIconStyle、AppThemeId、ScreenLayoutPolicy、StartupThemePolicy、TagSummary）
 [OUTPUT]: 导出 SettingsRoute（含 showBack 是否显示顶栏返回键、onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数、applyAppIconStyleOnIo、SettingsPage 枚举与 themeToPersistOnFollowSystemChange、shouldRestoreSettingsOverviewFocus 纯规则
-[POS]: ui/settings 的设置页面入口、顶栏与页面切换编排。顶栏返回由 showBack 控制，作为一级页签根页面时隐藏；SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量、隐藏计数、SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调，构造 SettingsScreenState 与 SettingsActions 后传入 SettingsScreen；应用图标切换失败经 AppNoticeBus 投递 AppNotice.resource(id = settings-app-icon-apply-failed-$revision, settings_app_icon_apply_failed, AppNoticeTone.DANGER)，页面不自建 Snackbar 宿主；备份导入确认弹层经 rememberFocusReturnOnDismiss 把焦点归还最近一次设置/媒体库导入触发 requester；SettingsScreen 负责应用语言切换后刷新更新通知/通知渠道/桌面挂件/首页本地化再重建 Activity、离线模式单点同步 UpdateManager、应用图标协调器状态与失败回滚、返回焦点恢复、二级页焦点判定与恢复、概览搜索状态、AnimatedContent 横向推入/返回、LazyColumn 内边距与按 page 保存的 rememberLazyListState、页面标题映射，并把状态、动作与焦点目标传给各页面渲染函数；容器底色取 appDesignPalette.bg；本文件外挂失效媒体清理与恢复默认设置两个 AppAlertDialog 确认弹窗，以及备份导入 AppConfirmSheet 确认弹层；全部 Compose 文案经 stringResource 读取。
+[POS]: ui/settings 的设置页面入口、顶栏与页面切换编排。顶栏返回由 showBack 控制，作为一级页签根页面时隐藏；SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量、隐藏计数、SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调，构造 SettingsScreenState 与 SettingsActions 后传入 SettingsScreen；应用图标切换失败经 AppNoticeBus 投递 AppNotice.resource(id = settings-app-icon-apply-failed-$revision, settings_app_icon_apply_failed, AppNoticeTone.DANGER)，页面不自建 Snackbar 宿主；备份导入确认弹层经 rememberFocusReturnOnDismiss 把焦点归还最近一次设置/媒体库导入触发 requester；SettingsScreen 负责应用语言切换后刷新更新通知/通知渠道/桌面挂件/首页本地化再重建 Activity、离线模式单点同步 UpdateManager、应用图标协调器状态与失败回滚、返回焦点恢复、二级页焦点判定与恢复、概览搜索状态、AnimatedContent 横向推入/返回（Motion.Enter short spring 淡入 + 8dp→0 位移、Motion.Exit micro spring 淡出 + 0→4dp 位移，无 tween）、LazyColumn 内边距与按 page 保存的 rememberLazyListState、页面标题映射，并把状态、动作与焦点目标传给各页面渲染函数；容器底色取 appDesignPalette.bg；本文件仅外挂备份导入 AppConfirmSheet 确认弹层，恢复默认设置与失效媒体清理改为直接执行并由全局撤销提示承接；全部 Compose 文案经 stringResource 读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,7 +10,6 @@ package com.liyifan.oneframe.ui.settings
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -53,12 +52,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -95,8 +96,7 @@ import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
 import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.MotionDuration
-import com.liyifan.oneframe.ui.theme.MotionEasing
+import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
@@ -324,8 +324,6 @@ private fun SettingsScreen(
 ) {
     val settings = state.settings
     val updateManager = state.updateManager
-    val missingMediaControls = state.missingMediaControls
-    val resetControls = state.resetControls
     var page by rememberSaveable { mutableStateOf(SettingsPage.OVERVIEW) }
     var lastOpenedPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val televisionDevice = rememberTelevisionDevice()
@@ -350,8 +348,6 @@ private fun SettingsScreen(
         windowHeightDp = windowSize.heightDp,
         inMultiWindow = context.findActivity()?.isInMultiWindowMode == true,
     )
-    val resetTriggerRequester = remember { FocusRequester() }
-    val missingScanTriggerRequester = remember { FocusRequester() }
     val settingsImportTriggerRequester = remember { FocusRequester() }
     val libraryImportTriggerRequester = remember { FocusRequester() }
     val pendingBackupImport = state.pendingBackupImport
@@ -450,12 +446,11 @@ private fun SettingsScreen(
     val pageFocus = SettingsPageFocus(
         subPageFocusRequester = subPageFocusRequester,
         subPageFocusStates = subPageFocusStates,
-        resetTriggerRequester = resetTriggerRequester,
-        missingScanTriggerRequester = missingScanTriggerRequester,
         settingsImportTriggerRequester = settingsImportTriggerRequester,
         libraryImportTriggerRequester = libraryImportTriggerRequester,
     )
     val listStateHolder = rememberSaveableStateHolder()
+    val density = LocalDensity.current
     val rtlSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     AppNavigationBackHandler(enabled = page != SettingsPage.OVERVIEW) {
         returnToOverview()
@@ -554,16 +549,18 @@ private fun SettingsScreen(
                 transitionSpec = {
                     val forward = targetState.ordinal > initialState.ordinal
                     val direction = (if (forward) 1 else -1) * rtlSign
+                    val enterOffsetPx = with(density) { Motion.Enter.offsetY.roundToPx() }
+                    val exitOffsetPx = with(density) { Motion.Exit.offsetY.roundToPx() }
                     (
-                        fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
+                        fadeIn(animationSpec = Motion.Enter.spec) +
                             slideInHorizontally(
-                                tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate),
-                            ) { width -> direction * width / 10 }
+                                animationSpec = Motion.shortSpring<IntOffset>(),
+                            ) { direction * enterOffsetPx }
                         ).togetherWith(
-                        fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) +
+                        fadeOut(animationSpec = Motion.Exit.spec) +
                             slideOutHorizontally(
-                                tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate),
-                            ) { width -> -direction * width / 20 },
+                                animationSpec = Motion.microSpring<IntOffset>(),
+                            ) { -direction * exitOffsetPx },
                     )
                 },
                 label = "settings-page-transition",
@@ -604,25 +601,6 @@ private fun SettingsScreen(
                         }
                     }
                 }
-            }
-            val pendingMissing = missingMediaControls?.state?.pendingMissing
-            if (missingMediaControls != null && pendingMissing != null) {
-                MissingMediaConfirmDialog(
-                    missingCount = pendingMissing.missingIds.size,
-                    unknownCount = pendingMissing.unknownCount,
-                    removing = missingMediaControls.state.removing,
-                    onConfirm = missingMediaControls.onConfirmRemove,
-                    onDismiss = missingMediaControls.onDismissDialog,
-                    returnFocusRequester = missingScanTriggerRequester,
-                )
-            }
-            if (resetControls.state.confirming) {
-                SettingsResetConfirmDialog(
-                    resetting = resetControls.state.resetting,
-                    onConfirm = resetControls.onConfirmReset,
-                    onDismiss = resetControls.onDismissDialog,
-                    returnFocusRequester = resetTriggerRequester,
-                )
             }
             pendingBackupImport?.let { pending ->
                 BackupImportConfirmDialog(

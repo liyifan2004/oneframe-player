@@ -11,11 +11,11 @@ members:
   SettingsBackupReadFailureTest.kt: 备份读取超限异常归类 TOO_LARGE 与普通读取失败 READ_FAILED 映射、backupDecodeErrorResourceId 归并内部细节、读取阶段抛 BackupFileTooLargeException 且经 backupReadFailureMessage 映射并记录 AppLog、SettingsBackupViewModel 各失败路径 emitResult 带 isFailure 标记、资源去内部术语门禁（5 个用例）
   SettingsHelpFocusGateTest.kt: 并入关于与数据页的帮助条目 focusGroup + 共享 InteractionSource 可见焦点环可聚焦、focusable 前合并子文本语义且 heading 只声明一次、关于页首卡承接二级页焦点目标与共享 requestFocusVerified/moveFocusOrClear 兜底门禁（1 个用例）
   SettingsFocusGateTest.kt: 设置二级页经共享 requestFocusVerified 判定与更新卡恢复重聚焦、关于页恒以更新卡为初始焦点与补焦、设置页应用图标 IO 切换/加载与失败经 AppNoticeBus 投递 DANGER 提示且 id 带 failureRevision（无 SnackbarHostState/showSnackbar）、备份导入确认弹层经 rememberFocusReturnOnDismiss 归还触发 requester、关于页 Canvas 品牌标记与隐私分组 heading、根焦点非快照 RootFocusHolder 源码门禁（8 个用例）
-  SettingsFollowSystemThemeTest.kt: 关闭跟随系统保存当前生效主题纯规则、概览行复用 SettingsEntryRow 与 ChevronRight RTL 镜像、统计文件夹名两行、LongPressInfoRow 标题与芯片左缘对齐无前置图标缩进、图标卡禁用外观兼容 token 无手写透明度、恢复默认/失效媒体对话框标题 heading 与备份导入改 AppConfirmSheet 及组件标题 heading 源码门禁、主题选择器 3/2 列自适应（4 个用例）
+  SettingsFollowSystemThemeTest.kt: 关闭跟随系统保存当前生效主题纯规则、概览行复用 SettingsEntryRow 与 ChevronRight RTL 镜像、统计文件夹名两行、LongPressInfoRow 标题与芯片左缘对齐无前置图标缩进、图标卡禁用外观用 appDesignPalette 无手写透明度、恢复默认/失效媒体不再使用 AppAlertDialog 且确认文案中英同步删除、备份导入改 AppConfirmSheet 及组件标题 heading 源码门禁、主题选择器 3/2 列自适应（4 个用例）
   SettingsRound12GateTest.kt: 概览返回重聚焦纯规则矩阵、历史/收藏/设置首焦与 Resume 补焦不随输入模式翻转重跑、选项读屏描述中英模板化（含外观明暗模式）与无硬编码全角冒号、应用图标切换 liveRegion polite 与禁用可聚焦焦点迁移源码门禁（4 个用例）
-  SettingsMissingMediaRescanTest.kt: 失效媒体清理授权返回自动重检纯规则矩阵与 MissingMediaTransientState/LifecycleResume 清错误/重检接线、权限策略委托源码门禁（2 个用例）
+  SettingsMissingMediaRescanTest.kt: 失效媒体清理授权返回自动重检纯规则矩阵与 MissingMediaTransientState/LifecycleResume 经 clearScanOutcome 清扫描结果/重检接线、权限策略委托源码门禁（2 个用例）
   SettingsBackupExportPreflightTest.kt: 媒体库备份导出预检先于系统文件选择器（startLibraryBackupExport 校验 payload 与 ViewModel Ready 才发 picker 请求、effect 消费请求后启动 CreateDocument）、结果回调超限删空文件、2MB 常量同源与重试或少量精简文案源码门禁（2 个用例）
-  SettingsRound14GateTest.kt: 离开页面清空一次性事件纯规则、备份与失效媒体 ViewModel 作用域旋转续跑、备份结果不常驻、设置 Lazy 列表 contentType、概览三组单卡（heading textPrimary 组标题、24dp 上间距、appDesignPalette.borderHairline 分割线、唯一 SettingsEntryRow）、入口行摘要按 settingsSummaryMaxLines 单行/≥1.3× 两行、媒体库页去嵌套与 borderHairline 分层、播放页通知状态 FlowRow 换行、恢复按钮复用 AppSecondaryButton(destructive = true)、按 page 经 SaveableStateProvider 保留 LazyListState 源码门禁（9 个用例）
+  SettingsRound14GateTest.kt: 离开页面清空一次性事件纯规则、备份与失效媒体 ViewModel 作用域旋转续跑、备份结果不常驻、设置 Lazy 列表 contentType、概览三组单卡（heading textPrimary 组标题、24dp 上间距、appDesignPalette.borderHairline 分割线、唯一 SettingsEntryRow）、入口行摘要按 settingsSummaryMaxLines 单行/≥1.3× 两行、媒体库页去嵌套与 borderHairline 分层、播放页通知状态 FlowRow 换行、恢复按钮复用 AppSecondaryButton(destructive = true) 并经 onReset 直接执行、按 page 经 SaveableStateProvider 保留 LazyListState 源码门禁（9 个用例）
   SettingsThemeGridPolicyTest.kt: 外观主题选择器纯规则与源码门禁（九套主题全开放且顺序固定、themePickerColumns 常规 3 列/窄宽或 ≥1.3× 字体降 2 列、ThemeGrid 以色板绘制缩略预览并以 AppTextStyles.item 显示主题名与 appDesignPalette accent/onAccent 勾选徽标、缩略预览复用 AppThemePreviewTokens、旧主题提示已移除、九套主题名中英资源齐备，4 个用例）
   AppIconStyleApplyCoordinatorTest.kt: 应用图标切换协调器纯 JVM 测试与设置页经进程级协调器提交源码门禁（6 个用例）
   SettingsRound15GateTest.kt: 图标卡与主题卡选中描边动画 State 仅在 drawWithContent 绘制阶段读取与禁用组合期 by 委托、主题卡复用共享选中描边与 RadioButton 选中态及勾选、本包 tween 动画显式指定 MotionEasing 源码门禁（2 个用例）
@@ -26,12 +26,14 @@ members:
   SettingsRound18GateTest.kt: 第十八轮验收回归门禁（概览与二级页复用唯一 SettingsEntryRow、图标样式网格大字号单列、选项组间距统一、手势副标题去内部术语、返回迁移 AppNavigationBackHandler 保留概览焦点恢复、失效媒体设置入口以 suppressPause = false 经外部 Activity 守卫且备份选择器保持默认守卫，6 个用例）
   SettingsRound20GateTest.kt: 第二十轮验收回归门禁（倍速生效范围与双击步长等宽分段、BoxWithConstraints 自适应与 doubleTapStepColumns 降列、字幕概览短标签摘要与中英资源、通知/失效媒体单向系统设置跳转 suppressPause = false 且备份结果型选择器保持抑制暂停，3 个用例）
   SettingsRound21GateTest.kt: 第二十一轮验收回归门禁（备份导出/导入进行中按钮文案与加载/stateDescription/liveRegion 与中英资源、概览首块顶留白 8dp、字幕预览标题 AppTextStyles.item 与 SettingLabel 对齐、统计视频/音频值占位符资源化、observeLibraryStats flowOn(Dispatchers.Default) 后台聚合、设计规范 v3.1 与实现同构门禁，6 个用例）
-  SettingsRound22GateTest.kt: 第二十二轮验收回归门禁（已导入文件夹专用复数资源、图标样式选中卡 Check 徽标用 appDesignPalette.onAccent、设计规范 v3.1 同构、设置备份确认中英列出应用语言、字幕无背景/描边透明与四色前景 ≥4.5:1、§1.7/§1.8 token 同步、恢复默认与缓存清理 ViewModel 作用域且结果事件经 AppNoticeBus 投递，8 个用例）
-  SettingsResetViewModelTest.kt: 恢复默认设置 ViewModel JVM 单测（确认交互、防重、成功/失败/异常结果事件与 isFailure 标记、跨收集者保留消费清空，5 个用例）
+  SettingsRound22GateTest.kt: 第二十二轮验收回归门禁（已导入文件夹专用复数资源、图标样式选中卡 Check 徽标用 appDesignPalette.onAccent、设计规范 v3.1 同构、设置备份确认中英列出应用语言、字幕无背景/描边透明与四色前景 ≥4.5:1、§1.7/§1.8 token 同步、恢复默认直接执行可撤销重置与缓存清理 ViewModel 作用域且失败事件经 AppNoticeBus 投递，8 个用例）
+  SettingsResetViewModelTest.kt: 恢复默认设置 ViewModel JVM 单测（点击直接执行并传本地化摘要、进行中防重复、成功不发额外事件、失败/异常结果事件与 isFailure 标记、跨收集者保留消费清空，5 个用例）
+  SettingsResetUndoTest.kt: 恢复默认设置 ViewModel + 真实仓库 Robolectric 集成测试（成功直接执行产生带摘要的撤销 offer、撤销还原全部设置与界面语言且无额外结果事件、缺少撤销仓库失败事件带 isFailure，2 个用例）
+  SettingsMissingMediaViewModelTest.kt: 失效媒体清理 ViewModel + 真实仓库 Robolectric 集成测试（扫描发现失效媒体并直接清理产生撤销 offer、撤销恢复媒体行、清理失败 RemoveCompleted.isFailure 为真并保留待清理结果可重试、扫描异常 ScanFailed、权限不足中止标记 permissionRequired、clearScanOutcome 清结果，5 个用例）
   SettingsCacheViewModelTest.kt: 缓存 ViewModel JVM 单测（刷新、读取失败重试、清除完成与失败/部分失败事件及 isFailure 标记、进行中忽略、事件消费清空，6 个用例）
   AboutPrivacyCopyTest.kt: 隐私说明与备份确认文案纯 JVM 测试（中英 about_privacy_* 与设置备份确认文案一致性与去内部术语，3 个用例）
   PreferredLanguageOptionsTest.kt: 首选音轨/字幕语言选项回归门禁（3 个用例）
   SettingsOperationNoticeTest.kt: 操作结果事件到全局提示映射纯 JVM 单测（成功事件 NEUTRAL plain、失败事件 DANGER、前缀隔离 id 与默认非失败，3 个用例）
   SettingsSheetAndNoticeGateTest.kt: 提示通道与底部弹层接入源码门禁（设置页禁止 SnackbarHostState/AppSnackbarHost/showSnackbar/Toast、结果经 AppNoticeBus + settingsOperationNotice 且失败 DANGER、备份导入与清理缓存走 AppConfirmSheet 破坏性确认且无假撤销、清理确认文案中英齐备，4 个用例）
-  SettingsTypographyHierarchyGateTest.kt: 设置页字阶与语义色收敛源码门禁（禁止 MaterialTheme.typography/AppTypography/FontWeight/裸 Color、legacy 动效引用上限 12 仅限既有动画文件、分组标题 AppTextStyles.heading、条目标题与子项 AppTextStyles.item、说明 AppTextStyles.caption textSecondary、统计大数字 display 等宽与 libraryStatsColumns 大字号降单列，6 个用例）
+  SettingsTypographyHierarchyGateTest.kt: 设置页字阶与语义色收敛源码门禁（禁止 MaterialTheme.typography/AppTypography/FontWeight/裸 Color、禁止 tween 与 legacy 动效 token 并校验转场与选中描边使用 Motion 泛型 spring、分组标题 AppTextStyles.heading、条目标题与子项 AppTextStyles.item、说明 AppTextStyles.caption textSecondary、统计大数字 display 等宽与 libraryStatsColumns 大字号降单列，6 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
