@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines（CoroutineScope、Job、delay、launch）、kotlinx.coroutines.flow（MutableStateFlow、StateFlow、asStateFlow）、androidx.compose.runtime.staticCompositionLocalOf；依赖同包 AppNotice、AppNoticeAction、AppNoticeQueuePolicy、AppNoticeQueueState 与 AppNoticeBus
-[OUTPUT]: 导出 AppNoticeController 接口（current、post、dismiss、performAction）、DefaultAppNoticeController（注入 scope/policy/clock，同步队列状态并按截止时间自动出队、动作只回调一次）与 LocalAppNoticeController
-[POS]: ui/notice 的状态持有者与组合入口。DefaultAppNoticeController 用锁串行化队列变更，把当前提示暴露为 StateFlow 并由 timerToken 防止过期定时器串扰；LocalAppNoticeController 默认回落进程级 AppNoticeBus.controller，允许测试与局部替换注入控制器。
+[OUTPUT]: 导出 AppNoticeController 接口（current、post、dismiss、performAction 与默认空实现的 onHostMounted/onHostUnmounted）、DefaultAppNoticeController（注入 scope/policy/clock，同步队列状态、仅在宿主挂载时按截止时间自动出队并在挂载时重计完整时长、动作只回调一次）与 LocalAppNoticeController
+[POS]: ui/notice 的状态持有者与组合入口。DefaultAppNoticeController 用锁串行化队列变更，把当前提示暴露为 StateFlow 并由 timerToken 防止过期定时器串扰；宿主未挂载时当前提示倒计时暂停且不启动过期定时器，重新挂载后按完整时长重新计时；LocalAppNoticeController 默认回落进程级 AppNoticeBus.controller，允许测试与局部替换注入控制器。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,6 +25,12 @@ interface AppNoticeController {
     fun dismiss(id: String)
 
     fun performAction(id: String)
+
+    /** 提示宿主挂载：恢复当前提示计时并按完整时长重新计时。 */
+    fun onHostMounted() {}
+
+    /** 提示宿主卸载：暂停当前提示倒计时并停止过期定时器。 */
+    fun onHostUnmounted() {}
 }
 
 /** 当前组合的提示控制器；默认指向进程级总线，保证 Composable 与非 Composable 投递进入同一队列。 */
@@ -41,8 +47,31 @@ class DefaultAppNoticeController(
     private val currentState = MutableStateFlow<AppNotice?>(null)
     private var timerToken = 0L
     private var timerJob: Job? = null
+    private var hostMounted: Boolean = false
 
     override val current: StateFlow<AppNotice?> = currentState.asStateFlow()
+
+    override fun onHostMounted() {
+        synchronized(lock) {
+            if (hostMounted) return
+            hostMounted = true
+            val next = policy.onHostMounted(queueState, clock())
+            if (next != queueState) {
+                queueState = next
+            }
+            scheduleExpiryLocked()
+        }
+    }
+
+    override fun onHostUnmounted() {
+        synchronized(lock) {
+            if (!hostMounted) return
+            hostMounted = false
+            timerJob?.cancel()
+            timerJob = null
+            timerToken += 1L
+        }
+    }
 
     override fun post(notice: AppNotice) {
         mutate { state -> policy.enqueue(state, notice, clock()) }
@@ -81,6 +110,7 @@ class DefaultAppNoticeController(
         timerToken += 1L
         val token = timerToken
         val state = queueState
+        if (!policy.shouldRunExpiry(state, hostMounted)) return
         val currentNotice = state.current ?: return
         val deadline = policy.deadlineMillis(state) ?: return
         val remaining = (deadline - clock()).coerceAtLeast(0L)
@@ -100,7 +130,7 @@ class DefaultAppNoticeController(
         while (true) {
             if (remaining > 0L) delay(remaining)
             remaining = synchronized(lock) {
-                if (token != timerToken) return
+                if (!hostMounted || token != timerToken) return
                 val state = queueState
                 if (state.current?.id != noticeId || state.currentShownAtMillis != shownAt) return
                 val now = clock()

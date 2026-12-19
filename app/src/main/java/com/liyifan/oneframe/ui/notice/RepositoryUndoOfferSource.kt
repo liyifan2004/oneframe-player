@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 data.undo（UndoRepository、UndoResult）与同包 AppNotice、AppNoticeBus、AppNoticeTone、UndoOffer、UndoOfferSource、UndoOfferUi、util.AppLog；依赖 R.string.notice_undo_failed 与 kotlinx.coroutines（CancellationException、Flow、catch、map）
-[OUTPUT]: 导出 RepositoryUndoOfferSource（把撤销仓库的记录映射为提示宿主可消费的 UndoOfferSource）与 internal mapUndoOffers 流映射入口
-[POS]: ui/notice 与 data/undo 之间唯一的接线。MainActivity 用它把 container.undoRepository 交给 AppNoticeHost；撤销失败时经 AppNoticeBus 投递一条 danger 提示；读取待恢复记录经 runCatching 兜底异常（取消仍重抛），offers 流异常经 Flow.catch 兜底，两者均用 AppLog 记录 warning 后降级，不崩溃也不静默
+[OUTPUT]: 导出 RepositoryUndoOfferSource（把撤销仓库的记录映射为提示宿主可消费的 UndoOfferSource，含多条待恢复 pendingRecoveries 与单条 pendingRecovery）与 internal mapUndoOffers 流映射入口
+[POS]: ui/notice 与 data/undo 之间唯一的接线。MainActivity 用它把 container.undoRepository 交给 AppNoticeHost；撤销失败时经 AppNoticeBus 投递一条 danger 提示；读取单条与多条待恢复记录经 runCatching 兜底异常（取消仍重抛），offers 流异常经 Flow.catch 兜底，两者均用 AppLog 记录 warning 后降级，不崩溃也不静默
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,6 +34,17 @@ class RepositoryUndoOfferSource(
             if (error is CancellationException && !currentCoroutineContext().isActive) throw error
             AppLog.failure(UNDO_OFFER_TAG, "读取待恢复撤销失败", error)
             null
+        }
+    }
+
+    override suspend fun pendingRecoveries(limit: Int): List<UndoOffer> {
+        val result = runCatching {
+            repository.pendingRecoveries(limit).map { UndoOfferUi(id = it.id, summary = it.summary) }
+        }
+        return result.getOrElse { error ->
+            if (error is CancellationException && !currentCoroutineContext().isActive) throw error
+            AppLog.failure(UNDO_OFFER_TAG, "读取待恢复撤销失败", error)
+            emptyList()
         }
     }
 

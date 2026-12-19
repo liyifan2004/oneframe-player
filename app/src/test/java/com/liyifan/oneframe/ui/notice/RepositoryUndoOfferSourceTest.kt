@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、first、flow、toList）；依赖主源码 data（MediaLibraryDatabase）与 data.undo（UndoRepository、UndoResult、UndoTable）与同包 AppNotice、AppNoticeBus、AppNoticeTone、RepositoryUndoOfferSource、UndoOfferUi、mapUndoOffers 与 util（AppLog、AppLogLevel、AppLogWriter）
-[OUTPUT]: 导出 RepositoryUndoOfferSourceTest（记录与待恢复映射为 UndoOfferUi、撤销成功后不投递提示、撤销失败时投递 danger 提示、仓库抛非 SQLite 异常时 pendingRecovery 记 warning 返回 null、offers 上游抛异常时记 warning 正常结束，5 个用例）
+[OUTPUT]: 导出 RepositoryUndoOfferSourceTest（记录与待恢复映射为 UndoOfferUi、多条待恢复按新到旧与上限映射、撤销成功后不投递提示、撤销失败时投递 danger 提示、仓库抛非 SQLite 异常时单条与多条待恢复记 warning 返回 null/空列表、offers 上游抛异常时记 warning 正常结束，7 个用例）
 [POS]: test/ui/notice 的撤销接线测试。锁定提示宿主消费的撤销来源与真实撤销仓库字段一致，且失败与数据库异常均不静默、不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -105,6 +105,44 @@ class RepositoryUndoOfferSourceTest {
             AppLog.installWriterForTest(null)
         }
     }
+
+    @Test
+    fun pending_recoveries_map_multiple_records_newest_first_and_respect_limit() = runBlocking {
+        val firstTagId = database.tagDao().insertTag(TagEntity(name = "标签甲", createdAt = 1L))
+        val secondTagId = database.tagDao().insertTag(TagEntity(name = "标签乙", createdAt = 2L))
+        repository.perform(summary = "已移除 甲", action = "test") {
+            captureDeleted(UndoTable.TAGS, "id = ?", listOf(firstTagId))
+        }
+        repository.perform(summary = "已移除 乙", action = "test") {
+            captureDeleted(UndoTable.TAGS, "id = ?", listOf(secondTagId))
+        }
+
+        val all = source.pendingRecoveries(limit = 3)
+        val limited = source.pendingRecoveries(limit = 1)
+
+        assertEquals(listOf("已移除 乙", "已移除 甲"), all.map { it.summary })
+        assertEquals(listOf("已移除 乙"), limited.map { it.summary })
+        assertEquals(all.first(), source.pendingRecovery())
+    }
+
+    @Test
+    fun pending_recoveries_return_empty_and_log_warning_when_database_throws_non_sqlite_exception() =
+        runBlocking {
+            val warnings = mutableListOf<Pair<String, Throwable?>>()
+            installWarningRecorder(warnings)
+            try {
+                database.close()
+
+                val offers = source.pendingRecoveries(limit = 3)
+
+                assertTrue(offers.isEmpty())
+                assertEquals(1, warnings.size)
+                val error = warnings.single().second
+                assertTrue(error is IllegalStateException && error !is SQLiteException)
+            } finally {
+                AppLog.installWriterForTest(null)
+            }
+        }
 
     @Test
     fun offers_flow_logs_warning_and_completes_when_upstream_throws() = runBlocking {

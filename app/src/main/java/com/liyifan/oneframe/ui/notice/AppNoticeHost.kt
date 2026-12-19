@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedContent、SizeTransform、fadeIn/fadeOut、slideInVertically/slideOutVertically、togetherWith、SpringSpec、animate、Offset.VectorConverter、snap）、foundation（background、border、clickable、detectDragGestures、offset、WindowInsets.safeDrawing）、material3（Icon、Text）、runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState）、lifecycle.compose.collectAsStateWithLifecycle、LocalDensity、stringResource、semantics.liveRegion；依赖 ui.components（HapticTier、Modifier.appHaptic）、ui.theme（appDesignPalette、AppTextStyles、AppIconSize、AppIcons、AppRadii、AppComponentTokens、Spacing、Motion）、R 字符串资源与同包 AppNotice、AppNoticeText.asString、AppNoticeController、LocalAppNoticeController、UndoOfferSource、UndoOfferUi
+[INPUT]: 依赖 Compose animation（AnimatedContent、SizeTransform、fadeIn/fadeOut、slideInVertically/slideOutVertically、togetherWith、SpringSpec、animate、Offset.VectorConverter、snap）、foundation（background、border、clickable、detectDragGestures、offset、WindowInsets.safeDrawing）、material3（Icon、Text）、runtime（Composable、DisposableEffect、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState）、lifecycle.compose.collectAsStateWithLifecycle、LocalDensity、stringResource、semantics.liveRegion；依赖 ui.components（AppIconButton、AppIconButtonOptions、HapticTier、Modifier.appHaptic）、ui.theme（appDesignPalette、AppTextStyles、AppIconSize、AppIcons、AppRadii、AppComponentTokens、Spacing、Motion）、R 字符串资源与同包 AppNotice、AppNoticeText.asString、AppNoticeController、LocalAppNoticeController、NOTICE_QUEUE_MAX_SIZE、UndoOfferSource、UndoOfferUi
 [OUTPUT]: 导出 AppNoticeHost(modifier, controller, undoOfferSource) 全局唯一提示宿主组合函数；内部组合 NoticeCard、NoticeActionButton、NoticeCloseButton 与滑出目标计算
-[POS]: ui/notice 的唯一渲染宿主，挂载在 MainActivity 根 Box 内 AppNavHost 之后。同一时刻只渲染 controller.current 一条提示，进入淡入 + Y 8dp→0（Motion.short），退出淡出 + Y 0→4dp（Motion.micro）；卡片 surface 底 + 1dp borderHairline + radiusControl 12dp，最小高 48dp，左右 16dp、上下 12dp，距底部 16dp + 安全区、左右各 20dp；支持上滑与左右滑动跟手拖动后 spring 飞出/归位（归位 Motion.micro 无过冲）、关闭按钮 16dp（热区 48dp）、动作文字 label + accent、正文 liveRegion 播报；同时收集 UndoOfferSource.offers 并在首帧消费一次 pendingRecovery 投递带撤销动作的提示。
+[POS]: ui/notice 的唯一渲染宿主，挂载在 MainActivity 根 Box 内 AppNavHost 之后。同一时刻只渲染 controller.current 一条提示，进入淡入 + Y 8dp→0（Motion.short），退出淡出 + Y 0→4dp（Motion.micro）；卡片 surface 底 + 1dp borderHairline + radiusControl 12dp，最小高 48dp，左右 16dp、上下 12dp，距底部 16dp + 安全区、左右各 20dp；支持上滑与左右滑动跟手拖动后 spring 飞出/归位（归位 Motion.micro 无过冲）、关闭按钮复用 AppIconButton（热区 48dp、视觉 40dp、radiusControl、Close 16dp）、动作文字 label + accent、正文 liveRegion 播报；DisposableEffect 向 controller 上报宿主挂载/卸载以暂停未挂载期间计时；收集 UndoOfferSource.offers 并在首帧消费最多 NOTICE_QUEUE_MAX_SIZE 条 pendingRecoveries，按 id 去重逐条投递带撤销动作的提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,13 +36,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +65,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.ui.components.AppIconButton
+import com.liyifan.oneframe.ui.components.AppIconButtonOptions
 import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.appHaptic
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -143,8 +144,13 @@ fun AppNoticeHost(
                 ),
             )
         }
-        undoOfferSource.pendingRecovery()?.let(::enqueueOffer)
+        undoOfferSource.pendingRecoveries(NOTICE_QUEUE_MAX_SIZE).forEach(::enqueueOffer)
         undoOfferSource.offers.collect { offer -> enqueueOffer(offer) }
+    }
+
+    DisposableEffect(controller) {
+        controller.onHostMounted()
+        onDispose { controller.onHostUnmounted() }
     }
 
     Box(modifier = modifier.fillMaxSize().onSizeChanged { hostSize = it }) {
@@ -322,29 +328,13 @@ private fun NoticeActionButton(
 
 @Composable
 private fun NoticeCloseButton(onClick: () -> Unit) {
-    val palette = appDesignPalette
     val dismissLabel = stringResource(R.string.components_dismiss)
-    val interactionSource = remember { MutableInteractionSource() }
-    val indication = LocalIndication.current
-    Box(
-        modifier = Modifier
-            .size(AppComponentTokens.TouchTarget)
-            .appHaptic(HapticTier.TAP)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = indication,
-                role = Role.Button,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = AppIcons.Close,
-            contentDescription = dismissLabel,
-            tint = palette.textSecondary,
-            modifier = Modifier.size(AppIconSize.inline),
-        )
-    }
+    AppIconButton(
+        icon = AppIcons.Close,
+        hint = dismissLabel,
+        onClick = onClick,
+        options = AppIconButtonOptions(iconSize = AppIconSize.inline),
+    )
 }
 
 private fun flyOutTarget(

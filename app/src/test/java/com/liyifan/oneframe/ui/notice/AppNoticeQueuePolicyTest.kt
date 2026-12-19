@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 ui.notice（AppNotice、AppNoticeAction、AppNoticeQueuePolicy、AppNoticeQueueState）
-[OUTPUT]: 导出 AppNoticeQueuePolicyTest（同屏单条与排队顺序、上限 3 淘汰最旧无动作提示、带动作提示永不丢弃且全保护溢出保留、同 id 去重、动作只认领一次、到期出队与提升计时、关闭指定项，8 个用例）
+[OUTPUT]: 导出 AppNoticeQueuePolicyTest（同屏单条与排队顺序、上限 3 淘汰最旧无动作提示、带动作提示永不丢弃且全保护溢出保留、同 id 去重、动作只认领一次、到期出队与提升计时、关闭指定项、宿主挂载重计完整时长与定时器运行条件，9 个用例）
 [POS]: ui/notice 的纯 JVM 队列规则单测，不依赖 Compose 与 Android，锁定 AppNoticeQueuePolicy 的去重、上限淘汰、保护撤销提示、一次性动作与到期语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -158,5 +158,23 @@ class AppNoticeQueuePolicyTest {
         state = policy.dismiss(state, "c", nowMillis = 50L)
         assertNull(state.current)
         assertEquals(0, state.size)
+    }
+
+    @Test
+    fun host_mount_restarts_current_timing_and_expiry_requires_mounted_host() {
+        val empty = AppNoticeQueueState()
+        assertEquals(empty, policy.onHostMounted(empty, nowMillis = 500L))
+        assertFalse(policy.shouldRunExpiry(empty, hostMounted = true))
+        assertFalse(policy.shouldRunExpiry(empty, hostMounted = false))
+
+        var state = policy.enqueue(AppNoticeQueueState(), plainNotice("plain"), nowMillis = 100L)
+        state = policy.enqueue(state, undoNotice("undo-1"), nowMillis = 110L)
+        assertFalse("宿主未挂载时不得运行过期定时器", policy.shouldRunExpiry(state, hostMounted = false))
+        assertTrue("宿主已挂载且存在当前提示时运行过期定时器", policy.shouldRunExpiry(state, hostMounted = true))
+
+        val mounted = policy.onHostMounted(state, nowMillis = 5_000L)
+        assertEquals(5_000L, mounted.currentShownAtMillis)
+        assertEquals(9_000L, policy.deadlineMillis(mounted))
+        assertEquals(listOf("undo-1"), mounted.waiting.map { it.id })
     }
 }
