@@ -144,6 +144,10 @@ android {
                 it.systemProperties["robolectric.graphicsMode"] = "NATIVE"
                 it.systemProperties["robolectric.pixelCopyRenderMode"] = "hardware"
                 it.maxHeapSize = "2048m"
+                // 临时诊断：定位 CI 上偶发 UncaughtExceptionsBeforeTest 的泄漏协程来源，合入前移除。
+                it.systemProperties["kotlinx.coroutines.debug"] = "on"
+                it.systemProperties["kotlinx.coroutines.stacktrace.recovery"] = "true"
+                it.testLogging { showStandardStreams = true }
             }
         }
     }
