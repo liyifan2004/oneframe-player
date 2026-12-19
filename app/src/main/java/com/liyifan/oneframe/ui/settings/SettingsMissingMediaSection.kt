@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3.Text、foundation/layout（Column、Spacer、fillMaxWidth、height）、runtime（Composable、DisposableEffect、LaunchedEffect、mutableStateOf、remember、rememberSaveable、getValue/setValue、saveable.listSaver）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_missing_media_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、android.content（Context、Intent）、android.content.pm.PackageManager、android.net.Uri、android.os.Build、android.provider.Settings、androidx.core.content.ContextCompat、androidx.lifecycle.compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、androidx.lifecycle.viewmodel.compose.viewModel/viewModelFactory/initializer；依赖应用根 OneFrameApplication 读取容器撤销仓库；依赖 data（MediaAccessPermissionPolicy、MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）、data.undo.UndoRepository；依赖同包 SettingsMissingMediaViewModel、MissingMediaOperationEvent、SettingsOperationEvent、settingsOperationNotice、SettingLabel、missingMediaRequiresSettingsAction、localizedMissingMediaScanMessage 与 localizedMissingMediaRemovalMessage；依赖 ui.components.AppSecondaryButton、ui.findActivity、ui.notice（AppNotice、AppNoticeBus、AppNoticeTone）、ui.player（markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity）、ui.theme（AppSpacing、AppTextStyles、appDesignPalette）
+[INPUT]: 依赖 Compose Material3.Text、foundation/layout（Column、Spacer、fillMaxWidth、height）、runtime（Composable、DisposableEffect、LaunchedEffect、mutableStateOf、remember、rememberSaveable、getValue/setValue、saveable.listSaver）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_missing_media_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、android.content（Context、Intent）、android.content.pm.PackageManager、android.net.Uri、android.os.Build、android.provider.Settings、androidx.core.content.ContextCompat、androidx.lifecycle.compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、androidx.lifecycle.viewmodel.compose.viewModel/viewModelFactory/initializer；依赖应用根 OneFrameApplication 读取容器撤销仓库；依赖 data（MediaAccessPermissionPolicy、MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）、data.undo.UndoRepository；依赖同包 SettingsMissingMediaViewModel、MissingMediaOperationEvent、SettingsOperationEvent、settingsOperationNotice、SettingLabel、missingMediaRequiresSettingsAction、localizedMissingMediaScanMessage 与 localizedMissingMediaRemovalMessage；依赖 ui.components（AppButton、AppButtonOptions、AppButtonVariant）、ui.findActivity、ui.notice（AppNotice、AppNoticeBus、AppNoticeTone）、ui.player（markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity）、ui.theme（AppSpacing、AppTextStyles、appDesignPalette）
 [OUTPUT]: 导出 MissingMediaUiState、MissingMediaControls、rememberMissingMediaControls、MissingMediaSection 可组合函数与 shouldRescanMissingMediaAfterSettingsReturn 纯规则（以及 localizedMissingMediaScanMessage、localizedMissingMediaRemovalMessage）
 [POS]: ui/settings 的失效媒体清理交互层。扫描与清理委托 SettingsMissingMediaViewModel（viewModelScope + IO，旋转不取消在途任务并保留 scanning/removing/待清理结果/状态行）；扫描只读，发现失效条目后直接显示「清理失效条目」破坏性按钮，点击即直接执行可撤销清理，成功由撤销仓库投递带撤销提示；MissingMediaTransientState 仅保存 settingsRequested 与 permissionBeforeSettings 随旋转保留；结果事件经 AppNoticeBus 投递全局提示（ScanFailed 与失败结果使用 DANGER 语气）后按 id 消费，离开页面非配置变更时清空；权限类中止显示「打开系统设置」入口，打开设置前记录授权前权限与请求标记，Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并由 launchAppInitiatedExternalActivity(suppressPause = false) 守卫，LifecycleResume 检测权限变化时清除旧扫描结果并在未授权变已授权时自动重检；状态正文用 AppTextStyles.body textSecondary；未注入 MediaRepository 时返回 null 由 SettingsLibraryPage 隐藏卡片。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -46,7 +46,9 @@ import com.liyifan.oneframe.data.MediaAccessPermissionPolicy
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MissingMediaAbortReason
 import com.liyifan.oneframe.data.MissingMediaScanResult
-import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.components.AppButton
+import com.liyifan.oneframe.ui.components.AppButtonOptions
+import com.liyifan.oneframe.ui.components.AppButtonVariant
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.notice.AppNotice
 import com.liyifan.oneframe.ui.notice.AppNoticeBus
@@ -283,14 +285,15 @@ private fun MissingMediaActionButtons(
 ) {
     val scanningDescription = stringResource(R.string.settings_missing_media_scanning_description)
     val removingDescription = stringResource(R.string.settings_missing_media_removing_description)
-    AppSecondaryButton(
+    AppButton(
         text = if (state.scanning) {
             stringResource(R.string.settings_missing_media_scanning)
         } else {
             stringResource(R.string.settings_missing_media_scan)
         },
         onClick = onScan,
-        enabled = !state.scanning && !state.removing,
+        variant = AppButtonVariant.Secondary,
+        options = AppButtonOptions(enabled = !state.scanning && !state.removing),
         modifier = Modifier
             .fillMaxWidth()
             .semantics {
@@ -302,15 +305,15 @@ private fun MissingMediaActionButtons(
     )
     if (state.pendingMissing != null) {
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-        AppSecondaryButton(
+        AppButton(
             text = if (state.removing) {
                 stringResource(R.string.settings_missing_media_removing)
             } else {
                 stringResource(R.string.settings_missing_media_remove_action)
             },
             onClick = onRemoveMissing,
-            enabled = !state.scanning && !state.removing,
-            destructive = true,
+            variant = AppButtonVariant.Destructive,
+            options = AppButtonOptions(enabled = !state.scanning && !state.removing),
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics {
@@ -320,10 +323,11 @@ private fun MissingMediaActionButtons(
     }
     if (state.permissionRequired) {
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-        AppSecondaryButton(
+        AppButton(
             text = stringResource(R.string.settings_missing_media_open_settings),
             onClick = onOpenSettings,
-            enabled = !state.scanning && !state.removing,
+            variant = AppButtonVariant.Secondary,
+            options = AppButtonOptions(enabled = !state.scanning && !state.removing),
             modifier = Modifier.fillMaxWidth(),
         )
     }

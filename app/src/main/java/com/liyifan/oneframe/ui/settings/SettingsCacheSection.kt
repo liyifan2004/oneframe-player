@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3.Text、ui.components（AppConfirmSheet、AppConfirmSheetOptions、AppConfirmSheetTexts、AppSecondaryButton）、foundation/layout、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberSaveable、setValue）、ui.platform.LocalContext、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 settings_* 资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、lifecycle-viewmodel-compose（viewModel、viewModelFactory、initializer）；依赖 data.ThumbnailStore、ui.findActivity、ui.notice.AppNoticeBus、ui.theme（AppSpacing、AppTextStyles、appDesignPalette、tabular）与同包 SettingsCacheViewModel、SettingsCacheState、ThumbnailCacheUiState、SettingsOperationEvent、settingsOperationNotice、shouldClearSettingsEventsOnDispose、SettingLabel、formatCacheSize
+[INPUT]: 依赖 Compose Material3.Text、ui.components（AppButton、AppButtonOptions、AppButtonVariant、AppConfirmSheet、AppConfirmSheetOptions、AppConfirmSheetTexts）、foundation/layout、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberSaveable、setValue）、ui.platform.LocalContext、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 settings_* 资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、lifecycle-viewmodel-compose（viewModel、viewModelFactory、initializer）；依赖 data.ThumbnailStore、ui.findActivity、ui.notice.AppNoticeBus、ui.theme（AppSpacing、AppTextStyles、appDesignPalette、tabular）与同包 SettingsCacheViewModel、SettingsCacheState、ThumbnailCacheUiState、SettingsOperationEvent、settingsOperationNotice、shouldClearSettingsEventsOnDispose、SettingLabel、formatCacheSize
 [OUTPUT]: 导出 ThumbnailCacheControls（含 onClear 与 onRetry）、rememberThumbnailCacheControls 与 ThumbnailCacheSection 可组合函数（复用 SettingsCacheViewModel 导出的 ThumbnailCacheUiState）
 [POS]: ui/settings 的缩略图与进度预览缓存管理区块。rememberThumbnailCacheControls 将缓存占用读取、清除与清除后重读委托给 SettingsCacheViewModel（viewModelScope + IO，旋转不取消在途任务并保留 usage/loading/clearing/readFailed 与一次性结果事件），进入页面与屏幕恢复时触发 refresh，结果事件经 AppNoticeBus 投递 settingsOperationNotice（失败带 DANGER 语气）后按 id 消费并在离开页面非配置变更时清空事件；ThumbnailCacheSection 用 SettingLabel 与 AppTextStyles.body 等宽数字 textSecondary 渲染占用、读取失败重试按钮与清除按钮，清除按钮先打开 AppConfirmSheet 破坏性确认弹层（destructive = true、标题/正文/确认文案来自中英资源，确认后关闭弹层再调用 onClear），不提供撤销，清除中禁用按钮防止重复提交。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -35,10 +35,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ThumbnailStore
+import com.liyifan.oneframe.ui.components.AppButton
+import com.liyifan.oneframe.ui.components.AppButtonOptions
+import com.liyifan.oneframe.ui.components.AppButtonVariant
 import com.liyifan.oneframe.ui.components.AppConfirmSheet
 import com.liyifan.oneframe.ui.components.AppConfirmSheetOptions
 import com.liyifan.oneframe.ui.components.AppConfirmSheetTexts
-import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.notice.AppNoticeBus
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -98,6 +100,20 @@ internal fun rememberThumbnailCacheControls(
 }
 
 @Composable
+private fun ThumbnailCacheRetryButton(
+    state: ThumbnailCacheUiState,
+    onRetry: () -> Unit,
+) {
+    AppButton(
+        text = stringResource(R.string.settings_cache_retry),
+        onClick = onRetry,
+        variant = AppButtonVariant.Secondary,
+        options = AppButtonOptions(enabled = !state.clearing),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
 internal fun ThumbnailCacheSection(
     state: ThumbnailCacheUiState,
     onClear: () -> Unit,
@@ -118,23 +134,19 @@ internal fun ThumbnailCacheSection(
         )
         if (state.readFailed) {
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-            AppSecondaryButton(
-                text = stringResource(R.string.settings_cache_retry),
-                onClick = onRetry,
-                enabled = !state.clearing,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            ThumbnailCacheRetryButton(state = state, onRetry = onRetry)
         }
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         val clearingDescription = stringResource(R.string.settings_cache_clearing_description)
-        AppSecondaryButton(
+        AppButton(
             text = if (state.clearing) {
                 stringResource(R.string.settings_cache_clearing)
             } else {
                 stringResource(R.string.settings_cache_clear)
             },
             onClick = { showClearConfirm = true },
-            enabled = !state.clearing,
+            variant = AppButtonVariant.Secondary,
+            options = AppButtonOptions(enabled = !state.clearing),
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics {

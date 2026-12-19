@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、test/testing.KotlinSourceScanner、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、runBlocking）、主源码 data（MediaLibraryDatabase、MediaRepository、ImportedFolderEntity、MediaItemEntity、MediaResumeStateEntity、MediaTagCrossRef、TagEntity、MediaAccessPermissionPolicy 无关的 MediaItemDao、SubtitleAssociationStore、LyricsAssociationStore、SubtitleAssociationAccess、LyricsAssociationAccess）与 data.undo（UndoRepository、UndoResult、UndoSnapshotKind）及 domain（MediaTagPair、MediaType、SubtitleAssociation）
-[OUTPUT]: 导出 MediaRepositoryMissingMediaUndoTest（失效媒体清理一次捕获并撤销恢复媒体行/标签关联/恢复账本前像与新增行/外挂字幕与歌词关联及自动匹配关闭标记、两次清理各自独立撤销且重复撤销幂等、删除注入失败事务回滚且无撤销记录、删库后 undo_log 写入失败回滚且外挂关联保持完整、无条目时不写撤销记录、关联快照编解码往返与非法载荷拒绝、外挂关联清理先于缩略图删除顺序门禁、外部清理失败不影响已提交结果与撤销记录，8 个用例）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、test/testing.KotlinSourceScanner、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、runBlocking）、主源码 data（MediaLibraryDatabase、MediaAssociationSnapshotCodec、MediaAssociationSnapshotEntry、MediaRepository、ImportedFolderEntity、MediaItemEntity、MediaResumeStateEntity、MediaTagCrossRef、TagEntity、MediaAccessPermissionPolicy 无关的 MediaItemDao、SubtitleAssociationStore、LyricsAssociationStore、SubtitleAssociationAccess、LyricsAssociationAccess）与 data.undo（UndoRepository、UndoResult、UndoSnapshotKind）及 domain（MediaTagPair、MediaType、SubtitleAssociation）
+[OUTPUT]: 导出 MediaRepositoryMissingMediaUndoTest（失效媒体清理一次捕获并撤销恢复媒体行/标签关联/恢复账本前像与新增行/外挂字幕与歌词关联及自动匹配关闭标记、两次清理各自独立撤销且重复撤销幂等（含自定义 action 写入撤销日志）、删除注入失败事务回滚且无撤销记录、删库后 undo_log 写入失败回滚且外挂关联保持完整、无条目时不写撤销记录、关联快照编解码往返与非法载荷拒绝、外挂关联清理先于缩略图删除顺序门禁、外部清理失败不影响已提交结果与撤销记录，8 个用例）
 [POS]: test/data 的失效媒体清理可逆性 Robolectric 单测。用真实内存 Room、真实 UndoRepository 与真实外挂关联存根验证 MediaRepository.removeMediaByIdsUndoable 的捕获、恢复与失败回滚语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -216,11 +216,18 @@ class MediaRepositoryMissingMediaUndoTest {
         val third = database.insertItem(folderId, "content://media/3", "第三项", "ep3.mp4")
 
         repository.removeMediaByIdsUndoable(undoRepository, listOf(first.id), "已清理 1 个失效条目")
-        repository.removeMediaByIdsUndoable(undoRepository, listOf(second.id), "已清理 1 个失效条目")
+        repository.removeMediaByIdsUndoable(
+            undoRepository,
+            listOf(second.id),
+            "已清理 1 个失效条目",
+            action = CUSTOM_REMOVE_ACTION,
+        )
         assertEquals(listOf(third.id), database.mediaItemDao().getAll().map { it.id })
 
         val offers = undoRepository.pendingRecoveries(limit = 10)
         assertEquals(2, offers.size)
+        assertEquals(MediaRepository.ACTION_REMOVE_MISSING_MEDIA, database.undoLogDao().getById(offers[1].id)?.action)
+        assertEquals(CUSTOM_REMOVE_ACTION, database.undoLogDao().getById(offers[0].id)?.action)
         assertEquals(UndoResult.Restored, undoRepository.undo(offers[1].id))
         assertEquals(listOf(first.id, third.id), database.mediaItemDao().getAll().map { it.id }.sorted())
         assertEquals("重复撤销幂等返回 AlreadyRestored", UndoResult.AlreadyRestored, undoRepository.undo(offers[1].id))
@@ -392,6 +399,8 @@ private suspend fun MediaLibraryDatabase.insertItem(
     val id = mediaItemDao().insertAll(listOf(entity)).single()
     return entity.copy(id = id)
 }
+
+private const val CUSTOM_REMOVE_ACTION: String = "remove_media"
 
 private class ThrowingRemoveSubtitleStore(
     private val delegate: SubtitleAssociationAccess,
