@@ -20,7 +20,7 @@ members:
   FrameCacheConvergenceGateTest.kt: ENG-10 共享帧缓存源码门禁（ThumbnailStore 与 PlayerSeekPreview 不直接构造 MediaMetadataRetriever/LruCache/createScaledBitmap，共享内核保留 OOM 捕获、缩放抽帧、释放、createRetriever 绑定失败先安全释放再抛出、SHA-1/JPEG 落盘与目录/上限/质量常量）
   AppPreferencesTest.kt: SharedPreferences 统一封装纯 JVM 单测（惰性获取一次、apply 异步与 commit 同步语义、类型读写与默认回退、remove/removeAll/clear、readAll 全键读取失败返回 null 与 replaceAll 清空后全类型写回含 putStringSet、类型校验与提交失败安全降级、IO 读写 helper 与异常记录 AppLog 及安全降级、歌词/字幕关联存储与授权目录树存储经注入假偏好后端可替换、授权目录树去重与非法 URI 拒绝）
   AppSettingsRepositoryTest.kt: 设置仓库纯 JVM 单测（内存 PreferenceFile 后端与 languageSync 记录器驱动真实 AppSettingsRepository：空后端默认值、非法/未知存储值读取回退、全部 setter 持久化与 StateFlow 更新且仅语言变化同步、applyBackup 清洗与语言同步、resetToDefaults 清空偏好/恢复默认/失败保留状态、读写异常记录 AppLog 并安全降级，7 个用例）
-  AppSettingsSnapshotTest.kt: Robolectric 设置快照与可撤销重置测试（恢复默认设置撤销还原未知键类型与语言、重启新建仓库实例后仍可撤销、重置失败不产生记录、快照解析与写回失败保持原值、Context 快照存储第二文件写失败回滚、回滚失败记录日志、拒绝不支持类型与非字符串集合、恢复器抛异常返回 false、捕获读失败中止重置不留记录、恢复读原值失败不改偏好，10 个用例）
+  AppSettingsSnapshotTest.kt: Robolectric 设置快照与可撤销重置测试（恢复默认设置撤销还原未知键类型与语言、重启新建仓库实例后仍可撤销、重置失败不产生记录、快照解析与写回失败保持原值、Context 快照存储第二文件写失败回滚、回滚失败记录日志、拒绝不支持类型与非字符串集合、恢复器抛异常返回 false、捕获读失败中止重置不留记录、恢复读原值失败不改偏好、撤销日志写入失败回滚偏好、回滚失败记录日志，12 个用例）
   SettingsSnapshotCodecTest.kt: 设置原始快照编解码纯 JVM 单测（String/Boolean/Int/Long/Float/Set<String> 与特殊浮点往返、非法 JSON 与类型拒绝、不支持值类型拒绝，3 个用例）
   MediaRepositoryImportRestoreTest.kt: 导入恢复账本单测（importFolders 按 pathKey 恢复进度/最近播放/收藏/隐藏并复用或新建标签且忽略非法标签名、复用既有文件夹与已存在 URI 跳过不覆盖、空计划不建目录不读账本、450 条恢复键按 400 分块读取、单条恢复异常记录日志并继续其余条目，5 个用例）
   MediaRepositoryMissingMediaUndoTest.kt: 失效媒体清理可逆性 Robolectric 真实 Room + UndoRepository 单测（一次捕获并撤销恢复媒体行/标签关联/恢复账本前像与新增行/外挂字幕与歌词关联及自动匹配关闭标记、两次清理各自独立撤销且重复撤销幂等、删除注入失败事务回滚且无撤销记录、删库后 undo_log 写入失败回滚且外挂关联保持完整、无条目时不写撤销记录、关联快照编解码往返与非法载荷拒绝、外挂关联清理先于缩略图删除顺序门禁、外部清理失败不影响已提交结果与撤销记录，8 个用例）
@@ -30,5 +30,5 @@ members:
   MediaBackupRepositoryTest.kt: 媒体库备份仓储单测（导出仅含进度/收藏/标签/隐藏条目并按 URI 排序与标签自然序、导入写回进度/时间/收藏/隐藏并按 URI 新建或复用标签且未知 URI 跳过、空条目零统计、未注入 TagDao 全部标签关联计入失败、标签创建异常记录日志并按关联计失败、重复 URI 合并与空标签过滤，6 个用例）
   MissingMediaScannerTest.kt: 失效媒体扫描执行器与仓库入口单测（三态分类保序、检查异常计 UNKNOWN 并记录日志、UNKNOWN 过半中止清空候选、缺少权限原因、恰好半数不中止、固定 4 并发上限、取消异常重抛、findMissingMediaIds 未注入/空库/无权限预检/含隐藏条目扫描，11 个用例）
   PreferencesConvergenceGateTest.kt: ENG-11 偏好存储源码门禁（AppPreferences 惰性获取/异常记录/安全编辑/可注入后端、AppSettingsRepository 与歌词/字幕关联存储统一走 AppPreferences、AppLanguageStore 保留 attach 上下文直接读取例外、ui 层目录偏好/网络媒体历史/导入浏览/通知权限/搜索/播放器存储统一经 AppPreferences 且无直接 getSharedPreferences）
-  undo/CLAUDE.md: 撤销基础设施单元测试子包（载荷编解码类型无损、多列主键与快照、旧格式复合键推断兼容与非法载荷拒绝、行键构造与类型归一、Robolectric 内存 Room 删除/更新/新增主键撤销恢复、事务回滚、过期清理、offers 不丢、多条待恢复与损坏载荷）
+  undo/CLAUDE.md: 撤销基础设施单元测试子包（载荷编解码类型无损、多列主键与快照、旧格式复合键推断兼容与非法载荷拒绝、合并到未导入新父级保留标签关联、行键构造与类型归一、Robolectric 内存 Room 删除/更新/新增主键撤销恢复、事务回滚、过期清理、offers 不丢、多条待恢复与损坏载荷）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

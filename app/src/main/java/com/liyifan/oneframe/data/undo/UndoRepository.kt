@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room.withTransaction、androidx.sqlite.db（SimpleSQLiteQuery、SupportSQLiteDatabase、SupportSQLiteStatement）、android.database（Cursor、sqlite.SQLiteException）、kotlinx.coroutines（CancellationException、Flow、channels.Channel、flow.receiveAsFlow）、java.util.concurrent.ConcurrentHashMap、util.AppLog 与同包的 MediaLibraryDatabase、UndoLogDao、UndoModels、UndoSnapshot 类型
 [OUTPUT]: 导出 UndoRepository（offers、registerSnapshotRestorer、perform、undo、pendingRecovery、pendingRecoveries、cleanupExpired 与 UNDO_TTL_MILLIS）与 UndoScope（captureDeleted、captureUpdated、captureUpdatedByKeys、noteInserted、noteInsertedByKey、captureSnapshot）
-[POS]: data/undo 的持久化撤销基础设施入口。perform 在单个 Room 事务内完成前像与非 Room 快照捕获、业务修改与撤销日志写入，空捕获不写日志也不发提示；undo 在单个事务内先删除新增主键行，再按 imported_folders、tags、media_items、media_tags、media_resume_states 顺序用 INSERT OR REPLACE 或 UPDATE 回写前像，随后按枚举顺序调用已注册快照恢复器并标记 restored；offers 经无界 Channel 单消费者投递，不丢不阻塞；captureUpdated/captureUpdatedByKeys/noteInserted/noteInsertedByKey 校验键列集合覆盖表主键列且键值非空，captureDeleted 参数化 WHERE 子句，全部表名与列名经枚举与数据库 PRAGMA 白名单校验。
+[POS]: data/undo 的持久化撤销基础设施入口。perform 在单个 Room 事务内完成前像与非 Room 快照捕获、业务修改与撤销日志写入，空捕获不写日志也不发提示；undo 在单个事务内执行两遍恢复：第一遍按 imported_folders→tags→media_items→media_tags→media_resume_states 顺序先删除与同表前像主键冲突的新增主键行，再用 INSERT OR REPLACE 或 UPDATE 回写被删行与更新前像；第二遍按子表到父表顺序删除其余新增主键行，避免删除新增父行时级联误删已回写子行及其标签关联，随后按枚举顺序调用已注册快照恢复器并标记 restored；offers 经无界 Channel 单消费者投递，不丢不阻塞；captureUpdated/captureUpdatedByKeys/noteInserted/noteInsertedByKey 校验键列集合覆盖表主键列且键值非空，captureDeleted 参数化 WHERE 子句，全部表名与列名经枚举与数据库 PRAGMA 白名单校验。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -290,10 +290,29 @@ private class UndoRestoreSql(
     private val columnsByTable = HashMap<UndoTable, Set<String>>()
 
     fun restoreRows(payload: UndoPayload) {
-        val inserted = payload.operations.filter { it.operation == UndoOperation.INSERT }
-        inserted.sortedBy { orderedIndex(DELETE_ORDER, it.table) }.forEach(::deleteInsertedRow)
-        val snapshots = payload.operations.filter { it.operation != UndoOperation.INSERT }
-        snapshots.sortedBy { orderedIndex(RESTORE_ORDER, it.table) }.forEach(::restoreSnapshot)
+        payload.operations.forEach(::validateOperation)
+        val insertsByTable = payload.operations
+            .filter { it.operation == UndoOperation.INSERT }
+            .groupBy { it.table }
+        val snapshotKeysByTable = payload.operations
+            .filter { it.operation != UndoOperation.INSERT }
+            .groupBy { it.table }
+            .mapValues { (_, operations) -> operations.map(::primaryKeyValues).toSet() }
+        val deferredInserts = ArrayList<UndoRowOperation>()
+        RESTORE_ORDER.forEach { table ->
+            val inserts = insertsByTable[table].orEmpty()
+            val snapshotKeys = snapshotKeysByTable[table].orEmpty()
+            inserts.filter { primaryKeyValues(it) in snapshotKeys }.forEach(::deleteInsertedRow)
+            payload.operations
+                .filter { it.table == table && it.operation != UndoOperation.INSERT }
+                .forEach(::restoreSnapshot)
+            deferredInserts += inserts.filter { primaryKeyValues(it) !in snapshotKeys }
+        }
+        deferredInserts.sortedBy { orderedIndex(DELETE_ORDER, it.table) }.forEach(::deleteInsertedRow)
+    }
+
+    private fun primaryKeyValues(operation: UndoRowOperation): List<UndoValue> = operation.table.primaryKeyColumns.map { column ->
+        operation.values.getValue(column)
     }
 
     private fun restoreSnapshot(operation: UndoRowOperation) {
