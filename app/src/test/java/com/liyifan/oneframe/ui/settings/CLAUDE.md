@@ -34,6 +34,6 @@ members:
   AboutPrivacyCopyTest.kt: 隐私说明与备份确认文案纯 JVM 测试（中英 about_privacy_* 与设置备份确认文案一致性与去内部术语，3 个用例）
   PreferredLanguageOptionsTest.kt: 首选音轨/字幕语言选项回归门禁（3 个用例）
   SettingsOperationNoticeTest.kt: 操作结果事件到全局提示映射纯 JVM 单测（成功事件 NEUTRAL plain、失败事件 DANGER、前缀隔离 id 与默认非失败，3 个用例）
-  SettingsSheetAndNoticeGateTest.kt: 提示通道与底部弹层接入源码门禁（设置页禁止 SnackbarHostState/AppSnackbarHost/showSnackbar/Toast、结果经 AppNoticeBus + settingsOperationNotice 且失败 DANGER、备份导入与清理缓存走 AppConfirmSheet 破坏性确认且无假撤销、备份导入确认 stateDescription/paneTitle 与中英恢复文案锁定、清理确认文案中英齐备，5 个用例）
+  SettingsSheetAndNoticeGateTest.kt: 提示通道与底部弹层接入源码门禁（设置页禁止 SnackbarHostState/AppSnackbarHost/showSnackbar/Toast、结果经 AppNoticeBus + settingsOperationNotice 且失败 DANGER、备份导入与清理缓存走 AppConfirmSheet 破坏性确认且无假撤销、备份导入确认 stateDescription 与中英恢复文案锁定、确认弹层组件统一挂载 paneTitle、清理确认文案中英齐备，5 个用例）
   SettingsTypographyHierarchyGateTest.kt: 设置页字阶与语义色收敛源码门禁（禁止 MaterialTheme.typography/AppTypography/FontWeight/裸 Color、禁止 tween 与 legacy 动效 token 并校验转场与选中描边使用 Motion 泛型 spring、分组标题 AppTextStyles.heading、条目标题与子项 AppTextStyles.item、说明 AppTextStyles.caption textSecondary、统计大数字 display 等宽与 libraryStatsColumns 大字号降单列，6 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

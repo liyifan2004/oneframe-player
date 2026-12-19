@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下全部 Kotlin 源文件与 values/values-en 的 strings_settings.xml
-[OUTPUT]: 导出 SettingsSheetAndNoticeGateTest（设置页禁止自建 Snackbar 宿主与 Toast、操作结果经 AppNoticeBus 投递且失败带 DANGER 语气、备份导入确认与清理缓存确认走 AppConfirmSheet 破坏性确认且不提供假撤销、备份导入确认按钮 stateDescription/paneTitle 与中英恢复文案齐备、新增确认文案中英齐备，5 个用例）
+[OUTPUT]: 导出 SettingsSheetAndNoticeGateTest（设置页禁止自建 Snackbar 宿主与 Toast、操作结果经 AppNoticeBus 投递且失败带 DANGER 语气、备份导入确认与清理缓存确认走 AppConfirmSheet 破坏性确认且不提供假撤销、备份导入确认按钮 stateDescription 与中英恢复文案齐备、确认弹层组件统一挂载 paneTitle、新增确认文案中英齐备，5 个用例）
 [POS]: test/ui/settings 的提示通道与底部弹层接入门禁。锁定设置页提示全部进入全局唯一 AppNoticeHost、清理缓存不可逆必须先确认、备份导入确认使用可下滑关闭的 AppConfirmSheet。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,6 +24,10 @@ class SettingsSheetAndNoticeGateTest {
     private fun rawSource(path: String): String = settingsSources().first { it.first == path }.second
 
     private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawSource(path))
+
+    private fun mainSource(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .readText(Charsets.UTF_8)
 
     private fun resource(relativePath: String): String {
         val candidates = listOf(
@@ -103,10 +107,15 @@ class SettingsSheetAndNoticeGateTest {
                 backup.contains("confirmStateDescription = if (importInProgress) progressStateDescription else copy.confirmStateDescription"),
         )
         assertTrue(
-            "导入进行中使用已有的正在导入描述，弹层内容根声明 paneTitle = copy.title",
+            "导入进行中使用已有的正在导入描述",
             backupRaw.contains("val progressStateDescription = stringResource(R.string.settings_backup_import_in_progress_description)") &&
-                backupRaw.contains("modifier = Modifier.semantics { paneTitle = copy.title }") &&
                 backupRaw.contains("options = AppConfirmSheetOptions("),
+        )
+        val confirmSheet = mainSource("ui/components/AppConfirmSheet.kt")
+        assertTrue(
+            "确认弹层组件统一按 texts.title 声明 paneTitle，备份导入调用点不再重复挂载",
+            confirmSheet.contains("modifier = modifier.semantics { paneTitle = texts.title }") &&
+                !backup.contains("paneTitle"),
         )
         val zh = resource("values/strings_settings.xml")
         val en = resource("values-en/strings_settings.xml")
