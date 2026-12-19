@@ -269,6 +269,9 @@
         <item quantity="other">已清除 %1$d 个缓存文件</item>
     </plurals>
     <string name="settings_cache_cleared">缓存已清空</string>
+    <string name="settings_cache_clear_confirm_title">清除缓存？</string>
+    <string name="settings_cache_clear_confirm_message">将删除全部缩略图与进度预览缓存，下次浏览时需要重新生成；不会删除媒体文件与播放进度。此操作无法撤销。</string>
+    <string name="settings_cache_clear_confirm_action">确认清除</string>
 
     <string name="settings_about_entry_title">关于一格</string>
     <string name="settings_about_entry_subtitle">版本信息、隐私说明与开源许可</string>

@@ -183,7 +183,7 @@ class SettingsFocusGateTest {
     }
 
     @Test
-    fun app_icon_switch_runs_package_manager_ipc_on_io_and_keeps_loading_and_failure_feedback() {
+    fun app_icon_switch_runs_package_manager_ipc_on_io_and_keeps_loading_feedback() {
         val screen = codeOf("ui/settings/SettingsScreen.kt")
         assertTrue(
             "应用图标切换必须在 IO 线程执行 AppIconManager.apply",
@@ -203,12 +203,22 @@ class SettingsFocusGateTest {
                 screen.contains("repository.setAppIconStyle(lastAppliedIconStyle)"),
         )
         assertTrue(
-            "切换失败必须回主线程显示 Snackbar 提示",
-            screen.contains("snackbarHostState.showSnackbar(appIconFailedMessage)"),
-        )
-        assertTrue(
             "设置页必须把加载态传给应用图标样式区",
             codeOf("ui/settings/SettingsAppearancePage.kt").contains("applying = state.appIconApplying"),
+        )
+    }
+
+    @Test
+    fun app_icon_switch_failure_posts_danger_notice_and_component_announces_loading() {
+        val screen = codeOf("ui/settings/SettingsScreen.kt")
+        assertTrue(
+            "切换失败经全局提示总线投递危险语气提示",
+            screen.contains("AppNoticeBus.post(") &&
+                screen.contains("AppNotice.resource(") &&
+                screen.contains("R.string.settings_app_icon_apply_failed") &&
+                screen.contains("AppNoticeTone.DANGER") &&
+                !screen.contains("SnackbarHostState") &&
+                !screen.contains("showSnackbar("),
         )
         val components = codeOf("ui/settings/SettingsComponents.kt")
         assertTrue(

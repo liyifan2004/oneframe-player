@@ -34,21 +34,24 @@ class SettingsMissingMediaRescanTest {
         val section = source("ui/settings/SettingsMissingMediaSection.kt")
         assertTrue(
             "打开系统设置前记录授权前权限与请求标记",
-            section.contains("permissionBeforeSettings = hasRequiredMediaPermission(context)") &&
-                section.contains("settingsRequested = true"),
+            section.contains("transientState.permissionBeforeSettings = MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(") &&
+                section.contains("transientState.settingsRequested = true"),
         )
         assertTrue(
             "LifecycleResume 检测权限变化并清除旧错误态后自动重检",
             section.contains("LifecycleResumeEffect(mediaRepository, context)") &&
-                section.contains("if (permissionNow != permissionBeforeSettings)") &&
-                section.contains("statusMessage = null") &&
-                section.contains("permissionRequired = false") &&
-                section.contains("shouldRescanMissingMediaAfterSettingsReturn(permissionBeforeSettings, permissionNow)") &&
+                section.contains("if (permissionNow != transientState.permissionBeforeSettings)") &&
+                section.contains("transientState.statusMessage = null") &&
+                section.contains("transientState.permissionRequired = false") &&
+                section.contains(
+                    "shouldRescanMissingMediaAfterSettingsReturn(transientState.permissionBeforeSettings, permissionNow)",
+                ) &&
                 section.contains("onScan()"),
         )
         assertTrue(
             "权限检测委托统一媒体权限策略",
-            section.contains("MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(Build.VERSION.SDK_INT)"),
+            section.contains("MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(") &&
+                section.contains("Build.VERSION.SDK_INT"),
         )
     }
 }

@@ -69,7 +69,7 @@ class AppLanguageSettingsTest {
         )
         assertTrue(
             "保留首选音轨/字幕语言两组且与 AppLanguageSection 以 divider 分层",
-            Regex("""AppLanguageSection\([\s\S]*?HorizontalDivider\(color = appColors\.borderSubtle\)[\s\S]*?LanguagePreferenceSection\(""")
+            Regex("""AppLanguageSection\([\s\S]*?HorizontalDivider\(color = appDesignPalette\.borderHairline\)[\s\S]*?LanguagePreferenceSection\(""")
                 .containsMatchIn(languageBlock),
         )
         val screenCode = codeOf("ui/settings/SettingsScreen.kt")
@@ -139,9 +139,9 @@ class AppLanguageSettingsTest {
         assertTrue("找不到 SettingsGroupHeading 实现", headingStart >= 0 && headingEnd > headingStart)
         val heading = components.substring(headingStart, headingEnd)
         assertTrue(
-            "SettingsGroupHeading 使用 titleMedium 与 textPrimary 一级标题层级而非更小更暗的 labelLarge/textSecondary",
-            heading.contains("MaterialTheme.typography.titleMedium") &&
-                heading.contains("appColors.textPrimary") &&
+            "SettingsGroupHeading 使用 heading 与 textPrimary 一级标题层级而非更小更暗的 labelLarge/textSecondary",
+            heading.contains("AppTextStyles.heading") &&
+                heading.contains("appDesignPalette.textPrimary") &&
                 heading.contains("heading()") &&
                 !heading.contains("labelLarge") &&
                 !heading.contains("textSecondary"),

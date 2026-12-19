@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局（Box、PaddingValues）、foundation.lazy.LazyListScope、Material3.HorizontalDivider、ui.Modifier、ui.focus.focusRequester、ui.res.stringResource 与 R.string 的 settings_backup_* 资源；依赖 ui.theme（Spacing、appColors）与同包 SettingsScreenState、SettingsActions、SettingsPageFocus、settingsPageFocusTarget、SettingsPage、SettingsCard、AboutEntryRow、BackupSection、SettingsBackupOperation、SettingsHelpSection
+[INPUT]: 依赖 Compose foundation 布局（Box、PaddingValues）、foundation.lazy.LazyListScope、Material3.HorizontalDivider、ui.Modifier、ui.focus.focusRequester、ui.res.stringResource 与 R.string 的 settings_backup_* 资源；依赖 ui.theme（Spacing、appDesignPalette）与同包 SettingsScreenState、SettingsActions、SettingsPageFocus、settingsPageFocusTarget、SettingsPage、SettingsCard、AboutEntryRow、BackupSection、SettingsBackupOperation、SettingsHelpSection
 [OUTPUT]: 导出 LazyListScope.settingsAboutItems 关于与数据（并入原帮助与功能说明）页 Lazy 列表渲染函数
-[POS]: ui/settings 的关于与数据页渲染层。声明关于入口、设置备份与媒体库备份单卡，以及并入的帮助与功能说明条目 Lazy item；透传备份进行中操作类型与导入确认中的禁用状态；导入按钮接 focus 的导入触发 FocusRequester，回调经 SettingsActions 写回，帮助说明复用 SettingsHelpSection。
+[POS]: ui/settings 的关于与数据页渲染层。声明关于入口、设置备份与媒体库备份单卡，以及并入的帮助与功能说明条目 Lazy item；卡片内以 appDesignPalette.borderHairline 发丝分割线分层；透传备份进行中操作类型与导入确认中的禁用状态；导入按钮接 focus 的导入触发 FocusRequester，回调经 SettingsActions 写回，帮助说明复用 SettingsHelpSection。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,7 +16,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 internal fun LazyListScope.settingsAboutItems(
     state: SettingsScreenState,
@@ -29,7 +29,7 @@ internal fun LazyListScope.settingsAboutItems(
         ) {
             SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
                 AboutEntryRow(onClick = actions.onAboutClick)
-                HorizontalDivider(color = appColors.borderSubtle)
+                HorizontalDivider(color = appDesignPalette.borderHairline)
                 BackupSection(
                     title = stringResource(R.string.settings_backup_settings_title),
                     subtitle = stringResource(R.string.settings_backup_settings_subtitle),
@@ -43,7 +43,7 @@ internal fun LazyListScope.settingsAboutItems(
                     exportBusy = state.settingsBackupOperation == SettingsBackupOperation.EXPORT,
                     importBusy = state.settingsBackupOperation == SettingsBackupOperation.IMPORT,
                 )
-                HorizontalDivider(color = appColors.borderSubtle)
+                HorizontalDivider(color = appDesignPalette.borderHairline)
                 BackupSection(
                     title = stringResource(R.string.settings_backup_library_title),
                     subtitle = stringResource(R.string.settings_backup_library_subtitle),

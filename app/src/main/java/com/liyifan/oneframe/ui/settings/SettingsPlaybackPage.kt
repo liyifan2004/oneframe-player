@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局（Arrangement、Box、BoxWithConstraints、Column、ExperimentalLayoutApi、FlowRow、PaddingValues、Row、Spacer、fillMaxWidth、height）、foundation.lazy.LazyListScope、foundation.selection.selectableGroup、Material3（HorizontalDivider、MaterialTheme、Text）、ui.Modifier、ui.platform.LocalDensity、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、liveRegion、semantics）与 R.string 的 settings_speed_scope_*、settings_option_content_description_format、settings_auto_play_next_*、settings_persistent_chrome_*、settings_keep_screen_on_*、settings_background_playback_*、settings_auto_pip_*、settings_notification_* 资源；依赖 domain.SpeedApplyScope、ui.components（AppSecondaryButton、ChoiceChip）、ui.player.shouldStackSpeedScopeChips、ui.theme（AppSpacing、Spacing、appColors）与同包 SettingsScreenState、SettingsActions、SettingsPageFocus、settingsPageFocusTarget、SettingsPage、SettingsCard、SettingLabel、SwitchRow、PlayerOrientationSection
+[INPUT]: 依赖 Compose foundation 布局（Arrangement、Box、BoxWithConstraints、Column、ExperimentalLayoutApi、FlowRow、PaddingValues、Row、Spacer、fillMaxWidth、height）、foundation.lazy.LazyListScope、foundation.selection.selectableGroup、Material3（HorizontalDivider、MaterialTheme、Text）、ui.Modifier、ui.platform.LocalDensity、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、liveRegion、semantics）与 R.string 的 settings_speed_scope_*、settings_option_content_description_format、settings_auto_play_next_*、settings_persistent_chrome_*、settings_keep_screen_on_*、settings_background_playback_*、settings_auto_pip_*、settings_notification_* 资源；依赖 domain.SpeedApplyScope、ui.components（AppSecondaryButton、ChoiceChip）、ui.player.shouldStackSpeedScopeChips、ui.theme（AppSpacing、AppTextStyles、Spacing、appDesignPalette）与同包 SettingsScreenState、SettingsActions、SettingsPageFocus、settingsPageFocusTarget、SettingsPage、SettingsCard、SettingLabel、SwitchRow、PlayerOrientationSection
 [OUTPUT]: 导出 LazyListScope.settingsPlaybackItems 播放页 Lazy 列表渲染函数
-[POS]: ui/settings 的播放（并入原屏幕与后台）页渲染层。按屏幕方向（仅 orientationApplicable 时）、倍速生效范围、自动下一集/常驻标题、亮屏/后台播放/自动画中画开关卡与通知权限状态卡顺序声明 Lazy item；方向项与倍速卡按显示条件承接二级页焦点目标，通知状态行 FlowRow 换行并在未授权时提供打开系统通知设置按钮，回调经 SettingsActions 写回设置仓库。
+[POS]: ui/settings 的播放（并入原屏幕与后台）页渲染层。按屏幕方向（仅 orientationApplicable 时）、倍速生效范围、自动下一集/常驻标题、亮屏/后台播放/自动画中画开关卡与通知权限状态卡顺序声明 Lazy item；方向项与倍速卡按显示条件承接二级页焦点目标，通知状态正文用 AppTextStyles.body textSecondary 经 FlowRow 换行并在未授权时提供打开系统通知设置按钮，开关卡以 appDesignPalette.borderHairline 发丝分割线分层，回调经 SettingsActions 写回设置仓库。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,8 +36,9 @@ import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.player.shouldStackSpeedScopeChips
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 @OptIn(ExperimentalLayoutApi::class)
 internal fun LazyListScope.settingsPlaybackItems(
@@ -153,7 +154,7 @@ internal fun LazyListScope.settingsPlaybackItems(
                 checked = settings.autoPlayNext,
                 onCheckedChange = actions.onAutoPlayNextChange,
             )
-            HorizontalDivider(color = appColors.borderSubtle)
+            HorizontalDivider(color = appDesignPalette.borderHairline)
             SwitchRow(
                 title = stringResource(R.string.settings_persistent_chrome_title),
                 subtitle = stringResource(R.string.settings_persistent_chrome_subtitle),
@@ -170,14 +171,14 @@ internal fun LazyListScope.settingsPlaybackItems(
                 checked = settings.keepScreenOnVideo,
                 onCheckedChange = actions.onKeepScreenOnChange,
             )
-            HorizontalDivider(color = appColors.borderSubtle)
+            HorizontalDivider(color = appDesignPalette.borderHairline)
             SwitchRow(
                 title = stringResource(R.string.settings_background_playback_title),
                 subtitle = stringResource(R.string.settings_background_playback_subtitle),
                 checked = settings.backgroundPlayback,
                 onCheckedChange = actions.onBackgroundPlaybackChange,
             )
-            HorizontalDivider(color = appColors.borderSubtle)
+            HorizontalDivider(color = appDesignPalette.borderHairline)
             SwitchRow(
                 title = stringResource(R.string.settings_auto_pip_title),
                 subtitle = stringResource(R.string.settings_auto_pip_subtitle),
@@ -206,12 +207,8 @@ internal fun LazyListScope.settingsPlaybackItems(
                             R.string.settings_notification_disabled
                         },
                     ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (state.notificationsEnabled) {
-                        appColors.textSecondary
-                    } else {
-                        appColors.textTertiary
-                    },
+                    style = AppTextStyles.body,
+                    color = appDesignPalette.textSecondary,
                     modifier = Modifier.semantics {
                         liveRegion = LiveRegionMode.Polite
                     },

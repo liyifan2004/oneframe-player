@@ -118,6 +118,7 @@ class SettingsCacheViewModelTest {
         assertFalse(state.cache.readFailed)
         assertEquals(ThumbnailCacheUsage(bytes = 0L, fileCount = 0), state.cache.usage)
         assertEquals(listOf("size:4096"), state.events.map { it.message })
+        assertEquals(listOf(false), state.events.map { it.isFailure })
         assertEquals(2, reads)
     }
 
@@ -138,6 +139,7 @@ class SettingsCacheViewModelTest {
         assertFalse(state.cache.readFailed)
         assertEquals(sampleUsage, state.cache.usage)
         assertEquals(listOf("fail"), state.events.map { it.message })
+        assertEquals(listOf(true), state.events.map { it.isFailure })
     }
 
     @Test

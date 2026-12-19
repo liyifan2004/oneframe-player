@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、Text、HorizontalDivider）、foundation 布局与垂直滚动、runtime（Composable、remember）、ui（tooling.preview.Preview、focus.FocusRequester）、ui.res（stringResource、pluralStringResource）、ui.semantics（heading、LiveRegionMode、liveRegion、semantics）与 R.string/R.plurals 的 settings_* 资源；依赖 domain（AppSettings、AppThemeId、FontScalePolicy、ScreenLayoutPolicy、StartupThemePolicy、SubtitleStylePolicy）、BuildConfig 与同包（SettingsPage、settingsOverviewGroups、filterSettingsOverviewGroups、SettingsOverviewSearchEntry、overviewGroupTitleRes、overviewSearchKeywordsRes、SettingsOverviewSearchField、SettingsCard、SettingsEntryRow、SettingsLabelMappings 标签资源映射）；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）与 ui.theme（OneFrameTheme、AppIcons、AppLayout、AppSettingsLayout、AppSpacing、Spacing、appColors、tabular）
+[INPUT]: 依赖 Compose foundation 布局与垂直滚动、Material3（Text、HorizontalDivider）、runtime（Composable、remember）、ui（tooling.preview.Preview、focus.FocusRequester）、ui.res（stringResource、pluralStringResource）、ui.semantics（heading、LiveRegionMode、liveRegion、semantics）与 R.string/R.plurals 的 settings_* 资源；依赖 domain（AppSettings、AppThemeId、FontScalePolicy、ScreenLayoutPolicy、StartupThemePolicy、SubtitleStylePolicy）、BuildConfig 与同包（SettingsPage、settingsOverviewGroups、filterSettingsOverviewGroups、SettingsOverviewSearchEntry、overviewGroupTitleRes、overviewSearchKeywordsRes、SettingsOverviewSearchField、SettingsCard、SettingsEntryRow、SettingsLabelMappings 标签资源映射）；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）与 ui.theme（AppIcons、AppLayout、AppSettingsLayout、AppSpacing、AppTextStyles、OneFrameTheme、Spacing、appDesignPalette、tabular）
 [OUTPUT]: 导出 SettingsOverviewCategory、buildSettingsOverviewCategories（SettingsScreen 与多形态预览共用的概览摘要与分类入口唯一构建源）与 SettingsOverviewPreviewContent（设置概览页搜索框、三组卡片与七个入口的忠实预览，支持 searchQuery 展示过滤与无匹配空态，文件尾导出正常/1.4 倍大字号/搜索无结果 3 个页面级 @Preview）；buildSettingsOverviewCategories 与 SettingsOverviewPreviewContent 另接收 versionName（默认 BuildConfig.VERSION_NAME，供截图测试固定版本号）
-[POS]: ui/settings 的设置概览内容层。按 settings_summary_* 与 settings_library_summary_format 资源生成七个入口摘要（单行不截断的短文案），经 settingsOverviewGroups 分组渲染组标题、无内边距 SettingsCard 与 SettingsEntryRow，并复用 SettingsOverviewPage 的 SettingsOverviewSearchField 搜索框，SettingsScreen 与 FormFactorPreviews 共享同一摘要生成与分组真相，不持有设置状态；页面级 @Preview 经 OneFrameTheme 包装复用真实分组、搜索过滤与空态。
+[POS]: ui/settings 的设置概览内容层。按 settings_summary_* 与 settings_library_summary_format 资源生成七个入口摘要（单行不截断的短文案），经 settingsOverviewGroups 分组渲染 heading 17/600 textPrimary 组标题、无内边距 SettingsCard 与 SettingsEntryRow，并复用 SettingsOverviewPage 的 SettingsOverviewSearchField 搜索框，SettingsScreen 与 FormFactorPreviews 共享同一摘要生成与分组真相，不持有设置状态；背景取 appDesignPalette.bg，系统明暗取 themeId.isDark；页面级 @Preview 经 OneFrameTheme 包装复用真实分组、搜索过滤与空态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -51,9 +50,10 @@ import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSettingsLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
 
 internal data class SettingsOverviewCategory(
@@ -194,7 +194,7 @@ internal fun SettingsOverviewPreviewContent(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(appColors.background),
+            .background(appDesignPalette.bg),
     ) {
         val widthDp = maxWidth.value
         val contentMaxWidthDp = ScreenLayoutPolicy.contentMaxWidthDp(widthDp)
@@ -205,7 +205,7 @@ internal fun SettingsOverviewPreviewContent(
         }
         val categories = buildSettingsOverviewCategories(
             settings = settings,
-            systemDark = !appColors.isLight,
+            systemDark = themeId.isDark,
             includeUpdates = true,
             tagCount = tagCount,
             hiddenCount = hiddenCount,
@@ -261,8 +261,8 @@ internal fun SettingsOverviewPreviewContent(
                                 resultCount,
                                 resultCount,
                             ),
-                            style = MaterialTheme.typography.labelSmall.tabular(),
-                            color = appColors.textTertiary,
+                            style = AppTextStyles.caption.tabular(),
+                            color = appDesignPalette.textSecondary,
                             modifier = Modifier
                                 .padding(top = Spacing.s8)
                                 .semantics { liveRegion = LiveRegionMode.Polite },
@@ -293,15 +293,15 @@ internal fun SettingsOverviewPreviewContent(
                         ) {
                             Text(
                                 text = stringResource(overviewGroupTitleRes(groupSpec.group)),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = appColors.textTertiary,
+                                style = AppTextStyles.heading,
+                                color = appDesignPalette.textPrimary,
                                 modifier = Modifier.semantics { heading() },
                             )
                             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
                             SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
                                 groupSpec.pages.forEachIndexed { index, page ->
                                     if (index > 0) {
-                                        HorizontalDivider(color = appColors.borderSubtle)
+                                        HorizontalDivider(color = appDesignPalette.borderHairline)
                                     }
                                     val category = categoriesByPage.getValue(page)
                                     SettingsEntryRow(

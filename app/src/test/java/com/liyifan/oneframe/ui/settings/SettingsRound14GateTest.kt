@@ -131,16 +131,16 @@ class SettingsRound14GateTest {
                 !block.contains("SettingsCategoryRow("),
         )
         assertTrue(
-            "分组标题使用 labelMedium textTertiary 且上间距为 24dp 语义 token",
-            block.contains("style = MaterialTheme.typography.labelMedium") &&
-                block.contains("color = appColors.textTertiary") &&
+            "分组标题使用 heading textPrimary 且上间距为 24dp 语义 token",
+            block.contains("style = AppTextStyles.heading") &&
+                block.contains("color = appDesignPalette.textPrimary") &&
                 block.contains("padding(top = AppSpacing.sectionGap)") &&
                 block.contains("heading()"),
         )
         assertTrue(
-            "概览每组使用无内边距 SettingsCard 并以 1dp borderSubtle 分割线分隔行",
+            "概览每组使用无内边距 SettingsCard 并以 1dp borderHairline 分割线分隔行",
             block.contains("SettingsCard(contentPadding = PaddingValues(Spacing.none))") &&
-                block.contains("HorizontalDivider(color = appColors.borderSubtle)"),
+                block.contains("HorizontalDivider(color = appDesignPalette.borderHairline)"),
         )
     }
 
@@ -181,13 +181,13 @@ class SettingsRound14GateTest {
         assertTrue("找不到高级设置语言卡与播放卡", languageStart >= 0 && advancedStart > languageStart && advancedEnd > advancedStart)
         val languageBlock = raw.substring(languageStart, advancedStart)
         assertTrue(
-            "首选音轨与字幕两组必须在同卡内以 borderSubtle 分割线分层",
-            languageBlock.contains("HorizontalDivider(color = appColors.borderSubtle)"),
+            "首选音轨与字幕两组必须在同卡内以 borderHairline 分割线分层",
+            languageBlock.contains("HorizontalDivider(color = appDesignPalette.borderHairline)"),
         )
         val playbackBlock = raw.substring(advancedStart, advancedEnd)
         assertTrue(
-            "续播回退与长按倍速同卡内以 borderSubtle 分割线分层",
-            playbackBlock.contains("HorizontalDivider(color = appColors.borderSubtle)") &&
+            "续播回退与长按倍速同卡内以 borderHairline 分割线分层",
+            playbackBlock.contains("HorizontalDivider(color = appDesignPalette.borderHairline)") &&
                 playbackBlock.contains("LongPressInfoRow("),
         )
         assertFalse(
@@ -228,7 +228,7 @@ class SettingsRound14GateTest {
         )
         assertFalse(
             "恢复按钮不得再手写 BorderStroke 描边或覆写禁用色",
-            reset.contains("BorderStroke") || reset.contains("appColors.borderSubtle"),
+            reset.contains("BorderStroke") || reset.contains("borderSubtle"),
         )
     }
 

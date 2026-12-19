@@ -1,0 +1,104 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下全部 Kotlin 源文件与 values/values-en 的 strings_settings.xml
+[OUTPUT]: 导出 SettingsSheetAndNoticeGateTest（设置页禁止自建 Snackbar 宿主与 Toast、操作结果经 AppNoticeBus 投递且失败带 DANGER 语气、备份导入确认与清理缓存确认走 AppConfirmSheet 破坏性确认且不提供假撤销、新增确认文案中英齐备，4 个用例）
+[POS]: test/ui/settings 的提示通道与底部弹层接入门禁。锁定设置页提示全部进入全局唯一 AppNoticeHost、清理缓存不可逆必须先确认、备份导入确认使用可下滑关闭的 AppConfirmSheet。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.settings
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class SettingsSheetAndNoticeGateTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun settingsSources(): List<Pair<String, String>> = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .filter { KotlinSourceScanner.relativePath(it, mainJavaDir).startsWith("ui/settings/") }
+        .map { file -> KotlinSourceScanner.relativePath(file, mainJavaDir) to file.readText(Charsets.UTF_8) }
+
+    private fun rawSource(path: String): String = settingsSources().first { it.first == path }.second
+
+    private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawSource(path))
+
+    private fun resource(relativePath: String): String {
+        val candidates = listOf(
+            File(workingDir, "src/main/res/$relativePath"),
+            File(workingDir, "app/src/main/res/$relativePath"),
+        )
+        return candidates.first { it.isFile }.readText(Charsets.UTF_8)
+    }
+
+    @Test
+    fun settings_pages_do_not_build_private_snackbar_hosts_or_toasts() {
+        val violations = settingsSources().flatMap { (path, source) ->
+            val code = KotlinSourceScanner.maskNonCode(source)
+            listOf("SnackbarHostState", "AppSnackbarHost", "showSnackbar(", "Toast.makeText").filter { code.contains(it) }.map { "$path: $it" }
+        }
+        assertTrue("设置页不得自建 Snackbar 宿主或使用 Toast：\n${violations.joinToString("\n")}", violations.isEmpty())
+    }
+
+    @Test
+    fun settings_events_post_through_global_notice_bus_with_danger_failures() {
+        listOf(
+            "ui/settings/SettingsScreen.kt" to "settings-app-icon-apply-failed",
+            "ui/settings/SettingsResetSection.kt" to "settings-reset",
+            "ui/settings/SettingsCacheSection.kt" to "settings-cache",
+            "ui/settings/SettingsMissingMediaSection.kt" to "settings-missing-remove",
+            "ui/settings/SettingsBackupSection.kt" to "settings-backup",
+        ).forEach { (path, prefix) ->
+            val code = codeOf(path)
+            assertTrue("$path 必须经 AppNoticeBus.post 投递提示", code.contains("AppNoticeBus.post("))
+            if (path != "ui/settings/SettingsScreen.kt") {
+                assertTrue("$path 必须经 settingsOperationNotice 映射失败语气", code.contains("settingsOperationNotice("))
+                assertTrue("$path 必须携带提示前缀 $prefix", rawSource(path).contains(prefix))
+            }
+        }
+        val mentionsDanger = listOf(
+            "ui/settings/SettingsScreen.kt",
+            "ui/settings/SettingsMissingMediaSection.kt",
+        ).all { codeOf(it).contains("AppNoticeTone.DANGER") }
+        assertTrue("设置页应用图标失败与失效媒体扫描失败必须使用 DANGER 提示语气", mentionsDanger)
+    }
+
+    @Test
+    fun backup_import_and_cache_clear_use_destructive_confirm_sheets() {
+        val backup = codeOf("ui/settings/SettingsBackupSection.kt")
+        assertTrue(
+            "备份导入确认走 AppConfirmSheet 破坏性确认并防重复提交",
+            backup.contains("AppConfirmSheet(") &&
+                backup.contains("AppConfirmSheetTexts(") &&
+                backup.contains("AppConfirmSheetOptions(destructive = true, confirming = importInProgress)"),
+        )
+        assertFalse("备份导入确认不得继续使用 AppAlertDialog", backup.contains("AppAlertDialog("))
+        val cache = rawSource("ui/settings/SettingsCacheSection.kt")
+        val cacheCode = codeOf("ui/settings/SettingsCacheSection.kt")
+        assertTrue(
+            "清理缓存必须先经破坏性 AppConfirmSheet 确认后才执行 onClear",
+            cache.contains("AppConfirmSheet(") &&
+                cache.contains("AppConfirmSheetOptions(destructive = true") &&
+                cache.contains("R.string.settings_cache_clear_confirm_title") &&
+                cache.indexOf("AppConfirmSheet(") < cache.lastIndexOf("onClear()") &&
+                cache.contains("showClearConfirm = false\n                    onClear()"),
+        )
+        assertFalse("清理缓存确认不得提供假撤销", cacheCode.contains("AppNoticeAction"))
+    }
+
+    @Test
+    fun cache_clear_confirm_copy_exists_in_both_locales() {
+        val zh = resource("values/strings_settings.xml")
+        val en = resource("values-en/strings_settings.xml")
+        listOf(
+            "settings_cache_clear_confirm_title",
+            "settings_cache_clear_confirm_message",
+            "settings_cache_clear_confirm_action",
+        ).forEach { key ->
+            assertTrue("中文缺少 $key", Regex("""<string name="$key">[^<]+</string>""").containsMatchIn(zh))
+            assertTrue("英文缺少 $key", Regex("""<string name="$key">[^<]+</string>""").containsMatchIn(en))
+        }
+    }
+}

@@ -34,7 +34,7 @@ class SettingsPlaybackSwitchCardTest {
         val nextItem = block.indexOf("item(key =", cardStart + 1)
         val cardBlock = block.substring(cardStart, if (nextItem < 0) block.length else nextItem)
         val autoIndex = cardBlock.indexOf("R.string.settings_auto_play_next_title")
-        val dividerIndex = cardBlock.indexOf("HorizontalDivider(color = appColors.borderSubtle)")
+        val dividerIndex = cardBlock.indexOf("HorizontalDivider(color = appDesignPalette.borderHairline)")
         val chromeIndex = cardBlock.indexOf("R.string.settings_persistent_chrome_title")
         assertTrue(
             "同一卡片内按自动下一集、分割线、常驻标题顺序排列",

@@ -36,16 +36,41 @@ class SettingsBackupExportPreflightTest {
     @Test
     fun library_export_validates_payload_before_launching_create_document() {
         val section = backupSources()
-        val exportStart = section.indexOf("onExportLibrary = {")
-        assertTrue("找不到 onExportLibrary 导出入口", exportStart >= 0)
-        val launchIndex = section.indexOf("libraryExportLauncher.launch", exportStart)
-        val preflightCheckIndex = section.indexOf("isLibraryBackupWithinLimit(payload)", exportStart)
-        assertTrue("导出入口必须先启动系统文件选择器", launchIndex >= 0)
-        assertTrue("导出入口必须在打开文件选择器前校验载荷大小", preflightCheckIndex in 0 until launchIndex)
+        val sectionSource = source("ui/settings/SettingsBackupSection.kt")
+        val viewModelSource = source("ui/settings/SettingsBackupViewModel.kt")
         assertTrue(
-            "导出入口在预检阶段于 IO 生成载荷并在超限时直接提示",
-            section.contains("LibraryBackupExportPreflight.TooLarge") &&
-                section.contains("settings_library_backup_export_too_large"),
+            "找不到 onExportLibrary 导出入口",
+            sectionSource.contains("onExportLibrary = { startLibraryBackupExport(backupViewModel, mediaRepository) }"),
+        )
+        val preflightStart = sectionSource.indexOf("private fun startLibraryBackupExport(")
+        assertTrue("找不到媒体库导出预检函数", preflightStart >= 0)
+        val preflightBlock = sectionSource.substring(preflightStart)
+        assertTrue(
+            "导出入口在预检阶段于 IO 生成载荷并校验大小，超限时直接提示不请求选择器",
+            preflightBlock.contains("backupViewModel.beginLibraryExport()") &&
+                preflightBlock.contains("backupViewModel.prepareLibraryExport") &&
+                preflightBlock.contains("isLibraryBackupWithinLimit(payload)") &&
+                preflightBlock.contains("LibraryBackupExportPreflight.TooLarge"),
+        )
+        assertTrue(
+            "ViewModel 仅在预检 Ready 时发出文件选择器请求",
+            Regex("""LibraryBackupExportPreflight\.Ready\s*->\s*\{[\s\S]*?libraryExportPickerRequestId = requestId""")
+                .containsMatchIn(viewModelSource),
+        )
+        val pickerEffectStart = sectionSource.indexOf("LaunchedEffect(libraryExportPickerRequestId)")
+        assertTrue("找不到媒体库导出选择器请求 effect", pickerEffectStart >= 0)
+        val pickerEffectBlock = sectionSource.substring(pickerEffectStart, sectionSource.indexOf("return remember(backupViewModel", pickerEffectStart))
+        assertTrue(
+            "选择器请求 effect 先消费请求再经守卫启动 CreateDocument",
+            pickerEffectBlock.contains("consumeLibraryExportPickerRequest(requestId)") &&
+                pickerEffectBlock.contains("libraryExportLauncher.launch(LIBRARY_BACKUP_FILE_NAME)") &&
+                pickerEffectBlock.indexOf("consumeLibraryExportPickerRequest") <
+                pickerEffectBlock.indexOf("libraryExportLauncher.launch"),
+        )
+        assertTrue(
+            "超限时经提示文案告知用户且结果回调再次校验删除空文件",
+            section.contains("settings_library_backup_export_too_large") &&
+                section.contains("LibraryBackupExportPreflight.TooLarge"),
         )
         assertTrue(
             "结果回调再次校验超限并尽力删除已创建的空文件",

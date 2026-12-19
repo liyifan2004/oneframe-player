@@ -269,6 +269,9 @@
         <item quantity="other">Cleared %1$d cache files</item>
     </plurals>
     <string name="settings_cache_cleared">Cache cleared</string>
+    <string name="settings_cache_clear_confirm_title">Clear cache?</string>
+    <string name="settings_cache_clear_confirm_message">All thumbnail and progress preview caches will be deleted and regenerated the next time they are needed; media files and playback progress are not affected. This cannot be undone.</string>
+    <string name="settings_cache_clear_confirm_action">Clear</string>
 
     <string name="settings_about_entry_title">About OneFrame</string>
     <string name="settings_about_entry_subtitle">Version info, privacy, and open-source licenses</string>
