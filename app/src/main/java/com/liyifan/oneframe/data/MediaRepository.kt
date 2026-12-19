@@ -1,12 +1,25 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖同包 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationAccess、SubtitleAssociationStore、LyricsAssociationAccess、LyricsAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState，以及委托 MediaRepositoryModels、MediaResumeLedger、MediaAssociationDelegate、MediaFolderOrganizationDelegate、MediaImportDelegate、MediaSearchDelegate；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、SubtitleAssociation、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
-[OUTPUT]: 导出媒体库结果与快照模型（见 MediaRepositoryModels.kt）与 MediaRepository（持有 tags: MediaTagRepository、backup: MediaBackupRepository；负责文件夹与条目观察、播放历史观察、收藏条目观察、媒体库统计观察、按 id 列表批量查询、关键词搜索、兄弟条目查询、导入任务与落库、进度保存、标记已看完与重置观看进度、收藏/隐藏标记更新、清空最近播放、历史条目移除与恢复、文件夹删除与撤销恢复、合并/拆分/重命名文件夹、重命名媒体标题、批量移除媒体并清理缓存与关联、外挂字幕/歌词关联快照与写回、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描）
-[POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；导入通过 MediaImportDelegate 在应用级作用域执行，恢复账本、关联快照、文件夹整理与搜索查询分别委托内部类；observeLibraryStats 的聚合计算经 flowOn(Dispatchers.Default) 在后台执行，不占用主线程；不删除设备原始文件。
+[INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖同包 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationAccess、SubtitleAssociationStore、LyricsAssociationAccess、LyricsAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState，以及委托 MediaRepositoryModels、MediaResumeLedger、MediaAssociationDelegate、MediaFolderOrganizationDelegate、MediaImportDelegate、MediaSearchDelegate；依赖 data.undo 的 UndoRepository、UndoRowKey、UndoScope、UndoSnapshotKind、UndoTable；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、SubtitleAssociation、BackupJson 系列、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
+[OUTPUT]: 导出媒体库结果与快照模型（见 MediaRepositoryModels.kt）与 MediaRepository（持有 tags: MediaTagRepository、backup: MediaBackupRepository；负责文件夹与条目观察、播放历史观察、收藏条目观察、媒体库统计观察、按 id 列表批量查询、关键词搜索、兄弟条目查询、导入任务与落库、进度保存、标记已看完与重置观看进度、收藏/隐藏标记更新、清空最近播放、历史条目移除与恢复、文件夹删除与撤销恢复、合并/拆分/重命名文件夹、重命名媒体标题、批量移除媒体并清理缓存与关联、removeMediaByIdsUndoable 单事务可撤销移除媒体并捕获条目/标签/恢复账本/外挂关联前像、restoreMediaAssociationsSnapshot 按 MEDIA_ASSOCIATIONS 快照写回外挂字幕/歌词关联与关闭标记、外挂字幕/歌词关联快照与写回、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描）与 internal MediaAssociationSnapshotEntry、MediaAssociationSnapshotCodec
+[POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；导入通过 MediaImportDelegate 在应用级作用域执行，恢复账本、关联快照、文件夹整理与搜索查询分别委托内部类；removeMediaByIdsUndoable 在 UndoRepository.perform 单事务内按 id 捕获媒体行与标签关联前像、按 pathKey 捕获已有恢复账本前像并记录新增账本主键、以媒体 id+URI 条目 JSON 捕获外挂关联快照后再调用 removeMediaByIds，异常整体回滚；MediaAssociationSnapshotCodec 以 BackupJson 编解码 MEDIA_ASSOCIATIONS 载荷；observeLibraryStats 的聚合计算经 flowOn(Dispatchers.Default) 在后台执行，不占用主线程；不删除设备原始文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.data
 
+import com.liyifan.oneframe.data.undo.UndoRepository
+import com.liyifan.oneframe.data.undo.UndoRowKey
+import com.liyifan.oneframe.data.undo.UndoScope
+import com.liyifan.oneframe.data.undo.UndoSnapshotKind
+import com.liyifan.oneframe.data.undo.UndoTable
+import com.liyifan.oneframe.domain.BackupJson
+import com.liyifan.oneframe.domain.BackupJsonArray
+import com.liyifan.oneframe.domain.BackupJsonBoolean
+import com.liyifan.oneframe.domain.BackupJsonFormatException
+import com.liyifan.oneframe.domain.BackupJsonNumber
+import com.liyifan.oneframe.domain.BackupJsonObject
+import com.liyifan.oneframe.domain.BackupJsonString
+import com.liyifan.oneframe.domain.BackupJsonValue
 import com.liyifan.oneframe.domain.FolderInput
 import com.liyifan.oneframe.domain.FolderTotalsInput
 import com.liyifan.oneframe.domain.ImportSummary
@@ -15,6 +28,7 @@ import com.liyifan.oneframe.domain.LibraryStatsPolicy
 import com.liyifan.oneframe.domain.LibraryTotalsInput
 import com.liyifan.oneframe.domain.MediaTitlePolicy
 import com.liyifan.oneframe.domain.PlannedImportFolder
+import com.liyifan.oneframe.domain.SubtitleAssociation
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -524,6 +538,102 @@ class MediaRepository(
     }
 
     /**
+     * 在单个撤销事务内移除指定媒体条目：捕获媒体行、标签关联、恢复账本前像/新增主键与外挂字幕/歌词关联快照后再移除；
+     * summary 为界面本地化后的撤销提示文案；无条目可移除时不捕获也不写撤销日志并返回 removedCount = 0；
+     * 事务内异常整体回滚并向上抛出；缩略图缓存按需重建，设备原始文件不动。
+     */
+    suspend fun removeMediaByIdsUndoable(
+        undoRepository: UndoRepository,
+        ids: Collection<Long>,
+        summary: String,
+    ): MediaRemovalResult {
+        val uniqueIds = ids.distinct()
+        if (uniqueIds.isEmpty()) return MediaRemovalResult(requestedCount = 0, removedCount = 0)
+        return undoRepository.perform(summary = summary, action = ACTION_REMOVE_MISSING_MEDIA) {
+            val items = getItemsByIds(uniqueIds)
+            if (items.isEmpty()) {
+                return@perform MediaRemovalResult(requestedCount = uniqueIds.size, removedCount = 0)
+            }
+            val itemIds = items.map { item -> item.id }
+            captureDeletedByIds(UndoTable.MEDIA_ITEMS, "id", itemIds)
+            captureDeletedByIds(UndoTable.MEDIA_TAGS, "mediaId", itemIds)
+            captureResumeLedgerChanges(items)
+            captureSnapshot(UndoSnapshotKind.MEDIA_ASSOCIATIONS, captureMediaAssociationsSnapshot(items))
+            val result = removeMediaByIds(uniqueIds)
+            check(result.removedCount > 0) { "移除操作未删除任何条目" }
+            result
+        }
+    }
+
+    /**
+     * 按 MEDIA_ASSOCIATIONS 快照写回外挂字幕/歌词关联与自动匹配关闭标记；载荷格式非法、存储未注入或写入失败时抛出异常，
+     * 使撤销事务整体回滚。
+     */
+    fun restoreMediaAssociationsSnapshot(payload: String) {
+        val entries = MediaAssociationSnapshotCodec.decode(payload)
+        entries.forEach(::restoreMediaAssociationEntry)
+    }
+
+    private suspend fun UndoScope.captureDeletedByIds(
+        table: UndoTable,
+        column: String,
+        ids: List<Long>,
+    ) {
+        ids.distinct().chunked(ITEM_QUERY_CHUNK_SIZE).forEach { chunk ->
+            val placeholders = chunk.joinToString(", ") { "?" }
+            captureDeleted(table = table, whereSql = "$column IN ($placeholders)", args = chunk)
+        }
+    }
+
+    private suspend fun UndoScope.captureResumeLedgerChanges(items: List<MediaItemEntity>) {
+        val pathKeys = resumeLedger.resolvePersistPathKeys(items)
+        if (pathKeys.isEmpty()) return
+        val existingKeys = resumeLedger.existingPathKeys(pathKeys)
+        if (existingKeys.isNotEmpty()) {
+            captureUpdatedByKeys(
+                UndoTable.MEDIA_RESUME_STATES,
+                existingKeys.map { key -> UndoRowKey.ofText("pathKey", key) },
+            )
+        }
+        pathKeys.filterNot { key -> key in existingKeys }.forEach { key ->
+            noteInsertedByKey(UndoTable.MEDIA_RESUME_STATES, UndoRowKey.ofText("pathKey", key))
+        }
+    }
+
+    private fun captureMediaAssociationsSnapshot(items: List<MediaItemEntity>): String {
+        val entries = items.map { item ->
+            MediaAssociationSnapshotEntry(
+                mediaId = item.id,
+                mediaUri = item.uri,
+                subtitle = subtitleAssociationStore?.get(item.uri),
+                lyricsUri = lyricsAssociationStore?.get(item.uri),
+                subtitleAutoMatchDismissed = subtitleAssociationStore?.isAutoMatchDismissed(item.uri) == true,
+                lyricsAutoMatchDismissed = lyricsAssociationStore?.isAutoMatchDismissed(item.uri) == true,
+            )
+        }
+        return MediaAssociationSnapshotCodec.encode(entries)
+    }
+
+    private fun restoreMediaAssociationEntry(entry: MediaAssociationSnapshotEntry) {
+        entry.subtitle?.let { subtitle ->
+            val store = checkNotNull(subtitleAssociationStore) { "未注入外挂字幕存储，无法恢复字幕关联" }
+            check(store.put(entry.mediaUri, subtitle)) { "恢复外挂字幕关联失败 mediaId=${entry.mediaId}" }
+        }
+        if (entry.subtitleAutoMatchDismissed) {
+            val store = checkNotNull(subtitleAssociationStore) { "未注入外挂字幕存储，无法恢复字幕自动匹配关闭标记" }
+            store.dismissAutoMatch(entry.mediaUri)
+        }
+        entry.lyricsUri?.let { lyricsUri ->
+            val store = checkNotNull(lyricsAssociationStore) { "未注入外挂歌词存储，无法恢复歌词关联" }
+            check(store.put(entry.mediaUri, lyricsUri)) { "恢复外挂歌词关联失败 mediaId=${entry.mediaId}" }
+        }
+        if (entry.lyricsAutoMatchDismissed) {
+            val store = checkNotNull(lyricsAssociationStore) { "未注入外挂歌词存储，无法恢复歌词自动匹配关闭标记" }
+            store.dismissAutoMatch(entry.mediaUri)
+        }
+    }
+
+    /**
      * 在移除媒体条目前读取外挂字幕与歌词关联快照；空 URI 集合直接返回空快照。
      * 单个 URI 读取异常记录 AppLog 后跳过，不向调用方抛出，写入在 IO 线程执行。
      */
@@ -549,5 +659,121 @@ class MediaRepository(
         private const val DEFAULT_RECENT_HISTORY_LIMIT = 20
         private const val MAX_RECENT_HISTORY_LIMIT = 50
         const val ITEM_QUERY_CHUNK_SIZE = 400
+        const val ACTION_REMOVE_MISSING_MEDIA: String = "remove_missing_media"
+    }
+}
+
+/** MEDIA_ASSOCIATIONS 快照中的单个媒体关联条目：媒体 id 与 URI、外挂字幕/歌词关联及自动匹配关闭标记。 */
+internal data class MediaAssociationSnapshotEntry(
+    val mediaId: Long,
+    val mediaUri: String,
+    val subtitle: SubtitleAssociation? = null,
+    val lyricsUri: String? = null,
+    val subtitleAutoMatchDismissed: Boolean = false,
+    val lyricsAutoMatchDismissed: Boolean = false,
+)
+
+/** MEDIA_ASSOCIATIONS 撤销快照载荷编解码：以 mediaId 与 mediaUri 索引受影响媒体的外挂关联与关闭标记。 */
+internal object MediaAssociationSnapshotCodec {
+    private const val KEY_ENTRIES = "entries"
+    private const val KEY_MEDIA_ID = "mediaId"
+    private const val KEY_MEDIA_URI = "mediaUri"
+    private const val KEY_SUBTITLE = "subtitle"
+    private const val KEY_SUBTITLE_URI = "uri"
+    private const val KEY_SUBTITLE_MIME = "mimeType"
+    private const val KEY_SUBTITLE_LANGUAGE = "language"
+    private const val KEY_SUBTITLE_LABEL = "label"
+    private const val KEY_LYRICS_URI = "lyricsUri"
+    private const val KEY_SUBTITLE_DISMISSED = "subtitleAutoMatchDismissed"
+    private const val KEY_LYRICS_DISMISSED = "lyricsAutoMatchDismissed"
+
+    fun encode(entries: List<MediaAssociationSnapshotEntry>): String = buildString {
+        append('{').append(BackupJson.quote(KEY_ENTRIES)).append(":[")
+        entries.forEachIndexed { index, entry ->
+            if (index > 0) append(',')
+            appendEntry(entry)
+        }
+        append("]}")
+    }
+
+    fun decode(raw: String): List<MediaAssociationSnapshotEntry> {
+        val root = try {
+            BackupJson.parseObject(raw)
+        } catch (error: BackupJsonFormatException) {
+            throw IllegalArgumentException("invalid media associations snapshot json", error)
+        }
+        val entries = root[KEY_ENTRIES] as? BackupJsonArray
+            ?: throw IllegalArgumentException("media associations snapshot missing entries")
+        return entries.items.map(::decodeEntry)
+    }
+
+    private fun StringBuilder.appendEntry(entry: MediaAssociationSnapshotEntry) {
+        append('{')
+        append(BackupJson.quote(KEY_MEDIA_ID)).append(':').append(entry.mediaId)
+        append(',').append(BackupJson.quote(KEY_MEDIA_URI)).append(':').append(BackupJson.quote(entry.mediaUri))
+        entry.subtitle?.let { subtitle -> appendSubtitle(subtitle) }
+        entry.lyricsUri?.let { lyricsUri ->
+            append(',').append(BackupJson.quote(KEY_LYRICS_URI)).append(':').append(BackupJson.quote(lyricsUri))
+        }
+        if (entry.subtitleAutoMatchDismissed) {
+            append(',').append(BackupJson.quote(KEY_SUBTITLE_DISMISSED)).append(":true")
+        }
+        if (entry.lyricsAutoMatchDismissed) {
+            append(',').append(BackupJson.quote(KEY_LYRICS_DISMISSED)).append(":true")
+        }
+        append('}')
+    }
+
+    private fun StringBuilder.appendSubtitle(subtitle: SubtitleAssociation) {
+        append(',').append(BackupJson.quote(KEY_SUBTITLE)).append(":{")
+        append(BackupJson.quote(KEY_SUBTITLE_URI)).append(':').append(BackupJson.quote(subtitle.uri))
+        append(',').append(BackupJson.quote(KEY_SUBTITLE_MIME)).append(':').append(BackupJson.quote(subtitle.mimeType))
+        subtitle.language?.let { language ->
+            append(',').append(BackupJson.quote(KEY_SUBTITLE_LANGUAGE)).append(':').append(BackupJson.quote(language))
+        }
+        append(',').append(BackupJson.quote(KEY_SUBTITLE_LABEL)).append(':').append(BackupJson.quote(subtitle.label))
+        append('}')
+    }
+
+    private fun decodeEntry(value: BackupJsonValue): MediaAssociationSnapshotEntry {
+        val obj = value as? BackupJsonObject
+            ?: throw IllegalArgumentException("media association entry must be an object")
+        val mediaId = (obj.entries[KEY_MEDIA_ID] as? BackupJsonNumber)?.value
+            ?.takeIf { number -> number.isFinite() && number == number.toLong().toDouble() }
+            ?.toLong()
+            ?: throw IllegalArgumentException("media association entry missing mediaId")
+        val subtitle = obj.entries[KEY_SUBTITLE]?.let(::decodeSubtitle)
+        val lyricsUri = obj.entries[KEY_LYRICS_URI]?.let { field -> requireStringValue(field, KEY_LYRICS_URI) }
+        return MediaAssociationSnapshotEntry(
+            mediaId = mediaId,
+            mediaUri = requireString(obj, KEY_MEDIA_URI),
+            subtitle = subtitle,
+            lyricsUri = lyricsUri,
+            subtitleAutoMatchDismissed = readBoolean(obj, KEY_SUBTITLE_DISMISSED),
+            lyricsAutoMatchDismissed = readBoolean(obj, KEY_LYRICS_DISMISSED),
+        )
+    }
+
+    private fun decodeSubtitle(value: BackupJsonValue): SubtitleAssociation {
+        val obj = value as? BackupJsonObject ?: throw IllegalArgumentException("subtitle entry must be an object")
+        val language = obj.entries[KEY_SUBTITLE_LANGUAGE]?.let { field -> requireStringValue(field, KEY_SUBTITLE_LANGUAGE) }
+        return SubtitleAssociation(
+            uri = requireString(obj, KEY_SUBTITLE_URI),
+            mimeType = requireString(obj, KEY_SUBTITLE_MIME),
+            language = language,
+            label = requireString(obj, KEY_SUBTITLE_LABEL),
+        )
+    }
+
+    private fun requireString(obj: BackupJsonObject, key: String): String = (obj.entries[key] as? BackupJsonString)?.value
+        ?: throw IllegalArgumentException("media associations snapshot missing $key")
+
+    private fun requireStringValue(value: BackupJsonValue, key: String): String = (value as? BackupJsonString)?.value
+        ?: throw IllegalArgumentException("media associations snapshot field $key must be a string")
+
+    private fun readBoolean(obj: BackupJsonObject, key: String): Boolean = when (val field = obj.entries[key]) {
+        null -> false
+        is BackupJsonBoolean -> field.value
+        else -> throw IllegalArgumentException("media associations snapshot field $key must be a boolean")
     }
 }
