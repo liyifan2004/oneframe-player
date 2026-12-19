@@ -313,6 +313,7 @@
     <string name="settings_backup_confirm_title">导入设置备份？</string>
     <string name="settings_backup_confirm_message">将用备份覆盖当前全部设置，包括应用语言（导入后界面语言会切换）、主题、字体大小、手势、首选语言、离线与无痕模式、自动画中画、字幕、均衡器、播放器方向与应用图标样式。此操作不可撤销。</string>
     <string name="settings_backup_confirm_action">导入并覆盖</string>
+    <string name="settings_backup_confirm_action_state_description">覆盖当前全部设置，不可撤销</string>
     <string name="settings_library_backup_confirm_title">导入媒体库备份？</string>
     <plurals name="settings_library_backup_confirm_summary_format">
         <item quantity="one">备份共 %1$d 条记录：将覆盖 %2$d 条现有记录，跳过 %3$d 条未匹配记录。</item>
@@ -324,6 +325,10 @@
     </plurals>
     <string name="settings_library_backup_confirm_warning">确认后将覆盖匹配记录的播放进度、最近播放时间、收藏与隐藏状态。此操作不可撤销。</string>
     <string name="settings_library_backup_confirm_action">导入并覆盖</string>
+    <plurals name="settings_library_backup_confirm_action_state_description">
+        <item quantity="one">覆盖 %1$d 条现有媒体记录，不可撤销</item>
+        <item quantity="other">覆盖 %1$d 条现有媒体记录，不可撤销</item>
+    </plurals>
     <string name="settings_backup_export_in_progress_action">正在导出…</string>
     <string name="settings_backup_export_in_progress_description">正在导出备份</string>
     <string name="settings_backup_import_in_progress_action">正在导入…</string>

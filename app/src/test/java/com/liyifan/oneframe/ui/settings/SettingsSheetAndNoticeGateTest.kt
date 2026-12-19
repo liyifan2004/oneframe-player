@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下全部 Kotlin 源文件与 values/values-en 的 strings_settings.xml
-[OUTPUT]: 导出 SettingsSheetAndNoticeGateTest（设置页禁止自建 Snackbar 宿主与 Toast、操作结果经 AppNoticeBus 投递且失败带 DANGER 语气、备份导入确认与清理缓存确认走 AppConfirmSheet 破坏性确认且不提供假撤销、新增确认文案中英齐备，4 个用例）
+[OUTPUT]: 导出 SettingsSheetAndNoticeGateTest（设置页禁止自建 Snackbar 宿主与 Toast、操作结果经 AppNoticeBus 投递且失败带 DANGER 语气、备份导入确认与清理缓存确认走 AppConfirmSheet 破坏性确认且不提供假撤销、备份导入确认按钮 stateDescription/paneTitle 与中英恢复文案齐备、新增确认文案中英齐备，5 个用例）
 [POS]: test/ui/settings 的提示通道与底部弹层接入门禁。锁定设置页提示全部进入全局唯一 AppNoticeHost、清理缓存不可逆必须先确认、备份导入确认使用可下滑关闭的 AppConfirmSheet。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -72,7 +72,10 @@ class SettingsSheetAndNoticeGateTest {
             "备份导入确认走 AppConfirmSheet 破坏性确认并防重复提交",
             backup.contains("AppConfirmSheet(") &&
                 backup.contains("AppConfirmSheetTexts(") &&
-                backup.contains("AppConfirmSheetOptions(destructive = true, confirming = importInProgress)"),
+                backup.contains("AppConfirmSheetOptions(") &&
+                backup.contains("destructive = true") &&
+                backup.contains("confirming = importInProgress") &&
+                backup.contains("confirmStateDescription ="),
         )
         assertFalse("备份导入确认不得继续使用 AppAlertDialog", backup.contains("AppAlertDialog("))
         val cache = rawSource("ui/settings/SettingsCacheSection.kt")
@@ -86,6 +89,43 @@ class SettingsSheetAndNoticeGateTest {
                 cache.contains("showClearConfirm = false\n                    onClear()"),
         )
         assertFalse("清理缓存确认不得提供假撤销", cacheCode.contains("AppNoticeAction"))
+    }
+
+    @Test
+    fun backup_import_confirm_exposes_state_description_pane_title_and_copy() {
+        val backupRaw = rawSource("ui/settings/SettingsBackupSection.kt")
+        val backup = codeOf("ui/settings/SettingsBackupSection.kt")
+        assertTrue(
+            "设置备份导入按类型计算确认按钮 stateDescription 并传入 AppConfirmSheetOptions",
+            backupRaw.contains("R.string.settings_backup_confirm_action_state_description") &&
+                backupRaw.contains("R.plurals.settings_library_backup_confirm_action_state_description") &&
+                backupRaw.contains("pending.matchedCount") &&
+                backup.contains("confirmStateDescription = if (importInProgress) progressStateDescription else copy.confirmStateDescription"),
+        )
+        assertTrue(
+            "导入进行中使用已有的正在导入描述，弹层内容根声明 paneTitle = copy.title",
+            backupRaw.contains("val progressStateDescription = stringResource(R.string.settings_backup_import_in_progress_description)") &&
+                backupRaw.contains("modifier = Modifier.semantics { paneTitle = copy.title }") &&
+                backupRaw.contains("options = AppConfirmSheetOptions("),
+        )
+        val zh = resource("values/strings_settings.xml")
+        val en = resource("values-en/strings_settings.xml")
+        assertTrue(
+            "中英恢复设置备份确认按钮状态描述原文",
+            zh.contains("<string name=\"settings_backup_confirm_action_state_description\">覆盖当前全部设置，不可撤销</string>") &&
+                en.contains("<string name=\"settings_backup_confirm_action_state_description\">Overwrite all current settings; cannot be undone</string>"),
+        )
+        listOf(zh, en).forEach { xml ->
+            assertTrue(xml.contains("<plurals name=\"settings_library_backup_confirm_action_state_description\">"))
+            assertTrue(xml.contains("quantity=\"one\""))
+            assertTrue(xml.contains("quantity=\"other\""))
+        }
+        assertTrue(
+            "媒体库备份确认按钮状态描述保留现有记录数的复数文本",
+            zh.contains("覆盖 %1\$d 条现有媒体记录，不可撤销") &&
+                en.contains("Overwrite %1\$d existing media record; cannot be undone") &&
+                en.contains("Overwrite %1\$d existing media records; cannot be undone"),
+        )
     }
 
     @Test

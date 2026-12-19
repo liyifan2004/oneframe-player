@@ -143,13 +143,13 @@ class SettingsFollowSystemThemeTest {
             "清理失效媒体卡片直接显示破坏性清理按钮，点击即执行可撤销清理",
             missingSection.contains("onRemoveMissing") &&
                 missingSection.contains("R.string.settings_missing_media_remove_action") &&
-                missingSection.contains("destructive = true"),
+                missingSection.contains("variant = AppButtonVariant.Destructive"),
         )
         val resetSection = source("ui/settings/SettingsResetSection.kt")
         assertTrue(
             "恢复默认设置点击按钮直接执行并可撤销，不再保留确认回调",
             resetSection.contains("onReset") &&
-                resetSection.contains("destructive = true") &&
+                resetSection.contains("variant = AppButtonVariant.Destructive") &&
                 !resetSection.contains("onConfirm"),
         )
     }
@@ -161,7 +161,10 @@ class SettingsFollowSystemThemeTest {
             "备份导入确认改底部确认弹层并回到组件默认标题 heading",
             backup.contains("AppConfirmSheet(") &&
                 backup.contains("AppConfirmSheetTexts(") &&
-                backup.contains("AppConfirmSheetOptions(destructive = true, confirming = importInProgress)") &&
+                backup.contains("AppConfirmSheetOptions(") &&
+                backup.contains("destructive = true") &&
+                backup.contains("confirming = importInProgress") &&
+                backup.contains("confirmStateDescription =") &&
                 !backup.contains("AppAlertDialog("),
         )
         val confirmSheet = source("ui/components/AppConfirmSheet.kt")

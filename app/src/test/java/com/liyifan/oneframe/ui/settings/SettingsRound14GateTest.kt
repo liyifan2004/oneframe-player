@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt 与各 Settings*Page.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsMissingMediaSection.kt、SettingsMissingMediaViewModel.kt、SettingsResetSection.kt、SettingsOperationEvent.kt、SettingsComponents.kt
-[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件经全局 AppNoticeBus 投递并携带失败语气、设置 Lazy 列表每项 contentType、概览按三组单卡与发丝分割线渲染并复用 SettingsEntryRow、入口行摘要按 settingsSummaryMaxLines 常规单行/≥1.3× 两行、合并后媒体库页高级分区去嵌套并以分割线分层、并入播放页的通知状态行 FlowRow 换行、恢复按钮复用 AppSecondaryButton(destructive = true)、按 page 经 SaveableStateProvider 保留 LazyListState，9 个用例）
+[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件经全局 AppNoticeBus 投递并携带失败语气、设置 Lazy 列表每项 contentType、概览按三组单卡与发丝分割线渲染并复用 SettingsEntryRow、入口行摘要按 settingsSummaryMaxLines 常规单行/≥1.3× 两行、合并后媒体库页高级分区去嵌套并以分割线分层、并入播放页的通知状态行 FlowRow 换行、恢复按钮复用破坏性 AppButton、设置页按钮统一迁移 AppButton 且无旧 AppSecondaryButton、按 page 经 SaveableStateProvider 保留 LazyListState，10 个用例）
 [POS]: test/ui/settings 的第十四轮旋转恢复与设计一致性源码门禁。锁定备份/清理任务不随组合取消、一次性结果不常驻、Lazy 列表稳定 contentType、概览三组分组标题与单行摘要、窄屏/大字号排版。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -209,16 +209,16 @@ class SettingsRound14GateTest {
     }
 
     @Test
-    fun reset_button_reuses_destructive_secondary_button() {
+    fun reset_button_reuses_destructive_app_button() {
         val reset = codeOf("ui/settings/SettingsResetSection.kt")
-        val buttons = KotlinSourceScanner.callBlocks(rawSource("ui/settings/SettingsResetSection.kt"), "AppSecondaryButton")
+        val buttons = KotlinSourceScanner.callBlocks(rawSource("ui/settings/SettingsResetSection.kt"), "AppButton")
             .filter { block -> block.text.contains("onReset") }
-        assertTrue("恢复默认设置危险按钮必须复用 AppSecondaryButton", buttons.size == 1)
+        assertTrue("恢复默认设置危险按钮必须复用 AppButton", buttons.size == 1)
         val button = buttons.single().text
-        assertTrue("必须声明 destructive = true 以保留 error 危险语义", button.contains("destructive = true"))
+        assertTrue("必须使用 destructive 变体保留危险外观", button.contains("variant = AppButtonVariant.Destructive"))
         assertTrue(
             "必须保留禁用/进行中状态与全宽",
-            button.contains("enabled = resetEnabled") &&
+            button.contains("options = AppButtonOptions(enabled = resetEnabled)") &&
                 button.contains("fillMaxWidth()"),
         )
         assertTrue(
@@ -229,6 +229,30 @@ class SettingsRound14GateTest {
             "恢复按钮不得再手写 BorderStroke 描边或覆写禁用色",
             reset.contains("BorderStroke") || reset.contains("borderSubtle"),
         )
+    }
+
+    @Test
+    fun settings_pages_use_unified_app_button_and_drop_legacy_secondary_button() {
+        val sources = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .filter { KotlinSourceScanner.relativePath(it, mainJavaDir).startsWith("ui/settings/") }
+            .associate { file ->
+                val path = KotlinSourceScanner.relativePath(file, mainJavaDir)
+                path to file.readText(Charsets.UTF_8)
+            }
+        val legacy = sources.filterValues { source -> KotlinSourceScanner.maskNonCode(source).contains("AppSecondaryButton") }.keys
+        assertTrue("设置页不得继续使用旧 AppSecondaryButton：$legacy", legacy.isEmpty())
+        listOf(
+            "ui/settings/SettingsComponents.kt" to 4,
+            "ui/settings/SettingsCacheSection.kt" to 2,
+            "ui/settings/SettingsMissingMediaSection.kt" to 3,
+            "ui/settings/SettingsResetSection.kt" to 1,
+            "ui/settings/SettingsPlaybackPage.kt" to 1,
+        ).forEach { (path, expectedCalls) ->
+            val code = KotlinSourceScanner.maskNonCode(sources.getValue(path))
+            assertEquals("$path 迁移到 AppButton 的调用数", expectedCalls, Regex("""\bAppButton\(""").findAll(code).count())
+        }
+        assertTrue(sources.getValue("ui/settings/SettingsResetSection.kt").contains("variant = AppButtonVariant.Destructive"))
+        assertTrue(sources.getValue("ui/settings/SettingsMissingMediaSection.kt").contains("variant = AppButtonVariant.Destructive"))
     }
 
     @Test

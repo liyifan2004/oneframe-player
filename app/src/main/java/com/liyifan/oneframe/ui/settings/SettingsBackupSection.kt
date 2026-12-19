@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Android Context/Intent/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、ui.player（AppInitiatedOpenDocumentContract、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）、Compose rememberLauncherForActivityResult、DisposableEffect、LaunchedEffect、remember、collectAsStateWithLifecycle、viewModel/viewModelFactory、LocalContext、ui.res.stringResource/pluralStringResource、ui.components（AppConfirmSheet、AppConfirmSheetOptions、AppConfirmSheetTexts）、ui.notice.AppNoticeBus；依赖 data.AppSettingsRepository 与 data.MediaRepository；依赖 domain.AppSettingsBackup、LibraryBackup 与 BackupDecodeError；依赖同包 SettingsBackupViewModel、SettingsBackupControls、PendingBackupImport、SettingsOperationEvent 与 settingsOperationNotice；依赖 R.string 的 settings_* 字符串资源；依赖 ui.theme.Spacing、ui.findActivity、util.AppLog、ByteArrayOutputStream 与 kotlinx.coroutines.CancellationException
+[INPUT]: 依赖 Android Context/Intent/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、ui.player（AppInitiatedOpenDocumentContract、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）、Compose Modifier、rememberLauncherForActivityResult、DisposableEffect、LaunchedEffect、remember、collectAsStateWithLifecycle、viewModel/viewModelFactory、LocalContext、ui.res.stringResource/pluralStringResource、ui.semantics（paneTitle、semantics）、ui.components（AppConfirmSheet、AppConfirmSheetOptions、AppConfirmSheetTexts）、ui.notice.AppNoticeBus；依赖 data.AppSettingsRepository 与 data.MediaRepository；依赖 domain.AppSettingsBackup、LibraryBackup 与 BackupDecodeError；依赖同包 SettingsBackupViewModel、SettingsBackupControls、PendingBackupImport、SettingsOperationEvent 与 settingsOperationNotice；依赖 R.string 的 settings_* 字符串资源；依赖 ui.theme.Spacing、ui.findActivity、util.AppLog、ByteArrayOutputStream 与 kotlinx.coroutines.CancellationException
 [OUTPUT]: 导出 PendingBackupImport（SettingsImport/LibraryImport 待确认摘要）、encodePendingBackupImport/decodePendingBackupImport、SettingsBackupControls（含媒体库备份可用性开关、settingsBusy/libraryBusy 进行中状态与 settingsOperation/libraryOperation 进行中操作类型、导出/导入回调与待确认导入状态/确认/取消回调）、rememberSettingsBackupControls、BackupImportConfirmDialog 可组合函数、SettingsBackupCreateDocumentContract（经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 的 CreateDocument 契约），以及错误资源映射函数 settingsBackupErrorMessage(context, failure) 与 libraryBackupErrorMessage(context, failure)
-[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。读取阶段超限抛出 BackupFileTooLargeException 并映射为 FILE_TOO_LARGE 专门上限文案（含待确认导入重读），其余读取异常映射为无法读取所选文件；SettingsRoute 调用 rememberSettingsBackupControls；rememberSettingsBackupViewModel、rememberSettingsBackupLaunchers、startLibraryBackupExport 与 SettingsBackupEventEffect 拆分组合逻辑，CreateDocument 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION、OpenDocument 经 AppInitiatedOpenDocumentContract，全部启动器经 launchAppInitiatedExternalActivity 守卫，失败清标记并回调对应启动失败；结果事件经 AppNoticeBus 投递 settingsOperationNotice（失败带 DANGER 语气）后按 id 消费，离开页面非配置变更时清空；媒体库导出先经 ViewModel 在 IO 预检 UTF-8 2MB 上限，超限不创建系统文件且不留下 0 字节空文件，选定目标后写入前再次校验并在超限时尽力删除空文件；待确认导入由 SettingsBackupViewModel 持有来源 URI 与摘要计数，确认时重新读取解码，避免 TransactionTooLarge；读写期间以 settingsBusy/libraryBusy 禁用按钮防重复并经 settingsOperation/libraryOperation 展示进行中文案与加载指示；解码失败经 backupDecodeErrorResourceId 归并内部细节并记录 AppLog。BackupImportConfirmDialog 经 AppConfirmSheet 底部确认弹层展示标题 heading、正文 body 与复数后果/不可撤销说明，options 固定 destructive = true、confirming = importInProgress，默认焦点在取消、可下滑关闭等于取消，导入中忽略确认与取消回调。
+[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。读取阶段超限抛出 BackupFileTooLargeException 并映射为 FILE_TOO_LARGE 专门上限文案（含待确认导入重读），其余读取异常映射为无法读取所选文件；SettingsRoute 调用 rememberSettingsBackupControls；rememberSettingsBackupViewModel、rememberSettingsBackupLaunchers、startLibraryBackupExport 与 SettingsBackupEventEffect 拆分组合逻辑，CreateDocument 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION、OpenDocument 经 AppInitiatedOpenDocumentContract，全部启动器经 launchAppInitiatedExternalActivity 守卫，失败清标记并回调对应启动失败；结果事件经 AppNoticeBus 投递 settingsOperationNotice（失败带 DANGER 语气）后按 id 消费，离开页面非配置变更时清空；媒体库导出先经 ViewModel 在 IO 预检 UTF-8 2MB 上限，超限不创建系统文件且不留下 0 字节空文件，选定目标后写入前再次校验并在超限时尽力删除空文件；待确认导入由 SettingsBackupViewModel 持有来源 URI 与摘要计数，确认时重新读取解码，避免 TransactionTooLarge；读写期间以 settingsBusy/libraryBusy 禁用按钮防重复并经 settingsOperation/libraryOperation 展示进行中文案与加载指示；解码失败经 backupDecodeErrorResourceId 归并内部细节并记录 AppLog。BackupImportConfirmDialog 经 AppConfirmSheet 底部确认弹层展示标题 heading、正文 body 与复数后果/不可撤销说明，options 固定 destructive = true、confirming = importInProgress 并按 PendingBackupImport 类型传入 confirmStateDescription（设置导入为覆盖全部设置，媒体库导入按 matchedCount 复数覆盖现有记录，导入进行中改用正在导入描述），弹层根经 Modifier.semantics 设置 paneTitle = copy.title，默认焦点在取消、可下滑关闭等于取消，导入中忽略确认与取消回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,9 +17,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -330,6 +333,52 @@ internal fun rememberSettingsBackupControls(
     )
 }
 
+private data class BackupConfirmCopy(
+    val title: String,
+    val message: String,
+    val confirmAction: String,
+    val confirmStateDescription: String,
+)
+
+@Composable
+private fun backupImportConfirmCopy(pending: PendingBackupImport): BackupConfirmCopy = when (pending) {
+    is PendingBackupImport.SettingsImport -> BackupConfirmCopy(
+        title = stringResource(R.string.settings_backup_confirm_title),
+        message = stringResource(R.string.settings_backup_confirm_message),
+        confirmAction = stringResource(R.string.settings_backup_confirm_action),
+        confirmStateDescription = stringResource(R.string.settings_backup_confirm_action_state_description),
+    )
+    is PendingBackupImport.LibraryImport -> {
+        val summaryLine = pluralStringResource(
+            R.plurals.settings_library_backup_confirm_summary_format,
+            pending.totalCount,
+            pending.totalCount,
+            pending.matchedCount,
+            pending.skippedCount,
+        )
+        val tagsLine = if (pending.taggedCount > 0) {
+            pluralStringResource(
+                R.plurals.settings_library_backup_confirm_tags_format,
+                pending.taggedCount,
+                pending.taggedCount,
+            )
+        } else {
+            null
+        }
+        val warningLine = stringResource(R.string.settings_library_backup_confirm_warning)
+        BackupConfirmCopy(
+            title = stringResource(R.string.settings_library_backup_confirm_title),
+            message = listOfNotNull(summaryLine, tagsLine, warningLine).joinToString("\n\n"),
+            confirmAction = stringResource(R.string.settings_library_backup_confirm_action),
+            confirmStateDescription = pluralStringResource(
+                R.plurals.settings_library_backup_confirm_action_state_description,
+                pending.matchedCount,
+                pending.matchedCount,
+            ),
+        )
+    }
+}
+
 @Composable
 internal fun BackupImportConfirmDialog(
     pending: PendingBackupImport,
@@ -337,50 +386,25 @@ internal fun BackupImportConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val title: String
-    val message: String
-    val confirmAction: String
-    when (pending) {
-        is PendingBackupImport.SettingsImport -> {
-            title = stringResource(R.string.settings_backup_confirm_title)
-            message = stringResource(R.string.settings_backup_confirm_message)
-            confirmAction = stringResource(R.string.settings_backup_confirm_action)
-        }
-        is PendingBackupImport.LibraryImport -> {
-            title = stringResource(R.string.settings_library_backup_confirm_title)
-            val summaryLine = pluralStringResource(
-                R.plurals.settings_library_backup_confirm_summary_format,
-                pending.totalCount,
-                pending.totalCount,
-                pending.matchedCount,
-                pending.skippedCount,
-            )
-            val tagsLine = if (pending.taggedCount > 0) {
-                pluralStringResource(
-                    R.plurals.settings_library_backup_confirm_tags_format,
-                    pending.taggedCount,
-                    pending.taggedCount,
-                )
-            } else {
-                null
-            }
-            val warningLine = stringResource(R.string.settings_library_backup_confirm_warning)
-            message = listOfNotNull(summaryLine, tagsLine, warningLine).joinToString("\n\n")
-            confirmAction = stringResource(R.string.settings_library_backup_confirm_action)
-        }
-    }
+    val copy = backupImportConfirmCopy(pending)
     val progressActionText = stringResource(R.string.settings_backup_import_in_progress_action)
+    val progressStateDescription = stringResource(R.string.settings_backup_import_in_progress_description)
     val cancelText = stringResource(R.string.settings_cancel)
     AppConfirmSheet(
         texts = AppConfirmSheetTexts(
-            title = title,
-            message = message,
-            confirmText = if (importInProgress) progressActionText else confirmAction,
+            title = copy.title,
+            message = copy.message,
+            confirmText = if (importInProgress) progressActionText else copy.confirmAction,
             dismissText = cancelText,
         ),
         onConfirm = { if (!importInProgress) onConfirm() },
         onDismiss = { if (!importInProgress) onDismiss() },
-        options = AppConfirmSheetOptions(destructive = true, confirming = importInProgress),
+        modifier = Modifier.semantics { paneTitle = copy.title },
+        options = AppConfirmSheetOptions(
+            destructive = true,
+            confirming = importInProgress,
+            confirmStateDescription = if (importInProgress) progressStateDescription else copy.confirmStateDescription,
+        ),
     )
 }
 
