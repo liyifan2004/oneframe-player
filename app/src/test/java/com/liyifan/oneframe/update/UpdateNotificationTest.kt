@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 update（UpdateNotificationSpec、UpdateNotificationKind、UpdateNotificationAction、resolveUpdateNotification、updateNotificationProgressPercent、shouldPostUpdateNotification、UpdateErrorKind、UpdateUiState）与 update/UpdateManager.kt、update/UpdateNotification.kt、AndroidManifest.xml 与 strings_update 中英资源
-[OUTPUT]: 导出 UpdateNotificationTest（下载中已知进度/未知总长、等待 Wi-Fi、就绪/缺安装权限、失败/超时保留非 ongoing 重试与关闭通知、离线/取消/已忽略清理、进度百分比边界、通知权限准入与 Android 13+ 权限引导矩阵、失败通知动作与安全权限源码门禁、安装动作 PendingIntent.getActivity 直开 MainActivity 与宿主消费 ACTION_INSTALL_READY_UPDATE 源码门禁、UpdateManager 状态流接线与广播接收器源码门禁、中英通知文案键完备、清单私有接收器声明断言）
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 update（UpdateNotificationSpec、UpdateNotificationKind、UpdateNotificationAction、resolveUpdateNotification、updateNotificationProgressPercent、shouldPostUpdateNotification、UpdateErrorKind、UpdateUiState）与 update/UpdateManager.kt、update/UpdateNotification.kt、update/UpdateNotificationContent.kt、AndroidManifest.xml 与 strings_update 中英资源
+[OUTPUT]: 导出 UpdateNotificationTest（下载中已知进度/未知总长、等待 Wi-Fi、就绪/缺安装权限、失败/超时保留非 ongoing 重试与关闭通知、离线/取消/已忽略清理、进度百分比边界、通知权限准入与 Android 13+ 权限引导矩阵、失败通知动作与安全权限源码门禁、安装动作 PendingIntent.getActivity 直开 MainActivity（位于 UpdateNotificationContent）与宿主消费 ACTION_INSTALL_READY_UPDATE 源码门禁、UpdateManager 状态流接线与广播接收器源码门禁、中英通知文案键完备、清单私有接收器声明断言）
 [POS]: test/update 的更新下载通知纯规则与结构门禁测试，并锁定取消下载动作携带目标版本、接收器在 IO 协程等待初始化后调用 cancelWaitingDownloadFromNotification。锁定状态到通知展示映射、Android 13+ 通知权限与渠道开关准入、安装动作避开通知蹦床直开 Activity、取消/重试/关闭不可变广播、状态流同步接线与中英资源完备。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -290,12 +290,13 @@ class UpdateNotificationTest {
     @Test
     fun failure_notification_exposes_retry_and_dismiss_actions_and_friendly_copy() {
         val notification = strippedSource("update/UpdateNotification.kt")
-        assertTrue(notification.contains("R.string.update_notification_failed_title"))
-        assertTrue(notification.contains("R.string.update_notification_failed_text"))
-        assertTrue(notification.contains("R.string.update_notification_retry_download"))
-        assertTrue(notification.contains("R.string.update_notification_dismiss"))
-        assertTrue(notification.contains("UPDATE_ACTION_RETRY_DOWNLOAD"))
-        assertTrue(notification.contains("UPDATE_ACTION_DISMISS"))
+        val content = strippedSource("update/UpdateNotificationContent.kt")
+        assertTrue(content.contains("R.string.update_notification_failed_title"))
+        assertTrue(content.contains("R.string.update_notification_failed_text"))
+        assertTrue(content.contains("R.string.update_notification_retry_download"))
+        assertTrue(content.contains("R.string.update_notification_dismiss"))
+        assertTrue(content.contains("UPDATE_ACTION_RETRY_DOWNLOAD"))
+        assertTrue(content.contains("UPDATE_ACTION_DISMISS"))
         assertTrue(notification.contains("setOngoing(spec.ongoing)"))
         assertTrue(
             "权限检查异常时必须安全跳过而非崩溃",
@@ -348,23 +349,24 @@ class UpdateNotificationTest {
         )
 
         val notification = strippedSource("update/UpdateNotification.kt")
-        assertTrue("取消与安装动作必须使用不可变 PendingIntent", notification.contains("PendingIntent.FLAG_IMMUTABLE"))
+        val content = strippedSource("update/UpdateNotificationContent.kt")
+        assertTrue("取消与安装动作必须使用不可变 PendingIntent", content.contains("PendingIntent.FLAG_IMMUTABLE"))
         assertTrue(
             "取消、重试与关闭动作必须经广播接收器分发",
-            notification.contains("PendingIntent.getBroadcast(") &&
-                notification.contains("UpdateNotificationActionReceiver::class.java"),
+            content.contains("PendingIntent.getBroadcast(") &&
+                content.contains("UpdateNotificationActionReceiver::class.java"),
         )
-        val installBranch = notification
+        val installBranch = content
             .substringAfter("UpdateNotificationAction.INSTALL ->")
             .substringBefore("UpdateNotificationAction.RETRY_DOWNLOAD ->")
         assertTrue(
             "就绪安装动作必须直开 MainActivity 的活动 PendingIntent 而非广播蹦床",
-            installBranch.contains("installReadyIntent()") &&
+            installBranch.contains("installReadyIntent(localizedContext)") &&
                 !installBranch.contains("actionIntent("),
         )
-        val installIntentBlock = notification
-            .substringAfter("private fun installReadyIntent()")
-            .substringBefore("private fun actionIntent(")
+        val installIntentBlock = content
+            .substringAfter("internal fun installReadyIntent(context: Context)")
+            .substringBefore("internal fun actionIntent(")
         assertTrue(
             "安装动作 PendingIntent 必须是 getActivity 且直指 MainActivity",
             installIntentBlock.contains("PendingIntent.getActivity(") &&
@@ -387,15 +389,15 @@ class UpdateNotificationTest {
         )
         assertTrue(
             "取消下载广播动作必须保留并携带目标版本供冷进程写入取消记录",
-            notification.contains(
-                "actionIntent(REQUEST_CANCEL, UPDATE_ACTION_CANCEL_DOWNLOAD, spec.versionName)",
+            content.contains(
+                "actionIntent(localizedContext, REQUEST_CANCEL, UPDATE_ACTION_CANCEL_DOWNLOAD, spec.versionName)",
             ) &&
-                notification.contains("putExtra(UPDATE_ACTION_EXTRA_VERSION, versionName)") &&
-                notification.contains("PendingIntent.getBroadcast("),
+                content.contains("putExtra(UPDATE_ACTION_EXTRA_VERSION, versionName)") &&
+                content.contains("PendingIntent.getBroadcast("),
         )
         assertTrue("更新通知使用独立低重要性渠道", notification.contains("NotificationManager.IMPORTANCE_LOW"))
         assertTrue("通知渠道 id 常量必须存在", notification.contains("UPDATE_NOTIFICATION_CHANNEL_ID"))
-        assertTrue("未知总长时必须展示不确定进度", notification.contains("setProgress(0, 0, true)"))
+        assertTrue("未知总长时必须展示不确定进度", content.contains("setProgress(0, 0, true)"))
         assertTrue("就绪安装通知必须可自动消失", notification.contains("setAutoCancel(!spec.ongoing)"))
         val receiver = notification.substringAfter("class UpdateNotificationActionReceiver")
         assertTrue(
@@ -415,7 +417,8 @@ class UpdateNotificationTest {
 
     @Test
     fun notification_strings_exist_in_both_locales() {
-        val notification = strippedSource("update/UpdateNotification.kt")
+        val notification = strippedSource("update/UpdateNotification.kt") +
+            strippedSource("update/UpdateNotificationContent.kt")
         val usedKeys = Regex("""R\.string\.(update_notification_[a-z0-9_]+)""")
             .findAll(notification)
             .map { it.groupValues[1] }
