@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4 与主源码 data.undo（UndoPayloadCodec、UndoPayload、UndoRowOperation、UndoTable、UndoOperation、UndoValue、UndoPayloadFormatException）
-[OUTPUT]: 导出 UndoPayloadCodecTest（各列类型 Long、Double、String、null、ByteArray 与空值往返、特殊 Double 原始位往返、全部表与操作类型往返、非法载荷拒绝，4 个用例）
-[POS]: test/data/undo 的撤销载荷编解码纯 JVM 单测。锁定列值类型无损、特殊浮点与 base64 字节数组可逆，以及畸形 JSON 统一抛 UndoPayloadFormatException。
+[INPUT]: 依赖 JUnit 4 与主源码 data.undo（UndoPayloadCodec、UndoPayload、UndoRowOperation、UndoRowKey、UndoSnapshot、UndoSnapshotKind、UndoTable、UndoOperation、UndoValue、UndoPayloadFormatException）
+[OUTPUT]: 导出 UndoPayloadCodecTest（各列类型 Long、Double、String、null、ByteArray 与空值往返、特殊 Double 原始位往返、全部表与操作类型往返、多列主键与快照往返、旧格式载荷解码、非法载荷拒绝，6 个用例）
+[POS]: test/data/undo 的撤销载荷编解码纯 JVM 单测。锁定列值类型无损、特殊浮点与 base64 字节数组可逆、多列主键与快照可逆、只有 primaryKeyColumn 的旧格式仍可解码，以及畸形 JSON 统一抛 UndoPayloadFormatException。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -121,6 +121,14 @@ class UndoPayloadCodecTest {
             """{"operations":[{"table":"tags","operation":"DELETE","primaryKeyColumn":"id","values":{"id":{"type":"blob","value":"!!!"}}}]}""",
             """{"operations":[{"table":"tags","operation":"DELETE","primaryKeyColumn":"id","values":{"id":"text"}}]}""",
             """{"operations":[{"table":"tags","operation":"DELETE","primaryKeyColumn":"id","values":{"id":{"type":"unknown","value":"1"}}}]}""",
+            """{"operations":[{"table":"tags","operation":"DELETE","primaryKeyColumn":"id","primaryKeyColumns":"id","values":{"id":{"type":"long","value":"1"}}}]}""",
+            """{"operations":[{"table":"tags","operation":"DELETE","primaryKeyColumn":"id","primaryKeyColumns":[],"values":{"id":{"type":"long","value":"1"}}}]}""",
+            """{"operations":[{"table":"tags","operation":"DELETE","primaryKeyColumn":"id","primaryKeyColumns":[1],"values":{"id":{"type":"long","value":"1"}}}]}""",
+            """{"operations":[{"table":"tags","operation":"DELETE","primaryKeyColumn":"id","primaryKeyColumns":["bad col"],"values":{"id":{"type":"long","value":"1"}}}]}""",
+            """{"operations":[],"snapshots":{}}""",
+            """{"operations":[],"snapshots":["text"]}""",
+            """{"operations":[],"snapshots":[{"kind":"UNKNOWN","payload":"x"}]}""",
+            """{"operations":[],"snapshots":[{"kind":"APP_SETTINGS"}]}""",
         )
 
         malformed.forEach { raw ->
@@ -128,5 +136,65 @@ class UndoPayloadCodecTest {
                 UndoPayloadCodec.decode(raw)
             }
         }
+    }
+
+    @Test
+    fun roundtrip_preserves_multi_column_keys_and_snapshots() {
+        val payload = UndoPayload(
+            operations = listOf(
+                UndoRowOperation(
+                    table = UndoTable.MEDIA_TAGS,
+                    operation = UndoOperation.INSERT,
+                    primaryKeyColumn = "mediaId",
+                    values = linkedMapOf(
+                        "mediaId" to UndoValue.LongValue(7L),
+                        "tagId" to UndoValue.LongValue(9L),
+                    ),
+                    primaryKeyColumns = listOf("mediaId", "tagId"),
+                ),
+                UndoRowOperation(
+                    table = UndoTable.MEDIA_RESUME_STATES,
+                    operation = UndoOperation.UPDATE,
+                    primaryKeyColumn = "pathKey",
+                    values = linkedMapOf(
+                        "pathKey" to UndoValue.TextValue("Movies/Test/视频.mp4"),
+                        "positionMs" to UndoValue.LongValue(1_200L),
+                    ),
+                    primaryKeyColumns = listOf("pathKey"),
+                ),
+            ),
+            snapshots = listOf(
+                UndoSnapshot(
+                    kind = UndoSnapshotKind.APP_SETTINGS,
+                    payload = """{"settings":{"theme":{"type":"string","value":"zinc"}}}""",
+                ),
+            ),
+        )
+
+        val encoded = UndoPayloadCodec.encode(payload)
+        val decoded = UndoPayloadCodec.decode(encoded)
+
+        assertEquals(payload, decoded)
+        assertTrue(encoded.contains("\"primaryKeyColumns\":[\"mediaId\",\"tagId\"]"))
+        assertTrue(encoded.contains("\"snapshots\":[{\"kind\":\"APP_SETTINGS\""))
+    }
+
+    @Test
+    fun decodes_legacy_payload_without_primary_key_columns_or_snapshots() {
+        val legacy = """{"operations":[{"table":"media_items","operation":"DELETE","primaryKeyColumn":"id","values":{"id":{"type":"long","value":"7"}}}]}"""
+
+        val decoded = UndoPayloadCodec.decode(legacy)
+
+        val operation = decoded.operations.single()
+        assertEquals("id", operation.primaryKeyColumn)
+        assertEquals(listOf("id"), operation.primaryKeyColumns)
+        assertTrue(decoded.snapshots.isEmpty())
+        assertEquals(
+            legacy,
+            UndoPayloadCodec.encode(UndoPayload(operations = listOf(operation))).replace(
+                ",\"primaryKeyColumns\":[\"id\"]",
+                "",
+            ),
+        )
     }
 }

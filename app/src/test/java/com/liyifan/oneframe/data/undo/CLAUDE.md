@@ -2,6 +2,7 @@ module: test/data/undo/
 level: L2
 parent: ../CLAUDE.md
 members:
-  UndoPayloadCodecTest.kt: 撤销载荷编解码纯 JVM 单测（Long/Double/String/null/ByteArray 与空值往返、全部表与操作类型覆盖、NaN/无穷/-0.0/极值原始位无损、非法载荷拒绝）
-  UndoRepositoryTest.kt: Robolectric 内存 Room 撤销仓库单测（删除与更新前像恢复逐行一致、新增主键行删除、更新恢复不触发外键级联、perform 中途失败整体回滚、幂等与 NotFound、24 小时过期与清理、pendingRecovery 最近一条、offers 发射、损坏载荷返回 Failed）
+  UndoPayloadCodecTest.kt: 撤销载荷编解码纯 JVM 单测（Long/Double/String/null/ByteArray 与空值往返、全部表与操作类型覆盖、多列主键与快照往返、旧格式载荷解码、NaN/无穷/-0.0/极值原始位无损、非法载荷拒绝）
+  UndoRepositoryTest.kt: Robolectric 内存 Room 撤销仓库单测（删除与更新前像恢复逐行一致、新增主键行删除、更新恢复不触发外键级联、文本主键与复合主键恢复、键列校验拒绝、空捕获不写日志不发提示、非 Room 快照恢复与失败回滚、perform 中途失败整体回滚、幂等与 NotFound、24 小时过期与清理、pendingRecovery 与 pendingRecoveries、offers 积压不丢、旧载荷兼容、进程重启恢复、损坏载荷返回 Failed）
+  UndoRowKeyTest.kt: 撤销行键纯 JVM 单测（单列 Long、单列文本与多列键构造、列与值校验拒绝、SQL 绑定参数归一化与 UndoValue 转换）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

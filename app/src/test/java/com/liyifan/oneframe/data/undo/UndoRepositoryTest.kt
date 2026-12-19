@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、launch、CoroutineStart、yield）、主源码 data（MediaLibraryDatabase、ImportedFolderEntity、MediaItemEntity、MediaTagCrossRef、TagEntity、MediaType）与 data.undo（UndoRepository、UndoScope、UndoTable、UndoLogEntity、UndoOffer、UndoResult）
-[OUTPUT]: 导出 UndoRepositoryTest（删除前像逐行恢复、更新前像恢复且不触发外键级联、新增行删除与删除行恢复按外键序、perform 中途失败整体回滚、幂等与 NotFound、24 小时过期与 cleanupExpired、pendingRecovery 最近一条与 offers 发射、损坏载荷返回 Failed，8 个用例）
-[POS]: test/data/undo 的撤销仓库 Robolectric 内存 Room 单测。用真实 Room 事务与 DAO 验证跨表快照捕获、单事务原子性、外键顺序恢复与过期语义。
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、withTimeout、withTimeoutOrNull、flow.first、flow.take、flow.toList）、主源码 data（MediaLibraryDatabase、ImportedFolderEntity、MediaItemEntity、MediaResumeStateEntity、MediaTagCrossRef、TagEntity、MediaType）与 data.undo（UndoRepository、UndoScope、UndoRowKey、UndoSnapshotKind、UndoTable、UndoLogEntity、UndoOffer、UndoResult）
+[OUTPUT]: 导出 UndoRepositoryTest（删除前像逐行恢复、更新前像恢复且不触发外键级联、新增行删除与删除行恢复按外键序、perform 中途失败整体回滚、幂等与 NotFound、24 小时过期与 cleanupExpired、pendingRecovery 最近一条与 offers 发射、损坏载荷返回 Failed、文本主键与复合主键恢复、键列校验、空捕获不写日志不发提示、非 Room 快照恢复与失败回滚、offers 积压不丢、pendingRecoveries 多条倒序、旧载荷兼容与进程重启恢复，共 21 个用例）
+[POS]: test/data/undo 的撤销仓库 Robolectric 内存 Room 单测。用真实 Room 事务与 DAO 验证跨表快照捕获、单事务原子性、多列键恢复、非 Room 快照通道、外键顺序恢复、提示不丢与过期语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,15 +15,23 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaLibraryDatabase
+import com.liyifan.oneframe.data.MediaResumeStateEntity
 import com.liyifan.oneframe.data.MediaTagCrossRef
 import com.liyifan.oneframe.data.TagEntity
+import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.MediaType
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -201,7 +209,9 @@ class UndoRepositoryTest {
         assertNull(repository.pendingRecovery())
         assertEquals(UndoResult.Expired, repository.undo(firstLog.id))
 
-        repository.perform(summary = "第二次", action = "second") { }
+        repository.perform(summary = "第二次", action = "second") {
+            noteInserted(UndoTable.TAGS, 1L)
+        }
         val secondOffer = requireNotNull(repository.pendingRecovery())
         repository.cleanupExpired()
 
@@ -215,13 +225,17 @@ class UndoRepositoryTest {
         val collector = launch(start = CoroutineStart.UNDISPATCHED) {
             repository.offers.collect { offer -> offers += offer }
         }
-        repository.perform(summary = "第一次", action = "first") { }
+        repository.perform(summary = "第一次", action = "first") {
+            noteInserted(UndoTable.TAGS, 1L)
+        }
         yield()
         val firstOffer = requireNotNull(offers.lastOrNull())
         assertEquals("第一次", firstOffer.summary)
 
         currentTime += SECOND_OFFSET_MILLIS
-        repository.perform(summary = "第二次", action = "second") { }
+        repository.perform(summary = "第二次", action = "second") {
+            noteInserted(UndoTable.TAGS, 2L)
+        }
         yield()
 
         assertEquals(2, offers.size)
@@ -253,6 +267,296 @@ class UndoRepositoryTest {
         assertTrue(result is UndoResult.Failed)
         assertNotNull((result as UndoResult.Failed).reason)
         assertEquals(false, database.undoLogDao().getById(logId)?.restored)
+    }
+
+    @Test
+    fun capture_updated_restores_text_primary_key_resume_state() = runBlocking {
+        val state = MediaResumeStateEntity(
+            pathKey = "Movies/Test/视频.mp4",
+            positionMs = 5_000L,
+            lastPlayedAt = 100L,
+            isFavorite = true,
+            tagNames = "标签",
+            updatedAt = 10L,
+        )
+        database.mediaResumeStateDao().upsert(state)
+        val updated = state.copy(positionMs = 0L, lastPlayedAt = null, updatedAt = 20L)
+
+        repository.perform(summary = "已重置观看进度", action = "reset_progress") {
+            captureUpdated(UndoTable.MEDIA_RESUME_STATES, listOf(UndoRowKey.ofText("pathKey", state.pathKey)))
+            database.mediaResumeStateDao().upsert(updated)
+        }
+        assertEquals(updated, database.mediaResumeStateDao().getByPathKey(state.pathKey))
+
+        val offer = requireNotNull(repository.pendingRecovery())
+        assertEquals(UndoResult.Restored, repository.undo(offer.id))
+        assertEquals(state, database.mediaResumeStateDao().getByPathKey(state.pathKey))
+    }
+
+    @Test
+    fun multi_column_keys_restore_composite_media_tags_rows() = runBlocking {
+        val folderId = database.insertFolder("测试文件夹", "Movies/Test")
+        val item = database.insertItem(folderId, "content://test/1", "第一项")
+        val firstTag = database.tagDao().insertTag(TagEntity(name = "标签一", createdAt = 1L))
+        val secondTag = database.tagDao().insertTag(TagEntity(name = "标签二", createdAt = 2L))
+        database.tagDao().insertCrossRefs(
+            listOf(MediaTagCrossRef(item.id, firstTag), MediaTagCrossRef(item.id, secondTag)),
+        )
+
+        repository.perform(summary = "已删除标签关联", action = "remove_tags") {
+            captureUpdated(
+                UndoTable.MEDIA_TAGS,
+                listOf(
+                    UndoRowKey.of("mediaId" to item.id, "tagId" to firstTag),
+                    UndoRowKey.of("tagId" to secondTag, "mediaId" to item.id),
+                ),
+            )
+            assertEquals(2, database.tagDao().deleteCrossRefsByMedia(listOf(item.id)))
+        }
+        assertTrue(database.tagDao().getCrossRefsForMedia(listOf(item.id)).isEmpty())
+
+        val offer = requireNotNull(repository.pendingRecovery())
+        assertEquals(UndoResult.Restored, repository.undo(offer.id))
+        assertEquals(
+            setOf(MediaTagPair(item.id, firstTag), MediaTagPair(item.id, secondTag)),
+            database.tagDao().getCrossRefsForMedia(listOf(item.id)).toSet(),
+        )
+    }
+
+    @Test
+    fun note_inserted_with_composite_key_deletes_only_that_row() = runBlocking {
+        val folderId = database.insertFolder("测试文件夹", "Movies/Test")
+        val item = database.insertItem(folderId, "content://test/1", "第一项")
+        val existingTag = database.tagDao().insertTag(TagEntity(name = "已有", createdAt = 1L))
+        val addedTag = database.tagDao().insertTag(TagEntity(name = "新增", createdAt = 2L))
+        val untouchedTag = database.tagDao().insertTag(TagEntity(name = "未记录", createdAt = 3L))
+        database.tagDao().insertCrossRefs(listOf(MediaTagCrossRef(item.id, existingTag)))
+
+        repository.perform(summary = "已添加标签", action = "add_tag") {
+            database.tagDao().insertCrossRefs(
+                listOf(MediaTagCrossRef(item.id, addedTag), MediaTagCrossRef(item.id, untouchedTag)),
+            )
+            noteInserted(
+                UndoTable.MEDIA_TAGS,
+                UndoRowKey.of("tagId" to addedTag, "mediaId" to item.id),
+            )
+        }
+
+        val offer = requireNotNull(repository.pendingRecovery())
+        assertEquals(UndoResult.Restored, repository.undo(offer.id))
+        assertEquals(
+            setOf(MediaTagPair(item.id, existingTag), MediaTagPair(item.id, untouchedTag)),
+            database.tagDao().getCrossRefsForMedia(listOf(item.id)).toSet(),
+        )
+    }
+
+    @Test
+    fun key_validation_rejects_wrong_columns_and_invalid_keys() = runBlocking {
+        val scope = UndoScope(database)
+        assertTrue(
+            runCatching { scope.captureUpdated(UndoTable.MEDIA_TAGS, listOf(10L)) }
+                .exceptionOrNull() is IllegalArgumentException,
+        )
+        assertTrue(
+            runCatching { scope.captureUpdated(UndoTable.MEDIA_TAGS, listOf(UndoRowKey.ofLong("mediaId", 10L))) }
+                .exceptionOrNull() is IllegalArgumentException,
+        )
+        assertTrue(
+            runCatching {
+                scope.captureUpdated(UndoTable.MEDIA_TAGS, listOf(UndoRowKey.of("mediaId" to 10L, "mediaId" to 11L)))
+            }.exceptionOrNull() is IllegalArgumentException,
+        )
+        assertTrue(
+            runCatching { scope.noteInserted(UndoTable.MEDIA_TAGS, 10L) }
+                .exceptionOrNull() is IllegalArgumentException,
+        )
+        assertTrue(
+            runCatching { scope.noteInserted(UndoTable.MEDIA_TAGS, UndoRowKey.ofLong("mediaId", 10L)) }
+                .exceptionOrNull() is IllegalArgumentException,
+        )
+        assertTrue(
+            runCatching { scope.captureUpdated(UndoTable.TAGS, listOf(10L), primaryKeyColumn = "mediaId") }
+                .exceptionOrNull() is IllegalArgumentException,
+        )
+        assertTrue(
+            runCatching { scope.captureUpdated(UndoTable.MEDIA_RESUME_STATES, listOf(10L)) }
+                .exceptionOrNull() is IllegalArgumentException,
+        )
+        scope.captureUpdated(UndoTable.MEDIA_TAGS, emptyList<UndoRowKey>())
+        assertTrue(
+            runCatching { repository.perform<Unit>(summary = "空", action = "noop") { } }
+                .exceptionOrNull() == null,
+        )
+    }
+
+    @Test
+    fun empty_perform_returns_value_without_log_or_offer() = runBlocking {
+        val folderId = database.insertFolder("测试文件夹", "Movies/Test")
+        val result = repository.perform(summary = "空操作", action = "noop") {
+            captureDeleted(UndoTable.MEDIA_ITEMS, "id = ?", listOf(999_999L))
+            42
+        }
+
+        assertEquals(42, result)
+        assertNull(repository.pendingRecovery())
+        assertTrue(repository.pendingRecoveries().isEmpty())
+        val leakedOffer: UndoOffer? = withTimeoutOrNull(100) { repository.offers.first() }
+        assertNull(leakedOffer)
+        assertNotNull(database.importedFolderDao().getById(folderId))
+    }
+
+    @Test
+    fun snapshot_only_perform_restores_through_registered_restorer() = runBlocking {
+        val restoredPayloads = mutableListOf<String>()
+        repository.registerSnapshotRestorer(UndoSnapshotKind.APP_SETTINGS) { payload ->
+            restoredPayloads += payload
+        }
+
+        repository.perform(summary = "已恢复默认设置", action = "reset_settings") {
+            captureSnapshot(UndoSnapshotKind.APP_SETTINGS, """{"settings":{"theme":"zinc"}}""")
+        }
+
+        val offer = requireNotNull(repository.pendingRecovery())
+        assertEquals(UndoResult.Restored, repository.undo(offer.id))
+        assertEquals(listOf("""{"settings":{"theme":"zinc"}}"""), restoredPayloads)
+        assertEquals(true, database.undoLogDao().getById(offer.id)?.restored)
+    }
+
+    @Test
+    fun unregistered_snapshot_rolls_back_perform() = runBlocking {
+        val folderId = database.insertFolder("测试文件夹", "Movies/Test")
+
+        val failure = runCatching {
+            repository.perform(summary = "未注册快照", action = "reset_settings") {
+                captureSnapshot(UndoSnapshotKind.APP_SETTINGS, "{}")
+                database.importedFolderDao().deleteFolderWithItems(folderId)
+            }
+        }
+
+        assertTrue(failure.isFailure)
+        assertTrue(failure.exceptionOrNull() is IllegalArgumentException)
+        assertNotNull(database.importedFolderDao().getById(folderId))
+        assertNull(repository.pendingRecovery())
+    }
+
+    @Test
+    fun snapshot_failure_rolls_back_rows_and_keeps_record_unrestored_then_retry_succeeds() = runBlocking {
+        val folderId = database.insertFolder("测试文件夹", "Movies/Test")
+        val item = database.insertItem(folderId, "content://test/1", "第一项")
+        repository.registerSnapshotRestorer(UndoSnapshotKind.APP_SETTINGS) { error("快照恢复失败") }
+        repository.perform(summary = "已重置", action = "reset_settings") {
+            captureDeleted(UndoTable.MEDIA_ITEMS, "id = ?", listOf(item.id))
+            captureSnapshot(UndoSnapshotKind.APP_SETTINGS, "payload")
+            database.mediaItemDao().deleteByIds(listOf(item.id))
+        }
+        val logId = requireNotNull(repository.pendingRecovery()).id
+
+        val failed = repository.undo(logId)
+        assertTrue(failed is UndoResult.Failed)
+        assertTrue(database.mediaItemDao().getById(item.id) == null)
+        assertEquals(false, database.undoLogDao().getById(logId)?.restored)
+
+        val restoredPayloads = mutableListOf<String>()
+        repository.registerSnapshotRestorer(UndoSnapshotKind.APP_SETTINGS) { payload ->
+            restoredPayloads += payload
+        }
+        assertEquals(UndoResult.Restored, repository.undo(logId))
+        assertEquals(item, database.mediaItemDao().getById(item.id))
+        assertEquals(listOf("payload"), restoredPayloads)
+    }
+
+    @Test
+    fun missing_snapshot_restorer_fails_undo_and_keeps_record_unrestored() = runBlocking {
+        repository.registerSnapshotRestorer(UndoSnapshotKind.APP_SETTINGS) { }
+        repository.perform(summary = "已重置", action = "reset_settings") {
+            captureSnapshot(UndoSnapshotKind.APP_SETTINGS, "payload")
+        }
+        val logId = requireNotNull(repository.pendingRecovery()).id
+
+        val restarted = UndoRepository(database, now = { currentTime })
+        val failed = restarted.undo(logId)
+
+        assertTrue(failed is UndoResult.Failed)
+        assertEquals(false, database.undoLogDao().getById(logId)?.restored)
+        restarted.registerSnapshotRestorer(UndoSnapshotKind.APP_SETTINGS) { }
+        assertEquals(UndoResult.Restored, restarted.undo(logId))
+    }
+
+    @Test
+    fun offers_buffer_all_emissions_without_collector_in_order() = runBlocking {
+        val summaries = listOf("第一次", "第二次", "第三次")
+        summaries.forEachIndexed { index, summary ->
+            currentTime += SECOND_OFFSET_MILLIS
+            repository.perform(summary = summary, action = "op_$index") {
+                noteInserted(UndoTable.TAGS, (index + 1).toLong())
+            }
+        }
+
+        val received = withTimeout(5_000) { repository.offers.take(3).toList() }
+
+        assertEquals(summaries, received.map { it.summary })
+        assertEquals(3, received.map { it.id }.toSet().size)
+        assertEquals(received.last(), repository.pendingRecovery())
+    }
+
+    @Test
+    fun pending_recoveries_returns_newest_limited_and_excludes_expired() = runBlocking {
+        val summaries = listOf("一", "二", "三", "四")
+        summaries.forEach { summary ->
+            currentTime += SECOND_OFFSET_MILLIS
+            repository.perform(summary = summary, action = "op") {
+                noteInserted(UndoTable.TAGS, 1L)
+            }
+        }
+
+        assertEquals(listOf("四", "三", "二"), repository.pendingRecoveries().map { it.summary })
+        assertEquals(listOf("四"), repository.pendingRecoveries(limit = 1).map { it.summary })
+        assertTrue(repository.pendingRecoveries(limit = 0).isEmpty())
+
+        currentTime += UndoRepository.UNDO_TTL_MILLIS
+        assertTrue(repository.pendingRecoveries().isEmpty())
+        assertNull(repository.pendingRecovery())
+    }
+
+    @Test
+    fun old_payload_without_primary_key_columns_still_decodes_and_restores() = runBlocking {
+        val folderId = database.insertFolder("测试文件夹", "Movies/Test")
+        val item = database.insertItem(folderId, "content://test/1", "第一项")
+        repository.perform(summary = "已移除", action = "remove_media") {
+            captureDeleted(UndoTable.MEDIA_ITEMS, "id = ?", listOf(item.id))
+            database.mediaItemDao().deleteByIds(listOf(item.id))
+        }
+        val original = requireNotNull(database.undoLogDao().getLatestPending(currentTime))
+        val oldFormat = original.payloadJson.replace(",\"primaryKeyColumns\":[\"id\"]", "")
+        assertTrue(oldFormat != original.payloadJson)
+        val oldLogId = database.undoLogDao().insert(
+            original.copy(
+                id = 0L,
+                createdAt = currentTime + SECOND_OFFSET_MILLIS,
+                expiresAt = currentTime + SECOND_OFFSET_MILLIS + UndoRepository.UNDO_TTL_MILLIS,
+                payloadJson = oldFormat,
+            ),
+        )
+
+        assertEquals(UndoResult.Restored, repository.undo(oldLogId))
+        assertEquals(item, database.mediaItemDao().getById(item.id))
+    }
+
+    @Test
+    fun new_repository_instance_can_undo_existing_record() = runBlocking {
+        val folderId = database.insertFolder("测试文件夹", "Movies/Test")
+        val item = database.insertItem(folderId, "content://test/1", "第一项")
+        repository.perform(summary = "已移除", action = "remove_media") {
+            captureDeleted(UndoTable.MEDIA_ITEMS, "id = ?", listOf(item.id))
+            database.mediaItemDao().deleteByIds(listOf(item.id))
+        }
+        val offer = requireNotNull(repository.pendingRecovery())
+
+        val restarted = UndoRepository(database, now = { currentTime })
+        assertEquals(listOf(offer), restarted.pendingRecoveries())
+        assertEquals(UndoResult.Restored, restarted.undo(offer.id))
+        assertFalse(database.mediaItemDao().getAll().isEmpty())
+        assertEquals(item, database.mediaItemDao().getById(item.id))
     }
 
     private companion object {
