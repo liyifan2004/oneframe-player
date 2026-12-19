@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（Arrangement、Row、layout、LocalIndication、toggleable）、Material3（Icon、MaterialTheme、Text、LocalContentColor）、runtime（Composable、CompositionLocalProvider、getValue、mutableStateOf、remember、setValue）、ui.focus.FocusRequester/focusRequester、semantics（Role、stateDescription、semantics）、ui.res.stringResource/pluralStringResource、domain.TagSummary、ui.theme（AppIcons、AppIconSize、AppTextStyles、Spacing、appDesignPalette、rememberAppFocusIndication、tabular）、同包 AppDropdownMenu 与 ChoiceChip（appChipColors/appChipContainer/ChipContentRow/shouldShowChipSelectedMark/AppChipHeight/AppChipMinWidth）、LocalAppHaptics、HapticTier
+[INPUT]: 依赖 Compose foundation（Arrangement、Box/Row/layout/LocalIndication/toggleable）、Material3（Icon、MaterialTheme、Text、LocalContentColor）、runtime（Composable、CompositionLocalProvider、getValue、mutableStateOf、remember、setValue）、ui.focus.FocusRequester/focusRequester、semantics（Role、stateDescription、semantics）、ui.res.stringResource/pluralStringResource、domain.TagSummary、ui.theme（AppIcons、AppIconSize、AppTextStyles、Spacing、appDesignPalette、rememberAppFocusIndication、tabular）、同包 AppDropdownMenu 与 ChoiceChip（appChipColors/appChipContainer/ChipContentRow/shouldShowChipSelectedMark/AppChipHeight/AppChipMinWidth）、TouchTargetLayout、LocalAppHaptics、HapticTier
 [OUTPUT]: 导出共享 FilterToggleChip（开关型筛选芯片，enabled 参数与禁用态、toggleable Role.Switch、经 appChipColors/appChipContainer/ChipContentRow 与 ChoiceChip 共用选中态、勾选线索、36dp 高与 44dp 最小宽、触觉 SELECT）与 TagFilterChip（标签下拉筛选芯片，Role.Button，stateDescription 操作提示、全部标签与媒体数复数且计数使用 tabular() 等宽数字、FocusRequester 归还）
-[POS]: ui/components 的跨页面筛选芯片共享组件。搜索/历史/收藏/目录页/队列弹层复用；开关芯片视觉完全委托 ChoiceChip 共享绘制与 ChipContentRow（accentSoft 选中底、onAccentSoft 文字、accent 描边、16dp Check 勾选非颜色线索），保留 toggleable 语义与焦点环；TagFilterChip 以 Role.Button 调用 ChoiceChip，只暴露点击动作与 stateDescription 提示；菜单项文字 AppTextStyles.body、选中 Check 20dp accent、计数 AppTextStyles.caption 等宽数字；文案取自 strings_components 的 components_filter_* 资源。
+[POS]: ui/components 的跨页面筛选芯片共享组件。搜索/历史/收藏/目录页/队列弹层复用；FilterToggleChip 外层 TouchTargetLayout 承载 toggleable 语义与 48dp 触控热区，内层视觉完全委托 ChoiceChip 共享绘制与 ChipContentRow 保持 36dp 高（accentSoft 选中底、onAccentSoft 文字、accent 描边、16dp Check 勾选非颜色线索），保留焦点环；TagFilterChip 以 Role.Button 调用 ChoiceChip，只暴露点击动作与 stateDescription 提示；菜单项文字 AppTextStyles.body、选中 Check 20dp accent、计数 AppTextStyles.caption 等宽数字；文案取自 strings_components 的 components_filter_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -72,9 +72,9 @@ fun FilterToggleChip(
         LocalIndication provides focusIndication,
         LocalContentColor provides contentColor,
     ) {
-        Box(
+        TouchTargetLayout(
             modifier = modifier
-                .appChipContainer(selected = checked, enabled = enabled, shape = shape)
+                .then(if (expand) Modifier.fillMaxWidth() else Modifier)
                 .toggleable(
                     value = checked,
                     enabled = enabled,
@@ -83,25 +83,29 @@ fun FilterToggleChip(
                         haptics.perform(HapticTier.SELECT)
                         onCheckedChange(newValue)
                     },
-                )
-                .then(if (expand) Modifier.fillMaxWidth() else Modifier)
-                .widthIn(min = AppChipMinWidth)
-                .heightIn(min = AppChipHeight)
-                .padding(horizontal = Spacing.s12, vertical = Spacing.s8),
-            contentAlignment = Alignment.Center,
+                ),
         ) {
-            ChipContentRow(
-                showSelectedMark = showSelectedMark,
-                contentColor = contentColor,
+            Box(
+                modifier = Modifier
+                    .appChipContainer(selected = checked, enabled = enabled, shape = shape)
+                    .widthIn(min = AppChipMinWidth)
+                    .heightIn(min = AppChipHeight)
+                    .padding(horizontal = Spacing.s12, vertical = Spacing.s8),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = text,
-                    style = AppTextStyles.label,
-                    color = contentColor,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                ChipContentRow(
+                    showSelectedMark = showSelectedMark,
+                    contentColor = contentColor,
+                ) {
+                    Text(
+                        text = text,
+                        style = AppTextStyles.label,
+                        color = contentColor,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、clickable、interaction.MutableInteractionSource、interaction.collectIsPressedAsState、layout）、animation.core（animateFloatAsState）、graphics.graphicsLayer、Material3（Icon、Surface、Text）、runtime（Composable、getValue、remember）、ui.res.stringResource 与 R.string.components_processing；依赖 ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSpacing、AppTextStyles、Motion、Spacing、appDesignPalette、rememberAppFocusIndication）与同包 InputDeviceFocus.interactivePointerIcon、LocalAppHaptics、HapticTier、AppSpinner/AppSpinnerDefaults
-[OUTPUT]: 导出 AppButtonHeight（44dp）、AppPrimaryButton（accent 底 + onAccent 字 + AppRadii.pill、44dp 高、加载态、前置图标与「正在处理」无障碍播报、触觉 PRIMARY）与 AppSecondaryButton（surface 底 + 1dp borderControl + textPrimary + radiusControl 12dp、按下 0.98、触觉 TAP、destructive 危险语义变体）
-[POS]: ui/components 的按钮统一组件。首页空态与主卡片、导入确认、目录空态、播放器弹层与播完/错误弹层共用；禁用态为 surfaceSunken 底 + textTertiary 字；以非点击 Material3 Surface 容器 + foundation clickable 叠加共享 AppFocusIndication（drawPressOverlay = true）统一绘制焦点环与按压覆盖层且不叠加 Material3 ripple，按下经 Motion.micro 缩放至 0.98；点击时经 LocalAppHaptics 触发对应触觉档位。
+[INPUT]: 依赖 Compose foundation（BorderStroke、clickable、interaction.MutableInteractionSource、interaction.collectIsPressedAsState、layout）、animation.core（animateFloatAsState）、graphics.graphicsLayer、Material3（Icon、Surface、Text）、runtime（Composable、getValue、remember）、ui.res.stringResource 与 R.string.components_processing；依赖 ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSpacing、AppTextStyles、Motion、Spacing、appDesignPalette、rememberAppFocusIndication）与同包 InputDeviceFocus.interactivePointerIcon、LocalAppHaptics、HapticTier、AppSpinner/AppSpinnerDefaults、TouchTargetLayout
+[OUTPUT]: 导出 AppButtonHeight（44dp 视觉高）、AppPrimaryButton（accent 底 + onAccent 字 + AppRadii.pill、48dp 触控热区包围 44dp 视觉、加载态、前置图标与「正在处理」无障碍播报、触觉 PRIMARY）与 AppSecondaryButton（surface 底 + 1dp borderControl + textPrimary + radiusControl 12dp、48dp 触控热区包围 44dp 视觉、按下 0.98、触觉 TAP、destructive 危险语义变体）
+[POS]: ui/components 的按钮统一组件。首页空态与主卡片、导入确认、目录空态、播放器弹层与播完/错误弹层共用；外层 TouchTargetLayout 承载 clickable 语义与不小于 48dp 的触控热区，内层非点击 Material3 Surface 保持 44dp 视觉高并随内容与大字号撑高；禁用态为 surfaceSunken 底 + textTertiary 字；共享 AppFocusIndication（drawPressOverlay = true）统一绘制焦点环与按压覆盖层且不叠加 Material3 ripple，按下经 Motion.micro 缩放至 0.98；点击时经 LocalAppHaptics 触发对应触觉档位。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -133,11 +132,10 @@ fun AppPrimaryButton(
         haptics.perform(HapticTier.PRIMARY)
         onClick()
     }
-    Surface(
+    TouchTargetLayout(
         modifier = modifier
             .buttonPressScale(scale)
             .interactivePointerIcon()
-            .minimumInteractiveComponentSize()
             .clickable(
                 interactionSource = interactionSource,
                 indication = focusIndication,
@@ -145,30 +143,29 @@ fun AppPrimaryButton(
                 role = Role.Button,
                 onClick = handleClick,
             )
-            .heightIn(min = height)
-            .semantics { role = Role.Button }
-            .then(
+            .semantics {
+                role = Role.Button
                 if (loading) {
-                    Modifier.semantics {
-                        stateDescription = processingDescription
-                        liveRegion = LiveRegionMode.Polite
-                    }
-                } else {
-                    Modifier
-                },
-            ),
-        shape = AppRadii.pill,
-        color = if (emphasized) palette.accent else palette.surfaceSunken,
-        contentColor = if (emphasized) palette.onAccent else palette.textTertiary,
-        tonalElevation = AppComponentTokens.NoElevation,
-        shadowElevation = AppComponentTokens.NoElevation,
+                    stateDescription = processingDescription
+                    liveRegion = LiveRegionMode.Polite
+                }
+            },
     ) {
-        ButtonRowContent(
-            text = text,
+        Surface(
+            modifier = Modifier.heightIn(min = height),
+            shape = AppRadii.pill,
+            color = if (emphasized) palette.accent else palette.surfaceSunken,
             contentColor = if (emphasized) palette.onAccent else palette.textTertiary,
-            leadingIcon = leadingIcon,
-            loading = loading,
-        )
+            tonalElevation = AppComponentTokens.NoElevation,
+            shadowElevation = AppComponentTokens.NoElevation,
+        ) {
+            ButtonRowContent(
+                text = text,
+                contentColor = if (emphasized) palette.onAccent else palette.textTertiary,
+                leadingIcon = leadingIcon,
+                loading = loading,
+            )
+        }
     }
 }
 
@@ -204,11 +201,10 @@ fun AppSecondaryButton(
         haptics.perform(HapticTier.TAP)
         onClick()
     }
-    Surface(
+    TouchTargetLayout(
         modifier = modifier
             .buttonPressScale(scale)
             .interactivePointerIcon()
-            .minimumInteractiveComponentSize()
             .clickable(
                 interactionSource = interactionSource,
                 indication = focusIndication,
@@ -216,20 +212,23 @@ fun AppSecondaryButton(
                 role = Role.Button,
                 onClick = handleClick,
             )
-            .heightIn(min = height)
             .semantics { role = Role.Button },
-        shape = AppShapeControl,
-        color = if (enabled) palette.surface else palette.surfaceSunken,
-        contentColor = contentColor,
-        border = BorderStroke(AppComponentTokens.HairlineWidth, borderColor),
-        tonalElevation = AppComponentTokens.NoElevation,
-        shadowElevation = AppComponentTokens.NoElevation,
     ) {
-        ButtonRowContent(
-            text = text,
+        Surface(
+            modifier = Modifier.heightIn(min = height),
+            shape = AppShapeControl,
+            color = if (enabled) palette.surface else palette.surfaceSunken,
             contentColor = contentColor,
-            leadingIcon = leadingIcon,
-            loading = false,
-        )
+            border = BorderStroke(AppComponentTokens.HairlineWidth, borderColor),
+            tonalElevation = AppComponentTokens.NoElevation,
+            shadowElevation = AppComponentTokens.NoElevation,
+        ) {
+            ButtonRowContent(
+                text = text,
+                contentColor = contentColor,
+                leadingIcon = leadingIcon,
+                loading = false,
+            )
+        }
     }
 }

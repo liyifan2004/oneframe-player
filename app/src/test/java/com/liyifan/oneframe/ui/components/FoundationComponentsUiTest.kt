@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Android Application、androidx.test.ext.junit.runners.AndroidJUnit4、Robolectric（@Config、@GraphicsMode）、Compose UI Test（createComposeRule、assert*、performClick、performTouchInput.longClick、performTouchInput.down/up/center、SemanticsMatcher）、Compose runtime（Composable、CompositionLocalProvider）、Compose foundation layout（Column、size）、semantics（contentDescription、semantics）、OneFrameTheme、AppComponentTokens、AppSpacing、LocalAppHaptics、AppHapticsController、HapticTier、AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、ChoiceChip、AppAlertDialog、AppTooltip、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
-[OUTPUT]: 导出 FoundationComponentsUiTest（Robolectric + Compose UI 语义测试：AppTopBar 自绘标题与 56dp 高度、AppButtons 主/次/禁用高度 44dp 与 PRIMARY/TAP 触觉、ChoiceChip 选中态与 SELECT 触觉、AppAlertDialog 自绘标题 heading 与确认动作、AppTooltip 长按 400ms 显示气泡、松手后 1.5 秒内仍可见且超过后淡出消失）
+[OUTPUT]: 导出 FoundationComponentsUiTest（Robolectric + Compose UI 语义测试：AppTopBar 自绘标题与 56dp 高度、AppButtons 主/次/禁用 48dp 触控热区与 44dp 视觉高及 PRIMARY/TAP 触觉、ChoiceChip 选中态 48dp 触控热区与 36dp 视觉高及 SELECT 触觉、AppAlertDialog 自绘标题 heading 与确认动作、AppTooltip 长按 400ms 显示气泡、松手后 1.5 秒内仍可见且超过后淡出消失）
 [POS]: test/ui/components 的设计基座交互测试。以语义节点与 token 值断言新组件行为，不依赖截图；通过 CompositionLocalProvider 在主题内替换 LocalAppHaptics 记录触觉档位，验证禁用与加载态不触发触觉。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -94,7 +94,7 @@ class FoundationComponentsUiTest {
 
     @Test
     fun app_buttons_apply_height_tokens_haptics_and_disabled_state() {
-        val expectedButtonHeight = AppComponentTokens.ButtonHeight - AppSpacing.tightGap
+        val expectedTouchHeight = AppComponentTokens.TouchTarget
         var primaryClicks = 0
         var secondaryClicks = 0
         var disabledClicks = 0
@@ -117,14 +117,14 @@ class FoundationComponentsUiTest {
         }
         val primary = composeRule.onNodeWithText("主按钮")
         primary.assertHasClickAction()
-        primary.assertHeightIsEqualTo(expectedButtonHeight)
+        primary.assertHeightIsEqualTo(expectedTouchHeight)
         primary.performClick()
         composeRule.runOnIdle {
             assertEquals(1, primaryClicks)
             assertEquals(listOf(HapticTier.PRIMARY), recordedHaptics)
         }
         val secondary = composeRule.onNodeWithText("次按钮")
-        secondary.assertHeightIsEqualTo(expectedButtonHeight)
+        secondary.assertHeightIsEqualTo(expectedTouchHeight)
         secondary.performClick()
         composeRule.runOnIdle {
             assertEquals(1, secondaryClicks)
@@ -137,12 +137,13 @@ class FoundationComponentsUiTest {
             assertEquals(0, disabledClicks)
             assertEquals(2, recordedHaptics.size)
         }
-        assertEquals(44.dp, expectedButtonHeight)
+        assertEquals(48.dp, expectedTouchHeight)
+        assertEquals(44.dp, AppButtonHeight)
     }
 
     @Test
-    fun choice_chip_selected_state_uses_36dp_height_and_select_haptic() {
-        val expectedChipHeight = AppComponentTokens.TouchTarget - AppSpacing.cardPaddingCompact
+    fun choice_chip_selected_state_uses_48dp_touch_height_and_select_haptic() {
+        val expectedTouchHeight = AppComponentTokens.TouchTarget
         var clicks = 0
         setThemedContent {
             ChoiceChip(
@@ -154,13 +155,14 @@ class FoundationComponentsUiTest {
         val chip = composeRule.onNodeWithText("已选中")
         chip.assertExists()
         chip.assertIsSelected()
-        chip.assertHeightIsEqualTo(expectedChipHeight)
+        chip.assertHeightIsEqualTo(expectedTouchHeight)
         chip.performClick()
         composeRule.runOnIdle {
             assertEquals(1, clicks)
             assertEquals(listOf(HapticTier.SELECT), recordedHaptics)
         }
-        assertEquals(36.dp, expectedChipHeight)
+        assertEquals(48.dp, expectedTouchHeight)
+        assertEquals(36.dp, AppChipHeight)
     }
 
     @Test

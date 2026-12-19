@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.2
+  version: 3.3
 palette:
   modes: [system, light, dark, black]
   accents: [amber, moss, berry]
@@ -540,13 +540,13 @@ omitted: []
 | 组件 | 用途 | 变体 | 状态 | 尺寸与内边距 | Token 用法 | 何时不用 |
 |---|---|---|---|---|---|---|
 | `AppTopBar` | 页面顶栏 | 标准 / 带副标题 / 搜索态 / 多选态 | 默认 | 高 56dp，左右 20dp；返回与操作图标按钮热区 48dp、视觉 40dp；标题 `title` 22/600，副标题 `caption`；操作间距 8dp | `bg` 底、无底线、标题 `textPrimary`、副标题 `textSecondary` | 播放器沉浸页（用覆盖层顶栏）；空态页可用标题块代替。 |
-| `AppButton` | 文字按钮唯一组件 | `primary` / `secondary` / `destructive` / `ghost` | 默认 / 按下 / 禁用 / 加载 | 高 44dp，最小宽 88dp，左右内边距 20dp；文字 `label` 13/500；图标 16dp；图标间距 8dp；按钮间距 8dp | `primary`：`accent` 底 `onAccent` 字 `radiusPill`；`secondary`：`surface` 底 1dp `borderControl` `textPrimary` `radiusControl`；`destructive`：`danger` 底 `onDanger` 字 `radiusPill`；`ghost`：无底无描边 `accent` 字高 40dp | 列表行整行操作用行点击；图标专用操作用图标按钮。 |
+| `AppButton` | 文字按钮唯一组件 | `primary` / `secondary` / `destructive` / `ghost` | 默认 / 按下 / 禁用 / 加载 | 热区 48dp、视觉 44dp（`ghost` 视觉 40dp），最小宽 88dp，左右内边距 20dp；文字 `label` 13/500；图标 16dp；图标间距 8dp；按钮间距 8dp | `primary`：`accent` 底 `onAccent` 字 `radiusPill`；`secondary`：`surface` 底 1dp `borderControl` `textPrimary` `radiusControl`；`destructive`：`danger` 底 `onDanger` 字 `radiusPill`；`ghost`：无底无描边 `accent` 字 | 列表行整行操作用行点击；图标专用操作用图标按钮。 |
 | `AppIconButton` | 图标按钮 | 顶栏 / 列表行次要操作 / 圆形（播放器） | 默认 / 按下 / 选中 / 禁用 | 热区 48×48dp、视觉 40×40dp，圆角 `radiusControl` 12dp（圆形变体 `radiusPill`）；图标 24dp（列表行 20dp）；按下缩放 0.98 | `textSecondary` 默认，激活 `textPrimary` 或 `accent`，禁用 `textTertiary`；按下底 `surfaceSunken` | 有文字含义更清楚的操作用 `AppButton` 或菜单文字项；禁止无说明图标按钮。 |
 | `AppTextField` | 单行/多行输入 | 标准 / 错误 / 多行 / 搜索框 | 默认 / 聚焦 / 错误 / 禁用 | 高 48dp，左右内边距 16dp，圆角 `radiusControl` 12dp；输入文字 `body` 15/400 `textPrimary`；标签/占位 `caption`；前置图标 20dp | `surface` 底 + 1dp `borderControl`；聚焦 2dp `focusRing`；错误 1dp `danger` + `caption` `danger`；禁用 `surfaceSunken` + `textTertiary` | 只读信息用文本行；无需输入的筛选用芯片。 |
 | `AppSearchField` | 搜索输入 | 折叠 / 展开 | 默认 / 聚焦 / 有内容 | 高 44dp，左右 12dp，圆角 `radiusControl` 12dp；前导 `Search` 20dp；清除 `Close` 20dp 图标按钮热区 48dp、视觉 40dp | `surfaceSunken` 底无描边；聚焦 2dp `focusRing` | 全局搜索入口用顶栏图标按钮；单项筛选用芯片。 |
 | `AppCard` | 内容卡片 | 静态 / 可点击 | 默认 / 按下 / 选中 | 圆角 `radiusCard` 18dp，内边距 16dp；卡片间距 12dp；可点击卡 1dp 描边 | 静态：`surface` 底无描边；可点击：1dp `borderHairline`（例外：卡片靠标题文字标识可点击性）；按下底 `surfaceSunken` + 0.98；选中 `accentSoft` 底 | 单个条目用列表行；不做无意义卡片套卡片。 |
 | `MediaListRow` | 媒体/文件夹/设置列表行 | 媒体行 / 文件夹行 / 设置项行 / 开关行 | 默认 / 按下 / 选中 / 禁用 | 左右 16dp、上下 12dp，最小高 64dp；缩略图 96×54dp 圆角 `radiusSmall` 8dp；文字与缩略图间距 12dp；标题 `item` 15/500 最多 2 行，副信息 `caption`；行尾图标按钮热区 48dp、视觉 40dp；分隔线 1dp 左右缩进 16dp | `bg` 底、按下 `surfaceSunken`、选中 `accentSoft`；分隔线 `borderHairline`；缩略图无静态描边 | 详情正文用页面段落；空态用 `EmptyState`。 |
-| `AppChoiceChip` | 单选/多选/筛选芯片 | 单选 / 开关筛选 / 标签筛选 | 未选 / 选中 / 禁用 | 高 36dp，最小宽 44dp，左右 12dp，圆角 `radiusSmall` 8dp；文字 `label` 13/500；图标 20dp；芯片间距 8dp | 未选：`surface` 底 + 1dp `borderControl` + `textSecondary`；选中：`accentSoft` 底 + `onAccentSoft` + 1dp `accent`；禁用 `surfaceSunken` + `textTertiary` + `borderHairline` | 长文字选项或 ≥4 项用底部弹层单选列表；纯执行操作不用芯片。 |
+| `AppChoiceChip` | 单选/多选/筛选芯片 | 单选 / 开关筛选 / 标签筛选 | 未选 / 选中 / 禁用 | 热区 48dp、视觉 36dp，最小宽 44dp，左右 12dp，圆角 `radiusSmall` 8dp；文字 `label` 13/500；图标 20dp；芯片间距 8dp | 未选：`surface` 底 + 1dp `borderControl` + `textSecondary`；选中：`accentSoft` 底 + `onAccentSoft` + 1dp `accent`；禁用 `surfaceSunken` + `textTertiary` + `borderHairline` | 长文字选项或 ≥4 项用底部弹层单选列表；纯执行操作不用芯片。 |
 | `AppSwitch` | 布尔开关 | 设置行内 / 独立 | 开 / 关 / 禁用 | 轨道 40×24dp 圆角 `radiusPill`，滑块 20dp，热区 48dp | 开：`accent` 轨道 + `surface` 滑块；关：`surfaceSunken` 轨道 + 1dp `borderControl`；禁用 `textTertiary` | 多选一用分段芯片；立即执行动作不用开关。 |
 | `AppCheckbox` / `AppRadio` | 勾选与单选 | 复选框 / 单选圆点 / 三态 | 未选 / 选中 / 部分 / 禁用 | 图形 20dp，热区 48dp；复选框 `radiusSmall` 8dp，单选 `radiusPill` | 选中 `accent` 填充 + `onAccent` `Check` 20dp；未选 1dp `borderControl` | 单个布尔项用 `AppSwitch`；选项少且需全宽点击用列表行单选。 |
 | `AppSlider` / `AppSeekBar` / `AppLinearProgress` | 滑杆与进度条 | 带滑块滑杆 / 进度条 / 常驻细条 / 线性进度 | 默认 / 拖动 / 禁用 | 进度条高 4dp 圆角 `radiusPill`；滑块 16dp 圆形；触摸热区高 48dp；拖动时间气泡用 `caption` | 轨道 `surfaceSunken`；已播 `accent`；缓冲 `borderControl`；滑块 `accent` + 2dp `surface` 边；下载进度不覆盖颜色 | 精确数值输入用步进按钮 + 数字；多档离散用芯片或弹层；无进度数据用 `AppSpinner`。 |
@@ -640,6 +640,7 @@ omitted: []
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.3 | active | 按钮与芯片明确双尺寸：触控热区不小于 48dp，视觉维持 `AppButton` 44dp（`ghost` 40dp）、`AppChoiceChip` 36dp；组件外层经 `TouchTargetLayout` 保证可交互语义节点布局尺寸不小于 48dp。 |
 | 3.2 | active | 主控拍板：应用内控件描边改回发丝，`borderControl` 与 `borderHairline` 同值；挂件进度底轨单独取 `textTertiary` 75% 叠 `surface`；`data/undo` 内部诊断文案的多语言门禁豁免保留。 |
 | 3.1 | active | 主控拍板修订：落定 `onDanger`/`dangerSoft`/`focusRing`；琥珀 `onAccentSoft` 改独立 token；`borderStrong` 更名 `borderControl` 并达 ≥3:1；图标按钮热区 48/视觉 40；图标四档新增 32dp 空态；清理缓存按不可逆；提示全排队上限 3；新增旧主题映射表 §1.9；TV 取消焦点缩放；组件尺寸定稿；章节编号修正、变更记录移到文末；§1.8/§2.4 补兼容过渡；触觉连续移动硬规则；撤销 24 小时数据库持久化边界；§17 改为拍板记录。 |
 | 3.0 | active | 2026-12 整体重做：四档模式 × 三强调色、三层色彩 token、六档字阶与八个语义角色、五档形状、4dp 间距与布局基线、描边与投影规则、Lucide 四档尺寸与 69 图标语义表、三档 spring 动效、四档触觉、播放手势语法、全局唯一提示通道、可逆性与撤销、组件清单与迁移对照、设计禁忌、速查卡。 |

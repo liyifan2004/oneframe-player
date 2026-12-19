@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、border、BorderStroke、clickable、interaction.MutableInteractionSource、collectIsPressedAsState、layout.Arrangement/Row/heightIn/widthIn/padding/size）、animation.core.animateFloatAsState、Material3（Icon、Text）、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color、graphics.Shape、graphics.graphicsLayer、graphics.vector.ImageVector、res.stringResource、semantics.Role、semantics.clearAndSetSemantics、semantics.semantics、semantics.stateDescription、text.style.TextOverflow）、R.string.components_processing、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppTextStyles、Motion、Spacing、appDesignPalette、rememberAppFocusIndication）与同包（AppSpinner、LocalAppHaptics、HapticTier）
-[OUTPUT]: 导出 AppButtonVariant（Primary/Secondary/Destructive/Ghost）、AppButtonOptions(enabled, loading, leadingIcon)、AppButton(text, onClick, modifier, variant, options) 统一文字按钮（四变体非 M3 外观、44dp 高 88dp 最小宽 20dp 横向内边距、16dp 前置图标、加载/禁用态、按压 0.98 缩放与内建触觉）及 internal 纯规则 resolveAppButtonContentColor
-[POS]: ui/components 的新设计文字按钮唯一入口。主按钮 accent 实底 radiusPill 触觉 PRIMARY、次按钮 surface 底 1dp borderControl radiusControl 触觉 TAP、破坏按钮 danger 实底 radiusPill 触觉 DESTRUCTIVE、幽灵按钮无底无描边 accent 字高 40dp 触觉 TAP；所有变体经 rememberAppFocusIndication 绘制焦点环与按压覆盖层（无 ripple）、不投影，供 W1–W4 全面替换旧按钮。
+[INPUT]: 依赖 Compose foundation（background、border、BorderStroke、clickable、interaction.MutableInteractionSource、collectIsPressedAsState、layout.Arrangement/Row/heightIn/widthIn/padding/size）、animation.core.animateFloatAsState、Material3（Icon、Text）、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color、graphics.Shape、graphics.graphicsLayer、graphics.vector.ImageVector、res.stringResource、semantics.Role、semantics.clearAndSetSemantics、semantics.semantics、semantics.stateDescription、text.style.TextOverflow）、R.string.components_processing、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppTextStyles、Motion、Spacing、appDesignPalette、rememberAppFocusIndication）与同包（AppSpinner、LocalAppHaptics、HapticTier、TouchTargetLayout）
+[OUTPUT]: 导出 AppButtonVariant（Primary/Secondary/Destructive/Ghost）、AppButtonOptions(enabled, loading, leadingIcon)、AppButton(text, onClick, modifier, variant, options) 统一文字按钮（四变体非 M3 外观、48dp 触控热区包围 44dp 视觉高（Ghost 40dp）、88dp 最小宽、20dp 横向内边距、16dp 前置图标、加载/禁用态、按压 0.98 缩放与内建触觉）及 internal 纯规则 resolveAppButtonContentColor
+[POS]: ui/components 的新设计文字按钮唯一入口。外层 TouchTargetLayout 承载 clickable 语义、48dp 触控热区与按压缩放，内层视觉 Row 保持 44dp 高（幽灵 40dp）并绘制背景描边；主按钮 accent 实底 radiusPill 触觉 PRIMARY、次按钮 surface 底 1dp borderControl radiusControl 触觉 TAP、破坏按钮 danger 实底 radiusPill 触觉 DESTRUCTIVE、幽灵按钮无底无描边 accent 字触觉 TAP；所有变体经 rememberAppFocusIndication 绘制焦点环与按压覆盖层（无 ripple）、不投影，供 W1–W4 全面替换旧按钮。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,7 +9,6 @@ package com.liyifan.oneframe.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Indication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -133,12 +132,8 @@ private fun resolveAppButtonVisual(
     )
 }
 
-private fun Modifier.appButtonSurface(
+private fun Modifier.appButtonVisual(
     visual: AppButtonVisual,
-    interactionSource: MutableInteractionSource,
-    focusIndication: Indication,
-    active: Boolean,
-    onClick: () -> Unit,
 ): Modifier = this
     .widthIn(min = ButtonMinWidth)
     .heightIn(min = visual.height)
@@ -159,13 +154,6 @@ private fun Modifier.appButtonSurface(
         } else {
             Modifier
         },
-    )
-    .clickable(
-        interactionSource = interactionSource,
-        indication = focusIndication,
-        enabled = active,
-        role = Role.Button,
-        onClick = onClick,
     )
 
 private fun hapticTierFor(variant: AppButtonVariant): HapticTier = when (variant) {
@@ -234,33 +222,39 @@ fun AppButton(
         cornerRadius = visual.focusCornerRadius,
         drawPressOverlay = true,
     )
-    Row(
+    TouchTargetLayout(
         modifier = modifier
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .appButtonSurface(
-                visual = visual,
+            .clickable(
                 interactionSource = interactionSource,
-                focusIndication = focusIndication,
-                active = active,
-            ) {
-                haptics.perform(hapticTierFor(variant))
-                onClick()
-            }
+                indication = focusIndication,
+                enabled = active,
+                role = Role.Button,
+                onClick = {
+                    haptics.perform(hapticTierFor(variant))
+                    onClick()
+                },
+            )
             .semantics {
                 if (options.loading) stateDescription = processingDescription
-            }
-            .padding(horizontal = Spacing.s20, vertical = Spacing.s8),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s8, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+            },
     ) {
-        AppButtonContent(
-            text = text,
-            contentColor = visual.contentColor,
-            loading = options.loading,
-            leadingIcon = options.leadingIcon,
-        )
+        Row(
+            modifier = Modifier
+                .appButtonVisual(visual)
+                .padding(horizontal = Spacing.s20, vertical = Spacing.s8),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s8, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppButtonContent(
+                text = text,
+                contentColor = visual.contentColor,
+                loading = options.loading,
+                leadingIcon = options.leadingIcon,
+            )
+        }
     }
 }
