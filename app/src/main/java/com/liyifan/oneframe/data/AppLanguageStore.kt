@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.content.SharedPreferences、domain.AppLanguage、AppLanguagePolicy、SettingsCodec、util.AppLog 与同包 AndroidUserFacingStrings
-[OUTPUT]: 导出 AppLanguageStore（轻量 app_language 单键存储的 current、update、migrateLegacyIfNeeded 与 resetForTest；current 首次读取时经 AndroidUserFacingStrings.ensureInstalled 注入领域文案资源实现）
-[POS]: data 层应用语言的独立极小存储。readPersistedAppLanguage 与 AppLocale 经本对象读取进程内缓存的语言值，避免在 attachBaseContext 主线程解析整个 app_settings XML；current 同步确保 AndroidUserFacingStrings 已注入（仅保存 Context 引用，不读盘不解析资源），使随后任意 domain 规则文案按当前应用语言解析；首次无小文件时一次性回退读取 app_settings 的 app_language 并由 Application.onCreate 后台 IO 迁移写入，Repository 写入、备份恢复与恢复默认同步本文件。
+[OUTPUT]: 导出 AppLanguageStore（轻量 app_language 单键存储的 current、update、migrateLegacyIfNeeded 与 resetForTest；current 首次读取时经 AndroidUserFacingStrings.ensureInstalled 注入领域文案资源实现；internal rawPreferences(context, fileName) 暴露原始偏好文件供 AppSettingsRepository 全键设置快照读写）
+[POS]: data 层应用语言的独立极小存储。readPersistedAppLanguage 与 AppLocale 经本对象读取进程内缓存的语言值，避免在 attachBaseContext 主线程解析整个 app_settings XML；current 同步确保 AndroidUserFacingStrings 已注入（仅保存 Context 引用，不读盘不解析资源），使随后任意 domain 规则文案按当前应用语言解析；首次无小文件时一次性回退读取 app_settings 的 app_language 并由 Application.onCreate 后台 IO 迁移写入，Repository 写入、备份恢复与恢复默认同步本文件；rawPreferences 仅为设置快照按文件名返回 app_settings 或 app_language 的原始 SharedPreferences 访问入口。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -90,6 +90,13 @@ object AppLanguageStore {
     @Synchronized
     internal fun resetForTest() {
         cachedLanguage = null
+    }
+
+    /** 按偏好文件名返回设置快照所需的原始文件：app_settings 或 app_language。 */
+    internal fun rawPreferences(context: Context, fileName: String): SharedPreferences = when (fileName) {
+        PREFERENCES_NAME -> smallPreferences(context)
+        SettingsCodec.PREFERENCES_NAME -> legacyPreferences(context)
+        else -> throw IllegalArgumentException("unknown preferences file")
     }
 
     private fun readPersisted(context: Context): AppLanguage = try {
