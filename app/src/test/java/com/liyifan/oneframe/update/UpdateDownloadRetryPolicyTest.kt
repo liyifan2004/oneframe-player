@@ -66,8 +66,9 @@ class UpdateDownloadRetryPolicyTest {
         assertTrue(
             "backgroundDownload 必须返回 BackgroundCheckOutcome 且不全程持有 mutex 阻塞检查",
             manager.contains("suspend fun backgroundDownload(requireUnmetered: Boolean = true): BackgroundCheckOutcome") &&
-                !manager.contains("return mutex.withLock {\n            backgroundDownloadLocked(manual = manual)\n        }") &&
-                Regex("""return backgroundDownloadLocked\(manual = manual\)""").containsMatchIn(manager),
+                manager.contains("downloadWriteMutex.withLock") &&
+                manager.contains("backgroundDownloadLocked(manual = manual)") &&
+                !manager.contains("        return mutex.withLock {\n            backgroundDownloadLocked(manual = manual)"),
         )
         assertTrue(
             "下载失败必须经 shouldRetryBackgroundDownload 决定 RETRY 或 FAILURE",

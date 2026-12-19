@@ -15,6 +15,7 @@ import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.Configuration
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -55,6 +56,7 @@ class UpdateDownloadSessionPersistenceTest {
         preferences.edit().clear().commit()
         updatesDirectory = File(context.filesDir, UpdateDownloader.UPDATES_DIRECTORY)
         updatesDirectory.deleteRecursively()
+        ensureWorkManager()
     }
 
     @After
@@ -76,6 +78,8 @@ class UpdateDownloadSessionPersistenceTest {
             )
         }
     }
+
+    private fun uniqueDownloadWorkInfos(): List<WorkInfo> = WorkManager.getInstance(context).getWorkInfosForUniqueWork("update_pending_download").get(5, TimeUnit.SECONDS)
 
     private fun sampleSession(state: UpdateDownloadSessionState = UpdateDownloadSessionState.IN_PROGRESS) = UpdateDownloadSession(
         versionName = "1.2.0",
@@ -297,13 +301,17 @@ class UpdateDownloadSessionPersistenceTest {
         val manager = UpdateManager(context, releaseSource = CountingReleaseSource())
         try {
             withTimeout(5_000L) {
-                while (notificationManager.activeNotifications.none { it.id == UPDATE_NOTIFICATION_ID }) {
+                while (notificationManager.activeNotifications.none { it.id == UPDATE_FOREGROUND_NOTIFICATION_ID }) {
                     delay(10L)
                 }
             }
-            val active = notificationManager.activeNotifications.first { it.id == UPDATE_NOTIFICATION_ID }
+            val active = notificationManager.activeNotifications.first { it.id == UPDATE_FOREGROUND_NOTIFICATION_ID }
             val title = active.notification.extras.getCharSequence("android.title")?.toString().orEmpty()
             assertTrue("进行中会话恢复后通知应展示目标版本 title=$title", title.contains("1.2.0"))
+            assertTrue(
+                "DOWNLOADING 状态通知迁移到独立前台 ID 后不得遗留旧状态 ID 通知",
+                notificationManager.activeNotifications.none { it.id == UPDATE_NOTIFICATION_ID },
+            )
         } finally {
             manager.release()
         }
@@ -315,21 +323,208 @@ class UpdateDownloadSessionPersistenceTest {
         shadowOf(application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val notificationManager = context.getSystemService(NotificationManager::class.java)
         ensureUpdateNotificationChannel(context)
-        notificationManager.notify(
-            UPDATE_NOTIFICATION_ID,
-            buildUpdateNotification(context, downloadingNotificationSpec("0.9.0", 0.1f)),
+        val downloadingNotification = buildUpdateNotification(
+            context,
+            downloadingNotificationSpec("0.9.0", 0.1f),
         )
+        notificationManager.notify(UPDATE_NOTIFICATION_ID, downloadingNotification)
+        notificationManager.notify(UPDATE_FOREGROUND_NOTIFICATION_ID, downloadingNotification)
         val manager = UpdateManager(context, releaseSource = CountingReleaseSource())
         try {
             withTimeout(5_000L) {
-                while (notificationManager.activeNotifications.any { it.id == UPDATE_NOTIFICATION_ID }) {
+                while (notificationManager.activeNotifications.any {
+                        it.id == UPDATE_NOTIFICATION_ID || it.id == UPDATE_FOREGROUND_NOTIFICATION_ID
+                    }
+                ) {
                     delay(10L)
                 }
             }
             assertTrue(
-                "无活动会话时冷启动应清理残留通知",
-                notificationManager.activeNotifications.none { it.id == UPDATE_NOTIFICATION_ID },
+                "无活动会话时冷启动应清理两个更新通知 ID 的残留通知",
+                notificationManager.activeNotifications.none {
+                    it.id == UPDATE_NOTIFICATION_ID || it.id == UPDATE_FOREGROUND_NOTIFICATION_ID
+                },
             )
+        } finally {
+            manager.release()
+        }
+    }
+
+    @Test
+    fun cold_start_resumable_session_enqueues_resume_work() = runBlocking {
+        val tempFile = UpdateDownloadFiles.tempFile(updatesDirectory, "1.2.0")
+        updatesDirectory.mkdirs()
+        tempFile.writeBytes(ByteArray(40))
+        UpdateDownloadSessionStore(preferences).save(sampleSession())
+        val manager = UpdateManager(context, releaseSource = CountingReleaseSource())
+        try {
+            manager.downloadForegroundSpec()
+            withTimeout(5_000L) {
+                while (uniqueDownloadWorkInfos().none {
+                        it.state == WorkInfo.State.ENQUEUED ||
+                            it.state == WorkInfo.State.RUNNING ||
+                            it.state == WorkInfo.State.BLOCKED
+                    }
+                ) {
+                    delay(20L)
+                }
+            }
+            assertTrue(
+                "冷启动恢复可续传会话必须补入队续传任务",
+                uniqueDownloadWorkInfos().any { it.state != WorkInfo.State.CANCELLED },
+            )
+        } finally {
+            manager.release()
+        }
+    }
+
+    @Test
+    fun manual_check_bypasses_stale_restored_downloading_when_no_worker_active() = runBlocking {
+        val tempFile = UpdateDownloadFiles.tempFile(updatesDirectory, "1.2.0")
+        updatesDirectory.mkdirs()
+        tempFile.writeBytes(ByteArray(40))
+        UpdateDownloadSessionStore(preferences).save(sampleSession())
+        val source = CountingReleaseSource()
+        val manager = UpdateManager(context, releaseSource = source)
+        try {
+            manager.downloadForegroundSpec()
+            assertTrue(manager.state.value.downloading)
+            assertEquals(0, source.calls)
+            manager.manualCheck()
+            withTimeout(5_000L) {
+                while (source.calls == 0) delay(20L)
+            }
+            assertEquals("无活跃 Worker 时手动检查必须绕过下载中短路并探测", 1, source.calls)
+        } finally {
+            manager.release()
+        }
+    }
+
+    @Test
+    fun invalid_session_url_clears_session_and_falls_back_to_probe() = runBlocking {
+        val tempFile = UpdateDownloadFiles.tempFile(updatesDirectory, "1.2.0")
+        updatesDirectory.mkdirs()
+        tempFile.writeBytes(ByteArray(40))
+        UpdateDownloadSessionStore(preferences).save(
+            sampleSession().copy(apkUrl = "http://insecure.example/app-release.apk"),
+        )
+        val source = CountingReleaseSource()
+        val manager = UpdateManager(context, releaseSource = source)
+        try {
+            manager.downloadForegroundSpec()
+            assertFalse(manager.state.value.downloading)
+            assertNull(UpdateDownloadSessionStore(preferences).load())
+            assertFalse(tempFile.exists())
+            manager.backgroundDownload(requireUnmetered = true)
+            assertEquals("URL 非法会话清理后应回退正常探测", 1, source.calls)
+        } finally {
+            manager.release()
+        }
+    }
+
+    @Test
+    fun url_permanent_error_clears_session_and_temp() = runBlocking {
+        val tempFile = UpdateDownloadFiles.tempFile(updatesDirectory, "1.2.0")
+        updatesDirectory.mkdirs()
+        tempFile.writeBytes(ByteArray(40))
+        val session = sampleSession()
+        UpdateDownloadSessionStore(preferences).save(session)
+        val transport = FakeHttpTransport(
+            listOf(FakeHttpResponse(url = session.apkUrl, statusCode = 302)),
+        )
+        val manager = UpdateManager(
+            context,
+            releaseSource = CountingReleaseSource(),
+            downloader = UpdateDownloader(context, transport),
+        )
+        try {
+            manager.downloadForegroundSpec()
+            val outcome = manager.backgroundDownload(requireUnmetered = true)
+            assertEquals(BackgroundCheckOutcome.FAILURE, outcome)
+            assertFalse("URL/重定向永久错误必须清理临时文件", tempFile.exists())
+            assertNull("URL/重定向永久错误必须清理会话避免永久短路", UpdateDownloadSessionStore(preferences).load())
+        } finally {
+            manager.release()
+        }
+    }
+
+    @Test
+    fun cancel_cleanup_preserves_newly_written_verified_marker() = runBlocking {
+        val manager = UpdateManager(context, releaseSource = CountingReleaseSource())
+        try {
+            manager.downloadForegroundSpec()
+            val store = UpdateDownloadSessionStore(preferences)
+            val verified = sampleSession(state = UpdateDownloadSessionState.VERIFIED).copy(
+                verifiedLength = 100L,
+                verifiedLastModifiedMs = 1234L,
+            )
+            assertTrue(store.save(verified))
+            manager.cancelWaitingDownloadFromNotification("1.2.0")
+            assertEquals(
+                "取消清理不得抹掉刚写入的 VERIFIED 标记",
+                UpdateDownloadSessionState.VERIFIED,
+                store.load()?.state,
+            )
+        } finally {
+            manager.release()
+        }
+    }
+
+    @Test
+    fun replace_old_worker_cancel_and_new_worker_resumes_from_new_temp_length() = runBlocking {
+        val tempFile = UpdateDownloadFiles.tempFile(updatesDirectory, "1.2.0")
+        updatesDirectory.mkdirs()
+        tempFile.writeBytes(ByteArray(16) { 1 })
+        val session = sampleSession()
+        UpdateDownloadSessionStore(preferences).save(session)
+        val input = ChunkedBlockingInputStream(ByteArray(16) { 2 })
+        val transport = FakeHttpTransport(
+            listOf(
+                FakeHttpResponse(
+                    url = session.apkUrl,
+                    statusCode = 206,
+                    headers = mapOf(
+                        "Content-Range" to "bytes 16-99/100",
+                        "ETag" to "\"etag-1\"",
+                    ),
+                    declaredContentLength = 84L,
+                    inputStreamFactory = { input },
+                ),
+                FakeHttpResponse(
+                    url = session.apkUrl,
+                    statusCode = 206,
+                    headers = mapOf(
+                        "Content-Range" to "bytes 32-99/100",
+                        "ETag" to "\"etag-1\"",
+                    ),
+                    body = ByteArray(68),
+                    declaredContentLength = 68L,
+                ),
+            ),
+        )
+        val source = CountingReleaseSource()
+        val manager = UpdateManager(
+            context,
+            releaseSource = source,
+            downloader = UpdateDownloader(context, transport),
+        )
+        try {
+            manager.downloadForegroundSpec()
+            val firstJob = launch(Dispatchers.Default) {
+                runCatching { manager.backgroundDownload(requireUnmetered = true) }
+            }
+            assertTrue(input.reachedBlock.await(5, TimeUnit.SECONDS))
+            val secondJob = launch(Dispatchers.Default) {
+                runCatching { manager.backgroundDownload(requireUnmetered = true) }
+            }
+            delay(50L)
+            firstJob.cancelAndJoin()
+            secondJob.join()
+            assertEquals("旧 Worker 取消后新 Worker 直接续传不探测", 0, source.calls)
+            assertEquals(2, transport.requests.size)
+            assertEquals("bytes=16-", transport.requests[0].headers["Range"])
+            assertEquals("bytes=32-", transport.requests[1].headers["Range"])
+            assertEquals("\"etag-1\"", transport.requests[1].headers["If-Range"])
         } finally {
             manager.release()
         }

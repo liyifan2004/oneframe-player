@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 update/UpdateDownloader.kt、update/UpdateManager.kt、update/UpdateNotification.kt、update/UpdateWorkers.kt、update/UpdateDownloadSession.kt 与 AndroidManifest.xml
-[OUTPUT]: 导出 UpdateRound18GateTest（下载取消保留断点与校验失败删除损坏文件门禁、续传 Range/If-Range 与 206/416 规则接线门禁、会话续传不重新探测与检查不阻塞门禁、下载中检查不取消下载与系统停止兜底续传门禁、通知接收器 goAsync 后台处理与偏好初始化缓存门禁、前台 dataSync 下载、清单权限与服务合并与冷启动通知保护门禁，6 个用例）
+[OUTPUT]: 导出 UpdateRound18GateTest（下载取消保留断点与校验失败删除损坏文件门禁、续传 Range/If-Range 与 206/416 规则接线门禁、会话续传不重新探测与检查不阻塞门禁、下载中检查不取消下载与系统停止兜底续传门禁、通知接收器 goAsync 后台处理与偏好初始化缓存门禁、前台 dataSync 下载、清单权限与服务合并与冷启动通知保护门禁，9 个用例）
 [POS]: test/update 的更新链路验收门禁。锁定断点续传协议、下载会话持久化后续传、检查与下载互斥释放、用户取消与系统停止的临时文件生命周期、前台 dataSync 服务与冷启动通知行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -119,6 +119,16 @@ class UpdateRound18GateTest {
                 rawDownloader.contains("response.header(\"Last-Modified\")") &&
                 downloader.contains("onResponseMetadata(totalBytes, validator)"),
         )
+        val openFinal = functionBody(
+            downloader,
+            "private suspend fun openFinalResponse(",
+            "private fun redirectLocation(",
+        )
+        assertTrue(
+            "execute 之后的取消/非法地址/Location 解析异常路径必须断开响应",
+            Regex("""catch \(error: Exception\) \{\s*response\.disconnect\(\)\s*throw error\s*\}""")
+                .containsMatchIn(openFinal),
+        )
         assertTrue(
             "临时与目标文件必须经 UpdateDownloadFiles 白名单清洗与路径边界",
             downloader.contains("UpdateDownloadFiles.tempFile(") &&
@@ -149,7 +159,8 @@ class UpdateRound18GateTest {
         )
         assertTrue(
             "检查发现新版本后必须统一经 UpdateScheduler.enqueueDownload 交给 Worker",
-            checkLocked.contains("UpdateScheduler.enqueueDownload(appContext, requireUnmetered = true)") &&
+            checkLocked.contains("UpdateScheduler.enqueueDownload(") &&
+                checkLocked.contains("hasActiveSession = activeSession() != null") &&
                 checkLocked.contains("downloading = onUnmetered") &&
                 checkLocked.contains("waitingForWifi = !onUnmetered"),
         )
@@ -159,9 +170,10 @@ class UpdateRound18GateTest {
             "private fun isDownloadSessionActive(",
         )
         assertTrue(
-            "会话进行中时 checkInternal 直接返回当前状态而不去探测或等待锁",
-            checkInternal.contains("if (isDownloadSessionActive()) return BackgroundCheckOutcome.SUCCESS") &&
-                checkInternal.contains("mutex.withLock { checkInternalLocked(manual) }"),
+            "会话进行中且非手动检查时 checkInternal 直接返回当前状态而不去探测或等待锁",
+            checkInternal.contains("if (!manual && isDownloadSessionActive()) return BackgroundCheckOutcome.SUCCESS") &&
+                checkInternal.contains("mutex.withLock { checkInternalLocked(manual) }") &&
+                checkInternal.contains("isDownloadWorkerActive()"),
         )
         assertTrue(
             "isDownloadSessionActive 必须覆盖下载中状态与进行中可续传会话",
@@ -174,7 +186,8 @@ class UpdateRound18GateTest {
         )
         assertTrue(
             "等待 Wi-Fi 切到 Wi-Fi 时必须重新入队 Worker 而不是在进程 scope 内联下载",
-            networkChanged.contains("UpdateScheduler.enqueueDownload(appContext, requireUnmetered = true)") &&
+            networkChanged.contains("UpdateScheduler.enqueueDownload(") &&
+                networkChanged.contains("hasActiveSession = activeSession() != null") &&
                 !networkChanged.contains("startCheckJob(") &&
                 !networkChanged.contains("cancelDownload("),
         )
@@ -217,11 +230,35 @@ class UpdateRound18GateTest {
             "fun cancelWaitingDownload()",
         )
         assertTrue(
-            "backgroundDownload 必须等待初始化并直接进入下载而不全程持锁",
+            "backgroundDownload 必须等待初始化并经下载写互斥串行化而不持探测锁",
             backgroundDownloadPublic.contains("initialization.await()") &&
-                backgroundDownloadPublic.contains("return backgroundDownloadLocked(manual = manual)") &&
+                backgroundDownloadPublic.contains("downloadWriteMutex.withLock") &&
+                backgroundDownloadPublic.contains("backgroundDownloadLocked(manual = manual)") &&
                 backgroundDownloadPublic.contains("userCancelledDownload = false") &&
-                !backgroundDownloadPublic.contains("mutex.withLock"),
+                !backgroundDownloadPublic.contains("return mutex.withLock"),
+        )
+    }
+
+    @Test
+    fun completion_order_and_cancel_marker_order_gate() {
+        val manager = code("update/UpdateManager.kt")
+        val complete = functionBody(
+            manager,
+            "private fun completeDownloadSuccess(",
+            "private suspend fun backgroundDownloadLocked(",
+        )
+        assertTrue(
+            "完成时先写 VERIFIED 标记再 commit 就绪键",
+            complete.indexOf("writeSession(verifiedSession)") in 0 until complete.indexOf("readyEditor.commit()"),
+        )
+        val cancelBlock = functionBody(
+            manager,
+            "internal fun cancelWaitingDownload(versionName: String?): Job? {",
+            "private fun clearDownloadSessionAndTemp(",
+        )
+        assertTrue(
+            "用户取消标记在启动清理与取消 Worker 之前置位",
+            cancelBlock.indexOf("userCancelledDownload = true") in 0 until cancelBlock.indexOf("UpdateScheduler.cancelDownload"),
         )
     }
 
@@ -269,8 +306,8 @@ class UpdateRound18GateTest {
                 foreground.contains("startCheckJob(manual = false)"),
         )
         assertTrue(
-            "下载中手动检查必须直接返回，不取消 Worker 下载",
-            manual.contains("if (_state.value.downloading) return") &&
+            "下载中且 Worker 活跃时手动检查直接返回，无活跃 Worker 时允许绕过短路",
+            manual.contains("if (_state.value.downloading && isDownloadWorkerActive()) return") &&
                 manual.contains("startCheckJob(manual = true)"),
         )
         val checkLocked = functionBody(
@@ -295,9 +332,10 @@ class UpdateRound18GateTest {
             "private fun handleDownloadError(",
         )
         assertTrue(
-            "Worker 下载协程取消在重抛前必须复位下载态，并在非用户取消时 KEEP 补入队续传",
-            Regex("""resetDownloadStateAfterCancellation\(\)\s*if \(!userCancelledDownload\) \{\s*runCatching \{ UpdateScheduler\.enqueueResumeIfActive\(appContext\) \}""")
-                .containsMatchIn(backgroundDownload) &&
+            "Worker 下载协程取消仅在当前代际时复位下载态，并在非用户取消时 KEEP 补入队续传",
+            Regex(
+                """if \(latestDownloadGeneration == generation\) \{\s*resetDownloadStateAfterCancellation\(\)\s*if \(!userCancelledDownload\) \{\s*runCatching \{ enqueueResumeIfSessionActive\(\) \}""",
+            ).containsMatchIn(backgroundDownload) &&
                 backgroundDownload.contains("throw error"),
         )
         val workers = code("update/UpdateWorkers.kt")
@@ -357,8 +395,17 @@ class UpdateRound18GateTest {
         )
         val workers = code("update/UpdateWorkers.kt")
         assertFalse(
-            "UpdateScheduler 不得直接 getSharedPreferences 同步解析偏好",
+            "UpdateScheduler/Worker 不得直接 getSharedPreferences 同步解析偏好",
             workers.contains("getSharedPreferences("),
+        )
+        assertFalse(
+            "UpdateScheduler/Worker 不得依赖 UpdateDownloadSessionStore 读偏好",
+            workers.contains("UpdateDownloadSessionStore"),
+        )
+        assertTrue(
+            "enqueueDownload 由调用方传入是否已有进行中会话",
+            workers.contains("hasActiveSession: Boolean") &&
+                manager.contains("hasActiveSession = activeSession() != null"),
         )
     }
 
@@ -369,7 +416,7 @@ class UpdateRound18GateTest {
         assertTrue(
             "下载 Worker 必须实现 getForegroundInfo 并在 doWork 中 setForeground",
             workers.contains("override suspend fun getForegroundInfo(): ForegroundInfo") &&
-                workers.contains("setForeground(createForegroundInfo(foregroundSpec(manager)))") &&
+                workers.contains("setForeground(createForegroundInfo(manager.downloadForegroundSpec()))") &&
                 notification.contains("ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC") &&
                 notification.contains("internal fun createDownloadForegroundInfo("),
         )

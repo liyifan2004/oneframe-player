@@ -100,7 +100,7 @@ class UpdateDownloadCancellationTest {
         assertTrue(
             "Worker 下载协程取消必须在重抛前重置状态，并在非用户取消时补入队续传",
             Regex(
-                """resetDownloadStateAfterCancellation\(\)\s*if \(!userCancelledDownload\) \{\s*runCatching \{ UpdateScheduler\.enqueueResumeIfActive\(appContext\) \}""",
+                """if \(latestDownloadGeneration == generation\) \{\s*resetDownloadStateAfterCancellation\(\)\s*if \(!userCancelledDownload\) \{\s*runCatching \{ enqueueResumeIfSessionActive\(\) \}""",
             ).containsMatchIn(manager),
         )
         assertTrue(

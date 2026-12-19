@@ -14,6 +14,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
 
 class UpdateDownloadSessionRulesTest {
     @Test
@@ -90,6 +91,13 @@ class UpdateDownloadSessionRulesTest {
             UpdateResumeDecision.RestartFromScratch,
             UpdateResumeRules.classifyResponse(412, null, localBytes = 500L),
         )
+        for (statusCode in listOf(201, 302, 404, 500)) {
+            assertEquals(
+                "未知或未处理状态码 $statusCode 不得映射为 FullBody",
+                UpdateResumeDecision.Unsupported,
+                UpdateResumeRules.classifyResponse(statusCode, null, localBytes = 0L),
+            )
+        }
     }
 
     @Test
@@ -160,6 +168,41 @@ class UpdateDownloadSessionRulesTest {
         assertEquals(1f, UpdateResumeRules.progressFraction(downloadedBytes = 150L, expectedTotalBytes = 100L))
         assertEquals(0f, UpdateResumeRules.progressFraction(downloadedBytes = 0L, expectedTotalBytes = 100L))
         assertNull(UpdateResumeRules.progressFraction(downloadedBytes = 50L, expectedTotalBytes = 0L))
+    }
+
+    @Test
+    fun verified_session_builder_prefers_latest_session_validator_and_sets_marker() {
+        val directory = Files.createTempDirectory("update-verified-session-test").toFile()
+        try {
+            val apkFile = File(directory, "update-1.2.0.apk").apply { writeBytes(ByteArray(64)) }
+            val release = ReleaseInfo(
+                versionName = "1.2.0",
+                tagName = "v1.2.0",
+                apkUrl = "https://github.com/liyifan2004/oneframe-player/releases/download/v1.2.0/app-release.apk",
+                releaseNotes = "",
+                releaseUrl = "",
+            )
+            val started = UpdateDownloadSession(
+                versionName = "1.2.0",
+                apkUrl = release.apkUrl,
+                expectedTotalBytes = 0L,
+                resumeValidator = "",
+                requireUnmetered = true,
+                state = UpdateDownloadSessionState.IN_PROGRESS,
+            )
+            val latest = started.copy(expectedTotalBytes = 64L, resumeValidator = "\"etag-latest\"")
+            val verified = buildVerifiedDownloadSession(latest, started, release, apkFile)
+            assertEquals("\"etag-latest\"", verified.resumeValidator)
+            assertEquals(64L, verified.expectedTotalBytes)
+            assertEquals(UpdateDownloadSessionState.VERIFIED, verified.state)
+            assertEquals(apkFile.length(), verified.verifiedLength)
+            assertEquals(apkFile.lastModified(), verified.verifiedLastModifiedMs)
+            val fallback = buildVerifiedDownloadSession(null, started, release, apkFile)
+            assertEquals("", fallback.resumeValidator)
+            assertEquals(UpdateDownloadSessionState.VERIFIED, fallback.state)
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 
     @Test

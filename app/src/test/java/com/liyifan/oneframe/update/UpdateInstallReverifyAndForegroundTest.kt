@@ -7,8 +7,10 @@
 
 package com.liyifan.oneframe.update
 
+import android.Manifest
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
@@ -19,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -63,6 +66,7 @@ class UpdateInstallReverifyAndForegroundTest {
 
     private fun runStartInstall(
         apkFile: File,
+        expectedVersionName: String = "99.0.0",
     ): Pair<ClearCallback?, Boolean> {
         val latch = CountDownLatch(1)
         var cleared: ClearCallback? = null
@@ -78,12 +82,12 @@ class UpdateInstallReverifyAndForegroundTest {
             },
             onError = { _, _, _, _ -> latch.countDown() },
         )
-        coordinator.startInstall(apkFile.absolutePath)
+        coordinator.startInstall(apkFile.absolutePath, expectedVersionName)
         assertTrue("安装流程应快速结束", latch.await(5, TimeUnit.SECONDS))
         return cleared to needsPermission
     }
 
-    private fun saveVerifiedMarker(apkFile: File, versionName: String = "1.2.0") {
+    private fun saveVerifiedMarker(apkFile: File, versionName: String = "99.0.0") {
         UpdateDownloadSessionStore(preferences).save(
             UpdateDownloadSession(
                 versionName = versionName,
@@ -99,11 +103,11 @@ class UpdateInstallReverifyAndForegroundTest {
     }
 
     @Test
-    fun install_preverify_missing_marker_deletes_file_and_never_launches_installer() {
+    fun install_preverify_missing_marker_migrates_by_package_validation_before_installing() {
         val application = context as Application
         val apkFile = File(updatesDirectory, "update-1.2.0.apk").apply { writeBytes(ByteArray(12)) }
         val (cleared, needsPermission) = runStartInstall(apkFile)
-        assertEquals(UpdateErrorKind.DOWNLOAD_APK_EMPTY, cleared?.kind)
+        assertEquals("无标记旧包经包校验失败时按解析失败拒绝", UpdateErrorKind.DOWNLOAD_APK_UNPARSEABLE, cleared?.kind)
         assertFalse("复验失败必须删除损坏文件", apkFile.exists())
         assertFalse(needsPermission)
         assertNull("复验失败不得拉起安装器或权限设置", shadowOf(application).nextStartedActivity)
@@ -159,7 +163,8 @@ class UpdateInstallReverifyAndForegroundTest {
     fun foreground_info_uses_data_sync_type_on_api29_and_progress_notification_on_updates_channel() {
         val spec = downloadingNotificationSpec("1.2.0", 0.42f)
         val info = createDownloadForegroundInfo(context, spec, sdkInt = 34)
-        assertEquals(UPDATE_NOTIFICATION_ID, info.notificationId)
+        assertEquals(UPDATE_FOREGROUND_NOTIFICATION_ID, info.notificationId)
+        assertNotEquals("前台下载通知 ID 必须与状态通知 ID 独立", UPDATE_NOTIFICATION_ID, info.notificationId)
         assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC, info.foregroundServiceType)
         val notification = info.notification
         assertEquals(UPDATE_NOTIFICATION_CHANNEL_ID, notification.channelId)
@@ -171,7 +176,80 @@ class UpdateInstallReverifyAndForegroundTest {
 
         val legacy = createDownloadForegroundInfo(context, spec, sdkInt = 28)
         assertEquals(0, legacy.foregroundServiceType)
-        assertEquals(UPDATE_NOTIFICATION_ID, legacy.notificationId)
+        assertEquals(UPDATE_FOREGROUND_NOTIFICATION_ID, legacy.notificationId)
+    }
+
+    @Test
+    fun notification_id_routing_uses_foreground_id_for_downloading_and_rotates_ids_on_state_change() {
+        val downloading = downloadingNotificationSpec("1.2.0", 0.5f)
+        assertEquals(UPDATE_FOREGROUND_NOTIFICATION_ID, updateNotificationIdFor(downloading))
+        assertNotEquals(UPDATE_NOTIFICATION_ID, UPDATE_FOREGROUND_NOTIFICATION_ID)
+        assertEquals(
+            UPDATE_NOTIFICATION_ID,
+            updateNotificationIdFor(downloading.copy(kind = UpdateNotificationKind.WAITING_FOR_WIFI)),
+        )
+        assertEquals(
+            UPDATE_NOTIFICATION_ID,
+            updateNotificationIdFor(downloading.copy(kind = UpdateNotificationKind.READY)),
+        )
+        assertEquals(
+            UPDATE_NOTIFICATION_ID,
+            updateNotificationIdFor(downloading.copy(kind = UpdateNotificationKind.FAILED)),
+        )
+        assertEquals(UPDATE_NOTIFICATION_ID, updateNotificationIdFor(null))
+        assertEquals(UPDATE_NOTIFICATION_ID, otherUpdateNotificationId(downloading))
+        assertEquals(
+            UPDATE_FOREGROUND_NOTIFICATION_ID,
+            otherUpdateNotificationId(downloading.copy(kind = UpdateNotificationKind.READY)),
+        )
+
+        val application = context as Application
+        shadowOf(application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        ensureUpdateNotificationChannel(context)
+        notificationManager.notify(
+            UPDATE_NOTIFICATION_ID,
+            buildUpdateNotification(context, downloadingNotificationSpec("0.9.0", 0.1f)),
+        )
+        val controller = UpdateNotificationController(context)
+        controller.sync(downloading)
+        assertTrue(notificationManager.activeNotifications.any { it.id == UPDATE_FOREGROUND_NOTIFICATION_ID })
+        assertTrue(notificationManager.activeNotifications.none { it.id == UPDATE_NOTIFICATION_ID })
+
+        controller.sync(downloading.copy(kind = UpdateNotificationKind.READY, ongoing = false))
+        assertTrue(notificationManager.activeNotifications.any { it.id == UPDATE_NOTIFICATION_ID })
+        assertTrue(notificationManager.activeNotifications.none { it.id == UPDATE_FOREGROUND_NOTIFICATION_ID })
+
+        controller.sync(null)
+        assertTrue(notificationManager.activeNotifications.none { it.id == UPDATE_NOTIFICATION_ID })
+        assertTrue(notificationManager.activeNotifications.none { it.id == UPDATE_FOREGROUND_NOTIFICATION_ID })
+    }
+
+    @Test
+    fun cancel_update_notification_clears_both_foreground_and_status_ids() {
+        val application = context as Application
+        shadowOf(application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        ensureUpdateNotificationChannel(context)
+        notificationManager.notify(
+            UPDATE_NOTIFICATION_ID,
+            buildUpdateNotification(
+                context,
+                downloadingNotificationSpec("1.2.0", 0.5f).copy(
+                    kind = UpdateNotificationKind.READY,
+                    ongoing = false,
+                ),
+            ),
+        )
+        notificationManager.notify(
+            UPDATE_FOREGROUND_NOTIFICATION_ID,
+            buildUpdateNotification(context, downloadingNotificationSpec("1.2.0", 0.5f)),
+        )
+        assertTrue(notificationManager.activeNotifications.any { it.id == UPDATE_NOTIFICATION_ID })
+        assertTrue(notificationManager.activeNotifications.any { it.id == UPDATE_FOREGROUND_NOTIFICATION_ID })
+        cancelUpdateNotification(context)
+        assertTrue(notificationManager.activeNotifications.none { it.id == UPDATE_NOTIFICATION_ID })
+        assertTrue(notificationManager.activeNotifications.none { it.id == UPDATE_FOREGROUND_NOTIFICATION_ID })
     }
 
     @Test
