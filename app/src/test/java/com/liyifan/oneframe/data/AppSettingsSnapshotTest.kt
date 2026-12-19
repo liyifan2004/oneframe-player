@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、withTimeoutOrNull、flow.first）、主源码 data（AppLanguageStore、AppPreferences、AppSettingsRepository、MediaLibraryDatabase、PreferenceEditor、PreferenceFile、RawSettingsSnapshot、RawSettingsSnapshotStore、SettingsSnapshotCodec）与 data.undo（UndoRepository、UndoResult、UndoSnapshotKind）与 domain（AppLanguage、AppSettings、AppThemeId、SettingsCodec）
-[OUTPUT]: 导出 AppSettingsSnapshotTest（恢复默认设置可撤销并还原未知键与语言、重启新建仓库实例后仍可撤销、重置失败不产生记录、快照解析与写回失败保持原值并向 StateFlow 恢复成功，4 个用例）
+[OUTPUT]: 导出 AppSettingsSnapshotTest（恢复默认设置可撤销并还原未知键与语言、重启新建仓库实例后仍可撤销、重置失败不产生记录、快照解析与写回失败保持原值并向 StateFlow 恢复成功、Context 快照存储第二文件写失败回滚成功、回滚失败记录日志、拒绝不支持类型与非字符串集合、恢复器抛异常返回 false，8 个用例）
 [POS]: test/data 的设置快照与可撤销重置测试。用真实 SharedPreferences/Room 与可注入假后端验证 app_settings 全部键类型无损往返、语言小文件恢复、失败回滚与跨实例恢复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,6 +20,8 @@ import com.liyifan.oneframe.domain.AppLanguage
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.SettingsCodec
+import com.liyifan.oneframe.util.AppLog
+import com.liyifan.oneframe.util.AppLogWriter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -199,6 +201,107 @@ class AppSettingsSnapshotTest {
         assertFalse(withoutStore.restoreRawSnapshot(SettingsSnapshotCodec.encode(store.snapshot)))
     }
 
+    @Test
+    fun context_snapshot_store_rolls_back_both_files_when_language_write_fails() {
+        val settingsFile = FakePreferenceFile().apply {
+            values[SettingsCodec.KEY_THEME] = "zinc_light"
+            values["keep"] = "orig"
+        }
+        val languageFile = FakePreferenceFile().apply { values["app_language"] = "en" }
+        val store = ContextRawSettingsSnapshotStore(
+            AppPreferences(fileProvider = { settingsFile }, tag = "store-settings"),
+            AppPreferences(fileProvider = { languageFile }, tag = "store-language"),
+        )
+        val originalSettings = settingsFile.values.toMap()
+        val originalLanguage = languageFile.values.toMap()
+        languageFile.failCommitCount = 1
+
+        val restored = store.restore(
+            RawSettingsSnapshot(
+                settings = linkedMapOf(SettingsCodec.KEY_THEME to "night_berry", "new" to setOf("a")),
+                language = linkedMapOf("app_language" to "zh"),
+            ),
+        )
+
+        assertFalse(restored)
+        assertEquals(originalSettings, settingsFile.values.toMap())
+        assertEquals(originalLanguage, languageFile.values.toMap())
+    }
+
+    @Test
+    fun context_snapshot_store_logs_when_rollback_also_fails() {
+        val logged = mutableListOf<String>()
+        AppLog.installWriterForTest(AppLogWriter { _, _, message, _ -> logged += message })
+        try {
+            val settingsFile = FakePreferenceFile().apply {
+                values[SettingsCodec.KEY_THEME] = "zinc_light"
+            }
+            val languageFile = FakePreferenceFile().apply { values["app_language"] = "en" }
+            val store = ContextRawSettingsSnapshotStore(
+                AppPreferences(fileProvider = { settingsFile }, tag = "store-settings"),
+                AppPreferences(fileProvider = { languageFile }, tag = "store-language"),
+            )
+            languageFile.failCommitCount = 2
+
+            val restored = store.restore(
+                RawSettingsSnapshot(
+                    settings = linkedMapOf(SettingsCodec.KEY_THEME to "night_berry"),
+                    language = linkedMapOf("app_language" to "zh"),
+                ),
+            )
+
+            assertFalse(restored)
+            assertTrue(logged.any { it == "回滚设置快照失败" })
+            assertEquals("zinc_light", settingsFile.values[SettingsCodec.KEY_THEME])
+        } finally {
+            AppLog.installWriterForTest(null)
+        }
+    }
+
+    @Test
+    fun context_snapshot_store_rejects_unsupported_values_and_non_string_sets() {
+        val settingsFile = FakePreferenceFile().apply { values["keep"] = "orig" }
+        val languageFile = FakePreferenceFile().apply { values["app_language"] = "en" }
+        val store = ContextRawSettingsSnapshotStore(
+            AppPreferences(fileProvider = { settingsFile }, tag = "store-settings"),
+            AppPreferences(fileProvider = { languageFile }, tag = "store-language"),
+        )
+        val originalSettings = settingsFile.values.toMap()
+        val originalLanguage = languageFile.values.toMap()
+
+        assertFalse(
+            store.restore(RawSettingsSnapshot(settings = mapOf("bad" to Any()), language = emptyMap())),
+        )
+        assertFalse(
+            store.restore(RawSettingsSnapshot(settings = mapOf("badSet" to setOf(1)), language = emptyMap())),
+        )
+
+        assertEquals(originalSettings, settingsFile.values.toMap())
+        assertEquals(originalLanguage, languageFile.values.toMap())
+    }
+
+    @Test
+    fun restore_raw_snapshot_returns_false_when_store_restore_throws() = runBlocking {
+        val file = FakePreferenceFile()
+        val store = FakeRawSnapshotStore(
+            RawSettingsSnapshot(
+                settings = linkedMapOf(SettingsCodec.KEY_THEME to "ink_gilt"),
+                language = emptyMap(),
+            ),
+        )
+        store.throwOnRestore = true
+        val repository = AppSettingsRepository(
+            preferences = AppPreferences(fileProvider = { file }, tag = "AppSettingsSnapshotTest"),
+            languageSync = {},
+            rawSnapshotStore = store,
+        )
+        repository.setTheme(AppThemeId.NIGHT_BERRY)
+        val payload = repository.captureRawSnapshot()
+
+        assertFalse(repository.restoreRawSnapshot(payload))
+        assertEquals(AppThemeId.NIGHT_BERRY, repository.snapshot().themeId)
+    }
+
     private fun clearPreferences() {
         context.getSharedPreferences(SettingsCodec.PREFERENCES_NAME, Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences(AppLanguageStore.PREFERENCES_NAME, Context.MODE_PRIVATE).edit().clear().commit()
@@ -233,6 +336,11 @@ class AppSettingsSnapshotTest {
             return this
         }
 
+        override fun putStringSet(key: String, value: Set<String>): PreferenceEditor {
+            mutations += { values -> values[key] = value }
+            return this
+        }
+
         override fun remove(key: String): PreferenceEditor {
             mutations += { values -> values.remove(key) }
             return this
@@ -249,6 +357,10 @@ class AppSettingsSnapshotTest {
 
         override fun commit(): Boolean {
             if (!file.commitResult) return false
+            if (file.failCommitCount > 0) {
+                file.failCommitCount--
+                return false
+            }
             commitMutations()
             return true
         }
@@ -262,6 +374,7 @@ class AppSettingsSnapshotTest {
     private class FakePreferenceFile : PreferenceFile {
         val values = mutableMapOf<String, Any?>()
         var commitResult: Boolean = true
+        var failCommitCount: Int = 0
 
         override fun getString(key: String, defaultValue: String?): String? = values[key] as? String ?: defaultValue
 
@@ -275,6 +388,8 @@ class AppSettingsSnapshotTest {
 
         override fun contains(key: String): Boolean = values.containsKey(key)
 
+        override fun all(): Map<String, Any?> = values.toMap()
+
         override fun edit(): PreferenceEditor = FakeEditor(this)
     }
 
@@ -283,12 +398,14 @@ class AppSettingsSnapshotTest {
     ) : RawSettingsSnapshotStore {
         var restoreResult: Boolean = true
         var restoreCount: Int = 0
+        var throwOnRestore: Boolean = false
         var onRestore: (RawSettingsSnapshot) -> Unit = {}
 
         override fun capture(): RawSettingsSnapshot = snapshot
 
         override fun restore(snapshot: RawSettingsSnapshot): Boolean {
             restoreCount++
+            if (throwOnRestore) error("store restore boom")
             if (!restoreResult) return false
             this.snapshot = snapshot
             onRestore(snapshot)
