@@ -4,7 +4,7 @@ parent: ../../../../../../../../CLAUDE.md
 members:
   MissingMediaScanPolicyTest.kt: 失效媒体扫描安全策略测试（UNKNOWN 比例过半中止阈值边界）
   AppLanguageStoreTest.kt: 应用语言轻量存储源码门禁（独立极小 app_language 单键文件与进程内缓存优先、缺失回退旧 app_settings 的 app_language、写入同步缓存、仓库语言变化/applyBackup/重置同步小文件与 attach 委托读取、Application 在后台 IO 迁移旧键，3 个用例）
-  ImportTaskTest.kt: 导入任务状态机与应用级执行/事务回滚测试（防重复启动与终态消费、并发 tryStart 仅单一成功、空计划拒绝且不进入 Running、调用方取消不影响应用作用域、失败与取消整体回滚、后台导入状态流转）
+  ImportTaskTest.kt: 导入任务状态机与应用级执行/事务回滚测试（防重复启动、进度更新与取消信号、终态消费、并发 tryStart 仅单一成功、空计划拒绝且不进入 Running、调用方取消不影响应用作用域、失败与取消整体回滚、后台导入进度上报、取消令牌在事务内取消整体回滚、后台导入状态流转）
   ThumbnailCachePolicyTest.kt: 缩略图磁盘缓存淘汰纯规则测试（上限内不淘汰、超限按最旧修改时间淘汰至 85% 目标、同时间戳按名称稳定排序、默认上限常量）
   ThumbnailDecodePolicyTest.kt: 缩略图解码尺寸与 OOM 降级测试（4K/8K 缩放目标尺寸、未知源方形包围、降半降级阶梯至最小值停止、磁盘采样率边界与 ThumbnailStore/FrameCache 缩放抽帧、采样解码与 OutOfMemoryError 捕获源码门禁）
   MediaAccessPermissionPolicyTest.kt: 媒体读取权限断言纯规则测试（Android 8–14 SDK 分支、Android 14 部分视频授权 READ_MEDIA_VISUAL_USER_SELECTED 计入视频可读但不判完整授权、hasMediaTypeReadAccess 按类型映射权限、仅视频或仅音频授权允许按已授权类型扫描且不判完整授权、无任何权限拒绝扫描、调用方委托与按类型跳过未授权源码门禁）
@@ -23,6 +23,8 @@ members:
   MediaRepositoryImportRestoreTest.kt: 导入恢复账本单测（importFolders 按 pathKey 恢复进度/最近播放/收藏/隐藏并复用或新建标签且忽略非法标签名、复用既有文件夹与已存在 URI 跳过不覆盖、空计划不建目录不读账本、450 条恢复键按 400 分块读取、单条恢复异常记录日志并继续其余条目，5 个用例）
   MediaRepositoryFolderSnapshotTest.kt: 文件夹移除撤销快照单测（deleteFolder 快照目录/条目/标签/字幕歌词关联并清理与持久化恢复账本、关联快照 limitedTo 过滤、缺失目录仍清理残留条目返回 null、restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联且可重复恢复、路径冲突原子失败不写回关联并记录日志、同 id 目录存在时复用原 id，5 个用例）
   MediaRepositoryWritesTest.kt: MediaRepository 单条写操作单测（saveProgress 条件更新时间戳与后台写库异常日志、markAsWatched/resetPlaybackProgress 缺失/未知时长/成功/失败边界、收藏与隐藏写库及异常降级、历史单条移除撤销与清空最近播放保留进度、文件夹/媒体标题校验规范化与仅目标列更新、移除条目持久化恢复账本与缺失计数、批量观看/隐藏写库异常返回 0 并记录日志，6 个用例）
+  MediaRepositoryUndoTest.kt: MediaRepository 撤销语义 Robolectric 内存 Room 集成测试（可逆方法合并到父级新父级与复用父级撤销恢复子文件夹/条目/标签且新建父级消失、批量可逆移除撤销恢复与外挂关联保留及 24 小时过期清理、可逆重置进度/标记已看/未看/隐藏/取消隐藏撤销恢复字段、合并与移除中途失败整体回滚且无撤销记录、无变化短路不写撤销日志、旧公开方法直写不写撤销日志且撤销日志表为空、无运行中导入时 cancelImportFolders 返回 false、AndroidUndoSummaryStrings 资源解析与未注入撤销仓库的可逆合并直写回落，14 个用例）
+  RemovedMediaAssociationStoreTest.kt: 可逆移除媒体关联账本纯 JVM 单测（记录/读取/覆盖/删除往返、空集合短路、损坏行跳过、读取失败回退空、写入失败返回 false、清空最后条目删除偏好键，6 个用例）
   MediaTagRepositoryTest.kt: 标签职责仓库单测（未注入 DAO 空流与空查询回退、摘要自然序与关联对观察、按媒体查标签 id 去重补空键并 900 分块、新建标签校验规范化重名、重命名 NotFound/同名短路/重名/成功、删除标签级联关联、合并校验与统计、批量添加去重忽略已存在、移除关联 900 分块、覆盖设置替换/清空与 900/500 分块写入，11 个用例）
   MediaBackupRepositoryTest.kt: 媒体库备份仓储单测（导出仅含进度/收藏/标签/隐藏条目并按 URI 排序与标签自然序、导入写回进度/时间/收藏/隐藏并按 URI 新建或复用标签且未知 URI 跳过、空条目零统计、未注入 TagDao 全部标签关联计入失败、标签创建异常记录日志并按关联计失败、重复 URI 合并与空标签过滤，6 个用例）
   MissingMediaScannerTest.kt: 失效媒体扫描执行器与仓库入口单测（三态分类保序、检查异常计 UNKNOWN 并记录日志、UNKNOWN 过半中止清空候选、缺少权限原因、恰好半数不中止、固定 4 并发上限、取消异常重抛、findMissingMediaIds 未注入/空库/无权限预检/含隐藏条目扫描，11 个用例）

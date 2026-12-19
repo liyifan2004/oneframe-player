@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/folder/FolderControls.kt、FolderScreen.kt、FolderContent.kt
-[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、展开分组标题独占一行且收藏开关独立成行、默认折叠单行筛选入口与 rememberSaveable 展开状态、activeFolderFilterCount 纯规则、多选操作栏 FlowRow 换行无横向滚动与总时长 48dp 居中容器、空目录全隐藏态隐藏说明与前往隐藏媒体入口、当前目录隐藏计数来源及 AppNavHost 接线、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、根路径返回描述与空态通用返回上一页文案、目录复用共享排序/播放队列/撤销提示组件与无私有副本、播放队列菜单在加载中/失败/不存在/folder 为空时隐藏且空目录保留导入入口、标记已播完与未播放常态进度确认使用 accent 而移除保留 error、AppTextButton 内联文字按钮不显式覆盖字号字重继承共享 labelLarge 的源码门禁）
-[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定筛选默认折叠为单行紧凑入口且展开状态可保存、展开后每组以 Column 纵排组标题与 FlowRow 芯片、相邻可点控件间距 8dp、收藏开关独立成行、PlaybackFilter/MediaTypeFilter 分组语义可区分，多选操作栏在加权区域内 FlowRow 换行且不存在窄条横向滚动，锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载，并锁定目录根路径返回描述与不存在/根目录空态使用通用返回上一页文案、队列主操作按状态显隐及多选标记已播完与未播放一致地经确认弹窗（默认聚焦取消、liveRegion、非危险确认色）二次确认，并锁定 AppTextButton 内联文字按钮不显式覆盖标签字号字重。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/folder/FolderControls.kt、FolderScreen.kt、FolderSelectionActionBar.kt、FolderMessages.kt、FolderContent.kt 与 strings_folder 中英资源
+[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、展开分组标题独占一行且收藏开关独立成行、默认折叠单行筛选入口与 rememberSaveable 展开状态、activeFolderFilterCount 纯规则、多选底栏经 W0 SelectionActionBar 主操作直出与低频收进更多菜单且无旧 FlowRow/横向滚动、筛选面板展开隐藏摘要行与双侧摘要控制、多选顶栏保留目录路径且单 AppTopBar 同元素切换、工具栏 FlowRow 换行与动画显隐、目录页可逆操作免确认直连 viewModel、全局提示通道投递与无自建 Snackbar/撤销映射、空闲/失败/不存在隐藏队列且空目录保留导入、队列触发 QueueMusic 与禁用 FileDownload、空目录全隐藏态隐藏说明与前往隐藏媒体入口、当前目录隐藏计数来源及 AppNavHost 接线、筛选分组 selectableGroup 带分组标题 contentDescription、面包屑与筛选摘要移入 Lazy 列表 header 首项而非 topBar、根路径返回描述与空态通用返回上一页文案、目录复用共享排序/播放队列组件与无私有副本、双窗格使用 shouldShowFolderDualPane 并传入 leftPaneVisible、AppTextButton 内联文字按钮不显式覆盖字号字重继承共享 label）
+[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定筛选默认折叠为单行紧凑入口且展开状态可保存、展开后每组以 Column 纵排组标题与 FlowRow 芯片、相邻可点控件间距 8dp、收藏开关独立成行、PlaybackFilter/MediaTypeFilter 分组语义可区分；锁定多选操作栏更名 FolderSelectionActionBar 并经 W0 SelectionActionBar 固定栏高、主操作（收藏/标签/更多/移除）直出、低频（重命名/全选/标记已看/未看/隐藏）收进更多菜单，多选顶栏同元素切换并保留当前目录相对路径，工具栏经 FlowRow 换行且筛选面板展开时隐藏摘要行，可逆操作不弹确认直接执行，非撤销消息走 LocalAppNoticeController 全局提示通道，队列菜单图标语义符合规范，并锁定 AppTextButton 内联文字按钮不显式覆盖标签字号字重。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,6 +25,18 @@ class FolderControlsStructureTest {
     }.readText(Charsets.UTF_8)
 
     private fun codeOf(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawCodeOf(relativePath))
+
+    private fun assertContainsAll(message: String, source: String, vararg snippets: String) {
+        snippets.forEach { snippet ->
+            assertTrue("$message：缺少 $snippet", source.contains(snippet))
+        }
+    }
+
+    private fun assertExcludesAll(message: String, source: String, vararg snippets: String) {
+        snippets.forEach { snippet ->
+            assertFalse("$message：不应包含 $snippet", source.contains(snippet))
+        }
+    }
 
     private fun blockStartingAt(source: String, openBraceIndex: Int): String {
         var depth = 0
@@ -89,32 +101,63 @@ class FolderControlsStructureTest {
     }
 
     @Test
-    fun selection_action_bar_wraps_actions_in_flow_row_without_horizontal_scroll() {
+    fun selection_action_bar_converges_into_shared_bar_with_overflow_menu() {
         val code = codeOf("ui/folder/FolderSelectionActionBar.kt")
-        val start = code.indexOf("internal fun SelectionActionBar(")
-        assertTrue("应找到 SelectionActionBar", start >= 0)
+        val start = code.indexOf("internal fun FolderSelectionActionBar(")
+        assertTrue("应找到 FolderSelectionActionBar", start >= 0)
         val bar = code.substring(start)
-        assertFalse("多选操作栏不得使用窄条横向滚动隐藏操作", bar.contains("horizontalScroll"))
-        assertFalse("多选操作栏不得依赖 rememberScrollState 横向滚动", bar.contains("rememberScrollState"))
-        assertTrue(
-            "多选操作栏在加权 FlowRow 内自动换行并保持 8dp 间距",
-            bar.contains("FlowRow(") &&
-                bar.contains("modifier = Modifier.weight(1f)") &&
-                bar.contains("horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
-                bar.contains("verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)"),
+        assertFalse("多选底栏不得使用横向滚动隐藏操作", bar.contains("horizontalScroll"))
+        assertFalse("多选底栏不得依赖 rememberScrollState", bar.contains("rememberScrollState"))
+        assertFalse("多选底栏不得再用 FlowRow 换行导致栏高抖动", bar.contains("FlowRow("))
+        assertContainsAll(
+            "多选底栏必须复用 W0 SelectionActionBar 与 SelectionActionBarButton 并保持必填 hint",
+            bar,
+            "SelectionActionBar(countText = selectionCountTitle)",
+            "SelectionActionBarButton(",
+            "AppIconButton(",
+            "AppIconButtonOptions(",
+            "hint =",
         )
-        assertTrue(
-            "多选操作栏保留 48dp 删除按钮、焦点 requester 与语义描述",
-            bar.contains("AppFocusIconButton(") &&
-                bar.contains("removeFocusRequester") &&
-                bar.contains("stateDescription = removeStateDescription") &&
-                bar.contains("contentDescription = selectionCountDescription") &&
-                bar.contains("liveRegion = LiveRegionMode.Polite"),
+        assertContainsAll(
+            "主操作直出：收藏、标签（Sell）、更多（MoreVert）与移除（DeleteOutline danger）",
+            bar,
+            "AppIcons.StarBorder",
+            "AppIcons.Star",
+            "AppIcons.Sell",
+            "AppIcons.MoreVert",
+            "AppIcons.DeleteOutline",
+            "tint = palette.danger",
         )
-        assertTrue(
-            "总时长文本必须置于 48dp 最小高度居中容器与 48dp 按钮顶行对齐",
-            Regex("""if \(summary\.totalDurationMs > 0L\) \{\s*Box\(\s*modifier = Modifier\.heightIn\(min = AppComponentTokens\.TouchTarget\),\s*contentAlignment = Alignment\.Center,\s*\)\s*\{\s*Text\(""")
-                .containsMatchIn(bar),
+        assertContainsAll(
+            "低频操作收进更多菜单：重命名、全选/取消全选、标记已播完、标记未播放（RotateCcw）与隐藏",
+            bar,
+            "AppDropdownMenu(",
+            "AppDropdownMenuItem(",
+            "folder_rename_title_content_description",
+            "folder_select_all",
+            "folder_deselect_all",
+            "folder_mark_watched_content_description",
+            "folder_mark_unwatched_content_description",
+            "folder_hide_content_description",
+            "AppIcons.CheckCircle",
+            "AppIcons.RotateCcw",
+            "AppIcons.VisibilityOff",
+        )
+        assertContainsAll(
+            "菜单关闭归还触发焦点并保留状态描述与数量播报",
+            bar,
+            "returnFocusRequester = moreMenuTriggerRequester",
+            "tagsStateDescription",
+            "watchedStateDescription",
+            "unwatchedStateDescription",
+            "hideStateDescription",
+            "removeStateDescription",
+        )
+        assertExcludesAll(
+            "多选底栏不得保留旧 AppFocusIconButton 或总时长堆叠元素",
+            bar,
+            "AppFocusIconButton",
+            "folder_selected_total_duration",
         )
     }
 
@@ -290,8 +333,21 @@ class FolderControlsStructureTest {
         val topBarBody = blockStartingAt(screen, topBarIndex + "topBar = ".length)
         assertFalse("topBar 不得再包含 BreadcrumbBar", topBarBody.contains("BreadcrumbBar("))
         assertFalse("topBar 不得再包含 ActiveFiltersSummaryRow", topBarBody.contains("ActiveFiltersSummaryRow("))
-        assertTrue("筛选入口位于工具栏同一行", topBarBody.contains("FolderFilterToggle("))
-        assertTrue("筛选面板只在展开时出现在工具栏下方", topBarBody.contains("if (showFilterEntry && filtersExpanded) {"))
+        assertTrue("筛选入口位于工具栏同一区域", topBarBody.contains("FolderFilterToggle("))
+        assertTrue(
+            "筛选面板只在展开时经 AnimatedVisibility 出现在工具栏下方",
+            topBarBody.contains("AnimatedVisibility(") &&
+                topBarBody.contains("visible = showFilterEntry && filtersExpanded") &&
+                topBarBody.contains("FilterChipsRow("),
+        )
+        assertTrue(
+            "筛选面板展开时隐藏单栏列表头摘要行，收起时才显示",
+            screen.contains("uiState.hasActiveFilters && !filtersExpanded"),
+        )
+        assertTrue(
+            "双窗格右栏筛选摘要由其面板展开状态隐藏，收起时才显示",
+            screen.contains("uiState.hasActiveFilters && !dualPaneFiltersExpanded"),
+        )
 
         val headerIndex = screen.indexOf("val listHeader:")
         assertTrue("FolderScreen 应构建 listHeader 首项内容", headerIndex >= 0)
@@ -362,100 +418,201 @@ class FolderControlsStructureTest {
     }
 
     @Test
-    fun folder_uses_shared_sort_queue_menus_and_undo_snackbar() {
+    fun folder_uses_shared_sort_queue_menus_and_global_notices() {
         val controls = rawCodeOf("ui/folder/FolderControls.kt")
-        assertFalse(
+        assertExcludesAll(
             "FolderControls 不得再保留私有排序与播放队列菜单副本",
-            controls.contains("fun sortStateDescription(") ||
-                controls.contains("fun SortMenuOption(") ||
-                controls.contains("fun PlayQueueMenu(") ||
-                controls.contains("fun sortFieldLabelText("),
+            controls,
+            "fun sortStateDescription(",
+            "fun SortMenuOption(",
+            "fun PlayQueueMenu(",
+            "fun sortFieldLabelText(",
         )
         val screen = codeOf("ui/folder/FolderScreen.kt")
-        assertTrue(
+        assertContainsAll(
             "目录页必须复用共享 AppSortMenu 与 AppPlayQueueMenu",
-            screen.contains("AppSortMenu(") &&
-                screen.contains("AppPlayQueueMenu(") &&
-                screen.contains("AppPlayQueueMenuItem("),
+            screen,
+            "AppSortMenu(",
+            "AppPlayQueueMenu(",
+            "AppPlayQueueMenuItem(",
         )
+        assertContainsAll(
+            "播放队列菜单触发器改 QueueMusic，播放全部保留 PlaylistPlay，导出/导入为带文字菜单项且禁用 FileDownload",
+            screen,
+            "triggerIcon = AppIcons.QueueMusic",
+            "icon = AppIcons.PlaylistPlay",
+            "icon = AppIcons.Download",
+            "icon = AppIcons.FileUpload",
+        )
+        assertExcludesAll(
+            "播放队列菜单不得使用 FileDownload 图标",
+            screen,
+            "AppIcons.FileDownload",
+        )
+        assertFolderQueueMenuGuards(screen)
+        assertFolderMessagesUseGlobalNotices(screen)
+    }
+
+    private fun assertFolderQueueMenuGuards(screen: String) {
         assertTrue(
             "加载中、加载失败、不存在或 folder 为空时不得展示播放队列主操作，正常空目录仍保留导入入口",
             Regex(
                 """val showQueueMenu = folder != null &&\s*!uiState\.isLoading &&\s*!uiState\.loadFailed &&\s*!uiState\.notFound""",
-            ).containsMatchIn(screen) &&
-                screen.contains("if (showQueueMenu) {") &&
-                screen.substringAfter("if (showQueueMenu) {").substringBefore("if (folder != null) {")
-                    .contains("enabled = !isImportingPlaylist"),
+            ).containsMatchIn(screen),
         )
+        assertContainsAll(
+            "加载中、加载失败、不存在或 folder 为空时不得展示播放队列主操作，正常空目录仍保留导入入口",
+            screen,
+            "if (showQueueMenu) {",
+        )
+        val queueMenuBlock = screen.substringAfter("if (showQueueMenu) {")
+            .substringBefore("if (folder != null) {")
         assertTrue(
-            "目录页消息必须映射共享 AppUndoSnackbarMessage 并经 showAppUndoSnackbar 展示与 AppUndoSnackbarHost 渲染",
-            screen.contains("toAppUndoSnackbarMessage(") &&
-                screen.contains("showAppUndoSnackbar(") &&
-                screen.contains("AppUndoSnackbarHost(hostState = snackbarHostState)"),
+            "队列菜单触发按钮绑定导入中禁用状态",
+            queueMenuBlock.contains("enabled = !isImportingPlaylist"),
+        )
+    }
+
+    private fun assertFolderMessagesUseGlobalNotices(screen: String) {
+        assertContainsAll(
+            "目录页消息必须经 LocalAppNoticeController 投递 AppNotice.plain 全局提示并解析本地化文案",
+            screen,
+            "LocalAppNoticeController.current",
+            "AppNotice.plain(",
+            "viewModel.messages.collectLatest",
+            "message.resolveText(context)",
+        )
+        assertExcludesAll(
+            "目录页不得再自建 Snackbar 宿主或调用旧撤销提示映射",
+            screen,
+            "snackbarHost",
+            "SnackbarHostState",
+            "AppUndoSnackbar",
+            "showAppUndoSnackbar",
+            "toAppUndoSnackbarMessage",
         )
         val messages = codeOf("ui/folder/FolderMessages.kt")
-        assertTrue(
-            "FolderMessages 只保留消息到共享模型的映射，不得再直接操作 SnackbarHostState",
-            messages.contains("AppUndoSnackbarMessage") &&
-                messages.contains("resolveAppSnackbarText(") &&
-                !messages.contains("SnackbarHostState") &&
-                !messages.contains("showSnackbar(") &&
-                !messages.contains("currentSnackbarData"),
+        assertContainsAll(
+            "FolderMessages 只保留消息文案解析，不得直接操作 SnackbarHostState 或撤销映射",
+            messages,
+            "resolveAppSnackbarText(",
+        )
+        assertExcludesAll(
+            "FolderMessages 不得直接操作 SnackbarHostState 或撤销映射",
+            messages,
+            "SnackbarHostState",
+            "showSnackbar(",
+            "currentSnackbarData",
+            "AppUndoSnackbarMessage",
         )
     }
 
     @Test
-    fun mark_watched_uses_confirmation_dialog_consistent_with_mark_unwatched() {
-        val controls = codeOf("ui/folder/FolderConfirmDialogs.kt")
-        val dialogStart = controls.indexOf("internal fun MarkWatchedConfirmDialog(")
-        assertTrue("应找到 MarkWatchedConfirmDialog", dialogStart >= 0)
-        val dialogBlock = controls.substring(dialogStart)
-        assertTrue(
-            "标记已播完确认弹窗必须默认聚焦取消、正文 polite liveRegion 且确认使用非危险 accent 色",
-            dialogBlock.contains("initialFocus = AlertDialogInitialFocus.DISMISS") &&
-                dialogBlock.contains("liveRegion = LiveRegionMode.Polite") &&
-                dialogBlock.contains("Text(confirmText, color = appColors.accent)") &&
-                !dialogBlock.contains("Text(confirmText, color = appColors.error)") &&
-                dialogBlock.contains("folder_mark_watched_dialog_title") &&
-                dialogBlock.contains("folder_mark_watched_dialog_message") &&
-                dialogBlock.contains("folder_mark_watched_dialog_confirm_state_description"),
-        )
-        val unwatchedStart = controls.indexOf("internal fun MarkUnwatchedConfirmDialog(")
-        assertTrue("应找到 MarkUnwatchedConfirmDialog", unwatchedStart >= 0)
-        val unwatchedBlock = controls.substring(unwatchedStart, dialogStart)
-        assertTrue(
-            "标记未播放确认弹窗必须默认聚焦取消、正文 polite liveRegion 且确认使用非危险 accent 色",
-            unwatchedBlock.contains("initialFocus = AlertDialogInitialFocus.DISMISS") &&
-                unwatchedBlock.contains("liveRegion = LiveRegionMode.Polite") &&
-                unwatchedBlock.contains("Text(confirmText, color = appColors.accent)") &&
-                !unwatchedBlock.contains("Text(confirmText, color = appColors.error)"),
-        )
-        val removeStart = controls.indexOf("internal fun RemoveSelectedMediaDialog(")
-        val removeEnd = controls.indexOf("internal fun MarkUnwatchedConfirmDialog(", removeStart)
-        assertTrue(
-            "移除媒体的破坏性确认按钮保留错误色",
-            removeStart >= 0 &&
-                removeEnd > removeStart &&
-                controls.substring(removeStart, removeEnd)
-                    .contains("Text(confirmText, color = appColors.error)"),
-        )
+    fun reversible_folder_operations_execute_directly_without_confirmation() {
         val screen = codeOf("ui/folder/FolderScreen.kt")
         assertTrue(
-            "FolderScreen 必须以 rememberSaveable 保存标记已播完确认弹窗状态并在选择清空时复位",
-            screen.contains("var showMarkWatchedDialog by rememberSaveable { mutableStateOf(false) }") &&
-                screen.contains("showMarkWatchedDialog = false"),
+            "可逆操作直接调用 ViewModel：移除、隐藏、标记已看/未看、批量收藏",
+            screen.contains("onRequestRemoveItem = { mediaId, _ -> viewModel.removeMedia(mediaId) }") &&
+                screen.contains("onHideItem = viewModel::hideMedia") &&
+                screen.contains("onMarkSelectedWatched = viewModel::markSelectedWatched") &&
+                screen.contains("onMarkSelectedUnwatched = viewModel::resetSelectedWatched") &&
+                screen.contains("onHideSelected = viewModel::hideSelectedMedia") &&
+                screen.contains("onRemoveSelected = viewModel::removeSelectedMedia"),
         )
         assertTrue(
-            "多选操作栏请求标记已播完必须先打开确认弹窗而非直接写入进度",
-            screen.contains("onRequestMarkWatched = {") &&
-                screen.contains("if (selectedMediaIds.isNotEmpty()) showMarkWatchedDialog = true") &&
-                !screen.contains("onRequestMarkWatched = onMarkSelectedWatched"),
+            "多选底栏回调直接触发最终动作，不打开确认弹窗",
+            screen.contains("onRequestMarkWatched = onMarkSelectedWatched") &&
+                screen.contains("onRequestMarkUnwatched = onMarkSelectedUnwatched") &&
+                screen.contains("onRequestHide = onHideSelected") &&
+                screen.contains("onRequestRemove = onRemoveSelected"),
         )
+        assertFalse(
+            "目录页不得再保留移除/标记已看/标记未看的确认弹窗与状态",
+            screen.contains("RemoveSelectedMediaDialog(") ||
+                screen.contains("MarkWatchedConfirmDialog(") ||
+                screen.contains("MarkUnwatchedConfirmDialog(") ||
+                screen.contains("showRemoveDialog") ||
+                screen.contains("showMarkWatchedDialog") ||
+                screen.contains("showMarkUnwatchedDialog"),
+        )
+    }
+
+    @Test
+    fun selection_mode_top_bar_keeps_directory_path_and_uses_single_top_bar() {
+        val screen = codeOf("ui/folder/FolderScreen.kt")
         assertTrue(
-            "确认弹窗确认后才调用 onMarkSelectedWatched 并归还更多操作触发焦点",
-            screen.contains("MarkWatchedConfirmDialog(") &&
-                screen.contains("returnFocusRequester = selectionMoreFocusRequester") &&
-                screen.contains("onMarkSelectedWatched()"),
+            "多选顶栏在同一 AppTopBar 上切换标题与副标题，副标题保留当前目录相对路径",
+            screen.contains("val topBarTitle = if (uiState.selectionMode) {") &&
+                screen.contains("val selectionPathLabel = if (uiState.currentPath.isEmpty()) {") &&
+                screen.contains("displayFolderName") &&
+                screen.contains("uiState.selectionMode -> selectionPathLabel") &&
+                screen.contains("uiState.selectionMode -> stringResource(R.string.folder_exit_selection)"),
+        )
+        assertEquals(
+            "目录页顶栏只保留一个 AppTopBar 调用，多选状态就地切换而非双元素交叉淡入淡出",
+            1,
+            Regex("""\bAppTopBar\(""").findAll(screen).count(),
+        )
+    }
+
+    @Test
+    fun folder_toolbar_wraps_in_flow_row_and_animates_filter_panel_and_bottom_bar() {
+        val screen = codeOf("ui/folder/FolderScreen.kt")
+        assertContainsAll(
+            "工具栏经 FlowRow 换行并保持 8dp 间距与居中对齐",
+            screen,
+            "FlowRow(",
+            "horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)",
+            "verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)",
+            "itemVerticalAlignment = Alignment.CenterVertically",
+        )
+        assertContainsAll(
+            "视图切换与顶栏搜索改用 W0 AppIconButton 并传必填 hint",
+            screen,
+            "hint = viewModeLabel",
+            "hint = folderSearchLabel",
+        )
+        assertExcludesAll(
+            "视图切换与顶栏搜索不得使用旧 AppFocusIconButton",
+            screen,
+            "AppFocusIconButton",
+        )
+        assertContainsAll(
+            "筛选面板与多选底栏显隐使用 Motion.Enter/Motion.Exit 淡入淡出与位移",
+            screen,
+            "AnimatedVisibility(",
+            "Motion.Enter.spec",
+            "Motion.Exit.spec",
+            "Motion.Enter.offsetY",
+            "Motion.Exit.offsetY",
+            "enter = visibilityEnter",
+            "exit = visibilityExit",
+        )
+        assertContainsAll(
+            "多选操作栏移入 Scaffold bottomBar，顶部不再为多选操作栏叠加遮挡高度",
+            screen,
+            "bottomBar = {",
+            "FolderSelectionActionBar(",
+        )
+        assertExcludesAll(
+            "多选操作栏不得再使用旧固定高度常量",
+            screen,
+            "selectionActionBarHeightDp",
+        )
+        assertContainsAll(
+            "双窗格条件改用 shouldShowFolderDualPane 并在叶目录保留左栏",
+            screen,
+            "shouldShowFolderDualPane(",
+            "searchActive = uiState.isSearchActive",
+            "searchExpanded = searchExpanded",
+            "leftPaneVisible = !uiState.isSearchActive && !searchExpanded",
+        )
+        assertExcludesAll(
+            "目录页不得残留旧颜色 token、旧 MaterialTheme 字阶与旧撤销组件",
+            screen,
+            "appColors",
+            "MaterialTheme.typography",
+            "AppUndoSnackbarHost",
         )
     }
 

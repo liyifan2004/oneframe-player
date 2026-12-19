@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test 与 kotlinx.coroutines（CompletableDeferred/CancellationException/Job/SupervisorJob/launch）；依赖主源码 data.ImportTaskState/ImportTaskTracker/ImportTaskRunner/MediaRepository 与 testing 的 FakeImportedFolderDao/FakeMediaItemDao
-[OUTPUT]: 导出 ImportTaskTest（任务状态机防重复/终态消费、并发 tryStart 仅单一成功、空计划拒绝且不进入 Running、应用级作用域存活、取消与失败时事务整体回滚、后台导入状态流转）
-[POS]: data 层导入任务与事务语义的 JVM 单元测试，锁定离开页面不取消、原子回滚与结果保留供消费的行为。
+[INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test 与 kotlinx.coroutines（CompletableDeferred/CancellationException/Job/SupervisorJob/launch）；依赖主源码 data.ImportTaskState/ImportCancellationSignal/ImportTaskTracker/ImportTaskRunner/MediaImportDelegate/MediaResumeLedger/MediaRepository 与 testing 的 FakeImportedFolderDao/FakeMediaItemDao
+[OUTPUT]: 导出 ImportTaskTest（任务状态机防重复/进度更新/取消信号/终态消费、并发 tryStart 仅单一成功、空计划拒绝且不进入 Running、应用级作用域存活、取消与失败时事务整体回滚、后台导入进度/取消/状态流转）
+[POS]: data 层导入任务与事务语义的 JVM 单元测试，锁定离开页面不取消、进度上报、取消令牌在事务内触发整体回滚与结果保留供消费的行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -72,14 +72,14 @@ class ImportTaskTest {
         val tracker = ImportTaskTracker()
         assertEquals(ImportTaskState.Idle, tracker.state.value)
         assertTrue(tracker.tryStart())
-        assertEquals(ImportTaskState.Running, tracker.state.value)
+        assertEquals(ImportTaskState.Running(), tracker.state.value)
         assertFalse(tracker.tryStart())
 
         tracker.succeed(summary = summary, sourcePaths = setOf("Movies"))
         val succeeded = tracker.state.value as ImportTaskState.Succeeded
         assertEquals(summary, succeeded.summary)
         assertEquals(setOf("Movies"), succeeded.sourcePaths)
-        assertFalse(tracker.consume(ImportTaskState.Running))
+        assertFalse(tracker.consume(ImportTaskState.Running()))
         assertTrue(tracker.consume(succeeded))
         assertEquals(ImportTaskState.Idle, tracker.state.value)
         assertFalse(tracker.consume(succeeded))
@@ -202,7 +202,7 @@ class ImportTaskTest {
         val plans = listOf(plan("Movies", "content://media/1"))
 
         assertTrue(repository.startImportFolders(plans))
-        assertEquals(ImportTaskState.Running, repository.importTaskState.value)
+        assertEquals(ImportTaskState.Running(completedFolders = 0, totalFolders = 1), repository.importTaskState.value)
         assertFalse(repository.startImportFolders(plans))
         gate.complete(Unit)
         advanceUntilIdle()
@@ -237,6 +237,99 @@ class ImportTaskTest {
     }
 
     @Test
+    fun tracker_updates_progress_and_cancel_signal_only_while_running() {
+        val tracker = ImportTaskTracker()
+        assertFalse(tracker.requestCancel())
+        assertTrue(tracker.tryStart())
+        assertEquals(ImportTaskState.Running(0, 0), tracker.state.value)
+        tracker.updateProgress(completedFolders = 1, totalFolders = 3)
+        assertEquals(ImportTaskState.Running(1, 3), tracker.state.value)
+        tracker.updateProgress(completedFolders = 9, totalFolders = 3)
+        assertEquals(ImportTaskState.Running(3, 3), tracker.state.value)
+        tracker.updateProgress(completedFolders = -1, totalFolders = 3)
+        assertEquals(ImportTaskState.Running(0, 3), tracker.state.value)
+        assertFalse(tracker.cancellationSignal.isCancelled)
+        assertTrue(tracker.requestCancel())
+        assertTrue(tracker.cancellationSignal.isCancelled)
+        tracker.cancelled()
+        assertEquals(ImportTaskState.Cancelled, tracker.state.value)
+        assertFalse(tracker.requestCancel())
+        tracker.updateProgress(completedFolders = 2, totalFolders = 3)
+        assertEquals(ImportTaskState.Cancelled, tracker.state.value)
+        assertTrue(tracker.consume(ImportTaskState.Cancelled))
+        assertEquals(ImportTaskState.Idle, tracker.state.value)
+    }
+
+    @Test
+    fun runner_reports_folder_progress_and_cancels_with_full_rollback() = runTest {
+        val mediaDao = FakeMediaItemDao()
+        val folderDao = FakeImportedFolderDao(mediaDao = mediaDao)
+        val ledger = MediaResumeLedger(folderDao, mediaDao, null, null)
+        val importScope = CoroutineScope(StandardTestDispatcher(testScheduler))
+        val delegate = MediaImportDelegate(folderDao, mediaDao, ledger, importScope)
+        val gate = CompletableDeferred<Unit>()
+        mediaDao.beforeInsertAll = { gate.await() }
+        val plans = listOf(
+            plan("Movies", "content://media/1"),
+            plan("Music", "content://media/2"),
+        )
+
+        assertTrue(delegate.start(plans))
+        runCurrent()
+        assertEquals(ImportTaskState.Running(completedFolders = 0, totalFolders = 2), delegate.state.value)
+        assertTrue(delegate.cancel())
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(ImportTaskState.Cancelled, delegate.state.value)
+        assertTrue(folderDao.currentFolders().isEmpty())
+        assertTrue(mediaDao.currentItems().isEmpty())
+        assertTrue(delegate.consume(ImportTaskState.Cancelled))
+        assertEquals(ImportTaskState.Idle, delegate.state.value)
+        importScope.coroutineContext[Job]?.cancel()
+    }
+
+    @Test
+    fun delegate_import_folders_reports_progress_and_token_cancel_rolls_back() = runTest {
+        val mediaDao = FakeMediaItemDao()
+        val folderDao = FakeImportedFolderDao(mediaDao = mediaDao)
+        val ledger = MediaResumeLedger(folderDao, mediaDao, null, null)
+        val delegate = MediaImportDelegate(folderDao, mediaDao, ledger, backgroundScope)
+        val plans = listOf(
+            plan("Movies", "content://media/1"),
+            plan("Music", "content://media/2"),
+        )
+        val progress = mutableListOf<Pair<Int, Int>>()
+
+        val summary = delegate.importFolders(
+            plans = plans,
+            nowMs = 1L,
+            onProgress = { completed, total -> progress += completed to total },
+        )
+        assertEquals(2, summary.foldersImported)
+        assertEquals(listOf(0 to 2, 1 to 2, 2 to 2), progress)
+
+        val signal = ImportCancellationSignal()
+        val cancelProgress = mutableListOf<Pair<Int, Int>>()
+        val failure = runCatching {
+            delegate.importFolders(
+                plans = listOf(plan("TV", "content://media/3"), plan("Docs", "content://media/4")),
+                nowMs = 2L,
+                cancellation = signal,
+                onProgress = { completed, total ->
+                    cancelProgress += completed to total
+                    if (completed == 1) signal.cancel()
+                },
+            )
+        }.exceptionOrNull()
+
+        assertTrue(failure is CancellationException)
+        assertEquals(listOf("Movies", "Music"), folderDao.currentFolders().map { it.sourcePath })
+        assertEquals(2, mediaDao.currentItems().size)
+        assertEquals(listOf(0 to 2, 1 to 2), cancelProgress)
+    }
+
+    @Test
     fun tracker_concurrent_try_start_allows_single_winner() {
         val tracker = ImportTaskTracker()
         val threads = 8
@@ -259,7 +352,7 @@ class ImportTaskTest {
             pool.shutdownNow()
         }
         assertEquals(1, winners.get())
-        assertEquals(ImportTaskState.Running, tracker.state.value)
+        assertEquals(ImportTaskState.Running(), tracker.state.value)
     }
 
     @Test

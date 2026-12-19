@@ -1,24 +1,27 @@
 /*
-[INPUT]: 依赖 Compose foundation（Column、Spacer、height、heightIn、verticalScroll、rememberScrollState）、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、platform.LocalDensity、domain.ScreenLayoutPolicy、semantics（liveRegion、paneTitle、stateDescription、semantics）、ui.res.pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 ui.theme（AppLayout、appColors、Spacing）；依赖同包 PendingPlaylistImport；焦点控件复用 ui.components 的 AppTextButton
-[OUTPUT]: 导出 internal 可组合 PlaylistImportConfirmDialog（播放列表导入确认弹窗）与 unmatchedPreviewTitles 纯规则
-[POS]: ui/folder 的播放列表导入确认弹窗层。FolderRoute 在 pendingImport 非空时挂载，按复数资源逐行展示匹配/未匹配/重复跳过数量摘要，各行在合并语义的单一 polite liveRegion 容器中渲染而不使用硬编码换行拼接，显示文件名兜底匹配数量与最多 5 条未匹配条目标题（每条允许两行省略，长文件名与大字号可辨）便于核对，并保留顺序播放说明；正文限制最大高度并可垂直滚动，超大字号（≥1.5×）时未匹配标题折叠为前 2 条并把其余计入「还有 N 条」；「开始播放」回调确认，「取消」或返回键关闭且不写入播放队列；数量与状态描述使用复数资源，标题不重复 liveRegion（仅摘要正文播报）；弹窗经 AppAlertDialog（默认聚焦确认）。
+[INPUT]: 依赖 Compose foundation（Column/Row/Spacer/fillMaxWidth/height）、Material3（Text）、ui.components（AppBottomSheet、AppButton、AppButtonVariant、rememberTelevisionOrKeyboardInput、restoreFocusOrFallback）、platform.LocalDensity、runtime（DisposableEffect、rememberUpdatedState）、ui.platform.LocalFocusManager、domain.ScreenLayoutPolicy、semantics（liveRegion、paneTitle、stateDescription、heading）、ui.res.pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 ui.theme（AppTextStyles、Spacing、appDesignPalette）；依赖同包 PendingPlaylistImport
+[OUTPUT]: 导出 internal 可组合 PlaylistImportConfirmDialog（播放列表导入确认底部弹层）与 unmatchedPreviewTitles 纯规则
+[POS]: ui/folder 的播放列表导入确认弹层。FolderRoute 在 pendingImport 非空时挂载，经 W0 AppBottomSheet 呈现（可下滑关闭等于取消，内容由弹层自身滚动容器承载）；按复数资源逐行展示匹配/未匹配/重复跳过数量摘要，各行在合并语义的单一 polite liveRegion 容器中渲染而不使用硬编码换行拼接，显示文件名兜底匹配数量与最多 5 条未匹配条目标题（每条允许两行省略，长文件名与大字号可辨）便于核对，并保留顺序播放说明；超大字号（≥1.5×）时未匹配标题折叠为前 2 条并把其余计入「还有 N 条」；底部按钮经 W0 AppButton 呈现取消（secondary）与开始播放（primary），两按钮等宽并携带复数状态描述，标题 heading、正文 body；弹层销毁时在 TV/键盘输入下经父窗口归还队列菜单触发焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -30,13 +33,14 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppTextButton
-import com.liyifan.oneframe.ui.theme.AppLayout
-import com.liyifan.oneframe.ui.theme.AppSize
+import com.liyifan.oneframe.ui.components.AppBottomSheet
+import com.liyifan.oneframe.ui.components.AppButton
+import com.liyifan.oneframe.ui.components.AppButtonVariant
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.components.restoreFocusOrFallback
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 /** 超大字号下折叠未匹配标题预览，保留前 2 条并把其余计入「还有 N 条」。 */
 internal fun unmatchedPreviewTitles(unmatchedTitles: List<String>, largeFont: Boolean): List<String> = if (largeFont) unmatchedTitles.take(2) else unmatchedTitles
@@ -48,6 +52,7 @@ internal fun PlaylistImportConfirmDialog(
     onDismiss: () -> Unit,
     returnFocusRequester: FocusRequester? = null,
 ) {
+    val palette = appDesignPalette
     val title = if (pending.unmatchedCount > 0) {
         stringResource(R.string.folder_playlist_import_partial_title)
     } else {
@@ -119,93 +124,94 @@ internal fun PlaylistImportConfirmDialog(
     val confirmText = stringResource(R.string.folder_playlist_import_start)
     val dismissStateDescription = stringResource(R.string.folder_playlist_import_dismiss_state_description)
     val cancelText = stringResource(R.string.folder_cancel)
-    AppAlertDialog(
+    val parentFocusManager = LocalFocusManager.current
+    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    val currentReturnFocusRequester by rememberUpdatedState(returnFocusRequester)
+    val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)
+    AppBottomSheet(
         onDismissRequest = onDismiss,
-        initialFocus = AlertDialogInitialFocus.CONFIRM,
-        returnFocusRequester = returnFocusRequester,
         modifier = Modifier.semantics { paneTitle = paneTitleText },
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = appColors.surfaceElevated,
-        titleContentColor = appColors.textPrimary,
-        textContentColor = appColors.textSecondary,
-        title = {
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = AppTextStyles.title,
+                color = palette.textPrimary,
                 modifier = Modifier.semantics { heading() },
             )
-        },
-        text = {
+            Spacer(Modifier.height(Spacing.s8))
             Column(
-                modifier = Modifier
-                    .heightIn(max = AppLayout.dialogMaxHeight)
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    liveRegion = LiveRegionMode.Polite
+                },
+                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             ) {
-                Column(
-                    modifier = Modifier.semantics(mergeDescendants = true) {
-                        liveRegion = LiveRegionMode.Polite
-                    },
-                ) {
-                    summaryLines.forEach { line ->
-                        Text(
-                            text = line,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-                if (unmatchedListTitle != null) {
-                    Spacer(Modifier.height(Spacing.s8))
+                summaryLines.forEach { line ->
                     Text(
-                        text = unmatchedListTitle,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = appColors.textSecondary,
+                        text = line,
+                        style = AppTextStyles.body,
+                        color = palette.textPrimary,
                     )
-                    previewUnmatchedTitles.forEach { unmatchedTitle ->
-                        Text(
-                            text = unmatchedTitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = appColors.textTertiary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (unmatchedMoreLine != null) {
-                        Text(
-                            text = unmatchedMoreLine,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = appColors.textTertiary,
-                        )
-                    }
                 }
+            }
+            if (unmatchedListTitle != null) {
                 Spacer(Modifier.height(Spacing.s8))
                 Text(
-                    text = confirmNote,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
+                    text = unmatchedListTitle,
+                    style = AppTextStyles.label,
+                    color = palette.textSecondary,
+                )
+                previewUnmatchedTitles.forEach { unmatchedTitle ->
+                    Text(
+                        text = unmatchedTitle,
+                        style = AppTextStyles.caption,
+                        color = palette.textTertiary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (unmatchedMoreLine != null) {
+                    Text(
+                        text = unmatchedMoreLine,
+                        style = AppTextStyles.caption,
+                        color = palette.textTertiary,
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.s8))
+            Text(
+                text = confirmNote,
+                style = AppTextStyles.caption,
+                color = palette.textTertiary,
+            )
+            Spacer(Modifier.height(Spacing.s12))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+            ) {
+                AppButton(
+                    text = cancelText,
+                    onClick = onDismiss,
+                    variant = AppButtonVariant.Secondary,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { stateDescription = dismissStateDescription },
+                )
+                AppButton(
+                    text = confirmText,
+                    onClick = onConfirm,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { stateDescription = confirmStateDescription },
                 )
             }
-        },
-        confirmButton = {
-            AppTextButton(
-                onClick = onConfirm,
-                modifier = Modifier
-                    .heightIn(min = AppSize.TouchTarget)
-                    .semantics {
-                        stateDescription = confirmStateDescription
-                    },
-            ) {
-                Text(confirmText, color = appColors.accent)
-            }
-        },
-        dismissButton = {
-            AppTextButton(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .heightIn(min = AppSize.TouchTarget)
-                    .semantics { stateDescription = dismissStateDescription },
-            ) {
-                Text(cancelText, color = appColors.textSecondary)
-            }
-        },
-    )
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            if (!currentTelevisionOrKeyboardInput) return@onDispose
+            val requester = currentReturnFocusRequester ?: return@onDispose
+            parentFocusManager.restoreFocusOrFallback(requester)
+        }
+    }
 }

@@ -1,15 +1,15 @@
 /*
-[INPUT]: 依赖 Compose foundation（Box/Row/Column/LazyColumn/itemsIndexed/PaddingValues/verticalScroll/rememberScrollState）、Material3（Icon/Text/MaterialTheme）、图标（Search/FolderOpen）、语义 liveRegion、ui.res.stringResource 与 R.string 导入搜索资源；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner、importedFolderStatus、normalizeImportedFolderPaths；依赖 ui.components（EmptyState、AppPrimaryButton、SectionHeader）、ui.theme
-[OUTPUT]: 导出内部可组合函数 FolderSearchResults（每个命中文件夹独立完整路径卡片，支持传入本地化 rootLabel）与 FolderSearchContextRow（祖先上下文行）
-[POS]: ui/importflow 的搜索态结果渲染层。仅渲染 FolderTreeSearchPolicy 命中行，每个命中项作为独立卡片并展示从存储根到该文件夹的完整路径，避免共享祖先上下文断裂；标题、路径与卡片统一叠加 groupedInset 与 rowContentInset 形成 16dp 栅格；已导入判定按预归一化集合 O(路径段数) 计算；限制访问横幅转发「选择更多视频」回调；搜索结果计数（SectionHeader 合并子节点）与无结果空态由 EmptyState 统一播报 polite liveRegion，无结果空态可滚动并消费 bottomInset/IME 避免键盘遮挡清除按钮；空态与计数文案取自字符串资源；列表与空态按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中。
+[INPUT]: 依赖 Compose foundation（Box/BoxWithConstraints/LazyColumn/itemsIndexed/PaddingValues/verticalScroll/rememberScrollState）、Material3（Icon/Text）、语义 liveRegion、ui.res.stringResource 与 R.string 导入搜索资源；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree、ScreenLayoutPolicy；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner、importedFolderStatus、normalizeImportedFolderPaths；依赖 ui.components（EmptyState、AppPrimaryButton、SectionHeader）、ui.theme（appDesignPalette、AppIconSize、AppIcons、AppLayout、AppSpacing、Spacing、AppTextStyles、Motion、tabular）
+[OUTPUT]: 导出内部可组合函数 FolderSearchResults（每个命中文件夹独立完整路径卡片，标题在上、路径说明在下，支持传入本地化 rootLabel）与 FolderSearchContextRow（祖先上下文行）
+[POS]: ui/importflow 的搜索态结果渲染层。仅渲染 FolderTreeSearchPolicy 命中行，每个命中项作为独立卡片，路径说明经 FolderNodeRow 的 pathLabel 放在标题下方（caption 13/400），避免共享祖先上下文断裂；标题、路径与卡片统一叠加 groupedInset 与 rowContentInset 形成 16dp 栅格；已导入判定按预归一化集合 O(路径段数) 计算；限制访问横幅复用 LimitedAccessBanner；搜索无结果空态使用 SearchOff 图标并由 EmptyState 统一播报 polite liveRegion，可滚动并消费 bottomInset/IME 避免键盘遮挡清除按钮；卡片入场使用 LazyItemScope 的 Motion.Enter / Motion.Exit；列表与空态按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.importflow
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -53,10 +52,12 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun FolderSearchResults(
     rows: List<FolderTreeSearchRow>,
@@ -65,7 +66,7 @@ internal fun FolderSearchResults(
     importedSourcePaths: Set<String> = emptySet(),
     limitedAccess: Boolean,
     onOpenSettings: () -> Unit,
-    onRequestMoreAccess: (() -> Unit)? = null,
+    onRequestMoreAccess: () -> Unit,
     onEnterDirectory: (String) -> Unit,
     onToggleSelection: (String) -> Unit,
     onClearSearch: () -> Unit,
@@ -105,7 +106,7 @@ internal fun FolderSearchResults(
                 contentAlignment = Alignment.Center,
             ) {
                 EmptyState(
-                    icon = AppIcons.Search,
+                    icon = AppIcons.SearchOff,
                     title = stringResource(R.string.import_search_no_results_title),
                     description = stringResource(R.string.import_search_no_results_description),
                     action = {
@@ -157,40 +158,30 @@ internal fun FolderSearchResults(
                         if (resolvedRootLabel.isNotEmpty()) add(resolvedRootLabel)
                         addAll(row.node.path.split('/').filter { it.isNotEmpty() })
                     }
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = pathSegments.joinToString(separator = pathSeparator),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = appColors.textTertiary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(
-                                start = Spacing.s8,
-                                end = Spacing.s8,
-                                top = AppSpacing.cardGap,
-                                bottom = Spacing.s4,
+                    GroupedRowContainer(
+                        isFirst = true,
+                        isLast = true,
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = Motion.Enter.spec,
+                            fadeOutSpec = Motion.Exit.spec,
+                        ),
+                    ) {
+                        FolderNodeRow(
+                            node = row.node,
+                            selected = row.node.path in selectedPaths,
+                            coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(
+                                row.node.path,
+                                selectedPaths,
                             ),
+                            onEnter = { onEnterDirectory(row.node.path) },
+                            onToggleSelection = { onToggleSelection(row.node.path) },
+                            importedStatus = importedFolderStatus(
+                                row.node.path,
+                                normalizedImportedPaths,
+                            ),
+                            enabled = enabled,
+                            pathLabel = pathSegments.joinToString(separator = pathSeparator),
                         )
-                        GroupedRowContainer(
-                            isFirst = true,
-                            isLast = true,
-                        ) {
-                            FolderNodeRow(
-                                node = row.node,
-                                selected = row.node.path in selectedPaths,
-                                coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(
-                                    row.node.path,
-                                    selectedPaths,
-                                ),
-                                onEnter = { onEnterDirectory(row.node.path) },
-                                onToggleSelection = { onToggleSelection(row.node.path) },
-                                importedStatus = importedFolderStatus(
-                                    row.node.path,
-                                    normalizedImportedPaths,
-                                ),
-                                enabled = enabled,
-                            )
-                        }
                     }
                 }
             }
@@ -200,6 +191,7 @@ internal fun FolderSearchResults(
 
 @Composable
 internal fun FolderSearchContextRow(node: ImportFolderTreeNode) {
+    val palette = appDesignPalette
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -209,14 +201,14 @@ internal fun FolderSearchContextRow(node: ImportFolderTreeNode) {
         Icon(
             imageVector = AppIcons.FolderOpen,
             contentDescription = null,
-            tint = appColors.textTertiary,
-            modifier = Modifier.size(AppIconSize.s18),
+            tint = palette.textTertiary,
+            modifier = Modifier.size(AppIconSize.control),
         )
         Spacer(Modifier.width(Spacing.s8))
         Text(
             text = node.name,
-            style = MaterialTheme.typography.bodyMedium,
-            color = appColors.textSecondary,
+            style = AppTextStyles.body,
+            color = palette.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),

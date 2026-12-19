@@ -72,7 +72,7 @@
     <string name="import_names_separator">", "</string>
     <string name="import_selected_folder_remove">Remove</string>
     <string name="import_selected_folder_remove_description">Deselect %1$s</string>
-    <string name="import_selected_folders_manage">View or remove</string>
+    <string name="import_selected_folders_manage">Manage</string>
     <string name="import_close">Close</string>
     <string name="import_folder_select_content_description">Select %1$s</string>
     <string name="import_search_path_separator"> › </string>
@@ -154,4 +154,13 @@
     </plurals>
     <string name="import_scan_cancelled_title">Scan cancelled</string>
     <string name="import_scan_cancelled_description">Local media has not been scanned yet. Rescan to choose folders to import.</string>
+    <string name="import_limited_access_title">Limited media access</string>
+    <string name="import_permission_needed_title">Media permission needed</string>
+    <string name="import_cancel_import">Cancel import</string>
+    <string name="import_import_cancelled">Import cancelled</string>
+    <string name="import_importing_progress_format">Importing %1$d of %2$d folders</string>
+    <plurals name="import_selection_summary_format">
+        <item quantity="one">%1$d folder · %2$d media · %3$s</item>
+        <item quantity="other">%1$d folders · %2$d media · %3$s</item>
+    </plurals>
 </resources>

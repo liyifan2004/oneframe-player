@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt 与 FolderMediaGridTile.kt
-[OUTPUT]: 导出 FolderMetaAndActionGateTest（目录媒体列表行复用共享 MediaListRow 与 FolderMediaMetaBlock 短信息块合并、网格卡复用 AppMediaCard、FolderRowActions 固定收藏星标/更多按钮槽位与操作顺序、相邻操作按钮间距 >= AppSpacing.controlGap、行尾图标色与共享 MediaListRow shapes.small 圆角统一源码门禁，4 个用例）
-[POS]: test/ui/folder 的目录条目设计原则回归门禁。锁定类型/状态/排序依据合入同一 FlowRow 短信息块，以及网格卡与列表行操作区固定显示收藏星标与更多按钮且位置不随收藏状态变化。
+[OUTPUT]: 导出 FolderMetaAndActionGateTest（目录媒体列表行复用共享 MediaListRow 与 FolderMediaMetaBlock 短信息块合并、网格卡复用 AppMediaCard、网格卡非多选态底栏始终显示可见更多按钮（触屏仅更多、TV/键盘另加左置收藏星标）、相邻操作按钮间距 >= AppSpacing.controlGap、行尾图标色与共享 MediaListRow shapes.small 圆角统一源码门禁，4 个用例）
+[POS]: test/ui/folder 的目录条目设计原则回归门禁。锁定类型/状态/排序依据合入同一 FlowRow 短信息块，以及网格卡底栏在触屏也提供可见更多入口（经 AppIconButton 带 hint），TV/键盘输入保留左置收藏星标与更多按钮顺序且位置不随收藏状态变化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -59,7 +59,7 @@ class FolderMetaAndActionGateTest {
             metaCode.contains("R.string.folder_list_meta_combined_format") &&
                 metaCode.contains("sortMetaText != baseMetaText") &&
                 metaCode.contains("maxLines = 1") &&
-                Regex("""bodySmall\.tabular\(\)""").containsMatchIn(metaCode),
+                Regex("""AppTextStyles\.caption\.tabular\(\)""").containsMatchIn(metaCode),
         )
         assertFalse(
             "MediaMetaText 不得拆成多个 Text 或允许换行",
@@ -97,12 +97,22 @@ class FolderMetaAndActionGateTest {
     }
 
     @Test
-    fun inline_favorite_star_is_hidden_on_touch_and_kept_for_keyboard_or_tv() {
+    fun grid_tile_more_entry_is_visible_on_touch_and_favorite_stays_for_keyboard_or_tv() {
         val grid = codeOf("ui/folder/FolderMediaGridTile.kt")
         assertTrue(
-            "网格卡触屏不显示常驻操作行，仅 TV 与键盘输入保留",
-            grid.contains("!isSelectionMode && keyboardOrTvInput") &&
-                grid.contains("rememberTelevisionOrKeyboardInput()"),
+            "网格卡非多选态底栏始终可见（经 AnimatedVisibility 进出），触屏也有可见更多入口",
+            grid.contains("AnimatedVisibility(") &&
+                grid.contains("visible = !isSelectionMode") &&
+                grid.contains("rememberTelevisionOrKeyboardInput()") &&
+                grid.contains("MediaMoreActionsButton(") &&
+                grid.contains("horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)"),
+        )
+        assertTrue(
+            "触屏网格卡仅显示更多按钮，TV 与键盘输入才额外显示收藏星标",
+            Regex("""if \(keyboardOrTvInput\) \{\s*FavoriteToggleButton\(""").containsMatchIn(grid) &&
+                grid.substringAfter("if (keyboardOrTvInput) {")
+                    .substringBefore("MediaMoreActionsButton(")
+                    .contains("FavoriteToggleButton("),
         )
         val items = codeOf("ui/folder/FolderMediaItems.kt")
         assertFalse("列表行不再常驻收藏星标按钮", items.contains("FavoriteToggleButton("))
@@ -150,12 +160,12 @@ class FolderMetaAndActionGateTest {
         val favoriteBlock = menu.substring(favoriteStart)
         assertTrue(
             "目录行尾更多按钮常态必须使用 textTertiary，与收藏星标未选态及搜索/收藏/历史行尾一致",
-            moreBlock.contains("tint = appColors.textTertiary") &&
-                !moreBlock.contains("tint = appColors.textSecondary"),
+            moreBlock.contains("tint = appDesignPalette.textTertiary") &&
+                !moreBlock.contains("tint = appDesignPalette.textSecondary"),
         )
         assertTrue(
             "收藏星标未选态保持 textTertiary、已收藏使用 accent",
-            favoriteBlock.contains("tint = if (isFavorite) appColors.accent else appColors.textTertiary"),
+            favoriteBlock.contains("tint = if (isFavorite) appDesignPalette.accent else appDesignPalette.textTertiary"),
         )
         val items = codeOf("ui/folder/FolderMediaItems.kt")
         val mediaRowStart = items.indexOf("internal fun MediaListRow(")

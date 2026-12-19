@@ -77,6 +77,8 @@ OUTLINED_FIELD_RE = re.compile(r"(?<!App)OutlinedTextField\(")
 ICON_BUTTON_RE = re.compile(r"(?<!App)(?<!AppFocus)IconButton\(")
 APP_COLORS_RE = re.compile(r"\bappColors\.")
 LOCAL_APP_COLORS_RE = re.compile(r"\bLocalAppColors\b")
+# 新色板入口 appDesignPalette 与旧别名 appColors 同为语义 token 引用，两者都计入 token 覆盖率分子。
+DESIGN_PALETTE_RE = re.compile(r"\bappDesignPalette\b")
 LEGACY_TYPOGRAPHY_RE = re.compile(r"\bAppTypography\.|\bMaterialTheme\.typography\b")
 LEGACY_MOTION_RE = re.compile(r"\bMotionDuration\.|\bMotionEasing\.")
 TOAST_MAKE_TEXT_RE = re.compile(r"\bToast\.makeText\(")
@@ -149,7 +151,7 @@ def collect() -> dict:
             text = path.read_text(encoding="utf-8")
             masked = mask_kotlin(text)
             counts = count_source(text)
-            app_colors_refs += len(APP_COLORS_RE.findall(masked))
+            app_colors_refs += len(APP_COLORS_RE.findall(masked)) + len(DESIGN_PALETTE_RE.findall(masked))
             bucket = directories.setdefault(relative, {metric: 0 for metric in ALL_METRICS})
             for metric, value in counts.items():
                 totals[metric] += value
@@ -179,7 +181,7 @@ def print_summary(result: dict) -> None:
     print("设计系统采用度审计（ui/theme 之外）：")
     for metric in ALL_METRICS:
         print(f"  {metric}: {metrics[metric]}")
-    print(f"  appColors 引用: {metrics['app_colors_refs']}")
+    print(f"  语义 token 引用（appColors + appDesignPalette）: {metrics['app_colors_refs']}")
     print(f"  token 覆盖率: {metrics['token_coverage_percent']}%")
     print(f"  W0 新文件零容忍违规: {len(result.get('zero_tolerance_violations', []))}")
 

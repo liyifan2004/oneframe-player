@@ -34,9 +34,9 @@ domain（纯 Kotlin，无 Android 依赖）
 
 ## 数据与持久化
 
-### Room（version 9）
+### Room（version 10）
 
-数据库 `local_media_library.db` 当前为 v9，导出 schema 见 `app/schemas/com.liyifan.oneframe.data.MediaLibraryDatabase/`（1–9）。五张表与实体字段以 `app/src/main/java/com/liyifan/oneframe/data/` 对应实体类为准：
+数据库 `local_media_library.db` 当前为 v10，导出 schema 见 `app/schemas/com.liyifan.oneframe.data.MediaLibraryDatabase/`（1–10）。六张表与实体字段以 `app/src/main/java/com/liyifan/oneframe/data/` 对应实体类为准：
 
 | 表 | 实体 / DAO | 职责与关键约束 |
 |---|---|---|
@@ -45,8 +45,9 @@ domain（纯 Kotlin，无 Android 依赖）
 | `tags` | `TagEntity` / `TagDao` | 标签：`id`、`name`（唯一）、`createdAt` |
 | `media_tags` | `MediaTagCrossRef` | 媒体与标签多对多：`mediaId` + `tagId` 联合主键，双向外键级联删除 |
 | `media_resume_states` | `MediaResumeStateEntity` / `MediaResumeStateDao` | 按路径保存续播与状态：`pathKey` 主键、`positionMs`、`lastPlayedAt`、`isFavorite`、`isHidden`、`tagNames`、`updatedAt`，重导入/文件夹整理后按路径继承 |
+| `undo_log` | `UndoLogEntity` / `UndoLogDao` | 撤销日志：`id`、`createdAt`、`expiresAt`、`action`、`summary`、`payloadJson`、`restored`；`expiresAt` 建索引 |
 
-迁移链：`MIGRATION_1_2` 为 `media_items` 增加 `isFavorite`；`MIGRATION_2_3` 新建 `tags` 与 `media_tags`；`MIGRATION_3_4` 增加 `isHidden`；`MIGRATION_4_5` 新建 `media_resume_states` 并从旧条目回填，移除快照账本；`MIGRATION_5_6` 为 `media_items` 新建 `index_last_played_at`、`index_is_favorite`、`index_is_hidden`；`MIGRATION_6_7` 曾新建 `media_items_fts` 虚拟表与四条内容同步触发器并 rebuild 既有条目索引；`MIGRATION_7_8` 删除该四条触发器与 `media_items_fts` 虚拟表，撤回全文索引；`MIGRATION_8_9` 为 `media_items` 新建复合索引 `index_media_items_isHidden_addedAt_id`（`isHidden`, `addedAt`, `id`），使可见条目按 `addedAt DESC, id DESC` 索引顺序返回而无需临时排序。搜索方案决策：曾引入 FTS4（v0.9.41），因前缀匹配丢失子串语义（`man` 命中 `Man` 后不再返回 `Batman`、`art` 丢失 `Star Wars`）且 `REPLACE` 恢复不触发删除触发器导致索引残留，现撤回 FTS。当前搜索为单次多词 `LIKE` 子串扫描（`MediaItemDao.searchIdsByPatterns` 只投影 id，`MediaSearchDelegate` 再分块 `getByIds` 按 id 顺序还原实体：每词标题或文件名任一命中、词间 AND、排除隐藏，词元上限 8），语义与 `MediaSearchPolicy.matchesQuery` 一致，结果由调用方经 `sortSearchResults` 排序；后续若要加速需评估 FTS5 trigram 或 SAF 目录授权。仓储职责拆分：`MediaRepository` 负责导入/查询/更新主入口，`MediaTagRepository` 负责标签关联，`MediaBackupRepository` 负责媒体库备份导出与导入合并。
+迁移链：`MIGRATION_1_2` 为 `media_items` 增加 `isFavorite`；`MIGRATION_2_3` 新建 `tags` 与 `media_tags`；`MIGRATION_3_4` 增加 `isHidden`；`MIGRATION_4_5` 新建 `media_resume_states` 并从旧条目回填，移除快照账本；`MIGRATION_5_6` 为 `media_items` 新建 `index_last_played_at`、`index_is_favorite`、`index_is_hidden`；`MIGRATION_6_7` 曾新建 `media_items_fts` 虚拟表与四条内容同步触发器并 rebuild 既有条目索引；`MIGRATION_7_8` 删除该四条触发器与 `media_items_fts` 虚拟表，撤回全文索引；`MIGRATION_8_9` 为 `media_items` 新建复合索引 `index_media_items_isHidden_addedAt_id`（`isHidden`, `addedAt`, `id`），使可见条目按 `addedAt DESC, id DESC` 索引顺序返回而无需临时排序；`MIGRATION_9_10` 新建 `undo_log` 表与 `index_undo_log_expiresAt` 索引，不改既有表。搜索方案决策：曾引入 FTS4（v0.9.41），因前缀匹配丢失子串语义（`man` 命中 `Man` 后不再返回 `Batman`、`art` 丢失 `Star Wars`）且 `REPLACE` 恢复不触发删除触发器导致索引残留，现撤回 FTS。当前搜索为单次多词 `LIKE` 子串扫描（`MediaItemDao.searchIdsByPatterns` 只投影 id，`MediaSearchDelegate` 再分块 `getByIds` 按 id 顺序还原实体：每词标题或文件名任一命中、词间 AND、排除隐藏，词元上限 8），语义与 `MediaSearchPolicy.matchesQuery` 一致，结果由调用方经 `sortSearchResults` 排序；后续若要加速需评估 FTS5 trigram 或 SAF 目录授权。仓储职责拆分：`MediaRepository` 负责导入/查询/更新主入口，`MediaTagRepository` 负责标签关联，`MediaBackupRepository` 负责媒体库备份导出与导入合并。
 
 ### SharedPreferences（`app_settings` 及其他）
 
@@ -56,11 +57,11 @@ domain（纯 Kotlin，无 Android 依赖）
 
 ## 数据流
 
-### 导入、首页、目录（保持上一版设计）
+### 导入、首页、目录
 
-- 导入：`MediaStoreScanner.scan` → `MediaFolderTree.build` 构树 → 用户勾选（互不嵌套）→ `MediaFolderTree.planImport` → `MediaRepository.importFolders` 事务落库与去重。
+- 导入：`MediaStoreScanner.scan`（IO 线程，`onProgress` 上报 `MediaScanProgress`）→ `MediaFolderTree.build` 构树 → 用户勾选（互不嵌套）→ `MediaFolderTree.planImport` → `ImportTaskRunner` 在应用级作用域调用 `MediaRepository.importFolders`，经 `ImportedFolderDao.runImportTransaction` 单事务落库与去重，事务内按文件夹与条目边界检查 `ImportCancellationSignal` 取消并整体回滚，经 `onProgress` 上报已完成文件夹数/总数。`ImportTaskTracker` 维护 `ImportTaskState`，`ImportViewModel` 观察 `repository.importTaskState` 映射 `ImportProgress` 与终态，`cancelImport()` 调用 `repository.cancelImportFolders()` 写入取消标记；导入页已选清单经 `AppBottomSheet` 展示相对根路径并逐行移除。
 - 首页：`HomeViewModel` 合并文件夹与全部条目，计算 `FolderSummary`（含封面条目）、最近播放与 `ContinueWatchingPolicy` 建议；卡片用 `MediaThumbnail` 展示真实缩略图。
-- 目录：`FolderViewModel` 合并文件夹/条目/当前路径；`RelativeFolderTree.childDirectories` 计算子文件夹；网格列数由 `ScreenLayoutPolicy.gridColumns(宽度, 180dp)` 决定。
+- 目录：`FolderViewModel` 合并文件夹/条目/当前路径，经 `FolderBrowseContent.computeFolderContent` 后台计算子文件夹、过滤排序与标签映射；`RelativeFolderTree.childDirectories` 计算子文件夹；网格列数由 `FolderGridPolicy.folderGridColumns(宽度, 字体倍率, 电视设备)` 决定（普通字号委托 `ScreenLayoutPolicy.gridColumns(宽度, 180dp)`，大字号按倍率降列）。目录页移除、隐藏、重置进度与标记已看/未看直接执行，经 `MediaRepository` 的 `…Reversible` 方法（`removeMediaByIdsReversible`、`setHiddenBatchReversible`、`setWatchedBatchReversible`、`resetWatchedBatchReversible` 等）委托撤销委托，在 `data.undo.UndoRepository.perform` 单事务内捕获前像、完成修改并写 `undo_log`；提交后由 `UndoOfferSource` 驱动全局 `AppNoticeHost` 自动发出撤销提示。旧公开直写方法（`removeMediaByIds`、`setHiddenBatch`、`setWatchedBatch`、`resetWatchedBatch`、`mergeGroupIntoParent` 等）与 `…Reversible` 方法并存，不写撤销日志。可逆移除提交后保留外挂字幕/歌词关联并记录被移除 URI 的移除时间（`RemovedMediaAssociationStore` 账本），超过 24 小时且条目仍不在媒体库时由 `cleanupExpiredRemovedAssociations`（进程启动与首次移除访问触发）删除对应关联并修剪账本；数据层文件夹合并 `mergeGroupIntoParentReversible` 同在单事务内捕获子文件夹、条目与标签前像并登记新增父文件夹主键，首页合并入口当前调用直写 `mergeGroupIntoParent`。目录页非撤销消息经 `LocalAppNoticeController` 投递全局提示通道，页面不自建 Snackbar 宿主。
 
 ### 主题与设置
 

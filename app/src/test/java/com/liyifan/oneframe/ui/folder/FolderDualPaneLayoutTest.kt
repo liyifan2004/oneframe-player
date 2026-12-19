@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 domain（ScreenLayoutPolicy、ScreenWidthClass）与 ui.folder 纯规则 shouldUseFolderDualPane，并读取 ui/folder 下 FolderScreen.kt、FolderDualPane.kt、FolderMediaItems.kt、FolderUiState.kt、FolderViewModel.kt、FolderContent.kt 源码与 values/values-en strings_folder.xml
-[OUTPUT]: 导出 FolderDualPaneLayoutTest（展开宽度子文件夹导航双窗格纯规则与源码门禁：宽度分级判定、FolderScreen 按展开宽度 + 有子文件夹 + 非搜索态收起双窗格、左栏子文件夹导航语义与路径切换重置滚动、左栏大字号加宽、多选隐藏左栏面包屑与返回上级、右栏单栏同源媒体与筛选 header、右栏列表不限宽居中、scrollKey 区分双窗格与单栏、1dp 分隔与安全区不重复叠加、引导空态、子文件夹行仅 Role.Button 且元信息大字号两行、FolderUiState/ViewModel 无详情选中模型，6 个用例）
-[POS]: test/ui/folder 的展开宽度子文件夹导航双窗格门禁。锁定仅 ScreenWidthClass.EXPANDED（≥840dp）启用双窗格且当前目录无子文件夹或搜索态时回退单栏，左栏点击子文件夹走同一 openDirectory 进入该目录、不加选中态，右栏复用 FolderGridContent/FolderListContent 渲染 uiState.items，紧凑/中等宽度路径保持原整页网格/列表，返回与单栏一致直接返回上级目录。
+[OUTPUT]: 导出 FolderDualPaneLayoutTest（展开宽度子文件夹导航双窗格纯规则与源码门禁：宽度分级判定、shouldShowFolderDualPane 在展开宽度仅排除搜索态且叶目录保留左栏、FolderDualPane 左栏显隐用 Motion spring 过渡、FolderScreen 按 shouldShowFolderDualPane 判定双窗格并传 leftPaneVisible、左栏子文件夹导航语义与路径切换重置滚动、左栏大字号加宽、多选隐藏左栏面包屑与返回上级、右栏单栏同源媒体与筛选 header、右栏列表不限宽居中、scrollKey 区分双窗格与单栏、1dp 分隔与安全区不重复叠加、引导空态、子文件夹行仅 Role.Button 且元信息大字号两行、FolderUiState/ViewModel 无详情选中模型，7 个用例）
+[POS]: test/ui/folder 的展开宽度子文件夹导航双窗格门禁。锁定仅 ScreenWidthClass.EXPANDED（≥840dp）启用双窗格且仅搜索态回退单栏，叶目录（无子文件夹）仍保留左栏显示祖先路径、返回上级与无子文件夹说明以免内容区宽度突变，左栏显隐以 Motion.medium/Motion.short spring 过渡，左栏点击子文件夹走同一 openDirectory 进入该目录、不加选中态，右栏复用 FolderGridContent/FolderListContent 渲染 uiState.items，紧凑/中等宽度路径保持原整页网格/列表，返回与单栏一致直接返回上级目录。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -74,22 +74,23 @@ class FolderDualPaneLayoutTest {
         )
 
         val body = screen.substring(screenStart)
-        val dualStart = body.indexOf("val dualPane = shouldUseFolderDualPane(windowSize.widthClass)")
+        val dualStart = body.indexOf("val dualPane = shouldShowFolderDualPane(")
         val dualEnd = body.indexOf("val notFoundShown", dualStart)
-        assertTrue("FolderScreen 必须经 shouldUseFolderDualPane 判定展开宽度", dualStart >= 0 && dualEnd > dualStart)
+        assertTrue("FolderScreen 必须经 shouldShowFolderDualPane 判定双窗格", dualStart >= 0 && dualEnd > dualStart)
         val dualGate = body.substring(dualStart, dualEnd)
         assertTrue(
-            "双窗格仅在展开宽度、当前目录有子文件夹且非搜索态时渲染左栏",
-            dualGate.contains("val dualPane = shouldUseFolderDualPane(windowSize.widthClass) &&") &&
-                dualGate.contains("uiState.subfolders.isNotEmpty()") &&
-                dualGate.contains("!uiState.isSearchActive") &&
-                dualGate.contains("!searchExpanded"),
+            "双窗格在展开宽度下仅搜索态收起，叶目录保留左栏",
+            dualGate.contains("widthClass = windowSize.widthClass") &&
+                dualGate.contains("searchActive = uiState.isSearchActive") &&
+                dualGate.contains("searchExpanded = searchExpanded") &&
+                !dualGate.contains("uiState.subfolders.isNotEmpty()"),
         )
         assertTrue(
-            "展开宽度渲染 FolderDualPane 并传筛选 header，紧凑/中等宽度仍走原 FolderGridContent/FolderListContent 分支",
+            "展开宽度渲染 FolderDualPane 并传筛选 header 与左栏显隐，紧凑/中等宽度仍走原 FolderGridContent/FolderListContent 分支",
             body.contains("if (dualPane) {") &&
                 body.contains("FolderDualPane(") &&
                 body.contains("header = dualPaneHeader,") &&
+                body.contains("leftPaneVisible = !uiState.isSearchActive && !searchExpanded") &&
                 body.contains("} else if (uiState.gridMode) {") &&
                 body.contains("header = listHeader,"),
         )
@@ -130,7 +131,7 @@ class FolderDualPaneLayoutTest {
                 pane.contains("private val FolderDualPaneLargeFontListWidth = AppThreshold.FolderDualPaneLargeFontListMinWidth") &&
                 pane.contains("if (shouldWrapSubfolderMetaText(LocalDensity.current.fontScale))") &&
                 pane.contains(".width(AppComponentTokens.ProgressSeparatorWidth)") &&
-                pane.contains(".background(appColors.borderSubtle)"),
+                pane.contains(".background(appDesignPalette.borderHairline)"),
         )
         assertTrue(
             "右栏列表保留 840dp 可读行宽并起始对齐，使列表首列与网格首列同样距分隔线一个栅格间距",
@@ -210,6 +211,39 @@ class FolderDualPaneLayoutTest {
             Regex("""\.focusGroup\(\)""").findAll(pane).count() >= 2 &&
                 !pane.contains("onPreviewKeyEvent") &&
                 !pane.contains("FocusRequester("),
+        )
+    }
+
+    @Test
+    fun dual_pane_keeps_left_pane_in_leaf_directories_and_animates_visibility() {
+        assertFalse(shouldShowFolderDualPane(ScreenWidthClass.MEDIUM, searchActive = false, searchExpanded = false))
+        assertTrue(shouldShowFolderDualPane(ScreenWidthClass.EXPANDED, searchActive = false, searchExpanded = false))
+        assertFalse(shouldShowFolderDualPane(ScreenWidthClass.EXPANDED, searchActive = true, searchExpanded = false))
+        assertFalse(shouldShowFolderDualPane(ScreenWidthClass.EXPANDED, searchActive = false, searchExpanded = true))
+        val pane = codeOf("ui/folder/FolderDualPane.kt")
+        assertTrue(
+            "FolderDualPane 提供可选 leftPaneVisible 参数且左栏宽度与分隔线用 Motion spring 过渡",
+            pane.contains("leftPaneVisible: Boolean = true") &&
+                pane.contains("animateFloatAsState(") &&
+                pane.contains("animationSpec = Motion.medium") &&
+                pane.contains("animationSpec = Motion.short") &&
+                pane.contains(".clipToBounds()"),
+        )
+        assertTrue(
+            "叶目录无子文件夹时左栏展示无子文件夹说明",
+            pane.contains("R.string.folder_dual_pane_no_subfolders") &&
+                pane.contains("uiState.subfolders.isEmpty()"),
+        )
+        val resDir = listOf(
+            File(workingDir, "src/main/res"),
+            File(workingDir, "app/src/main/res"),
+        ).first { File(it, "values").isDirectory && File(it, "values-en").isDirectory }
+        val zh = File(resDir, "values/strings_folder.xml").readText(Charsets.UTF_8)
+        val en = File(resDir, "values-en/strings_folder.xml").readText(Charsets.UTF_8)
+        assertTrue(
+            "中英文均登记叶目录无子文件夹说明文案",
+            zh.contains("""<string name="folder_dual_pane_no_subfolders">""") &&
+                en.contains("""<string name="folder_dual_pane_no_subfolders">"""),
         )
     }
 

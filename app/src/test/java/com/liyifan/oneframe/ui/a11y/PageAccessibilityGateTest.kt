@@ -128,7 +128,6 @@ class PageAccessibilityGateTest {
         )
         listOf(
             "ui/home/NetworkMediaDialog.kt",
-            "ui/folder/FolderTagDialog.kt",
             "ui/player/PlayerSheets.kt",
         ).forEach { path ->
             val code = codeOf(path)
@@ -137,6 +136,11 @@ class PageAccessibilityGateTest {
                 code.contains("contentWindowInsets = { appSheetWindowInsets() }"),
             )
         }
+        val folderTagDialog = codeOf("ui/folder/FolderTagDialog.kt")
+        assertTrue(
+            "标签弹层使用 W0 AppBottomSheet，由基座统一处理安全区，不再直接使用 ModalBottomSheet",
+            folderTagDialog.contains("AppBottomSheet(") && !folderTagDialog.contains("ModalBottomSheet("),
+        )
     }
 
     @Test
@@ -176,7 +180,10 @@ class PageAccessibilityGateTest {
             assertFalse("$path 不得继续覆盖 FontWeight.SemiBold", code.contains("FontWeight.SemiBold"))
         }
         assertTrue(codeOf("ui/home/NetworkMediaDialog.kt").contains("FontWeight.Medium"))
-        assertTrue(codeOf("ui/folder/FolderTagDialog.kt").contains("FontWeight.Medium"))
+        assertFalse(
+            "ui/folder/FolderTagDialog.kt 不得内联覆盖字重，字重由 AppTextStyles 角色决定",
+            codeOf("ui/folder/FolderTagDialog.kt").contains("FontWeight."),
+        )
     }
 
     @Test

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、同包 ImportUiState/ImportError/ImportPermissionStateStore/permissionRequestOutcome/PermissionRequestOutcome/loadPermanentlyDeniedSafely、domain（MediaFolderTree/MediaCandidate/MediaType）
-[OUTPUT]: 导出 ImportViewModelTest（ImportUiState 派生状态、强制重扫启动决策、导入完成终态归约与错误模型、权限申请结果判定纯规则（受限访问一律重扫、仅非受限且快照不变才 NO_CHANGE）、永久拒绝安全读取、权限状态移出组合期经 ViewModel IO 加载源码门禁）
-[POS]: ui/importflow 导入状态模型的 JVM 单元测试。ImportViewModel 构造依赖 android.app.Application 与静态 MediaStoreScanner.scan(ContentResolver)，在无 Android 运行时/Robolectric 的 JVM 单测中无法实例化；本测试覆盖其 UiState 派生逻辑、权限申请前后快照判定（受限访问一律重扫）与永久拒绝安全读取，并以源码门禁锁定权限状态不在组合期读 SharedPreferences 而经 ViewModel 在 IO 加载，浏览状态编解码与恢复由 ImportBrowseStateCodecTest/ImportBrowseRestorePolicyTest 覆盖。
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、同包 ImportUiState/ImportError/ImportProgress/ImportViewModel 纯规则（withImportRunning/withImportCancelled/importProgressFraction/importNoticeTone/importNoticeId/shouldShowImportBottomBar/shouldShowImportTopBarRefresh）/ImportPermissionStateStore/permissionRequestOutcome/PermissionRequestOutcome/loadPermanentlyDeniedSafely、ui.notice.AppNoticeTone、data.ImportTaskState、domain（MediaFolderTree/MediaCandidate/MediaType）
+[OUTPUT]: 导出 ImportViewModelTest（ImportUiState 派生状态、强制重扫启动决策、导入完成/进行中/取消终态归约与错误模型、导入进度比例、底栏与顶栏刷新显示规则、通知文案语气与去重 id、权限申请结果判定纯规则、永久拒绝安全读取、权限状态与进度取消经 ViewModel 接线源码门禁）
+[POS]: ui/importflow 导入状态模型的 JVM 单元测试。ImportViewModel 构造依赖 android.app.Application 与静态 MediaStoreScanner.scan(ContentResolver)，在无 Android 运行时/Robolectric 的 JVM 单测中无法实例化；本测试覆盖其 UiState 派生逻辑与全部可测纯规则、权限申请前后快照判定（受限访问一律重扫）与永久拒绝安全读取，并以源码门禁锁定权限状态不在组合期读 SharedPreferences、导入任务进度/取消经 ViewModel 接线，浏览状态编解码与恢复由 ImportBrowseStateCodecTest/ImportBrowseRestorePolicyTest 覆盖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,7 @@ import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.testing.KotlinSourceScanner
+import com.liyifan.oneframe.ui.notice.AppNoticeTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -175,7 +176,7 @@ class ImportViewModelTest {
             filesSkipped = 1,
         )
         assertNull(importTaskStateNotice(ImportTaskState.Idle))
-        assertNull(importTaskStateNotice(ImportTaskState.Running))
+        assertNull(importTaskStateNotice(ImportTaskState.Running()))
         assertEquals(
             ImportNotice.Succeeded(summary),
             importTaskStateNotice(ImportTaskState.Succeeded(summary, setOf("Movies"))),
@@ -359,6 +360,14 @@ class ImportViewModelTest {
             sources.getValue("ui/importflow/ImportViewModel.kt").readText(),
         )
         assertTrue(
+            "ImportViewModel 接入后台导入 Running 进度与 Cancelled 终态并请求取消导入",
+            viewModel.contains("is ImportTaskState.Running ->") &&
+                viewModel.contains("withImportRunning(") &&
+                viewModel.contains("ImportTaskState.Cancelled ->") &&
+                viewModel.contains("withImportCancelled()") &&
+                viewModel.contains("repository.cancelImportFolders()"),
+        )
+        assertTrue(
             "ImportViewModel 必须注入权限状态存储并在 ioDispatcher 异步加载与保存",
             viewModel.contains("permissionStateStore: ImportPermissionStateStore") &&
                 viewModel.contains("loadPermanentlyDeniedSafely(permissionStateStore)") &&
@@ -366,6 +375,81 @@ class ImportViewModelTest {
                 viewModel.contains("permissionStateStore.savePermanentlyDenied(denied)") &&
                 viewModel.contains("val permanentlyDenied: StateFlow<Boolean>"),
         )
+    }
+
+    @Test
+    fun import_progress_reductions_and_fractions_clamp_bounds() {
+        assertEquals(0f, importProgressFraction(completedFolders = 0, totalFolders = 0), 0.0001f)
+        assertEquals(0f, importProgressFraction(completedFolders = 2, totalFolders = -1), 0.0001f)
+        assertEquals(0.5f, importProgressFraction(completedFolders = 2, totalFolders = 4), 0.0001f)
+        assertEquals(1f, importProgressFraction(completedFolders = 9, totalFolders = 4), 0.0001f)
+        assertEquals(0f, importProgressFraction(completedFolders = -3, totalFolders = 4), 0.0001f)
+        assertEquals(0.25f, ImportProgress(completedFolders = 1, totalFolders = 4).fraction, 0.0001f)
+
+        val running = ImportUiState(isImporting = false, errorMessage = ImportError.ScanFailed("old"))
+            .withImportRunning(ImportProgress(completedFolders = 1, totalFolders = 4))
+        assertTrue(running.isImporting)
+        assertNull(running.errorMessage)
+        assertEquals(ImportProgress(1, 4), running.importProgress)
+
+        val cancelled = running.copy(selectedPaths = setOf("Movies")).withImportCancelled()
+        assertFalse(cancelled.isImporting)
+        assertNull(cancelled.importProgress)
+        assertNull(cancelled.errorMessage)
+        assertEquals(setOf("Movies"), cancelled.selectedPaths)
+        assertEquals(ImportNotice.ImportCancelled, cancelled.pendingNotice)
+    }
+
+    @Test
+    fun import_notice_tone_and_ids_are_stable_per_notice_kind() {
+        val summary = ImportSummary(
+            foldersImported = 1,
+            foldersReused = 0,
+            filesImported = 2,
+            filesSkipped = 0,
+        )
+        val notices = listOf(
+            ImportNotice.Succeeded(summary),
+            ImportNotice.Failed("io"),
+            ImportNotice.DroppedSelections(2),
+            ImportNotice.ScanCancelled,
+            ImportNotice.ImportCancelled,
+        )
+        assertEquals(
+            listOf(
+                AppNoticeTone.NEUTRAL,
+                AppNoticeTone.DANGER,
+                AppNoticeTone.NEUTRAL,
+                AppNoticeTone.NEUTRAL,
+                AppNoticeTone.NEUTRAL,
+            ),
+            notices.map(::importNoticeTone),
+        )
+        val ids = notices.map(::importNoticeId)
+        assertEquals(ids.size, ids.toSet().size)
+        assertTrue(ids.all { it.startsWith("import-notice-") })
+        assertEquals(ImportNotice.ImportCancelled, importTaskStateNotice(ImportTaskState.Cancelled))
+    }
+
+    @Test
+    fun bottom_bar_and_top_bar_refresh_visibility_rules() {
+        assertTrue(shouldShowImportBottomBar(hasMedia = true, folderCount = 2, isLoading = false))
+        assertFalse(shouldShowImportBottomBar(hasMedia = false, folderCount = 2, isLoading = false))
+        assertFalse(shouldShowImportBottomBar(hasMedia = true, folderCount = 0, isLoading = false))
+        assertFalse(shouldShowImportBottomBar(hasMedia = true, folderCount = 2, isLoading = true))
+
+        assertTrue(
+            shouldShowImportTopBarRefresh(
+                hasMedia = true,
+                isLoading = false,
+                isImporting = false,
+                scanFailed = false,
+            ),
+        )
+        assertFalse(shouldShowImportTopBarRefresh(hasMedia = false, isLoading = false, isImporting = false, scanFailed = false))
+        assertFalse(shouldShowImportTopBarRefresh(hasMedia = true, isLoading = true, isImporting = false, scanFailed = false))
+        assertFalse(shouldShowImportTopBarRefresh(hasMedia = true, isLoading = false, isImporting = true, scanFailed = false))
+        assertFalse(shouldShowImportTopBarRefresh(hasMedia = true, isLoading = false, isImporting = false, scanFailed = true))
     }
 
     private fun candidate(
