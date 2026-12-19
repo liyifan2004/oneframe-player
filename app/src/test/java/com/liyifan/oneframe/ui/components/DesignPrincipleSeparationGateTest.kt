@@ -106,7 +106,7 @@ class DesignPrincipleSeparationGateTest {
             "LimitedAccessBanner 不得描边",
             bannerBody.contains("BorderStroke") || bannerBody.contains("border ="),
         )
-        assertTrue("LimitedAccessBanner 保留底色分层", bannerBody.contains("appColors.surfaceElevated"))
+        assertTrue("LimitedAccessBanner 保留底色分层", bannerBody.contains("appDesignPalette.surfaceSunken"))
 
         val updateCode = codeOf("ui/update/UpdatePrompt.kt")
         assertFalse(

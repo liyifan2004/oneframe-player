@@ -110,6 +110,9 @@ class MediaRepository(
     /** 仅当状态仍等于 expected 时把终态清回 Idle，返回是否消费成功。 */
     fun consumeImportTaskState(expected: ImportTaskState): Boolean = importDelegate.consume(expected)
 
+    /** 向当前运行中的导入任务写入取消标记并返回 true；当前没有运行中的导入时返回 false。 */
+    fun cancelImportFolders(): Boolean = importDelegate.cancel()
+
     /**
      * 扫描媒体库中无法访问的条目（含隐藏媒体），只读不写库。
      * 未注入检查器返回 UNSUPPORTED；权限预检失败返回 PERMISSION_DENIED 且不检查任何条目；

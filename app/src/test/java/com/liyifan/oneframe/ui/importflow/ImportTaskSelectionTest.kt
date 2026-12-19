@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、同包 removeImportedSelection 与 ImportNotice、domain.ImportSummary
-[OUTPUT]: 导出 ImportTaskSelectionTest（导入成功后仅移除已导入来源路径、保留新选择与结果通知模型）
+[OUTPUT]: 导出 ImportTaskSelectionTest（导入成功后仅移除已导入来源路径、保留新选择与结果/取消通知模型）
 [POS]: ui/importflow 导入任务相关纯逻辑测试，锁定后台导入完成后的选择清理与跨页面通知模型。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -41,5 +41,7 @@ class ImportTaskSelectionTest {
         assertEquals(summary, (succeeded as ImportNotice.Succeeded).summary)
         assertEquals("io", (ImportNotice.Failed("io") as ImportNotice.Failed).detail)
         assertEquals(null, (ImportNotice.Failed(null) as ImportNotice.Failed).detail)
+        assertEquals(ImportNotice.ImportCancelled, ImportNotice.ImportCancelled)
+        assertEquals("cancel", (ImportNotice.Failed("cancel") as ImportNotice.Failed).detail)
     }
 }
