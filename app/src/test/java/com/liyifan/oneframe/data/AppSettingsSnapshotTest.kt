@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、withTimeoutOrNull、flow.first）、主源码 data（AppLanguageStore、AppPreferences、AppSettingsRepository、MediaLibraryDatabase、PreferenceEditor、PreferenceFile、RawSettingsSnapshot、RawSettingsSnapshotStore、SettingsSnapshotCodec）与 data.undo（UndoRepository、UndoResult、UndoSnapshotKind）与 domain（AppLanguage、AppSettings、AppThemeId、SettingsCodec）
-[OUTPUT]: 导出 AppSettingsSnapshotTest（恢复默认设置可撤销并还原未知键与语言、重启新建仓库实例后仍可撤销、重置失败不产生记录、快照解析与写回失败保持原值并向 StateFlow 恢复成功、Context 快照存储第二文件写失败回滚成功、回滚失败记录日志、拒绝不支持类型与非字符串集合、恢复器抛异常返回 false，8 个用例）
+[OUTPUT]: 导出 AppSettingsSnapshotTest（恢复默认设置可撤销并还原未知键与语言、重启新建仓库实例后仍可撤销、重置失败不产生记录、快照解析与写回失败保持原值并向 StateFlow 恢复成功、Context 快照存储第二文件写失败回滚成功、回滚失败记录日志、拒绝不支持类型与非字符串集合、恢复器抛异常返回 false、捕获读失败中止重置不留记录、恢复读原值失败不改偏好，10 个用例）
 [POS]: test/data 的设置快照与可撤销重置测试。用真实 SharedPreferences/Room 与可注入假后端验证 app_settings 全部键类型无损往返、语言小文件恢复、失败回滚与跨实例恢复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -302,6 +302,65 @@ class AppSettingsSnapshotTest {
         assertEquals(AppThemeId.NIGHT_BERRY, repository.snapshot().themeId)
     }
 
+    @Test
+    fun capture_raw_snapshot_read_failure_aborts_reset_without_record_or_changes() = runBlocking {
+        val settingsFile = FakePreferenceFile()
+        val languageFile = FakePreferenceFile()
+        val settingsPreferences = AppPreferences(fileProvider = { settingsFile }, tag = "store-settings")
+        val store = ContextRawSettingsSnapshotStore(
+            settingsPreferences,
+            AppPreferences(fileProvider = { languageFile }, tag = "store-language"),
+        )
+        val repository = AppSettingsRepository(
+            preferences = settingsPreferences,
+            languageSync = {},
+            rawSnapshotStore = store,
+        )
+        repository.setTheme(AppThemeId.NIGHT_BERRY)
+
+        settingsFile.readError = IllegalStateException("read boom")
+        assertFalse(repository.resetToDefaultsUndoable(undoRepository, "已恢复默认设置"))
+        assertNull(undoRepository.pendingRecovery())
+        val firstLeak: UndoOffer? = withTimeoutOrNull(100) { undoRepository.offers.first() }
+        assertNull(firstLeak)
+        assertEquals(AppThemeId.NIGHT_BERRY, repository.snapshot().themeId)
+        assertEquals("night_berry", settingsFile.values[SettingsCodec.KEY_THEME])
+
+        settingsFile.readError = null
+        languageFile.readError = IllegalStateException("language read boom")
+        assertFalse(repository.resetToDefaultsUndoable(undoRepository, "已恢复默认设置"))
+        assertNull(undoRepository.pendingRecovery())
+        assertEquals(AppThemeId.NIGHT_BERRY, repository.snapshot().themeId)
+        assertEquals("night_berry", settingsFile.values[SettingsCodec.KEY_THEME])
+    }
+
+    @Test
+    fun restore_raw_snapshot_read_failure_keeps_original_preferences_untouched() {
+        val settingsFile = FakePreferenceFile().apply {
+            values[SettingsCodec.KEY_THEME] = "night_berry"
+        }
+        val languageFile = FakePreferenceFile().apply { values["app_language"] = "en" }
+        val store = ContextRawSettingsSnapshotStore(
+            AppPreferences(fileProvider = { settingsFile }, tag = "store-settings"),
+            AppPreferences(fileProvider = { languageFile }, tag = "store-language"),
+        )
+        val target = RawSettingsSnapshot(
+            settings = linkedMapOf(SettingsCodec.KEY_THEME to "zinc_light"),
+            language = linkedMapOf("app_language" to "zh"),
+        )
+
+        settingsFile.readError = IllegalStateException("settings read boom")
+        assertFalse(store.restore(target))
+        assertEquals("night_berry", settingsFile.values[SettingsCodec.KEY_THEME])
+        assertEquals("en", languageFile.values["app_language"])
+
+        settingsFile.readError = null
+        languageFile.readError = IllegalStateException("language read boom")
+        assertFalse(store.restore(target))
+        assertEquals("night_berry", settingsFile.values[SettingsCodec.KEY_THEME])
+        assertEquals("en", languageFile.values["app_language"])
+    }
+
     private fun clearPreferences() {
         context.getSharedPreferences(SettingsCodec.PREFERENCES_NAME, Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences(AppLanguageStore.PREFERENCES_NAME, Context.MODE_PRIVATE).edit().clear().commit()
@@ -373,6 +432,7 @@ class AppSettingsSnapshotTest {
 
     private class FakePreferenceFile : PreferenceFile {
         val values = mutableMapOf<String, Any?>()
+        var readError: Exception? = null
         var commitResult: Boolean = true
         var failCommitCount: Int = 0
 
@@ -388,7 +448,7 @@ class AppSettingsSnapshotTest {
 
         override fun contains(key: String): Boolean = values.containsKey(key)
 
-        override fun all(): Map<String, Any?> = values.toMap()
+        override fun all(): Map<String, Any?> = readError?.let { throw it } ?: values.toMap()
 
         override fun edit(): PreferenceEditor = FakeEditor(this)
     }
