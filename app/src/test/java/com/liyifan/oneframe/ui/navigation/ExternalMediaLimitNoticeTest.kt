@@ -72,7 +72,8 @@ class ExternalMediaLimitNoticeTest {
 
     @Test
     fun resolver_posts_notice_plural_for_ignored_and_dropped() {
-        val resolver = KotlinSourceScanner.maskNonCode(sourceOf("ui/navigation/ExternalMediaResolver.kt"))
+        val rawResolver = sourceOf("ui/navigation/ExternalMediaResolver.kt")
+        val resolver = KotlinSourceScanner.maskNonCode(rawResolver)
         assertTrue(
             "截断数与忽略数必须经新 plurals 资源进入 AppNotice.plural 全局提示",
             resolver.contains("R.plurals.external_media_dropped_over_limit_format") &&
@@ -87,6 +88,11 @@ class ExternalMediaLimitNoticeTest {
         assertFalse(
             "导航层不得继续使用 Toast",
             resolver.contains("Toast.makeText(") || resolver.contains("android.widget.Toast"),
+        )
+        assertTrue(
+            "忽略与截断提示 id 必须带上各自数量，避免连续分享被队列同 id 去重吞掉",
+            rawResolver.contains("id = \"\$EXTERNAL_MEDIA_IGNORED_NOTICE_ID_PREFIX\${limitNotice.ignoredCount}\"") &&
+                rawResolver.contains("id = \"\$EXTERNAL_MEDIA_DROPPED_NOTICE_ID_PREFIX\${limitNotice.droppedCount}\""),
         )
         assertTrue(
             "MainActivity 必须把 selectIncomingUris 的 droppedCount 传入 PendingExternalMedia",

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithTag、onNodeWithContentDescription、assertExists、assertDoesNotExist、assertIsFocused、performClick、performTouchInput、swipe）、Compose foundation（clickable、focusable、focusRequester、layout.Box/fillMaxSize/padding/size、platform.testTag）、Compose geometry.Offset、FocusRequester、Compose runtime、OneFrameTheme、AppThemeId、R 字符串资源与主源码 ui.notice（AppNotice、AppNoticeAction、AppNoticeHost、DefaultAppNoticeController、UndoOfferSource、UndoOfferUi）、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
-[OUTPUT]: 导出 AppNoticeHostTest（显示文案、关闭按钮关闭、上滑关闭、左滑关闭、右滑关闭、提示不阻塞下层按钮、提示不抢焦点、动作回调触发一次、启动恢复撤销提示并执行撤销、启动恢复多条待撤销并受队列上限约束、待恢复与活动流按 id 去重，11 个用例）
-[POS]: ui/notice 的 Robolectric + Compose 宿主行为测试。验证 AppNoticeHost 经真实 DefaultAppNoticeController 渲染当前提示、关闭按钮与三向滑动交互、不阻塞下层点击且不抢焦点、动作触发与多条撤销来源接入去重。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
+[OUTPUT]: 导出 AppNoticeHostTest（显示文案、关闭按钮关闭、上滑关闭、左滑关闭、右滑关闭、提示不阻塞下层按钮、提示不抢焦点、动作回调触发一次、启动恢复撤销提示并执行撤销、启动恢复多条待撤销并受队列上限约束、待恢复与活动流按 id 去重、生命周期 ON_START/ON_STOP 上报宿主挂载计数、已投撤销 id 经 rememberSaveable 跨状态恢复保留，13 个用例）
+[POS]: ui/notice 的 Robolectric + Compose 宿主行为测试。验证 AppNoticeHost 经真实 DefaultAppNoticeController 渲染当前提示、关闭按钮与三向滑动交互、不阻塞下层点击且不抢焦点、动作触发与多条撤销来源接入去重、STARTED/STOPPED 生命周期驱动挂载上报、旋转状态恢复后不重复投递已消费撤销提示。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -22,6 +23,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -30,6 +32,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.R
@@ -42,6 +48,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -359,6 +367,102 @@ class AppNoticeHostTest {
         composeRule.waitForIdle()
 
         assertNull(controller.current.value)
+    }
+
+    @Test
+    fun lifecycle_start_stop_transitions_report_host_mount_count() {
+        val recordingController = RecordingNoticeController()
+        val owner = TestLifecycleOwner().apply {
+            registry.currentState = Lifecycle.State.CREATED
+        }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                OneFrameTheme(
+                    themeId = AppThemeId.ZINC_LIGHT,
+                    followSystemTheme = false,
+                    fontScale = 1f,
+                ) {
+                    AppNoticeHost(controller = recordingController)
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertEquals("组合存在但未 STARTED 时不计时", 0, recordingController.activeHosts)
+
+        composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.STARTED }
+        composeRule.waitForIdle()
+        assertEquals(1, recordingController.activeHosts)
+
+        composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        composeRule.waitForIdle()
+        assertEquals("退后台 ON_STOP 必须卸载计数", 0, recordingController.activeHosts)
+
+        composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.STARTED }
+        composeRule.waitForIdle()
+        assertEquals(1, recordingController.activeHosts)
+        assertEquals(2, recordingController.mountEvents)
+        assertEquals(1, recordingController.unmountEvents)
+    }
+
+    @Test
+    fun posted_offer_ids_survive_state_restoration() {
+        val restorationTester = StateRestorationTester(composeRule)
+        val source = FakeUndoOfferSource(
+            pending = UndoOfferUi(id = 42L, summary = "已删除「旋转测试」"),
+        )
+        restorationTester.setContent {
+            OneFrameTheme(
+                themeId = AppThemeId.ZINC_LIGHT,
+                followSystemTheme = false,
+                fontScale = 1f,
+            ) {
+                AppNoticeHost(controller = controller, undoOfferSource = source)
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("已删除「旋转测试」").assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.notice_undo_action)).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) { source.undoneIds == listOf(42L) }
+        composeRule.waitForIdle()
+        assertNull(controller.current.value)
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+
+        assertNull("配置重建后已投递过的待撤销提示不得重复出现", controller.current.value)
+        composeRule.onNodeWithText("已删除「旋转测试」").assertDoesNotExist()
+    }
+
+    private class RecordingNoticeController : AppNoticeController {
+        override val current: StateFlow<AppNotice?> = MutableStateFlow(null)
+        var activeHosts: Int = 0
+            private set
+        var mountEvents: Int = 0
+            private set
+        var unmountEvents: Int = 0
+            private set
+
+        override fun post(notice: AppNotice) = Unit
+
+        override fun dismiss(id: String) = Unit
+
+        override fun performAction(id: String) = Unit
+
+        override fun onHostMounted() {
+            activeHosts += 1
+            mountEvents += 1
+        }
+
+        override fun onHostUnmounted() {
+            if (activeHosts > 0) activeHosts -= 1
+            unmountEvents += 1
+        }
+    }
+
+    private class TestLifecycleOwner : LifecycleOwner {
+        val registry: LifecycleRegistry = LifecycleRegistry.createUnsafe(this)
+        override val lifecycle: Lifecycle
+            get() = registry
     }
 
     private class FakeUndoOfferSource(

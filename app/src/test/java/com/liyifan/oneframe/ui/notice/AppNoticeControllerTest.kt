@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines.test（runTest、TestScope.backgroundScope、advanceTimeBy、runCurrent）与主源码 ui.notice（AppNotice、DefaultAppNoticeController、AppNoticeController）
-[OUTPUT]: 导出 AppNoticeControllerTest（宿主未挂载投递不计时且挂载后按完整时长计时、宿主卸载暂停计时且重新挂载后重新计时、重复挂载不重置进行中计时，3 个用例）
+[OUTPUT]: 导出 AppNoticeControllerTest（宿主未挂载投递不计时且挂载后按完整时长计时、宿主卸载暂停计时且重新挂载后重新计时、重复挂载不重置进行中计时、多宿主挂载计数先挂后卸且全部卸载才暂停，4 个用例）
 [POS]: ui/notice 的控制器虚拟时间行为测试。验证 DefaultAppNoticeController 仅在宿主挂载时运行过期定时器，卸载期间当前提示不静默过期，重新挂载后当前提示按完整时长重新计时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -66,6 +66,48 @@ class AppNoticeControllerTest {
         advanceTimeBy(1L)
         runCurrent()
         assertNull("重新挂载后计时到期应出队", controller.current.value)
+    }
+
+    @Test
+    fun multiple_hosts_are_reference_counted_until_all_unmount() = runTest {
+        val controller = createController()
+        controller.onHostMounted()
+        controller.onHostMounted()
+        controller.post(AppNotice.plain(id = "first", text = "多宿主提示"))
+
+        advanceTimeBy(3_000L)
+        runCurrent()
+        controller.onHostUnmounted()
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertNull("仍有宿主挂载时计时继续并在 4000ms 到期", controller.current.value)
+
+        controller.post(AppNotice.plain(id = "second", text = "第二提示"))
+        advanceTimeBy(2_000L)
+        runCurrent()
+        controller.onHostMounted()
+        advanceTimeBy(1_999L)
+        runCurrent()
+        assertEquals("中途新增宿主不得重置已运行计时", "second", controller.current.value?.id)
+        advanceTimeBy(1L)
+        runCurrent()
+        assertNull("按原计时到期", controller.current.value)
+
+        controller.onHostUnmounted()
+        controller.onHostUnmounted()
+        controller.post(AppNotice.plain(id = "third", text = "全部卸载后提示"))
+        advanceTimeBy(60_000L)
+        runCurrent()
+        assertEquals("全部宿主卸载归零后暂停计时", "third", controller.current.value?.id)
+
+        controller.onHostMounted()
+        runCurrent()
+        advanceTimeBy(3_999L)
+        runCurrent()
+        assertEquals("重新挂载后完整 4000ms 计时", "third", controller.current.value?.id)
+        advanceTimeBy(1L)
+        runCurrent()
+        assertNull("重新挂载后到期出队", controller.current.value)
     }
 
     @Test

@@ -26,10 +26,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppAccentId
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppDesignSelection
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.AppThemeMode
@@ -198,7 +200,15 @@ class AppConfirmSheetTest {
             click(Offset(x = width / 2f, y = height * 0.05f))
         }
         composeRule.waitForIdle()
-        assertFalse("confirming 期间取消点击与遮罩关闭均不得回调 onDismiss", dismissed)
+        composeRule.onNodeWithTag(APP_BOTTOM_SHEET_SURFACE_TEST_TAG).performTouchInput {
+            swipe(
+                start = center,
+                end = center + Offset(x = 0f, y = AppComponentTokens.TouchTarget.toPx() * 4f),
+                durationMillis = 200,
+            )
+        }
+        composeRule.waitForIdle()
+        assertFalse("confirming 期间取消点击、遮罩与下滑关闭均不得回调 onDismiss", dismissed)
         composeRule.onNodeWithText(texts.title).assertExists()
     }
 

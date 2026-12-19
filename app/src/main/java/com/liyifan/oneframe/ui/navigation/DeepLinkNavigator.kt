@@ -116,7 +116,7 @@ internal fun resolveShouldStopPlaybackForFolderDeepLink(
     backStackRoutes.any { route -> route == Routes.PLAYER } &&
     shouldStopPlaybackWhenLeavingPlayer(PlayerLeaveReason.OPEN_DIRECTORY)
 
-/** 解析应用内深链并导航：Player 直达播放器（同目标忽略），Folder 带可选相对路径直达目录页；无效链接 Toast 提示。 */
+/** 解析应用内深链并导航：Player 直达播放器（同目标忽略），Folder 带可选相对路径直达目录页；无效链接投递 danger 全局提示。 */
 internal fun openDeepLink(
     pending: PendingDeepLink,
     context: Context,

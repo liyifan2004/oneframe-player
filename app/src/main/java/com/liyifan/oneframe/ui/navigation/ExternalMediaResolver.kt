@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.net.Uri、android.provider.OpenableColumns、kotlinx.coroutines（Dispatchers、withContext）、androidx.navigation.NavHostController、R.string/R.plurals 的 external_media_unsupported/external_media_no_progress/external_media_ignored_format/external_media_dropped_over_limit_format/media_fallback_* 资源；依赖 ui.notice（AppNotice、AppNoticeBus、AppNoticeTone）、domain.ExternalFilePolicy、ui.player（EXTERNAL_MEDIA_ID、ExternalMediaHandoff、ExternalMediaItem、ExternalMediaRequest）、同包 PendingExternalMedia/Routes
 [OUTPUT]: 导出 internal suspend openIncomingExternalMedia、internal ExternalMediaResolution/resolveExternalMediaItemsWithFailures、internal ExternalMediaLimitNotice/resolveExternalMediaLimitNotice、internal resolveExternalMediaItems 与 internal isGenericMimeType
-[POS]: ui/navigation 的外部媒体意图解析适配层。AppNavHost 消费 PendingExternalMedia 时调用；按 ExternalFilePolicy 过滤受支持 URI，在 IO 线程查询 displayName 与 MIME 并解析为 ExternalMediaItem 列表，过滤 application/octet-stream 与通配 MIME 等通用 MIME 后回退到意图 MIME 或由扩展名推断；resolveExternalMediaLimitNotice 汇总格式忽略数与超出单次上限截断数，部分成功时分别以 AppNotice.plural 投递带 danger 语气的忽略与截断两条全局提示（各自保留复数资源与数量模型）；解析完成后以 Dispatchers.Main.immediate 切回主线程写入一次性交接并经 AppNoticeBus 投递结果提示（不支持与临时播放提示，id 固定字符串去重），若当前在播放页先 popBackStack，再经同包 navigateToPlayerPreservingFolder 重建播放页（返回栈含 FOLDER 时 popUpTo(FOLDER) 保留目录下层栈，否则 popUpTo(HOME)），避免外部媒体替换播放页清空目录返回栈并确保 NavController 在主线程调用。
+[POS]: ui/navigation 的外部媒体意图解析适配层。AppNavHost 消费 PendingExternalMedia 时调用；按 ExternalFilePolicy 过滤受支持 URI，在 IO 线程查询 displayName 与 MIME 并解析为 ExternalMediaItem 列表，过滤 application/octet-stream 与通配 MIME 等通用 MIME 后回退到意图 MIME 或由扩展名推断；resolveExternalMediaLimitNotice 汇总格式忽略数与超出单次上限截断数，部分成功时分别以 AppNotice.plural 投递带 danger 语气的忽略与截断两条全局提示（各自保留复数资源与数量模型，id 带各自数量避免连续分享被队列去重吞掉）；解析完成后以 Dispatchers.Main.immediate 切回主线程写入一次性交接并经 AppNoticeBus 投递结果提示（不支持与临时播放提示，id 固定字符串去重），若当前在播放页先 popBackStack，再经同包 navigateToPlayerPreservingFolder 重建播放页（返回栈含 FOLDER 时 popUpTo(FOLDER) 保留目录下层栈，否则 popUpTo(HOME)），避免外部媒体替换播放页清空目录返回栈并确保 NavController 在主线程调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,8 +26,8 @@ import java.util.Locale
 
 private const val EXTERNAL_MEDIA_UNSUPPORTED_NOTICE_ID: String = "external-media-unsupported"
 private const val EXTERNAL_MEDIA_NO_PROGRESS_NOTICE_ID: String = "external-media-no-progress"
-private const val EXTERNAL_MEDIA_IGNORED_NOTICE_ID: String = "external-media-ignored"
-private const val EXTERNAL_MEDIA_DROPPED_NOTICE_ID: String = "external-media-dropped"
+private const val EXTERNAL_MEDIA_IGNORED_NOTICE_ID_PREFIX: String = "external-media-ignored-"
+private const val EXTERNAL_MEDIA_DROPPED_NOTICE_ID_PREFIX: String = "external-media-dropped-"
 
 /** 解析外部媒体意图：后台按顺序查询每个 URI 的 displayName 与 MIME，整队列写入一次性交接后重建播放页消费。 */
 internal suspend fun openIncomingExternalMedia(
@@ -75,7 +75,7 @@ internal suspend fun openIncomingExternalMedia(
         if (limitNotice.ignoredCount > 0) {
             AppNoticeBus.post(
                 AppNotice.plural(
-                    id = EXTERNAL_MEDIA_IGNORED_NOTICE_ID,
+                    id = "$EXTERNAL_MEDIA_IGNORED_NOTICE_ID_PREFIX${limitNotice.ignoredCount}",
                     resId = R.plurals.external_media_ignored_format,
                     quantity = limitNotice.ignoredCount,
                     tone = AppNoticeTone.DANGER,
@@ -85,7 +85,7 @@ internal suspend fun openIncomingExternalMedia(
         if (limitNotice.droppedCount > 0) {
             AppNoticeBus.post(
                 AppNotice.plural(
-                    id = EXTERNAL_MEDIA_DROPPED_NOTICE_ID,
+                    id = "$EXTERNAL_MEDIA_DROPPED_NOTICE_ID_PREFIX${limitNotice.droppedCount}",
                     resId = R.plurals.external_media_dropped_over_limit_format,
                     quantity = limitNotice.droppedCount,
                     tone = AppNoticeTone.DANGER,

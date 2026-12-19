@@ -1,14 +1,12 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.provider.Settings、Compose foundation（background、gestures.detectTapGestures、gestures.detectVerticalDragGestures、layout.Box/BoxWithConstraints/Column/ColumnScope/fillMaxSize/fillMaxWidth/heightIn/padding/size/WindowInsets/navigationBars/windowInsetsPadding、rememberScrollState、verticalScroll）、animation.core（Animatable、animate）、runtime（Composable、LaunchedEffect、SideEffect、getValue、mutableFloatStateOf、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、setValue）、ui（Alignment、Modifier、draw.clip、geometry.Offset、graphics.Shape/graphicsLayer、input.pointer.pointerInput、input.nestedscroll（NestedScrollConnection、NestedScrollSource、nestedScroll）、layout.onSizeChanged、platform.LocalContext/LocalDensity/LocalView、platform.testTag、unit.Dp、unit.Velocity）、ui.window（Dialog、DialogProperties、DialogWindowProvider）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSpacing、Motion、Spacing、appDesignPalette）与 kotlinx.coroutines（CoroutineScope、Job、launch）
-[OUTPUT]: 导出 AppBottomSheet(onDismissRequest, modifier, dismissEnabled, content) 共享底部弹层（Dialog 全屏容器、scrim token 遮罩、顶角 radiusSheet 24dp、surface 底、32×4dp radiusPill borderControl 拖柄、左右 20dp 底部 24dp + 导航栏安全区、最大高 90% 屏高、拖柄与内容顶部继续下滑关闭、nestedScroll 串联内容滚动与弹层拖拽、退出淡出 + 向下位移 Motion.medium 动画结束后回调、未过阈值 Motion.micro 回弹归位、遮罩点击与返回键走退出动画、dismissEnabled=false 时忽略关闭手势并回弹、系统动画时长缩放为 0 时直接关闭、无投影）、internal AppBottomSheetState 与 rememberAppBottomSheetState、internal AppBottomSheetSurface 供预览与确认弹层复用、internal 测试标签常量与 internal areBottomSheetAnimationsEnabled(context)
+[INPUT]: 依赖 Compose foundation（background、gestures.detectTapGestures、gestures.detectVerticalDragGestures、layout.Box/BoxWithConstraints/Column/ColumnScope/fillMaxSize/fillMaxWidth/heightIn/padding/size/WindowInsets/navigationBars/windowInsetsPadding、rememberScrollState、verticalScroll）、animation.core（Animatable、animate）、runtime（Composable、LaunchedEffect、SideEffect、getValue、mutableFloatStateOf、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、setValue）、ui（Alignment、Modifier、draw.clip、geometry.Offset、graphics.Shape/graphicsLayer、input.pointer.pointerInput、input.nestedscroll（NestedScrollConnection、NestedScrollSource、nestedScroll）、platform.LocalDensity/LocalView、platform.testTag、unit.Dp、unit.Velocity）、ui.window（Dialog、DialogProperties、DialogWindowProvider）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSpacing、Motion、appDesignPalette）与 kotlinx.coroutines（CoroutineScope、Job、currentCoroutineContext、launch）
+[OUTPUT]: 导出 AppBottomSheet(onDismissRequest, modifier, dismissEnabled, content) 共享底部弹层（Dialog 全屏容器、scrim token 遮罩、顶角 radiusSheet 24dp、surface 底、32×4dp radiusPill borderControl 拖柄、左右 20dp 底部 24dp + 导航栏安全区、最大高 90% 屏高、拖柄与内容顶部继续下滑关闭、nestedScroll 串联内容滚动与弹层拖拽、退出从当前偏移淡出并再向下位移 4dp 用 Motion.medium 且在动画结束后回调、未过阈值 Motion.micro 回弹归位、遮罩点击与返回键走退出动画、dismissEnabled=false 时忽略关闭手势并回弹、系统动效缩放为 0 时直接到位并关闭、无投影）、internal AppBottomSheetState、private rememberAppBottomSheetState、internal AppBottomSheetSurface 供预览与确认弹层复用、internal bottomSheetTranslationY 纯规则与 internal 测试标签常量
 [POS]: ui/components 的新设计底部弹层唯一容器。替代 M3 ModalBottomSheet 默认外观以获得严格无投影、token 遮罩与规范拖柄；自成模态 Dialog 窗口以支持返回关闭、点击遮罩关闭与下滑关闭，内容区可滚动且经 nestedScroll 在滚动到顶部后把继续下滑交给弹层拖拽，布局进入经 Motion.medium spring 淡入 + 底部滑入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
-import android.content.Context
-import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
@@ -42,6 +40,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shape
@@ -50,8 +49,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -68,6 +65,7 @@ import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 
 private const val SHEET_MAX_HEIGHT_FRACTION: Float = 0.9f
@@ -84,25 +82,26 @@ internal const val APP_BOTTOM_SHEET_SURFACE_TEST_TAG: String = "appBottomSheetSu
 internal const val APP_BOTTOM_SHEET_HANDLE_TEST_TAG: String = "appBottomSheetHandle"
 internal const val APP_BOTTOM_SHEET_SCRIM_TEST_TAG: String = "appBottomSheetScrim"
 
-/** 系统动画时长缩放为 0 时弹层直接关闭、不做位移与淡入淡出。 */
-internal fun areBottomSheetAnimationsEnabled(context: Context): Boolean {
-    val scale = Settings.Global.getFloat(
-        context.contentResolver,
-        Settings.Global.ANIMATOR_DURATION_SCALE,
-        1f,
-    )
-    return scale > 0f
-}
+/**
+ * 底部弹层纵向位移纯规则：进入时从 enterOffsetPx 滑入，拖拽时跟手，退出时从当前偏移再向下追加 exitOffsetPx，
+ * 位移单调不减，不会回退上移。
+ */
+internal fun bottomSheetTranslationY(
+    appearProgress: Float,
+    dragOffsetPx: Float,
+    exitProgress: Float,
+    enterOffsetPx: Float,
+    exitOffsetPx: Float,
+): Float = (1f - appearProgress) * enterOffsetPx + dragOffsetPx + exitProgress * exitOffsetPx
 
 /**
- * 底部弹层关闭状态：持有拖拽位移、退出进度与弹出高度。
- * 拖拽超过阈值后播放 Motion.medium 淡出 + 向下位移，动画结束才回调 onDismissRequest；
- * 未过阈值经 Motion.micro 回弹归位；系统移除动画时直接复位并回调。
+ * 底部弹层关闭状态：持有拖拽位移与退出进度。
+ * 拖拽超过阈值后从当前偏移淡出并再向下位移 4dp（Motion.medium），动画结束才回调 onDismissRequest；
+ * 未过阈值经 Motion.micro 回弹归位；Compose 动效缩放为 0 时同步复位并回调。
  */
 @Stable
 internal class AppBottomSheetState(
     private val scope: CoroutineScope,
-    private val animationsEnabled: () -> Boolean,
     private val canDismiss: () -> Boolean,
     private val onDismissRequest: () -> Unit,
 ) {
@@ -110,7 +109,6 @@ internal class AppBottomSheetState(
         private set
     var exitProgress by mutableFloatStateOf(0f)
         private set
-    var sheetHeightPx by mutableFloatStateOf(0f)
 
     var dismissing by mutableStateOf(false)
         private set
@@ -148,12 +146,12 @@ internal class AppBottomSheetState(
         animateBackToRest(offset)
     }
 
-    /** 请求关闭：播放淡出 + 向下位移退出动画，结束后回调；移除动画时立即复位并回调。 */
+    /** 请求关闭：从当前偏移淡出并再向下位移 4dp，动画结束后回调；动效缩放为 0 时同步复位并回调。 */
     fun requestDismiss() {
         if (dismissing || !canDismiss()) return
         dismissing = true
         cancelAnimation()
-        if (!animationsEnabled()) {
+        if (animationsDisabled()) {
             dragOffsetPx = 0f
             exitProgress = 1f
             onDismissRequest()
@@ -167,12 +165,13 @@ internal class AppBottomSheetState(
             ) { value, _ ->
                 exitProgress = value
             }
+            dragOffsetPx = 0f
             onDismissRequest()
         }
     }
 
     private fun animateBackToRest(initial: Float) {
-        if (!animationsEnabled()) {
+        if (animationsDisabled()) {
             dragOffsetPx = 0f
             return
         }
@@ -188,6 +187,8 @@ internal class AppBottomSheetState(
         }
     }
 
+    private fun animationsDisabled(): Boolean = (scope.coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) <= 0f
+
     private fun cancelAnimation() {
         animationJob?.cancel()
         animationJob = null
@@ -197,17 +198,14 @@ internal class AppBottomSheetState(
 @Composable
 private fun rememberAppBottomSheetState(
     onDismissRequest: () -> Unit,
-    animationsEnabled: Boolean,
     dismissEnabled: Boolean = true,
 ): AppBottomSheetState {
     val scope = rememberCoroutineScope()
     val latestOnDismissRequest = rememberUpdatedState(onDismissRequest)
-    val latestAnimationsEnabled = rememberUpdatedState(animationsEnabled)
     val latestDismissEnabled = rememberUpdatedState(dismissEnabled)
     return remember(scope) {
         AppBottomSheetState(
             scope = scope,
-            animationsEnabled = { latestAnimationsEnabled.value },
             canDismiss = { latestDismissEnabled.value },
             onDismissRequest = { latestOnDismissRequest.value() },
         )
@@ -221,11 +219,8 @@ fun AppBottomSheet(
     dismissEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val context = LocalContext.current
-    val animationsEnabled = remember(context) { areBottomSheetAnimationsEnabled(context) }
     val state = rememberAppBottomSheetState(
         onDismissRequest = onDismissRequest,
-        animationsEnabled = animationsEnabled,
         dismissEnabled = dismissEnabled,
     )
     Dialog(
@@ -293,22 +288,17 @@ internal fun AppBottomSheetSurface(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = appDesignPalette
-    val context = LocalContext.current
-    val systemAnimationsEnabled = remember(context) { areBottomSheetAnimationsEnabled(context) }
-    val state = sheetState ?: rememberAppBottomSheetState(
-        onDismissRequest = onDismissRequest,
-        animationsEnabled = systemAnimationsEnabled,
-    )
+    val state = sheetState ?: rememberAppBottomSheetState(onDismissRequest = onDismissRequest)
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         val maxSheetHeight = maxHeight * SHEET_MAX_HEIGHT_FRACTION
         val maxSheetHeightPx = with(density) { maxSheetHeight.toPx() }
+        val exitOffsetPx = with(density) { Motion.Exit.offsetY.toPx() }
         val dismissThresholdPx = with(density) { DismissDragThreshold.toPx() }
-        val appear = remember {
-            Animatable(if (animateEntrance && systemAnimationsEnabled) 0f else 1f)
-        }
-        LaunchedEffect(animateEntrance, systemAnimationsEnabled) {
-            if (animateEntrance && systemAnimationsEnabled) {
+        val appear = remember { Animatable(if (animateEntrance) 0f else 1f) }
+        LaunchedEffect(animateEntrance) {
+            val animationsDisabled = (currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f) <= 0f
+            if (animateEntrance && !animationsDisabled) {
                 appear.animateTo(1f, Motion.medium)
             } else {
                 appear.snapTo(1f)
@@ -319,14 +309,16 @@ internal fun AppBottomSheetSurface(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = maxSheetHeight)
-                .onSizeChanged { state.sheetHeightPx = it.height.toFloat() }
                 .graphicsLayer {
                     val appearValue = appear.value
-                    val exit = state.exitProgress
-                    val fallbackHeight = if (state.sheetHeightPx > 0f) state.sheetHeightPx else maxSheetHeightPx
-                    alpha = appearValue * (1f - exit)
-                    translationY = (1f - appearValue) * maxSheetHeightPx +
-                        state.dragOffsetPx + (fallbackHeight - state.dragOffsetPx) * exit
+                    alpha = appearValue * (1f - state.exitProgress)
+                    translationY = bottomSheetTranslationY(
+                        appearProgress = appearValue,
+                        dragOffsetPx = state.dragOffsetPx,
+                        exitProgress = state.exitProgress,
+                        enterOffsetPx = maxSheetHeightPx,
+                        exitOffsetPx = exitOffsetPx,
+                    )
                 }
                 .clip(SheetShape)
                 .background(palette.surface, SheetShape)

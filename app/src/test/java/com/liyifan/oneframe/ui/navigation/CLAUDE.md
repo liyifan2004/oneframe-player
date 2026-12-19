@@ -8,6 +8,6 @@ members:
   ImportCompletionPolicyTest.kt: 导入完成返回首页纯规则与 AppNavHost 结构门禁（来自首页复用上一首页条目 popBackStack，来自快捷方式等非首页路径 popBackStack 到 HOME 或导航首页并把汇总/来源写入首页 savedStateHandle，2 个用例）
   MainActivityNavigationBarPolicyTest.kt: API 26 浅色主题导航栏深色半透明 scrim 兼容策略纯规则与 MainActivity 分别应用状态栏/导航栏样式结构门禁（2 个用例）
   MainActivitySavedPayloadPolicyTest.kt: SavedState 待消费外部媒体/深链载荷与指纹限长限额纯 JVM 测试（URI 数量/单条/总字符上限与 MIME、droppedCount 默认 0 与保存恢复及非负收敛、深链 raw 上限、SHA-256 指纹收敛、恢复过滤非法与超限载荷、MainActivity 保存恢复入口与 droppedCount 透传使用纯策略，4 个用例）
-  ExternalMediaLimitNoticeTest.kt: 外部分享/打开超限提示测试（resolveExternalMediaLimitNotice 合并格式忽略数与 droppedCount 截断数及负数防御、ExternalMediaResolver 合并为单个 Toast 源码门禁、external_media_dropped_over_limit_format 中英复数资源、MainActivity 不得只记日志静默截断，4 个用例）
+  ExternalMediaLimitNoticeTest.kt: 外部分享/打开超限提示测试（resolveExternalMediaLimitNotice 合并格式忽略数与 droppedCount 截断数及负数防御、isGenericMimeType 通用 MIME 判定纯规则、ExternalMediaResolver 以 AppNotice.plural + danger 经 AppNoticeBus 投递且 id 带数量、不再使用 Toast 的源码门禁、external_media_dropped_over_limit_format 中英复数资源、MainActivity 不得只记日志静默截断，5 个用例）
   MainActivityRepositoryWarmupTest.kt: MainActivity 仓库预热源码门禁（AppContainer 保持 repository 懒初始化并暴露 warmUpRepository/isRepositoryWarmedUp、MainActivity 在 onCreate 经进程 IO 作用域预热并在组合前等待完成、缓存重建守卫与不主线程读 SharedPreferences，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

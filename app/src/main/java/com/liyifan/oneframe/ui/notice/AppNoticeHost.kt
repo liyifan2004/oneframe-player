@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedContent、SizeTransform、fadeIn/fadeOut、slideInVertically/slideOutVertically、togetherWith、SpringSpec、animate、Offset.VectorConverter、snap）、foundation（background、border、clickable、detectDragGestures、offset、WindowInsets.safeDrawing）、material3（Icon、Text）、runtime（Composable、DisposableEffect、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState）、lifecycle.compose.collectAsStateWithLifecycle、LocalDensity、stringResource、semantics.liveRegion；依赖 ui.components（AppIconButton、AppIconButtonOptions、HapticTier、Modifier.appHaptic）、ui.theme（appDesignPalette、AppTextStyles、AppIconSize、AppIcons、AppRadii、AppComponentTokens、Spacing、Motion）、R 字符串资源与同包 AppNotice、AppNoticeText.asString、AppNoticeController、LocalAppNoticeController、NOTICE_QUEUE_MAX_SIZE、UndoOfferSource、UndoOfferUi
-[OUTPUT]: 导出 AppNoticeHost(modifier, controller, undoOfferSource) 全局唯一提示宿主组合函数；内部组合 NoticeCard、NoticeActionButton、NoticeCloseButton 与滑出目标计算
-[POS]: ui/notice 的唯一渲染宿主，挂载在 MainActivity 根 Box 内 AppNavHost 之后。同一时刻只渲染 controller.current 一条提示，进入淡入 + Y 8dp→0（Motion.short），退出淡出 + Y 0→4dp（Motion.micro）；卡片 surface 底 + 1dp borderHairline + radiusControl 12dp，最小高 48dp，左右 16dp、上下 12dp，距底部 16dp + 安全区、左右各 20dp；支持上滑与左右滑动跟手拖动后 spring 飞出/归位（归位 Motion.micro 无过冲）、关闭按钮复用 AppIconButton（热区 48dp、视觉 40dp、radiusControl、Close 16dp）、动作文字 label + accent、正文 liveRegion 播报；DisposableEffect 向 controller 上报宿主挂载/卸载以暂停未挂载期间计时；收集 UndoOfferSource.offers 并在首帧消费最多 NOTICE_QUEUE_MAX_SIZE 条 pendingRecoveries，按 id 去重逐条投递带撤销动作的提示。
+[INPUT]: 依赖 Compose animation（AnimatedContent、SizeTransform、fadeIn/fadeOut、slideInVertically/slideOutVertically、togetherWith、SpringSpec、animate、Offset.VectorConverter、snap）、foundation（background、border、clickable、detectDragGestures、offset、WindowInsets.safeDrawing）、material3（Text）、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberCoroutineScope、rememberSaveable、rememberUpdatedState、setValue）、lifecycle（Lifecycle、LifecycleEventObserver）、lifecycle.compose（LocalLifecycleOwner、collectAsStateWithLifecycle）、LocalDensity、stringResource、semantics.liveRegion；依赖 ui.components（AppIconButton、AppIconButtonOptions、HapticTier、Modifier.appHaptic）、ui.theme（appDesignPalette、AppTextStyles、AppIconSize、AppIcons、AppRadii、AppComponentTokens、Spacing、Motion）、R 字符串资源与同包 AppNotice、AppNoticeText.asString、AppNoticeController、LocalAppNoticeController、NOTICE_QUEUE_MAX_SIZE、UndoOfferSource、UndoOfferUi
+[OUTPUT]: 导出 AppNoticeHost(modifier, controller, undoOfferSource) 全局唯一提示宿主组合函数；内部组合 NoticeCard、NoticeActionButton、NoticeCloseButton、HostLifecycleEffect 与滑出目标计算
+[POS]: ui/notice 的唯一渲染宿主，挂载在 MainActivity 根 Box 内 AppNavHost 之后。同一时刻只渲染 controller.current 一条提示，进入淡入 + Y 8dp→0（Motion.short），退出淡出 + Y 0→4dp（Motion.micro）；卡片 surface 底 + 1dp borderHairline + radiusControl 12dp，最小高 48dp，左右 16dp、上下 12dp，距底部 16dp + 安全区、左右各 20dp；支持上滑与左右滑动跟手拖动后 spring 飞出/归位（归位 Motion.micro 无过冲）、关闭按钮复用 AppIconButton（热区 48dp、视觉 40dp、radiusControl、Close 16dp）、动作文字 label + accent、正文 liveRegion 播报；HostLifecycleEffect 经 DisposableEffect 订阅 ON_START/ON_STOP/ON_DESTROY 向 controller 上报活跃宿主挂载与卸载，组合存在但未 STARTED 时不计时，退后台暂停倒计时；收集 UndoOfferSource.offers 并在首帧消费最多 NOTICE_QUEUE_MAX_SIZE 条 pendingRecoveries，已投 offer id 集合经 rememberSaveable 跨配置重建保留并逐条投递带撤销动作的提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +64,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.AppIconButton
@@ -125,7 +129,7 @@ fun AppNoticeHost(
     val scope = rememberCoroutineScope()
     val undoLabel = stringResource(R.string.notice_undo_action)
     val latestUndoLabel = rememberUpdatedState(undoLabel)
-    val postedOfferIds = remember(undoOfferSource, controller) { mutableSetOf<Long>() }
+    var postedOfferIds by rememberSaveable(controller) { mutableStateOf(longArrayOf()) }
     var hostSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
     val enterOffsetPx = remember(density) { with(density) { Motion.Enter.offsetY.roundToPx() } }
@@ -133,7 +137,8 @@ fun AppNoticeHost(
 
     LaunchedEffect(undoOfferSource, controller) {
         fun enqueueOffer(offer: UndoOfferUi) {
-            if (!postedOfferIds.add(offer.id)) return
+            if (offer.id in postedOfferIds) return
+            postedOfferIds = postedOfferIds + offer.id
             controller.post(
                 AppNotice(
                     id = "$UNDO_NOTICE_ID_PREFIX${offer.id}",
@@ -148,10 +153,7 @@ fun AppNoticeHost(
         undoOfferSource.offers.collect { offer -> enqueueOffer(offer) }
     }
 
-    DisposableEffect(controller) {
-        controller.onHostMounted()
-        onDispose { controller.onHostUnmounted() }
-    }
+    HostLifecycleEffect(controller = controller)
 
     Box(modifier = modifier.fillMaxSize().onSizeChanged { hostSize = it }) {
         AnimatedContent(
@@ -180,6 +182,40 @@ fun AppNoticeHost(
                     onAction = controller::performAction,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun HostLifecycleEffect(controller: AppNoticeController) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(controller, lifecycleOwner) {
+        val lifecycle = lifecycleOwner.lifecycle
+        var registered = false
+        fun activate() {
+            if (registered) return
+            registered = true
+            controller.onHostMounted()
+        }
+        fun deactivate() {
+            if (!registered) return
+            registered = false
+            controller.onHostUnmounted()
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> activate()
+                Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> deactivate()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            activate()
+        }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            deactivate()
         }
     }
 }
