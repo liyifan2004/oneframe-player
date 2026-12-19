@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 domain.BackupJson（解析、对象取值与字符串转义）与 java.util.Base64
-[OUTPUT]: 导出 UndoOffer、UndoResult、UndoTable、UndoOperation、UndoValue、UndoRowOperation、UndoPayload、UndoPayloadFormatException 与 UndoPayloadCodec（encode/decode）
-[POS]: data/undo 的撤销契约模型与载荷编解码器。UndoTable 枚举当前数据库五张业务表；表情可捕获删除、更新与新增主键；载荷按操作类型与列值类型标签无损编码 Long、Double、String、null 与 base64 ByteArray，供 UndoRepository 持久化与恢复。
+[OUTPUT]: 导出 UndoOffer、UndoResult、UndoTable、UndoOperation、UndoValue、UndoRowKey、UndoRowOperation、UndoSnapshot、UndoPayload、UndoPayloadFormatException 与 UndoPayloadCodec（encode/decode）
+[POS]: data/undo 的撤销契约模型与载荷编解码器。UndoTable 枚举声明五张业务表及其全部主键列；UndoRowKey 表示单列或多列主键（含文本主键）；UndoRowOperation 同时保存主键列清单与前像/新增行数据；UndoPayload 聚合行操作与非 Room 快照。载荷按类型标签无损编码 Long、Double、String、null 与 base64 ByteArray，并兼容只有 primaryKeyColumn 的旧格式，供 UndoRepository 持久化与恢复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -38,12 +38,13 @@ sealed interface UndoResult {
 enum class UndoTable(
     val tableName: String,
     val defaultPrimaryKeyColumn: String,
+    val primaryKeyColumns: List<String> = listOf(defaultPrimaryKeyColumn),
 ) {
     IMPORTED_FOLDERS("imported_folders", "id"),
     MEDIA_ITEMS("media_items", "id"),
     TAGS("tags", "id"),
-    MEDIA_TAGS("media_tags", "mediaId"),
-    MEDIA_RESUME_STATES("media_resume_states", "pathKey"),
+    MEDIA_TAGS("media_tags", "mediaId", listOf("mediaId", "tagId")),
+    MEDIA_RESUME_STATES("media_resume_states", "pathKey", listOf("pathKey")),
 }
 
 /** 单条行级操作：删除、更新前像或新增主键标记。 */
@@ -70,17 +71,52 @@ sealed interface UndoValue {
     }
 }
 
-/** 一条待恢复操作：表、操作类型、主键列名与列名到值的行数据。 */
+/** 撤销行键：列名与绑定值一一对应，支持单列 Long、单列文本与复合主键。 */
+data class UndoRowKey(
+    val columns: List<String>,
+    val values: List<Any?>,
+) {
+    init {
+        require(columns.isNotEmpty()) { "撤销键列不能为空" }
+        require(columns.size == values.size) { "撤销键列与值数量不一致" }
+        columns.forEach(UndoIdentifier::requireValid)
+        values.forEach(UndoValues::requireBindable)
+    }
+
+    companion object {
+        /** 单列 Long 主键便捷构造。 */
+        fun ofLong(column: String, value: Long): UndoRowKey = UndoRowKey(listOf(column), listOf(value))
+
+        /** 单列文本主键便捷构造。 */
+        fun ofText(column: String, value: String): UndoRowKey = UndoRowKey(listOf(column), listOf(value))
+
+        /** 多列主键便捷构造，列与值按传入顺序一一对应。 */
+        fun of(vararg entries: Pair<String, Any?>): UndoRowKey = UndoRowKey(
+            columns = entries.map { it.first },
+            values = entries.map { it.second },
+        )
+    }
+}
+
+/** 一条待恢复操作：表、操作类型、主键列清单与列名到值的行数据。 */
 data class UndoRowOperation(
     val table: UndoTable,
     val operation: UndoOperation,
     val primaryKeyColumn: String,
     val values: Map<String, UndoValue>,
+    val primaryKeyColumns: List<String> = listOf(primaryKeyColumn),
 )
 
-/** 一次 perform 捕获的全部操作载荷。 */
+/** 非 Room 状态快照：kind 决定恢复目标，payload 为调用方编码的 JSON 文本。 */
+data class UndoSnapshot(
+    val kind: UndoSnapshotKind,
+    val payload: String,
+)
+
+/** 一次 perform 捕获的全部行操作与非 Room 快照。 */
 data class UndoPayload(
-    val operations: List<UndoRowOperation>,
+    val operations: List<UndoRowOperation> = emptyList(),
+    val snapshots: List<UndoSnapshot> = emptyList(),
 )
 
 /** 撤销载荷 JSON 不合法或结构缺失时抛出。 */
@@ -98,10 +134,45 @@ internal object UndoIdentifier {
     }
 }
 
+internal object UndoValues {
+    fun requireBindable(argument: Any?) {
+        require(isBindable(argument)) { "不支持的撤销列值类型：${argument?.let { it::class.simpleName }}" }
+    }
+
+    fun normalize(argument: Any?): Any? = when (argument) {
+        null -> null
+        is Long, is Double, is String, is ByteArray -> argument
+        is Int -> argument.toLong()
+        is Short -> argument.toLong()
+        is Byte -> argument.toLong()
+        is Float -> argument.toDouble()
+        is Boolean -> if (argument) 1L else 0L
+        else -> error("不支持的 SQL 参数类型：${argument::class.simpleName}")
+    }
+
+    fun toValue(argument: Any?): UndoValue = when (val normalized = normalize(argument)) {
+        null -> UndoValue.Null
+        is Long -> UndoValue.LongValue(normalized)
+        is Double -> UndoValue.RealValue(normalized)
+        is String -> UndoValue.TextValue(normalized)
+        is ByteArray -> UndoValue.BlobValue(normalized)
+        else -> error("不支持的撤销列值类型：${normalized::class.simpleName}")
+    }
+
+    private fun isBindable(argument: Any?): Boolean = when (argument) {
+        null, is Long, is Int, is Short, is Byte, is Double, is Float, is String, is ByteArray, is Boolean -> true
+        else -> false
+    }
+}
+
 private const val KEY_OPERATIONS = "operations"
+private const val KEY_SNAPSHOTS = "snapshots"
+private const val KEY_KIND = "kind"
+private const val KEY_PAYLOAD = "payload"
 private const val KEY_TABLE = "table"
 private const val KEY_OPERATION = "operation"
 private const val KEY_PRIMARY_KEY_COLUMN = "primaryKeyColumn"
+private const val KEY_PRIMARY_KEY_COLUMNS = "primaryKeyColumns"
 private const val KEY_VALUES = "values"
 private const val KEY_TYPE = "type"
 private const val KEY_VALUE = "value"
@@ -118,7 +189,9 @@ object UndoPayloadCodec {
             if (index > 0) append(',')
             appendEncodedOperation(operation)
         }
-        append("]}")
+        append(']')
+        if (payload.snapshots.isNotEmpty()) appendEncodedSnapshots(payload.snapshots)
+        append('}')
     }
 
     fun decode(raw: String): UndoPayload {
@@ -129,7 +202,10 @@ object UndoPayloadCodec {
         }
         val operations = root[KEY_OPERATIONS] as? BackupJsonArray
             ?: throw UndoPayloadFormatException("撤销载荷缺少 operations 数组")
-        return UndoPayload(operations.items.map(::decodeOperation))
+        return UndoPayload(
+            operations = operations.items.map(::decodeOperation),
+            snapshots = decodeSnapshots(root),
+        )
     }
 
     private fun StringBuilder.appendEncodedOperation(operation: UndoRowOperation) {
@@ -138,6 +214,12 @@ object UndoPayloadCodec {
         append(',').append(BackupJson.quote(KEY_OPERATION)).append(':').append(BackupJson.quote(operation.operation.name))
         append(',').append(BackupJson.quote(KEY_PRIMARY_KEY_COLUMN)).append(':')
             .append(BackupJson.quote(operation.primaryKeyColumn))
+        append(',').append(BackupJson.quote(KEY_PRIMARY_KEY_COLUMNS)).append(":[")
+        operation.primaryKeyColumns.forEachIndexed { index, column ->
+            if (index > 0) append(',')
+            append(BackupJson.quote(column))
+        }
+        append(']')
         append(',').append(BackupJson.quote(KEY_VALUES)).append(":{")
         var first = true
         operation.values.forEach { (column, value) ->
@@ -146,6 +228,18 @@ object UndoPayloadCodec {
             append(BackupJson.quote(column)).append(':').append(encodeValue(value))
         }
         append("}}")
+    }
+
+    private fun StringBuilder.appendEncodedSnapshots(snapshots: List<UndoSnapshot>) {
+        append(',').append(BackupJson.quote(KEY_SNAPSHOTS)).append(":[")
+        snapshots.forEachIndexed { index, snapshot ->
+            if (index > 0) append(',')
+            append('{')
+            append(BackupJson.quote(KEY_KIND)).append(':').append(BackupJson.quote(snapshot.kind.name))
+            append(',').append(BackupJson.quote(KEY_PAYLOAD)).append(':').append(BackupJson.quote(snapshot.payload))
+            append('}')
+        }
+        append(']')
     }
 
     private fun encodeValue(value: UndoValue): String = when (value) {
@@ -169,12 +263,39 @@ object UndoPayloadCodec {
         val table = resolveTable(requireString(obj, KEY_TABLE))
         val operation = resolveOperation(requireString(obj, KEY_OPERATION))
         val primaryKeyColumn = requireIdentifier(requireString(obj, KEY_PRIMARY_KEY_COLUMN), "主键列名")
+        val primaryKeyColumns = decodePrimaryKeyColumns(obj, primaryKeyColumn)
         val valuesObject = requireObjectField(obj, KEY_VALUES)
         val values = LinkedHashMap<String, UndoValue>()
         valuesObject.entries.forEach { (column, cell) ->
             values[requireIdentifier(column, "列名")] = decodeValue(cell)
         }
-        return UndoRowOperation(table, operation, primaryKeyColumn, values)
+        return UndoRowOperation(table, operation, primaryKeyColumn, values, primaryKeyColumns)
+    }
+
+    private fun decodePrimaryKeyColumns(obj: BackupJsonObject, fallback: String): List<String> {
+        val raw = obj.entries[KEY_PRIMARY_KEY_COLUMNS] ?: return listOf(fallback)
+        val array = raw as? BackupJsonArray
+        if (array == null || array.items.isEmpty()) {
+            throw UndoPayloadFormatException("primaryKeyColumns 必须为非空数组")
+        }
+        return array.items.map { item ->
+            val column = (item as? BackupJsonString)?.value
+                ?: throw UndoPayloadFormatException("primaryKeyColumns 元素必须为字符串")
+            requireIdentifier(column, "主键列名")
+        }
+    }
+
+    private fun decodeSnapshots(root: Map<String, BackupJsonValue>): List<UndoSnapshot> {
+        val raw = root[KEY_SNAPSHOTS] ?: return emptyList()
+        val array = raw as? BackupJsonArray
+            ?: throw UndoPayloadFormatException("snapshots 必须为数组")
+        return array.items.map { item ->
+            val obj = requireObject(item, "快照必须是对象")
+            val kindName = requireString(obj, KEY_KIND)
+            val kind = UndoSnapshotKind.entries.firstOrNull { it.name == kindName }
+                ?: throw UndoPayloadFormatException("未知快照类型：$kindName")
+            UndoSnapshot(kind = kind, payload = requireString(obj, KEY_PAYLOAD))
+        }
     }
 
     private fun decodeValue(value: BackupJsonValue): UndoValue {
