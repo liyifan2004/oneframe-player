@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、test/testing.KotlinSourceScanner；依赖主源码 ui.settings.themeToPersistOnFollowSystemChange、domain.AppThemeId 与页面源码
-[OUTPUT]: 导出 SettingsFollowSystemThemeTest（关闭跟随系统前保存当前生效主题纯规则、概览行复用 SettingsEntryRow 且入口行 ChevronRight 统一 AppIconSize.s20 RTL 镜像、统计文件夹名允许两行、LongPressInfoRow 标题与芯片左缘对齐无前置图标缩进、图标卡禁用外观统一 borderSubtle/textTertiary 无手写透明度、三处设置对话框标题 heading 与主题选择器 3/2 列自适应源码门禁）
+[OUTPUT]: 导出 SettingsFollowSystemThemeTest（关闭跟随系统前保存当前生效主题纯规则、概览行复用 SettingsEntryRow 且入口行 ChevronRight 统一 AppIconSize.s20 RTL 镜像、统计文件夹名允许两行、LongPressInfoRow 标题与芯片左缘对齐无前置图标缩进、图标卡禁用外观统一 borderSubtle/textTertiary 无手写透明度、恢复默认/失效媒体对话框标题 heading、备份导入改 AppConfirmSheet 及组件标题 heading 且主题选择器 3/2 列自适应源码门禁，4 个用例）
 [POS]: test/ui/settings 的交互与外观回归门禁。锁定关闭跟随系统不跳回旧主题、图标尺寸使用既有 token、大字号文件夹名不截断、禁用外观统一 token、设置对话框标题具备 heading 语义且主题选择器窄屏与大字号降为 2 列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -97,7 +97,6 @@ class SettingsFollowSystemThemeTest {
         listOf(
             "ui/settings/SettingsResetSection.kt",
             "ui/settings/SettingsMissingMediaSection.kt",
-            "ui/settings/SettingsBackupSection.kt",
         ).forEach { path ->
             val code = source(path)
             assertTrue(
@@ -106,6 +105,25 @@ class SettingsFollowSystemThemeTest {
                     code.contains("import androidx.compose.ui.semantics.heading"),
             )
         }
+    }
+
+    @Test
+    fun backup_import_confirm_sheet_uses_destructive_component_heading() {
+        val backup = source("ui/settings/SettingsBackupSection.kt")
+        assertTrue(
+            "备份导入确认改底部确认弹层并回到组件默认标题 heading",
+            backup.contains("AppConfirmSheet(") &&
+                backup.contains("AppConfirmSheetTexts(") &&
+                backup.contains("AppConfirmSheetOptions(destructive = true, confirming = importInProgress)") &&
+                !backup.contains("AppAlertDialog("),
+        )
+        val confirmSheet = source("ui/components/AppConfirmSheet.kt")
+        assertTrue(
+            "AppConfirmSheet 默认标题使用 AppTextStyles.heading 并声明 heading 语义",
+            confirmSheet.contains("text = texts.title") &&
+                confirmSheet.contains("style = AppTextStyles.heading") &&
+                confirmSheet.contains("modifier = Modifier.semantics { heading() }"),
+        )
     }
 
     @Test

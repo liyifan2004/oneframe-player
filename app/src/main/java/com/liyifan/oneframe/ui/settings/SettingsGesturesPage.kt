@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局（Arrangement、Box、BoxWithConstraints、Column、Row、Spacer、fillMaxWidth、height）、foundation.lazy.LazyListScope、foundation.selection.selectableGroup、Material3（HorizontalDivider、MaterialTheme）、ui.Modifier、ui.platform.LocalDensity、ui.res.stringResource、ui.semantics（contentDescription、semantics）与 R.string 的 settings_double_tap_*、settings_seconds_format、settings_option_content_description_format 资源；依赖 domain.SettingsCodec、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors）与同包 SettingsScreenState、SettingsActions、SettingsPageFocus、settingsPageFocusTarget、SettingsPage、SettingsCard、SettingLabel、PlayerGestureSettingsSection、doubleTapStepColumns
+[INPUT]: 依赖 Compose foundation 布局（Arrangement、Box、BoxWithConstraints、Column、Row、Spacer、fillMaxWidth、height）、foundation.lazy.LazyListScope、foundation.selection.selectableGroup、Material3（HorizontalDivider、MaterialTheme）、ui.Modifier、ui.platform.LocalDensity、ui.res.stringResource、ui.semantics（contentDescription、semantics）与 R.string 的 settings_double_tap_*、settings_seconds_format、settings_option_content_description_format 资源；依赖 domain.SettingsCodec、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appDesignPalette）与同包 SettingsScreenState、SettingsActions、SettingsPageFocus、settingsPageFocusTarget、SettingsPage、SettingsCard、SettingLabel、PlayerGestureSettingsSection、doubleTapStepColumns
 [OUTPUT]: 导出 LazyListScope.settingsGesturesItems 手势页 Lazy 列表渲染函数
-[POS]: ui/settings 的手势页渲染层。渲染双击快进步长等宽分段 ChoiceChip 与横向滑动/双击快进/长按倍速/触觉反馈开关组；窄宽或大字号按 doubleTapStepColumns 降列，回调经 SettingsActions 写回设置仓库。
+[POS]: ui/settings 的手势页渲染层。渲染双击快进步长等宽分段 ChoiceChip 与横向滑动/双击快进/长按倍速/触觉反馈开关组；窄宽或大字号按 doubleTapStepColumns 降列，分区以 appDesignPalette.borderHairline 发丝分割线分隔，回调经 SettingsActions 写回设置仓库。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,7 +29,7 @@ import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 internal fun LazyListScope.settingsGesturesItems(
     state: SettingsScreenState,
@@ -97,7 +97,7 @@ internal fun LazyListScope.settingsGesturesItems(
                         }
                     }
                     Spacer(Modifier.height(Spacing.s12))
-                    HorizontalDivider(color = appColors.borderSubtle)
+                    HorizontalDivider(color = appDesignPalette.borderHairline)
                     Spacer(Modifier.height(Spacing.s12))
                     PlayerGestureSettingsSection(
                         horizontalSeekEnabled = settings.gestureHorizontalSeekEnabled,

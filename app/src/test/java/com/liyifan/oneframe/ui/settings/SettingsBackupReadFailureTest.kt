@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、domain.BackupDecodeError 与主源码 ui/settings/SettingsBackupSection.kt、SettingsBackupViewModel.kt，读取 strings_settings 中英资源
-[OUTPUT]: 导出 SettingsBackupReadFailureTest（读取超限异常归类为 TOO_LARGE 并映射专门文案、普通读取异常归类为 READ_FAILED、backupDecodeErrorResourceId 纯规则归并内部细节、源码门禁确认读取/导入/确认重读均使用超限专用异常与文案且解码细节只写 AppLog、资源不含 JSON/uri/版本等内部术语，4 个用例）
+[OUTPUT]: 导出 SettingsBackupReadFailureTest（读取超限异常归类为 TOO_LARGE 并映射专门文案、普通读取异常归类为 READ_FAILED、backupDecodeErrorResourceId 纯规则归并内部细节、源码门禁确认读取/导入/确认重读均使用超限专用异常与文案且解码细节只写 AppLog、SettingsBackupViewModel 全部失败路径携带 isFailure 标记、资源不含 JSON/uri/版本等内部术语，5 个用例）
 [POS]: ui/settings 的备份失败映射单元测试，锁定超限不再被映射为通用读取失败，且解码错误统一归并为用户可懂的无效/损坏提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -62,6 +62,43 @@ class SettingsBackupReadFailureTest {
         assertTrue(
             "备份导入 onFailure 不得再无条件使用通用读取失败文案",
             Regex("""onFailure\s*=\s*\{\s*report(?:Library)?BackupResult\(\s*context\.getString\(\s*R\.string\.settings_backup_import_failed_format,\s*context\.getString\(\s*R\.string\.settings_backup_error_read_file""").find(code) == null,
+        )
+    }
+
+    @Test
+    fun backup_viewmodel_failure_events_carry_is_failure_mark() {
+        val raw = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsBackupViewModel.kt" }
+            .readText(Charsets.UTF_8)
+        val blocks = KotlinSourceScanner.callBlocks(raw, "emitResult")
+        assertTrue("应找到备份 ViewModel 的 emitResult 调用", blocks.size >= 12)
+        val failureMarkers = listOf(
+            "settings_backup_export_failed_format",
+            "settings_backup_import_failed_format",
+            "settings_library_backup_export_too_large",
+            "backupReadFailureMessage(",
+            "settingsBackupErrorMessage(",
+            "libraryBackupErrorMessage(",
+            "settings_library_backup_error_write_library",
+            "failureMessage",
+            "error_build_export",
+        )
+        val failureBlocks = blocks.filter { block -> failureMarkers.any { marker -> block.text.contains(marker) } }
+        assertTrue("应覆盖导出/导入/媒体库全部失败路径", failureBlocks.size >= 9)
+        val missingTone = failureBlocks.filterNot { block ->
+            block.text.contains("isFailure = true") ||
+                block.text.contains("isFailure = !success") ||
+                block.text.contains("isFailure = failureMessage != null") ||
+                block.text.contains("isFailure = outcome !is LibraryBackupExportOutcome.Exported")
+        }
+        assertTrue(
+            "备份 ViewModel 所有失败路径必须标记 isFailure：${missingTone.joinToString { it.text.take(100) }}",
+            missingTone.isEmpty(),
+        )
+        assertTrue(
+            "设置导出结果按成功与否设置 isFailure，设置导入确认按 failureMessage 是否为空设置 isFailure",
+            blocks.any { it.text.contains("settings_backup_export_success") && it.text.contains("isFailure = !success") } &&
+                blocks.any { it.text.contains("settings_backup_import_success") && it.text.contains("isFailure = failureMessage != null") },
         )
     }
 

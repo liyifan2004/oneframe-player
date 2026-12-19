@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt 与各 Settings*Page.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsMissingMediaSection.kt、SettingsMissingMediaViewModel.kt、SettingsResetSection.kt、SettingsOperationEvent.kt、SettingsComponents.kt
-[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、概览按三组单卡与发丝分割线渲染并复用 SettingsEntryRow、入口行摘要按 settingsSummaryMaxLines 常规单行/≥1.3× 两行、合并后媒体库页高级分区去嵌套并以分割线分层、并入播放页的通知状态行 FlowRow 换行、恢复按钮复用 AppSecondaryButton(destructive = true)、按 page 经 SaveableStateProvider 保留 LazyListState，9 个用例）
+[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件经全局 AppNoticeBus 投递并携带失败语气、设置 Lazy 列表每项 contentType、概览按三组单卡与发丝分割线渲染并复用 SettingsEntryRow、入口行摘要按 settingsSummaryMaxLines 常规单行/≥1.3× 两行、合并后媒体库页高级分区去嵌套并以分割线分层、并入播放页的通知状态行 FlowRow 换行、恢复按钮复用 AppSecondaryButton(destructive = true)、按 page 经 SaveableStateProvider 保留 LazyListState，9 个用例）
 [POS]: test/ui/settings 的第十四轮旋转恢复与设计一致性源码门禁。锁定备份/清理任务不随组合取消、一次性结果不常驻、Lazy 列表稳定 contentType、概览三组分组标题与单行摘要、窄屏/大字号排版。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -131,16 +131,16 @@ class SettingsRound14GateTest {
                 !block.contains("SettingsCategoryRow("),
         )
         assertTrue(
-            "分组标题使用 labelMedium textTertiary 且上间距为 24dp 语义 token",
-            block.contains("style = MaterialTheme.typography.labelMedium") &&
-                block.contains("color = appColors.textTertiary") &&
+            "分组标题使用 heading textPrimary 且上间距为 24dp 语义 token",
+            block.contains("style = AppTextStyles.heading") &&
+                block.contains("color = appDesignPalette.textPrimary") &&
                 block.contains("padding(top = AppSpacing.sectionGap)") &&
                 block.contains("heading()"),
         )
         assertTrue(
-            "概览每组使用无内边距 SettingsCard 并以 1dp borderSubtle 分割线分隔行",
+            "概览每组使用无内边距 SettingsCard 并以 1dp borderHairline 分割线分隔行",
             block.contains("SettingsCard(contentPadding = PaddingValues(Spacing.none))") &&
-                block.contains("HorizontalDivider(color = appColors.borderSubtle)"),
+                block.contains("HorizontalDivider(color = appDesignPalette.borderHairline)"),
         )
     }
 
@@ -181,13 +181,13 @@ class SettingsRound14GateTest {
         assertTrue("找不到高级设置语言卡与播放卡", languageStart >= 0 && advancedStart > languageStart && advancedEnd > advancedStart)
         val languageBlock = raw.substring(languageStart, advancedStart)
         assertTrue(
-            "首选音轨与字幕两组必须在同卡内以 borderSubtle 分割线分层",
-            languageBlock.contains("HorizontalDivider(color = appColors.borderSubtle)"),
+            "首选音轨与字幕两组必须在同卡内以 borderHairline 分割线分层",
+            languageBlock.contains("HorizontalDivider(color = appDesignPalette.borderHairline)"),
         )
         val playbackBlock = raw.substring(advancedStart, advancedEnd)
         assertTrue(
-            "续播回退与长按倍速同卡内以 borderSubtle 分割线分层",
-            playbackBlock.contains("HorizontalDivider(color = appColors.borderSubtle)") &&
+            "续播回退与长按倍速同卡内以 borderHairline 分割线分层",
+            playbackBlock.contains("HorizontalDivider(color = appDesignPalette.borderHairline)") &&
                 playbackBlock.contains("LongPressInfoRow("),
         )
         assertFalse(
@@ -228,7 +228,7 @@ class SettingsRound14GateTest {
         )
         assertFalse(
             "恢复按钮不得再手写 BorderStroke 描边或覆写禁用色",
-            reset.contains("BorderStroke") || reset.contains("appColors.borderSubtle"),
+            reset.contains("BorderStroke") || reset.contains("borderSubtle"),
         )
     }
 

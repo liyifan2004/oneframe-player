@@ -79,6 +79,7 @@ class SettingsResetViewModelTest {
         assertFalse(state.confirming)
         assertFalse(state.resetting)
         assertEquals(listOf("已恢复默认设置"), state.events.map { it.message })
+        assertEquals(listOf(false), state.events.map { it.isFailure })
     }
 
     @Test
@@ -93,6 +94,7 @@ class SettingsResetViewModelTest {
         assertFalse(state.confirming)
         assertFalse(state.resetting)
         assertEquals(listOf("恢复默认设置失败，请重试"), state.events.map { it.message })
+        assertEquals(listOf(true), state.events.map { it.isFailure })
     }
 
     @Test

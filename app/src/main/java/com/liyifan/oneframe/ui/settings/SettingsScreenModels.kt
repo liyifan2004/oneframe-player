@@ -1,14 +1,13 @@
 /*
-[INPUT]: 依赖 Compose runtime（SnapshotStateMap）、foundation 布局（fillMaxWidth）、ui.focus（FocusRequester、onFocusChanged）、ui.components.initialFocusGroup、Material3.SnackbarHostState 与同包 SettingsPage；依赖 domain（AppSettings、AppIconStyle、AppLanguage、AppThemeId、PlayerOrientationOption、SpeedApplyScope、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、update.UpdateManager 与同包（PendingBackupImport、SettingsBackupOperation、ThumbnailCacheUiState、LibraryStatsUiState、MissingMediaControls、SettingsResetControls）
+[INPUT]: 依赖 Compose runtime（SnapshotStateMap）、foundation 布局（fillMaxWidth）、ui.focus（FocusRequester、onFocusChanged）、ui.components.initialFocusGroup 与同包 SettingsPage；依赖 domain（AppSettings、AppIconStyle、AppLanguage、AppThemeId、PlayerOrientationOption、SpeedApplyScope、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、update.UpdateManager 与同包（PendingBackupImport、SettingsBackupOperation、ThumbnailCacheUiState、LibraryStatsUiState、MissingMediaControls、SettingsResetControls）
 [OUTPUT]: 导出 SettingsScreenState、SettingsActions、SettingsPageFocus 与 Modifier.settingsPageFocusTarget 扩展
-[POS]: ui/settings 的设置页状态与动作契约层。SettingsRoute 构造 SettingsScreenState 与 SettingsActions 传入 SettingsScreen；SettingsScreen 构造 SettingsPageFocus 并把三者传给概览页与各二级页渲染函数；settingsPageFocusTarget 统一二级页焦点目标经 onFocusChanged 记录实际焦点状态并接入 initialFocusGroup，不持有页面状态。
+[POS]: ui/settings 的设置页状态与动作契约层。SettingsRoute 构造 SettingsScreenState 与 SettingsActions 传入 SettingsScreen；SettingsScreenState 不含页面级 SnackbarHostState，操作结果由全局 AppNoticeBus 投递；SettingsScreen 构造 SettingsPageFocus 并把三者传给概览页与各二级页渲染函数；settingsPageFocusTarget 统一二级页焦点目标经 onFocusChanged 记录实际焦点状态并接入 initialFocusGroup，不持有页面状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -45,7 +44,6 @@ internal data class SettingsScreenState(
     val resetControls: SettingsResetControls,
     val notificationsEnabled: Boolean,
     val appIconApplying: Boolean,
-    val snackbarHostState: SnackbarHostState,
 )
 
 internal data class SettingsActions(

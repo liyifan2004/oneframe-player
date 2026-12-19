@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation 布局、runtime（Composable、DisposableEffect、LaunchedEffect、getValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、lifecycle-runtime-compose（collectAsStateWithLifecycle）、lifecycle-viewmodel-compose（viewModel、viewModelFactory、initializer）；依赖 data.AppSettingsRepository、ui.findActivity、ui.theme（AppSpacing、appColors）与同包 SettingsResetViewModel、SettingsResetState、shouldClearSettingsEventsOnDispose、SettingLabel
+[INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation 布局、runtime（Composable、DisposableEffect、LaunchedEffect、getValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、lifecycle-runtime-compose（collectAsStateWithLifecycle）、lifecycle-viewmodel-compose（viewModel、viewModelFactory、initializer）；依赖 data.AppSettingsRepository、ui.findActivity、ui.notice.AppNoticeBus、ui.theme（AppSpacing、AppTextStyles、appColors）与同包 SettingsResetViewModel、SettingsResetState、SettingsOperationEvent、settingsOperationNotice、shouldClearSettingsEventsOnDispose、SettingLabel
 [OUTPUT]: 导出 SettingsResetUiState、SettingsResetControls、rememberSettingsResetControls、SettingsResetSection 与 SettingsResetConfirmDialog 可组合函数
-[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 将确认弹窗与重置任务委托给 SettingsResetViewModel（viewModelScope + IO 执行 AppSettingsRepository.resetToDefaults，旋转或重置应用语言触发 Activity 重建后 confirming/resetting 与一次性结果事件保留），页面经 Lifecycle 收集状态并在 LaunchedEffect 中展示 Snackbar 后按事件 id 消费，离开页面非配置变更时清空事件；SettingsResetSection 直接复用 AppSecondaryButton(destructive = true) 渲染错误色危险按钮（全宽、默认最小高度 48dp 随大字号撑高、禁用态由组件统一 textTertiary 与中性描边，无嵌套卡片 Surface，保留 triggerModifier 与进行中 stateDescription），SettingsResetConfirmDialog 提供标题 heading 语义、不可撤销警告与错误色确认按钮，进行中禁用防重复。
+[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 将确认弹窗与重置任务委托给 SettingsResetViewModel（viewModelScope + IO 执行 AppSettingsRepository.resetToDefaults，旋转或重置应用语言触发 Activity 重建后 confirming/resetting 与一次性结果事件保留），页面经 Lifecycle 收集状态并在 LaunchedEffect 中经 AppNoticeBus 投递 settingsOperationNotice（失败带 DANGER 语气）后按事件 id 消费，离开页面非配置变更时清空事件；SettingsResetSection 直接复用 AppSecondaryButton(destructive = true) 渲染错误色危险按钮，保留 triggerModifier 与进行中 stateDescription；SettingsResetConfirmDialog 保留 AppAlertDialog 结构与 AppTextStyles.title/body 文字样式覆盖（后续任务改造为直接执行 + 撤销）、标题 heading 语义、不可撤销警告与错误色确认按钮，进行中禁用防重复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,7 +38,9 @@ import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.findActivity
+import com.liyifan.oneframe.ui.notice.AppNoticeBus
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.appColors
 
 internal data class SettingsResetUiState(
@@ -57,7 +58,6 @@ internal class SettingsResetControls(
 @Composable
 internal fun rememberSettingsResetControls(
     repository: AppSettingsRepository,
-    snackbarHostState: SnackbarHostState,
 ): SettingsResetControls {
     val context = LocalContext.current
     val appContext = context.applicationContext
@@ -86,8 +86,7 @@ internal fun rememberSettingsResetControls(
     val nextResultEvent = resetState.events.firstOrNull()
     LaunchedEffect(nextResultEvent?.id) {
         val event = resetViewModel.state.value.events.firstOrNull() ?: return@LaunchedEffect
-        snackbarHostState.currentSnackbarData?.dismiss()
-        snackbarHostState.showSnackbar(event.message)
+        AppNoticeBus.post(settingsOperationNotice("settings-reset", event))
         resetViewModel.consumeEvent(event.id)
     }
     val state = SettingsResetUiState(
@@ -154,14 +153,14 @@ internal fun SettingsResetConfirmDialog(
         title = {
             Text(
                 text = stringResource(R.string.settings_reset_dialog_title),
-                style = MaterialTheme.typography.titleLarge,
+                style = AppTextStyles.title,
                 modifier = Modifier.semantics { heading() },
             )
         },
         text = {
             Text(
                 text = stringResource(R.string.settings_reset_dialog_message),
-                style = MaterialTheme.typography.bodyMedium,
+                style = AppTextStyles.body,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },

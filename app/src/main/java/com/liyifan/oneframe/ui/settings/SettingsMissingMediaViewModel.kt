@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle（ViewModel、viewModelScope）、android.content.Context、kotlinx.coroutines（CancellationException、CoroutineDispatcher、Dispatchers、launch、withContext）、flow（MutableStateFlow、StateFlow、asStateFlow、update）、data（MediaRepository、MissingMediaScanResult）、R.string/plurals settings_missing_media_* 资源、util.withAppLocale 与同包 localizedMissingMediaScanMessage、localizedMissingMediaRemovalMessage、missingMediaRequiresSettingsAction
-[OUTPUT]: 导出 MissingMediaOperationState（scanning、removing、events）、MissingMediaOperationEvent（ScanFailed/ScanCompleted/RemoveCompleted）与 SettingsMissingMediaViewModel（startScan、confirmRemove、consumeEvent、clearEvents）
-[POS]: ui/settings 的失效媒体扫描与清理状态持有者。扫描与批量移除在 viewModelScope + IO 调度器执行，旋转或重建不取消在途任务且 scanning/removing 经 StateFlow 保留；结果文案经 appContext.withAppLocale() 按当前应用语言读取资源后经一次性事件队列交付页面应用状态并展示 Snackbar，事件在提示完成后消费；权限检查与系统设置跳转仍由页面负责。
+[OUTPUT]: 导出 MissingMediaOperationState（scanning、removing、events）、MissingMediaOperationEvent（ScanFailed/ScanCompleted/RemoveCompleted，RemoveCompleted 带 isFailure 标记）与 SettingsMissingMediaViewModel（startScan、confirmRemove、consumeEvent、clearEvents）
+[POS]: ui/settings 的失效媒体扫描与清理状态持有者。扫描与批量移除在 viewModelScope + IO 调度器执行，旋转或重建不取消在途任务且 scanning/removing 经 StateFlow 保留；结果文案经 appContext.withAppLocale() 按当前应用语言读取资源后经一次性事件队列交付页面应用状态并经全局提示总线投递，失败结果带 isFailure = true，事件在提示后消费；权限检查与系统设置跳转仍由页面负责。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -43,6 +43,7 @@ internal sealed interface MissingMediaOperationEvent {
     data class RemoveCompleted(
         override val id: Long,
         val message: String,
+        val isFailure: Boolean = false,
     ) : MissingMediaOperationEvent
 }
 
@@ -138,6 +139,7 @@ internal class SettingsMissingMediaViewModel(
                 MissingMediaOperationEvent.RemoveCompleted(
                     id = nextEventId++,
                     message = message,
+                    isFailure = outcome == null,
                 ),
             )
         }

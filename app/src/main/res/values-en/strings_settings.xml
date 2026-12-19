@@ -269,6 +269,9 @@
         <item quantity="other">Cleared %1$d cache files</item>
     </plurals>
     <string name="settings_cache_cleared">Cache cleared</string>
+    <string name="settings_cache_clear_confirm_title">Clear cache?</string>
+    <string name="settings_cache_clear_confirm_message">All thumbnail and progress preview caches will be deleted and regenerated the next time they are needed; media files and playback progress are not affected. This cannot be undone.</string>
+    <string name="settings_cache_clear_confirm_action">Clear</string>
 
     <string name="settings_about_entry_title">About OneFrame</string>
     <string name="settings_about_entry_subtitle">Version info, privacy, and open-source licenses</string>
@@ -311,7 +314,6 @@
     <string name="settings_backup_confirm_title">Import settings backup?</string>
     <string name="settings_backup_confirm_message">Replaces all current settings with the backup, including app language (the interface language switches after import), theme, font size, gestures, preferred languages, offline and incognito modes, auto picture-in-picture, subtitles, equalizer, player orientation, and app icon style. This action cannot be undone.</string>
     <string name="settings_backup_confirm_action">Import &amp; overwrite</string>
-    <string name="settings_backup_confirm_action_state_description">Overwrite all current settings; cannot be undone</string>
     <string name="settings_library_backup_confirm_title">Import library backup?</string>
     <plurals name="settings_library_backup_confirm_summary_format">
         <item quantity="one">Backup has %1$d record: overwrite %2$d existing, skip %3$d unmatched.</item>
@@ -323,10 +325,6 @@
     </plurals>
     <string name="settings_library_backup_confirm_warning">Confirming overwrites playback progress, last played time, favorites, and hidden status for matching records. This action cannot be undone.</string>
     <string name="settings_library_backup_confirm_action">Import &amp; overwrite</string>
-    <plurals name="settings_library_backup_confirm_action_state_description">
-        <item quantity="one">Overwrite %1$d existing media record; cannot be undone</item>
-        <item quantity="other">Overwrite %1$d existing media records; cannot be undone</item>
-    </plurals>
     <string name="settings_backup_export_in_progress_action">Exporting…</string>
     <string name="settings_backup_export_in_progress_description">Exporting backup</string>
     <string name="settings_backup_import_in_progress_action">Importing…</string>

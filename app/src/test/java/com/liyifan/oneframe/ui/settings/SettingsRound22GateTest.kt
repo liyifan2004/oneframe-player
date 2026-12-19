@@ -97,7 +97,7 @@ class SettingsRound22GateTest {
                 card.contains(".align(Alignment.TopEnd)") &&
                 card.contains("AppIcons.Check") &&
                 card.contains("contentDescription = null") &&
-                card.contains("appColors.onAccent"),
+                card.contains("appDesignPalette.onAccent"),
         )
         assertTrue(
             "徽标为装饰节点且叠加在填充宽度的 Box 内，不改变三列布局与卡片高度",
@@ -378,7 +378,7 @@ class SettingsRound22GateTest {
             assertFalse("$path 不得再用 rememberCoroutineScope 承载异步任务", code.contains("rememberCoroutineScope"))
             assertTrue("$path 必须收集 ViewModel 状态", code.contains("collectAsStateWithLifecycle()"))
             assertTrue(
-                "$path 必须经一次性事件队列展示 Snackbar 并按 id 消费",
+                "$path 必须经一次性事件队列投递全局提示并按 id 消费",
                 code.contains("consumeEvent") &&
                     code.contains("clearEvents") &&
                     code.contains("shouldClearSettingsEventsOnDispose"),
@@ -407,16 +407,18 @@ class SettingsRound22GateTest {
         )
         val cacheSection = rawSource("ui/settings/SettingsCacheSection.kt")
         assertTrue(
-            "缓存清理入口继续在屏幕恢复时刷新并由页面消费 Snackbar 事件",
+            "缓存清理入口继续在屏幕恢复时刷新并经全局提示总线投递结果事件",
             cacheSection.contains("LifecycleResumeEffect(cacheViewModel)") &&
                 cacheSection.contains("cacheViewModel.refresh()") &&
-                cacheSection.contains("snackbarHostState.showSnackbar(event.message)"),
+                cacheSection.contains("AppNoticeBus.post(settingsOperationNotice(\"settings-cache\", event))") &&
+                !cacheSection.contains("showSnackbar("),
         )
         val resetSection = rawSource("ui/settings/SettingsResetSection.kt")
         assertTrue(
-            "恢复默认结果 Snackbar 经由页面消费且重建后保留未消费事件",
-            resetSection.contains("snackbarHostState.showSnackbar(event.message)") &&
-                resetSection.contains("resetViewModel.consumeEvent(event.id)"),
+            "恢复默认结果经全局提示总线投递且重建后保留未消费事件",
+            resetSection.contains("AppNoticeBus.post(settingsOperationNotice(\"settings-reset\", event))") &&
+                resetSection.contains("resetViewModel.consumeEvent(event.id)") &&
+                !resetSection.contains("showSnackbar("),
         )
     }
 }
