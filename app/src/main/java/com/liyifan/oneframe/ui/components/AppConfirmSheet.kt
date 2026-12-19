@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（layout.Arrangement/Column/Row/Spacer/fillMaxWidth/height）、Material3.Text、runtime（Composable、LaunchedEffect、remember、withFrameNanos）、ui（Modifier、focus.FocusRequester/focusRequester、semantics.heading/semantics）、ui.theme（AppTextStyles、Spacing、appDesignPalette）与同包（AppBottomSheet、AppButton、AppButtonOptions、AppButtonVariant）
-[OUTPUT]: 导出 AppConfirmSheetTexts(title, message, confirmText, dismissText)、AppConfirmSheetOptions(destructive, confirming) 与 AppConfirmSheet(texts, onConfirm, onDismiss, modifier, options) 确认弹层：经 AppBottomSheet 实现、标题 heading、正文 body textSecondary、默认焦点在取消按钮、下滑关闭等于取消、确认按钮走 AppButton primary/danger 实底并防重复提交（confirming 禁用并加载）与 internal AppConfirmSheetContent 供预览
-[POS]: ui/components 的新设计不可逆操作确认弹层唯一实现。默认焦点落在取消按钮降低误触风险；破坏操作确认按钮使用 danger 实底与 DESTRUCTIVE 触觉；可下滑关闭、无投影、无 M3 AlertDialog 外观，供 W1–W4 迁移破坏性确认。
+[INPUT]: 依赖 Compose foundation（layout.Arrangement/Column/Row/Spacer/fillMaxWidth/height）、Material3.Text、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui（Modifier、focus.FocusRequester/focusRequester、focus.onFocusChanged、platform.LocalView、semantics.heading/liveRegion/LiveRegionMode/semantics/stateDescription）、ui.theme（AppTextStyles、Spacing、appDesignPalette）与同包（AppBottomSheet、AppButton、AppButtonOptions、AppButtonVariant）
+[OUTPUT]: 导出 AppConfirmSheetTexts(title, message, confirmText, dismissText)、AppConfirmSheetOptions(destructive, confirming, confirmStateDescription) 与 AppConfirmSheet(texts, onConfirm, onDismiss, modifier, options) 确认弹层：经 AppBottomSheet 实现、标题 heading、正文 body textSecondary 且 polite liveRegion、默认焦点在取消按钮、下滑/返回/点遮罩关闭等于取消、confirming 为 true 时取消按钮真正禁用并忽略下滑返回遮罩关闭、确认按钮走 AppButton primary/danger 实底并防重复提交（confirming 禁用并加载）、可选确认按钮 stateDescription 与 internal AppConfirmSheetContent 供预览
+[POS]: ui/components 的新设计不可逆操作确认弹层唯一实现。默认焦点落在取消按钮降低误触风险；破坏操作确认按钮使用 danger 实底与 DESTRUCTIVE 触觉；进行中不可取消，可下滑关闭、无投影、无 M3 AlertDialog 外观，供 W1–W4 迁移破坏性确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,8 +27,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
@@ -42,6 +46,7 @@ data class AppConfirmSheetTexts(
 data class AppConfirmSheetOptions(
     val destructive: Boolean = false,
     val confirming: Boolean = false,
+    val confirmStateDescription: String? = null,
 )
 
 @Composable
@@ -56,6 +61,7 @@ fun AppConfirmSheet(
     AppBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,
+        dismissEnabled = !options.confirming,
     ) {
         AppConfirmSheetContent(
             texts = texts,
@@ -75,7 +81,6 @@ internal fun AppConfirmSheetContent(
     options: AppConfirmSheetOptions = AppConfirmSheetOptions(),
     cancelFocusRequester: FocusRequester? = null,
 ) {
-    val palette = appDesignPalette
     val dialogView = LocalView.current
     var cancelFocused by remember { mutableStateOf(false) }
     if (cancelFocusRequester != null) {
@@ -88,48 +93,95 @@ internal fun AppConfirmSheetContent(
         }
     }
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = texts.title,
-            style = AppTextStyles.heading,
-            color = palette.textPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(Modifier.height(Spacing.s8))
-        Text(
-            text = texts.message,
-            style = AppTextStyles.body,
-            color = palette.textSecondary,
-        )
+        ConfirmSheetHeader(texts = texts)
         Spacer(Modifier.height(Spacing.s12))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
         ) {
-            AppButton(
+            ConfirmSheetCancelButton(
                 text = texts.dismissText,
+                enabled = !options.confirming,
+                focusRequester = cancelFocusRequester,
                 onClick = onDismiss,
-                variant = AppButtonVariant.Secondary,
-                modifier = Modifier
-                    .weight(1f)
-                    .onFocusChanged { cancelFocused = it.hasFocus }
-                    .then(
-                        if (cancelFocusRequester != null) {
-                            Modifier.focusRequester(cancelFocusRequester)
-                        } else {
-                            Modifier
-                        },
-                    ),
+                onFocusChange = { cancelFocused = it },
             )
-            AppButton(
+            ConfirmSheetConfirmButton(
                 text = texts.confirmText,
+                options = options,
                 onClick = onConfirm,
-                variant = if (options.destructive) AppButtonVariant.Destructive else AppButtonVariant.Primary,
-                options = AppButtonOptions(
-                    enabled = !options.confirming,
-                    loading = options.confirming,
-                ),
-                modifier = Modifier.weight(1f),
             )
         }
     }
+}
+
+@Composable
+private fun ConfirmSheetHeader(texts: AppConfirmSheetTexts) {
+    val palette = appDesignPalette
+    Text(
+        text = texts.title,
+        style = AppTextStyles.heading,
+        color = palette.textPrimary,
+        modifier = Modifier.semantics { heading() },
+    )
+    Spacer(Modifier.height(Spacing.s8))
+    Text(
+        text = texts.message,
+        style = AppTextStyles.body,
+        color = palette.textSecondary,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+@Composable
+private fun RowScope.ConfirmSheetCancelButton(
+    text: String,
+    enabled: Boolean,
+    focusRequester: FocusRequester?,
+    onClick: () -> Unit,
+    onFocusChange: (Boolean) -> Unit,
+) {
+    AppButton(
+        text = text,
+        onClick = onClick,
+        variant = AppButtonVariant.Secondary,
+        options = AppButtonOptions(enabled = enabled),
+        modifier = Modifier
+            .weight(1f)
+            .onFocusChanged { onFocusChange(it.hasFocus) }
+            .then(
+                if (focusRequester != null) {
+                    Modifier.focusRequester(focusRequester)
+                } else {
+                    Modifier
+                },
+            ),
+    )
+}
+
+@Composable
+private fun RowScope.ConfirmSheetConfirmButton(
+    text: String,
+    options: AppConfirmSheetOptions,
+    onClick: () -> Unit,
+) {
+    val confirmStateDescription = options.confirmStateDescription
+    AppButton(
+        text = text,
+        onClick = onClick,
+        variant = if (options.destructive) AppButtonVariant.Destructive else AppButtonVariant.Primary,
+        options = AppButtonOptions(
+            enabled = !options.confirming,
+            loading = options.confirming,
+        ),
+        modifier = Modifier
+            .weight(1f)
+            .then(
+                if (confirmStateDescription != null) {
+                    Modifier.semantics { stateDescription = confirmStateDescription }
+                } else {
+                    Modifier
+                },
+            ),
+    )
 }

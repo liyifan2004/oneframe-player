@@ -1,18 +1,20 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.widget.Toast、androidx.navigation.NavHostController、R.string 的 home_deep_link_invalid_* 资源；依赖 domain（DeepLinkPolicy、DeepLinkTarget）、ui.player（EXTERNAL_MEDIA_ID、PlayerLeaveReason、shouldStopPlaybackWhenLeavingPlayer）与同包 Routes
+[INPUT]: 依赖 android.content.Context、androidx.navigation.NavHostController、R.string 的 home_deep_link_invalid_* 资源；依赖 ui.notice（AppNotice、AppNoticeBus、AppNoticeTone）、domain（DeepLinkPolicy、DeepLinkTarget）、ui.player（EXTERNAL_MEDIA_ID、PlayerLeaveReason、shouldStopPlaybackWhenLeavingPlayer）与同包 Routes
 [OUTPUT]: 导出 internal openDeepLink(pending, context, navController, currentEngineMediaId, stopPlaybackBeforeFolder)、internal resolveShouldStopPlaybackForFolderDeepLink(backStackRoutes, target)、internal resolveBackStackRoutes(navController)、internal shouldIgnorePlayerDeepLink(currentRoute, currentRouteMediaId, currentEngineMediaId, targetMediaId)、internal PlayerTargetNavigationAction 与 resolvePlayerTargetNavigation、internal resolvePlayerNavigationPopUpTo(backStackRoutes)、internal navigateToPlayerPreservingFolder(navController, targetMediaId)、internal navigateToPlayerTarget(navController, targetMediaId, currentEngineMediaId)、PLAYER_ROUTE_PATTERN 与 internal deepLinkErrorMessageRes(raw)
-[POS]: ui/navigation 的应用内深链导航适配层。AppNavHost 在消费 PendingDeepLink 与 CONTINUE_WATCHING 快捷方式时传入安全读取的引擎当前媒体 id 与停止播放回调；解析 domain.DeepLinkPolicy 结果并导航至播放器、会话播放页或目录路由，Player 目标统一经 resolvePlayerTargetNavigation/navigateToPlayerTarget 决策：若当前已在播放页且目标媒体与当前路由参数或引擎媒体一致则忽略导航避免 pop 重建丢失队列/随机/循环状态；当前不在播放页且引擎正在播放目标时 popBackStack(Routes.PLAYER, false) 回退复用播放页；当前在播放页但目标不同则 popBackStack 替换当前播放页再导航，否则导航新播放页；替换播放页与新导航均经 resolvePlayerNavigationPopUpTo 检查完整返回栈（navController.visibleEntries.value 的 route 列表）是否含 FOLDER：含目录时 popUpTo(FOLDER){inclusive=false} 保留目录下层栈，否则 popUpTo(HOME){inclusive=false}；Folder 深链在完整返回栈任意位置存在 PLAYER 时先按 resolveShouldStopPlaybackForFolderDeepLink 调用 stopPlaybackBeforeFolder 落盘并停止引擎与前台服务，再以 popUpTo(HOME) 离开播放页进入目录，避免孤儿播放；PlayerSession（外部媒体通知）已在播放页时忽略，返回栈存在播放页时 popBackStack 回栈顶保留状态，否则创建外部队列播放页并同样保留目录下层栈；无效格式与失效目标分别映射到不同 Toast 文案；Route 常量由同包 AppNavHost 提供。
+[POS]: ui/navigation 的应用内深链导航适配层。AppNavHost 在消费 PendingDeepLink 与 CONTINUE_WATCHING 快捷方式时传入安全读取的引擎当前媒体 id 与停止播放回调；解析 domain.DeepLinkPolicy 结果并导航至播放器、会话播放页或目录路由，Player 目标统一经 resolvePlayerTargetNavigation/navigateToPlayerTarget 决策：若当前已在播放页且目标媒体与当前路由参数或引擎媒体一致则忽略导航避免 pop 重建丢失队列/随机/循环状态；当前不在播放页且引擎正在播放目标时 popBackStack(Routes.PLAYER, false) 回退复用播放页；当前在播放页但目标不同则 popBackStack 替换当前播放页再导航，否则导航新播放页；替换播放页与新导航均经 resolvePlayerNavigationPopUpTo 检查完整返回栈（navController.visibleEntries.value 的 route 列表）是否含 FOLDER：含目录时 popUpTo(FOLDER){inclusive=false} 保留目录下层栈，否则 popUpTo(HOME){inclusive=false}；Folder 深链在完整返回栈任意位置存在 PLAYER 时先按 resolveShouldStopPlaybackForFolderDeepLink 调用 stopPlaybackBeforeFolder 落盘并停止引擎与前台服务，再以 popUpTo(HOME) 离开播放页进入目录，避免孤儿播放；PlayerSession（外部媒体通知）已在播放页时忽略，返回栈存在播放页时 popBackStack 回栈顶保留状态，否则创建外部队列播放页并同样保留目录下层栈；无效格式与失效目标分别映射到不同 danger 全局提示（经 AppNoticeBus 投递，id 取资源条目名去重）；Route 常量由同包 AppNavHost 提供。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.navigation
 
 import android.content.Context
-import android.widget.Toast
 import androidx.navigation.NavHostController
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.DeepLinkPolicy
 import com.liyifan.oneframe.domain.DeepLinkTarget
+import com.liyifan.oneframe.ui.notice.AppNotice
+import com.liyifan.oneframe.ui.notice.AppNoticeBus
+import com.liyifan.oneframe.ui.notice.AppNoticeTone
 import com.liyifan.oneframe.ui.player.EXTERNAL_MEDIA_ID
 import com.liyifan.oneframe.ui.player.PlayerLeaveReason
 import com.liyifan.oneframe.ui.player.shouldStopPlaybackWhenLeavingPlayer
@@ -114,7 +116,7 @@ internal fun resolveShouldStopPlaybackForFolderDeepLink(
     backStackRoutes.any { route -> route == Routes.PLAYER } &&
     shouldStopPlaybackWhenLeavingPlayer(PlayerLeaveReason.OPEN_DIRECTORY)
 
-/** 解析应用内深链并导航：Player 直达播放器（同目标忽略），Folder 带可选相对路径直达目录页；无效链接 Toast 提示。 */
+/** 解析应用内深链并导航：Player 直达播放器（同目标忽略），Folder 带可选相对路径直达目录页；无效链接投递 danger 全局提示。 */
 internal fun openDeepLink(
     pending: PendingDeepLink,
     context: Context,
@@ -124,7 +126,14 @@ internal fun openDeepLink(
 ) {
     val target = DeepLinkPolicy.parseDeepLink(pending.raw)
     if (target == null) {
-        Toast.makeText(context, deepLinkErrorMessageRes(pending.raw), Toast.LENGTH_LONG).show()
+        val errorResId = deepLinkErrorMessageRes(pending.raw)
+        AppNoticeBus.post(
+            AppNotice.resource(
+                id = context.resources.getResourceEntryName(errorResId),
+                resId = errorResId,
+                tone = AppNoticeTone.DANGER,
+            ),
+        )
         return
     }
     val backStackRoutes = resolveBackStackRoutes(navController)
