@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content（Context、SharedPreferences）、java.io.File、util.AppLog 与同包 UpdateVerification、UpdateDownloader（parseContentRangeStart/parseContentRangeTotal）
-[OUTPUT]: 导出 UpdateDownloadSessionState（IN_PROGRESS/VERIFIED）、UpdateDownloadSession（版本、下载地址、期望总长、续传校验子、是否需不计费网络、状态与已校验长度/修改时间）、UpdateDownloadSessionStore（load/save/clear/hasInProgressSession，app_update 内 commit 写盘）、UpdateDownloadFiles（safeVersionToken 白名单清洗与确定性回退、tempFile/targetFile canonical 路径边界断言）、UpdateResumeRules（buildResumeHeaders 含 Range 与 If-Range、classifyResponse 响应分类、resolveExpectedTotalBytes、resolveResumeValidator、isExpectedLengthSatisfied、progressFraction）
+[OUTPUT]: 导出 UpdateDownloadSessionState（IN_PROGRESS/VERIFIED）、UpdateDownloadSession（版本、下载地址、期望总长、续传校验子、是否需不计费网络、状态与已校验长度/修改时间）、UpdateDownloadSessionStore（load/save/clear，app_update 内 commit 写盘）、UpdateDownloadFiles（safeVersionToken 白名单清洗与确定性回退、tempFile/targetFile canonical 路径边界断言）、UpdateResumeRules（buildResumeHeaders 含 Range 与 If-Range、classifyResponse 响应分类、resolveExpectedTotalBytes、resolveResumeValidator、isExpectedLengthSatisfied、progressFraction）
 [POS]: update 包的下载会话与断点续传纯规则层。UpdateManager 与 UpdateDownloader 共用它在 app_update 持久化下载会话（已下字节数始终从临时文件长度得出），并让下载器按 206/200/416/412 响应安全决定追加、重写、直接校验或从头重下；文件名只允许白名单字符且最终路径必须位于 filesDir/updates 内；不依赖 Android 运行时以外的组件，规则可纯 JVM 测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -106,13 +106,6 @@ class UpdateDownloadSessionStore internal constructor(
 
     fun clear(): Boolean = commit { editor ->
         UpdateDownloadSessionKeys.ALL_KEYS.fold(editor) { current, key -> current.remove(key) }
-    }
-
-    fun hasInProgressSession(): Boolean = load()?.state == UpdateDownloadSessionState.IN_PROGRESS
-
-    fun isVerifiedFor(versionName: String): Boolean {
-        val session = load() ?: return false
-        return session.state == UpdateDownloadSessionState.VERIFIED && session.versionName == versionName
     }
 
     private fun commit(edit: (SharedPreferences.Editor) -> SharedPreferences.Editor): Boolean = runCatching {

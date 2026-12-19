@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context、java.io（File/FileOutputStream/InputStream/IOException）、java.net（SocketTimeoutException/SocketException/ConnectException）、java.util.concurrent.atomic.AtomicReference、util.AppLog、kotlinx.coroutines（Dispatchers、delay、withContext、coroutineScope、currentCoroutineContext、ensureActive、awaitCancellation、launch、CancellationException）、同包 UpdateVerification、UpdateDownloadSession.kt 的 UpdateDownloadFiles/UpdateResumeRules/UpdateDownloadSession、UpdateHttpConnection（可注入传输层）、UpdateApkVerifier 与 UpdateModels（UpdateErrorKind/UpdateDownloadException）；本文件声明 UpdateTransferRequest 与 UpdateTransferResult
-[OUTPUT]: 导出 UpdateDownloader.download(release, session, onProgress, onResponseMetadata)（4 次自动重试、30s 连接 / 60s 读取超时、经可注入 UpdateHttpTransport 发起请求并带 Range 与 If-Range、按 206/200/416/412 分类安全追加/重写/直接校验/从头重下且只重启一次（未知状态码返回 Unsupported 并报 HTTP 错误，206 校验子与本地不一致按 RestartFromScratch），execute 之后取消/缺 Location/非法最终地址等异常路径断开响应，已知总长前正常 EOF 抛可重试 IOException 保留断点，200 chunked 不沿用旧会话期望总长，取消与最终失败保留临时文件供续传、仅校验失败（超长/串包）删除临时文件、期望总长与文件长度校验、APK 校验与旧包清理、GitHub HTTPS 白名单与重定向校验）、内部 transferToFile(request) 与纯函数 shouldReportProgress、parseContentRangeTotal、parseContentRangeStart、isPartialContentRangeValid
+[OUTPUT]: 导出 UpdateDownloader.download(release, session, onProgress, onResponseMetadata)（4 次自动重试、30s 连接 / 60s 读取超时、经可注入 UpdateHttpTransport 发起请求并带 Range 与 If-Range、按 206/200/416/412 分类安全追加/重写/直接校验/从头重下且只重启一次（未知状态码返回 Unsupported 并报 HTTP 错误，206 校验子与本地不一致按 RestartFromScratch），execute 之后取消/缺 Location/非法最终地址等异常路径断开响应，已知总长前正常 EOF 抛可重试 IOException 保留断点，200 chunked 不沿用旧会话期望总长，取消与最终失败保留临时文件供续传、仅校验失败（超长/串包）删除临时文件、期望总长与文件长度校验、APK 校验与旧包清理、GitHub HTTPS 白名单与重定向校验）、内部 transferToFile(request) 与纯函数 shouldReportProgress、parseContentRangeTotal、parseContentRangeStart
 [POS]: update 包的 APK 下载器。UpdateManager 在 WorkManager Worker 中调用它并订阅进度与响应元数据（期望总长、ETag/Last-Modified 校验子）以持久化下载会话；网络超时、连接失败与 5xx 自动退避重试并从本地临时文件断点续传，取消或最终失败时不删除半成品，校验失败才丢弃损坏文件；校验失败抛出结构化错误类型供 UI 映射本地化资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -501,9 +501,6 @@ class UpdateDownloader internal constructor(
             val end = range.substring(dash + 1).trim().toLongOrNull() ?: return null
             return start.takeIf { it >= 0L && end >= it }
         }
-
-        /** 206 续传响应必须携带与请求偏移一致的 Content-Range 起点，否则需重新全量下载。 */
-        internal fun isPartialContentRangeValid(header: String?, requestedOffset: Long): Boolean = parseContentRangeStart(header) == requestedOffset
     }
 }
 

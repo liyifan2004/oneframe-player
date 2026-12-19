@@ -105,8 +105,8 @@ class UpdateDownloadSessionPersistenceTest {
         val inProgress = sampleSession()
         assertTrue(store.save(inProgress))
         assertEquals(inProgress, UpdateDownloadSessionStore(context).load())
-        assertTrue(store.hasInProgressSession())
-        assertFalse(store.isVerifiedFor("1.2.0"))
+        assertEquals(UpdateDownloadSessionState.IN_PROGRESS, store.load()?.state)
+        assertEquals("1.2.0", store.load()?.versionName)
 
         val verified = inProgress.copy(
             state = UpdateDownloadSessionState.VERIFIED,
@@ -115,8 +115,8 @@ class UpdateDownloadSessionPersistenceTest {
         )
         assertTrue(store.save(verified))
         assertEquals(verified, store.load())
-        assertFalse(store.hasInProgressSession())
-        assertTrue(store.isVerifiedFor("1.2.0"))
+        assertEquals(UpdateDownloadSessionState.VERIFIED, store.load()?.state)
+        assertEquals("1.2.0", store.load()?.versionName)
 
         assertTrue(store.clear())
         assertNull(store.load())

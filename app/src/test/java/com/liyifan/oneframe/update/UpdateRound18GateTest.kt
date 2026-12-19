@@ -139,10 +139,14 @@ class UpdateRound18GateTest {
             UpdateResumeDecision.RestartFromScratch,
             UpdateResumeRules.classifyResponse(206, "bytes 0-99/100", localBytes = 40L),
         )
-        assertTrue(
-            UpdateDownloader.isPartialContentRangeValid("bytes 100-999/1000", 100L),
+        assertEquals(
+            UpdateResumeDecision.Append,
+            UpdateResumeRules.classifyResponse(206, "bytes 100-999/1000", localBytes = 100L),
         )
-        assertFalse(UpdateDownloader.isPartialContentRangeValid("bytes 0-999/1000", 100L))
+        assertEquals(
+            UpdateResumeDecision.RestartFromScratch,
+            UpdateResumeRules.classifyResponse(206, "bytes 0-999/1000", localBytes = 100L),
+        )
     }
 
     @Test
