@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、domain.BackupDecodeError 与主源码 ui/settings/SettingsBackupSection.kt、SettingsBackupViewModel.kt，读取 strings_settings 中英资源
-[OUTPUT]: 导出 SettingsBackupReadFailureTest（读取超限异常归类为 TOO_LARGE 并映射专门文案、普通读取异常归类为 READ_FAILED、backupDecodeErrorResourceId 纯规则归并内部细节、源码门禁确认读取/导入/确认重读均使用超限专用异常与文案且解码细节只写 AppLog、资源不含 JSON/uri/版本等内部术语，4 个用例）
+[OUTPUT]: 导出 SettingsBackupReadFailureTest（读取超限异常归类为 TOO_LARGE 并映射专门文案、普通读取异常归类为 READ_FAILED、backupDecodeErrorResourceId 纯规则归并内部细节、源码门禁确认读取/导入/确认重读均使用超限专用异常与文案且解码细节只写 AppLog、SettingsBackupViewModel 全部失败路径携带 isFailure 标记、资源不含 JSON/uri/版本等内部术语，5 个用例）
 [POS]: ui/settings 的备份失败映射单元测试，锁定超限不再被映射为通用读取失败，且解码错误统一归并为用户可懂的无效/损坏提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

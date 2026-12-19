@@ -6,7 +6,8 @@ members:
   SettingsCacheFormatTest.kt: 缩略图缓存大小格式化测试（B/KB/MB/GB 边界与无效值）
   PlayerOrientationVisibilityTest.kt: 播放器屏幕方向设置显示判定测试（紧凑手机/横屏紧凑显示，平板/宽屏/多窗口/TV 隐藏，最短边 600dp 边界，6 个用例）
   SettingsPendingImportCodecTest.kt: 待确认备份导入 rememberSaveable 轻量编解码测试与媒体库导出 UTF-8 2MB 上限判定及常量同源断言（6 个用例）
-  SettingsSwitchRowStructureTest.kt: SwitchRow 行级 toggleable 在 heightIn 后、padding 前包裹整行形成唯一开关语义节点、AppSwitch 经 clearAndSetSemantics 仅作视觉展示、select 档触觉、不保留 Material3 Switch/appSwitchColors、保持 52dp 最小行高与 item/caption 字阶的源码门禁（1 个用例）
+  SettingsSwitchRowBehaviorTest.kt: SwitchRow 真实交互行为测试（Robolectric + Compose UI，键盘输入模式下点击标题区域与开关视觉区域各切换一次并各触发一次 SELECT 触觉、整行唯一 Role.Switch 语义节点、moveFocus 跳过内层 AppSwitch 直达下一可聚焦项，3 个用例）
+  SettingsSwitchRowStructureTest.kt: SwitchRow 行级 toggleable 在 heightIn 后、padding 前包裹整行形成唯一开关语义节点、AppSwitch 经 clearAndSetSemantics 清空语义并 focusProperties { canFocus = false } 不停靠焦点、select 档触觉、不保留 Material3 Switch/appSwitchColors、保持 52dp 最小行高与 item/caption 字阶的源码门禁（2 个用例）
   SettingsBackupReadFailureTest.kt: 备份读取超限异常归类 TOO_LARGE 与普通读取失败 READ_FAILED 映射、backupDecodeErrorResourceId 归并内部细节、读取阶段抛 BackupFileTooLargeException 且经 backupReadFailureMessage 映射并记录 AppLog、SettingsBackupViewModel 各失败路径 emitResult 带 isFailure 标记、资源去内部术语门禁（5 个用例）
   SettingsHelpFocusGateTest.kt: 并入关于与数据页的帮助条目 focusGroup + 共享 InteractionSource 可见焦点环可聚焦、focusable 前合并子文本语义且 heading 只声明一次、关于页首卡承接二级页焦点目标与共享 requestFocusVerified/moveFocusOrClear 兜底门禁（1 个用例）
   SettingsFocusGateTest.kt: 设置二级页经共享 requestFocusVerified 判定与更新卡恢复重聚焦、关于页恒以更新卡为初始焦点与补焦、设置页应用图标 IO 切换/加载与失败经 AppNoticeBus 投递 DANGER 提示且 id 带 failureRevision（无 SnackbarHostState/showSnackbar）、备份导入确认弹层经 rememberFocusReturnOnDismiss 归还触发 requester、关于页 Canvas 品牌标记与隐私分组 heading、根焦点非快照 RootFocusHolder 源码门禁（8 个用例）
