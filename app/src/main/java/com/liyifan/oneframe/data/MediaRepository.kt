@@ -576,12 +576,16 @@ class MediaRepository(
         )
     }
 
-    /** 事务外清理已移除条目的缩略图缓存与外挂字幕/歌词关联（含自动匹配关闭标记）。 */
+    /**
+     * 事务外清理已移除条目的外挂字幕/歌词关联（含自动匹配关闭标记）与缩略图缓存。
+     * 外挂关联清理（快速 SharedPreferences 操作）必须先于可能较慢的缩略图删除：事务提交后撤销提示立即出现，
+     * 若用户立刻撤销，先完成的关联写回不会被随后迟到执行的 removeAll 再次删除。
+     */
     private suspend fun cleanupRemovedMediaExternalState(removedItems: List<MediaItemEntity>) {
         val removedUris = removedItems.map { it.uri }.distinct()
-        thumbnailStore?.remove(removedUris)
         subtitleAssociationStore?.removeAll(removedUris)
         lyricsAssociationStore?.removeAll(removedUris)
+        thumbnailStore?.remove(removedUris)
     }
 
     /**
