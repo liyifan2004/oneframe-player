@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 FolderViewModel/FolderUiState/FolderMessage/FolderPreferences/FolderPreferencesStore/FolderTitleError/FolderTagError、data（MediaRepository/ImportedFolderEntity/TagEntity/MediaTagCrossRef/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
+[INPUT]: 依赖 JUnit 4、androidx.lifecycle（SavedStateHandle、viewModelScope）、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 FolderViewModel/FolderUiState/FolderMessage/FolderPreferences/FolderPreferencesStore/FolderTitleError/FolderTagError、data（MediaRepository/ImportedFolderEntity/TagEntity/MediaTagCrossRef/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
 [OUTPUT]: 导出 FolderViewModelTest（偏好恢复与持久化、目录浏览与子文件夹导航、当前路径写入 SavedStateHandle 供导航复用、筛选排序与标签删除回落、搜索与递归、多选批量收藏/隐藏/标记观看（含时长未知文案且成功不重复发页内提示）、单条隐藏与移除不依赖选择、隐藏/移除当前目录唯一直接媒体后停留当前目录且标题/计数/空态规则一致、移除保留外挂字幕/歌词关联、失败保留、标题编辑与标签弹层、普通信息消息、当前目录隐藏条目计数与目录空态展示规则）
-[POS]: ui/folder ViewModel 与目录展示纯规则的 JVM 单元测试，用内存 Fake DAO、Fake 关联存储与 FakePreferencesStore 驱动真实 MediaRepository 与 viewModelScope（偏好读取注入 Unconfined 调度器验证异步加载合并），不依赖 Android/网络/真实 SharedPreferences；目录导航经 openDirectory/navigateUp 进入与返回子目录，items 始终只包含当前目录直属（或搜索命中）可见媒体。
+[POS]: ui/folder ViewModel 与目录展示纯规则的 JVM 单元测试，用内存 Fake DAO、Fake 关联存储与 FakePreferencesStore 驱动真实 MediaRepository 与 viewModelScope（偏好读取注入 Unconfined 调度器验证异步加载合并），不依赖 Android/网络/真实 SharedPreferences；目录导航经 openDirectory/navigateUp 进入与返回子目录，items 始终只包含当前目录直属（或搜索命中）可见媒体；夹具结束时刻取消 viewModelScope、消息作用域与外部作用域，不留跨测试协程。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.LyricsAssociationAccess
@@ -242,6 +243,7 @@ class FolderViewModelTest {
         try {
             block(Fixture(viewModel, mediaDao, tagDao, store, subtitleStore, lyricsStore, messages))
         } finally {
+            viewModel.viewModelScope.cancel()
             messageScope.cancel()
             externalScope.cancel()
         }
