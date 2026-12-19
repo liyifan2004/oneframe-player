@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、test/testing.KotlinSourceScanner、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、runBlocking）、主源码 data（MediaLibraryDatabase、MediaRepository、ImportedFolderEntity、MediaItemEntity、MediaResumeStateEntity、MediaTagCrossRef、TagEntity、MediaAccessPermissionPolicy 无关的 MediaItemDao、SubtitleAssociationStore、LyricsAssociationStore、SubtitleAssociationAccess、LyricsAssociationAccess）与 data.undo（UndoRepository、UndoResult、UndoSnapshotKind）及 domain（MediaTagPair、MediaType、SubtitleAssociation）
-[OUTPUT]: 导出 MediaRepositoryMissingMediaUndoTest（失效媒体清理一次捕获并撤销恢复媒体行/标签关联/恢复账本前像与新增行/外挂字幕与歌词关联及自动匹配关闭标记、两次清理各自独立撤销且重复撤销幂等、删除注入失败事务回滚且无撤销记录、删库后 undo_log 写入失败回滚且外挂关联保持完整、无条目时不写撤销记录、关联快照编解码往返与非法载荷拒绝、外挂关联清理先于缩略图删除顺序门禁，7 个用例）
+[OUTPUT]: 导出 MediaRepositoryMissingMediaUndoTest（失效媒体清理一次捕获并撤销恢复媒体行/标签关联/恢复账本前像与新增行/外挂字幕与歌词关联及自动匹配关闭标记、两次清理各自独立撤销且重复撤销幂等、删除注入失败事务回滚且无撤销记录、删库后 undo_log 写入失败回滚且外挂关联保持完整、无条目时不写撤销记录、关联快照编解码往返与非法载荷拒绝、外挂关联清理先于缩略图删除顺序门禁、外部清理失败不影响已提交结果与撤销记录，8 个用例）
 [POS]: test/data 的失效媒体清理可逆性 Robolectric 单测。用真实内存 Room、真实 UndoRepository 与真实外挂关联存根验证 MediaRepository.removeMediaByIdsUndoable 的捕获、恢复与失败回滚语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,6 +19,8 @@ import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.SubtitleAssociation
 import com.liyifan.oneframe.testing.KotlinSourceScanner
+import com.liyifan.oneframe.util.AppLog
+import com.liyifan.oneframe.util.AppLogWriter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -84,11 +86,14 @@ class MediaRepositoryMissingMediaUndoTest {
         context.getSharedPreferences("lyrics_associations", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    private fun createRepository(mediaItemDao: MediaItemDao): MediaRepository = MediaRepository(
+    private fun createRepository(
+        mediaItemDao: MediaItemDao,
+        subtitleAccess: SubtitleAssociationAccess = subtitleStore,
+    ): MediaRepository = MediaRepository(
         folderDao = database.importedFolderDao(),
         mediaItemDao = mediaItemDao,
         externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
-        subtitleAssociationStore = subtitleStore,
+        subtitleAssociationStore = subtitleAccess,
         lyricsAssociationStore = lyricsStore,
         tagDao = database.tagDao(),
         resumeStateDao = database.mediaResumeStateDao(),
@@ -285,6 +290,32 @@ class MediaRepositoryMissingMediaUndoTest {
     }
 
     @Test
+    fun external_cleanup_failure_does_not_fail_committed_removal() = runBlocking {
+        val scenario = seedScenario()
+        val throwingRepository = createRepository(
+            database.mediaItemDao(),
+            ThrowingRemoveSubtitleStore(subtitleStore),
+        )
+        val logged = mutableListOf<String>()
+        AppLog.installWriterForTest(AppLogWriter { _, _, message, _ -> logged += message })
+        val result = try {
+            throwingRepository.removeMediaByIdsUndoable(
+                undoRepository,
+                listOf(scenario.first.id, scenario.second.id),
+                "已清理 2 个失效条目",
+            )
+        } finally {
+            AppLog.installWriterForTest(null)
+        }
+
+        assertEquals(2, result.removedCount)
+        assertEquals(listOf(scenario.untouched.id), database.mediaItemDao().getAll().map { it.id })
+        val offer = requireNotNull(undoRepository.pendingRecovery())
+        assertEquals("已清理 2 个失效条目", offer.summary)
+        assertTrue(logged.any { it.contains("清理已移除媒体的外部状态失败") })
+    }
+
+    @Test
     fun external_cleanup_removes_associations_before_slow_thumbnail_cache() {
         val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
         val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
@@ -360,4 +391,12 @@ private suspend fun MediaLibraryDatabase.insertItem(
     val entity = customize(base)
     val id = mediaItemDao().insertAll(listOf(entity)).single()
     return entity.copy(id = id)
+}
+
+private class ThrowingRemoveSubtitleStore(
+    private val delegate: SubtitleAssociationAccess,
+) : SubtitleAssociationAccess by delegate {
+    override fun removeAll(mediaUris: Collection<String>) {
+        error("association cleanup failure")
+    }
 }
