@@ -355,7 +355,7 @@ class AppPreferencesTest {
         val prefs = preferences(file)
         file.values["stale"] = "old"
         file.values["set"] = setOf("x")
-        val before = prefs.readAll("读取全部失败")
+        val before = requireNotNull(prefs.readAll("读取全部失败"))
         assertEquals("old", before["stale"])
         assertEquals(setOf("x"), before["set"])
 
@@ -388,7 +388,7 @@ class AppPreferencesTest {
             val prefs = preferences(file)
             file.values["keep"] = "value"
             file.readError = IllegalStateException("read boom")
-            assertTrue(prefs.readAll("读取全部失败").isEmpty())
+            assertNull(prefs.readAll("读取全部失败"))
             assertTrue(logged.any { it.contains("读取全部失败") })
 
             file.readError = null

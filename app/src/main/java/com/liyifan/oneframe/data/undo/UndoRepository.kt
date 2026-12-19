@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room.withTransaction、androidx.sqlite.db（SimpleSQLiteQuery、SupportSQLiteDatabase、SupportSQLiteStatement）、android.database（Cursor、sqlite.SQLiteException）、kotlinx.coroutines（CancellationException、Flow、channels.Channel、flow.receiveAsFlow）、java.util.concurrent.ConcurrentHashMap、util.AppLog 与同包的 MediaLibraryDatabase、UndoLogDao、UndoModels、UndoSnapshot 类型
 [OUTPUT]: 导出 UndoRepository（offers、registerSnapshotRestorer、perform、undo、pendingRecovery、pendingRecoveries、cleanupExpired 与 UNDO_TTL_MILLIS）与 UndoScope（captureDeleted、captureUpdated、captureUpdatedByKeys、noteInserted、noteInsertedByKey、captureSnapshot）
-[POS]: data/undo 的持久化撤销基础设施入口。perform 在单个 Room 事务内完成前像与非 Room 快照捕获、业务修改与撤销日志写入，空捕获不写日志也不发提示；undo 在单个事务内先删除新增主键行，再按 imported_folders、tags、media_items、media_tags、media_resume_states 顺序用 INSERT OR REPLACE 或 UPDATE 回写前像，随后按枚举顺序调用已注册快照恢复器并标记 restored；offers 经无界 Channel 广播不丢不阻塞；captureUpdated/captureUpdatedByKeys/noteInserted/noteInsertedByKey 校验键列集合覆盖表主键列且键值非空，captureDeleted 参数化 WHERE 子句，全部表名与列名经枚举与数据库 PRAGMA 白名单校验。
+[POS]: data/undo 的持久化撤销基础设施入口。perform 在单个 Room 事务内完成前像与非 Room 快照捕获、业务修改与撤销日志写入，空捕获不写日志也不发提示；undo 在单个事务内先删除新增主键行，再按 imported_folders、tags、media_items、media_tags、media_resume_states 顺序用 INSERT OR REPLACE 或 UPDATE 回写前像，随后按枚举顺序调用已注册快照恢复器并标记 restored；offers 经无界 Channel 单消费者投递，不丢不阻塞；captureUpdated/captureUpdatedByKeys/noteInserted/noteInsertedByKey 校验键列集合覆盖表主键列且键值非空，captureDeleted 参数化 WHERE 子句，全部表名与列名经枚举与数据库 PRAGMA 白名单校验。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
