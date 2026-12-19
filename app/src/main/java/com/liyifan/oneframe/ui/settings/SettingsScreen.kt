@@ -549,6 +549,7 @@ private fun SettingsScreen(
                 transitionSpec = {
                     val forward = targetState.ordinal > initialState.ordinal
                     val direction = (if (forward) 1 else -1) * rtlSign
+                    // 页面横向转场复用 Motion.Enter/Exit 的位移幅度（8dp / 4dp），方向按前进、后退与 RTL 镜像。
                     val enterOffsetPx = with(density) { Motion.Enter.offsetY.roundToPx() }
                     val exitOffsetPx = with(density) { Motion.Exit.offsetY.roundToPx() }
                     (

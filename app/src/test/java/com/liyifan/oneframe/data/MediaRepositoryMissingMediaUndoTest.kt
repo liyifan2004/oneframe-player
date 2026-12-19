@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、runBlocking）、主源码 data（MediaLibraryDatabase、MediaRepository、ImportedFolderEntity、MediaItemEntity、MediaResumeStateEntity、MediaTagCrossRef、TagEntity、MediaAccessPermissionPolicy 无关的 MediaItemDao、SubtitleAssociationStore、LyricsAssociationStore、SubtitleAssociationAccess、LyricsAssociationAccess）与 data.undo（UndoRepository、UndoResult、UndoSnapshotKind）及 domain（MediaTagPair、MediaType、SubtitleAssociation）
-[OUTPUT]: 导出 MediaRepositoryMissingMediaUndoTest（失效媒体清理一次捕获并撤销恢复媒体行/标签关联/恢复账本前像与新增行/外挂字幕与歌词关联及自动匹配关闭标记、两次清理各自独立撤销且重复撤销幂等、事务失败整体回滚且无撤销记录、无条目时不写撤销记录、关联快照编解码往返与非法载荷拒绝，5 个用例）
+[OUTPUT]: 导出 MediaRepositoryMissingMediaUndoTest（失效媒体清理一次捕获并撤销恢复媒体行/标签关联/恢复账本前像与新增行/外挂字幕与歌词关联及自动匹配关闭标记、两次清理各自独立撤销且重复撤销幂等、删除注入失败事务回滚且无撤销记录、删库后 undo_log 写入失败回滚且外挂关联保持完整、无条目时不写撤销记录、关联快照编解码往返与非法载荷拒绝，6 个用例）
 [POS]: test/data 的失效媒体清理可逆性 Robolectric 单测。用真实内存 Room、真实 UndoRepository 与真实外挂关联存根验证 MediaRepository.removeMediaByIdsUndoable 的捕获、恢复与失败回滚语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -240,6 +240,31 @@ class MediaRepositoryMissingMediaUndoTest {
         assertPreStateRestored(scenario)
         assertNull(database.mediaResumeStateDao().getByPathKey("Movies/ep2.mp4"))
         assertNull(undoRepository.pendingRecovery())
+        assertTrue(database.undoLogDao().getPendingRecoveries(Long.MAX_VALUE, 10).isEmpty())
+    }
+
+    @Test
+    fun failure_after_delete_rolls_back_rows_and_keeps_external_associations() = runBlocking {
+        val scenario = seedScenario()
+        database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER fail_undo_log_insert BEFORE INSERT ON undo_log " +
+                "BEGIN SELECT RAISE(ABORT, 'undo insert failure'); END",
+        )
+        val failure = try {
+            runCatching {
+                repository.removeMediaByIdsUndoable(
+                    undoRepository,
+                    listOf(scenario.first.id, scenario.second.id),
+                    "已清理 2 个失效条目",
+                )
+            }
+        } finally {
+            database.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_undo_log_insert")
+        }
+
+        assertTrue(failure.isFailure)
+        assertPreStateRestored(scenario)
+        assertNull("撤销日志写入失败后不得留下待恢复记录", undoRepository.pendingRecovery())
         assertTrue(database.undoLogDao().getPendingRecoveries(Long.MAX_VALUE, 10).isEmpty())
     }
 
