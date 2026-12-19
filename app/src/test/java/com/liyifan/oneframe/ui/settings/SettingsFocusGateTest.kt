@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsScreen.kt、SettingsScreenModels.kt、SettingsAppearancePage.kt、SettingsComponents.kt、ui/about/AboutScreen.kt 及页面源码
-[OUTPUT]: 导出 SettingsFocusGateTest（设置二级页经共享 requestFocusVerified 实际焦点状态判定、更新卡恢复重聚焦、关于页恒以首屏更新卡为初始焦点/无焦点补焦并保持可聚焦状态行、应用图标 IO 切换与加载态、页面禁止 requestFocus isSuccess 判断、七个页面禁止裸 runCatching requestFocus()/moveFocus() 并统一走共享 requestFocusVerified、关于页 Canvas 几何品牌标记与隐私分组层级（组标题 heading 语义）源码门禁、设置页根焦点非快照持有器不触发整页重组，6 个用例）
+[OUTPUT]: 导出 SettingsFocusGateTest（设置二级页经共享 requestFocusVerified 实际焦点状态判定、更新卡恢复重聚焦、关于页恒以首屏更新卡为初始焦点/无焦点补焦并保持可聚焦状态行、应用图标 IO 切换与加载态、页面禁止 requestFocus isSuccess 判断、七个页面禁止裸 runCatching requestFocus()/moveFocus() 并统一走共享 requestFocusVerified、关于页 Canvas 几何品牌标记与隐私分组层级（组标题 heading 语义）源码门禁、设置页根焦点非快照持有器不触发整页重组、备份导入确认弹层焦点归还 trigger requester，8 个用例）
 [POS]: test/ui/settings 的焦点与平台线程门禁。锁定焦点成功判定改用 onFocusChanged/FocusState，设置页更新禁用态有聚焦入口，关于页初始焦点与 LifecycleResume 补焦恒指向首屏可见的更新卡，应用图标切换不在主线程做 PackageManager IPC。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -108,6 +108,20 @@ class SettingsFocusGateTest {
     }
 
     @Test
+    fun backup_import_confirm_sheet_restores_focus_to_last_import_trigger() {
+        val screen = codeOf("ui/settings/SettingsScreen.kt")
+        assertTrue(
+            "备份导入确认弹层关闭后经 rememberFocusReturnOnDismiss 归还最近一次导入触发按钮焦点",
+            screen.contains("rememberFocusReturnOnDismiss(") &&
+                screen.contains("visible = pendingBackupImport != null") &&
+                screen.contains("restoreRequester = backupImportReturnRequester") &&
+                screen.contains("is PendingBackupImport.SettingsImport -> settingsImportTriggerRequester") &&
+                screen.contains("is PendingBackupImport.LibraryImport -> libraryImportTriggerRequester") &&
+                !screen.contains("AppAlertDialog("),
+        )
+    }
+
+    @Test
     fun owned_pages_do_not_decide_focus_success_with_run_catching_is_success() {
         val ownedDirectories = listOf(
             "ui/about/",
@@ -211,12 +225,14 @@ class SettingsFocusGateTest {
     @Test
     fun app_icon_switch_failure_posts_danger_notice_and_component_announces_loading() {
         val screen = codeOf("ui/settings/SettingsScreen.kt")
+        val screenRaw = rawCodeOf("ui/settings/SettingsScreen.kt")
         assertTrue(
-            "切换失败经全局提示总线投递危险语气提示",
+            "切换失败经全局提示总线投递危险语气提示且 id 携带 failureRevision 避免连续失败被同 id 去重",
             screen.contains("AppNoticeBus.post(") &&
                 screen.contains("AppNotice.resource(") &&
                 screen.contains("R.string.settings_app_icon_apply_failed") &&
                 screen.contains("AppNoticeTone.DANGER") &&
+                screenRaw.contains("settings-app-icon-apply-failed-\$revision") &&
                 !screen.contains("SnackbarHostState") &&
                 !screen.contains("showSnackbar("),
         )

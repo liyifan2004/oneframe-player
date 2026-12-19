@@ -81,6 +81,8 @@ internal fun SubtitlePreviewSection(
             text = stringResource(R.string.settings_subtitle_preview_title),
             style = AppTextStyles.item,
             color = appDesignPalette.textPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(AppSpacing.tightGap))

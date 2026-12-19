@@ -145,7 +145,7 @@ class SettingsRound21GateTest {
     }
 
     @Test
-    fun subtitle_preview_title_uses_title_medium_matching_setting_label() {
+    fun subtitle_preview_title_uses_item_style_matching_setting_label() {
         val preview = rawSource("ui/settings/SubtitlePreviewSection.kt")
         val titleStart = preview.indexOf("settings_subtitle_preview_title")
         val previewBox = preview.indexOf("Box(", titleStart)
@@ -301,8 +301,8 @@ class SettingsRound21GateTest {
         )
         val themeSection = rawSource("ui/settings/SettingsThemeSection.kt")
         assertTrue(
-            "SettingsThemeSection 注释与代码一致使用 controlBorder 描边",
-            themeSection.contains("ThemeCard 使用 shapes.medium、controlBorder 描边") &&
+            "SettingsThemeSection 注释与代码一致使用 borderControl 描边",
+            themeSection.contains("ThemeCard 使用 shapes.medium、borderControl 描边") &&
                 !themeSection.contains("ThemeCard 使用 shapes.medium、borderSubtle 描边"),
         )
     }

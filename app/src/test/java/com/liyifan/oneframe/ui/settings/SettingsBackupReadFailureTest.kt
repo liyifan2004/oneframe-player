@@ -66,6 +66,43 @@ class SettingsBackupReadFailureTest {
     }
 
     @Test
+    fun backup_viewmodel_failure_events_carry_is_failure_mark() {
+        val raw = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsBackupViewModel.kt" }
+            .readText(Charsets.UTF_8)
+        val blocks = KotlinSourceScanner.callBlocks(raw, "emitResult")
+        assertTrue("应找到备份 ViewModel 的 emitResult 调用", blocks.size >= 12)
+        val failureMarkers = listOf(
+            "settings_backup_export_failed_format",
+            "settings_backup_import_failed_format",
+            "settings_library_backup_export_too_large",
+            "backupReadFailureMessage(",
+            "settingsBackupErrorMessage(",
+            "libraryBackupErrorMessage(",
+            "settings_library_backup_error_write_library",
+            "failureMessage",
+            "error_build_export",
+        )
+        val failureBlocks = blocks.filter { block -> failureMarkers.any { marker -> block.text.contains(marker) } }
+        assertTrue("应覆盖导出/导入/媒体库全部失败路径", failureBlocks.size >= 9)
+        val missingTone = failureBlocks.filterNot { block ->
+            block.text.contains("isFailure = true") ||
+                block.text.contains("isFailure = !success") ||
+                block.text.contains("isFailure = failureMessage != null") ||
+                block.text.contains("isFailure = outcome !is LibraryBackupExportOutcome.Exported")
+        }
+        assertTrue(
+            "备份 ViewModel 所有失败路径必须标记 isFailure：${missingTone.joinToString { it.text.take(100) }}",
+            missingTone.isEmpty(),
+        )
+        assertTrue(
+            "设置导出结果按成功与否设置 isFailure，设置导入确认按 failureMessage 是否为空设置 isFailure",
+            blocks.any { it.text.contains("settings_backup_export_success") && it.text.contains("isFailure = !success") } &&
+                blocks.any { it.text.contains("settings_backup_import_success") && it.text.contains("isFailure = failureMessage != null") },
+        )
+    }
+
+    @Test
     fun decode_errors_collapse_internal_details_to_invalid_or_damaged_copy() {
         BackupDecodeError.entries.forEach { kind ->
             val settingsId = backupDecodeErrorResourceId(kind, settingsBackup = true)
