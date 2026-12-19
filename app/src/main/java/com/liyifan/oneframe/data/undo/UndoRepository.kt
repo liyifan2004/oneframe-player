@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.room.withTransaction、androidx.sqlite.db（SimpleSQLiteQuery、SupportSQLiteDatabase、SupportSQLiteStatement）、android.database（Cursor、sqlite.SQLiteException）、kotlinx.coroutines（CancellationException、Flow、MutableSharedFlow、BufferOverflow）、util.AppLog 与同包的 MediaLibraryDatabase、UndoLogDao、UndoModels 类型
-[OUTPUT]: 导出 UndoRepository（offers、perform、undo、pendingRecovery、cleanupExpired 与 UNDO_TTL_MILLIS）与 UndoScope（captureDeleted、captureUpdated、noteInserted）
-[POS]: data/undo 的持久化撤销基础设施入口。perform 在单个 Room 事务内完成前像捕获、业务修改与撤销日志写入；undo 在单个事务内先删除新增主键行，再按 imported_folders、tags、media_items、media_tags、media_resume_states 顺序用 INSERT OR REPLACE 或 UPDATE 回写前像并标记 restored；captureDeleted 参数化 WHERE 子句，全部表名与列名经枚举与数据库 PRAGMA 白名单校验。
+[INPUT]: 依赖 androidx.room.withTransaction、androidx.sqlite.db（SimpleSQLiteQuery、SupportSQLiteDatabase、SupportSQLiteStatement）、android.database（Cursor、sqlite.SQLiteException）、kotlinx.coroutines（CancellationException、Flow、channels.Channel、flow.receiveAsFlow）、java.util.concurrent.ConcurrentHashMap、util.AppLog 与同包的 MediaLibraryDatabase、UndoLogDao、UndoModels、UndoSnapshot 类型
+[OUTPUT]: 导出 UndoRepository（offers、registerSnapshotRestorer、perform、undo、pendingRecovery、pendingRecoveries、cleanupExpired 与 UNDO_TTL_MILLIS）与 UndoScope（captureDeleted、captureUpdated、captureUpdatedByKeys、noteInserted、noteInsertedByKey、captureSnapshot）
+[POS]: data/undo 的持久化撤销基础设施入口。perform 在单个 Room 事务内完成前像与非 Room 快照捕获、业务修改与撤销日志写入，空捕获不写日志也不发提示；undo 在单个事务内先删除新增主键行，再按 imported_folders、tags、media_items、media_tags、media_resume_states 顺序用 INSERT OR REPLACE 或 UPDATE 回写前像，随后按枚举顺序调用已注册快照恢复器并标记 restored；offers 经无界 Channel 广播不丢不阻塞；captureUpdated/captureUpdatedByKeys/noteInserted/noteInsertedByKey 校验键列集合覆盖表主键列且键值非空，captureDeleted 参数化 WHERE 子句，全部表名与列名经枚举与数据库 PRAGMA 白名单校验。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,16 +16,18 @@ import androidx.sqlite.db.SupportSQLiteStatement
 import com.liyifan.oneframe.data.MediaLibraryDatabase
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import java.util.concurrent.ConcurrentHashMap
 
-/** 在一次 perform 事务内收集行级前像与新增主键的捕获作用域。 */
+/** 在一次 perform 事务内收集行级前像、新增主键与非 Room 快照的捕获作用域。 */
 class UndoScope internal constructor(
     private val database: MediaLibraryDatabase,
+    private val registeredSnapshotKinds: Set<UndoSnapshotKind> = emptySet(),
 ) {
     private val operations = mutableListOf<UndoRowOperation>()
+    private val snapshots = mutableListOf<UndoSnapshot>()
 
     /** 捕获满足 whereSql 条件的整行前像，args 全部绑定为参数，不拼接用户数据。 */
     suspend fun captureDeleted(table: UndoTable, whereSql: String, args: List<Any?> = emptyList()) {
@@ -37,99 +39,97 @@ class UndoScope internal constructor(
                     operation = UndoOperation.DELETE,
                     primaryKeyColumn = table.defaultPrimaryKeyColumn,
                     values = readRow(cursor),
+                    primaryKeyColumns = table.primaryKeyColumns,
                 )
             }
         }
     }
 
-    /** 按主键列表捕获修改前整行前像，供撤销时 UPDATE 回写。 */
+    /** 按单列 Long 主键列表捕获修改前整行前像，供撤销时 UPDATE 回写。 */
     suspend fun captureUpdated(
         table: UndoTable,
         primaryKeys: List<Long>,
         primaryKeyColumn: String = "id",
     ) {
         if (primaryKeys.isEmpty()) return
-        UndoIdentifier.requireValid(primaryKeyColumn)
-        val db = database.openHelper.writableDatabase
-        requireColumnExists(db, table, primaryKeyColumn)
-        primaryKeys.distinct().chunked(UPDATE_QUERY_CHUNK_SIZE).forEach { chunk ->
-            captureUpdatedChunk(db, table, primaryKeyColumn, chunk)
-        }
+        requireUndoSingleKeyColumn(table, primaryKeyColumn)
+        captureUpdatedByKeys(table, primaryKeys.distinct().map { UndoRowKey.ofLong(primaryKeyColumn, it) })
     }
 
-    /** 记录本次操作新增且自增生成的主键，撤销时先按主键删除该行。 */
+    /** 按单列或多列主键键列表捕获修改前整行前像，键列必须覆盖表全部主键列且键值非空。 */
+    suspend fun captureUpdatedByKeys(table: UndoTable, keys: List<UndoRowKey>) {
+        val distinctKeys = keys.distinct()
+        if (distinctKeys.isEmpty()) return
+        distinctKeys.forEach { key -> requireUndoKey(table, key) }
+        val db = database.openHelper.writableDatabase
+        val tableColumns = loadTableColumns(db, table)
+        distinctKeys.forEach { key ->
+            key.columns.forEach { column ->
+                require(column in tableColumns) { "列不存在：${table.tableName}.$column" }
+            }
+        }
+        val keyColumns = table.primaryKeyColumns
+        val chunkSize = maxOf(1, UPDATE_QUERY_CHUNK_SIZE / keyColumns.size)
+        distinctKeys.chunked(chunkSize).forEach { chunk -> captureUpdatedChunk(db, table, keyColumns, chunk) }
+    }
+
+    /** 记录本次操作新增且自增生成的单列 Long 主键，撤销时先按主键删除该行。 */
     fun noteInserted(table: UndoTable, primaryKey: Long, primaryKeyColumn: String = "id") {
-        UndoIdentifier.requireValid(primaryKeyColumn)
+        requireUndoSingleKeyColumn(table, primaryKeyColumn)
+        noteInsertedByKey(table, UndoRowKey.ofLong(primaryKeyColumn, primaryKey))
+    }
+
+    /** 记录本次操作新增的单列或多列主键（含文本主键与复合主键），主键值必须非空，撤销时按全部主键列删除该行。 */
+    fun noteInsertedByKey(table: UndoTable, key: UndoRowKey) {
+        requireUndoKey(table, key)
+        val values = LinkedHashMap<String, UndoValue>()
+        table.primaryKeyColumns.forEach { column ->
+            val index = key.columns.indexOf(column)
+            require(index >= 0) { "撤销键缺少主键列：${table.tableName}.$column" }
+            values[column] = UndoValues.toValue(key.values[index])
+        }
         operations += UndoRowOperation(
             table = table,
             operation = UndoOperation.INSERT,
-            primaryKeyColumn = primaryKeyColumn,
-            values = linkedMapOf(primaryKeyColumn to UndoValue.LongValue(primaryKey)),
+            primaryKeyColumn = table.defaultPrimaryKeyColumn,
+            values = values,
+            primaryKeyColumns = table.primaryKeyColumns,
         )
+    }
+
+    /** 捕获非 Room 状态快照；调用方在业务修改之前调用，kind 未注册时抛异常使 perform 整体回滚。 */
+    fun captureSnapshot(kind: UndoSnapshotKind, payload: String) {
+        require(kind in registeredSnapshotKinds) { "未注册快照恢复器：${kind.name}" }
+        snapshots += UndoSnapshot(kind = kind, payload = payload)
     }
 
     internal fun operations(): List<UndoRowOperation> = operations.toList()
 
+    internal fun snapshots(): List<UndoSnapshot> = snapshots.toList()
+
     private fun captureUpdatedChunk(
         db: SupportSQLiteDatabase,
         table: UndoTable,
-        primaryKeyColumn: String,
-        chunk: List<Long>,
+        keyColumns: List<String>,
+        chunk: List<UndoRowKey>,
     ) {
-        val placeholders = chunk.joinToString(", ") { "?" }
-        val sql = "SELECT * FROM `${table.tableName}` WHERE `$primaryKeyColumn` IN ($placeholders)"
-        db.query(SimpleSQLiteQuery(sql, chunk.toTypedArray())).use { cursor ->
+        val condition = chunk.joinToString(" OR ") { key ->
+            keyColumns.joinToString(" AND ", prefix = "(", postfix = ")") { column -> "`$column` = ?" }
+        }
+        val args = ArrayList<Any?>()
+        chunk.forEach { key ->
+            keyColumns.forEach { column -> args += undoKeyValue(key, column) }
+        }
+        val sql = "SELECT * FROM `${table.tableName}` WHERE $condition"
+        db.query(SimpleSQLiteQuery(sql, args.toTypedArray())).use { cursor ->
             while (cursor.moveToNext()) {
-                operations += UndoRowOperation(
+                captureUpdatedRows(
                     table = table,
-                    operation = UndoOperation.UPDATE,
-                    primaryKeyColumn = primaryKeyColumn,
-                    values = readRow(cursor),
+                    keyColumns = keyColumns,
+                    cursor = cursor,
+                    target = operations,
                 )
             }
-        }
-    }
-
-    private fun buildSelectSql(table: UndoTable, whereSql: String): String {
-        val condition = whereSql.trim()
-        val base = "SELECT * FROM `${table.tableName}`"
-        return if (condition.isEmpty()) base else "$base WHERE $condition"
-    }
-
-    private fun normalizeArguments(args: List<Any?>): Array<Any?> = args.map { argument ->
-        when (argument) {
-            null -> null
-            is Long, is Double, is String, is ByteArray -> argument
-            is Int -> argument.toLong()
-            is Short -> argument.toLong()
-            is Byte -> argument.toLong()
-            is Float -> argument.toDouble()
-            is Boolean -> if (argument) 1L else 0L
-            else -> require(false) { "不支持的 SQL 参数类型：${argument::class.simpleName}" }
-        }
-    }.toTypedArray()
-
-    private fun readRow(cursor: Cursor): Map<String, UndoValue> {
-        val row = LinkedHashMap<String, UndoValue>()
-        val names = cursor.columnNames
-        for (index in names.indices) {
-            row[names[index]] = readColumnValue(cursor, index)
-        }
-        return row
-    }
-
-    private fun readColumnValue(cursor: Cursor, index: Int): UndoValue = when (cursor.getType(index)) {
-        Cursor.FIELD_TYPE_NULL -> UndoValue.Null
-        Cursor.FIELD_TYPE_INTEGER -> UndoValue.LongValue(cursor.getLong(index))
-        Cursor.FIELD_TYPE_FLOAT -> UndoValue.RealValue(cursor.getDouble(index))
-        Cursor.FIELD_TYPE_STRING -> UndoValue.TextValue(cursor.getString(index) ?: "")
-        Cursor.FIELD_TYPE_BLOB -> UndoValue.BlobValue(cursor.getBlob(index) ?: ByteArray(0))
-        else -> UndoValue.TextValue(cursor.getString(index) ?: "")
-    }
-
-    private fun requireColumnExists(db: SupportSQLiteDatabase, table: UndoTable, column: String) {
-        require(column in loadTableColumns(db, table)) {
-            "列不存在：${table.tableName}.$column"
         }
     }
 
@@ -145,37 +145,50 @@ class UndoRepository(
 ) {
     private val undoLogDao: UndoLogDao = database.undoLogDao()
 
-    private val pendingOffers = MutableSharedFlow<UndoOffer>(
-        extraBufferCapacity = OFFER_BUFFER_CAPACITY,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
+    private val snapshotRestorers = ConcurrentHashMap<UndoSnapshotKind, UndoSnapshotRestorer>()
 
-    /** 每次成功记录一条撤销日志后发出对应提示。 */
-    val offers: Flow<UndoOffer> = pendingOffers.asSharedFlow()
+    private val pendingOffers = Channel<UndoOffer>(Channel.UNLIMITED)
 
     /**
-     * 在单个数据库事务中执行捕获前像、业务修改与撤销日志写入；
-     * block 抛错或写日志失败时整体回滚并向上抛出原异常。
+     * 每次成功记录一条撤销日志后发出对应提示；无宿主时积压，宿主下次收集时按顺序全部收到。
+     * 单消费者：每个 offer 只投递给一个收集者，当前唯一消费者是 AppNoticeHost。
+     */
+    val offers: Flow<UndoOffer> = pendingOffers.receiveAsFlow()
+
+    /** 注册非 Room 快照恢复器；captureSnapshot 仅接受已注册的 kind。 */
+    fun registerSnapshotRestorer(kind: UndoSnapshotKind, restorer: UndoSnapshotRestorer) {
+        snapshotRestorers[kind] = restorer
+    }
+
+    /**
+     * 在单个数据库事务中执行捕获前像与快照、业务修改与撤销日志写入；
+     * block 抛错或写日志失败时整体回滚并向上抛出原异常；未捕获任何行操作与快照时不写日志、不发提示。
      */
     suspend fun <T> perform(summary: String, action: String, block: suspend UndoScope.() -> T): T {
-        val (result, offer) = database.withTransaction {
-            val scope = UndoScope(database)
+        val outcome: Pair<T, UndoOffer?> = database.withTransaction {
+            val scope = UndoScope(database, snapshotRestorers.keys.toSet())
             val value = scope.block()
-            val createdAt = now()
-            val payload = UndoPayload(scope.operations())
-            val id = undoLogDao.insert(
-                UndoLogEntity(
-                    createdAt = createdAt,
-                    expiresAt = createdAt + UNDO_TTL_MILLIS,
-                    action = action,
-                    summary = summary,
-                    payloadJson = UndoPayloadCodec.encode(payload),
-                ),
-            )
-            value to UndoOffer(id = id, summary = summary)
+            val operations = scope.operations()
+            val snapshots = scope.snapshots()
+            if (operations.isEmpty() && snapshots.isEmpty()) {
+                value to null
+            } else {
+                val createdAt = now()
+                val payload = UndoPayload(operations = operations, snapshots = snapshots)
+                val id = undoLogDao.insert(
+                    UndoLogEntity(
+                        createdAt = createdAt,
+                        expiresAt = createdAt + UNDO_TTL_MILLIS,
+                        action = action,
+                        summary = summary,
+                        payloadJson = UndoPayloadCodec.encode(payload),
+                    ),
+                )
+                value to UndoOffer(id = id, summary = summary)
+            }
         }
-        pendingOffers.emit(offer)
-        return result
+        outcome.second?.let { offer -> pendingOffers.trySend(offer) }
+        return outcome.first
     }
 
     /** 在单个事务中恢复指定撤销日志；重复撤销返回 AlreadyRestored，过期返回 Expired。 */
@@ -207,6 +220,19 @@ class UndoRepository(
         null
     }
 
+    /** 按时间倒序返回最多 limit 条未恢复且未过期的撤销记录，供进程重启后恢复多条提示。 */
+    suspend fun pendingRecoveries(limit: Int = 3): List<UndoOffer> {
+        if (limit <= 0) return emptyList()
+        return try {
+            undoLogDao.getPendingRecoveries(now(), limit).map { UndoOffer(id = it.id, summary = it.summary) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: SQLiteException) {
+            AppLog.failure(TAG, "读取待恢复撤销失败", error)
+            emptyList()
+        }
+    }
+
     /** 删除全部已过期撤销日志，供应用启动后台执行。 */
     suspend fun cleanupExpired() {
         try {
@@ -224,9 +250,23 @@ class UndoRepository(
         if (log.restored) return@withTransaction UndoResult.AlreadyRestored
         if (log.expiresAt <= now()) return@withTransaction UndoResult.Expired
         val payload = UndoPayloadCodec.decode(log.payloadJson)
-        UndoRestoreSql(database.openHelper.writableDatabase).restore(payload)
+        UndoRestoreSql(database.openHelper.writableDatabase).restoreRows(payload)
+        restoreSnapshots(payload.snapshots)
         undoLogDao.markRestored(id)
         UndoResult.Restored
+    }
+
+    private suspend fun restoreSnapshots(snapshots: List<UndoSnapshot>) {
+        snapshots.sortedBy { it.kind.ordinal }.forEach { snapshot ->
+            val restorer = requireNotNull(snapshotRestorers[snapshot.kind]) {
+                "未注册快照恢复器：${snapshot.kind.name}"
+            }
+            runCatching { restorer.restore(snapshot.payload) }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    throw UndoPayloadFormatException("恢复快照失败：${snapshot.kind.name}", error)
+                }
+        }
     }
 
     private fun failUndo(id: Long, error: Exception): UndoResult.Failed {
@@ -239,7 +279,6 @@ class UndoRepository(
         const val UNDO_TTL_MILLIS: Long = 24L * 60L * 60L * 1000L
 
         private const val TAG = "UndoRepository"
-        private const val OFFER_BUFFER_CAPACITY = 1
         private const val DEFAULT_FAILURE_REASON = "撤销失败"
     }
 }
@@ -250,7 +289,7 @@ private class UndoRestoreSql(
 ) {
     private val columnsByTable = HashMap<UndoTable, Set<String>>()
 
-    fun restore(payload: UndoPayload) {
+    fun restoreRows(payload: UndoPayload) {
         val inserted = payload.operations.filter { it.operation == UndoOperation.INSERT }
         inserted.sortedBy { orderedIndex(DELETE_ORDER, it.table) }.forEach(::deleteInsertedRow)
         val snapshots = payload.operations.filter { it.operation != UndoOperation.INSERT }
@@ -268,11 +307,13 @@ private class UndoRestoreSql(
 
     private fun deleteInsertedRow(operation: UndoRowOperation) {
         validateOperation(operation)
-        val primaryKey = operation.values[operation.primaryKeyColumn] as? UndoValue.LongValue
-            ?: throw UndoPayloadFormatException("新增行主键必须为整数：${operation.table.tableName}")
-        val sql = "DELETE FROM `${operation.table.tableName}` WHERE `${operation.primaryKeyColumn}` = ?"
+        val keyColumns = operation.primaryKeyColumns
+        val where = keyColumns.joinToString(" AND ") { column -> "`$column` = ?" }
+        val sql = "DELETE FROM `${operation.table.tableName}` WHERE $where"
         db.compileStatement(sql).use { statement ->
-            statement.bindLong(1, primaryKey.value)
+            keyColumns.forEachIndexed { index, column ->
+                statement.bindUndoValue(index + 1, operation.values.getValue(column))
+            }
             statement.executeUpdateDelete()
         }
     }
@@ -291,20 +332,23 @@ private class UndoRestoreSql(
     }
 
     private fun updateOrInsertRow(operation: UndoRowOperation) {
-        val primaryKey = operation.values.getValue(operation.primaryKeyColumn)
-        val setColumns = operation.values.keys.filter { it != operation.primaryKeyColumn }
+        val keyColumns = operation.primaryKeyColumns
+        val setColumns = operation.values.keys.filter { it !in keyColumns }
         if (setColumns.isEmpty()) {
             insertRow(operation.table, operation.values)
             return
         }
         val assignments = setColumns.joinToString(", ") { column -> "`$column` = ?" }
-        val sql = "UPDATE `${operation.table.tableName}` SET $assignments " +
-            "WHERE `${operation.primaryKeyColumn}` = ?"
+        val where = keyColumns.joinToString(" AND ") { column -> "`$column` = ?" }
+        val sql = "UPDATE `${operation.table.tableName}` SET $assignments WHERE $where"
         val updated = db.compileStatement(sql).use { statement ->
-            setColumns.forEachIndexed { index, column ->
-                statement.bindUndoValue(index + 1, operation.values.getValue(column))
+            var index = 1
+            setColumns.forEach { column ->
+                statement.bindUndoValue(index++, operation.values.getValue(column))
             }
-            statement.bindUndoValue(setColumns.size + 1, primaryKey)
+            keyColumns.forEach { column ->
+                statement.bindUndoValue(index++, operation.values.getValue(column))
+            }
             statement.executeUpdateDelete()
         }
         if (updated == 0) insertRow(operation.table, operation.values)
@@ -312,19 +356,23 @@ private class UndoRestoreSql(
 
     private fun validateOperation(operation: UndoRowOperation) {
         val columns = columnsOf(operation.table)
+        val keyColumns = operation.primaryKeyColumns
         requirePayload(
-            operation.primaryKeyColumn in columns,
-            "主键列不存在：${operation.table.tableName}.${operation.primaryKeyColumn}",
+            keyColumns.isNotEmpty() &&
+                keyColumns.size == keyColumns.toSet().size &&
+                keyColumns.toSet() == operation.table.primaryKeyColumns.toSet(),
+            "主键列与表不一致：${operation.table.tableName}",
         )
+        keyColumns.forEach { column ->
+            requirePayload(column in columns, "主键列不存在：${operation.table.tableName}.$column")
+        }
         requirePayload(operation.values.isNotEmpty(), "行数据为空：${operation.table.tableName}")
         operation.values.keys.forEach { column ->
             requirePayload(column in columns, "列不存在：${operation.table.tableName}.$column")
         }
-        if (operation.operation != UndoOperation.DELETE) {
-            requirePayload(
-                operation.primaryKeyColumn in operation.values,
-                "行数据缺少主键列：${operation.table.tableName}.${operation.primaryKeyColumn}",
-            )
+        keyColumns.forEach { column ->
+            val value = operation.values[column]
+            requirePayload(value != null && value != UndoValue.Null, "行数据缺少主键列：${operation.table.tableName}.$column")
         }
     }
 
@@ -361,6 +409,72 @@ private class UndoRestoreSql(
             UndoTable.MEDIA_RESUME_STATES,
         )
     }
+}
+
+private fun requireUndoKey(table: UndoTable, key: UndoRowKey) {
+    val columns = key.columns
+    require(
+        columns.isNotEmpty() &&
+            columns.size == columns.toSet().size &&
+            columns.toSet() == table.primaryKeyColumns.toSet(),
+    ) {
+        "撤销键列 $columns 必须覆盖 ${table.tableName} 的全部主键列 ${table.primaryKeyColumns}"
+    }
+    require(key.values.all { it != null }) { "撤销键值不能为空" }
+}
+
+private fun requireUndoSingleKeyColumn(table: UndoTable, primaryKeyColumn: String) {
+    UndoIdentifier.requireValid(primaryKeyColumn)
+    require(table.primaryKeyColumns.size == 1 && table.primaryKeyColumns.single() == primaryKeyColumn) {
+        "撤销主键列 $primaryKeyColumn 与 ${table.tableName} 的主键列 ${table.primaryKeyColumns} 不一致"
+    }
+}
+
+private fun captureUpdatedRows(
+    table: UndoTable,
+    keyColumns: List<String>,
+    cursor: Cursor,
+    target: MutableList<UndoRowOperation>,
+) {
+    target += UndoRowOperation(
+        table = table,
+        operation = UndoOperation.UPDATE,
+        primaryKeyColumn = table.defaultPrimaryKeyColumn,
+        values = readRow(cursor),
+        primaryKeyColumns = keyColumns,
+    )
+}
+
+private fun undoKeyValue(key: UndoRowKey, column: String): Any? {
+    val index = key.columns.indexOf(column)
+    require(index >= 0) { "撤销键缺少主键列：$column" }
+    return UndoValues.normalize(key.values[index])
+}
+
+private fun buildSelectSql(table: UndoTable, whereSql: String): String {
+    val condition = whereSql.trim()
+    val base = "SELECT * FROM `${table.tableName}`"
+    return if (condition.isEmpty()) base else "$base WHERE $condition"
+}
+
+private fun normalizeArguments(args: List<Any?>): Array<Any?> = args.map(UndoValues::normalize).toTypedArray()
+
+private fun readRow(cursor: Cursor): Map<String, UndoValue> {
+    val row = LinkedHashMap<String, UndoValue>()
+    val names = cursor.columnNames
+    for (index in names.indices) {
+        row[names[index]] = readColumnValue(cursor, index)
+    }
+    return row
+}
+
+private fun readColumnValue(cursor: Cursor, index: Int): UndoValue = when (cursor.getType(index)) {
+    Cursor.FIELD_TYPE_NULL -> UndoValue.Null
+    Cursor.FIELD_TYPE_INTEGER -> UndoValue.LongValue(cursor.getLong(index))
+    Cursor.FIELD_TYPE_FLOAT -> UndoValue.RealValue(cursor.getDouble(index))
+    Cursor.FIELD_TYPE_STRING -> UndoValue.TextValue(cursor.getString(index) ?: "")
+    Cursor.FIELD_TYPE_BLOB -> UndoValue.BlobValue(cursor.getBlob(index) ?: ByteArray(0))
+    else -> UndoValue.TextValue(cursor.getString(index) ?: "")
 }
 
 private fun loadTableColumns(db: SupportSQLiteDatabase, table: UndoTable): Set<String> {

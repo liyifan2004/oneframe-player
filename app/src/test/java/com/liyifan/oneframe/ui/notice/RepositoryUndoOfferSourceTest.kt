@@ -15,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaLibraryDatabase
+import com.liyifan.oneframe.data.TagEntity
 import com.liyifan.oneframe.data.undo.UndoRepository
 import com.liyifan.oneframe.data.undo.UndoTable
 import com.liyifan.oneframe.util.AppLog
@@ -132,11 +133,12 @@ class RepositoryUndoOfferSourceTest {
         )
     }
 
-    /** 先订阅再记录：撤销仓库的 offers 是无回放的 SharedFlow，没有订阅者时事件不补发。 */
+    /** 先订阅再记录：捕获一条真实存在的标签行，确保 perform 写入撤销日志并发出提示。 */
     private suspend fun recordOfferAndAwait(): UndoOfferUi = coroutineScope {
+        val tagId = database.tagDao().insertTag(TagEntity(name = "待撤销标签", createdAt = 1L))
         val awaited = async(start = CoroutineStart.UNDISPATCHED) { source.offers.first { it.summary == SUMMARY } }
         repository.perform(summary = SUMMARY, action = "test") {
-            captureDeleted(UndoTable.MEDIA_ITEMS, "id = ?", listOf(-1L))
+            captureDeleted(UndoTable.TAGS, "id = ?", listOf(tagId))
         }
         awaited.await()
     }
