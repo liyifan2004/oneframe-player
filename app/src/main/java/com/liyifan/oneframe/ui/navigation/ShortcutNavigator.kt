@@ -27,27 +27,7 @@ internal suspend fun openContinueWatchingShortcut(
     navController: NavHostController,
     context: Context,
 ) {
-    val targetId = try {
-        withContext(Dispatchers.IO) {
-            val history = dependencies.repository.getRecentHistory(
-                DynamicShortcutPolicy.HISTORY_FETCH_LIMIT,
-            )
-            ContinueWatchingPolicy.latestResumable(
-                history.map { item ->
-                    ResumeHistoryEntry(
-                        id = item.id,
-                        lastPlayedAtMs = item.lastPlayedAt,
-                        positionMs = item.positionMs,
-                        durationMs = item.durationMs,
-                    )
-                },
-            )
-        }
-    } catch (cancellation: CancellationException) {
-        throw cancellation
-    } catch (_: Exception) {
-        null
-    }
+    val targetId = loadContinueWatchingTargetId(dependencies)
     if (targetId != null) {
         withContext(Dispatchers.Main.immediate) {
             navigateToPlayerTarget(
@@ -58,31 +38,66 @@ internal suspend fun openContinueWatchingShortcut(
         }
         return
     }
-    val libraryEmpty = try {
-        withContext(Dispatchers.IO) {
-            dependencies.repository.observeFolders().first().isEmpty()
-        }
-    } catch (cancellation: CancellationException) {
-        throw cancellation
-    } catch (_: Exception) {
-        false
-    }
+    val libraryEmpty = isLibraryEmpty(dependencies)
     withContext(Dispatchers.Main.immediate) {
-        if (libraryEmpty) {
-            navController.navigate(Routes.IMPORT) {
-                launchSingleTop = true
-            }
-        } else if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
-            navController.navigate(Routes.HOME) {
-                launchSingleTop = true
-            }
-        }
-        val emptyResId = R.string.shortcut_continue_empty
-        AppNoticeBus.post(
-            AppNotice.resource(
-                id = context.resources.getResourceEntryName(emptyResId),
-                resId = emptyResId,
-            ),
+        navigateWhenNoContinueTarget(navController, libraryEmpty)
+        postNoContinueTargetNotice(context)
+    }
+}
+
+private suspend fun loadContinueWatchingTargetId(dependencies: AppDependencies): Long? = try {
+    withContext(Dispatchers.IO) {
+        val history = dependencies.repository.getRecentHistory(
+            DynamicShortcutPolicy.HISTORY_FETCH_LIMIT,
+        )
+        ContinueWatchingPolicy.latestResumable(
+            history.map { item ->
+                ResumeHistoryEntry(
+                    id = item.id,
+                    lastPlayedAtMs = item.lastPlayedAt,
+                    positionMs = item.positionMs,
+                    durationMs = item.durationMs,
+                )
+            },
         )
     }
+} catch (cancellation: CancellationException) {
+    throw cancellation
+} catch (_: Exception) {
+    null
+}
+
+private suspend fun isLibraryEmpty(dependencies: AppDependencies): Boolean = try {
+    withContext(Dispatchers.IO) {
+        dependencies.repository.observeFolders().first().isEmpty()
+    }
+} catch (cancellation: CancellationException) {
+    throw cancellation
+} catch (_: Exception) {
+    false
+}
+
+private fun navigateWhenNoContinueTarget(
+    navController: NavHostController,
+    libraryEmpty: Boolean,
+) {
+    if (libraryEmpty) {
+        navController.navigate(Routes.IMPORT) {
+            launchSingleTop = true
+        }
+    } else if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
+        navController.navigate(Routes.HOME) {
+            launchSingleTop = true
+        }
+    }
+}
+
+private fun postNoContinueTargetNotice(context: Context) {
+    val emptyResId = R.string.shortcut_continue_empty
+    AppNoticeBus.post(
+        AppNotice.resource(
+            id = context.resources.getResourceEntryName(emptyResId),
+            resId = emptyResId,
+        ),
+    )
 }

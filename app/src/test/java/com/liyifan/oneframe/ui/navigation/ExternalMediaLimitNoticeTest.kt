@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui/navigation（PendingExternalMedia、ExternalMediaLimitNotice、resolveExternalMediaLimitNotice）；读取 ui/navigation/ExternalMediaResolver.kt、MainActivity.kt 与字符串资源
-[OUTPUT]: 导出 ExternalMediaLimitNoticeTest（外部媒体忽略数与截断数汇总纯规则、负数防御、超限截断中英复数资源存在且解析器经 AppNoticeBus 投递 AppNotice.plural 全局提示源码门禁，4 个用例）
+[OUTPUT]: 导出 ExternalMediaLimitNoticeTest（外部媒体忽略数与截断数汇总纯规则、负数防御、通用 MIME 判定纯规则、超限截断中英复数资源存在且解析器经 AppNoticeBus 投递 AppNotice.plural 全局提示源码门禁，5 个用例）
 [POS]: test/ui/navigation 的外部分享/打开超限提示测试。锁定格式忽略数与 200 条上限截断数以 danger 语气的 AppNotice.plural 经全局提示通道投递且不再使用 Toast，避免用户只看到旧 ignored 提示而不知文件被静默截断。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -58,6 +58,16 @@ class ExternalMediaLimitNoticeTest {
                 failedCount = -1,
             ),
         )
+    }
+
+    @Test
+    fun generic_mime_types_are_detected_case_insensitively() {
+        assertTrue(isGenericMimeType(""))
+        assertTrue(isGenericMimeType("application/octet-stream"))
+        assertTrue(isGenericMimeType("APPLICATION/OCTET-STREAM; charset=binary"))
+        assertTrue(isGenericMimeType("*/*"))
+        assertFalse(isGenericMimeType("video/mp4"))
+        assertFalse(isGenericMimeType("audio/mpeg; codecs=mp3"))
     }
 
     @Test

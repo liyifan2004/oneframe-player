@@ -26,8 +26,7 @@ interface UndoOfferSource {
     suspend fun pendingRecovery(): UndoOffer?
 
     /** 启动首帧恢复查询（新的在前，最多 limit 条）；默认委托单条 pendingRecovery 保持旧实现兼容。 */
-    suspend fun pendingRecoveries(limit: Int = NOTICE_QUEUE_MAX_SIZE): List<UndoOffer> =
-        pendingRecovery()?.let { offer -> listOf(offer) }.orEmpty()
+    suspend fun pendingRecoveries(limit: Int = NOTICE_QUEUE_MAX_SIZE): List<UndoOffer> = pendingRecovery()?.let { offer -> listOf(offer) }.orEmpty()
 
     suspend fun undo(id: Long)
 

@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,7 +81,6 @@ internal fun AppConfirmSheetContent(
     options: AppConfirmSheetOptions = AppConfirmSheetOptions(),
     cancelFocusRequester: FocusRequester? = null,
 ) {
-    val palette = appDesignPalette
     val dialogView = LocalView.current
     var cancelFocused by remember { mutableStateOf(false) }
     if (cancelFocusRequester != null) {
@@ -93,60 +93,95 @@ internal fun AppConfirmSheetContent(
         }
     }
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = texts.title,
-            style = AppTextStyles.heading,
-            color = palette.textPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(Modifier.height(Spacing.s8))
-        Text(
-            text = texts.message,
-            style = AppTextStyles.body,
-            color = palette.textSecondary,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
+        ConfirmSheetHeader(texts = texts)
         Spacer(Modifier.height(Spacing.s12))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
         ) {
-            AppButton(
+            ConfirmSheetCancelButton(
                 text = texts.dismissText,
+                enabled = !options.confirming,
+                focusRequester = cancelFocusRequester,
                 onClick = onDismiss,
-                variant = AppButtonVariant.Secondary,
-                options = AppButtonOptions(enabled = !options.confirming),
-                modifier = Modifier
-                    .weight(1f)
-                    .onFocusChanged { cancelFocused = it.hasFocus }
-                    .then(
-                        if (cancelFocusRequester != null) {
-                            Modifier.focusRequester(cancelFocusRequester)
-                        } else {
-                            Modifier
-                        },
-                    ),
+                onFocusChange = { cancelFocused = it },
             )
-            AppButton(
+            ConfirmSheetConfirmButton(
                 text = texts.confirmText,
+                options = options,
                 onClick = onConfirm,
-                variant = if (options.destructive) AppButtonVariant.Destructive else AppButtonVariant.Primary,
-                options = AppButtonOptions(
-                    enabled = !options.confirming,
-                    loading = options.confirming,
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .then(
-                        if (options.confirmStateDescription != null) {
-                            Modifier.semantics {
-                                stateDescription = options.confirmStateDescription
-                            }
-                        } else {
-                            Modifier
-                        },
-                    ),
             )
         }
     }
+}
+
+@Composable
+private fun ConfirmSheetHeader(texts: AppConfirmSheetTexts) {
+    val palette = appDesignPalette
+    Text(
+        text = texts.title,
+        style = AppTextStyles.heading,
+        color = palette.textPrimary,
+        modifier = Modifier.semantics { heading() },
+    )
+    Spacer(Modifier.height(Spacing.s8))
+    Text(
+        text = texts.message,
+        style = AppTextStyles.body,
+        color = palette.textSecondary,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+@Composable
+private fun RowScope.ConfirmSheetCancelButton(
+    text: String,
+    enabled: Boolean,
+    focusRequester: FocusRequester?,
+    onClick: () -> Unit,
+    onFocusChange: (Boolean) -> Unit,
+) {
+    AppButton(
+        text = text,
+        onClick = onClick,
+        variant = AppButtonVariant.Secondary,
+        options = AppButtonOptions(enabled = enabled),
+        modifier = Modifier
+            .weight(1f)
+            .onFocusChanged { onFocusChange(it.hasFocus) }
+            .then(
+                if (focusRequester != null) {
+                    Modifier.focusRequester(focusRequester)
+                } else {
+                    Modifier
+                },
+            ),
+    )
+}
+
+@Composable
+private fun RowScope.ConfirmSheetConfirmButton(
+    text: String,
+    options: AppConfirmSheetOptions,
+    onClick: () -> Unit,
+) {
+    val confirmStateDescription = options.confirmStateDescription
+    AppButton(
+        text = text,
+        onClick = onClick,
+        variant = if (options.destructive) AppButtonVariant.Destructive else AppButtonVariant.Primary,
+        options = AppButtonOptions(
+            enabled = !options.confirming,
+            loading = options.confirming,
+        ),
+        modifier = Modifier
+            .weight(1f)
+            .then(
+                if (confirmStateDescription != null) {
+                    Modifier.semantics { stateDescription = confirmStateDescription }
+                } else {
+                    Modifier
+                },
+            ),
+    )
 }

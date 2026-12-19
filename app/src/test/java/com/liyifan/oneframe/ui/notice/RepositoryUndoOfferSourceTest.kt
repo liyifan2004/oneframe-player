@@ -126,23 +126,22 @@ class RepositoryUndoOfferSourceTest {
     }
 
     @Test
-    fun pending_recoveries_return_empty_and_log_warning_when_database_throws_non_sqlite_exception() =
-        runBlocking {
-            val warnings = mutableListOf<Pair<String, Throwable?>>()
-            installWarningRecorder(warnings)
-            try {
-                database.close()
+    fun pending_recoveries_return_empty_and_log_warning_when_database_throws_non_sqlite_exception() = runBlocking {
+        val warnings = mutableListOf<Pair<String, Throwable?>>()
+        installWarningRecorder(warnings)
+        try {
+            database.close()
 
-                val offers = source.pendingRecoveries(limit = 3)
+            val offers = source.pendingRecoveries(limit = 3)
 
-                assertTrue(offers.isEmpty())
-                assertEquals(1, warnings.size)
-                val error = warnings.single().second
-                assertTrue(error is IllegalStateException && error !is SQLiteException)
-            } finally {
-                AppLog.installWriterForTest(null)
-            }
+            assertTrue(offers.isEmpty())
+            assertEquals(1, warnings.size)
+            val error = warnings.single().second
+            assertTrue(error is IllegalStateException && error !is SQLiteException)
+        } finally {
+            AppLog.installWriterForTest(null)
         }
+    }
 
     @Test
     fun offers_flow_logs_warning_and_completes_when_upstream_throws() = runBlocking {

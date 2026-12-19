@@ -19,11 +19,10 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppNoticeControllerTest {
-    private fun TestScope.createController(): DefaultAppNoticeController =
-        DefaultAppNoticeController(
-            scope = backgroundScope,
-            clock = { testScheduler.currentTime },
-        )
+    private fun TestScope.createController(): DefaultAppNoticeController = DefaultAppNoticeController(
+        scope = backgroundScope,
+        clock = { testScheduler.currentTime },
+    )
 
     @Test
     fun notice_posted_before_host_mount_does_not_expire_until_mounted() = runTest {

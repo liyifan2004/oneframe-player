@@ -65,7 +65,6 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Motion
-import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -315,27 +314,7 @@ internal fun AppBottomSheetSurface(
                 appear.snapTo(1f)
             }
         }
-        val nestedScrollConnection = remember(state, dismissThresholdPx) {
-            object : NestedScrollConnection {
-                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                    if (source != NestedScrollSource.UserInput || available.y >= 0f) return Offset.Zero
-                    return Offset(0f, state.onDrag(available.y))
-                }
-
-                override fun onPostScroll(
-                    consumed: Offset,
-                    available: Offset,
-                    source: NestedScrollSource,
-                ): Offset {
-                    if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
-                    return Offset(0f, state.onDrag(available.y))
-                }
-
-                override suspend fun onPreFling(available: Velocity): Velocity {
-                    return if (state.settleAfterDrag(dismissThresholdPx)) available else Velocity.Zero
-                }
-            }
-        }
+        val nestedScrollConnection = rememberSheetNestedScrollConnection(state, dismissThresholdPx)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -356,21 +335,7 @@ internal fun AppBottomSheetSurface(
                 .testTag(APP_BOTTOM_SHEET_SURFACE_TEST_TAG),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = AppComponentTokens.TouchTarget)
-                    .testTag(APP_BOTTOM_SHEET_HANDLE_TEST_TAG)
-                    .appBottomSheetHandleDrag(state, dismissThresholdPx),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = HandleWidth, height = HandleHeight)
-                        .clip(AppRadii.pill)
-                        .background(palette.borderControl, AppRadii.pill),
-                )
-            }
+            BottomSheetHandle(state = state, dismissThresholdPx = dismissThresholdPx)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -381,5 +346,52 @@ internal fun AppBottomSheetSurface(
                 content = content,
             )
         }
+    }
+}
+
+@Composable
+private fun rememberSheetNestedScrollConnection(
+    state: AppBottomSheetState,
+    dismissThresholdPx: Float,
+): NestedScrollConnection = remember(state, dismissThresholdPx) {
+    object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (source != NestedScrollSource.UserInput || available.y >= 0f) return Offset.Zero
+            return Offset(0f, state.onDrag(available.y))
+        }
+
+        override fun onPostScroll(
+            consumed: Offset,
+            available: Offset,
+            source: NestedScrollSource,
+        ): Offset {
+            if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+            return Offset(0f, state.onDrag(available.y))
+        }
+
+        override suspend fun onPreFling(available: Velocity): Velocity = if (state.settleAfterDrag(dismissThresholdPx)) available else Velocity.Zero
+    }
+}
+
+@Composable
+private fun BottomSheetHandle(
+    state: AppBottomSheetState,
+    dismissThresholdPx: Float,
+) {
+    val palette = appDesignPalette
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = AppComponentTokens.TouchTarget)
+            .testTag(APP_BOTTOM_SHEET_HANDLE_TEST_TAG)
+            .appBottomSheetHandleDrag(state, dismissThresholdPx),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = HandleWidth, height = HandleHeight)
+                .clip(AppRadii.pill)
+                .background(palette.borderControl, AppRadii.pill),
+        )
     }
 }
