@@ -374,4 +374,8 @@
     <string name="folder_tag_dialog_subtitle_single">点按标签添加或移除</string>
     <string name="folder_favorite_add_title_format">收藏「%1$s」</string>
     <string name="folder_favorite_remove_title_format">取消收藏「%1$s」</string>
+    <plurals name="folder_undo_merge_success_format">
+        <item quantity="one">已将 %1$d 个子文件夹合并到父级</item>
+        <item quantity="other">已将 %1$d 个子文件夹合并到父级</item>
+    </plurals>
 </resources>
