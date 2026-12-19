@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.content.pm（PackageInfo、PackageManager）、android.os.Build、BuildConfig、java.io.File 与同包 UpdateVerification、UpdateModels（UpdateErrorKind、UpdateDownloadException）
-[OUTPUT]: 导出 UpdateApkVerifier（validate 校验文件非空、可解析、包名一致、versionCode 严格大于当前版本、versionName 与目标版本一致、签名证书 SHA-256 集合与已安装应用一致，不合法抛 UpdateDownloadException）
+[OUTPUT]: 导出 UpdateApkVerifier（validate 校验文件非空、可解析、包名一致、versionCode 严格大于当前版本、versionName 非空且与目标版本一致、签名证书 SHA-256 集合与已安装应用一致，不合法抛 UpdateDownloadException）
 [POS]: update 包的 APK 完整性校验器。UpdateDownloader 在下载完成后调用它，UpdateInstallCoordinator 在拉起安装器前再次调用它复验已下载 APK；校验失败抛结构化错误类型供 UI 映射本地化资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -35,8 +35,8 @@ internal class UpdateApkVerifier(context: Context) {
         if (archiveVersionCode <= BuildConfig.VERSION_CODE.toLong()) {
             fail(UpdateErrorKind.VERSION_CODE_NOT_NEWER, "更新包 versionCode 不高于当前版本")
         }
-        if (archiveInfo.versionName != null && archiveInfo.versionName != expectedVersionName) {
-            fail(UpdateErrorKind.VERSION_NAME_MISMATCH, "更新包版本名与发布标签不一致")
+        versionNameErrorKind(archiveInfo.versionName, expectedVersionName)?.let { kind ->
+            fail(kind, "更新包版本名与发布标签不一致")
         }
         val archiveSignatures = signingDigests(archiveInfo)
         if (archiveSignatures.isEmpty()) {
@@ -97,5 +97,14 @@ internal class UpdateApkVerifier(context: Context) {
         return signatures.mapNotNull { signature ->
             signature?.toByteArray()?.let(UpdateVerification::sha256Hex)
         }.toSet()
+    }
+
+    companion object {
+        /** APK 的 versionName 为空或与期望发布版本不一致都判定失败，不允许缺失版本名绕过校验。 */
+        internal fun versionNameErrorKind(archiveVersionName: String?, expectedVersionName: String): UpdateErrorKind? = if (archiveVersionName == null || archiveVersionName != expectedVersionName) {
+            UpdateErrorKind.VERSION_NAME_MISMATCH
+        } else {
+            null
+        }
     }
 }

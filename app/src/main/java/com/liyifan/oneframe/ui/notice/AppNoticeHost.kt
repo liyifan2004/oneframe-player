@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation（AnimatedContent、SizeTransform、fadeIn/fadeOut、slideInVertically/slideOutVertically、togetherWith、SpringSpec、animate、Offset.VectorConverter、snap）、foundation（background、border、clickable、detectDragGestures、offset、WindowInsets.safeDrawing）、material3（Text）、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberCoroutineScope、rememberSaveable、rememberUpdatedState、setValue）、lifecycle（Lifecycle、LifecycleEventObserver）、lifecycle.compose（LocalLifecycleOwner、collectAsStateWithLifecycle）、LocalDensity、stringResource、semantics.liveRegion；依赖 ui.components（AppIconButton、AppIconButtonOptions、HapticTier、Modifier.appHaptic）、ui.theme（appDesignPalette、AppTextStyles、AppIconSize、AppIcons、AppRadii、AppComponentTokens、Spacing、Motion）、R 字符串资源与同包 AppNotice、AppNoticeText.asString、AppNoticeController、LocalAppNoticeController、NOTICE_QUEUE_MAX_SIZE、UndoOfferSource、UndoOfferUi
 [OUTPUT]: 导出 AppNoticeHost(modifier, controller, undoOfferSource) 全局唯一提示宿主组合函数；内部组合 NoticeCard、NoticeActionButton、NoticeCloseButton、HostLifecycleEffect、PostedOfferState/PostedOfferStateSaver 与滑出目标计算
-[POS]: ui/notice 的唯一渲染宿主，挂载在 MainActivity 根 Box 内 AppNavHost 之后。同一时刻只渲染 controller.current 一条提示，进入淡入 + Y 8dp→0（Motion.short），退出淡出 + Y 0→4dp（Motion.micro）；卡片 surface 底 + 1dp borderHairline + radiusControl 12dp，最小高 48dp，左右 16dp、上下 12dp，距底部 16dp + 安全区、左右各 20dp；支持上滑与左右滑动跟手拖动后 spring 飞出/归位（归位 Motion.micro 无过冲）、关闭按钮复用 AppIconButton（热区 48dp、视觉 40dp、radiusControl、Close 16dp）、动作文字 label + accent、正文 liveRegion 播报；HostLifecycleEffect 经 DisposableEffect 订阅 ON_START/ON_STOP/ON_DESTROY 向 controller 上报活跃宿主挂载与卸载，组合存在但未 STARTED 时不计时，退后台暂停倒计时；收集 UndoOfferSource.offers 并在首帧消费最多 NOTICE_QUEUE_MAX_SIZE 条 pendingRecoveries，已投 offer id 集合附带 AppNoticeBus.processSessionId 经 rememberSaveable 跨配置重建保留，恢复时进程标识不一致则丢弃旧集合使待撤销记录重新投递，按 id 去重逐条投递带撤销动作的提示。
+[POS]: ui/notice 的唯一渲染宿主，挂载在 MainActivity 根 Box 内 AppNavHost 之后。同一时刻只渲染 controller.current 一条提示，进入淡入 + Y 8dp→0（Motion.short），退出淡出 + Y 0→4dp（Motion.micro）；卡片 surface 底 + 1dp borderHairline + radiusControl 12dp，最小高 48dp，左右 16dp、上下 12dp，距底部 16dp + 安全区、左右各 20dp；支持上滑与左右滑动跟手拖动后经 Motion.shortSpring/microSpring<T>() 工厂 spring 飞出/归位（飞出 short、归位 micro，阻尼比 1.0 无过冲）、关闭按钮复用 AppIconButton（热区 48dp、视觉 40dp、radiusControl、Close 16dp）、动作文字 label + accent、正文 liveRegion 播报；HostLifecycleEffect 经 DisposableEffect 订阅 ON_START/ON_STOP/ON_DESTROY 向 controller 上报活跃宿主挂载与卸载，组合存在但未 STARTED 时不计时，退后台暂停倒计时；收集 UndoOfferSource.offers 并在首帧消费最多 NOTICE_QUEUE_MAX_SIZE 条 pendingRecoveries，已投 offer id 集合附带 AppNoticeBus.processSessionId 经 rememberSaveable 跨配置重建保留，恢复时进程标识不一致则丢弃旧集合使待撤销记录重新投递，按 id 去重逐条投递带撤销动作的提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -90,28 +90,6 @@ import kotlin.math.roundToInt
 
 private const val UNDO_NOTICE_ID_PREFIX: String = "undo-offer-"
 
-/** 将 Motion 三档 Float spring 的阻尼比与刚度适配为 IntOffset 位移规格，保持无回弹。 */
-private val NoticeEnterSlideSpec: SpringSpec<IntOffset> = SpringSpec(
-    dampingRatio = Motion.Enter.spec.dampingRatio,
-    stiffness = Motion.Enter.spec.stiffness,
-)
-
-private val NoticeExitSlideSpec: SpringSpec<IntOffset> = SpringSpec(
-    dampingRatio = Motion.Exit.spec.dampingRatio,
-    stiffness = Motion.Exit.spec.stiffness,
-)
-
-/** 滑出动画沿用 Motion.short 无过冲弹簧；松手归位沿用 Motion.micro。 */
-private val NoticeSwipeFlyOutSpec: SpringSpec<Offset> = SpringSpec(
-    dampingRatio = Motion.short.dampingRatio,
-    stiffness = Motion.short.stiffness,
-)
-
-private val NoticeSwipeSettleSpec: SpringSpec<Offset> = SpringSpec(
-    dampingRatio = Motion.micro.dampingRatio,
-    stiffness = Motion.micro.stiffness,
-)
-
 /** 已投撤销提示状态：附带生成它的进程标识，跨进程恢复时据此丢弃旧 id 集合。 */
 private data class PostedOfferState(
     val processSessionId: String,
@@ -199,9 +177,9 @@ fun AppNoticeHost(
                 .padding(start = Spacing.s20, end = Spacing.s20, bottom = Spacing.s16),
             transitionSpec = {
                 val enter = fadeIn(animationSpec = Motion.Enter.spec) +
-                    slideInVertically(animationSpec = NoticeEnterSlideSpec) { enterOffsetPx }
+                    slideInVertically(animationSpec = Motion.shortSpring<IntOffset>()) { enterOffsetPx }
                 val exit = fadeOut(animationSpec = Motion.Exit.spec) +
-                    slideOutVertically(animationSpec = NoticeExitSlideSpec) { exitOffsetPx }
+                    slideOutVertically(animationSpec = Motion.microSpring<IntOffset>()) { exitOffsetPx }
                 (enter togetherWith exit) using SizeTransform(clip = false) { _, _ -> snap() }
             },
             contentAlignment = Alignment.BottomCenter,
@@ -294,7 +272,7 @@ private fun NoticeCard(
                         -released.y >= dismissThresholdPx
                     }
                     val target = if (passed) flyOutTarget(released, hostSize, horizontal) else Offset.Zero
-                    val spec = if (passed) NoticeSwipeFlyOutSpec else NoticeSwipeSettleSpec
+                    val spec = if (passed) Motion.shortSpring<Offset>() else Motion.microSpring<Offset>()
                     settleJob.job = scope.launch {
                         animateNoticeOffset(released, target, spec) { value -> dragOffset = value }
                         if (passed) latestOnDismiss.value(notice.id)
@@ -303,7 +281,7 @@ private fun NoticeCard(
                 onDragCancel = {
                     val released = dragOffset
                     settleJob.job = scope.launch {
-                        animateNoticeOffset(released, Offset.Zero, NoticeSwipeSettleSpec) { value ->
+                        animateNoticeOffset(released, Offset.Zero, Motion.microSpring<Offset>()) { value ->
                             dragOffset = value
                         }
                     }
