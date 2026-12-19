@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 android.content.Context、java.io（File/FileOutputStream/InputStream/IOException）、java.net（SocketTimeoutException/SocketException/ConnectException）、java.util.concurrent.atomic.AtomicReference、util.AppLog、kotlinx.coroutines（Dispatchers、delay、withContext、coroutineScope、currentCoroutineContext、ensureActive、awaitCancellation、launch、CancellationException）、同包 UpdateVerification、UpdateDownloadSession.kt 的 UpdateDownloadFiles/UpdateResumeRules/UpdateTransferRequest/UpdateTransferResult/UpdateDownloadSession、UpdateHttpConnection（可注入传输层）、UpdateApkVerifier 与 UpdateModels（UpdateErrorKind/UpdateDownloadException）
-[OUTPUT]: 导出 UpdateDownloader.download(release, session, onProgress, onResponseMetadata)（4 次自动重试、30s 连接 / 60s 读取超时、经可注入 UpdateHttpTransport 发起请求并带 Range 与 If-Range、按 206/200/416/412 分类安全追加/重写/直接校验/从头重下且只重启一次、取消与最终失败保留临时文件供续传、仅校验失败删除临时文件、期望总长与文件长度校验、APK 校验与旧包清理、GitHub HTTPS 白名单与重定向校验）、内部 transferToFile(request) 与纯函数 shouldReportProgress、parseContentRangeTotal、parseContentRangeStart、isPartialContentRangeValid
+[INPUT]: 依赖 android.content.Context、java.io（File/FileOutputStream/InputStream/IOException）、java.net（SocketTimeoutException/SocketException/ConnectException）、java.util.concurrent.atomic.AtomicReference、util.AppLog、kotlinx.coroutines（Dispatchers、delay、withContext、coroutineScope、currentCoroutineContext、ensureActive、awaitCancellation、launch、CancellationException）、同包 UpdateVerification、UpdateDownloadSession.kt 的 UpdateDownloadFiles/UpdateResumeRules/UpdateDownloadSession、UpdateHttpConnection（可注入传输层）、UpdateApkVerifier 与 UpdateModels（UpdateErrorKind/UpdateDownloadException）；本文件声明 UpdateTransferRequest 与 UpdateTransferResult
+[OUTPUT]: 导出 UpdateDownloader.download(release, session, onProgress, onResponseMetadata)（4 次自动重试、30s 连接 / 60s 读取超时、经可注入 UpdateHttpTransport 发起请求并带 Range 与 If-Range、按 206/200/416/412 分类安全追加/重写/直接校验/从头重下且只重启一次（未知状态码返回 Unsupported 并报 HTTP 错误，206 校验子与本地不一致按 RestartFromScratch），execute 之后取消/缺 Location/非法最终地址等异常路径断开响应，已知总长前正常 EOF 抛可重试 IOException 保留断点，200 chunked 不沿用旧会话期望总长，取消与最终失败保留临时文件供续传、仅校验失败（超长/串包）删除临时文件、期望总长与文件长度校验、APK 校验与旧包清理、GitHub HTTPS 白名单与重定向校验）、内部 transferToFile(request) 与纯函数 shouldReportProgress、parseContentRangeTotal、parseContentRangeStart、isPartialContentRangeValid
 [POS]: update 包的 APK 下载器。UpdateManager 在 WorkManager Worker 中调用它并订阅进度与响应元数据（期望总长、ETag/Last-Modified 校验子）以持久化下载会话；网络超时、连接失败与 5xx 自动退避重试并从本地临时文件断点续传，取消或最终失败时不删除半成品，校验失败才丢弃损坏文件；校验失败抛出结构化错误类型供 UI 映射本地化资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -173,18 +173,23 @@ class UpdateDownloader internal constructor(
     ): TransferOutcome {
         currentCoroutineContext().ensureActive()
         val code = response.statusCode
-        if (!isHandledStatus(code)) {
-            throw UpdateDownloadException(
-                kind = UpdateErrorKind.DOWNLOAD_HTTP_STATUS,
-                message = "下载服务器返回 HTTP $code",
-                detail = code.toString(),
-            )
-        }
         val decision = UpdateResumeRules.classifyResponse(
             statusCode = code,
             contentRangeHeader = response.header("Content-Range"),
             localBytes = existingBytes,
         )
+        if (decision == UpdateResumeDecision.Append &&
+            existingBytes > 0L &&
+            resumeState.validator.isNotEmpty()
+        ) {
+            val responseValidator = UpdateResumeRules.resolveResumeValidator(
+                response.header("ETag"),
+                response.header("Last-Modified"),
+            )
+            if (responseValidator.isNotEmpty() && responseValidator != resumeState.validator) {
+                return TransferOutcome.Restart(code)
+            }
+        }
         return when (decision) {
             UpdateResumeDecision.AlreadyComplete -> {
                 request.onProgress(existingBytes, existingBytes)
@@ -200,6 +205,11 @@ class UpdateDownloader internal constructor(
                 existingBytes = existingBytes,
                 isPartial = decision == UpdateResumeDecision.Append && existingBytes > 0L,
                 resumeState = resumeState,
+            )
+            UpdateResumeDecision.Unsupported -> throw UpdateDownloadException(
+                kind = UpdateErrorKind.DOWNLOAD_HTTP_STATUS,
+                message = "下载服务器返回 HTTP $code",
+                detail = code.toString(),
             )
         }
     }
@@ -217,7 +227,11 @@ class UpdateDownloader internal constructor(
             contentRangeHeader = response.header("Content-Range"),
             localBytes = existingBytes,
         )
-        val totalBytes = if (computedTotal > 0L) computedTotal else resumeState.expectedTotalBytes
+        val totalBytes = if (isPartial) {
+            if (computedTotal > 0L) computedTotal else resumeState.expectedTotalBytes
+        } else {
+            computedTotal
+        }
         val headerValidator = UpdateResumeRules.resolveResumeValidator(
             response.header("ETag"),
             response.header("Last-Modified"),
@@ -235,6 +249,9 @@ class UpdateDownloader internal constructor(
             ),
         )
         request.onProgress(downloadedBytes, totalBytes)
+        if (totalBytes > 0L && downloadedBytes < totalBytes) {
+            throw IOException("下载不完整：$downloadedBytes/$totalBytes")
+        }
         return TransferOutcome.Completed(totalBytes, validator)
     }
 
@@ -260,13 +277,17 @@ class UpdateDownloader internal constructor(
                     readTimeoutMs = READ_TIMEOUT_MS,
                 ),
             )
-            currentCoroutineContext().ensureActive()
-            val finalUrl = response.url.orEmpty()
-            if (!UpdateVerification.isAllowedDownloadUrl(finalUrl)) {
+            val location = try {
+                currentCoroutineContext().ensureActive()
+                val finalUrl = response.url.orEmpty()
+                if (!UpdateVerification.isAllowedDownloadUrl(finalUrl)) {
+                    failDownload(UpdateErrorKind.DOWNLOAD_REDIRECT_INSECURE, "更新下载被重定向到不安全地址")
+                }
+                redirectLocation(currentUrl, response)
+            } catch (error: Exception) {
                 response.disconnect()
-                failDownload(UpdateErrorKind.DOWNLOAD_REDIRECT_INSECURE, "更新下载被重定向到不安全地址")
+                throw error
             }
-            val location = redirectLocation(currentUrl, response)
             if (location == null) return response
             response.disconnect()
             currentUrl = location
@@ -300,10 +321,6 @@ class UpdateDownloader internal constructor(
             )
         }
     }
-
-    private fun isHandledStatus(code: Int): Boolean = code in SUCCESS_STATUS_FIRST..SUCCESS_STATUS_LAST ||
-        code == HTTP_PRECONDITION_FAILED ||
-        code == HTTP_RANGE_NOT_SATISFIABLE
 
     private data class BodyReadSpec(
         val response: UpdateHttpResponse,
@@ -452,12 +469,8 @@ class UpdateDownloader internal constructor(
         private const val PROGRESS_THROTTLE_MS = 100L
         private const val PROGRESS_THROTTLE_BYTES = 64L * 1024L
         private const val NANOS_PER_MILLI = 1_000_000L
-        private const val SUCCESS_STATUS_FIRST = 200
-        private const val SUCCESS_STATUS_LAST = 299
         private const val REDIRECT_STATUS_FIRST = 300
         private const val REDIRECT_STATUS_LAST = 399
-        private const val HTTP_RANGE_NOT_SATISFIABLE = 416
-        private const val HTTP_PRECONDITION_FAILED = 412
         private const val HTTP_REQUEST_TIMEOUT = 408
         private const val HTTP_TOO_MANY_REQUESTS = 429
         private const val HTTP_SERVER_ERROR_FIRST = 500

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.os.SystemClock、androidx.work（CoroutineWorker、Constraints、NetworkType、PeriodicWorkRequestBuilder、OneTimeWorkRequestBuilder、ExistingPeriodicWorkPolicy、ExistingWorkPolicy、BackoffPolicy、WorkManager、WorkerParameters、ForegroundInfo、workDataOf）、util.AppLog 与同包 UpdateManager/BackgroundCheckOutcome/UpdateDownloadSessionStore/UpdateDownloadSessionState/UpdateDownloadFiles/UpdateResumeRules/UpdateDownloader/UpdateNotification（resolveUpdateNotification、downloadingNotificationSpec、updateNotificationProgressPercent、shouldReportForegroundProgress、createDownloadForegroundInfo）
-[OUTPUT]: 导出 UpdateScheduler（schedulePeriodic、enqueueDownload(requireUnmetered, replaceActiveSession)、resolveDownloadWorkPolicy、enqueueResumeIfActive、cancelDownload、KEY_REQUIRE_UNMETERED、KEY_DOWNLOAD_PROGRESS_PERCENT）、UpdateCheckWorker 与 UpdateDownloadWorker（前台 dataSync 服务、getForegroundInfo、setForeground、节流刷新通知与 setProgressAsync、停止清理兜底续跑）
-[POS]: update 包的后台调度与 Worker。Periodic 检查每 6 小时执行一次（首次延迟 15 分钟、联网约束、ExistingPeriodicWorkPolicy.UPDATE 使周期变更生效），前台由 onHostResumed 节流即时检查；UpdateCheckWorker 按 UpdateManager.backgroundCheck 返回的 BackgroundCheckOutcome 决定成功、仅临时网络失败 Result.retry 或永久失败 Result.failure，避免失败重试风暴；检查路径只探测版本并统一经 UpdateScheduler.enqueueDownload 排队下载，不内联下载；发现新版本且不计费网络不可用时默认以 UNMETERED 约束排队（手动移动网络下载传 requireUnmetered=false 使用 CONNECTED 约束）；唯一任务 update_pending_download 经 resolveDownloadWorkPolicy 在存在进行中下载会话时默认 ExistingWorkPolicy.KEEP（不替换正在跑的下载），仅用户明确动作传 replaceActiveSession=true 允许 REPLACE 且临时文件保留供新 Worker 续传；enqueueResumeIfActive 在会话仍进行中时 KEEP 幂等补入队；UpdateDownloadWorker 读取 requireUnmetered 后设置前台 ForegroundInfo（getForegroundInfo 与 setForeground，经 createDownloadForegroundInfo 在 API 29+ 声明 FOREGROUND_SERVICE_TYPE_DATA_SYNC），在 doWork 协程内采集 UpdateManager.state 按 shouldReportForegroundProgress 节流刷新前台通知与 setProgressAsync 上报进度；调用 UpdateManager.backgroundDownload(requireUnmetered)；仅对 RETRY 返回 Result.retry()（重试上限 3 次），SUCCESS 返回 Result.success()，FAILURE/永久错误直接 Result.failure() 不重试；doWork finally 检测 isStopped 时调用 UpdateManager.handleDownloadWorkerStopped 在会话仍进行中且非用户取消时补入队续传，不把停止当失败（CoroutineWorker.onStopped 为 final 不可覆写）；离线模式开启时不排队下载、取消未完成下载并让 Worker 直接成功返回，离线判定读取 UpdateManager 初始化缓存避免主线程同步解析偏好；检查/下载失败与重试记录 AppLog。
+[INPUT]: 依赖 android.content.Context、android.os.SystemClock、androidx.work（CoroutineWorker、Constraints、NetworkType、PeriodicWorkRequestBuilder、OneTimeWorkRequestBuilder、ExistingPeriodicWorkPolicy、ExistingWorkPolicy、BackoffPolicy、WorkManager、WorkerParameters、ForegroundInfo、workDataOf）、util.AppLog 与同包 UpdateManager/BackgroundCheckOutcome/UpdateNotification（resolveUpdateNotification、downloadingNotificationSpec、updateNotificationProgressPercent、shouldReportForegroundProgress、createDownloadForegroundInfo、UpdateNotificationSpec）；不依赖 UpdateDownloadSessionStore 或 SharedPreferences
+[OUTPUT]: 导出 UpdateScheduler（schedulePeriodic、enqueueDownload(requireUnmetered, replaceActiveSession, hasActiveSession)、resolveDownloadWorkPolicy、cancelDownload、KEY_REQUIRE_UNMETERED、KEY_DOWNLOAD_PROGRESS_PERCENT）、UpdateCheckWorker 与 UpdateDownloadWorker（前台 dataSync 服务、getForegroundInfo、setForeground、节流刷新通知与 setProgressAsync、停止清理兜底续跑）
+[POS]: update 包的后台调度与 Worker。Periodic 检查每 6 小时执行一次（首次延迟 15 分钟、联网约束、ExistingPeriodicWorkPolicy.UPDATE 使周期变更生效），前台由 onHostResumed 节流即时检查；UpdateCheckWorker 按 UpdateManager.backgroundCheck 返回的 BackgroundCheckOutcome 决定成功、仅临时网络失败 Result.retry 或永久失败 Result.failure，避免失败重试风暴；检查路径只探测版本并统一经 UpdateScheduler.enqueueDownload 排队下载，不内联下载；发现新版本且不计费网络不可用时默认以 UNMETERED 约束排队（手动移动网络下载传 requireUnmetered=false 使用 CONNECTED 约束）；唯一任务 update_pending_download 由调用方经 hasActiveSession 传入是否有进行中会话（UpdateScheduler 不读 SharedPreferences/UpdateDownloadSessionStore），经 resolveDownloadWorkPolicy 在存在进行中会话时默认 ExistingWorkPolicy.KEEP（不替换正在跑的下载），仅用户明确动作传 replaceActiveSession=true 允许 REPLACE 且临时文件保留供新 Worker 续传；UpdateDownloadWorker 读取 requireUnmetered 后 beginDownloadWorker() 并设置前台 ForegroundInfo（getForegroundInfo 与 setForeground 使用 UpdateManager.downloadForegroundSpec，经 createDownloadForegroundInfo 在 API 29+ 声明 FOREGROUND_SERVICE_TYPE_DATA_SYNC 且使用独立前台通知 ID），在 doWork 协程内采集 UpdateManager.state 按 shouldReportForegroundProgress 节流刷新前台通知与 setProgressAsync 上报进度；调用 UpdateManager.backgroundDownload(requireUnmetered)；finally 中 endDownloadWorker() 并检测 isStopped 调用 handleDownloadWorkerStopped；仅对 RETRY 返回 Result.retry()（重试上限 3 次），SUCCESS 返回 Result.success()，FAILURE/永久错误直接 Result.failure() 不重试；停止时在会话仍进行中且非用户取消时补入队续传，不把停止当失败（CoroutineWorker.onStopped 为 final 不可覆写）；离线模式开启时不排队下载、取消未完成下载并让 Worker 直接成功返回，离线判定读取 UpdateManager 初始化缓存避免主线程同步解析偏好；检查/下载失败与重试记录 AppLog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -60,6 +60,7 @@ object UpdateScheduler {
         context: Context,
         requireUnmetered: Boolean = true,
         replaceActiveSession: Boolean = false,
+        hasActiveSession: Boolean,
     ) {
         if (isOfflineModeEnabled(context)) return
         val constraints = Constraints.Builder()
@@ -70,7 +71,6 @@ object UpdateScheduler {
             .setInputData(workDataOf(KEY_REQUIRE_UNMETERED to requireUnmetered))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.MINUTES)
             .build()
-        val hasActiveSession = UpdateDownloadSessionStore(context).hasInProgressSession()
         val policy = resolveDownloadWorkPolicy(hasActiveSession, replaceActiveSession)
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
             DOWNLOAD_NAME,
@@ -87,15 +87,6 @@ object UpdateScheduler {
         ExistingWorkPolicy.KEEP
     } else {
         ExistingWorkPolicy.REPLACE
-    }
-
-    /** 会话仍为「进行中」时以 KEEP 幂等补入队一次，用于 Worker 被系统停止后的兜底续跑。 */
-    fun enqueueResumeIfActive(context: Context): Boolean {
-        if (isOfflineModeEnabled(context)) return false
-        val session = UpdateDownloadSessionStore(context).load() ?: return false
-        if (session.state != UpdateDownloadSessionState.IN_PROGRESS) return false
-        enqueueDownload(context, requireUnmetered = session.requireUnmetered)
-        return true
     }
 
     fun cancelDownload(context: Context) {
@@ -133,13 +124,14 @@ class UpdateDownloadWorker(
     appContext: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
-    override suspend fun getForegroundInfo(): ForegroundInfo = createForegroundInfo(foregroundSpec(UpdateManager.getInstance(applicationContext)))
+    override suspend fun getForegroundInfo(): ForegroundInfo = createForegroundInfo(UpdateManager.getInstance(applicationContext).downloadForegroundSpec())
 
     override suspend fun doWork(): Result = coroutineScope {
         val manager = UpdateManager.getInstance(applicationContext)
         if (manager.isOfflineModeEnabled()) return@coroutineScope Result.success()
         val requireUnmetered = inputData.getBoolean(UpdateScheduler.KEY_REQUIRE_UNMETERED, true)
-        runCatching { setForeground(createForegroundInfo(foregroundSpec(manager))) }
+        manager.beginDownloadWorker()
+        runCatching { setForeground(createForegroundInfo(manager.downloadForegroundSpec())) }
             .onFailure { AppLog.w(TAG, "设置前台下载失败", it) }
         val progressJob = launch { updateForegroundProgress(manager) }
         try {
@@ -159,30 +151,9 @@ class UpdateDownloadWorker(
             }
         } finally {
             progressJob.cancel()
+            manager.endDownloadWorker()
             if (isStopped) manager.handleDownloadWorkerStopped()
         }
-    }
-
-    private fun foregroundSpec(manager: UpdateManager): UpdateNotificationSpec {
-        val state = manager.state.value
-        val resolved = resolveUpdateNotification(state)
-            ?.takeIf { it.kind == UpdateNotificationKind.DOWNLOADING }
-        if (resolved != null) return resolved
-        val session = UpdateDownloadSessionStore(applicationContext)
-            .load()
-            ?.takeIf { it.state == UpdateDownloadSessionState.IN_PROGRESS }
-        val sessionProgress = session?.let { activeSession ->
-            val tempFile = UpdateDownloadFiles.tempFile(
-                java.io.File(applicationContext.filesDir, UpdateDownloader.UPDATES_DIRECTORY),
-                activeSession.versionName,
-            )
-            val localBytes = if (tempFile.exists()) tempFile.length().coerceAtLeast(0L) else 0L
-            UpdateResumeRules.progressFraction(localBytes, activeSession.expectedTotalBytes)
-        }
-        return downloadingNotificationSpec(
-            versionName = session?.versionName ?: state.availableVersionName.orEmpty(),
-            progress = sessionProgress ?: state.downloadProgress,
-        )
     }
 
     private suspend fun updateForegroundProgress(manager: UpdateManager) {

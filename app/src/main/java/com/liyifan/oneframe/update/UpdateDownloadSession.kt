@@ -168,6 +168,8 @@ sealed interface UpdateResumeDecision {
     data object AlreadyComplete : UpdateResumeDecision
 
     data object RestartFromScratch : UpdateResumeDecision
+
+    data object Unsupported : UpdateResumeDecision
 }
 
 /** 断点续传纯规则：请求头构造、响应分类、期望总长与校验子解析、长度一致性判定。 */
@@ -176,8 +178,6 @@ object UpdateResumeRules {
     private const val HTTP_PARTIAL_CONTENT = 206
     private const val HTTP_RANGE_NOT_SATISFIABLE = 416
     private const val HTTP_PRECONDITION_FAILED = 412
-    private const val HTTP_SUCCESS_FIRST = 200
-    private const val HTTP_SUCCESS_LAST = 299
 
     /** 本地已有字节时发送 Range；校验子非空且强校验时附带 If-Range 防止新旧字节拼接。 */
     fun buildResumeHeaders(localBytes: Long, validator: String): Map<String, String> {
@@ -190,7 +190,7 @@ object UpdateResumeRules {
         return headers
     }
 
-    /** 响应分类：206 起点一致才追加；200 截断重写；412 与不一致的 206 删除后从头重下；416 已完整直接校验。 */
+    /** 响应分类：206 起点一致才追加；200 截断重写；412 与不一致的 206 删除后从头重下；416 已完整直接校验；其余状态码不受支持。 */
     fun classifyResponse(
         statusCode: Int,
         contentRangeHeader: String?,
@@ -200,8 +200,7 @@ object UpdateResumeRules {
         HTTP_RANGE_NOT_SATISFIABLE -> classifyRangeNotSatisfiable(contentRangeHeader, localBytes)
         HTTP_PRECONDITION_FAILED -> UpdateResumeDecision.RestartFromScratch
         HTTP_OK -> UpdateResumeDecision.FullBody
-        in HTTP_SUCCESS_FIRST..HTTP_SUCCESS_LAST -> UpdateResumeDecision.FullBody
-        else -> UpdateResumeDecision.FullBody
+        else -> UpdateResumeDecision.Unsupported
     }
 
     private fun classifyPartialContent(

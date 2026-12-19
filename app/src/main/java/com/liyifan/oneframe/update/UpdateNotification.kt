@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app（Notification、NotificationChannel、NotificationManager）、android.content（BroadcastReceiver、Context、Intent）、android.content.pm.ServiceInfo、android.os.Build、androidx.core.app.NotificationCompat、androidx.work.ForegroundInfo、util.AppLog、util.withAppLocale、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、launch）、R.drawable.ic_notification_oneframe、R.string.update_notification_* 中英资源、同包 UpdateManager/UpdateScheduler/UpdateNotificationPolicy/UpdateNotificationContent
-[OUTPUT]: 导出通知常量 UPDATE_NOTIFICATION_ID/UPDATE_NOTIFICATION_CHANNEL_ID/ACTION_INSTALL_READY_UPDATE/UPDATE_ACTION_EXTRA_VERSION、通知类型 UpdateNotificationKind（含 FAILED）/UpdateNotificationAction（含 RETRY_DOWNLOAD）/UpdateNotificationSpec 与函数 resolveUpdateNotification、ensureUpdateNotificationChannel、buildUpdateNotification、createDownloadForegroundInfo（API 29+ dataSync 类型）、cancelUpdateNotification，以及内部类 UpdateNotificationController（sync、dismiss、refreshLocalization）、UpdateNotificationActionReceiver（取消下载、重试下载与关闭广播动作）
-[POS]: update 包的更新下载通知层。UpdateManager 在 IO 作用域收集状态流并调用 UpdateNotificationController.sync，把下载中、等待 Wi-Fi、下载失败/超时、就绪经 resolveUpdateNotification 映射为 ongoing 进度通知、非 ongoing 失败重试通知或就绪安装通知并在取消/离线/无通知态清理残留；Android 13+ 未授权、通知总开关关闭或渠道被关闭时安全跳过；ensureUpdateNotificationChannel 与 buildUpdateNotification 经 withAppLocale 读取本地化渠道名称/描述与通知文案并复用 UpdateNotificationContent.kt 的标题/正文/进度/动作与不可变 PendingIntent 构造（安装动作直开 MainActivity 携带 ACTION_INSTALL_READY_UPDATE 避开 Android 12+ 通知蹦床，取消/重试/关闭动作广播到导出关闭的 UpdateNotificationActionReceiver）；createDownloadForegroundInfo 供 WorkManager 前台下载复用同一 DOWNLOADING 通知与 updates 渠道；接收器 goAsync 并在 IO 协程执行 UpdateManager.cancelWaitingDownloadFromNotification（等待初始化并 join 落盘）/retryDownload/dismissDownloadFailureNotification，finally finish；channel 创建与通知发送异常记录 AppLog 不崩溃；纯规则与节流位于 UpdateNotificationPolicy.kt。
+[OUTPUT]: 导出通知常量 UPDATE_NOTIFICATION_ID（状态通知）/UPDATE_FOREGROUND_NOTIFICATION_ID（前台下载通知）/UPDATE_NOTIFICATION_CHANNEL_ID/ACTION_INSTALL_READY_UPDATE/UPDATE_ACTION_EXTRA_VERSION、通知类型 UpdateNotificationKind（含 FAILED）/UpdateNotificationAction（含 RETRY_DOWNLOAD）/UpdateNotificationSpec 与函数 resolveUpdateNotification、updateNotificationIdFor/otherUpdateNotificationId（DOWNLOADING 路由到独立前台 ID 4101，其余状态用 4100）、ensureUpdateNotificationChannel、buildUpdateNotification、createDownloadForegroundInfo（使用前台 ID，API 29+ dataSync 类型）、cancelUpdateNotification（清理两个 ID），以及内部类 UpdateNotificationController（sync、dismiss、refreshLocalization）、UpdateNotificationActionReceiver（取消下载、重试下载与关闭广播动作）
+[POS]: update 包的更新下载通知层。UpdateManager 在 IO 作用域收集状态流并调用 UpdateNotificationController.sync，把下载中、等待 Wi-Fi、下载失败/超时、就绪经 resolveUpdateNotification 映射为 ongoing 进度通知、非 ongoing 失败重试通知或就绪安装通知并在取消/离线/无通知态清理残留；Android 13+ 未授权、通知总开关关闭或渠道被关闭时安全跳过；ensureUpdateNotificationChannel 与 buildUpdateNotification 经 withAppLocale 读取本地化渠道名称/描述与通知文案并复用 UpdateNotificationContent.kt 的标题/正文/进度/动作与不可变 PendingIntent 构造，状态切换时取消另一通知 ID 避免残留与 WorkManager 结束取消前台通知误清就绪/失败通知（安装动作直开 MainActivity 携带 ACTION_INSTALL_READY_UPDATE 避开 Android 12+ 通知蹦床，取消/重试/关闭动作广播到导出关闭的 UpdateNotificationActionReceiver）；createDownloadForegroundInfo 供 WorkManager 前台下载复用同一 DOWNLOADING 通知与 updates 渠道；接收器 goAsync 并在 IO 协程执行 UpdateManager.cancelWaitingDownloadFromNotification（等待初始化并 join 落盘）/retryDownload/dismissDownloadFailureNotification，finally finish；channel 创建与通知发送异常记录 AppLog 不崩溃；纯规则与节流位于 UpdateNotificationPolicy.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,6 +26,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 const val UPDATE_NOTIFICATION_ID: Int = 4100
+const val UPDATE_FOREGROUND_NOTIFICATION_ID: Int = 4101
 const val UPDATE_NOTIFICATION_CHANNEL_ID: String = "updates"
 const val ACTION_INSTALL_READY_UPDATE: String =
     "com.liyifan.oneframe.action.INSTALL_READY_UPDATE"
@@ -122,6 +123,20 @@ internal fun resolveUpdateNotification(state: UpdateUiState): UpdateNotification
     return null
 }
 
+/** 通知 ID 路由：DOWNLOADING 使用独立前台 ID，WAITING_FOR_WIFI/READY/FAILED 使用状态 ID，避免 Worker 结束取消前台通知时误清状态通知。 */
+internal fun updateNotificationIdFor(spec: UpdateNotificationSpec?): Int = if (spec?.kind == UpdateNotificationKind.DOWNLOADING) {
+    UPDATE_FOREGROUND_NOTIFICATION_ID
+} else {
+    UPDATE_NOTIFICATION_ID
+}
+
+/** 与目标通知 ID 配对的另一 ID，用于状态切换时清理旧通知。 */
+internal fun otherUpdateNotificationId(spec: UpdateNotificationSpec?): Int = if (updateNotificationIdFor(spec) == UPDATE_FOREGROUND_NOTIFICATION_ID) {
+    UPDATE_NOTIFICATION_ID
+} else {
+    UPDATE_FOREGROUND_NOTIFICATION_ID
+}
+
 /** 更新通知控制器：按 spec 变化幂等发送/取消通知，首次同步清理进程被杀遗留的旧通知。 */
 internal class UpdateNotificationController(context: Context) {
     private val appContext = context.applicationContext
@@ -154,7 +169,11 @@ internal class UpdateNotificationController(context: Context) {
         lastSpec = spec
         runCatching {
             ensureUpdateNotificationChannel(appContext)
-            notificationManager.notify(UPDATE_NOTIFICATION_ID, buildUpdateNotification(appContext, spec))
+            cancelId(notificationManager, otherUpdateNotificationId(spec))
+            notificationManager.notify(
+                updateNotificationIdFor(spec),
+                buildUpdateNotification(appContext, spec),
+            )
         }.onFailure { AppLog.w(TAG, "更新通知发送失败 kind=${spec.kind}", it) }
     }
 
@@ -178,8 +197,13 @@ internal class UpdateNotificationController(context: Context) {
     }
 
     private fun cancelInternal(notificationManager: NotificationManager) {
-        runCatching { notificationManager.cancel(UPDATE_NOTIFICATION_ID) }
-            .onFailure { AppLog.w(TAG, "取消更新通知失败", it) }
+        cancelId(notificationManager, UPDATE_NOTIFICATION_ID)
+        cancelId(notificationManager, UPDATE_FOREGROUND_NOTIFICATION_ID)
+    }
+
+    private fun cancelId(notificationManager: NotificationManager, notificationId: Int) {
+        runCatching { notificationManager.cancel(notificationId) }
+            .onFailure { AppLog.w(TAG, "取消更新通知失败 id=$notificationId", it) }
     }
 
     private companion object {
@@ -248,12 +272,12 @@ internal fun createDownloadForegroundInfo(
     val notification = buildUpdateNotification(context, spec)
     return if (sdkInt >= Build.VERSION_CODES.Q) {
         ForegroundInfo(
-            UPDATE_NOTIFICATION_ID,
+            UPDATE_FOREGROUND_NOTIFICATION_ID,
             notification,
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
         )
     } else {
-        ForegroundInfo(UPDATE_NOTIFICATION_ID, notification)
+        ForegroundInfo(UPDATE_FOREGROUND_NOTIFICATION_ID, notification)
     }
 }
 
@@ -297,6 +321,8 @@ class UpdateNotificationActionReceiver : BroadcastReceiver() {
 internal fun cancelUpdateNotification(context: Context) {
     val notificationManager = context.applicationContext
         .getSystemService(NotificationManager::class.java) ?: return
-    runCatching { notificationManager.cancel(UPDATE_NOTIFICATION_ID) }
-        .onFailure { AppLog.w("UpdateNotification", "取消更新通知失败", it) }
+    listOf(UPDATE_NOTIFICATION_ID, UPDATE_FOREGROUND_NOTIFICATION_ID).forEach { notificationId ->
+        runCatching { notificationManager.cancel(notificationId) }
+            .onFailure { AppLog.w("UpdateNotification", "取消更新通知失败 id=$notificationId", it) }
+    }
 }
