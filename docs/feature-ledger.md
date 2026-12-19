@@ -124,7 +124,16 @@
 
 | v0.8.8 更新下载增强与全局提示条：下载器连接 30s/读取 60s、4 次自动退避重试、HTTP Range 断点续传与完整性校验，超时映射 DOWNLOAD_TIMEOUT；根层新增 UpdateStatusBannerHost 展示发现新版本/自动下载进度/等待 Wi-Fi/失败重试/播放页就绪安装，安全区避让并自动收起；新增 4 个单元测试 | 用户反馈 2026-12-17 | ✅ | `testDebugUnitTest` 1101、`connectedDebugAndroidTest` 68、`lintDebug`、Release 构建 | 真机弱网下载回归 |
 
-## 8. 明确待办（后续迭代）
+## 8. 重做 W3 交付（2026-12）
+
+| 功能 | 需求来源 | 状态 | 测试覆盖 | 待办 |
+|---|---|---|---|---|
+| 撤销基座机制补齐：Room v10 新建 `undo_log` 表（24 小时 TTL 与过期清理）、`UndoRepository.perform`/`undo` 单事务捕获与恢复、多列与文本主键（`media_tags` 复合主键、`media_resume_states` 路径主键）、非 Room 快照通道（`APP_SETTINGS` / `MEDIA_ASSOCIATIONS` 恢复器注册）、多条待恢复查询；失效媒体清理接入可撤销并真实恢复 | W3（`docs/backlog/redesign-2026-12/00-brief.md` A2 操作可逆） | ✅ | `UndoRepositoryTest`（25）、`UndoPayloadCodecTest`（7）、`UndoRowKeyTest`（4）、`AppSettingsSnapshotTest`（10）、`MediaAssociationSnapshotTest`（6）、`MediaRepositoryMissingMediaUndoTest`（8） | 其余页面的撤销接入属 W1/W2/W4；真机验证属 W5 |
+| 全局提示通道与底部弹层机制：进程级 `AppNoticeBus` + 全局唯一 `AppNoticeHost`（同屏一条、排队上限 3、同 id 去重、带动作提示永不丢弃、上滑与左右滑关闭、宿主未挂载不计时）、首帧恢复多条待撤销提示并按进程标识去重；`AppBottomSheet` / `AppConfirmSheet` 可下滑关闭确认弹层 | W3（`docs/backlog/redesign-2026-12/00-brief.md` A3 提示不强制） | ✅ | `AppNoticeQueuePolicyTest`（9）、`AppNoticeControllerTest`（4）、`AppNoticeHostTest`（14）、`RepositoryUndoOfferSourceTest`（7）、`SettingsSheetAndNoticeGateTest`（4） | 其余页面的旧 Snackbar/Toast 迁移与撤销接入属 W1/W2/W4；真机 TalkBack 与手势验证属 W5 |
+| 设置页字号层级修复与可逆操作接入：分组标题 `heading` / 条目与子项 `item` / 说明 `caption` 三级字阶及源码门禁、设置页操作结果统一经 `AppNoticeBus` 投递、备份导入与清理缓存走破坏性 `AppConfirmSheet`、恢复默认设置与清理失效媒体直接执行可撤销 | W3（`docs/backlog/redesign-2026-12/00-brief.md` B2 字号层级 + A2 操作可逆） | ✅ | `SettingsTypographyHierarchyGateTest`（6）、`SettingsSheetAndNoticeGateTest`（4）、`SettingsResetUndoTest`（2）、`SettingsResetViewModelTest`（5）、`SettingsMissingMediaViewModelTest`（5）、`SettingsScreenTest`（6 仪器） | 其余页面的撤销接入属 W1/W2/W4；真机大字号与焦点验证属 W5 |
+| 自动更新后台可续：每 6 小时周期检查、`UpdateDownloadWorker` 前台 `dataSync` + 进度通知、下载会话持久化与进程重启续传（`Range`/`If-Range`）、完成校验与安装前复验、通知 ID 隔离（进度 4101 / 状态 4100） | W3（`docs/backlog/redesign-2026-12/00-brief.md` A6 自动更新后台可续） | ✅ | update 包 19 个测试类共 150 个用例，含 `UpdateDownloadSessionPersistenceTest`（15）、`UpdateInstallReverifyAndForegroundTest`（9）、`UpdateNotificationTest`（15）、`UpdateDownloadCancellationTest`（6）、`UpdateDownloaderBehaviorTest`（13） | 真机弱网、省电策略与 Android 15 `dataSync` 6 小时上限回归属 W5 |
+
+## 9. 明确待办（后续迭代）
 
 1. **字幕**：外挂同名 `.srt/.ass/.vtt` 导入与解析、内嵌字幕轨道切换、字号/样式设置。
 2. **播放列表**：自建列表、顺序/循环/随机、自动连播倒计时开关。
