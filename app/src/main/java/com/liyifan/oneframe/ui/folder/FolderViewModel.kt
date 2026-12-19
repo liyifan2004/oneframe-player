@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle（ViewModel、ViewModelProvider、SavedStateHandle）、kotlinx.coroutines（Dispatchers、ExperimentalCoroutinesApi、flow 操作符含 combine 四源/flatMapLatest/catch/first）；依赖 R.string 的 folder_* 字符串资源；依赖 data（MediaRepository、ImportedFolderEntity、MediaItemEntity）；依赖 domain（RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型）；依赖 ui.components（UiActionResult、runUiAction、launchUiAction）；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagError、FolderTagController、FolderTitleController、FolderBrowseContent、FolderMediaActionController
-[OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/openTitleEditorForMedia/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/deselectAll/hideMedia/removeMedia/hideSelectedMedia/removeSelectedMedia/undoLastRemoval/undoLastHide/retryLoad）与消息发送入口 postInfoMessage；messages 为 Channel 驱动的 Flow
-[POS]: ui/folder 的状态持有者。初始化偏好读取与初始路径校验经共享 runUiAction 统一取消重抛与 AppLog 失败记录；偏好恢复与持久化并从 SavedStateHandle 恢复目录路径/搜索词/筛选与网格状态，创建即把当前路径写入 FOLDER_STATE_CURRENT_PATH 供导航层读取目录条目真实路径；folderContent 在后台经 FolderBrowseContent.computeFolderContent 计算当前目录直接子目录、直属媒体过滤排序与标签映射，选中集合独立叠加避免每次勾选重算；uiState 结合 repository.observeHiddenItems 按当前目录子树统计 hiddenCount；可见媒体选中/全选/标题编辑/标签弹层统一读取当前 uiState.items；批量收藏/观看/隐藏/移除/撤销委托 FolderMediaActionController 执行；标签被删除回落筛选时发送「已清除筛选」提示；标题编辑与标签弹层分别委托 FolderTagController 与 FolderTitleController。
+[OUTPUT]: 导出 FolderViewModel、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/openTitleEditorForMedia/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/deselectAll/hideMedia/removeMedia/hideSelectedMedia/removeSelectedMedia/retryLoad）与消息发送入口 postInfoMessage；messages 为 Channel 驱动的 Flow
+[POS]: ui/folder 的状态持有者。初始化偏好读取与初始路径校验经共享 runUiAction 统一取消重抛与 AppLog 失败记录；偏好恢复与持久化并从 SavedStateHandle 恢复目录路径/搜索词/筛选与网格状态，创建即把当前路径写入 FOLDER_STATE_CURRENT_PATH 供导航层读取目录条目真实路径；folderContent 在后台经 FolderBrowseContent.computeFolderContent 计算当前目录直接子目录、直属媒体过滤排序与标签映射，选中集合独立叠加避免每次勾选重算；uiState 结合 repository.observeHiddenItems 按当前目录子树统计 hiddenCount；可见媒体选中/全选/标题编辑/标签弹层统一读取当前 uiState.items；批量收藏/观看/隐藏/移除委托 FolderMediaActionController 执行，撤销反馈由 data.undo 基座经全局提示通道发出；标签被删除回落筛选时发送「已清除筛选」提示；标题编辑与标签弹层分别委托 FolderTagController 与 FolderTitleController。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -206,9 +206,6 @@ class FolderViewModel(
         clearSelection = { clearSelection() },
         postMessage = { message -> postMessage(message) },
     )
-
-    /** 最近一次成功批量移除的撤销快照；仅保留最近一批，撤销成功或无移除结果时为空。 */
-    val pendingUndo: StateFlow<MediaUndo?> = mediaActions.pendingUndo
 
     /** 多选批量打标签弹层状态。 */
     val tagState: StateFlow<FolderTagUiState> = tagController.state
@@ -587,34 +584,25 @@ class FolderViewModel(
 
     /**
      * 把当前可见选中项批量设为隐藏（仅改 isHidden，不删库与原始文件）。
-     * 成功后清空选择并发出隐藏数量消息；写库失败保留选择并提示重试。
+     * 成功后清空选择，可撤销反馈由基座全局提示发出；写库失败保留选择并提示重试。
      */
     fun hideSelectedMedia() = mediaActions.hideSelectedMedia()
 
-    /** 隐藏单个媒体（不要求进入多选）；沿用隐藏撤销快照与可撤销消息。 */
+    /** 隐藏单个媒体（不要求进入多选）；与批量隐藏共用数据层可逆方法。 */
     fun hideMedia(mediaId: Long) = hideMediaIds(listOf(mediaId))
 
     private fun hideMediaIds(ids: List<Long>) = mediaActions.hideMediaIds(ids)
 
-    /** 撤销最近一次批量隐藏：按快照恢复显示；无快照或批量操作进行中直接返回，失败保留快照并提示重试。 */
-    fun undoLastHide() = mediaActions.undoLastHide()
-
     /**
      * 从媒体库批量移除当前可见选中的媒体条目。
-     * 成功后清空选择，保存实体快照并发出带「撤销」可点击或普通的结果消息；移除失败保留选择并提示重试。
+     * 成功后清空选择，可撤销反馈由基座全局提示发出；移除失败保留选择并提示重试。
      */
     fun removeSelectedMedia() = mediaActions.removeSelectedMedia()
 
-    /** 从媒体库移除单个媒体条目（不要求进入多选）；与批量移除共用快照撤销管线。 */
+    /** 从媒体库移除单个媒体条目（不要求进入多选）；与批量移除共用可逆移除管线。 */
     fun removeMedia(mediaId: Long) = removeMediaIds(listOf(mediaId))
 
     private fun removeMediaIds(mediaIds: List<Long>) = mediaActions.removeMediaIds(mediaIds)
-
-    /**
-     * 撤销最近一次成功的批量移除：恢复快照条目并清空快照。
-     * 无可撤销快照或批量操作进行中直接返回；恢复失败保留快照并提示重试。
-     */
-    fun undoLastRemoval() = mediaActions.undoLastRemoval()
 
     private fun persistPreferences() {
         val options = browseOptions.value

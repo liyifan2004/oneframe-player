@@ -149,7 +149,7 @@
     <string name="folder_enter_selection_state">Enter multi-select mode for batch favorites, tags, watched state, or removal</string>
     <string name="folder_action_select">Select</string>
     <string name="folder_action_play">Play</string>
-    <string name="folder_action_enter_selection">Enter multi-select</string>
+    <string name="folder_action_enter_selection">Select this item (enters multi-select)</string>
     <string name="folder_favorite_add">Add to favorites</string>
     <string name="folder_favorite_remove">Remove from favorites</string>
     <string name="folder_media_type_video">Video</string>
@@ -205,6 +205,7 @@
     <string name="folder_empty_description_nested">This folder and its subfolders have no playable media files.</string>
     <string name="folder_dual_pane_empty_title">No direct media here</string>
     <string name="folder_dual_pane_empty_description">This folder has no media files directly inside. Open a subfolder from the left to browse.</string>
+    <string name="folder_dual_pane_no_subfolders">This folder has no subfolders</string>
     <string name="folder_hidden_empty_title">Media are hidden</string>
     <plurals name="folder_hidden_empty_description">
         <item quantity="one">%1$d media item is hidden. Restore it in Settings &gt; Library &gt; Hidden media.</item>
@@ -235,6 +236,10 @@
         <item quantity="other">Restored %1$d media items</item>
     </plurals>
     <string name="folder_restore_failed">Failed to restore items. Try again.</string>
+    <plurals name="folder_undo_merge_success_format">
+        <item quantity="one">Merged %1$d subfolder into parent</item>
+        <item quantity="other">Merged %1$d subfolders into parent</item>
+    </plurals>
     <plurals name="folder_favorite_success_format">
         <item quantity="one">Added %1$d item to favorites</item>
         <item quantity="other">Added %1$d items to favorites</item>
@@ -374,8 +379,4 @@
     <string name="folder_tag_dialog_subtitle_single">Tap a tag to add or remove</string>
     <string name="folder_favorite_add_title_format">Add %1$s to favorites</string>
     <string name="folder_favorite_remove_title_format">Remove %1$s from favorites</string>
-    <plurals name="folder_undo_merge_success_format">
-        <item quantity="one">Merged %1$d subfolder into parent</item>
-        <item quantity="other">Merged %1$d subfolders into parent</item>
-    </plurals>
 </resources>

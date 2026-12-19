@@ -149,7 +149,7 @@
     <string name="folder_enter_selection_state">进入多选模式，可批量收藏、打标签、标记或移除媒体</string>
     <string name="folder_action_select">选择</string>
     <string name="folder_action_play">播放</string>
-    <string name="folder_action_enter_selection">进入多选</string>
+    <string name="folder_action_enter_selection">选择此项（进入多选）</string>
     <string name="folder_favorite_add">收藏</string>
     <string name="folder_favorite_remove">取消收藏</string>
     <string name="folder_media_type_video">视频</string>
@@ -205,6 +205,7 @@
     <string name="folder_empty_description_nested">这个文件夹及其子文件夹中没有可播放的媒体文件。</string>
     <string name="folder_dual_pane_empty_title">这里没有直属媒体</string>
     <string name="folder_dual_pane_empty_description">这个文件夹没有直接包含的媒体文件，请从左侧选择子文件夹进入浏览。</string>
+    <string name="folder_dual_pane_no_subfolders">此文件夹没有子文件夹</string>
     <string name="folder_hidden_empty_title">媒体已被隐藏</string>
     <plurals name="folder_hidden_empty_description">
         <item quantity="one">当前有 %1$d 个媒体处于隐藏状态，可在「设置 &gt; 媒体库 &gt; 隐藏的媒体」中恢复显示。</item>
@@ -235,6 +236,10 @@
         <item quantity="other">已恢复 %1$d 项媒体</item>
     </plurals>
     <string name="folder_restore_failed">恢复失败，请重试</string>
+    <plurals name="folder_undo_merge_success_format">
+        <item quantity="one">已将 %1$d 个子文件夹合并到父级</item>
+        <item quantity="other">已将 %1$d 个子文件夹合并到父级</item>
+    </plurals>
     <plurals name="folder_favorite_success_format">
         <item quantity="one">已收藏 %1$d 项</item>
         <item quantity="other">已收藏 %1$d 项</item>
@@ -374,8 +379,4 @@
     <string name="folder_tag_dialog_subtitle_single">点按标签添加或移除</string>
     <string name="folder_favorite_add_title_format">收藏「%1$s」</string>
     <string name="folder_favorite_remove_title_format">取消收藏「%1$s」</string>
-    <plurals name="folder_undo_merge_success_format">
-        <item quantity="one">已将 %1$d 个子文件夹合并到父级</item>
-        <item quantity="other">已将 %1$d 个子文件夹合并到父级</item>
-    </plurals>
 </resources>

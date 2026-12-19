@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui.folder.shouldAutoFocusFolderSearch、FolderSearchBar.kt、FolderScreen.kt 源码
-[OUTPUT]: 导出 FolderSearchAutoFocusTest（自动聚焦纯规则 1 个用例、FolderSearchInput 仅在用户点击展开且无搜索词时触屏聚焦的源码门禁 1 个用例、FolderRoute 仅在 onOpenSearch 置位 searchAutoFocus 并清除的源码门禁 1 个用例）
-[POS]: test/ui/folder 的目录搜索键盘门禁。锁定旋转恢复、返回或已有搜索词时不自动聚焦弹出软键盘，仅触屏点击搜索图标首次展开触发。
+[OUTPUT]: 导出 FolderSearchAutoFocusTest（自动聚焦纯规则 1 个用例、FolderSearchInput 仅在用户点击展开且无搜索词时触屏聚焦并复用 W0 AppSearchField 的源码门禁 1 个用例、FolderRoute 仅在 onOpenSearch 置位 searchAutoFocus 并清除的源码门禁 1 个用例）
+[POS]: test/ui/folder 的目录搜索键盘门禁。锁定旋转恢复、返回或已有搜索词时不自动聚焦弹出软键盘，仅触屏点击搜索图标首次展开触发；搜索输入复用 W0 AppSearchField（内置清除按钮带 clearHint），FolderSearchInput 只保留自动聚焦与焦点归还胶水并移除旧 AppOutlinedTextField/AppFocusIconButton 实现。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -62,6 +62,20 @@ class FolderSearchAutoFocusTest {
             code.contains("focusRequester.requestFocusBestEffort()") &&
                 code.contains("focusManager.moveFocusOrClear()") &&
                 !code.contains(".isFailure"),
+        )
+        assertTrue(
+            "搜索输入必须复用 W0 AppSearchField 并传入非空 clearHint 与 IME Search 动作",
+            code.contains("AppSearchField(") &&
+                code.contains("AppSearchFieldOptions(") &&
+                code.contains("clearHint = stringResource(R.string.folder_search_clear)") &&
+                code.contains("KeyboardOptions(imeAction = ImeAction.Search)") &&
+                code.contains("keyboardActions = KeyboardActions("),
+        )
+        assertFalse(
+            "不得保留旧 AppOutlinedTextField 与自建清除图标按钮实现",
+            code.contains("AppOutlinedTextField") ||
+                code.contains("AppFocusIconButton") ||
+                code.contains("trailingIcon ="),
         )
     }
 

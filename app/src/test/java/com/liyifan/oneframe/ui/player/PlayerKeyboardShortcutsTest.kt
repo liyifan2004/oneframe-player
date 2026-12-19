@@ -592,10 +592,10 @@ class PlayerKeyboardShortcutsTest {
         val folder = codeOf("ui/folder/FolderScreen.kt")
         val home = codeOf("ui/home/HomeScreen.kt")
         assertTrue(
-            "搜索清除、目录视图切换/搜索与首页搜索/导入/网络媒体图标按钮必须提供 tooltip 标签",
+            "搜索清除、目录视图切换/搜索与首页搜索/导入/网络媒体图标按钮必须提供说明标签（目录页用 AppIconButton 的 hint，其余用 tooltip）",
             search.contains("tooltip = stringResource(R.string.search_clear_query)") &&
-                folder.contains("tooltip = folderSearchLabel") &&
-                folder.contains("tooltip = viewModeLabel") &&
+                folder.contains("hint = folderSearchLabel") &&
+                folder.contains("hint = viewModeLabel") &&
                 home.contains("tooltip = stringResource(R.string.home_search_media)") &&
                 home.contains("tooltip = importAction.label") &&
                 home.contains("tooltip = networkAction.label"),
