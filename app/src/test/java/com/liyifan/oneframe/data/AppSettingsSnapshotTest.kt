@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、withTimeoutOrNull、flow.first）、主源码 data（AppLanguageStore、AppPreferences、AppSettingsRepository、MediaLibraryDatabase、PreferenceEditor、PreferenceFile、RawSettingsSnapshot、RawSettingsSnapshotStore、SettingsSnapshotCodec）与 data.undo（UndoRepository、UndoResult、UndoSnapshotKind）与 domain（AppLanguage、AppSettings、AppThemeId、SettingsCodec）
-[OUTPUT]: 导出 AppSettingsSnapshotTest（恢复默认设置可撤销并还原未知键与语言、重启新建仓库实例后仍可撤销、重置失败不产生记录、快照解析与写回失败保持原值并向 StateFlow 恢复成功、Context 快照存储第二文件写失败回滚成功、回滚失败记录日志、拒绝不支持类型与非字符串集合、恢复器抛异常返回 false、捕获读失败中止重置不留记录、恢复读原值失败不改偏好，10 个用例）
+[OUTPUT]: 导出 AppSettingsSnapshotTest（恢复默认设置可撤销并还原未知键与语言、重启新建仓库实例后仍可撤销、重置失败不产生记录、快照解析与写回失败保持原值并向 StateFlow 恢复成功、Context 快照存储第二文件写失败回滚成功、回滚失败记录日志、拒绝不支持类型与非字符串集合、恢复器抛异常返回 false、捕获读失败中止重置不留记录、恢复读原值失败不改偏好、撤销日志写入失败回滚偏好、回滚失败记录日志，12 个用例）
 [POS]: test/data 的设置快照与可撤销重置测试。用真实 SharedPreferences/Room 与可注入假后端验证 app_settings 全部键类型无损往返、语言小文件恢复、失败回滚与跨实例恢复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -359,6 +359,61 @@ class AppSettingsSnapshotTest {
         assertFalse(store.restore(target))
         assertEquals("night_berry", settingsFile.values[SettingsCodec.KEY_THEME])
         assertEquals("en", languageFile.values["app_language"])
+    }
+
+    @Test
+    fun reset_to_defaults_undoable_restores_preferences_when_undo_log_write_fails() = runBlocking {
+        settingsRepository.setTheme(AppThemeId.NIGHT_BERRY)
+        settingsRepository.setAppLanguage(AppLanguage.ENGLISH)
+        val rawSettings = context.getSharedPreferences(SettingsCodec.PREFERENCES_NAME, Context.MODE_PRIVATE)
+        rawSettings.edit().putString("unknown_key", "keep").commit()
+        database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER undo_log_insert_fail BEFORE INSERT ON undo_log " +
+                "BEGIN SELECT RAISE(ABORT, 'undo insert failed'); END",
+        )
+
+        assertFalse(settingsRepository.resetToDefaultsUndoable(undoRepository, "已恢复默认设置"))
+
+        assertNull(undoRepository.pendingRecovery())
+        assertEquals(AppThemeId.NIGHT_BERRY, settingsRepository.snapshot().themeId)
+        assertEquals(AppLanguage.ENGLISH, settingsRepository.snapshot().appLanguage)
+        assertEquals("night_berry", rawSettings.getString(SettingsCodec.KEY_THEME, null))
+        assertEquals("keep", rawSettings.getString("unknown_key", null))
+        assertEquals("en", rawSettings.getString(SettingsCodec.KEY_APP_LANGUAGE, null))
+        assertEquals(AppLanguage.ENGLISH, AppLanguageStore.current(context))
+    }
+
+    @Test
+    fun reset_to_defaults_undoable_logs_when_rollback_after_log_failure_fails() = runBlocking {
+        val logged = mutableListOf<String>()
+        AppLog.installWriterForTest(AppLogWriter { _, _, message, _ -> logged += message })
+        try {
+            val file = FakePreferenceFile()
+            val store = FakeRawSnapshotStore(
+                RawSettingsSnapshot(
+                    settings = linkedMapOf(SettingsCodec.KEY_THEME to "night_berry"),
+                    language = linkedMapOf("app_language" to "en"),
+                ),
+            )
+            store.restoreResult = false
+            val repository = AppSettingsRepository(
+                preferences = AppPreferences(fileProvider = { file }, tag = "AppSettingsSnapshotTest"),
+                languageSync = {},
+                rawSnapshotStore = store,
+            )
+            repository.setTheme(AppThemeId.NIGHT_BERRY)
+            database.openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER undo_log_insert_fail BEFORE INSERT ON undo_log " +
+                    "BEGIN SELECT RAISE(ABORT, 'undo insert failed'); END",
+            )
+
+            assertFalse(repository.resetToDefaultsUndoable(undoRepository, "已恢复默认设置"))
+
+            assertTrue(logged.any { it == "回滚默认设置快照失败" })
+            assertNull(undoRepository.pendingRecovery())
+        } finally {
+            AppLog.installWriterForTest(null)
+        }
     }
 
     private fun clearPreferences() {
