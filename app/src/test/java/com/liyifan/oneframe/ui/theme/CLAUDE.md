@@ -16,6 +16,7 @@ members:
   ThemeTransitionPolicyTest.kt: 主题切换过渡测试（shouldAnimateThemeColors 浅深同侧才动画、跨明暗含高对比调色板立即 snap 纯规则；Theme 以非快照 PreviousTargetColorsHolder 保存上一目标色并在 SideEffect 更新、组合期不以 mutableStateOf 持有或读取快照值，保留 updateTransition 与 MotionDuration.Comfortable，2 个用例）
   PlayerLayoutTokensTest.kt: 播放器布局 token 纯 JVM 单测（横屏音频页 landscapeLyricsReserve 72dp、landscapeArtworkChromeReserve 64dp、landscapeArtworkMinSize 72dp 数值与关系断言，1 个用例）
   PressFeedbackPolicyTest.kt: 按压反馈单一策略纯 JVM 测试（AppFocusDefaults 16% accent + 12% onAccent token、AppFocusIndication 默认 drawPressOverlay = true 且在 Press 时叠画两层圆角覆盖层、OneFrameTheme 经 LocalIndication 注入覆盖层且不引入 ripple，2 个用例）
+  MotionSpringFactoryTest.kt: Motion 泛型弹簧工厂测试（microSpring/shortSpring/mediumSpring 三档共享阻尼比 1.0 与 1200/700/420 刚度并支持 Color、Dp、IntOffset 等非 Float 值、与 Motion.micro/short/medium 及进出预设一致，2 个用例）
   DesignPaletteTest.kt: 新色板工厂与兼容契约单测（工厂确定性、accentSoft/dangerSoft compositeOver 合成、SYSTEM 解析永不进入 BLACK、九旧主题映射 × followSystem 真假、AppColors 19 字段与派生扩展及九套兼容 val 指向新 token、四档图标尺寸与旧 13 档、三档 spring 阻尼 1.0 与进出预设，9 个用例）
   SurfaceSeparationTest.kt: 三层表面层级门禁（遍历 3 模式 × 3 强调色断言 bg/surface/surfaceSunken 互不相同且明度按模式有序）
   PlaceholderCoverPaletteTest.kt: 无缩略图生成封面色板测试（按名称派生的双色组合不含冷蓝色相且各组合互不相同，2 个用例）

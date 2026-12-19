@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、util.AppLog；依赖 domain.SubtitleFilePolicy（associationKey、encodeAssociation、decodeAssociation）、domain.SubtitleAssociation 与同包 AppPreferences
-[OUTPUT]: 导出 SubtitleAssociationAccess 接口（get、put、removeAll）与实现它的 SubtitleAssociationStore（get、put、remove、removeByUser、isAutoMatchDismissed、dismissAutoMatch、clearAutoMatchDismissed、removeAll）
-[POS]: data 层的外挂字幕关联持久化入口。使用 AppPreferences 封装的 subtitle_associations 文件，按媒体 URI 的转义键保存单个外挂字幕关联，并以独立前缀键记录用户手动移除外挂字幕后的自动匹配关闭标记；PlayerScreen 添加字幕时写入并清除自动匹配关闭标记，手动移除时删除关联并写入关闭标记，自动恢复发现文件不可读时仅删除关联，进入播放页时读取并在 IO 线程校验可读性，自动匹配路径先查询关闭标记再扫描同目录同名文件；MediaRepository 经 SubtitleAssociationAccess 读取快照、撤销时写回并在批量移除媒体条目时调用 removeAll 同时清理关联与关闭标记；损坏条目清理与读写失败均记录 AppLog 后安全回退；提供可注入 AppPreferences 的内部构造供单测替换。
+[OUTPUT]: 导出 SubtitleAssociationAccess 接口（get、put、isAutoMatchDismissed、dismissAutoMatch、removeAll）与实现它的 SubtitleAssociationStore（get、put、remove、removeByUser、isAutoMatchDismissed、dismissAutoMatch、clearAutoMatchDismissed、removeAll）
+[POS]: data 层的外挂字幕关联持久化入口。使用 AppPreferences 封装的 subtitle_associations 文件，按媒体 URI 的转义键保存单个外挂字幕关联，并以独立前缀键记录用户手动移除外挂字幕后的自动匹配关闭标记；PlayerScreen 添加字幕时写入并清除自动匹配关闭标记，手动移除时删除关联并写入关闭标记，自动恢复发现文件不可读时仅删除关联，进入播放页时读取并在 IO 线程校验可读性，自动匹配路径先查询关闭标记再扫描同目录同名文件；MediaRepository 经 SubtitleAssociationAccess 读取快照、撤销时写回并在批量移除媒体条目时调用 removeAll 同时清理关联与关闭标记，失效媒体清理撤销快照经接口的 isAutoMatchDismissed 与 dismissAutoMatch 保存并恢复关闭标记；损坏条目清理与读写失败均记录 AppLog 后安全回退；提供可注入 AppPreferences 的内部构造供单测替换。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,6 +16,13 @@ import com.liyifan.oneframe.util.AppLog
 interface SubtitleAssociationAccess {
     fun get(mediaUri: String): SubtitleAssociation?
     fun put(mediaUri: String, association: SubtitleAssociation): Boolean
+
+    /** 读取该媒体的外挂字幕自动匹配关闭标记；未实现或不支持时返回 false。 */
+    fun isAutoMatchDismissed(mediaUri: String): Boolean = false
+
+    /** 写入该媒体的外挂字幕自动匹配关闭标记；未实现或不支持时忽略。 */
+    fun dismissAutoMatch(mediaUri: String) = Unit
+
     fun removeAll(mediaUris: Collection<String>)
 }
 
@@ -63,14 +70,14 @@ class SubtitleAssociationStore internal constructor(
     }
 
     /** 该媒体的外挂字幕自动匹配是否已被用户手动移除关闭。 */
-    fun isAutoMatchDismissed(mediaUri: String): Boolean {
+    override fun isAutoMatchDismissed(mediaUri: String): Boolean {
         val key = dismissalKey(mediaUri) ?: return false
         return preferences.getString(key, "读取字幕自动匹配关闭标记失败 length=${mediaUri.length}") ==
             DISMISSED_VALUE
     }
 
     /** 记录用户手动移除外挂字幕；写入失败静默忽略，不抛出异常。 */
-    fun dismissAutoMatch(mediaUri: String) {
+    override fun dismissAutoMatch(mediaUri: String) {
         val key = dismissalKey(mediaUri) ?: return
         preferences.putString(
             key,

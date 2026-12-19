@@ -212,15 +212,14 @@ class SettingsRound14GateTest {
     fun reset_button_reuses_destructive_secondary_button() {
         val reset = codeOf("ui/settings/SettingsResetSection.kt")
         val buttons = KotlinSourceScanner.callBlocks(rawSource("ui/settings/SettingsResetSection.kt"), "AppSecondaryButton")
-            .filter { block -> block.text.contains("onRequestReset") }
+            .filter { block -> block.text.contains("onReset") }
         assertTrue("恢复默认设置危险按钮必须复用 AppSecondaryButton", buttons.size == 1)
         val button = buttons.single().text
         assertTrue("必须声明 destructive = true 以保留 error 危险语义", button.contains("destructive = true"))
         assertTrue(
-            "必须保留禁用/进行中状态、全宽与触发焦点修饰符",
+            "必须保留禁用/进行中状态与全宽",
             button.contains("enabled = resetEnabled") &&
-                button.contains("fillMaxWidth()") &&
-                button.contains("triggerModifier"),
+                button.contains("fillMaxWidth()"),
         )
         assertTrue(
             "进行中必须保留 stateDescription 可访问状态描述",

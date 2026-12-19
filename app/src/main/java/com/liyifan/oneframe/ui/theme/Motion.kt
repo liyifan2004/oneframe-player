@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.animation.core（CubicBezierEasing、Easing、SpringSpec、spring）与 androidx.compose.ui.unit.dp / Dp
-[OUTPUT]: 导出 MotionDuration（Micro/Fast/Standard/Comfortable/Entrance/Slow/BreadcrumbScroll 毫秒 token）、MotionEasing（Standard、Emphasized、EmphasizedDecelerate、EmphasizedAccelerate）、MotionSpring（Smooth 弹簧保留）、Motion（micro/short/medium 三档阻尼比 1.0 spring 与 Enter/Exit 进出预设：淡入 + Y 8dp→0、淡出 + Y 0→4dp 用 micro）
-[POS]: ui/theme 的动效唯一真相源。新组件使用 Motion.micro(1200)/short(700)/medium(420) 无回弹 spring 与进/出预设（进用 short、出用 micro，位移 Y 8→0 与 0→4dp），旧 MotionDuration/MotionEasing/MotionSpring.Smooth 保留供 W1–W4 迁移；界面代码不写动画魔法数字、tween 与自定义曲线。
+[OUTPUT]: 导出 MotionDuration（Micro/Fast/Standard/Comfortable/Entrance/Slow/BreadcrumbScroll 毫秒 token）、MotionEasing（Standard、Emphasized、EmphasizedDecelerate、EmphasizedAccelerate）、MotionSpring（Smooth 弹簧保留）、Motion（micro/short/medium 三档阻尼比 1.0 spring、microSpring<T>/shortSpring<T>/mediumSpring<T> 泛型弹簧工厂与 Enter/Exit 进出预设：淡入 + Y 8dp→0、淡出 + Y 0→4dp 用 micro）
+[POS]: ui/theme 的动效唯一真相源。新组件使用 Motion.micro(1200)/short(700)/medium(420) 无回弹 spring 与进/出预设（进用 short、出用 micro，位移 Y 8→0 与 0→4dp）；类型化动画规格经 Motion.microSpring<T>/shortSpring<T>/mediumSpring<T> 复用同一阻尼比与刚度常量，供 Color、Dp、IntOffset 等非 Float 值使用；全部动画经 Compose 动画 API 运行，系统动画时长缩放为 0 时由 MotionDurationScale 直接抵达目标状态；旧 MotionDuration/MotionEasing/MotionSpring.Smooth 保留供 W1–W4 迁移；界面代码不写动画魔法数字、tween 与自定义曲线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -61,14 +61,28 @@ object MotionSpring {
 
 /** 新三档 spring：阻尼比固定 1.0（无回弹/过冲），stiffness 1200 / 700 / 420。 */
 object Motion {
+    private const val DAMPING_RATIO: Float = 1f
+    private const val STIFFNESS_MICRO: Float = 1200f
+    private const val STIFFNESS_SHORT: Float = 700f
+    private const val STIFFNESS_MEDIUM: Float = 420f
+
     /** 约 120ms：按压、开关、选中态、退出、快速状态切换。 */
-    val micro: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 1200f)
+    val micro: SpringSpec<Float> = microSpring()
 
     /** 约 180ms：提示进出、底栏显隐、列表项入场、页面转场。 */
-    val short: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 700f)
+    val short: SpringSpec<Float> = shortSpring()
 
     /** 约 220ms：底部弹层、展开与收回（同一元素）。 */
-    val medium: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 420f)
+    val medium: SpringSpec<Float> = mediumSpring()
+
+    /** micro 档泛型弹簧（阻尼比 1.0、stiffness 1200），供 Color、Dp、IntOffset 等非 Float 值复用。 */
+    fun <T> microSpring(): SpringSpec<T> = spring(dampingRatio = DAMPING_RATIO, stiffness = STIFFNESS_MICRO)
+
+    /** short 档泛型弹簧（阻尼比 1.0、stiffness 700），供 Color、Dp、IntOffset 等非 Float 值复用。 */
+    fun <T> shortSpring(): SpringSpec<T> = spring(dampingRatio = DAMPING_RATIO, stiffness = STIFFNESS_SHORT)
+
+    /** medium 档泛型弹簧（阻尼比 1.0、stiffness 420），供 Color、Dp、IntOffset 等非 Float 值复用。 */
+    fun <T> mediumSpring(): SpringSpec<T> = spring(dampingRatio = DAMPING_RATIO, stiffness = STIFFNESS_MEDIUM)
 
     /** 进入预设：淡入 + 位移 Y 8dp→0，用 short。 */
     object Enter {

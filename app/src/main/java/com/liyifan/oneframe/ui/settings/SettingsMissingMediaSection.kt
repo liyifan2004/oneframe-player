@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation/layout、runtime（Composable、DisposableEffect、LaunchedEffect、mutableStateOf、remember、rememberSaveable、getValue/setValue、saveable.listSaver）、ui.platform.LocalContext、ui.res.stringResource/pluralStringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、android.content.Intent、android.content.pm.PackageManager、android.net.Uri、android.os.Build、android.provider.Settings、androidx.core.content.ContextCompat、androidx.lifecycle.compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、androidx.lifecycle.viewmodel.compose.viewModel/viewModelFactory/initializer；依赖 data（MediaAccessPermissionPolicy、MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）；依赖同包 SettingsMissingMediaViewModel、MissingMediaOperationEvent、SettingsOperationEvent、settingsOperationNotice、SettingLabel、missingMediaRequiresSettingsAction、localizedMissingMediaScanMessage 与 localizedMissingMediaRemovalMessage；依赖 ui.components.AppSecondaryButton、ui.findActivity、ui.notice（AppNotice、AppNoticeBus、AppNoticeTone）、ui.player（markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity）、ui.theme（AppSpacing、AppTextStyles、appColors、appDesignPalette）；焦点控件复用 ui.components 的 AppTextButton
-[OUTPUT]: 导出 MissingMediaUiState、MissingMediaControls、rememberMissingMediaControls、MissingMediaSection、MissingMediaConfirmDialog 可组合函数与 shouldRescanMissingMediaAfterSettingsReturn 纯规则（以及 localizedMissingMediaScanMessage、localizedMissingMediaRemovalMessage）
-[POS]: ui/settings 的失效媒体清理交互层。扫描与批量移除委托 SettingsMissingMediaViewModel（viewModelScope + IO，旋转不取消在途任务并保留 scanning/removing）；rememberMissingMediaControls 将临时状态（pending 缺失 id/计数、statusMessage、permissionRequired、settingsRequested、permissionBeforeSettings）收拢到带 listSaver 的 MissingMediaTransientState 随旋转保留，viewModel/事件处理/系统设置跳转分别拆为私有组合辅助函数；扫描与清理结果事件经 AppNoticeBus 投递全局提示（ScanFailed 与失败结果使用 DANGER 语气）后按 id 消费，离开页面非配置变更时清空；无失效/全部可访问/权限类中止只写入卡片 liveRegion 状态行，权限类中止显示「打开系统设置」入口；打开设置前记录授权前权限与请求标记，Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并由 launchAppInitiatedExternalActivity(suppressPause = false) 守卫，LifecycleResume 检测权限变化时清除旧错误并在未授权变已授权时自动重检；状态正文用 AppTextStyles.body textSecondary，确认弹窗保留 AppAlertDialog 结构并以 AppTextStyles.title/body 保留 22/600 标题与正文样式，清理中禁用确认/取消文字 textTertiary；未注入 MediaRepository 时返回 null 由 SettingsLibraryPage 隐藏卡片。
+[INPUT]: 依赖 Compose Material3.Text、foundation/layout（Column、Spacer、fillMaxWidth、height）、runtime（Composable、DisposableEffect、LaunchedEffect、mutableStateOf、remember、rememberSaveable、getValue/setValue、saveable.listSaver）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_missing_media_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、android.content（Context、Intent）、android.content.pm.PackageManager、android.net.Uri、android.os.Build、android.provider.Settings、androidx.core.content.ContextCompat、androidx.lifecycle.compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、androidx.lifecycle.viewmodel.compose.viewModel/viewModelFactory/initializer；依赖应用根 OneFrameApplication 读取容器撤销仓库；依赖 data（MediaAccessPermissionPolicy、MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）、data.undo.UndoRepository；依赖同包 SettingsMissingMediaViewModel、MissingMediaOperationEvent、SettingsOperationEvent、settingsOperationNotice、SettingLabel、missingMediaRequiresSettingsAction、localizedMissingMediaScanMessage 与 localizedMissingMediaRemovalMessage；依赖 ui.components.AppSecondaryButton、ui.findActivity、ui.notice（AppNotice、AppNoticeBus、AppNoticeTone）、ui.player（markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity）、ui.theme（AppSpacing、AppTextStyles、appDesignPalette）
+[OUTPUT]: 导出 MissingMediaUiState、MissingMediaControls、rememberMissingMediaControls、MissingMediaSection 可组合函数与 shouldRescanMissingMediaAfterSettingsReturn 纯规则（以及 localizedMissingMediaScanMessage、localizedMissingMediaRemovalMessage）
+[POS]: ui/settings 的失效媒体清理交互层。扫描与清理委托 SettingsMissingMediaViewModel（viewModelScope + IO，旋转不取消在途任务并保留 scanning/removing/待清理结果/状态行）；扫描只读，发现失效条目后直接显示「清理失效条目」破坏性按钮，点击即直接执行可撤销清理，成功由撤销仓库投递带撤销提示；MissingMediaTransientState 仅保存 settingsRequested 与 permissionBeforeSettings 随旋转保留；结果事件经 AppNoticeBus 投递全局提示（ScanFailed 与失败结果使用 DANGER 语气）后按 id 消费，离开页面非配置变更时清空；权限类中止显示「打开系统设置」入口，打开设置前记录授权前权限与请求标记，Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并由 launchAppInitiatedExternalActivity(suppressPause = false) 守卫，LifecycleResume 检测权限变化时清除旧扫描结果并在未授权变已授权时自动重检；状态正文用 AppTextStyles.body textSecondary；未注入 MediaRepository 时返回 null 由 SettingsLibraryPage 隐藏卡片。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -29,12 +28,9 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -44,15 +40,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.liyifan.oneframe.OneFrameApplication
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaAccessPermissionPolicy
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MissingMediaAbortReason
 import com.liyifan.oneframe.data.MissingMediaScanResult
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
-import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.notice.AppNotice
 import com.liyifan.oneframe.ui.notice.AppNoticeBus
@@ -61,7 +55,6 @@ import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
 import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppTextStyles
-import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 internal data class MissingMediaUiState(
@@ -75,81 +68,26 @@ internal data class MissingMediaUiState(
 internal class MissingMediaControls(
     val state: MissingMediaUiState,
     val onScan: () -> Unit,
-    val onConfirmRemove: () -> Unit,
-    val onDismissDialog: () -> Unit,
+    val onRemoveMissing: () -> Unit,
     val onOpenSettings: () -> Unit = {},
 )
 
 private class MissingMediaTransientState {
-    var pendingMissingIdsText by mutableStateOf<String?>(null)
-    var pendingTotalCount by mutableStateOf(0)
-    var pendingCheckedCount by mutableStateOf(0)
-    var pendingUnknownCount by mutableStateOf(0)
-    var statusMessage by mutableStateOf<String?>(null)
-    var permissionRequired by mutableStateOf(false)
     var settingsRequested by mutableStateOf(false)
     var permissionBeforeSettings by mutableStateOf(false)
-
-    val pendingMissing: MissingMediaScanResult?
-        get() {
-            val ids = pendingMissingIdsText
-                ?.split(",")
-                ?.mapNotNull { token -> token.toLongOrNull() }
-                ?.takeIf { ids -> ids.isNotEmpty() }
-                ?: return null
-            return MissingMediaScanResult(
-                totalCount = pendingTotalCount,
-                checkedCount = pendingCheckedCount,
-                missingIds = ids,
-                unknownCount = pendingUnknownCount,
-                abortReason = null,
-            )
-        }
-
-    fun setPendingMissing(result: MissingMediaScanResult?) {
-        if (result == null) {
-            pendingMissingIdsText = null
-        } else {
-            pendingMissingIdsText = result.missingIds.joinToString(",")
-            pendingTotalCount = result.totalCount
-            pendingCheckedCount = result.checkedCount
-            pendingUnknownCount = result.unknownCount
-        }
-    }
 }
-
-private const val SAVED_PENDING_IDS = 0
-private const val SAVED_PENDING_TOTAL = 1
-private const val SAVED_PENDING_CHECKED = 2
-private const val SAVED_PENDING_UNKNOWN = 3
-private const val SAVED_STATUS_MESSAGE = 4
-private const val SAVED_PERMISSION_REQUIRED = 5
-private const val SAVED_SETTINGS_REQUESTED = 6
-private const val SAVED_PERMISSION_BEFORE_SETTINGS = 7
 
 private val MissingMediaTransientStateSaver = listSaver<MissingMediaTransientState, Any?>(
     save = {
         listOf(
-            it.pendingMissingIdsText,
-            it.pendingTotalCount,
-            it.pendingCheckedCount,
-            it.pendingUnknownCount,
-            it.statusMessage,
-            it.permissionRequired,
             it.settingsRequested,
             it.permissionBeforeSettings,
         )
     },
     restore = { values ->
         MissingMediaTransientState().apply {
-            pendingMissingIdsText = values[SAVED_PENDING_IDS] as? String
-            pendingTotalCount = values[SAVED_PENDING_TOTAL] as? Int ?: 0
-            pendingCheckedCount = values[SAVED_PENDING_CHECKED] as? Int ?: 0
-            pendingUnknownCount = values[SAVED_PENDING_UNKNOWN] as? Int ?: 0
-            statusMessage = values[SAVED_STATUS_MESSAGE] as? String
-            permissionRequired = values[SAVED_PERMISSION_REQUIRED] as? Boolean ?: false
-            settingsRequested = values[SAVED_SETTINGS_REQUESTED] as? Boolean ?: false
-            permissionBeforeSettings = values[SAVED_PERMISSION_BEFORE_SETTINGS] as? Boolean ?: false
+            settingsRequested = values[0] as? Boolean ?: false
+            permissionBeforeSettings = values[1] as? Boolean ?: false
         }
     },
 )
@@ -166,6 +104,9 @@ private fun rememberMissingMediaViewModel(
                 SettingsMissingMediaViewModel(
                     context = appContext,
                     mediaRepository = mediaRepository,
+                    undoRepositoryProvider = {
+                        (appContext as? OneFrameApplication)?.container?.undoRepository
+                    },
                 )
             }
         }
@@ -176,49 +117,28 @@ private fun rememberMissingMediaViewModel(
 private fun MissingMediaOperationEffect(
     missingViewModel: SettingsMissingMediaViewModel,
     nextEvent: MissingMediaOperationEvent?,
-    transientState: MissingMediaTransientState,
 ) {
     LaunchedEffect(nextEvent?.id) {
         val event = missingViewModel.state.value.events.firstOrNull() ?: return@LaunchedEffect
         when (event) {
-            is MissingMediaOperationEvent.ScanCompleted -> {
-                val result = event.result
-                if (!result.aborted && result.missingIds.isNotEmpty()) {
-                    transientState.setPendingMissing(result)
-                    transientState.statusMessage = null
-                    transientState.permissionRequired = false
-                } else {
-                    transientState.statusMessage = event.statusMessage
-                    transientState.permissionRequired = event.permissionRequired
-                }
-            }
+            is MissingMediaOperationEvent.ScanFailed -> AppNoticeBus.post(
+                AppNotice.plain(
+                    id = "settings-missing-scan-failed-${event.id}",
+                    text = event.message,
+                    tone = AppNoticeTone.DANGER,
+                ),
+            )
 
-            is MissingMediaOperationEvent.ScanFailed -> {
-                transientState.statusMessage = null
-                transientState.permissionRequired = false
-                AppNoticeBus.post(
-                    AppNotice.plain(
-                        id = "settings-missing-scan-failed-${event.id}",
-                        text = event.message,
-                        tone = AppNoticeTone.DANGER,
+            is MissingMediaOperationEvent.RemoveCompleted -> AppNoticeBus.post(
+                settingsOperationNotice(
+                    prefix = "settings-missing-remove",
+                    event = SettingsOperationEvent(
+                        id = event.id,
+                        message = event.message,
+                        isFailure = event.isFailure,
                     ),
-                )
-            }
-
-            is MissingMediaOperationEvent.RemoveCompleted -> {
-                transientState.setPendingMissing(null)
-                transientState.statusMessage = null
-                AppNoticeBus.post(
-                    settingsOperationNotice(
-                        prefix = "settings-missing-remove",
-                        event = SettingsOperationEvent(
-                            id = event.id,
-                            message = event.message,
-                            isFailure = event.isFailure,
-                        ),
-                    ),
-                )
-            }
+                ),
+            )
         }
         missingViewModel.consumeEvent(event.id)
     }
@@ -228,6 +148,7 @@ private fun MissingMediaOperationEffect(
 private fun rememberMissingMediaOpenSettings(
     context: Context,
     mediaRepository: MediaRepository?,
+    missingViewModel: SettingsMissingMediaViewModel,
     transientState: MissingMediaTransientState,
     onScan: () -> Unit,
 ): () -> Unit {
@@ -260,8 +181,7 @@ private fun rememberMissingMediaOpenSettings(
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
             }
             if (permissionNow != transientState.permissionBeforeSettings) {
-                transientState.statusMessage = null
-                transientState.permissionRequired = false
+                missingViewModel.clearScanOutcome()
             }
             if (shouldRescanMissingMediaAfterSettingsReturn(transientState.permissionBeforeSettings, permissionNow)) {
                 onScan()
@@ -294,41 +214,36 @@ internal fun rememberMissingMediaControls(
     val state = MissingMediaUiState(
         scanning = operationState.scanning,
         removing = operationState.removing,
-        pendingMissing = transientState.pendingMissing,
-        statusMessage = transientState.statusMessage,
-        permissionRequired = transientState.permissionRequired,
+        pendingMissing = operationState.pendingMissing,
+        statusMessage = operationState.statusMessage,
+        permissionRequired = operationState.permissionRequired,
     )
     MissingMediaOperationEffect(
         missingViewModel = missingViewModel,
         nextEvent = operationState.events.firstOrNull(),
-        transientState = transientState,
     )
     val onScan: () -> Unit = {
-        val target = mediaRepository
-        if (target != null && !operationState.scanning && !operationState.removing) {
-            transientState.permissionRequired = false
+        if (mediaRepository != null && !operationState.scanning && !operationState.removing) {
             missingViewModel.startScan()
         }
     }
-    val onOpenSettings = rememberMissingMediaOpenSettings(context, mediaRepository, transientState, onScan)
-    val onConfirmRemove: () -> Unit = {
-        val target = mediaRepository
-        val pending = transientState.pendingMissing
-        if (target != null && pending != null && !operationState.removing) {
-            missingViewModel.confirmRemove(pending)
-        }
-    }
-    val onDismissDialog: () -> Unit = {
-        if (!operationState.removing) {
-            transientState.setPendingMissing(null)
+    val onOpenSettings = rememberMissingMediaOpenSettings(
+        context = context,
+        mediaRepository = mediaRepository,
+        missingViewModel = missingViewModel,
+        transientState = transientState,
+        onScan = onScan,
+    )
+    val onRemoveMissing: () -> Unit = {
+        if (mediaRepository != null && operationState.pendingMissing != null && !operationState.removing) {
+            missingViewModel.removeMissing()
         }
     }
     if (mediaRepository == null) return null
     return MissingMediaControls(
         state = state,
         onScan = onScan,
-        onConfirmRemove = onConfirmRemove,
-        onDismissDialog = onDismissDialog,
+        onRemoveMissing = onRemoveMissing,
         onOpenSettings = onOpenSettings,
     )
 }
@@ -337,8 +252,8 @@ internal fun rememberMissingMediaControls(
 internal fun MissingMediaSection(
     state: MissingMediaUiState,
     onScan: () -> Unit,
+    onRemoveMissing: () -> Unit,
     onOpenSettings: () -> Unit = {},
-    scanButtonModifier: Modifier = Modifier,
 ) {
     Column {
         SettingLabel(
@@ -346,8 +261,7 @@ internal fun MissingMediaSection(
             subtitle = stringResource(R.string.settings_missing_media_subtitle),
         )
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-        val status = state.statusMessage
-        if (status != null) {
+        state.statusMessage?.let { status ->
             Text(
                 text = status,
                 style = AppTextStyles.body,
@@ -356,112 +270,63 @@ internal fun MissingMediaSection(
             )
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         }
-        val scanningDescription = stringResource(R.string.settings_missing_media_scanning_description)
-        val removingDescription = stringResource(R.string.settings_missing_media_removing_description)
-        AppSecondaryButton(
-            text = if (state.scanning) {
-                stringResource(R.string.settings_missing_media_scanning)
-            } else {
-                stringResource(R.string.settings_missing_media_scan)
-            },
-            onClick = onScan,
-            enabled = !state.scanning && !state.removing,
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(scanButtonModifier)
-                .semantics {
-                    when {
-                        state.scanning -> stateDescription = scanningDescription
-                        state.removing -> stateDescription = removingDescription
-                    }
-                },
-        )
-        if (state.permissionRequired) {
-            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-            AppSecondaryButton(
-                text = stringResource(R.string.settings_missing_media_open_settings),
-                onClick = onOpenSettings,
-                enabled = !state.scanning && !state.removing,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        MissingMediaActionButtons(state, onScan, onRemoveMissing, onOpenSettings)
     }
 }
 
 @Composable
-internal fun MissingMediaConfirmDialog(
-    missingCount: Int,
-    unknownCount: Int,
-    removing: Boolean,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    returnFocusRequester: FocusRequester? = null,
+private fun MissingMediaActionButtons(
+    state: MissingMediaUiState,
+    onScan: () -> Unit,
+    onRemoveMissing: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
-    val title = pluralStringResource(
-        R.plurals.settings_missing_media_found_format,
-        missingCount,
-        missingCount,
-    )
-    val baseMessage = stringResource(R.string.settings_missing_media_dialog_message)
-    val message = if (unknownCount > 0) {
-        pluralStringResource(
-            R.plurals.settings_missing_media_dialog_message_with_unknown_format,
-            unknownCount,
-            baseMessage,
-            unknownCount,
-        )
-    } else {
-        baseMessage
-    }
+    val scanningDescription = stringResource(R.string.settings_missing_media_scanning_description)
     val removingDescription = stringResource(R.string.settings_missing_media_removing_description)
-    AppAlertDialog(
-        onDismissRequest = { if (!removing) onDismiss() },
-        initialFocus = AlertDialogInitialFocus.DISMISS,
-        returnFocusRequester = returnFocusRequester,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = appColors.surfaceElevated,
-        titleContentColor = appColors.textPrimary,
-        textContentColor = appColors.textSecondary,
-        title = {
-            Text(
-                text = title,
-                style = AppTextStyles.title,
-                modifier = Modifier.semantics { heading() },
-            )
+    AppSecondaryButton(
+        text = if (state.scanning) {
+            stringResource(R.string.settings_missing_media_scanning)
+        } else {
+            stringResource(R.string.settings_missing_media_scan)
         },
-        text = {
-            Text(
-                text = message,
-                style = AppTextStyles.body,
-            )
-        },
-        confirmButton = {
-            AppTextButton(
-                onClick = onConfirm,
-                enabled = !removing,
-                modifier = Modifier.semantics {
-                    if (removing) stateDescription = removingDescription
-                },
-            ) {
-                Text(
-                    text = if (removing) {
-                        stringResource(R.string.settings_missing_media_removing)
-                    } else {
-                        stringResource(R.string.settings_missing_media_remove_confirm)
-                    },
-                    color = if (removing) appColors.textTertiary else appColors.error,
-                )
-            }
-        },
-        dismissButton = {
-            AppTextButton(onClick = onDismiss, enabled = !removing) {
-                Text(
-                    text = stringResource(R.string.settings_cancel),
-                    color = if (removing) appColors.textTertiary else appColors.textSecondary,
-                )
-            }
-        },
+        onClick = onScan,
+        enabled = !state.scanning && !state.removing,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                when {
+                    state.scanning -> stateDescription = scanningDescription
+                    state.removing -> stateDescription = removingDescription
+                }
+            },
     )
+    if (state.pendingMissing != null) {
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        AppSecondaryButton(
+            text = if (state.removing) {
+                stringResource(R.string.settings_missing_media_removing)
+            } else {
+                stringResource(R.string.settings_missing_media_remove_action)
+            },
+            onClick = onRemoveMissing,
+            enabled = !state.scanning && !state.removing,
+            destructive = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    if (state.removing) stateDescription = removingDescription
+                },
+        )
+    }
+    if (state.permissionRequired) {
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        AppSecondaryButton(
+            text = stringResource(R.string.settings_missing_media_open_settings),
+            onClick = onOpenSettings,
+            enabled = !state.scanning && !state.removing,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 internal fun localizedMissingMediaScanMessage(context: Context, result: MissingMediaScanResult): String = when (result.abortReason) {
@@ -472,6 +337,13 @@ internal fun localizedMissingMediaScanMessage(context: Context, result: MissingM
     MissingMediaAbortReason.UNKNOWN_RATIO_TOO_HIGH ->
         context.getString(R.string.settings_missing_media_unknown_ratio)
     null -> when {
+        result.missingIds.isNotEmpty() && result.unknownCount > 0 ->
+            context.resources.getQuantityString(
+                R.plurals.settings_missing_media_found_with_unknown_format,
+                result.missingIds.size,
+                result.missingIds.size,
+                result.unknownCount,
+            )
         result.missingIds.isNotEmpty() ->
             context.resources.getQuantityString(
                 R.plurals.settings_missing_media_found_format,

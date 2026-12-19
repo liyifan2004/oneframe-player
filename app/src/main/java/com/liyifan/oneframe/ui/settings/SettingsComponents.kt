@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、focusable、interaction.MutableInteractionSource、selection.toggleable、布局、FlowRow、IntrinsicSize、fillMaxHeight、selectable/selectableGroup）与 ui.draw.drawWithContent、ui.geometry（CornerRadius、Offset、Size）、ui.graphics（Color、Outline、Shape、drawscope.DrawScope、drawscope.Stroke）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Text）、图标 AppIcons（Check、ChevronRight）与 Dp、LocalDensity、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.focus（FocusDirection、FocusRequester、focusProperties、focusRequester、onFocusChanged）、LocalFocusManager、runtime（LaunchedEffect、remember、rememberUpdatedState、withFrameNanos）、语义（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、heading、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string 的 settings_* 与 components_loading 字符串资源；依赖 domain（AppIconStyle、AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppCardContainer、AppClickableSurface、AppSecondaryButton、AppSpinner、AppSpinnerDefaults、AppSwitch、ChoiceChip、HapticTier、LocalAppHaptics、appFocusRingForShape、rememberTelevisionOrKeyboardInput）与 ui.theme（AppAccentId、AppSpacing、AppIconSize、AppComponentTokens、AppTextStyles、AppThemeMode、AppTransparent、Spacing、appColors、appDesignPalette、tabular、rememberAppFocusIndicationForShape）；依赖 ui.player.shouldStackSpeedScopeChips 派生 doubleTapStepColumns；焦点控件复用 ui.components 的 AppFocusIconButton
+[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、focusable、interaction.MutableInteractionSource、selection.toggleable、布局、FlowRow、IntrinsicSize、fillMaxHeight、selectable/selectableGroup）与 ui.draw.drawWithContent、ui.geometry（CornerRadius、Offset、Size）、ui.graphics（Color、Outline、Shape、drawscope.DrawScope、drawscope.Stroke）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Text）、图标 AppIcons（Check、ChevronRight）与 Dp、LocalDensity、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.focus（FocusDirection、FocusRequester、focusProperties、focusRequester、onFocusChanged）、LocalFocusManager、runtime（LaunchedEffect、remember、rememberUpdatedState、withFrameNanos）、语义（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、heading、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string 的 settings_* 与 components_loading 字符串资源；依赖 domain（AppIconStyle、AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppCardContainer、AppClickableSurface、AppSecondaryButton、AppSpinner、AppSpinnerDefaults、AppSwitch、ChoiceChip、HapticTier、LocalAppHaptics、appFocusRingForShape、rememberTelevisionOrKeyboardInput）与 ui.theme（AppAccentId、AppSpacing、AppIconSize、AppComponentTokens、AppTextStyles、AppThemeMode、AppTransparent、Motion、Spacing、appDesignPalette、tabular、rememberAppFocusIndicationForShape）；依赖 ui.player.shouldStackSpeedScopeChips 派生 doubleTapStepColumns；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出 SettingsEntryRow（概览行与二级页入口行共用唯一实现，支持 modifier 与 horizontalPadding）、SettingsCard、SettingLabel（item 标题 + heading 语义 + caption 常显说明）、SettingsGroupHeading（卡片内一级分组标题：heading 17/600 textPrimary + heading 语义）、SwitchRow（行级 toggleable 整行开关 + AppSwitch 仅视觉与指针点击）、LongPressInfoRow（直接铺陈在 SettingsCard 表面的分区块，无嵌套底色与外框）、LanguagePreferenceSection、FontScaleSection、AppIconStyleSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件与 internal 纯规则 settingsSummaryMaxLines（字体倍率 ≥1.3× 两行、常规单行）、appIconStyleGridColumns（字体倍率 ≥1.3× 降为单列）及 doubleTapStepColumns（字体倍率 ≥1.3× 或可用宽度 <300dp 时双击步长芯片降为两列，常规四列）
-[POS]: ui/settings 的设置页控件层。字阶统一走 AppTextStyles：分组标题 heading 17/600、条目标题与子项标题 item 15/500、说明文字 caption 13/400 textSecondary、统计与计数等宽数字用 tabular()。SettingsEntryRow 经透明 AppClickableSurface（shapes.medium 焦点环、无外框）提供概览行与二级页入口行唯一实现，统一 AppSettingsLayout.menuRowMinHeight 56dp 最小高度、item 标题最多两行省略、caption textSecondary 摘要按 settingsSummaryMaxLines 单行/两行省略、caption 等宽计数 textSecondary 与 RTL 镜像 Chevron（AppIconSize.s20、textSecondary）；SettingsCard 经 AppCardContainer 无描边无投影静态容器承载，默认内边距 horizontal Spacing.s16 与 vertical Spacing.s12；BackupSection 自带横向 Spacing.s16 内边距，进行中状态行用 body textSecondary，结果经全局 AppNoticeBus 投递；selectableCardBorder 用 appDesignPalette.accent/borderControl 并在下沉绘制阶段读取动画 State；LongPressInfoRow 复用 item/caption 层级并带 heading 语义，直接铺陈在卡片表面；设置卡网格按 appIconStyleGridColumns 决定排布（常规三列等高、字体倍率 ≥1.3× 单列横向卡），卡片标签用 item，选中态在右上角叠加 appDesignPalette.accent/onAccent Check 徽标，禁用外观保留 legacy appColors.borderSubtle/textTertiary 兼容写法并保留可聚焦焦点节点；切换应用图标状态行用 body textSecondary 与 polite liveRegion；SettingLabel 标题使用 item 并带 heading 语义，SettingsGroupHeading 使用 heading 17/600 textPrimary 区分界面语言与媒体轨道语言分组，AppLanguageSection 只渲染一条 caption textSecondary 说明与选项芯片；SwitchRow 以行级 toggleable(value, role = Role.Switch, onValueChange) 包裹 padding 形成整行热区与唯一开关语义节点并触发 SELECT 触觉；AppSwitch 仍接收指针点击，但经 clearAndSetSemantics 清空语义且 focusProperties { canFocus = false } 不参与焦点停靠，标题 item、说明 caption textSecondary，不使用 Material3 Switch；本文件不持有设置页状态，所有状态经参数与回调传入。
+[POS]: ui/settings 的设置页控件层。字阶统一走 AppTextStyles：分组标题 heading 17/600、条目标题与子项标题 item 15/500、说明文字 caption 13/400 textSecondary、统计与计数等宽数字用 tabular()。SettingsEntryRow 经透明 AppClickableSurface（shapes.medium 焦点环、无外框）提供概览行与二级页入口行唯一实现，统一 AppSettingsLayout.menuRowMinHeight 56dp 最小高度、item 标题最多两行省略、caption textSecondary 摘要按 settingsSummaryMaxLines 单行/两行省略、caption 等宽计数 textSecondary 与 RTL 镜像 Chevron（AppIconSize.s20、textSecondary）；SettingsCard 经 AppCardContainer 无描边无投影静态容器承载，默认内边距 horizontal Spacing.s16 与 vertical Spacing.s12；BackupSection 自带横向 Spacing.s16 内边距，进行中状态行用 body textSecondary，结果经全局 AppNoticeBus 投递；selectableCardBorder 用 appDesignPalette.accent/borderControl 并以 Motion.microSpring 弹簧过渡、在下沉绘制阶段读取动画 State；LongPressInfoRow 复用 item/caption 层级并带 heading 语义，直接铺陈在卡片表面；设置卡网格按 appIconStyleGridColumns 决定排布（常规三列等高、字体倍率 ≥1.3× 单列横向卡），卡片标签用 item，选中态在右上角叠加 appDesignPalette.accent/onAccent Check 徽标，禁用外观使用 appDesignPalette.borderHairline 描边与 textTertiary 标签色并保留可聚焦焦点节点；切换应用图标状态行用 body textSecondary 与 polite liveRegion；SettingLabel 标题使用 item 并带 heading 语义，SettingsGroupHeading 使用 heading 17/600 textPrimary 区分界面语言与媒体轨道语言分组，AppLanguageSection 只渲染一条 caption textSecondary 说明与选项芯片；SwitchRow 以行级 toggleable(value, role = Role.Switch, onValueChange) 包裹 padding 形成整行热区与唯一开关语义节点并触发 SELECT 触觉；AppSwitch 仍接收指针点击，但经 clearAndSetSemantics 清空语义且 focusProperties { canFocus = false } 不参与焦点停靠，标题 item、说明 caption textSecondary，不使用 Material3 Switch；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,7 +9,6 @@ package com.liyifan.oneframe.ui.settings
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
@@ -117,10 +116,8 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.AppTransparent
-import com.liyifan.oneframe.ui.theme.MotionDuration
-import com.liyifan.oneframe.ui.theme.MotionEasing
+import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
@@ -461,7 +458,7 @@ internal fun LongPressInfoRow(
     }
 }
 
-/** 可选卡片（应用图标样式）共用的选中态描边动画：accent/2dp 与 borderSubtle/1dp 之间过渡，动画 State 仅在绘制阶段读取。 */
+/** 可选卡片（应用图标样式）共用的选中态描边动画：accent/2dp 与 borderControl/1dp 之间按 Motion.micro 弹簧过渡，动画 State 仅在绘制阶段读取。 */
 @Composable
 internal fun Modifier.selectableCardBorder(
     selected: Boolean,
@@ -469,7 +466,7 @@ internal fun Modifier.selectableCardBorder(
 ): Modifier {
     val borderColor = animateColorAsState(
         targetValue = if (selected) appDesignPalette.accent else appDesignPalette.borderControl,
-        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+        animationSpec = Motion.microSpring(),
         label = "selectable-card-border-color",
     )
     val borderWidth = animateDpAsState(
@@ -478,7 +475,7 @@ internal fun Modifier.selectableCardBorder(
         } else {
             AppComponentTokens.CardBorderWidth
         },
-        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+        animationSpec = Motion.microSpring(),
         label = "selectable-card-border-width",
     )
     return drawWithContent {
@@ -698,12 +695,12 @@ private fun AppIconStyleCard(
     } else {
         Modifier
     }
-    val labelColor = if (enabled) appColors.textPrimary else appColors.textTertiary
+    val labelColor = if (enabled) appDesignPalette.textPrimary else appDesignPalette.textTertiary
     CompositionLocalProvider(LocalIndication provides focusIndication) {
         Surface(
             shape = shape,
             color = appDesignPalette.surface,
-            border = if (enabled) null else BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
+            border = if (enabled) null else BorderStroke(AppComponentTokens.CardBorderWidth, appDesignPalette.borderHairline),
             modifier = modifier
                 .clip(shape)
                 .onFocusChanged { onFocusChanged(it.hasFocus) }

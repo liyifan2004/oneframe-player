@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下全部 Kotlin 源文件与主源码 libraryStatsColumns 纯规则
-[OUTPUT]: 导出 SettingsTypographyHierarchyGateTest（设置页禁止 legacy 字体角色与内联 FontWeight/裸 Color/新增 legacy 动效引用、分组标题用 AppTextStyles.heading、条目标题与子项标题用 AppTextStyles.item、说明文字用 AppTextStyles.caption 且为 textSecondary、统计大数字用 display 等宽数字、统计卡大字号降单列纯规则与源码门禁，6 个用例）
+[OUTPUT]: 导出 SettingsTypographyHierarchyGateTest（设置页禁止 legacy 字体角色与内联 FontWeight/裸 Color、禁止 tween 与 legacy 动效 token 并校验转场与选中描边使用 Motion 泛型 spring、分组标题用 AppTextStyles.heading、条目标题与子项标题用 AppTextStyles.item、说明文字用 AppTextStyles.caption 且为 textSecondary、统计大数字用 display 等宽数字、统计卡大字号降单列纯规则与源码门禁，6 个用例）
 [POS]: test/ui/settings 的设计字阶与语义色收敛门禁。把设置页三级字阶（分组标题 > 条目标题 > 说明文字）与 legacy token 清零沉降为可执行断言，防止字号层级倒挂与旧 MaterialTheme.typography 回潮。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -47,17 +47,28 @@ class SettingsTypographyHierarchyGateTest {
     }
 
     @Test
-    fun legacy_motion_tokens_stay_capped_in_existing_animation_sites() {
-        val allowed = setOf("ui/settings/SettingsScreen.kt", "ui/settings/SettingsComponents.kt")
-        val references = settingsSources().flatMap { (path, source) ->
+    fun legacy_motion_tokens_are_removed_from_settings_sources() {
+        val violations = settingsSources().flatMap { (path, source) ->
             val code = KotlinSourceScanner.maskNonCode(source)
-            val count = Regex("""\b(?:MotionDuration|MotionEasing)\.""").findAll(code).count()
-            if (count == 0) emptyList() else listOf(Triple(path, count, path in allowed))
+            listOf("MotionDuration", "MotionEasing", "tween(").filter { token -> code.contains(token) }
+                .map { token -> "$path: $token" }
         }
-        val unexpected = references.filterNot { it.third }.map { "${it.first}: ${it.second}" }
-        assertTrue("legacy 动效引用只允许保留在既有页面转场与选中描边动画中：$unexpected", unexpected.isEmpty())
-        val total = references.sumOf { it.second }
-        assertTrue("legacy 动效引用不得新增，当前 $total 处（上限 12）", total <= 12)
+        assertTrue("ui/settings 不得残留 tween 或 legacy 动效 token：\n${violations.joinToString("\n")}", violations.isEmpty())
+        val screen = rawSource("ui/settings/SettingsScreen.kt")
+        assertTrue(
+            "设置页转场使用 Motion.Enter/Motion.Exit 进出预设与 short/micro 泛型弹簧",
+            screen.contains("fadeIn(animationSpec = Motion.Enter.spec)") &&
+                screen.contains("Motion.shortSpring<IntOffset>()") &&
+                screen.contains("fadeOut(animationSpec = Motion.Exit.spec)") &&
+                screen.contains("Motion.microSpring<IntOffset>()") &&
+                screen.contains("Motion.Enter.offsetY") &&
+                screen.contains("Motion.Exit.offsetY"),
+        )
+        val components = rawSource("ui/settings/SettingsComponents.kt")
+        assertTrue(
+            "选中描边颜色与宽度动画使用 Motion.microSpring 且保留绘制阶段读取 State",
+            Regex("""val borderColor = animateColorAsState\([\s\S]*?animationSpec = Motion\.microSpring\(\),[\s\S]*?val borderWidth = animateDpAsState\([\s\S]*?animationSpec = Motion\.microSpring\(\),[\s\S]*?drawWithContent \{""").containsMatchIn(components),
+        )
     }
 
     @Test

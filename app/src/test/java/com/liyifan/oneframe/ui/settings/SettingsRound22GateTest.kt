@@ -386,12 +386,13 @@ class SettingsRound22GateTest {
         }
         val resetViewModel = codeOf("ui/settings/SettingsResetViewModel.kt")
         assertTrue(
-            "恢复默认 ViewModel 必须在 viewModelScope + IO 执行并保留确认/进行中与事件状态",
+            "恢复默认 ViewModel 必须在 viewModelScope + IO 直接执行可撤销重置并保留进行中与失败事件状态",
             resetViewModel.contains("viewModelScope.launch") &&
                 resetViewModel.contains("withContext(ioDispatcher)") &&
                 resetViewModel.contains("MutableStateFlow") &&
                 resetViewModel.contains("throw cancelled") &&
-                resetViewModel.contains("val confirming") &&
+                resetViewModel.contains("resetToDefaultsUndoable(") &&
+                !resetViewModel.contains("val confirming") &&
                 resetViewModel.contains("val resetting") &&
                 resetViewModel.contains("val events: List<SettingsOperationEvent>"),
         )

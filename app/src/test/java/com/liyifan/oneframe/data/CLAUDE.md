@@ -23,6 +23,7 @@ members:
   AppSettingsSnapshotTest.kt: Robolectric 设置快照与可撤销重置测试（恢复默认设置撤销还原未知键类型与语言、重启新建仓库实例后仍可撤销、重置失败不产生记录、快照解析与写回失败保持原值、Context 快照存储第二文件写失败回滚、回滚失败记录日志、拒绝不支持类型与非字符串集合、恢复器抛异常返回 false、捕获读失败中止重置不留记录、恢复读原值失败不改偏好，10 个用例）
   SettingsSnapshotCodecTest.kt: 设置原始快照编解码纯 JVM 单测（String/Boolean/Int/Long/Float/Set<String> 与特殊浮点往返、非法 JSON 与类型拒绝、不支持值类型拒绝，3 个用例）
   MediaRepositoryImportRestoreTest.kt: 导入恢复账本单测（importFolders 按 pathKey 恢复进度/最近播放/收藏/隐藏并复用或新建标签且忽略非法标签名、复用既有文件夹与已存在 URI 跳过不覆盖、空计划不建目录不读账本、450 条恢复键按 400 分块读取、单条恢复异常记录日志并继续其余条目，5 个用例）
+  MediaRepositoryMissingMediaUndoTest.kt: 失效媒体清理可逆性 Robolectric 真实 Room + UndoRepository 单测（一次捕获并撤销恢复媒体行/标签关联/恢复账本前像与新增行/外挂字幕与歌词关联及自动匹配关闭标记、两次清理各自独立撤销且重复撤销幂等、删除注入失败事务回滚且无撤销记录、删库后 undo_log 写入失败回滚且外挂关联保持完整、无条目时不写撤销记录、关联快照编解码往返与非法载荷拒绝、外挂关联清理先于缩略图删除顺序门禁、外部清理失败不影响已提交结果与撤销记录，8 个用例）
   MediaRepositoryFolderSnapshotTest.kt: 文件夹移除撤销快照单测（deleteFolder 快照目录/条目/标签/字幕歌词关联并清理与持久化恢复账本、关联快照 limitedTo 过滤、缺失目录仍清理残留条目返回 null、restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联且可重复恢复、路径冲突原子失败不写回关联并记录日志、同 id 目录存在时复用原 id，5 个用例）
   MediaRepositoryWritesTest.kt: MediaRepository 单条写操作单测（saveProgress 条件更新时间戳与后台写库异常日志、markAsWatched/resetPlaybackProgress 缺失/未知时长/成功/失败边界、收藏与隐藏写库及异常降级、历史单条移除撤销与清空最近播放保留进度、文件夹/媒体标题校验规范化与仅目标列更新、移除条目持久化恢复账本与缺失计数、批量观看/隐藏写库异常返回 0 并记录日志，6 个用例）
   MediaTagRepositoryTest.kt: 标签职责仓库单测（未注入 DAO 空流与空查询回退、摘要自然序与关联对观察、按媒体查标签 id 去重补空键并 900 分块、新建标签校验规范化重名、重命名 NotFound/同名短路/重名/成功、删除标签级联关联、合并校验与统计、批量添加去重忽略已存在、移除关联 900 分块、覆盖设置替换/清空与 900/500 分块写入，11 个用例）
