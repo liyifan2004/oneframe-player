@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation（AnimatedContent、SizeTransform、fadeIn/fadeOut、slideInVertically/slideOutVertically、togetherWith、SpringSpec、animate、Offset.VectorConverter、snap）、foundation（background、border、clickable、detectDragGestures、offset、WindowInsets.safeDrawing）、material3（Text）、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberCoroutineScope、rememberSaveable、rememberUpdatedState、setValue）、lifecycle（Lifecycle、LifecycleEventObserver）、lifecycle.compose（LocalLifecycleOwner、collectAsStateWithLifecycle）、LocalDensity、stringResource、semantics.liveRegion；依赖 ui.components（AppIconButton、AppIconButtonOptions、HapticTier、Modifier.appHaptic）、ui.theme（appDesignPalette、AppTextStyles、AppIconSize、AppIcons、AppRadii、AppComponentTokens、Spacing、Motion）、R 字符串资源与同包 AppNotice、AppNoticeText.asString、AppNoticeController、LocalAppNoticeController、NOTICE_QUEUE_MAX_SIZE、UndoOfferSource、UndoOfferUi
-[OUTPUT]: 导出 AppNoticeHost(modifier, controller, undoOfferSource) 全局唯一提示宿主组合函数；内部组合 NoticeCard、NoticeActionButton、NoticeCloseButton、HostLifecycleEffect 与滑出目标计算
-[POS]: ui/notice 的唯一渲染宿主，挂载在 MainActivity 根 Box 内 AppNavHost 之后。同一时刻只渲染 controller.current 一条提示，进入淡入 + Y 8dp→0（Motion.short），退出淡出 + Y 0→4dp（Motion.micro）；卡片 surface 底 + 1dp borderHairline + radiusControl 12dp，最小高 48dp，左右 16dp、上下 12dp，距底部 16dp + 安全区、左右各 20dp；支持上滑与左右滑动跟手拖动后 spring 飞出/归位（归位 Motion.micro 无过冲）、关闭按钮复用 AppIconButton（热区 48dp、视觉 40dp、radiusControl、Close 16dp）、动作文字 label + accent、正文 liveRegion 播报；HostLifecycleEffect 经 DisposableEffect 订阅 ON_START/ON_STOP/ON_DESTROY 向 controller 上报活跃宿主挂载与卸载，组合存在但未 STARTED 时不计时，退后台暂停倒计时；收集 UndoOfferSource.offers 并在首帧消费最多 NOTICE_QUEUE_MAX_SIZE 条 pendingRecoveries，已投 offer id 集合经 rememberSaveable 跨配置重建保留并逐条投递带撤销动作的提示。
+[OUTPUT]: 导出 AppNoticeHost(modifier, controller, undoOfferSource) 全局唯一提示宿主组合函数；内部组合 NoticeCard、NoticeActionButton、NoticeCloseButton、HostLifecycleEffect、PostedOfferState/PostedOfferStateSaver 与滑出目标计算
+[POS]: ui/notice 的唯一渲染宿主，挂载在 MainActivity 根 Box 内 AppNavHost 之后。同一时刻只渲染 controller.current 一条提示，进入淡入 + Y 8dp→0（Motion.short），退出淡出 + Y 0→4dp（Motion.micro）；卡片 surface 底 + 1dp borderHairline + radiusControl 12dp，最小高 48dp，左右 16dp、上下 12dp，距底部 16dp + 安全区、左右各 20dp；支持上滑与左右滑动跟手拖动后 spring 飞出/归位（归位 Motion.micro 无过冲）、关闭按钮复用 AppIconButton（热区 48dp、视觉 40dp、radiusControl、Close 16dp）、动作文字 label + accent、正文 liveRegion 播报；HostLifecycleEffect 经 DisposableEffect 订阅 ON_START/ON_STOP/ON_DESTROY 向 controller 上报活跃宿主挂载与卸载，组合存在但未 STARTED 时不计时，退后台暂停倒计时；收集 UndoOfferSource.offers 并在首帧消费最多 NOTICE_QUEUE_MAX_SIZE 条 pendingRecoveries，已投 offer id 集合附带 AppNoticeBus.processSessionId 经 rememberSaveable 跨配置重建保留，恢复时进程标识不一致则丢弃旧集合使待撤销记录重新投递，按 id 去重逐条投递带撤销动作的提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,6 +48,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -110,6 +112,22 @@ private val NoticeSwipeSettleSpec: SpringSpec<Offset> = SpringSpec(
     stiffness = Motion.micro.stiffness,
 )
 
+/** 已投撤销提示状态：附带生成它的进程标识，跨进程恢复时据此丢弃旧 id 集合。 */
+private data class PostedOfferState(
+    val processSessionId: String,
+    val offerIds: LongArray,
+)
+
+private val PostedOfferStateSaver: Saver<PostedOfferState, Any> = listSaver(
+    save = { state -> listOf(state.processSessionId) + state.offerIds.map { id -> id.toString() } },
+    restore = { saved ->
+        PostedOfferState(
+            processSessionId = saved.firstOrNull().orEmpty(),
+            offerIds = saved.drop(1).mapNotNull { id -> id.toLongOrNull() }.toLongArray(),
+        )
+    },
+)
+
 /** 非快照可变持有器：仅在菜单/提示动画的挂起块中保存当前归位任务。 */
 private class SettleJobHolder {
     var job: Job? = null
@@ -129,16 +147,31 @@ fun AppNoticeHost(
     val scope = rememberCoroutineScope()
     val undoLabel = stringResource(R.string.notice_undo_action)
     val latestUndoLabel = rememberUpdatedState(undoLabel)
-    var postedOfferIds by rememberSaveable(controller) { mutableStateOf(longArrayOf()) }
+    var postedOfferState by rememberSaveable(controller, stateSaver = PostedOfferStateSaver) {
+        mutableStateOf(PostedOfferState(AppNoticeBus.processSessionId, longArrayOf()))
+    }
     var hostSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
     val enterOffsetPx = remember(density) { with(density) { Motion.Enter.offsetY.roundToPx() } }
     val exitOffsetPx = remember(density) { with(density) { Motion.Exit.offsetY.roundToPx() } }
 
     LaunchedEffect(undoOfferSource, controller) {
+        fun isOfferPosted(id: Long): Boolean {
+            val state = postedOfferState
+            return state.processSessionId == AppNoticeBus.processSessionId && id in state.offerIds
+        }
+        fun markOfferPosted(id: Long) {
+            val state = postedOfferState
+            val existing = if (state.processSessionId == AppNoticeBus.processSessionId) {
+                state.offerIds
+            } else {
+                longArrayOf()
+            }
+            postedOfferState = PostedOfferState(AppNoticeBus.processSessionId, existing + id)
+        }
         fun enqueueOffer(offer: UndoOfferUi) {
-            if (offer.id in postedOfferIds) return
-            postedOfferIds = postedOfferIds + offer.id
+            if (isOfferPosted(offer.id)) return
+            markOfferPosted(offer.id)
             controller.post(
                 AppNotice(
                     id = "$UNDO_NOTICE_ID_PREFIX${offer.id}",
