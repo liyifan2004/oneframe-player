@@ -3,7 +3,8 @@ level: L2
 parent: ../CLAUDE.md
 members:
   AppButtonTest.kt: AppButton Robolectric + Compose UI 测试（四变体点击与触觉档映射、禁用/加载不触发点击与触觉、状态描述语义、internal 内容色纯规则 token 断言），经 CompositionLocalProvider 注入记录用 AppHapticsController
-  AppConfirmSheetTest.kt: AppConfirmSheet Robolectric + Compose UI 测试（默认焦点在取消按钮、取消点击触发 onDismiss 与 TAP 触觉、破坏确认按钮触发 onConfirm 与 DESTRUCTIVE 触觉、确认中禁用确认并保留加载态）
+  AppConfirmSheetTest.kt: AppConfirmSheet Robolectric + Compose UI 测试（默认焦点在取消按钮、取消点击触发 onDismiss 与 TAP 触觉、破坏确认按钮触发 onConfirm 与 DESTRUCTIVE 触觉、确认中禁用确认并保留加载态、标题 heading 与正文 body 且正文 polite liveRegion、确认按钮可选 stateDescription、确认中取消禁用且遮罩与取消不触发关闭，7 个用例）
+  AppBottomSheetTest.kt: AppBottomSheet Robolectric + Compose UI 行为测试（拖柄下滑超阈值关闭、内容在顶部时下滑关闭、内容未到顶部时下滑只滚动不关闭、未过阈值回弹不关闭、点遮罩关闭、退出动画结束后才回调 onDismissRequest，6 个用例）
   AppControlsTest.kt: AppSwitch 与 AppCheckbox Robolectric + Compose UI 测试（开关切换、三态语义、Role、SELECT 触觉、禁用不触发与颜色解析纯规则 token 断言）
   AppIconButtonTest.kt: AppIconButton Robolectric + Compose UI 测试（hint 必填源码断言、hint 同时作 contentDescription 与 Role.Button、点击触发 TAP 触觉、长按 400ms 显示 AppHintBubble、禁用不点击不触觉）
   AppTextFieldTest.kt: AppTextField Robolectric + Compose UI 测试（聚焦态、错误态与错误语义、输入回调、禁用态及视觉状态/描边/底色/文字色纯规则 token 断言）
