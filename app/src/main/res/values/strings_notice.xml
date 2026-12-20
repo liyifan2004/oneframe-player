@@ -2,4 +2,5 @@
 <resources>
     <string name="notice_undo_action">撤销</string>
     <string name="notice_undo_failed">撤销失败，数据未恢复</string>
+    <string name="notice_undo_failed_folder_not_empty">撤销失败：文件夹合并后新增了内容，未做任何修改</string>
 </resources>
