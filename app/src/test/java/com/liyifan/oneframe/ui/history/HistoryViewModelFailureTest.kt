@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、android.app.Application、androidx.lifecycle（SavedStateHandle、ViewModelProvider、MutableCreationExtras）、kotlinx.coroutines（runBlocking、delay、withTimeout）、同包 HistoryViewModel/HistoryUiState/HistoryEntry/HistoryFilter/HistoryViewModelTestSupport 共享夹具、data.ImportedFolderEntity、data.undo.UndoResult、domain.HistoryFilter、testing.makeMediaItem 与 ui.notice（AppNoticeText、AppNoticeTone）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、android.app.Application、androidx.lifecycle（SavedStateHandle、ViewModelProvider、MutableCreationExtras）、kotlinx.coroutines（Dispatchers、ExperimentalCoroutinesApi、delay、withContext）、kotlinx-coroutines-test.runTest、同包 HistoryViewModel/HistoryUiState/HistoryEntry/HistoryFilter/HistoryViewModelTestSupport 共享夹具、data.ImportedFolderEntity、data.undo.UndoResult、domain.HistoryFilter、testing.makeMediaItem 与 ui.notice（AppNoticeText、AppNoticeTone）
 [OUTPUT]: 导出 HistoryViewModelFailureTest（移出历史与隐藏条目撤销及失败回滚、隐藏条目计数统计与归零、历史/文件夹流失败转 Error 与 retryLoad 重订阅、标签摘要与关联流重启、Ready 默认构造统计、重置进度与清空历史写库失败回滚、隐藏流观察失败回退 0、根目录位置判定、未知筛选名回落 ALL、工厂缺少 OneFrameApplication 报错，12 个用例）
-[POS]: test/ui/history 的 HistoryViewModel 失败回滚、观察流异常与边界测试。与 HistoryViewModelTest 共享 HistoryViewModelTestSupport.kt 夹具，所有用例保留在独立类中以满足单类体积门禁。
+[POS]: test/ui/history 的 HistoryViewModel 失败回滚、观察流异常与边界测试。测试体经 runTest(mainDispatcherRule.testDispatcher) 驱动 StandardTestDispatcher 主调度器，真实时间等待显式切到 Dispatchers.Default；与 HistoryViewModelTest 共享 HistoryViewModelTestSupport.kt 夹具，所有用例保留在独立类中以满足单类体积门禁。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,9 +20,11 @@ import com.liyifan.oneframe.domain.HistoryFilter
 import com.liyifan.oneframe.testing.makeMediaItem
 import com.liyifan.oneframe.ui.notice.AppNoticeText
 import com.liyifan.oneframe.ui.notice.AppNoticeTone
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -31,11 +33,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class)
 class HistoryViewModelFailureTest : HistoryViewModelTestSupport() {
     @Test
-    fun remove_entry_is_undoable_and_reports_missing_entry_failure() = runBlocking {
+    fun remove_entry_is_undoable_and_reports_missing_entry_failure() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             val ready = viewModel.awaitReady()
@@ -83,7 +86,7 @@ class HistoryViewModelFailureTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun hide_entry_is_undoable_isolated_per_offer_and_reports_failure() = runBlocking {
+    fun hide_entry_is_undoable_isolated_per_offer_and_reports_failure() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             val ready = viewModel.awaitReady()
@@ -129,7 +132,7 @@ class HistoryViewModelFailureTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun ready_state_exposes_hidden_count_and_tracks_hide_entry() = runBlocking {
+    fun ready_state_exposes_hidden_count_and_tracks_hide_entry() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             val ready = viewModel.awaitReady { state -> state.hiddenCount == 1 }
@@ -144,7 +147,7 @@ class HistoryViewModelFailureTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun hidden_count_ignores_unplayed_hidden_items_and_clears_with_history() = runBlocking {
+    fun hidden_count_ignores_unplayed_hidden_items_and_clears_with_history() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             viewModel.awaitReady { state -> state.hiddenCount == 1 }
@@ -162,17 +165,11 @@ class HistoryViewModelFailureTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun folder_stream_failure_maps_to_error_and_retry_resubscribes() = runBlocking {
+    fun folder_stream_failure_maps_to_error_and_retry_resubscribes() = runTest(mainDispatcherRule.testDispatcher) {
         val toggle = FailureToggle(fail = true)
         withFixture(FixtureConfig(folderFailure = toggle)) { fixture ->
             val viewModel = fixture.viewModel
-            withTimeout(5_000L) {
-                var state = viewModel.uiState.value
-                while (state !is HistoryUiState.Error) {
-                    delay(5)
-                    state = viewModel.uiState.value
-                }
-            }
+            viewModel.awaitError()
             assertEquals(HistoryUiState.Error, viewModel.uiState.value)
             toggle.fail = false
             viewModel.retryLoad()
@@ -182,7 +179,7 @@ class HistoryViewModelFailureTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun retry_load_resubscribes_tag_summaries_and_tag_pairs() = runBlocking {
+    fun retry_load_resubscribes_tag_summaries_and_tag_pairs() = runTest(mainDispatcherRule.testDispatcher) {
         val toggle = FailureToggle(fail = true)
         withFixture(FixtureConfig(tagFailure = toggle)) { fixture ->
             val viewModel = fixture.viewModel
@@ -219,7 +216,7 @@ class HistoryViewModelFailureTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun reset_progress_and_clear_history_failures_rollback_with_notice() = runBlocking {
+    fun reset_progress_and_clear_history_failures_rollback_with_notice() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             val ready = viewModel.awaitReady()
@@ -254,10 +251,10 @@ class HistoryViewModelFailureTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun hidden_observation_failure_keeps_history_ready_with_zero_hidden_count() = runBlocking {
+    fun hidden_observation_failure_keeps_history_ready_with_zero_hidden_count() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture(FixtureConfig(hiddenFailure = true)) { fixture ->
             val ready = fixture.viewModel.awaitReady { state -> state.entryIds() == listOf(1L, 2L, 6L, 3L) }
-            delay(50)
+            withContext(Dispatchers.Default) { delay(50) }
             assertEquals("隐藏流观察失败回退 0", 0, ready.hiddenCount)
             val current = fixture.viewModel.uiState.value as HistoryUiState.Ready
             assertEquals(0, current.hiddenCount)
@@ -266,7 +263,7 @@ class HistoryViewModelFailureTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun build_entries_marks_root_location_using_folder_source_path_and_parent_path() = runBlocking {
+    fun build_entries_marks_root_location_using_folder_source_path_and_parent_path() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             fixture.database.importedFolderDao().insert(
                 ImportedFolderEntity(id = 2L, name = "Library", sourcePath = "", importedAt = 2L),
@@ -300,7 +297,7 @@ class HistoryViewModelFailureTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun saved_state_with_unknown_filter_name_falls_back_to_all() = runBlocking {
+    fun saved_state_with_unknown_filter_name_falls_back_to_all() = runTest(mainDispatcherRule.testDispatcher) {
         val handle = SavedStateHandle(
             mapOf(
                 "history_filter" to "NOT_A_FILTER",
@@ -315,7 +312,7 @@ class HistoryViewModelFailureTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun factory_requires_oneframe_application() = runBlocking {
+    fun factory_requires_oneframe_application() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val factory = HistoryViewModel.factory(fixture.repository)
             val extras = MutableCreationExtras().apply {
