@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3.Text、ui.components（AppButton、AppButtonOptions、AppButtonVariant、AppConfirmSheet、AppConfirmSheetOptions、AppConfirmSheetTexts）、foundation/layout、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberSaveable、setValue）、ui.platform.LocalContext、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 settings_* 资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、lifecycle-viewmodel-compose（viewModel、viewModelFactory、initializer）；依赖 data.ThumbnailStore、ui.findActivity、ui.notice.AppNoticeBus、ui.theme（AppSpacing、AppTextStyles、appDesignPalette、tabular）与同包 SettingsCacheViewModel、SettingsCacheState、ThumbnailCacheUiState、SettingsOperationEvent、settingsOperationNotice、shouldClearSettingsEventsOnDispose、SettingLabel、formatCacheSize
 [OUTPUT]: 导出 ThumbnailCacheControls（含 onClear 与 onRetry）、rememberThumbnailCacheControls 与 ThumbnailCacheSection 可组合函数（复用 SettingsCacheViewModel 导出的 ThumbnailCacheUiState）
-[POS]: ui/settings 的缩略图与进度预览缓存管理区块。rememberThumbnailCacheControls 将缓存占用读取、清除与清除后重读委托给 SettingsCacheViewModel（viewModelScope + IO，旋转不取消在途任务并保留 usage/loading/clearing/readFailed 与一次性结果事件），进入页面与屏幕恢复时触发 refresh，结果事件经 AppNoticeBus 投递 settingsOperationNotice（失败带 DANGER 语气）后按 id 消费并在离开页面非配置变更时清空事件；ThumbnailCacheSection 用 SettingLabel 与 AppTextStyles.body 等宽数字 textSecondary 渲染占用、读取失败重试按钮与清除按钮，清除按钮先打开 AppConfirmSheet 破坏性确认弹层（destructive = true、标题/正文/确认文案来自中英资源，确认后关闭弹层再调用 onClear），不提供撤销，清除中禁用按钮防止重复提交。
+[POS]: ui/settings 的缩略图与进度预览缓存管理区块。rememberThumbnailCacheControls 将缓存占用读取、清除与清除后重读委托给 SettingsCacheViewModel（viewModelScope + IO，旋转不取消在途任务并保留 usage/loading/clearing/readFailed 与一次性结果事件），进入页面与屏幕恢复时触发 refresh，结果事件经 AppNoticeBus 投递 settingsOperationNotice（失败带 DANGER 语气）后按 id 消费并在离开页面非配置变更时清空事件；ThumbnailCacheSection 用 SettingLabel 与 AppTextStyles.body 等宽数字 textSecondary 渲染占用、读取失败重试按钮与清除按钮，清除按钮先打开 AppConfirmSheet 破坏性确认弹层（destructive = true、标题/确认文案来自中英资源，正文按 2026-12-20 拍板由四段中英资源拼成：影响范围、重新生成的后果、预计耗时、不受影响的内容与无法撤销，确认后关闭弹层再调用 onClear），不提供撤销，清除中禁用按钮防止重复提交。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -157,7 +157,13 @@ internal fun ThumbnailCacheSection(
             AppConfirmSheet(
                 texts = AppConfirmSheetTexts(
                     title = stringResource(R.string.settings_cache_clear_confirm_title),
-                    message = stringResource(R.string.settings_cache_clear_confirm_message),
+                    message = stringResource(
+                        R.string.settings_cache_clear_confirm_message,
+                        stringResource(R.string.settings_cache_clear_confirm_scope),
+                        stringResource(R.string.settings_cache_clear_confirm_consequence),
+                        stringResource(R.string.settings_cache_clear_confirm_duration),
+                        stringResource(R.string.settings_cache_clear_confirm_not_affected),
+                    ),
                     confirmText = stringResource(R.string.settings_cache_clear_confirm_action),
                     dismissText = stringResource(R.string.settings_cancel),
                 ),
