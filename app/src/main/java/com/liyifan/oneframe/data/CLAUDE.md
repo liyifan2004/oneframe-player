@@ -51,5 +51,5 @@ members:
   MediaHiddenUndoDelegate.kt: 隐藏标记撤销委托（直写 setHiddenBatch/setHidden 只写库不写撤销日志；可逆 setHiddenBatchReversible/setHiddenReversible 注入撤销仓库时单事务捕获变化前像写日志、目标状态未变化短路、未注入回落同一写库方法）
   MediaRemovalSideEffects.kt: 可逆移除非数据库副作用边界（提交后清理缩略图并记录被移除 URI 移除时间账本、读取账本、删除过期外挂字幕/歌词关联并修剪账本，账本写入失败记录 AppLog）
   MediaRemovalUndoDelegate.kt: 目录可逆移除撤销委托（removeMediaByIdsReversible 单事务分块 captureDeleted media_tags/media_items、写恢复账本、删行，空列表短路写库失败抛出让调用方回滚提示；提交后的缩略图清理与移除 URI 账本由 MediaRepository 包装层调用 MediaRemovalSideEffects；cleanupExpiredRemovedAssociations 清理超过 24 小时且条目缺失的关联）
-  undo/CLAUDE.md: 持久化撤销子包（undo_log 表、UndoLogDao、多列/文本主键与快照载荷编解码、UndoRepository/UndoScope 单事务捕获与恢复、无界 offers 提示通道、非 Room 快照注册与多条待恢复查询）
+  undo/CLAUDE.md: 持久化撤销子包（undo_log 表、UndoLogDao、多列/文本主键与快照载荷编解码、UndoRepository/UndoScope 单事务捕获与恢复及删除新增父文件夹前的残留媒体校验、无界 offers 提示通道、非 Room 快照注册与多条待恢复查询）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

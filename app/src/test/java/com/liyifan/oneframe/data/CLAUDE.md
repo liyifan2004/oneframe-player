@@ -32,5 +32,5 @@ members:
   MediaBackupRepositoryTest.kt: 媒体库备份仓储单测（导出仅含进度/收藏/标签/隐藏条目并按 URI 排序与标签自然序、导入写回进度/时间/收藏/隐藏并按 URI 新建或复用标签且未知 URI 跳过、空条目零统计、未注入 TagDao 全部标签关联计入失败、标签创建异常记录日志并按关联计失败、重复 URI 合并与空标签过滤，6 个用例）
   MissingMediaScannerTest.kt: 失效媒体扫描执行器与仓库入口单测（三态分类保序、检查异常计 UNKNOWN 并记录日志、UNKNOWN 过半中止清空候选、缺少权限原因、恰好半数不中止、固定 4 并发上限、取消异常重抛、findMissingMediaIds 未注入/空库/无权限预检/含隐藏条目扫描，11 个用例）
   PreferencesConvergenceGateTest.kt: ENG-11 偏好存储源码门禁（AppPreferences 惰性获取/异常记录/安全编辑/可注入后端、AppSettingsRepository 与歌词/字幕关联存储统一走 AppPreferences、AppLanguageStore 保留 attach 上下文直接读取例外、ui 层目录偏好/网络媒体历史/导入浏览/通知权限/搜索/播放器存储统一经 AppPreferences 且无直接 getSharedPreferences）
-  undo/CLAUDE.md: 撤销基础设施单元测试子包（载荷编解码类型无损、多列主键与快照、旧格式复合键推断兼容与非法载荷拒绝、合并到未导入新父级保留标签关联、行键构造与类型归一、Robolectric 内存 Room 删除/更新/新增主键撤销恢复、事务回滚、过期清理、offers 不丢、多条待恢复与损坏载荷）
+  undo/CLAUDE.md: 撤销基础设施单元测试子包（载荷编解码类型无损、多列主键与快照、旧格式复合键推断兼容与非法载荷拒绝、合并到未导入新父级保留标签关联、合并后新增内容时撤销前校验拒绝并整体回滚、行键构造与类型归一、Robolectric 内存 Room 删除/更新/新增主键撤销恢复、事务回滚、过期清理、offers 不丢、多条待恢复与损坏载荷）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

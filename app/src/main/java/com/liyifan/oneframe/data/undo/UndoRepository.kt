@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room.withTransaction、androidx.sqlite.db（SimpleSQLiteQuery、SupportSQLiteDatabase、SupportSQLiteStatement）、android.database（Cursor、sqlite.SQLiteException）、kotlinx.coroutines（CancellationException、Flow、channels.Channel、flow.receiveAsFlow）、java.util.concurrent.ConcurrentHashMap、util.AppLog 与同包的 MediaLibraryDatabase、UndoLogDao、UndoModels、UndoSnapshot 类型
-[OUTPUT]: 导出 UndoRepository（offers、registerSnapshotRestorer、perform、undo、pendingRecovery、pendingRecoveries、cleanupExpired 与 UNDO_TTL_MILLIS）与 UndoScope（captureDeleted、captureUpdated、captureUpdatedByKeys、noteInserted、noteInsertedByKey、captureSnapshot）
-[POS]: data/undo 的持久化撤销基础设施入口。perform 在单个 Room 事务内完成前像与非 Room 快照捕获、业务修改与撤销日志写入，空捕获不写日志也不发提示；undo 在单个事务内执行两遍恢复：第一遍按 imported_folders→tags→media_items→media_tags→media_resume_states 顺序先删除与同表前像主键冲突的新增主键行，再用 INSERT OR REPLACE 或 UPDATE 回写被删行与更新前像；第二遍按子表到父表顺序删除其余新增主键行，避免删除新增父行时级联误删已回写子行及其标签关联，随后按枚举顺序调用已注册快照恢复器并标记 restored；offers 经无界 Channel 单消费者投递，不丢不阻塞；captureUpdated/captureUpdatedByKeys/noteInserted/noteInsertedByKey 校验键列集合覆盖表主键列且键值非空，captureDeleted 参数化 WHERE 子句，全部表名与列名经枚举与数据库 PRAGMA 白名单校验。
+[OUTPUT]: 导出 UndoRepository（offers、registerSnapshotRestorer、perform、undo、pendingRecovery、pendingRecoveries、cleanupExpired、UNDO_TTL_MILLIS 与失败原因码 FAILURE_REASON_IMPORTED_FOLDER_NOT_EMPTY）与 UndoScope（captureDeleted、captureUpdated、captureUpdatedByKeys、noteInserted、noteInsertedByKey、captureSnapshot）
+[POS]: data/undo 的持久化撤销基础设施入口。perform 在单个 Room 事务内完成前像与非 Room 快照捕获、业务修改与撤销日志写入，空捕获不写日志也不发提示；undo 在单个事务内执行两遍恢复：第一遍按 imported_folders→tags→media_items→media_tags→media_resume_states 顺序先删除与同表前像主键冲突的新增主键行，再用 INSERT OR REPLACE 或 UPDATE 回写被删行与更新前像；第二遍按子表到父表顺序删除其余新增主键行，避免删除新增父行时级联误删已回写子行及其标签关联，删除 imported_folders 新增父行前校验该文件夹下残留 media_items 数量为零，否则抛 UndoPreconditionException 使事务整体回滚且不标记 restored，随后按枚举顺序调用已注册快照恢复器并标记 restored；offers 经无界 Channel 单消费者投递，不丢不阻塞；captureUpdated/captureUpdatedByKeys/noteInserted/noteInsertedByKey 校验键列集合覆盖表主键列且键值非空，captureDeleted 参数化 WHERE 子句，全部表名与列名经枚举与数据库 PRAGMA 白名单校验。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -271,17 +271,27 @@ class UndoRepository(
 
     private fun failUndo(id: Long, error: Exception): UndoResult.Failed {
         AppLog.failure(TAG, "撤销操作失败 id=$id", error)
-        return UndoResult.Failed(error.message ?: DEFAULT_FAILURE_REASON)
+        val reason = (error as? UndoPreconditionException)?.reason ?: error.message ?: DEFAULT_FAILURE_REASON
+        return UndoResult.Failed(reason)
     }
 
     companion object {
         /** 撤销日志有效期：24 小时。 */
         const val UNDO_TTL_MILLIS: Long = 24L * 60L * 60L * 1000L
 
+        /** 失败原因码：合并新建的父文件夹在合并后已有新增媒体，拒绝撤销并整体回滚。 */
+        const val FAILURE_REASON_IMPORTED_FOLDER_NOT_EMPTY = "imported_folder_not_empty"
+
         private const val TAG = "UndoRepository"
         private const val DEFAULT_FAILURE_REASON = "撤销失败"
     }
 }
+
+/** 撤销前置校验失败：业务数据在撤销前已变化，携带稳定原因码供界面映射提示。 */
+private class UndoPreconditionException(
+    val reason: String,
+    message: String,
+) : IllegalArgumentException(message)
 
 /** 撤销恢复的 SQL 执行器：校验列名后按外键顺序回写前像，避免 REPLACE 级联误删子表。 */
 private class UndoRestoreSql(
@@ -308,7 +318,24 @@ private class UndoRestoreSql(
                 .forEach(::restoreSnapshot)
             deferredInserts += inserts.filter { primaryKeyValues(it) !in snapshotKeys }
         }
-        deferredInserts.sortedBy { orderedIndex(DELETE_ORDER, it.table) }.forEach(::deleteInsertedRow)
+        deferredInserts.sortedBy { orderedIndex(DELETE_ORDER, it.table) }.forEach { operation ->
+            if (operation.table == UndoTable.IMPORTED_FOLDERS) {
+                // 第二遍删除新增父文件夹前确认其下无残留媒体条目，避免外键级联删除合并后新增内容。
+                val folderId = operation.values.getValue(operation.table.defaultPrimaryKeyColumn)
+                val sql = "SELECT COUNT(*) FROM `${UndoTable.MEDIA_ITEMS.tableName}` WHERE `folderId` = ?"
+                val remaining = db.compileStatement(sql).use { statement ->
+                    statement.bindUndoValue(1, folderId)
+                    statement.simpleQueryForLong()
+                }
+                if (remaining > 0L) {
+                    throw UndoPreconditionException(
+                        reason = UndoRepository.FAILURE_REASON_IMPORTED_FOLDER_NOT_EMPTY,
+                        message = "imported_folders $folderId still has $remaining media_items",
+                    )
+                }
+            }
+            deleteInsertedRow(operation)
+        }
     }
 
     private fun primaryKeyValues(operation: UndoRowOperation): List<UndoValue> = operation.table.primaryKeyColumns.map { column ->
