@@ -934,14 +934,8 @@ class MainActivity : ComponentActivity() {
                         fontScale = startup.fontScale,
                     ),
                 )
-                val hapticsEnabledFlow = remember(container) {
-                    container.settingsRepository.settings
-                        .map { it.hapticsEnabled }
-                        .distinctUntilChanged()
-                }
-                val hapticsEnabled by hapticsEnabledFlow.collectAsStateWithLifecycle(
-                    initialValue = container.settingsRepository.settings.value.hapticsEnabled,
-                )
+                val appSettings by container.settingsRepository.settings.collectAsStateWithLifecycle()
+                val hapticsEnabled = appSettings.hapticsEnabled
                 val shortcut by pendingShortcut.collectAsStateWithLifecycle()
                 val externalMedia by pendingExternalMedia.collectAsStateWithLifecycle()
                 val deepLink by pendingDeepLink.collectAsStateWithLifecycle()
