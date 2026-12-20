@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config）、android.app.Application、androidx.lifecycle.SavedStateHandle、kotlinx.coroutines.runBlocking、同包 FavoritesViewModel/FavoritesUiState/RecordingDispatcher/FixtureConfig/awaitReady/awaitNotice/testFavoritesString 等共享夹具、data（TagEntity、undo.UndoResult）、domain（FavoritesFilter、MediaSortField、MediaType、SortDirection）、testing.makeMediaItem 与 ui.notice（AppNoticeText、AppNoticeTone）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config）、android.app.Application、androidx.lifecycle.SavedStateHandle、kotlinx.coroutines（ExperimentalCoroutinesApi）、kotlinx-coroutines-test.runTest、同包 FavoritesViewModel/FavoritesUiState/RecordingDispatcher/FixtureConfig/awaitReady/awaitNotice/testFavoritesString 等共享夹具、data（TagEntity、undo.UndoResult）、domain（FavoritesFilter、MediaSortField、MediaType、SortDirection）、testing.makeMediaItem 与 ui.notice（AppNoticeText、AppNoticeTone）
 [OUTPUT]: 导出 FavoritesViewModelTest（注入 computationDispatcher 断言派生链调度、收藏聚合统计与类型/标签筛选排序切换、多条目逐条独立撤销、空命中标签保留未筛选收藏总数与结构化根目录判定、SavedStateHandle 筛选标签与排序持久化恢复、清除全部收藏含隐藏收藏可整体撤销、批量取消收藏可撤销、同值选项不写持久化且 tagFilterActive 随选择切换，8 个用例）
-[POS]: test/ui/favorites 的 FavoritesViewModel 成功路径、筛选排序与撤销恢复测试。夹具与受控 DAO 位于 FavoritesViewModelTestSupport.kt，失败回滚、数据流异常与工厂用例位于 FavoritesViewModelFailureTest.kt。
+[POS]: test/ui/favorites 的 FavoritesViewModel 成功路径、筛选排序与撤销恢复测试。测试体经 runTest(mainDispatcherRule.testDispatcher) 驱动 StandardTestDispatcher 主调度器；夹具与受控 DAO 位于 FavoritesViewModelTestSupport.kt，失败回滚、数据流异常与工厂用例位于 FavoritesViewModelFailureTest.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,7 +20,8 @@ import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.testing.makeMediaItem
 import com.liyifan.oneframe.ui.notice.AppNoticeText
 import com.liyifan.oneframe.ui.notice.AppNoticeTone
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,11 +30,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class)
 class FavoritesViewModelTest : FavoritesViewModelTestSupport() {
     @Test
-    fun derived_state_uses_injected_computation_dispatcher() = runBlocking {
+    fun derived_state_uses_injected_computation_dispatcher() = runTest(mainDispatcherRule.testDispatcher) {
         val recording = RecordingDispatcher()
         withFixture(FixtureConfig(computationDispatcher = recording)) { fixture ->
             fixture.viewModel.awaitReady()
@@ -42,7 +44,7 @@ class FavoritesViewModelTest : FavoritesViewModelTestSupport() {
     }
 
     @Test
-    fun aggregates_favorites_stats_and_supports_type_tag_and_sort_changes() = runBlocking {
+    fun aggregates_favorites_stats_and_supports_type_tag_and_sort_changes() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             val ready = viewModel.awaitReady { state -> state.tags.map { tag -> tag.id } == listOf(5L) }
@@ -80,7 +82,7 @@ class FavoritesViewModelTest : FavoritesViewModelTestSupport() {
     }
 
     @Test
-    fun undo_targets_specific_offers_restoring_each_media_independently() = runBlocking {
+    fun undo_targets_specific_offers_restoring_each_media_independently() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             viewModel.awaitReady()
@@ -120,7 +122,7 @@ class FavoritesViewModelTest : FavoritesViewModelTestSupport() {
     }
 
     @Test
-    fun empty_tag_filter_keeps_unfiltered_total_and_root_uses_source_path() = runBlocking {
+    fun empty_tag_filter_keeps_unfiltered_total_and_root_uses_source_path() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture(
             FixtureConfig(folderSourcePath = ""),
         ) { fixture ->
@@ -141,7 +143,7 @@ class FavoritesViewModelTest : FavoritesViewModelTestSupport() {
     }
 
     @Test
-    fun saved_state_restores_and_persists_filter_tag_and_sort_options() = runBlocking {
+    fun saved_state_restores_and_persists_filter_tag_and_sort_options() = runTest(mainDispatcherRule.testDispatcher) {
         val handle = SavedStateHandle(
             mapOf(
                 "favorites_filter" to FavoritesFilter.AUDIO.name,
@@ -185,7 +187,7 @@ class FavoritesViewModelTest : FavoritesViewModelTestSupport() {
     }
 
     @Test
-    fun clear_all_favorites_includes_hidden_favorites_is_undoable_and_reports_failure() = runBlocking {
+    fun clear_all_favorites_includes_hidden_favorites_is_undoable_and_reports_failure() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture(
             FixtureConfig(
                 extraItems = listOf(
@@ -244,7 +246,7 @@ class FavoritesViewModelTest : FavoritesViewModelTestSupport() {
     }
 
     @Test
-    fun batch_remove_favorites_is_undoable_and_restores_selected() = runBlocking {
+    fun batch_remove_favorites_is_undoable_and_restores_selected() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             viewModel.awaitReady()
@@ -273,7 +275,7 @@ class FavoritesViewModelTest : FavoritesViewModelTestSupport() {
     }
 
     @Test
-    fun no_op_option_updates_keep_state_and_tag_filter_flag_tracks_selection() = runBlocking {
+    fun no_op_option_updates_keep_state_and_tag_filter_flag_tracks_selection() = runTest(mainDispatcherRule.testDispatcher) {
         val handle = SavedStateHandle()
         withFixture(FixtureConfig(savedStateHandle = handle)) { fixture ->
             val viewModel = fixture.viewModel
