@@ -14,8 +14,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAIN_JAVA = ROOT / "app/src/main/java"
 DESIGN_SYSTEM = ROOT / "docs/design-system.md"
 THEME_SCREENS = ROOT / "docs/design-assets/theme-screens"
-# 外观基线固定为 3 已解析模式 × 3 强调色 = 12 套外观；每套 4 屏（设置/目录网格/首页/音频）+ 6 张字号巡检 = 54 张。
-THEME_APPEARANCE_COMBINATIONS = 12
+# 外观基线固定为 3 已解析模式 × 3 强调色 = 9 套外观（跟随系统只解析为浅色或深色，不单独出图）；每套 4 屏（设置/目录网格/首页/音频）+ 6 张字号巡检 = 42 张。
+THEME_APPEARANCE_COMBINATIONS = 9
 THEME_SCREENS_PER_APPEARANCE = 4
 THEME_FONT_SCREENS = 6
 EXPECTED_THEME_SCREENS = THEME_APPEARANCE_COMBINATIONS * THEME_SCREENS_PER_APPEARANCE + THEME_FONT_SCREENS

@@ -25,14 +25,14 @@
 
 ## 主题巡检截图
 
-- `theme-screens/settings/*.jpg`：12 套外观（3 已解析模式 × 3 强调色）设置页基线截图，文件名为 `mode_accent.jpg`（如 `light_amber.jpg`、`dark_moss.jpg`、`black_berry.jpg`，由 `ThemeAuditScreenshotTest` 生成）。
-- `theme-screens/folder/*.jpg`：12 套外观目录网格页基线截图，文件名为 `folder_mode_accent.jpg`。
-- `theme-screens/home/*.jpg`：12 套外观首页基线截图，文件名为 `home_mode_accent.jpg`。
-- `theme-screens/player/*.jpg`：12 套外观音频播放器布局基线截图，文件名为 `player_mode_accent.jpg`（AudioPlayerLayout + TopBarOverlay + 播放/进度控件）。
+- `theme-screens/settings/*.jpg`：9 套已解析外观（3 已解析模式 × 3 强调色）设置页基线截图，文件名为 `mode_accent.jpg`（如 `light_amber.jpg`、`dark_moss.jpg`、`black_berry.jpg`，由 `ThemeAuditScreenshotTest` 生成）。
+- `theme-screens/folder/*.jpg`：9 套已解析外观目录网格页基线截图，文件名为 `folder_mode_accent.jpg`。
+- `theme-screens/home/*.jpg`：9 套已解析外观首页基线截图，文件名为 `home_mode_accent.jpg`。
+- `theme-screens/player/*.jpg`：9 套已解析外观音频播放器布局基线截图，文件名为 `player_mode_accent.jpg`（AudioPlayerLayout + TopBarOverlay + 播放/进度控件）。
 - `theme-screens/font/*.jpg`：6 张字号巡检基线（设置页 1.3×/1.5×/2.0×、目录网格/首页/播放器 2.0×，浅色琥珀外观）。
 - 重新生成：`./scripts/theme-audit.sh`（自动安装 debug/androidTest APK，运行截图测试并拉取到 `build/theme-audit/`）。
-- 像素对比：`./scripts/theme-audit.sh --compare`（使用 ImageMagick RMSE 与 54 张基线对比，默认阈值 0.03，可用 `THEME_AUDIT_RMSE_THRESHOLD` 覆盖；截图缺失、数量不符或解析失败即失败）。
-- 四屏 × 12 套外观 48 张 + 字号巡检 6 张共 54 张基线截图齐全；`scripts/docs-gate.py` 校验基线数量为 12 套外观 × 4 屏 + 6 张字号 = 54 张。
+- 像素对比：`./scripts/theme-audit.sh --compare`（使用 ImageMagick RMSE 与 42 张基线对比，默认阈值 0.03，可用 `THEME_AUDIT_RMSE_THRESHOLD` 覆盖；截图缺失、数量不符或解析失败即失败）。
+- 四屏 × 9 套已解析外观 36 张 + 字号巡检 6 张共 42 张基线截图齐全；`scripts/docs-gate.py` 校验基线数量为 9 套已解析外观 × 4 屏 + 6 张字号 = 42 张。
 
 ## 导出流程
 

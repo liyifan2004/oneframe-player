@@ -6,7 +6,7 @@ members:
   a11y/CLAUDE.md: 无障碍语义与组件大字号仪器测试子包（角色/标题语义/触摸高度/进度语义与大字号可见性）
   player/CLAUDE.md: 播放器仪器测试子包（倍速/音量/定时弹层、长按反馈与音频横竖屏布局）
   hidden/CLAUDE.md: 隐藏管理页仪器测试子包（1.5×/2.0× 大字号回归）
-  theme/CLAUDE.md: 主题巡检截图子包（12 套外观四屏 + 6 张字号共 54 张 JPEG 巡检截图生成）
+  theme/CLAUDE.md: 主题巡检截图子包（9 套已解析外观四屏 + 6 张字号共 42 张 JPEG 巡检截图生成）
   settings/CLAUDE.md: 设置页仪器测试子包（四档模式与三档强调色独立切换与持久化）
   tv/CLAUDE.md: TV 焦点与遥控器按键子包（首焦点、D-pad 方向移动与中心激活、弹窗焦点归还）
   navigation/CLAUDE.md: 屏幕状态恢复子包（StateRestorationTester 模拟重建下设置二级页与搜索词恢复）

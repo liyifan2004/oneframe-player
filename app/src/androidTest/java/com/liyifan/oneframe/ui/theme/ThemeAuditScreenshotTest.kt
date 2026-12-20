@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、captureToImage）、Android Bitmap 与文件输出、AppSettingsRepository、ThumbnailStore、SettingsRoute、FolderGridContent、FolderUiState、HomeRoute、HomeViewModel、AudioPlayerLayout、TopBarOverlay、PlayerCenterControls、PlayerBottomControls、OneFrameTheme、data（ImportedFolderEntity、MediaItemEntity、MediaLibraryDatabase、MediaRepository、ThumbnailStore）、domain（AppAccentId、AppAppearance、AppThemeMode、MediaType、MediaCandidate、PlannedImportFolder、PlannedImportItem）、Room.inMemoryDatabaseBuilder 与 kotlinx.coroutines.runBlocking
-[OUTPUT]: 导出 ThemeAuditScreenshotTest（遍历 3 已解析模式 × 3 强调色共 12 套外观渲染设置页、目录网格页、首页与音频播放器布局，文件名为 mode_accent，并生成字号 6 个字号线（1.3×/1.5×/2.0× 设置页、2.0× 目录网格、2.0× 首页与播放器）JPEG 巡检截图到应用外部文件目录 theme-audit/，共 54 张）
-[POS]: androidTest 的主题巡检截图生成器。配合 scripts/theme-audit.sh 拉取 12 套外观四屏 + 6 张字号共 54 张巡检截图用于视觉评审与回归对照；首页巡检按当前 HomeRoute 签名传入 onOpenTab 一级页签回调。
+[OUTPUT]: 导出 ThemeAuditScreenshotTest（遍历 3 已解析模式 × 3 强调色共 9 套已解析外观渲染设置页、目录网格页、首页与音频播放器布局，文件名为 mode_accent，并生成字号 6 个字号线（1.3×/1.5×/2.0× 设置页、2.0× 目录网格、2.0× 首页与播放器）JPEG 巡检截图到应用外部文件目录 theme-audit/，共 42 张）
+[POS]: androidTest 的主题巡检截图生成器。配合 scripts/theme-audit.sh 拉取 9 套已解析外观四屏 + 6 张字号共 42 张巡检截图用于视觉评审与回归对照；首页巡检按当前 HomeRoute 签名传入 onOpenTab 一级页签回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -103,7 +103,7 @@ class ThemeAuditScreenshotTest {
             assertTrue("截图写入失败：${file.absolutePath}", file.length() > 0L)
             captured += 1
         }
-        assertTrue("应为全部 12 套外观生成设置页巡检截图，实际 $captured", captured == appearanceMatrix.size)
+        assertTrue("应为全部 9 套已解析外观生成设置页巡检截图，实际 $captured", captured == appearanceMatrix.size)
     }
 
     @Test
@@ -166,7 +166,7 @@ class ThemeAuditScreenshotTest {
             assertTrue("截图写入失败：${file.absolutePath}", file.length() > 0L)
             captured += 1
         }
-        assertTrue("应为全部 12 套外观生成目录网格巡检截图，实际 $captured", captured == appearanceMatrix.size)
+        assertTrue("应为全部 9 套已解析外观生成目录网格巡检截图，实际 $captured", captured == appearanceMatrix.size)
     }
 
     private fun sampleItem(id: Long, title: String, mediaType: MediaType, fileName: String) = MediaItemEntity(
@@ -271,7 +271,7 @@ class ThemeAuditScreenshotTest {
                 composeRule.waitForIdle()
             }
         }
-        assertTrue("应为全部 12 套外观生成首页巡检截图，实际 $captured", captured == appearanceMatrix.size)
+        assertTrue("应为全部 9 套已解析外观生成首页巡检截图，实际 $captured", captured == appearanceMatrix.size)
     }
 
     @Test
@@ -368,7 +368,7 @@ class ThemeAuditScreenshotTest {
                 composeRule.waitForIdle()
             }
         }
-        assertTrue("应为全部 12 套外观生成播放器巡检截图，实际 $captured", captured == appearanceMatrix.size)
+        assertTrue("应为全部 9 套已解析外观生成播放器巡检截图，实际 $captured", captured == appearanceMatrix.size)
     }
 
     @Test

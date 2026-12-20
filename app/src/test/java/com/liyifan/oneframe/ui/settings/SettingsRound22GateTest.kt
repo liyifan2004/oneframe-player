@@ -188,9 +188,9 @@ class SettingsRound22GateTest {
         val componentSection = doc.substringAfter("## 13. 组件清单")
             .substringBefore("## 14.")
         assertTrue(
-            "§13 登记 AppButton 四变体、AppTopBar 无底线、AppSwitch/AppCheckbox/AppRadio 与 AppConfirmSheet 默认焦点在取消",
+            "§13 登记 AppButton 五变体、AppTopBar 无底线、AppSwitch/AppCheckbox/AppRadio 与 AppConfirmSheet 默认焦点在取消",
             componentSection.contains(
-                "| `AppButton` | 文字按钮唯一组件 | `primary` / `secondary` / `destructive` / `ghost` |",
+                "| `AppButton` | 文字按钮唯一组件 | `primary` / `secondary` / `destructive` / `ghost` / `destructive-ghost` |",
             ) &&
                 componentSection.contains("| `AppTopBar` | 页面顶栏 |") &&
                 componentSection.contains("`bg` 底、无底线、标题 `textPrimary`、副标题 `textSecondary`") &&
