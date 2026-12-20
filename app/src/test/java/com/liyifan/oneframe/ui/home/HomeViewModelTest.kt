@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines（CompletableDeferred、CoroutineScope、SupervisorJob、flow.first、ExperimentalCoroutinesApi）、kotlinx-coroutines-test（TestScope、UnconfinedTestDispatcher、advanceUntilIdle、runCurrent、runTest）、同包 HomeViewModel/HomeUiState/HomeMessage/HomeUndoAction、data.MediaRepository/MediaItemDao/ImportedFolderEntity/TagEntity/MediaTagCrossRef/SubtitleAssociationAccess/LyricsAssociationAccess/MediaStoreScanResult、domain.MediaType/MediaCandidate/MediaScanProgress/MediaScanProgressPolicy/MediaScanStage/SubtitleAssociation、util.AppLog/AppLogWriter、R.string/R.plurals 与 testing 的 MainDispatcherRule/Fake 存储/cancelAndJoinScope/cancelViewModelScopeAndJoin
-[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、含隐藏条目与全隐藏文件夹的确认媒体数、文件夹重命名、合并文件夹走可逆路径且成功不写页面消息仅空结果提示、删除与撤销恢复、清空最近播放与清空失败文案、重扫分类权限缺失提示、重扫进度与取消状态、扫描为空时移除全部已有条目并区分空文件夹无媒体、新增/移除汇总与中英资源校验，18 个用例）
-[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（计算与 IO 调度器及仓库外部作用域注入共享 scheduler 的 UnconfinedTestDispatcher，等待 Ready）与文件夹写操作消息状态机；MainDispatcherRule 默认 StandardTestDispatcher 作 Main，用例在 runTest 中执行，夹具统一登记视图模型与外部作用域并在 finally 中先 cancelViewModelScopeAndJoin() 再 cancelAndJoinScope() 释放；重命名失败只回调弹窗、不写入全局消息；FolderSummary.mediaCount 汇总可见与隐藏条目，全隐藏文件夹确认数不为 0；文件夹移除后按 undoFolderId 定向撤销恢复目录、条目、进度/收藏、标签与字幕/歌词关联，连续移除多个文件夹时互不覆盖，路径冲突时记录 AppLog 并提示撤销失败；无撤销仓库时清空最近播放回退直接清空并输出资源化成功消息；重扫经 onProgress 上报实时进度、取消立即清空状态并汇总新增与移除数量；扫描结果为空时已有条目全部作为失效项移除并反馈移除数，原本无条目才提示无媒体。
+[INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines（CompletableDeferred、CoroutineScope、SupervisorJob、flow.first、ExperimentalCoroutinesApi）、kotlinx-coroutines-test（TestScope、UnconfinedTestDispatcher、advanceUntilIdle、runCurrent、runTest）、同包 HomeViewModel/HomeUiState/HomeMessage、data.MediaRepository/MediaItemDao/ImportedFolderEntity/TagEntity/MediaTagCrossRef/SubtitleAssociationAccess/LyricsAssociationAccess/MediaStoreScanResult、domain.MediaType/MediaCandidate/MediaScanProgress/MediaScanProgressPolicy/MediaScanStage/SubtitleAssociation、util.AppLog/AppLogWriter、R.string/R.plurals 与 testing 的 MainDispatcherRule/Fake 存储/cancelAndJoinScope/cancelViewModelScopeAndJoin
+[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、含隐藏条目与全隐藏文件夹的确认媒体数、文件夹重命名、合并文件夹走可逆路径且成功不写页面消息仅空结果提示、删除文件夹直删回落、清空最近播放与清空失败文案、重扫分类权限缺失提示、重扫进度与取消状态、扫描为空时移除全部已有条目并区分空文件夹无媒体、新增/移除汇总与中英资源校验，18 个用例）
+[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（计算与 IO 调度器及仓库外部作用域注入共享 scheduler 的 UnconfinedTestDispatcher，等待 Ready）与文件夹写操作消息状态机；MainDispatcherRule 默认 StandardTestDispatcher 作 Main，用例在 runTest 中执行，夹具统一登记视图模型与外部作用域并在 finally 中先 cancelViewModelScopeAndJoin() 再 cancelAndJoinScope() 释放；重命名失败只回调弹窗、不写入全局消息；FolderSummary.mediaCount 汇总可见与隐藏条目，全隐藏文件夹确认数不为 0；无撤销仓库时删除文件夹回落直删并写成功消息，清空最近播放回落直接清空并输出资源化成功消息；持久撤销接入由 HomeFolderRestoreTest 覆盖；重扫经 onProgress 上报实时进度、取消立即清空状态并汇总新增与移除数量；扫描结果为空时已有条目全部作为失效项移除并反馈移除数，原本无条目才提示无媒体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,9 +13,7 @@ import com.liyifan.oneframe.data.LyricsAssociationAccess
 import com.liyifan.oneframe.data.MediaItemDao
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaStoreScanResult
-import com.liyifan.oneframe.data.MediaTagCrossRef
 import com.liyifan.oneframe.data.SubtitleAssociationAccess
-import com.liyifan.oneframe.data.TagEntity
 import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaScanProgress
 import com.liyifan.oneframe.domain.MediaScanProgressPolicy
@@ -29,8 +27,6 @@ import com.liyifan.oneframe.testing.MainDispatcherRule
 import com.liyifan.oneframe.testing.cancelAndJoinScope
 import com.liyifan.oneframe.testing.cancelViewModelScopeAndJoin
 import com.liyifan.oneframe.testing.makeMediaItem
-import com.liyifan.oneframe.util.AppLog
-import com.liyifan.oneframe.util.AppLogWriter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -448,134 +444,6 @@ class HomeViewModelTest {
         advanceUntilIdle()
         assertTrue(fixture.folderDao.currentFolders().isEmpty())
         assertTrue(fixture.mediaDao.currentItems().isEmpty())
-    }
-
-    @Test
-    fun delete_folder_is_undoable_and_undo_restores_snapshot_with_tags_and_associations() = runHomeTest {
-        val tagDao = FakeTagDao(
-            initialTags = listOf(TagEntity(id = 1L, name = "Fav", createdAt = 1L)),
-            initialRefs = listOf(MediaTagCrossRef(mediaId = 1L, tagId = 1L)),
-        )
-        val subtitle = SubtitleAssociation(
-            uri = "content://subs/1.srt",
-            mimeType = "application/x-subrip",
-            language = "zh",
-            label = "中文",
-        )
-        val fixture = createFixture(
-            tagDao = tagDao,
-            subtitleStore = FakeSubtitleStore(mapOf("content://media/1" to subtitle)),
-            lyricsStore = FakeLyricsStore(mapOf("content://media/1" to "content://lyrics/1.lrc")),
-        )
-        fixture.mediaDao.setItems(
-            fixture.mediaDao.currentItems().map { item ->
-                if (item.id == 2L) item.copy(isHidden = true) else item
-            },
-        )
-        val originalItems = fixture.mediaDao.currentItems()
-
-        fixture.viewModel.deleteFolder(1L)
-        advanceUntilIdle()
-
-        assertTrue(fixture.folderDao.currentFolders().isEmpty())
-        assertTrue(fixture.mediaDao.currentItems().isEmpty())
-        assertTrue("移除文件夹需清理外挂字幕关联", fixture.subtitleStore.associations.isEmpty())
-        assertTrue("移除文件夹需清理外挂歌词关联", fixture.lyricsStore.associations.isEmpty())
-        val removedMessage = fixture.viewModel.rescanState.value.message
-        assertEquals(R.string.home_delete_folder_success_format, removedMessage?.resId)
-        assertEquals(listOf("Show"), removedMessage?.args)
-        assertEquals(true, removedMessage?.undoable)
-        assertEquals(HomeUndoAction.RESTORE_FOLDER, removedMessage?.undoAction)
-        assertEquals(1L, removedMessage?.undoFolderId)
-
-        // 模拟生产数据库对 media_tags 的级联删除，验证撤销会写回标签关联。
-        tagDao.deleteCrossRefsByMedia(listOf(1L, 2L, 3L, 4L))
-        fixture.viewModel.consumeRescanMessage()
-        fixture.viewModel.undoRemovedFolder(1L)
-        advanceUntilIdle()
-
-        val restoredFolder = fixture.folderDao.currentFolders().single()
-        assertEquals(1L, restoredFolder.id)
-        assertEquals("Show", restoredFolder.name)
-        assertEquals("Show", restoredFolder.sourcePath)
-        val restoredItems = fixture.mediaDao.currentItems().associateBy { it.id }
-        assertEquals(originalItems.associateBy { it.id }, restoredItems)
-        assertEquals(10_000L, restoredItems.getValue(1L).positionMs)
-        assertEquals(200L, restoredItems.getValue(1L).lastPlayedAt)
-        assertTrue(restoredItems.getValue(4L).isFavorite)
-        assertTrue(restoredItems.getValue(2L).isHidden)
-        assertEquals(mapOf(1L to setOf(1L)), fixture.repository.tags.getTagIdsForMedia(listOf(1L)))
-        assertEquals(subtitle, fixture.subtitleStore.associations["content://media/1"])
-        assertEquals("content://lyrics/1.lrc", fixture.lyricsStore.associations["content://media/1"])
-        val restoredMessage = fixture.viewModel.rescanState.value.message
-        assertNotNull(restoredMessage)
-        assertEquals(R.string.home_delete_folder_restore_success_format, restoredMessage?.resId)
-        assertEquals(listOf("Show"), restoredMessage?.args)
-        assertEquals(false, restoredMessage?.undoable)
-    }
-
-    @Test
-    fun undo_removed_folder_reports_failure_and_logs_when_path_is_reoccupied() = runHomeTest {
-        val fixture = createFixture()
-        fixture.viewModel.deleteFolder(1L)
-        advanceUntilIdle()
-        fixture.folderDao.insert(
-            ImportedFolderEntity(name = "Other", sourcePath = "Show", importedAt = 2L),
-        )
-        fixture.viewModel.consumeRescanMessage()
-        val logs = mutableListOf<String>()
-        AppLog.installWriterForTest(
-            AppLogWriter { _, tag, message, _ -> logs += "$tag:$message" },
-        )
-        try {
-            fixture.viewModel.undoRemovedFolder(1L)
-            advanceUntilIdle()
-        } finally {
-            AppLog.installWriterForTest(null)
-        }
-
-        assertEquals(
-            R.string.home_delete_folder_restore_failed,
-            fixture.viewModel.rescanState.value.message?.resId,
-        )
-        assertEquals(listOf("Other"), fixture.folderDao.currentFolders().map { it.name })
-        assertTrue(fixture.mediaDao.currentItems().isEmpty())
-        assertTrue(
-            "撤销写库失败必须记录 AppLog",
-            logs.any { line -> line.contains("MediaRepository") && line.contains("恢复已移除文件夹失败") },
-        )
-    }
-
-    @Test
-    fun removed_folder_undo_snapshots_are_keyed_by_folder_id() = runHomeTest {
-        val fixture = createFixture()
-        val secondId = fixture.folderDao.insert(
-            ImportedFolderEntity(name = "Second", sourcePath = "Second", importedAt = 2L),
-        )
-
-        fixture.viewModel.deleteFolder(1L)
-        advanceUntilIdle()
-        val firstMessage = fixture.viewModel.rescanState.value.message
-        assertEquals(R.string.home_delete_folder_success_format, firstMessage?.resId)
-        assertEquals(1L, firstMessage?.undoFolderId)
-        fixture.viewModel.deleteFolder(secondId)
-        advanceUntilIdle()
-        val secondMessage = fixture.viewModel.rescanState.value.message
-        assertEquals(R.string.home_delete_folder_success_format, secondMessage?.resId)
-        assertEquals(secondId, secondMessage?.undoFolderId)
-        assertTrue(fixture.folderDao.currentFolders().isEmpty())
-
-        // 旧提示条（folderId=1）与新提示条（folderId=2）各自按 id 恢复对应文件夹，互不覆盖。
-        fixture.viewModel.undoRemovedFolder(1L)
-        advanceUntilIdle()
-        assertEquals(listOf("Show"), fixture.folderDao.currentFolders().map { it.name })
-        fixture.viewModel.consumeRescanMessage()
-        fixture.viewModel.undoRemovedFolder(secondId)
-        advanceUntilIdle()
-        assertEquals(setOf("Show", "Second"), fixture.folderDao.currentFolders().map { it.name }.toSet())
-        val restoredMessage = fixture.viewModel.rescanState.value.message
-        assertEquals(R.string.home_delete_folder_restore_success_format, restoredMessage?.resId)
-        assertNull(restoredMessage?.undoFolderId)
     }
 
     @Test

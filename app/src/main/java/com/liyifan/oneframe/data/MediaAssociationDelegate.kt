@@ -1,12 +1,13 @@
 /*
 [INPUT]: 依赖同包 SubtitleAssociationAccess、LyricsAssociationAccess、MediaAssociationSnapshot；依赖 domain.SubtitleAssociation、util.AppLog、kotlinx.coroutines（CancellationException、CoroutineDispatcher、withContext）
-[OUTPUT]: 导出 internal 类 MediaAssociationDelegate（snapshotMediaAssociations、restoreMediaAssociations）
-[POS]: data 层外挂字幕与歌词关联快照委托。在注入调度器上按媒体 URI 读取与写回关联快照，单条异常记录 AppLog 后跳过或继续写回，不向调用方抛出；供 MediaRepository 移除前快照与撤销恢复复用。
+[OUTPUT]: 导出 internal 类 MediaAssociationDelegate（snapshotMediaAssociations、restoreMediaAssociations、captureAssociationSnapshotPayload、restoreImportedFolderAssociationsSnapshot）
+[POS]: data 层外挂字幕与歌词关联快照委托。在注入调度器上按媒体 URI 读取与写回关联快照，单条异常记录 AppLog 后跳过或继续写回，不向调用方抛出；另提供撤销用的条目快照编码与文件夹关联部分恢复（单条失败记警告并返回 FAILURE_REASON_FOLDER_ASSOCIATIONS_INCOMPLETE）；供 MediaRepository 与 MediaFolderUndoDelegate 复用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.data
 
+import com.liyifan.oneframe.data.undo.UndoRepository
 import com.liyifan.oneframe.domain.SubtitleAssociation
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
@@ -109,5 +110,33 @@ internal class MediaAssociationDelegate(
 
     private companion object {
         const val TAG = "MediaRepository"
+    }
+
+    /** 按受影响媒体条目编码可恢复的外挂关联与关闭标记快照载荷，供撤销日志捕获。 */
+    fun captureAssociationSnapshotPayload(items: List<MediaItemEntity>): String = captureMediaAssociationsSnapshot(
+        items = items,
+        subtitleAssociationStore = subtitleAssociationStore,
+        lyricsAssociationStore = lyricsAssociationStore,
+    )
+
+    /** 逐条写回文件夹外挂关联快照：载荷非法抛异常；任一条失败记录警告并返回部分失败原因码。 */
+    fun restoreImportedFolderAssociationsSnapshot(payload: String): String? {
+        val entries = MediaAssociationSnapshotCodec.decode(payload)
+        var incomplete = false
+        entries.forEach { entry ->
+            val outcome = runCatching {
+                restoreMediaAssociationEntry(
+                    entry = entry,
+                    subtitleAssociationStore = subtitleAssociationStore,
+                    lyricsAssociationStore = lyricsAssociationStore,
+                )
+            }
+            outcome.exceptionOrNull()?.let { error ->
+                if (error is CancellationException) throw error
+                incomplete = true
+                AppLog.w(TAG, "恢复文件夹外挂关联部分失败 mediaId=${entry.mediaId}", error)
+            }
+        }
+        return if (incomplete) UndoRepository.FAILURE_REASON_FOLDER_ASSOCIATIONS_INCOMPLETE else null
     }
 }

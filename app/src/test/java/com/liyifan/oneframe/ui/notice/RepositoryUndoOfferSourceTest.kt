@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、first、flow、toList）；依赖主源码 data（ImportedFolderEntity、MediaItemEntity、MediaLibraryDatabase、MediaTagRepository、MediaType）与 data.undo（UndoRepository、UndoResult、UndoTable）与同包 AppNotice、AppNoticeBus、AppNoticeTone、RepositoryUndoOfferSource、UndoOfferUi、mapUndoOffers 与 util（AppLog、AppLogLevel、AppLogWriter）
-[OUTPUT]: 导出 RepositoryUndoOfferSourceTest（记录与待恢复映射为 UndoOfferUi、多条待恢复按新到旧与上限映射、撤销成功后不投递提示、撤销失败时投递 danger 提示、合并后父文件夹新增内容导致的撤销失败投递专用提示、标签撤销同名冲突失败投递专用提示、仓库抛非 SQLite 异常时单条与多条待恢复记 warning 返回 null/空列表、offers 上游抛异常时记 warning 正常结束，9 个用例）
+[OUTPUT]: 导出 RepositoryUndoOfferSourceTest（记录与待恢复映射为 UndoOfferUi、多条待恢复按新到旧与上限映射、撤销成功后不投递提示、撤销失败时投递 danger 提示、合并后父文件夹新增内容导致的撤销失败投递专用提示、标签撤销同名冲突失败投递专用提示、部分恢复投递带重试关联动作的提示且只重试部分快照、仓库抛非 SQLite 异常时单条与多条待恢复记 warning 返回 null/空列表、offers 上游抛异常时记 warning 正常结束，10 个用例）
 [POS]: test/ui/notice 的撤销接线测试。锁定提示宿主消费的撤销来源与真实撤销仓库字段一致，且失败与数据库异常均不静默、不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,18 +20,24 @@ import com.liyifan.oneframe.data.MediaLibraryDatabase
 import com.liyifan.oneframe.data.MediaTagRepository
 import com.liyifan.oneframe.data.TagEntity
 import com.liyifan.oneframe.data.undo.UndoRepository
+import com.liyifan.oneframe.data.undo.UndoSnapshotKind
 import com.liyifan.oneframe.data.undo.UndoTable
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.AppLogLevel
 import com.liyifan.oneframe.util.AppLogWriter
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -47,6 +53,7 @@ import com.liyifan.oneframe.data.undo.UndoOffer as RepositoryUndoOffer
 class RepositoryUndoOfferSourceTest {
     private lateinit var database: MediaLibraryDatabase
     private lateinit var repository: UndoRepository
+    private lateinit var scope: CoroutineScope
     private lateinit var source: RepositoryUndoOfferSource
 
     @Before
@@ -56,11 +63,13 @@ class RepositoryUndoOfferSourceTest {
             .allowMainThreadQueries()
             .build()
         repository = UndoRepository(database)
-        source = RepositoryUndoOfferSource(repository)
+        scope = CoroutineScope(SupervisorJob() + kotlinx.coroutines.Dispatchers.Unconfined)
+        source = RepositoryUndoOfferSource(repository, RETRY_LABEL, scope)
     }
 
     @After
     fun tearDown() {
+        scope.cancel()
         AppNoticeBus.controller.current.value?.let { AppNoticeBus.dismiss(it.id) }
         database.close()
     }
@@ -151,6 +160,44 @@ class RepositoryUndoOfferSourceTest {
             R.string.notice_undo_failed_tag_name_taken,
             (notice?.text as? AppNoticeText.Resource)?.resId,
         )
+    }
+
+    @Test
+    fun partial_restore_posts_retry_notice_and_retry_only_reruns_partial_snapshot() = runBlocking {
+        var restoreCalls = 0
+        var failRestore = true
+        repository.registerPartialSnapshotRestorer(UndoSnapshotKind.IMPORTED_FOLDER_ASSOCIATIONS) { _ ->
+            restoreCalls += 1
+            if (failRestore) UndoRepository.FAILURE_REASON_FOLDER_ASSOCIATIONS_INCOMPLETE else null
+        }
+        val awaited = async(start = CoroutineStart.UNDISPATCHED) {
+            source.offers.first { it.summary == SUMMARY }
+        }
+        repository.perform(summary = SUMMARY, action = "delete_folder") {
+            captureSnapshot(UndoSnapshotKind.IMPORTED_FOLDER_ASSOCIATIONS, "payload")
+        }
+        val offer = awaited.await()
+
+        source.undo(offer.id)
+
+        val notice = AppNoticeBus.controller.current.value
+        assertEquals("undo-partial-${offer.id}", notice?.id)
+        assertEquals(
+            R.string.notice_folder_restore_partial,
+            (notice?.text as? AppNoticeText.Resource)?.resId,
+        )
+        assertEquals(RETRY_LABEL, notice?.action?.label)
+        assertEquals("部分恢复只执行一次部分快照恢复器", 1, restoreCalls)
+        assertEquals("部分恢复不得标记 restored", false, database.undoLogDao().getById(offer.id)?.restored)
+
+        failRestore = false
+        notice?.action?.onAction?.invoke()
+        withTimeout(5_000L) {
+            while (database.undoLogDao().getById(offer.id)?.restored != true) {
+                delay(10)
+            }
+        }
+        assertEquals("重试只重跑部分快照，不重跑普通快照", 2, restoreCalls)
     }
 
     @Test
@@ -247,6 +294,7 @@ class RepositoryUndoOfferSourceTest {
 
     private companion object {
         const val SUMMARY = "已移除 1 项"
+        const val RETRY_LABEL = "重试关联"
         const val missingId = 9_999L
     }
 }

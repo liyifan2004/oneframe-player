@@ -293,20 +293,35 @@ class NetworkMediaDialogUxGateTest {
     }
 
     @Test
-    fun home_removed_folder_undo_is_targeted_via_notice_action() {
+    fun home_removed_folder_undo_uses_persistent_undo_base_instead_of_memory_snapshot() {
         val home = codeOf("ui/home/HomeScreen.kt")
         val viewModel = codeOf("ui/home/HomeViewModel.kt")
         assertTrue(
-            "文件夹撤销动作按 message.undoFolderId 定向调用 undoRemovedFolder(folderId)",
-            home.contains("message.undoFolderId?.let { folderId ->") &&
-                home.contains("AppNoticeAction(label = undoLabel) { viewModel.undoRemovedFolder(folderId) }"),
+            "HomeViewModel 必须经数据层可撤销移除写入撤销仓库",
+            viewModel.contains("repository.deleteFolderReversible(") &&
+                viewModel.contains("undoRepository = undo"),
         )
+        assertFalse(
+            "HomeViewModel 不得再保留内存撤销快照或页面撤销回调",
+            viewModel.contains("removedFolderUndoSnapshots") ||
+                viewModel.contains("fun undoRemovedFolder(") ||
+                viewModel.contains("undoFolderId"),
+        )
+        assertFalse(
+            "HomeScreen 不得再按 undoFolderId 自建撤销动作，撤销提示由撤销仓库统一发出",
+            home.contains("undoFolderId"),
+        )
+        val repository = codeOf("data/MediaRepository.kt")
+        val delegate = codeOf("data/MediaFolderUndoDelegate.kt")
         assertTrue(
-            "HomeViewModel 必须按 folderId 保存快照并在可撤销消息携带目标 id",
-            viewModel.contains("removedFolderUndoSnapshots") &&
-                viewModel.contains("fun undoRemovedFolder(folderId: Long)") &&
-                viewModel.contains("removedFolderUndoSnapshots[folderId] = snapshot") &&
-                viewModel.contains("undoFolderId = undoFolderId"),
+            "MediaRepository 可撤销删除经撤销委托执行并捕获目录/条目/标签/恢复账本前像与外挂关联部分快照",
+            repository.contains("suspend fun deleteFolderReversible(") &&
+                repository.contains("folderUndo.deleteFolderReversible(") &&
+                delegate.contains("captureDeleted(UndoTable.IMPORTED_FOLDERS") &&
+                delegate.contains("captureDeletedByIds(UndoTable.MEDIA_ITEMS") &&
+                delegate.contains("captureDeletedByIds(UndoTable.MEDIA_TAGS") &&
+                delegate.contains("captureResumeLedgerChanges(") &&
+                delegate.contains("UndoSnapshotKind.IMPORTED_FOLDER_ASSOCIATIONS"),
         )
     }
 

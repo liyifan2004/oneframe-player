@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room.withTransaction、androidx.sqlite.db（SimpleSQLiteQuery、SupportSQLiteDatabase、SupportSQLiteStatement）、android.database（Cursor、sqlite.SQLiteException）、kotlinx.coroutines（CancellationException、Flow、channels.Channel、flow.receiveAsFlow）、java.util.concurrent.ConcurrentHashMap、util.AppLog 与同包的 MediaLibraryDatabase、UndoLogDao、UndoModels、UndoSnapshot、UndoPrecondition 类型
-[OUTPUT]: 导出 UndoRepository（offers、registerSnapshotRestorer、registerUndoPrecondition、perform、undo、pendingRecovery、pendingRecoveries、cleanupExpired、UNDO_TTL_MILLIS 与失败原因码 FAILURE_REASON_IMPORTED_FOLDER_NOT_EMPTY、FAILURE_REASON_PRECONDITION_ERROR）与 UndoScope（captureDeleted、captureUpdated、captureUpdatedByKeys、noteInserted、noteInsertedByKey、captureSnapshot）
-[POS]: data/undo 的持久化撤销基础设施入口。perform 在单个 Room 事务内完成前像与非 Room 快照捕获、业务修改与撤销日志写入，空捕获不写日志也不发提示；undo 在单个事务内先解码载荷并按日志 action 调用已注册的 UndoPrecondition（未注册的 action 不校验），校验通过后执行两遍恢复：第一遍按 imported_folders→tags→media_items→media_tags→media_resume_states 顺序先删除与同表前像主键冲突的新增主键行，再用 INSERT OR REPLACE 或 UPDATE 回写被删行与更新前像；第二遍按子表到父表顺序删除其余新增主键行，避免删除新增父行时级联误删已回写子行及其标签关联，删除 imported_folders 新增父行前校验该文件夹下残留 media_items 数量为零；校验返回原因码、校验自身抛出非取消异常（原因码 FAILURE_REASON_PRECONDITION_ERROR 并记录 AppLog）或上述残留校验失败时抛 UndoPreconditionException 使事务整体回滚且不标记 restored 并返回 Failed(原因码)，随后按枚举顺序调用已注册快照恢复器并标记 restored；offers 经无界 Channel 单消费者投递，不丢不阻塞；captureUpdated/captureUpdatedByKeys/noteInserted/noteInsertedByKey 校验键列集合覆盖表主键列且键值非空，captureDeleted 参数化 WHERE 子句，全部表名与列名经枚举与数据库 PRAGMA 白名单校验。
+[OUTPUT]: 导出 UndoRepository（offers、registerSnapshotRestorer、registerPartialSnapshotRestorer、registerUndoPrecondition、perform、undo、retryPartialSnapshots、pendingRecovery、pendingRecoveries、cleanupExpired、UNDO_TTL_MILLIS 与失败原因码 FAILURE_REASON_IMPORTED_FOLDER_NOT_EMPTY、FAILURE_REASON_PRECONDITION_ERROR、FAILURE_REASON_FOLDER_ASSOCIATIONS_INCOMPLETE）与 UndoScope（captureDeleted、captureUpdated、captureUpdatedByKeys、noteInserted、noteInsertedByKey、captureSnapshot）
+[POS]: data/undo 的持久化撤销基础设施入口。perform 在单个 Room 事务内完成前像与非 Room 快照捕获、业务修改与撤销日志写入，空捕获不写日志也不发提示；undo 在单个事务内先解码载荷并按日志 action 调用已注册的 UndoPrecondition（未注册的 action 不校验），校验通过后执行两遍恢复：第一遍按 imported_folders→tags→media_items→media_tags→media_resume_states 顺序先删除与同表前像主键冲突的新增主键行，再用 INSERT OR REPLACE 或 UPDATE 回写被删行与更新前像；第二遍按子表到父表顺序删除其余新增主键行，避免删除新增父行时级联误删已回写子行及其标签关联，删除 imported_folders 新增父行前校验该文件夹下残留 media_items 数量为零；校验返回原因码、校验自身抛出非取消异常（原因码 FAILURE_REASON_PRECONDITION_ERROR 并记录 AppLog）或上述残留校验失败时抛 UndoPreconditionException 使事务整体回滚且不标记 restored 并返回 Failed(原因码)，随后按枚举顺序调用已注册快照恢复器：普通恢复器抛异常使整体回滚，部分恢复器返回非空原因码时不回滚行恢复、不标记 restored 并返回 PartialRestored(原因码)，全部成功才标记 restored；retryPartialSnapshots 仅重跑记录中已注册部分恢复器的快照，全部成功后标记 restored，失败保留记录供再次重试；offers 经无界 Channel 单消费者投递，不丢不阻塞；captureUpdated/captureUpdatedByKeys/noteInserted/noteInsertedByKey 校验键列集合覆盖表主键列且键值非空，captureDeleted 参数化 WHERE 子句，全部表名与列名经枚举与数据库 PRAGMA 白名单校验。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -145,7 +145,7 @@ class UndoRepository(
 ) {
     private val undoLogDao: UndoLogDao = database.undoLogDao()
 
-    private val snapshotRestorers = ConcurrentHashMap<UndoSnapshotKind, UndoSnapshotRestorer>()
+    private val snapshotRegistry = UndoSnapshotRestorerRegistry()
 
     private val undoPreconditions = ConcurrentHashMap<String, UndoPrecondition>()
 
@@ -159,7 +159,12 @@ class UndoRepository(
 
     /** 注册非 Room 快照恢复器；captureSnapshot 仅接受已注册的 kind。 */
     fun registerSnapshotRestorer(kind: UndoSnapshotKind, restorer: UndoSnapshotRestorer) {
-        snapshotRestorers[kind] = restorer
+        snapshotRegistry.registerSnapshotRestorer(kind, restorer)
+    }
+
+    /** 注册允许部分成功的快照恢复器；返回非空原因码表示部分恢复，整体行恢复照常提交且记录保留供重试。 */
+    fun registerPartialSnapshotRestorer(kind: UndoSnapshotKind, restorer: PartialUndoSnapshotRestorer) {
+        snapshotRegistry.registerPartialSnapshotRestorer(kind, restorer)
     }
 
     /**
@@ -176,7 +181,7 @@ class UndoRepository(
      */
     suspend fun <T> perform(summary: String, action: String, block: suspend UndoScope.() -> T): T {
         val outcome: Pair<T, UndoOffer?> = database.withTransaction {
-            val scope = UndoScope(database, snapshotRestorers.keys.toSet())
+            val scope = UndoScope(database, snapshotRegistry.kinds)
             val value = scope.block()
             val operations = scope.operations()
             val snapshots = scope.snapshots()
@@ -208,11 +213,47 @@ class UndoRepository(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: UndoPayloadFormatException) {
-            failUndo(id, error)
+            UndoFailureMapper.fail(id, error)
         } catch (error: SQLiteException) {
-            failUndo(id, error)
+            UndoFailureMapper.fail(id, error)
         } catch (error: IllegalArgumentException) {
-            failUndo(id, error)
+            UndoFailureMapper.fail(id, error)
+        }
+        if (result == UndoResult.Restored || result is UndoResult.PartialRestored) {
+            database.invalidationTracker.refreshVersionsAsync()
+        }
+        return result
+    }
+
+    /** 只重试撤销记录中允许部分成功的快照（如文件夹外挂关联写回）；全部成功才标记 restored。 */
+    suspend fun retryPartialSnapshots(id: Long): UndoResult {
+        val result = try {
+            database.withTransaction {
+                val log = undoLogDao.getById(id) ?: return@withTransaction UndoResult.NotFound
+                if (log.restored) return@withTransaction UndoResult.AlreadyRestored
+                if (log.expiresAt <= now()) return@withTransaction UndoResult.Expired
+                val payload = UndoPayloadCodec.decode(log.payloadJson)
+                val partialSnapshots = payload.snapshots.filter { snapshot ->
+                    snapshotRegistry.hasPartialRestorer(snapshot.kind)
+                }
+                if (partialSnapshots.isEmpty()) {
+                    throw UndoPayloadFormatException("撤销记录没有可重试的部分快照")
+                }
+                val partialReason = snapshotRegistry.restorePartialSnapshots(partialSnapshots)
+                if (partialReason != null) {
+                    return@withTransaction UndoResult.PartialRestored(partialReason)
+                }
+                undoLogDao.markRestored(id)
+                UndoResult.Restored
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: UndoPayloadFormatException) {
+            UndoFailureMapper.fail(id, error)
+        } catch (error: SQLiteException) {
+            UndoFailureMapper.fail(id, error)
+        } catch (error: IllegalArgumentException) {
+            UndoFailureMapper.fail(id, error)
         }
         if (result == UndoResult.Restored) {
             database.invalidationTracker.refreshVersionsAsync()
@@ -275,28 +316,12 @@ class UndoRepository(
             }
         }
         UndoRestoreSql(database.openHelper.writableDatabase).restoreRows(payload)
-        restoreSnapshots(payload.snapshots)
+        val partialReason = snapshotRegistry.restoreSnapshots(payload.snapshots)
+        if (partialReason != null) {
+            return@withTransaction UndoResult.PartialRestored(partialReason)
+        }
         undoLogDao.markRestored(id)
         UndoResult.Restored
-    }
-
-    private suspend fun restoreSnapshots(snapshots: List<UndoSnapshot>) {
-        snapshots.sortedBy { it.kind.ordinal }.forEach { snapshot ->
-            val restorer = requireNotNull(snapshotRestorers[snapshot.kind]) {
-                "未注册快照恢复器：${snapshot.kind.name}"
-            }
-            runCatching { restorer.restore(snapshot.payload) }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    throw UndoPayloadFormatException("恢复快照失败：${snapshot.kind.name}", error)
-                }
-        }
-    }
-
-    private fun failUndo(id: Long, error: Exception): UndoResult.Failed {
-        AppLog.failure(TAG, "撤销操作失败 id=$id", error)
-        val reason = (error as? UndoPreconditionException)?.reason ?: error.message ?: DEFAULT_FAILURE_REASON
-        return UndoResult.Failed(reason)
     }
 
     companion object {
@@ -309,8 +334,82 @@ class UndoRepository(
         /** 失败原因码：撤销前校验自身抛出非取消异常，按通用拒绝处理并整体回滚。 */
         const val FAILURE_REASON_PRECONDITION_ERROR = "precondition_error"
 
+        /** 部分恢复原因码：文件夹行已恢复，但外挂字幕/歌词关联未能全部写回，可只重试关联快照。 */
+        const val FAILURE_REASON_FOLDER_ASSOCIATIONS_INCOMPLETE = "folder_associations_incomplete"
+
         private const val TAG = "UndoRepository"
-        private const val DEFAULT_FAILURE_REASON = "撤销失败"
+    }
+}
+
+/** 快照恢复器注册表：普通恢复器失败抛异常回滚整体事务，部分恢复器返回原因码保留恢复记录供只重试快照。 */
+private class UndoSnapshotRestorerRegistry {
+    private val snapshotRestorers = ConcurrentHashMap<UndoSnapshotKind, UndoSnapshotRestorer>()
+    private val partialSnapshotRestorers = ConcurrentHashMap<UndoSnapshotKind, PartialUndoSnapshotRestorer>()
+
+    val kinds: Set<UndoSnapshotKind>
+        get() = snapshotRestorers.keys + partialSnapshotRestorers.keys
+
+    fun registerSnapshotRestorer(kind: UndoSnapshotKind, restorer: UndoSnapshotRestorer) {
+        snapshotRestorers[kind] = restorer
+    }
+
+    fun registerPartialSnapshotRestorer(kind: UndoSnapshotKind, restorer: PartialUndoSnapshotRestorer) {
+        partialSnapshotRestorers[kind] = restorer
+    }
+
+    fun hasPartialRestorer(kind: UndoSnapshotKind): Boolean = partialSnapshotRestorers.containsKey(kind)
+
+    /** 按枚举顺序恢复全部快照；返回首个部分失败原因码（null 表示全部成功）。普通恢复器失败抛异常。 */
+    suspend fun restoreSnapshots(snapshots: List<UndoSnapshot>): String? {
+        var partialReason: String? = null
+        snapshots.sortedBy { it.kind.ordinal }.forEach { snapshot ->
+            val partialRestorer = partialSnapshotRestorers[snapshot.kind]
+            if (partialRestorer != null) {
+                val reason = runPartialRestorer(snapshot, partialRestorer)
+                if (reason != null && partialReason == null) {
+                    partialReason = reason
+                }
+            } else {
+                val restorer = requireNotNull(snapshotRestorers[snapshot.kind]) {
+                    "未注册快照恢复器：${snapshot.kind.name}"
+                }
+                runCatching { restorer.restore(snapshot.payload) }
+                    .onFailure { error ->
+                        if (error is CancellationException) throw error
+                        throw UndoPayloadFormatException("恢复快照失败：${snapshot.kind.name}", error)
+                    }
+            }
+        }
+        return partialReason
+    }
+
+    suspend fun restorePartialSnapshots(snapshots: List<UndoSnapshot>): String? {
+        var partialReason: String? = null
+        snapshots.sortedBy { it.kind.ordinal }.forEach { snapshot ->
+            val restorer = partialSnapshotRestorers[snapshot.kind] ?: return@forEach
+            val reason = runPartialRestorer(snapshot, restorer)
+            if (reason != null && partialReason == null) {
+                partialReason = reason
+            }
+        }
+        return partialReason
+    }
+
+    private suspend fun runPartialRestorer(
+        snapshot: UndoSnapshot,
+        restorer: PartialUndoSnapshotRestorer,
+    ): String? = runCatching { restorer.restorePartial(snapshot.payload) }
+        .getOrElse { error ->
+            if (error is CancellationException) throw error
+            throw UndoPayloadFormatException("恢复快照失败：${snapshot.kind.name}", error)
+        }
+}
+
+private object UndoFailureMapper {
+    fun fail(id: Long, error: Exception): UndoResult.Failed {
+        AppLog.failure("UndoRepository", "撤销操作失败 id=$id", error)
+        val reason = (error as? UndoPreconditionException)?.reason ?: error.message ?: "撤销失败"
+        return UndoResult.Failed(reason)
     }
 }
 

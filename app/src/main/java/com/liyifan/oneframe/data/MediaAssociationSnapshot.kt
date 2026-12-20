@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 domain（BackupJson、BackupJsonArray、BackupJsonBoolean、BackupJsonFormatException、BackupJsonNumber、BackupJsonObject、BackupJsonString、BackupJsonValue 与 SubtitleAssociation）
-[OUTPUT]: 导出 internal MediaAssociationSnapshotEntry（mediaId、mediaUri、subtitle、lyricsUri、subtitleAutoMatchDismissed、lyricsAutoMatchDismissed）与 internal MediaAssociationSnapshotCodec（encode、decode）
-[POS]: data 层的 MEDIA_ASSOCIATIONS 撤销快照载荷模型与编解码器。MediaRepository 在移除媒体前按受影响媒体构建条目并编码捕获前像，在 restoreMediaAssociationsSnapshot 中解码后写回外挂字幕/歌词关联与自动匹配关闭标记；载荷以 mediaId 与 mediaUri 索引，非法 JSON 与非法结构抛 IllegalArgumentException。
+[INPUT]: 依赖 domain（BackupJson、BackupJsonArray、BackupJsonBoolean、BackupJsonFormatException、BackupJsonNumber、BackupJsonObject、BackupJsonString、BackupJsonValue 与 SubtitleAssociation）与同包 MediaItemEntity、SubtitleAssociationAccess、LyricsAssociationAccess
+[OUTPUT]: 导出 internal MediaAssociationSnapshotEntry（mediaId、mediaUri、subtitle、lyricsUri、subtitleAutoMatchDismissed、lyricsAutoMatchDismissed）、internal MediaAssociationSnapshotCodec（encode、decode）与 internal 辅助 captureMediaAssociationsSnapshot(items, subtitleStore, lyricsStore)、restoreMediaAssociationEntry(entry, subtitleStore, lyricsStore)
+[POS]: data 层的撤销快照载荷模型、编解码器与关联读写辅助。MediaRepository 与 MediaFolderUndoDelegate 在移除媒体/文件夹前按受影响媒体构建条目并编码捕获前像，撤销时解码后逐条写回外挂字幕/歌词关联与自动匹配关闭标记；载荷以 mediaId 与 mediaUri 索引，非法 JSON 与非法结构抛 IllegalArgumentException。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,6 +28,48 @@ internal data class MediaAssociationSnapshotEntry(
 )
 
 /** MEDIA_ASSOCIATIONS 撤销快照载荷编解码：以 mediaId 与 mediaUri 索引受影响媒体的外挂关联与关闭标记。 */
+internal fun captureMediaAssociationsSnapshot(
+    items: List<MediaItemEntity>,
+    subtitleAssociationStore: SubtitleAssociationAccess?,
+    lyricsAssociationStore: LyricsAssociationAccess?,
+): String {
+    val entries = items.map { item ->
+        MediaAssociationSnapshotEntry(
+            mediaId = item.id,
+            mediaUri = item.uri,
+            subtitle = subtitleAssociationStore?.get(item.uri),
+            lyricsUri = lyricsAssociationStore?.get(item.uri),
+            subtitleAutoMatchDismissed = subtitleAssociationStore?.isAutoMatchDismissed(item.uri) == true,
+            lyricsAutoMatchDismissed = lyricsAssociationStore?.isAutoMatchDismissed(item.uri) == true,
+        )
+    }
+    return MediaAssociationSnapshotCodec.encode(entries)
+}
+
+/** 写回单条关联快照：存储未注入或写入失败时抛出异常，由调用方决定回滚或标记部分失败。 */
+internal fun restoreMediaAssociationEntry(
+    entry: MediaAssociationSnapshotEntry,
+    subtitleAssociationStore: SubtitleAssociationAccess?,
+    lyricsAssociationStore: LyricsAssociationAccess?,
+) {
+    entry.subtitle?.let { subtitle ->
+        val store = checkNotNull(subtitleAssociationStore) { "未注入外挂字幕存储，无法恢复字幕关联" }
+        check(store.put(entry.mediaUri, subtitle)) { "恢复外挂字幕关联失败 mediaId=${entry.mediaId}" }
+    }
+    if (entry.subtitleAutoMatchDismissed) {
+        val store = checkNotNull(subtitleAssociationStore) { "未注入外挂字幕存储，无法恢复字幕自动匹配关闭标记" }
+        store.dismissAutoMatch(entry.mediaUri)
+    }
+    entry.lyricsUri?.let { lyricsUri ->
+        val store = checkNotNull(lyricsAssociationStore) { "未注入外挂歌词存储，无法恢复歌词关联" }
+        check(store.put(entry.mediaUri, lyricsUri)) { "恢复外挂歌词关联失败 mediaId=${entry.mediaId}" }
+    }
+    if (entry.lyricsAutoMatchDismissed) {
+        val store = checkNotNull(lyricsAssociationStore) { "未注入外挂歌词存储，无法恢复歌词自动匹配关闭标记" }
+        store.dismissAutoMatch(entry.mediaUri)
+    }
+}
+
 internal object MediaAssociationSnapshotCodec {
     private const val KEY_ENTRIES = "entries"
     private const val KEY_MEDIA_ID = "mediaId"
