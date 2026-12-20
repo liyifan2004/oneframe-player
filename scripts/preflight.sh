@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 发布前统一门禁：文档同构、设计采用度基线、单元测试与 Lint；传 --with-device-tests 时追加仪器测试与主题巡检。
+# 发布前统一门禁：文档同构、设计采用度基线、UX 静态审计、单元测试与 Lint；传 --with-device-tests 时追加仪器测试与主题巡检。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,6 +25,12 @@ python3 scripts/docs-gate.py
 
 echo "==> 设计系统采用度基线（scripts/design-adoption-audit.py --check）"
 python3 scripts/design-adoption-audit.py --check
+
+echo "==> UX 静态审计自测（python3 -m unittest discover -s scripts/tests -p 'test_*.py'）"
+python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+
+echo "==> UX 静态审计棘轮（scripts/ux-static-audit.py --check）"
+python3 scripts/ux-static-audit.py --check
 
 echo "==> 商店素材命名与尺寸（docs/design-assets/store）"
 python3 - <<'PY'
