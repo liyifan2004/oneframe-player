@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、AndroidJUnit4、ApplicationProvider、InstrumentationRegistry、PackageManager、AppWidgetManager、Intent/Uri/ComponentName、android.content.pm.ServiceInfo、PlaybackService、PlaybackMediaButtonReceiver、ScreenRecordingService、PlaybackTileService、ContinueWatchingWidgetProvider、ShortcutActions、MainActivity 与 androidx.test.uiautomator（UiDevice、By、Until）
-[OUTPUT]: 导出 SystemComponentsInstrumentedTest（静态快捷方式/深链/分享意图可解析到 MainActivity、MediaSession 播放服务与录屏服务清单声明及前台服务类型、挂件接收器非导出且忽略无令牌切换广播、UiAutomator 先唤醒屏幕、解除锁屏并收起通知栏再启动 oneframe 目录深链使 MainActivity 进入前台，4 个系统集成交互仪器测试）
-[POS]: androidTest/system 的系统清单与组件集成测试。验证 Manifest intent-filter、服务导出与前台类型、挂件广播信任边界，以及经系统启动器打开深链宿主的端到端行为；深链用例显式建立设备可交互前提，失败信息带屏幕与前台包名。
+[OUTPUT]: 导出 SystemComponentsInstrumentedTest（静态快捷方式/深链/分享意图可解析到 MainActivity、MediaSession 播放服务与录屏服务清单声明及前台服务类型、挂件接收器非导出且忽略无令牌切换广播、UiAutomator 先唤醒屏幕、解除锁屏并收起通知栏再启动 oneframe 目录深链使 MainActivity 进入前台，失败时附带焦点窗口与 logcat 尾部取证，4 个系统集成交互仪器测试）
+[POS]: androidTest/system 的系统清单与组件集成测试。验证 Manifest intent-filter、服务导出与前台类型、挂件广播信任边界，以及经系统启动器打开深链宿主的端到端行为；深链用例显式建立设备可交互前提，失败信息带屏幕与前台包名、焦点窗口、顶层 Activity 与 logcat 尾部取证。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -182,13 +182,41 @@ class SystemComponentsInstrumentedTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         instrumentation.targetContext.startActivity(launchIntent)
+        val inForeground = device.wait(Until.hasObject(By.pkg(packageName)), 15_000L)
         assertTrue(
-            "深链应启动应用并进入前台（screenOn=${device.isScreenOn}，currentPackage=${device.currentPackageName}）",
-            device.wait(Until.hasObject(By.pkg(packageName)), 15_000L),
+            "深链应启动应用并进入前台（screenOn=${device.isScreenOn}，currentPackage=${device.currentPackageName}）" +
+                if (inForeground) "" else "\n${deviceStateDump(device)}",
+            inForeground,
         )
         assertEquals(packageName, device.currentPackageName)
         device.pressBack()
         device.waitForIdle()
+    }
+
+    /** 失败取证：当前焦点窗口、锁屏状态、顶层 Activity 与 logcat 尾部（崩溃、ANR、与本应用相关的窗口日志）。 */
+    private fun deviceStateDump(device: UiDevice): String {
+        fun lines(command: String): List<String> = device.executeShellCommand(command).lineSequence().toList()
+        fun List<String>.matching(vararg keys: String): List<String> = filter { line -> keys.any { key -> line.contains(key) } }.map { line -> line.take(300) }
+        return buildString {
+            appendLine("== focused window ==")
+            lines("dumpsys window")
+                .matching("mCurrentFocus", "mFocusedApp", "mDreamingLockscreen", "mShowingLockscreen")
+                .takeLast(6).forEach(::appendLine)
+            appendLine("== top activity ==")
+            lines("dumpsys activity activities")
+                .matching("topResumedActivity", "mResumedActivity")
+                .take(4).forEach(::appendLine)
+            appendLine("== events (anr / crash / process) ==")
+            lines("logcat -d -b events -t 400")
+                .matching("am_anr", "am_crash", "am_proc_died")
+                .takeLast(20).forEach(::appendLine)
+            appendLine("== crash buffer (tail) ==")
+            lines("logcat -d -b crash -t 40").takeLast(20).forEach(::appendLine)
+            appendLine("== main (oneframe / ANR / FATAL) ==")
+            lines("logcat -d -t 1500")
+                .matching("oneframe", "ANR", "FATAL", "AndroidRuntime", "not responding")
+                .takeLast(40).forEach(::appendLine)
+        }
     }
 
     /** 唤醒屏幕、解除锁屏并收起通知栏：息屏或通知栏持有窗口焦点时，启动的 Activity 不会显示在前台。 */
