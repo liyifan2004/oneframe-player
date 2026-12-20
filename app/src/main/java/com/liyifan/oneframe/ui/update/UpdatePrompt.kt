@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest、android.content.（Context/Intent）、android.content.pm.PackageManager、android.net.Uri、android.os.Build、android.provider.Settings、androidx.core.content.ContextCompat、Compose Material3（Surface、Text、MaterialTheme、TextFieldDefaults.MinHeight）、Compose runtime（DisposableEffect）、foundation（layout、FlowRow、focusable、interaction.MutableInteractionSource、verticalScroll、rememberScrollState、imePadding）、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton、initialFocusGroup、appFocusRing、appTopBarHeight、appTopSafeInsets、rememberTelevisionOrKeyboardInput）、ui.focus（FocusDirection、FocusRequester、focusRequester、onFocusChanged）、ui.platform（LocalContext、LocalDensity、LocalFocusManager）、ui.settings.LocalAppSettingsRepository、ui.navigation（AppTopBarObstruction、CurrentAppRoute、Routes）、ui.player（PipModeState、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）、update.UpdateManager/UpdateUiState/shouldShowPrompt/isSkippedUpdate/readyUpdateNeedsInstallPermission/canCancelAutoDownload/UpdateRetryNetworkAction/resolveUpdateRetryNetworkAction/shouldShowUpdateNotificationPermissionGuide、ui.theme（含 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
-[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（就绪+错误优先展示错误文案）（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，忽略与稍后按钮经 FlowRow 按 8dp 控件间距自动换行适配大字号窄屏，权限未开启返回后提示仍未授权，正文限高 dialogMaxHeight 并可滚动且 imePadding 避让软键盘保持按钮可达，正文保留单一 liveRegion 语义，标题 heading 语义，忽略确认经 skipTriggerRequester 归还焦点）、UpdateStatusBannerHost（Android 13+ 未授予通知权限且正在下载或等待 Wi-Fi 时在横幅内展示「播放与更新通知共用权限、下载继续但通知不显示」说明与「开启通知」入口，经 markAppInitiatedExternalIntent + launchAppInitiatedExternalActivity(suppressPause = false) 打开系统通知设置并以应用详情设置回退，读取 CurrentAppRoute.route 按路由精确计算顶栏偏移（播放页 Routes.PLAYER 或 player/ 路由经 resolveGlobalBannerVisible 隐藏横幅避免遮挡视频画面与拦截点击）：Search 含顶栏与按当前字体倍率及 labelMedium/bodyMedium 行高动态计算的搜索输入框高度、Folder 含副标题顶栏、该页第二操作行高度与读取 AppTopBarObstruction.extraHeightDp 的搜索展开/多选操作栏动态遮挡高度（仅目录路由叠加且负值按 0 处理）、Tags 等带副标题页按 appTopBarHeight(hasSubtitle = true)、普通页按 hasSubtitle = false，再叠加 appTopSafeInsets 状态栏安全区（TV 顶部过扫描已含其中、偏移规则不再重复叠加），无定时自动收起、可手动关闭且 TV/键盘下关闭前先 moveFocus 归还应用内容焦点、状态变化重新显示，消息与操作区上下/FlowRow（纵向间距 8dp）排版适配窄屏与 2.0× 字体，就绪横幅缺安装权限时切换「去开启安装权限」按钮、安装权限说明与 stateDescription，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」，下载中也提供「取消自动下载」，横幅容器使用 surfaceElevated 底色与留白分层、无非交互外框，下载进度条带「更新下载进度」contentDescription 与已下载百分比 stateDescription）、UpdateSettingsCard（Android 13+ 未授予通知权限且非离线时展示播放与更新同权说明、下载继续但通知不显示的提示与「开启通知」按钮，经 markAppInitiatedExternalIntent + launchAppInitiatedExternalActivity(suppressPause = false) 跳系统通知设置并随生命周期恢复刷新权限状态，状态文案仅在全局横幅不可见时启用 liveRegion 避免双节点重复播报、需安装权限时显示安装权限说明并以「去开启安装权限」按钮与 stateDescription 进入授权、就绪版本被忽略时优先显示取消忽略入口、AppLinearProgress 默认高对比轨道/分隔带下载进度条（带更新下载进度 contentDescription 与百分比 stateDescription）与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、自动下载中提供取消自动下载按钮、仅离线模式展示离线影响说明与「去关闭离线模式」按钮（经 LocalAppSettingsRepository.setOfflineMode(false) 与 UpdateManager.setOfflineMode(false) 同步关闭）；已忽略版本取消忽略按钮；无可用操作时保留可聚焦状态行供 Updates 页与 About 页首屏初始焦点落在卡内，操作恢复可聚焦且卡内保持焦点时重新请求焦点到操作区）、updateBannerRouteChrome/updateBannerSearchInputHeight/updateBannerFolderActionRowHeight/updateBannerTopOffset 路由偏移纯规则与 resolveGlobalBannerVisible（播放页隐藏全局横幅）纯规则、isCancelledDownloadOffer 与 updateSettingsCardHasFocusableAction 纯规则、rememberUpdateUiState 组合观察助手；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
-[POS]: ui/update 的更新提示与设置展示组件。所有更新错误提示采用中性 textSecondary/surface 样式（横幅错误图标与设置卡错误状态文字为 textSecondary，不使用错误红），横幅与设置卡经 DisposableEffect 在离开组合时调用 UpdateManager.clearTransientError 自动清除瞬时网络/下载与不兼容提示，关闭横幅时同步清除；全局横幅固定在当前路由顶栏实际结构（含按字体倍率动态计算的搜索输入框、目录副标题顶栏、第二操作行与经 AppTopBarObstruction.extraHeightDp 读取的搜索展开/多选操作栏动态高度、带副标题页）之下避免遮挡返回/搜索/输入框/导入，搜索输入框行高先以 fontScale=1f 的 Density 取未缩放基准 dp 再交 updateBannerSearchInputHeight 统一乘一次字体倍率，TV 顶部过扫描仅由 appTopSafeInsets 提供一次；全局横幅在播放页（Routes.PLAYER 或 player/ 路由）隐藏避免叠加视频画面与拦截点击，DisposableEffect 仍随路由变化清理瞬时错误；更新状态同一时刻只由横幅或设置卡之一播报。状态横幅 liveRegion 仅挂在阶段消息 Text（下载百分比单独文本不播报）；两处进度条经 contentDescription/stateDescription 向 TalkBack 提供更新下载上下文与进度；错误重试先经 resolveUpdateRetryNetworkAction 区分无网络（直接调用 retryDownload 写入网络不可用错误、不弹移动数据确认）、不计费网络（立即重试）与计费网络（先经移动网络确认弹窗，经确认才 requireUnmetered=false 立即下载）；就绪与错误并存时弹窗正文与全局横幅、设置卡状态优先展示错误文案（多段正文经 update_prompt_with_*_format 与 update_banner_error_with_ready_permission_format 中英占位符资源本地化拼接，避免代码内手工换行符），横幅错误操作转为安装；MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppAlertDialog 包装，正文限高可滚动并 imePadding）；忽略此版本先弹 AppAlertDialog 确认（确认按钮用 accent 主色而非危险红，仅删除/移除等不可逆操作使用 error），就绪或可用版本被忽略后设置卡均显示取消忽略并重新检查入口，手动检查清除忽略；就绪版本缺少安装权限时设置卡显示说明与去开启安装权限按钮；等待 Wi-Fi 与自动下载中均可取消自动下载；等待 Wi-Fi 时默认继续等待，使用移动网络下载前弹确认说明可能产生流量费用；设置页与关于页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口，关于页显式保持 statusFocusableWhenDisabled = true 可聚焦状态行；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源；全部文案取自 strings_update 资源（含多段正文占位符格式）。打开系统通知设置与应用详情回退两处单向外部跳转均以 launchAppInitiatedExternalActivity(suppressPause = false) 启动：仅经 markAppInitiatedExternalIntent 与守卫标记抑制自动画中画，不抑制后台暂停，避免从播放器进入更新提示后点跳转关闭后台播放仍继续播放；双回退均失败时清除抑制标记。
+[INPUT]: 依赖 android.Manifest、android.content.（Context/Intent）、android.content.pm.PackageManager、android.net.Uri、android.os.Build、android.provider.Settings、androidx.core.content.ContextCompat、Compose Material3（Surface、Text、MaterialTheme、TextFieldDefaults.MinHeight）、Compose runtime（DisposableEffect、remember）、foundation（layout、FlowRow、focusable、interaction.MutableInteractionSource、heightIn）、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、paneTitle、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppBottomSheet、AppButton、AppButtonVariant、AppConfirmSheet、AppConfirmSheetTexts、AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、initialFocusGroup、appFocusRing、appTopBarHeight、appTopSafeInsets、rememberFocusReturnOnDismiss、rememberTelevisionOrKeyboardInput）、ui.focus（FocusDirection、FocusRequester、focusRequester、onFocusChanged）、ui.platform（LocalContext、LocalDensity、LocalFocusManager）、ui.settings.LocalAppSettingsRepository、ui.navigation（AppTopBarObstruction、CurrentAppRoute、Routes）、ui.player（PipModeState、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）、update.UpdateManager/UpdateUiState/shouldShowPrompt/isSkippedUpdate/readyUpdateNeedsInstallPermission/canCancelAutoDownload/UpdateRetryNetworkAction/resolveUpdateRetryNetworkAction/shouldShowUpdateNotificationPermissionGuide、ui.theme（AppTextStyles、Motion、appDesignPalette 与 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
+[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（就绪+错误优先展示错误文案）（按 shouldShowPrompt 决定可见性，经 AppBottomSheet 自定义底部弹层承载并声明 paneTitle：标题 AppTextStyles.heading 与 heading 语义、正文 AppTextStyles.body 与单一 liveRegion 语义且不自行限高滚动（弹层内容区统一滚动、最大高 90%）、主操作「立即更新」/「去开启安装权限」用 primary、「稍后」用 secondary、「忽略此版本」用 ghost，忽略与稍后按钮经 FlowRow 按 8dp 控件间距自动换行适配大字号窄屏，权限未开启返回后提示仍未授权；忽略确认改用 AppConfirmSheet 并保留原确认/取消文案资源，`rememberFocusReturnOnDismiss` 经 skipTriggerRequester 归还焦点）、UpdateStatusBannerHost（Android 13+ 未授予通知权限且正在下载或等待 Wi-Fi 时在横幅内展示「播放与更新通知共用权限、下载继续但通知不显示」说明与「开启通知」入口，经 markAppInitiatedExternalIntent + launchAppInitiatedExternalActivity(suppressPause = false) 打开系统通知设置并以应用详情设置回退，移动网络下载两处确认改用 AppConfirmSheet 并经 `rememberFocusReturnOnDismiss` 归还横幅操作焦点，读取 CurrentAppRoute.route 按路由精确计算顶栏偏移（播放页 Routes.PLAYER 或 player/ 路由经 resolveGlobalBannerVisible 隐藏横幅避免遮挡视频画面与拦截点击）：Search 含顶栏与按当前字体倍率及 labelMedium/bodyMedium 行高动态计算的搜索输入框高度、Folder 含副标题顶栏、该页第二操作行高度与读取 AppTopBarObstruction.extraHeightDp 的搜索展开/多选操作栏动态遮挡高度（仅目录路由叠加且负值按 0 处理）、Tags 等带副标题页按 appTopBarHeight(hasSubtitle = true)、普通页按 hasSubtitle = false，再叠加 appTopSafeInsets 状态栏安全区（TV 顶部过扫描已含其中、偏移规则不再重复叠加），进场经 fadeIn(Motion.Enter.spec) + slideInVertically(Motion.shortSpring<IntOffset>()) 位移 Motion.Enter.offsetY（8dp→0），出场经 fadeOut(Motion.Exit.spec) + slideOutVertically(Motion.microSpring<IntOffset>()) 位移 Motion.Exit.offsetY（0→4dp），无定时自动收起、可手动关闭且 TV/键盘下关闭前先 moveFocus 归还应用内容焦点、状态变化重新显示，消息与操作区上下/FlowRow（纵向间距 8dp）排版适配窄屏与 2.0× 字体，就绪横幅缺安装权限时切换「去开启安装权限」按钮、安装权限说明与 stateDescription，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」，下载中也提供「取消自动下载」，横幅容器使用 surfaceElevated 底色与留白分层、无非交互外框，下载进度条带「更新下载进度」contentDescription 与已下载百分比 stateDescription）、UpdateSettingsCard（Android 13+ 未授予通知权限且非离线时展示播放与更新同权说明、下载继续但通知不显示的提示与「开启通知」按钮，经 markAppInitiatedExternalIntent + launchAppInitiatedExternalActivity(suppressPause = false) 跳系统通知设置并随生命周期恢复刷新权限状态，状态文案仅在全局横幅不可见时启用 liveRegion 避免双节点重复播报、需安装权限时显示安装权限说明并以「去开启安装权限」按钮与 stateDescription 进入授权、就绪版本被忽略时优先显示取消忽略入口、AppLinearProgress 默认高对比轨道/分隔带下载进度条（带更新下载进度 contentDescription 与百分比 stateDescription）与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认 AppConfirmSheet（焦点归还经 `rememberFocusReturnOnDismiss` 指向移动数据下载或重试触发 requester）、自动下载中提供取消自动下载按钮、仅离线模式展示离线影响说明与「去关闭离线模式」按钮（经 LocalAppSettingsRepository.setOfflineMode(false) 与 UpdateManager.setOfflineMode(false) 同步关闭）；已忽略版本取消忽略按钮；无可用操作时保留可聚焦状态行供 Updates 页与 About 页首屏初始焦点落在卡内，操作恢复可聚焦且卡内保持焦点时重新请求焦点到操作区）、updateBannerRouteChrome/updateBannerSearchInputHeight/updateBannerFolderActionRowHeight/updateBannerTopOffset 路由偏移纯规则与 resolveGlobalBannerVisible（播放页隐藏全局横幅）纯规则、isCancelledDownloadOffer 与 updateSettingsCardHasFocusableAction 纯规则、rememberUpdateUiState 组合观察助手；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
+[POS]: ui/update 的更新提示与设置展示组件。所有更新错误提示采用中性 textSecondary/surface 样式（横幅错误图标与设置卡错误状态文字为 textSecondary，不使用错误红），横幅与设置卡经 DisposableEffect 在离开组合时调用 UpdateManager.clearTransientError 自动清除瞬时网络/下载与不兼容提示，关闭横幅时同步清除；全局横幅固定在当前路由顶栏实际结构（含按字体倍率动态计算的搜索输入框、目录副标题顶栏、第二操作行与经 AppTopBarObstruction.extraHeightDp 读取的搜索展开/多选操作栏动态高度、带副标题页）之下避免遮挡返回/搜索/输入框/导入，搜索输入框行高先以 fontScale=1f 的 Density 取未缩放基准 dp 再交 updateBannerSearchInputHeight 统一乘一次字体倍率，TV 顶部过扫描仅由 appTopSafeInsets 提供一次；全局横幅在播放页（Routes.PLAYER 或 player/ 路由）隐藏避免叠加视频画面与拦截点击，DisposableEffect 仍随路由变化清理瞬时错误；更新状态同一时刻只由横幅或设置卡之一播报。状态横幅 liveRegion 仅挂在阶段消息 Text（下载百分比单独文本不播报）；两处进度条经 contentDescription/stateDescription 向 TalkBack 提供更新下载上下文与进度；错误重试先经 resolveUpdateRetryNetworkAction 区分无网络（直接调用 retryDownload 写入网络不可用错误、不弹移动数据确认）、不计费网络（立即重试）与计费网络（先经移动网络确认弹层，经确认才 requireUnmetered=false 立即下载）；就绪与错误并存时弹层正文与全局横幅、设置卡状态优先展示错误文案（多段正文经 update_prompt_with_*_format 与 update_banner_error_with_ready_permission_format 中英占位符资源本地化拼接，避免代码内手工换行符），横幅错误操作转为安装；MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppBottomSheet 自定义底部弹层，弹层内容区统一滚动、最大高 90%、可下滑/返回/点遮罩关闭）；忽略此版本先弹 AppConfirmSheet 确认（确认按钮由组件使用 primary accent 而非危险红，仅删除/移除等不可逆操作使用 error），就绪或可用版本被忽略后设置卡均显示取消忽略并重新检查入口，手动检查清除忽略；就绪版本缺少安装权限时设置卡显示说明与去开启安装权限按钮；等待 Wi-Fi 与自动下载中均可取消自动下载；等待 Wi-Fi 时默认继续等待，使用移动网络下载前弹 AppConfirmSheet 确认说明可能产生流量费用；设置页与关于页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口，关于页显式保持 statusFocusableWhenDisabled = true 可聚焦状态行；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源；全部文案取自 strings_update 资源（含多段正文占位符格式）。打开系统通知设置与应用详情回退两处单向外部跳转均以 launchAppInitiatedExternalActivity(suppressPause = false) 启动：仅经 markAppInitiatedExternalIntent 与守卫标记抑制自动画中画，不抑制后台暂停，避免从播放器进入更新提示后点跳转关闭后台播放仍继续播放；双回退均失败时清除抑制标记。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,7 +15,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -33,13 +32,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -71,18 +67,23 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppBottomSheet
+import com.liyifan.oneframe.ui.components.AppButton
+import com.liyifan.oneframe.ui.components.AppButtonVariant
 import com.liyifan.oneframe.ui.components.AppCardContainer
+import com.liyifan.oneframe.ui.components.AppConfirmSheet
+import com.liyifan.oneframe.ui.components.AppConfirmSheetTexts
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppLinearProgress
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -92,6 +93,7 @@ import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.components.appTopBarHeight
 import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.initialFocusGroup
+import com.liyifan.oneframe.ui.components.rememberFocusReturnOnDismiss
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.navigation.AppTopBarObstruction
 import com.liyifan.oneframe.ui.navigation.CurrentAppRoute
@@ -105,10 +107,11 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.MotionDuration
-import com.liyifan.oneframe.ui.theme.MotionEasing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.update.UpdateGlobalBannerKind
 import com.liyifan.oneframe.update.UpdateManager
@@ -145,6 +148,11 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
     var permissionRequested by rememberSaveable { mutableStateOf(false) }
     var returnedFromPermission by rememberSaveable { mutableStateOf(false) }
     val readyVersion = state.readyVersionName
+    val skipConfirmVisible = readyVersion != null && skipConfirmVersion == readyVersion
+    rememberFocusReturnOnDismiss(
+        visible = skipConfirmVisible,
+        restoreRequester = skipTriggerRequester,
+    )
     LaunchedEffect(readyVersion) {
         permissionRequested = false
         returnedFromPermission = false
@@ -164,173 +172,118 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
     ) {
         return
     }
-    AppAlertDialog(
+    val palette = appDesignPalette
+    val promptTitle = stringResource(R.string.update_new_version_ready, readyVersion)
+    AppBottomSheet(
         onDismissRequest = updateManager::dismissPrompt,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = appColors.surfaceElevated,
-        titleContentColor = appColors.textPrimary,
-        textContentColor = appColors.textSecondary,
-        title = {
-            Text(
-                text = stringResource(R.string.update_new_version_ready, readyVersion),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
+        modifier = Modifier.semantics { paneTitle = promptTitle },
+    ) {
+        val baseText = if (state.needsInstallPermission) {
+            stringResource(R.string.update_prompt_needs_permission)
+        } else {
+            stringResource(R.string.update_prompt_ready)
+        }
+        val errorText = if (state.hasError) localizedUpdateError(state) else null
+        val permissionStillMissing = state.needsInstallPermission &&
+            permissionRequested &&
+            returnedFromPermission
+        val permissionStillMissingText = stringResource(R.string.update_prompt_permission_still_missing)
+        val promptText = when {
+            errorText != null && permissionStillMissing -> stringResource(
+                R.string.update_prompt_with_error_and_permission_missing_format,
+                baseText,
+                errorText,
+                permissionStillMissingText,
             )
-        },
-        text = {
-            val baseText = if (state.needsInstallPermission) {
-                stringResource(R.string.update_prompt_needs_permission)
-            } else {
-                stringResource(R.string.update_prompt_ready)
-            }
-            val errorText = if (state.hasError) localizedUpdateError(state) else null
-            val permissionStillMissing = state.needsInstallPermission &&
-                permissionRequested &&
-                returnedFromPermission
-            val permissionStillMissingText = stringResource(R.string.update_prompt_permission_still_missing)
-            val promptText = when {
-                errorText != null && permissionStillMissing -> stringResource(
-                    R.string.update_prompt_with_error_and_permission_missing_format,
-                    baseText,
-                    errorText,
-                    permissionStillMissingText,
-                )
-                errorText != null -> stringResource(
-                    R.string.update_prompt_with_error_format,
-                    baseText,
-                    errorText,
-                )
-                permissionStillMissing -> stringResource(
-                    R.string.update_prompt_with_permission_missing_format,
-                    baseText,
-                    permissionStillMissingText,
-                )
-                else -> baseText
-            }
-            Column(
-                modifier = Modifier
-                    .heightIn(max = AppLayout.dialogMaxHeight)
-                    .verticalScroll(rememberScrollState())
-                    .imePadding(),
-            ) {
-                Text(
-                    text = promptText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-        },
-        confirmButton = {
-            val confirmStateDescription = if (state.needsInstallPermission) {
-                stringResource(R.string.update_install_permission_state)
-            } else {
-                stringResource(R.string.update_install_version_state, readyVersion)
-            }
-            AppTextButton(
-                onClick = {
-                    if (state.needsInstallPermission) {
-                        permissionRequested = true
-                    }
-                    updateManager.startInstall()
+            errorText != null -> stringResource(
+                R.string.update_prompt_with_error_format,
+                baseText,
+                errorText,
+            )
+            permissionStillMissing -> stringResource(
+                R.string.update_prompt_with_permission_missing_format,
+                baseText,
+                permissionStillMissingText,
+            )
+            else -> baseText
+        }
+        Text(
+            text = promptTitle,
+            style = AppTextStyles.heading,
+            color = palette.textPrimary,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(Spacing.s8))
+        Text(
+            text = promptText,
+            style = AppTextStyles.body,
+            color = palette.textSecondary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        Spacer(Modifier.height(Spacing.s12))
+        val confirmStateDescription = if (state.needsInstallPermission) {
+            stringResource(R.string.update_install_permission_state)
+        } else {
+            stringResource(R.string.update_install_version_state, readyVersion)
+        }
+        AppButton(
+            text = stringResource(
+                if (state.needsInstallPermission) {
+                    R.string.update_open_install_permission
+                } else {
+                    R.string.update_now
                 },
-                modifier = Modifier.semantics {
-                    stateDescription = confirmStateDescription
-                },
-            ) {
-                Text(
-                    text = stringResource(
-                        if (state.needsInstallPermission) {
-                            R.string.update_open_install_permission
-                        } else {
-                            R.string.update_now
-                        },
-                    ),
-                    color = appColors.accent,
-                )
-            }
-        },
-        dismissButton = {
-            val skipStateDescription = stringResource(R.string.update_skip_version_state)
+            ),
+            onClick = {
+                if (state.needsInstallPermission) {
+                    permissionRequested = true
+                }
+                updateManager.startInstall()
+            },
+            variant = AppButtonVariant.Primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { stateDescription = confirmStateDescription },
+        )
+        Spacer(Modifier.height(AppSpacing.controlGap))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        ) {
             val laterStateDescription = stringResource(R.string.update_later_state)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            ) {
-                AppTextButton(
-                    onClick = { skipConfirmVersion = readyVersion },
-                    modifier = Modifier
-                        .focusRequester(skipTriggerRequester)
-                        .semantics {
-                            stateDescription = skipStateDescription
-                        },
-                ) {
-                    Text(
-                        text = stringResource(R.string.update_skip_version),
-                        color = appColors.textSecondary,
-                    )
-                }
-                AppTextButton(
-                    onClick = updateManager::dismissPrompt,
-                    modifier = Modifier.semantics { stateDescription = laterStateDescription },
-                ) {
-                    Text(
-                        text = stringResource(R.string.update_later),
-                        color = appColors.textSecondary,
-                    )
-                }
-            }
-        },
-    )
-    if (skipConfirmVersion == readyVersion) {
-        AppAlertDialog(
-            onDismissRequest = { skipConfirmVersion = null },
-            initialFocus = AlertDialogInitialFocus.DISMISS,
-            returnFocusRequester = skipTriggerRequester,
-            shape = MaterialTheme.shapes.extraLarge,
-            containerColor = appColors.surfaceElevated,
-            titleContentColor = appColors.textPrimary,
-            textContentColor = appColors.textSecondary,
-            title = {
-                Text(
-                    text = stringResource(R.string.update_skip_confirm_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() },
-                )
+            AppButton(
+                text = stringResource(R.string.update_later),
+                onClick = updateManager::dismissPrompt,
+                variant = AppButtonVariant.Secondary,
+                modifier = Modifier.semantics { stateDescription = laterStateDescription },
+            )
+            val skipStateDescription = stringResource(R.string.update_skip_version_state)
+            AppButton(
+                text = stringResource(R.string.update_skip_version),
+                onClick = { skipConfirmVersion = readyVersion },
+                variant = AppButtonVariant.Ghost,
+                modifier = Modifier
+                    .focusRequester(skipTriggerRequester)
+                    .semantics { stateDescription = skipStateDescription },
+            )
+        }
+    }
+    if (skipConfirmVisible) {
+        AppConfirmSheet(
+            texts = AppConfirmSheetTexts(
+                title = stringResource(R.string.update_skip_confirm_title),
+                message = stringResource(R.string.update_skip_confirm_message, readyVersion),
+                confirmText = stringResource(R.string.update_skip_confirm_action),
+                dismissText = stringResource(R.string.update_cancel),
+            ),
+            onConfirm = {
+                skipConfirmVersion = null
+                updateManager.skipCurrentVersion()
             },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = AppLayout.dialogMaxHeight)
-                        .verticalScroll(rememberScrollState())
-                        .imePadding(),
-                ) {
-                    Text(
-                        text = stringResource(R.string.update_skip_confirm_message, readyVersion),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            },
-            confirmButton = {
-                AppTextButton(
-                    onClick = {
-                        skipConfirmVersion = null
-                        updateManager.skipCurrentVersion()
-                    },
-                ) {
-                    Text(
-                        text = stringResource(R.string.update_skip_confirm_action),
-                        color = appColors.accent,
-                    )
-                }
-            },
-            dismissButton = {
-                AppTextButton(onClick = { skipConfirmVersion = null }) {
-                    Text(
-                        text = stringResource(R.string.update_cancel),
-                        color = appColors.textSecondary,
-                    )
-                }
-            },
+            onDismiss = { skipConfirmVersion = null },
         )
     }
 }
@@ -348,6 +301,8 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
     val normalTopBarHeight = appTopBarHeight(hasSubtitle = false)
     val subtitledTopBarHeight = appTopBarHeight(hasSubtitle = true)
     val density = LocalDensity.current
+    val bannerEnterOffsetPx = remember(density) { with(density) { Motion.Enter.offsetY.roundToPx() } }
+    val bannerExitOffsetPx = remember(density) { with(density) { Motion.Exit.offsetY.roundToPx() } }
     // toDp() 会按当前 fontScale 缩放 sp；先以 fontScale=1f 取未缩放基准行高，交由纯规则统一乘一次字体倍率。
     val baseTextDensity = Density(density.density, fontScale = 1f)
     val searchInputHeight = updateBannerSearchInputHeight(
@@ -397,26 +352,32 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
         dismissedKey != currentKey
     var confirmMobileDownload by rememberSaveable { mutableStateOf(false) }
     var confirmMobileRetry by rememberSaveable { mutableStateOf(false) }
+    rememberFocusReturnOnDismiss(
+        visible = confirmMobileDownload,
+        restoreRequester = bannerActionFocusRequester,
+    )
+    rememberFocusReturnOnDismiss(
+        visible = confirmMobileRetry,
+        restoreRequester = bannerActionFocusRequester,
+    )
     if (confirmMobileDownload) {
-        MobileDownloadConfirmDialog(
+        MobileDownloadConfirmSheet(
             versionName = state.availableVersionName.orEmpty(),
             onConfirm = {
                 confirmMobileDownload = false
                 updateManager.downloadOnCurrentNetwork()
             },
             onDismiss = { confirmMobileDownload = false },
-            returnFocusRequester = bannerActionFocusRequester,
         )
     }
     if (confirmMobileRetry) {
-        MobileDownloadConfirmDialog(
+        MobileDownloadConfirmSheet(
             versionName = state.availableVersionName.orEmpty(),
             onConfirm = {
                 confirmMobileRetry = false
                 updateManager.retryDownload(requireUnmetered = false)
             },
             onDismiss = { confirmMobileRetry = false },
-            returnFocusRequester = bannerActionFocusRequester,
         )
     }
     val requestRetry: () -> Unit = {
@@ -441,12 +402,14 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
     ) {
         AnimatedVisibility(
             visible = visible,
-            enter = slideInVertically(
-                tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate),
-            ) { -it } + fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)),
-            exit = slideOutVertically(
-                tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate),
-            ) { -it } + fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)),
+            enter = fadeIn(animationSpec = Motion.Enter.spec) +
+                slideInVertically(animationSpec = Motion.shortSpring<IntOffset>()) {
+                    bannerEnterOffsetPx
+                },
+            exit = fadeOut(animationSpec = Motion.Exit.spec) +
+                slideOutVertically(animationSpec = Motion.microSpring<IntOffset>()) {
+                    bannerExitOffsetPx
+                },
         ) {
             if (bannerKind != null) {
                 UpdateStatusBanner(
@@ -930,26 +893,32 @@ fun UpdateSettingsCard(
     val cancelAutoDownload: () -> Unit = updateManager::cancelWaitingDownload
     val mobileDownloadTriggerRequester = remember { FocusRequester() }
     val retryTriggerRequester = remember { FocusRequester() }
+    rememberFocusReturnOnDismiss(
+        visible = confirmMobileDownload,
+        restoreRequester = mobileDownloadTriggerRequester,
+    )
+    rememberFocusReturnOnDismiss(
+        visible = confirmMobileRetry,
+        restoreRequester = retryTriggerRequester,
+    )
     if (confirmMobileDownload) {
-        MobileDownloadConfirmDialog(
+        MobileDownloadConfirmSheet(
             versionName = state.availableVersionName.orEmpty(),
             onConfirm = {
                 confirmMobileDownload = false
                 updateManager.downloadOnCurrentNetwork()
             },
             onDismiss = { confirmMobileDownload = false },
-            returnFocusRequester = mobileDownloadTriggerRequester,
         )
     }
     if (confirmMobileRetry) {
-        MobileDownloadConfirmDialog(
+        MobileDownloadConfirmSheet(
             versionName = state.availableVersionName.orEmpty(),
             onConfirm = {
                 confirmMobileRetry = false
                 updateManager.retryDownload(requireUnmetered = false)
             },
             onDismiss = { confirmMobileRetry = false },
-            returnFocusRequester = retryTriggerRequester,
         )
     }
     val requestRetry: () -> Unit = {
@@ -1177,54 +1146,25 @@ fun UpdateSettingsCard(
 }
 
 @Composable
-private fun MobileDownloadConfirmDialog(
+private fun MobileDownloadConfirmSheet(
     versionName: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    returnFocusRequester: FocusRequester? = null,
 ) {
     val message = if (versionName.isNotBlank()) {
         stringResource(R.string.update_mobile_confirm_message, versionName)
     } else {
         stringResource(R.string.update_mobile_confirm_message_generic)
     }
-    AppAlertDialog(
-        onDismissRequest = onDismiss,
-        initialFocus = AlertDialogInitialFocus.DISMISS,
-        returnFocusRequester = returnFocusRequester,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = appColors.surfaceElevated,
-        titleContentColor = appColors.textPrimary,
-        textContentColor = appColors.textSecondary,
-        title = {
-            Text(
-                text = stringResource(R.string.update_mobile_confirm_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
-        },
-        text = {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        },
-        confirmButton = {
-            AppTextButton(onClick = onConfirm) {
-                Text(
-                    text = stringResource(R.string.update_mobile_confirm_action),
-                    color = appColors.accent,
-                )
-            }
-        },
-        dismissButton = {
-            AppTextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.update_cancel),
-                    color = appColors.textSecondary,
-                )
-            }
-        },
+    AppConfirmSheet(
+        texts = AppConfirmSheetTexts(
+            title = stringResource(R.string.update_mobile_confirm_title),
+            message = message,
+            confirmText = stringResource(R.string.update_mobile_confirm_action),
+            dismissText = stringResource(R.string.update_cancel),
+        ),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
     )
 }
 
