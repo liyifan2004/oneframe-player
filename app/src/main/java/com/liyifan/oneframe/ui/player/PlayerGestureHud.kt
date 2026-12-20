@@ -1,0 +1,149 @@
+/*
+[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn、fadeOut、slideInVertically、slideOutVertically、animate.core.SpringSpec）、foundation.layout（Box、fillMaxSize、offset、padding）、Material3（Surface、Text）、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、platform.LocalDensity、semantics.LiveRegionMode/liveRegion/semantics）、ui.components.AppHudPill、ui.theme（AppRadii、AppSize、AppTextStyles、MediaOverlayTokens、Motion、Spacing、tabular）、kotlin.math.abs/roundToLong、java.util.Locale
+[OUTPUT]: 导出 PlayerSeekAccumulationHud(visible, accumulatedMs, modifier)（「−3s」/「+7s」，负号 U+2212，等宽数字）、PlayerTemporarySpeedHud(visible, speed, modifier)（「2.0×」一位小数等宽数字）、PlayerLockedSpeedPill(speed, onRelease, modifier)（基于 W0 AppHudPill 的常驻胶囊，点击取消锁定倍速）与 internal formatSeekAccumulation / formatSpeedMultiplier
+[POS]: ui/player 的区域 + 序列手势 HUD 纯展示组件，无播放器依赖、无业务状态。前两个沿用现有播放器 HUD 摆位（居中上移 AppSize.PlayerHudVerticalOffset）且不可点击，进出场走 Motion spring；锁定倍速胶囊直接复用 AppHudPill 的触觉热区、提示气泡与语义。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import com.liyifan.oneframe.ui.components.AppHudPill
+import com.liyifan.oneframe.ui.theme.AppRadii
+import com.liyifan.oneframe.ui.theme.AppSize
+import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.Motion
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.tabular
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToLong
+
+private const val MILLIS_PER_SECOND: Long = 1_000L
+private const val MINUS_SIGN: String = "\u2212"
+private const val PLUS_SIGN: String = "+"
+private const val SPEED_FORMAT_PATTERN: String = "%.1f\u00D7"
+private const val LOCKED_SPEED_PILL_HINT: String = "点击取消锁定倍速"
+
+private val HudEnterSlideSpec: SpringSpec<IntOffset> = SpringSpec(
+    dampingRatio = Motion.Enter.spec.dampingRatio,
+    stiffness = Motion.Enter.spec.stiffness,
+)
+
+private val HudExitSlideSpec: SpringSpec<IntOffset> = SpringSpec(
+    dampingRatio = Motion.Exit.spec.dampingRatio,
+    stiffness = Motion.Exit.spec.stiffness,
+)
+
+internal fun formatSeekAccumulation(accumulatedMs: Long): String {
+    val seconds = (abs(accumulatedMs).toDouble() / MILLIS_PER_SECOND).roundToLong()
+    val sign = when {
+        accumulatedMs < 0L -> MINUS_SIGN
+        accumulatedMs > 0L -> PLUS_SIGN
+        else -> ""
+    }
+    return "$sign${seconds}s"
+}
+
+internal fun formatSpeedMultiplier(speed: Float): String = String.format(Locale.ROOT, SPEED_FORMAT_PATTERN, speed)
+
+@Composable
+fun PlayerSeekAccumulationHud(
+    visible: Boolean,
+    accumulatedMs: Long,
+    modifier: Modifier = Modifier,
+) {
+    GestureStatusHud(
+        visible = visible,
+        text = formatSeekAccumulation(accumulatedMs),
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun PlayerTemporarySpeedHud(
+    visible: Boolean,
+    speed: Float,
+    modifier: Modifier = Modifier,
+) {
+    GestureStatusHud(
+        visible = visible,
+        text = formatSpeedMultiplier(speed),
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun PlayerLockedSpeedPill(
+    speed: Float?,
+    onRelease: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (speed == null) return
+    AppHudPill(
+        text = formatSpeedMultiplier(speed),
+        hint = LOCKED_SPEED_PILL_HINT,
+        onClick = onRelease,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun GestureStatusHud(
+    visible: Boolean,
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val enterOffsetPx = remember(density) { with(density) { Motion.Enter.offsetY.roundToPx() } }
+    val exitOffsetPx = remember(density) { with(density) { Motion.Exit.offsetY.roundToPx() } }
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedVisibility(
+            visible = visible,
+            modifier = Modifier.offset(y = (-AppSize.PlayerHudVerticalOffset)),
+            enter = fadeIn(animationSpec = Motion.Enter.spec) +
+                slideInVertically(animationSpec = HudEnterSlideSpec) { enterOffsetPx },
+            exit = fadeOut(animationSpec = Motion.Exit.spec) +
+                slideOutVertically(animationSpec = HudExitSlideSpec) { exitOffsetPx },
+        ) {
+            Surface(
+                color = MediaOverlayTokens.scrimStrong,
+                shape = AppRadii.pill,
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    liveRegion = LiveRegionMode.Polite
+                },
+            ) {
+                Text(
+                    text = text,
+                    style = AppTextStyles.label.tabular(),
+                    color = MediaOverlayTokens.OverlayTextPrimary,
+                    modifier = Modifier.padding(horizontal = Spacing.s16, vertical = Spacing.s12),
+                )
+            }
+        }
+    }
+}
