@@ -163,7 +163,7 @@ class SettingsRound22GateTest {
             "§3 登记五档圆角与图标按钮热区 48dp/视觉 40dp",
             shapeSection.contains("| `radiusSmall` | 8dp |") &&
                 shapeSection.contains("| `radiusControl` | 12dp |") &&
-                shapeSection.contains("| `radiusCard` | 18dp |") &&
+                shapeSection.contains("| `radiusCard` | 16dp |") &&
                 shapeSection.contains("| `radiusSheet` | 24dp |") &&
                 shapeSection.contains("| `radiusPill` |") &&
                 shapeSection.contains("| 图标按钮热区 / 视觉 | 48dp / 40dp |"),

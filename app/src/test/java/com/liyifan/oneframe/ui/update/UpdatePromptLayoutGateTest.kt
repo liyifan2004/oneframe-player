@@ -85,17 +85,25 @@ class UpdatePromptLayoutGateTest {
     }
 
     @Test
-    fun banner_action_flow_row_uses_eight_dp_vertical_gap() {
+    fun banner_has_single_close_entry_and_compact_progress_row() {
         val code = code()
-        val bannerFlowRow = block(code, "if (hasAction || hasCancel) {", "if (kind == UpdateGlobalBannerKind.DOWNLOADING)")
         assertTrue(
-            "横幅操作 FlowRow 纵向间距必须为 8dp，避免大字号换行后按钮贴在一起",
-            bannerFlowRow.contains("FlowRow(") &&
-                bannerFlowRow.contains("verticalArrangement = Arrangement.spacedBy(Spacing.s8)"),
+            "下载与等待 Wi-Fi 时右上角关闭按钮统一承担取消自动下载，不再重复文字按钮",
+            code.contains("closeCancelsDownload") &&
+                code.contains("if (view.closeCancelsDownload) view.onCancelAutoDownload else view.onDismiss") &&
+                !code.contains("val hasCancel ="),
         )
         assertFalse(
-            "横幅操作 FlowRow 不得使用 4dp 纵向间距",
-            bannerFlowRow.contains("verticalArrangement = Arrangement.spacedBy(Spacing.s4)"),
+            "横幅操作区不得保留取消自动下载文字按钮",
+            code.contains("R.string.update_cancel_download,\n                                    color") ||
+                Regex("""if \(hasAction \|\| hasCancel\)""").containsMatchIn(code),
+        )
+        assertTrue(
+            "进度条与百分比在同一行，百分比不再挤占消息文本行",
+            code.contains("AppLinearProgress(") &&
+                code.contains("progressPercentText") &&
+                code.contains("UpdateBannerProgressRow(") &&
+                code.contains("verticalAlignment = Alignment.CenterVertically"),
         )
     }
 

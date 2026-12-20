@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与 test/testing.makeMediaItem；读取 ui/home/HomeComponents.kt、ui/home/HomeRails.kt、ui/home/HomeHeroCard.kt、ui/home/HomeDialogs.kt、ui/home/HomeScreen.kt、ui/home/HomeViewModel.kt 与 ui/components/FolderCoverMosaic.kt
-[OUTPUT]: 导出 HomeVisualModernizationTest（首页使用 appDesignPalette/AppTextStyles/AppRadii 新契约与 AppIconButton/AppButton 组件、分组标题 heading 与卡片标题 item 与说明 caption 层级、AppMediaCard 轨道卡与 TAP 触觉、清空最近播放走 UndoRepository.perform 且无确认弹窗、空态限宽与全宽等宽动作、Hero 按钮间距、FolderTile 与骨架行高同构、分组头紧凑合并且无旧 token，9 个用例）
+[OUTPUT]: 导出 HomeVisualModernizationTest（首页使用 appDesignPalette/AppTextStyles/AppRadii 新契约与 AppIconButton/AppButton 组件、分组标题 heading 与卡片标题 item 与说明 caption 层级、AppMediaCard 轨道卡与 TAP 触觉、清空最近播放走文字按钮 + AppConfirmSheet 确认 + UndoRepository.perform、空态限宽与全宽等宽动作、Hero 按钮间距、FolderTile 与骨架行高同构、分组头紧凑合并且无旧 token，9 个用例）
 [POS]: test/ui/home 的首页视觉现代化源码门禁。锁定首页卡片与轨道迁移到新设计 token、图标按钮迁移到 AppIconButton、层级与组件规范落地、清空最近播放接入持久化撤销提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -199,19 +199,20 @@ class HomeVisualModernizationTest {
     }
 
     @Test
-    fun clear_recently_played_is_reversible_without_confirm_dialog() {
+    fun clear_recently_played_uses_text_button_with_confirm_sheet() {
         val rails = codeOf("ui/home/HomeRails.kt")
         assertTrue(
-            "最近播放清空入口使用 AppButton Destructive 变体",
+            "最近播放清空入口使用 AppButton Destructive 文字按钮变体",
             rails.contains("AppButtonVariant.Destructive") &&
                 rails.contains("R.string.home_clear"),
         )
-        val dialogs = codeOf("ui/home/HomeDialogs.kt")
-        assertFalse("清空最近播放不再弹确认对话框", dialogs.contains("ClearRecentDialog"))
         val home = codeOf("ui/home/HomeScreen.kt")
         assertTrue(
-            "首页清空最近播放直接调用 ViewModel 执行可逆操作",
-            home.contains("onClearRecentRequest = viewModel::clearRecentlyPlayed"),
+            "首页清空最近播放必须先经 AppConfirmSheet 确认弹层确认",
+            home.contains("pendingClearRecent = true") &&
+                home.contains("AppConfirmSheet(") &&
+                home.contains("R.string.home_clear_recent_dialog_title") &&
+                home.contains("viewModel.clearRecentlyPlayed()"),
         )
         val viewModel = codeOf("ui/home/HomeViewModel.kt")
         assertTrue(

@@ -143,10 +143,10 @@ class PlayerUiRefinementTest {
             artwork.contains("color = appColors.textSecondary"),
         )
         assertTrue(
-            "音频无封面占位使用柔和 tonal 圆形徽章与单一居中大图标",
+            "音频无封面占位使用中性圆形弱化徽章与单一居中大图标",
             artwork.contains("AudioArtworkPlaceholder(") &&
                 audio.contains("background(appColors.surfaceElevated)") &&
-                audio.contains("background(appColors.accentContainer)") &&
+                audio.contains("background(appDesignPalette.borderHairline)") &&
                 audio.contains("AppIcons.MusicNote"),
         )
     }
@@ -261,10 +261,10 @@ class PlayerUiRefinementTest {
         val ended = stateViews.substringAfter("fun EndedOverlay")
             .substringBefore("fun ErrorOverlay")
         assertTrue(
-            "终态遮罩使用 CheckCircle 与 accent 容器层级",
+            "终态遮罩使用 CheckCircle 与中性表面容器层级",
             ended.contains("AppIcons.CheckCircle") &&
-                ended.contains("appColors.accentContainer") &&
-                ended.contains("appColors.onAccentContainer"),
+                ended.contains("appColors.surfaceHigh") &&
+                ended.contains("appColors.textSecondary"),
         )
         val error = stateViews.substringAfter("fun ErrorOverlay")
             .substringBefore("internal fun RemoveCurrentMediaDialog")
