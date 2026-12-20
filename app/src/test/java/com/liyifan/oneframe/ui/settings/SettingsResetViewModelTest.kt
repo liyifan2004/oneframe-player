@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx-coroutines（CompletableDeferred、ExperimentalCoroutinesApi）、kotlinx-coroutines-test（advanceUntilIdle、runCurrent、runTest）与 testing.MainDispatcherRule；依赖主源码 ui.settings.SettingsResetViewModel 与 SettingsResetState
+[INPUT]: 依赖 JUnit 4、kotlinx-coroutines（CompletableDeferred、ExperimentalCoroutinesApi）、kotlinx-coroutines-test（advanceUntilIdle、runCurrent、runTest）与 testing（MainDispatcherRule、cancelViewModelScopeAndJoin）；依赖主源码 ui.settings.SettingsResetViewModel 与 SettingsResetState
 [OUTPUT]: 导出 SettingsResetViewModelTest（点击直接执行并传本地化摘要、进行中防重复提交、成功不额外发提示事件、失败与异常发带 isFailure 标记的失败事件、事件跨收集者保留与显式消费/清空，5 个用例）
-[POS]: ui/settings 恢复默认设置 ViewModel 的 JVM 单元测试。使用注入的可撤销重置动作与测试调度器驱动 viewModelScope，验证直接执行不再弹确认、成功由撤销提示承接而不重复发结果事件、失败带 isFailure 标记且状态与事件在旋转/重建后保留，不依赖 Android。
+[POS]: ui/settings 恢复默认设置 ViewModel 的 JVM 单元测试。使用注入的可撤销重置动作与测试调度器驱动 viewModelScope，验证直接执行不再弹确认、成功由撤销提示承接而不重复发结果事件、失败带 isFailure 标记且状态与事件在旋转/重建后保留；每个用例结束经 cancelViewModelScopeAndJoin() 等待 viewModelScope 取消完成，不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
 
 import com.liyifan.oneframe.testing.MainDispatcherRule
+import com.liyifan.oneframe.testing.cancelViewModelScopeAndJoin
 import com.liyifan.oneframe.ui.notice.AppNoticeTone
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,6 +61,7 @@ class SettingsResetViewModelTest {
         val state = viewModel.state.value
         assertFalse(state.resetting)
         assertTrue("成功不额外发结果事件，由撤销提示承接", state.events.isEmpty())
+        viewModel.cancelViewModelScopeAndJoin()
     }
 
     @Test
@@ -71,6 +73,7 @@ class SettingsResetViewModelTest {
 
         assertFalse(viewModel.state.value.resetting)
         assertTrue(viewModel.state.value.events.isEmpty())
+        viewModel.cancelViewModelScopeAndJoin()
     }
 
     @Test
@@ -86,6 +89,7 @@ class SettingsResetViewModelTest {
         assertEquals(listOf(true), state.events.map { it.isFailure })
         val notice = settingsOperationNotice("settings-reset", state.events.single())
         assertEquals(AppNoticeTone.DANGER, notice.tone)
+        viewModel.cancelViewModelScopeAndJoin()
     }
 
     @Test
@@ -99,6 +103,7 @@ class SettingsResetViewModelTest {
         assertFalse(state.resetting)
         assertEquals(listOf("恢复默认设置失败，请重试"), state.events.map { it.message })
         assertEquals(listOf(true), state.events.map { it.isFailure })
+        viewModel.cancelViewModelScopeAndJoin()
     }
 
     @Test
@@ -119,5 +124,6 @@ class SettingsResetViewModelTest {
         assertEquals(1, viewModel.state.value.events.size)
         viewModel.clearEvents()
         assertTrue(viewModel.state.value.events.isEmpty())
+        viewModel.cancelViewModelScopeAndJoin()
     }
 }
