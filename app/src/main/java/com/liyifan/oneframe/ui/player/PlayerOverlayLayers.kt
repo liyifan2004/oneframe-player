@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.view（Gravity/WindowManager）、Compose animation（AnimatedVisibility/fadeIn/fadeOut/tween）、foundation.layout（Box/BoxScope/FlowRow/Row/Spacer/heightIn/padding/size/width/windowInsetsPadding）、material3（Icon/MaterialTheme/Surface/Text）、runtime（Composable/SideEffect/key）、ui（Alignment/Modifier/Dp/LocalDensity/LocalView）、ui.focus.FocusRequester、ui.res.stringResource、ui.semantics、ui.window（Dialog/DialogProperties/DialogWindowProvider）、data.MediaItemEntity、ui.components（AppClickableSurface/AppSpinner/appTopSafeInsets/rememberTelevisionOverscanHorizontal/rememberTelevisionOverscanVertical）、ui.theme（AppComponentTokens/AppIconSize/AppIcons/AppPlayerLayout/AppSpacing/MediaOverlayTokens/MotionDuration/MotionEasing/Spacing/appColors）、R.string.player_* 与同包 EndedOverlay、ErrorOverlay、RemoveCurrentMediaDialog、PlayerLockOverlay、PlayerTopBarOverlay、IncognitoBadgeHost、PlayerHudPill、shouldOfferRemoveFromLibrary、shouldShowRecordingIndicator、playbackErrorMessageRes
 [OUTPUT]: 导出 internal SheetFeedbackOverlay、PlayerTopBarHost、PlayerEndedOverlayHost、PlayerErrorOverlayHost、PlayerLockOverlayHost、PlayerRecordingIndicatorHost、BufferingOverlayHost、LiveAnnouncementNode、GestureHintBanner、RecordingIndicator 与私有 SheetHudDialog、BufferingOverlay
-[POS]: ui/player 的浮层宿主层：装配顶栏与独立无痕徽标、弹层 HUD 反馈、缓冲指示、结束/错误/移除确认/锁定遮罩、录制指示与手势提示；PlayerScreenLayout 计算状态并接线焦点与回调。
+[POS]: ui/player 的浮层宿主层：装配顶栏（可选 folderName 透传至 PlayerTopBarOverlay）与独立无痕徽标、弹层 HUD 反馈、缓冲指示、结束/错误/移除确认/锁定遮罩、录制指示与手势提示；PlayerScreenLayout 计算状态并接线焦点与回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -146,9 +146,11 @@ internal fun BoxScope.PlayerTopBarHost(
     gestureHint: (@Composable () -> Unit)?,
     incognitoBadgeVisible: Boolean,
     badgePlacement: IncognitoBadgePlacement,
+    folderName: String? = null,
 ) {
     PlayerTopBarOverlay(
         item = item,
+        folderName = folderName,
         downFocusRequester = downFocusRequester,
         isVideo = isVideo,
         controlsVisible = controlsVisible,

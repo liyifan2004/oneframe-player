@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、data.MediaItemEntity、domain.MediaType 与主源码 ui.player.playerTitleText/playerPathText/externalMediaDirectory 纯规则
-[OUTPUT]: 导出 PlayerTitleTextPolicyTest（文件名去扩展名、相对路径完整原值、根目录文件不重复显示文件名、无扩展名保留原名与外部媒体回退 URI 所在目录，4 个用例）
-[POS]: test/ui/player 的播放页标题与副标题纯规则测试，锁定 C2 标题区大字取不含扩展名文件名、小字取完整相对路径且不重复文件名。
+[OUTPUT]: 导出 PlayerTitleTextPolicyTest（文件名去扩展名、文件夹名 + 相对路径完整路径、根目录文件显示 文件夹名/文件名、文件夹名缺失或空白退回仅相对路径、无扩展名保留原名与外部媒体回退 URI 所在目录，5 个用例）
+[POS]: test/ui/player 的播放页标题与副标题纯规则测试，锁定 C2 标题区大字取不含扩展名文件名、小字取含已导入文件夹名的完整路径（根目录文件同样显示）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,17 +33,28 @@ class PlayerTitleTextPolicyTest {
     )
 
     @Test
-    fun titleStripsExtensionFromFileNameAndPathKeepsFullRelativePath() {
+    fun nestedFilePrependsImportedFolderNameToRelativePath() {
         val item = mediaItem(fileName = "c.mp4", relativePath = "B/c.mp4")
         assertEquals("c", playerTitleText(item))
-        assertEquals("B/c.mp4", playerPathText(item))
+        assertEquals("A/B/c.mp4", playerPathText(item, folderName = "A"))
     }
 
     @Test
-    fun rootLevelFileHidesDuplicatePathLine() {
+    fun rootLevelFileShowsFolderNameAndFileName() {
         val item = mediaItem(fileName = "c.mp4", relativePath = "c.mp4")
         assertEquals("c", playerTitleText(item))
-        assertEquals("", playerPathText(item))
+        assertEquals("A/c.mp4", playerPathText(item, folderName = "A"))
+    }
+
+    @Test
+    fun missingOrBlankFolderNameFallsBackToRelativePathBehaviour() {
+        val nested = mediaItem(fileName = "c.mp4", relativePath = "B/c.mp4")
+        val root = mediaItem(fileName = "c.mp4", relativePath = "c.mp4")
+        assertEquals("B/c.mp4", playerPathText(nested))
+        assertEquals("B/c.mp4", playerPathText(nested, folderName = ""))
+        assertEquals("B/c.mp4", playerPathText(nested, folderName = "  "))
+        assertEquals("", playerPathText(root))
+        assertEquals("", playerPathText(root, folderName = ""))
     }
 
     @Test
@@ -66,7 +77,10 @@ class PlayerTitleTextPolicyTest {
         )
         assertEquals(
             "https://example.com/video",
-            playerPathText(mediaItem(fileName = "", relativePath = "", uri = "https://example.com/video/a.mp4?token=1")),
+            playerPathText(
+                mediaItem(fileName = "", relativePath = "", uri = "https://example.com/video/a.mp4?token=1"),
+                folderName = "A",
+            ),
         )
         assertEquals("", externalMediaDirectory("https://example.com"))
         assertEquals("", externalMediaDirectory(""))
