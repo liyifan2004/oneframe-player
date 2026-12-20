@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.animation.core（CubicBezierEasing、Easing、SpringSpec、spring）、androidx.compose.ui.unit（Dp、IntSize 与 dp）
-[OUTPUT]: 导出 MotionDuration（Micro/Fast/Standard/Comfortable/Entrance/Slow/BreadcrumbScroll 毫秒 token）、MotionEasing（Standard、Emphasized、EmphasizedDecelerate、EmphasizedAccelerate）、MotionSpring（Smooth 弹簧保留）、Motion（micro/short/medium 三档阻尼比 1.0 spring、microSpring<T>/shortSpring<T>/mediumSpring<T> 泛型弹簧工厂、旋转专用 rotation：阻尼比 1.0 / 刚度 250 / 1px 收敛阈值，与 Enter/Exit 进出预设：淡入 + Y 8dp→0、淡出 + Y 0→4dp 用 micro）
-[POS]: ui/theme 的动效唯一真相源。新组件使用 Motion.micro(1200)/short(700)/medium(420) 与旋转过渡专用 rotation(250) 无回弹 spring 及进/出预设（进用 short、出用 micro，位移 Y 8→0 与 0→4dp）；类型化动画规格经 Motion.microSpring<T>/shortSpring<T>/mediumSpring<T> 复用同一阻尼比与刚度常量，供 Color、Dp、IntOffset 等非 Float 值使用；全部动画经 Compose 动画 API 运行，系统动画时长缩放为 0 时由 MotionDurationScale 直接抵达目标状态；旧 MotionDuration/MotionEasing/MotionSpring.Smooth 保留供 W1–W4 迁移；界面代码不写动画魔法数字、tween 与自定义曲线。
+[OUTPUT]: 导出 MotionDuration（Micro/Fast/Standard/Comfortable/Entrance/Slow/BreadcrumbScroll 毫秒 token）、MotionEasing（Standard、Emphasized、EmphasizedDecelerate、EmphasizedAccelerate）、MotionSpring（Smooth 弹簧保留）、Motion（micro/short/medium 三档阻尼比 1.0 spring、microSpring<T>/shortSpring<T>/mediumSpring<T> 泛型弹簧工厂、旋转专用 rotation：阻尼比 1.0 / 刚度 250 / 1px 收敛阈值、具名延迟常量 Delay.LoadingIndicatorMs 180ms 与 Delay.BreadcrumbScrollMs 60ms，与 Enter/Exit 进出预设：淡入 + Y 8dp→0、淡出 + Y 0→4dp 用 micro）
+[POS]: ui/theme 的动效唯一真相源。新组件使用 Motion.micro(1200)/short(700)/medium(420) 与旋转过渡专用 rotation(250) 无回弹 spring 及进/出预设（进用 short、出用 micro，位移 Y 8→0 与 0→4dp）；类型化动画规格经 Motion.microSpring<T>/shortSpring<T>/mediumSpring<T> 复用同一阻尼比与刚度常量，供 Color、Dp、IntOffset 等非 Float 值使用；延迟阈值经 Motion.Delay 具名常量复用；全部动画经 Compose 动画 API 运行，系统动画时长缩放为 0 时由 MotionDurationScale 直接抵达目标状态；旧 MotionDuration/MotionEasing/MotionSpring.Smooth 保留供 W1–W4 迁移；界面代码不写动画魔法数字、tween 与自定义曲线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -94,6 +94,15 @@ object Motion {
         stiffness = 250f,
         visibilityThreshold = IntSize(1, 1),
     )
+
+    /** 具名延迟常量（毫秒）：状态持续超过阈值才显形或滚动，避免瞬时状态闪烁。 */
+    object Delay {
+        /** 延迟加载指示器出现前的等待阈值。 */
+        const val LoadingIndicatorMs: Long = 180L
+
+        /** 面包屑路径切换后等待布局完成再滚动到末尾的延迟。 */
+        const val BreadcrumbScrollMs: Long = 60L
+    }
 
     /** 进入预设：淡入 + 位移 Y 8dp→0，用 short。 */
     object Enter {
