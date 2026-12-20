@@ -1,14 +1,14 @@
 /*
 [INPUT]: 依赖同包 PlayerGestureState、PlayerGestureConfig、PlayerGestureEffect、PlayerGestureUiState、PlayerGestureZone、PlayerGestureTuning
-[OUTPUT]: 导出 PlayerGestureTapHandlers（handleQuickTap、cancelPendingToggle、handlePendingToggleFire、accumulate）
-[POS]: ui/player/gesture 的点击类手势规则：中区单击立即显隐控件，左/右单次点击延迟 200ms 显隐；同区 600ms 内第二击识别为中区播放暂停或左右区双击位移并进入 1.2s 累加窗口；累加点击与双击位移共用 seekAccumulatedMs。
+[OUTPUT]: 导出 PlayerGestureTapHandlers（handleQuickTap、cancelPendingSingleTap、firePendingSingleTap、accumulate）
+[POS]: ui/player/gesture 的点击类手势规则：全区域单击登记为 250ms 待定并带双击资格，待定窗口内同区第二击判为双击（中区播放暂停、左右区位移并进入 1.2s 累加窗口）；单击生效后失去双击资格但保留 600ms 序列窗口；累加点击与双击位移共用 seekAccumulatedMs。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player.gesture
 
 internal object PlayerGestureTapHandlers {
-    /** 手指抬起且未成为长按/滑动时结算为点击：优先累加，其次序列第二击，否则登记单击。 */
+    /** 手指抬起且未成为长按/滑动时结算为点击：优先累加，其次待定窗口内的双击，否则登记待定单击。 */
     fun handleQuickTap(
         state: PlayerGestureState,
         config: PlayerGestureConfig,
@@ -20,23 +20,25 @@ internal object PlayerGestureTapHandlers {
             accumulate(state, config, timeMs, effects)
             return
         }
-        if (state.sequenceCandidate) {
-            resolveSequenceTap(state, config, zone, timeMs, effects)
+        if (state.doubleTapCandidate) {
+            resolveDoubleTap(state, config, zone, timeMs, effects)
             return
         }
-        registerSingleTap(state, zone, timeMs, effects)
+        registerSingleTap(state, zone, timeMs)
     }
 
-    /** 取消待判定的左/右单击显隐；若相位仍为 PENDING_TAP 则回到静止态。 */
-    fun cancelPendingToggle(state: PlayerGestureState) {
-        if (state.pendingToggleDeadlineMs == null) return
-        state.pendingToggleDeadlineMs = null
+    /** 取消尚未生效的待定单击并清除本次点击的双击资格；若相位仍为 PENDING_TAP 则回到静止态。 */
+    fun cancelPendingSingleTap(state: PlayerGestureState) {
+        if (state.pendingTapDeadlineMs == null) return
+        state.pendingTapDeadlineMs = null
+        state.doubleTapEligible = false
         if (state.phase == PlayerGestureUiState.Phase.PENDING_TAP) state.settleToRest()
     }
 
-    /** 200ms 延迟到期：发出 ToggleControls 并清除待定；若相位仍为 PENDING_TAP 则回到静止态。 */
-    fun handlePendingToggleFire(state: PlayerGestureState, effects: MutableList<PlayerGestureEffect>) {
-        state.pendingToggleDeadlineMs = null
+    /** 单击判定延迟到期：发出 ToggleControls 并使本次点击永久失去双击资格；若相位仍为 PENDING_TAP 则回到静止态。 */
+    fun firePendingSingleTap(state: PlayerGestureState, effects: MutableList<PlayerGestureEffect>) {
+        state.pendingTapDeadlineMs = null
+        state.doubleTapEligible = false
         effects += PlayerGestureEffect.ToggleControls
         if (state.phase == PlayerGestureUiState.Phase.PENDING_TAP) state.settleToRest()
     }
@@ -52,7 +54,7 @@ internal object PlayerGestureTapHandlers {
         if (zone == null || timeMs - state.lastClickTimeMs > PlayerGestureTuning.ACCUMULATION_WINDOW_MS) {
             val downZone = state.downZone
             state.clearAccumulation()
-            if (downZone != null) registerSingleTap(state, downZone, timeMs, effects)
+            if (downZone != null) registerSingleTap(state, downZone, timeMs)
             return
         }
         val delta = deltaForZone(config, zone)
@@ -65,24 +67,20 @@ internal object PlayerGestureTapHandlers {
         effects += PlayerGestureEffect.HapticTick
     }
 
+    /** 全区域登记待定单击：等待单击判定延迟后再生效，同时赋予本次点击双击资格。 */
     private fun registerSingleTap(
         state: PlayerGestureState,
         zone: PlayerGestureZone,
         timeMs: Long,
-        effects: MutableList<PlayerGestureEffect>,
     ) {
         state.lastTapZone = zone
         state.lastTapUpTimeMs = timeMs
-        if (zone == PlayerGestureZone.CENTER) {
-            effects += PlayerGestureEffect.ToggleControls
-            state.settleToRest()
-            return
-        }
-        state.pendingToggleDeadlineMs = timeMs + PlayerGestureTuning.TAP_CONTROLS_DELAY_MS
+        state.doubleTapEligible = true
+        state.pendingTapDeadlineMs = timeMs + PlayerGestureTuning.SINGLE_TAP_DECISION_DELAY_MS
         state.phase = PlayerGestureUiState.Phase.PENDING_TAP
     }
 
-    private fun resolveSequenceTap(
+    private fun resolveDoubleTap(
         state: PlayerGestureState,
         config: PlayerGestureConfig,
         zone: PlayerGestureZone,
@@ -107,7 +105,7 @@ internal object PlayerGestureTapHandlers {
     ) {
         state.clearLastTap()
         if (!config.doubleTapSeekEnabled) {
-            registerSingleTap(state, zone, timeMs, effects)
+            registerSingleTap(state, zone, timeMs)
             return
         }
         val delta = deltaForZone(config, zone)

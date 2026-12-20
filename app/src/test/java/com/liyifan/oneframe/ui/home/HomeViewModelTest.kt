@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines（CompletableDeferred/runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HomeViewModel/HomeUiState/HomeMessage/HomeUndoAction、data.MediaRepository/MediaItemDao/ImportedFolderEntity/TagEntity/MediaTagCrossRef/SubtitleAssociationAccess/LyricsAssociationAccess/MediaStoreScanResult、domain.MediaType/MediaCandidate/MediaScanProgress/MediaScanProgressPolicy/MediaScanStage/SubtitleAssociation、util.AppLog/AppLogWriter、R.string/R.plurals 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、含隐藏条目与全隐藏文件夹的确认媒体数、文件夹重命名、合并文件夹走可逆路径且成功不写页面消息仅空结果提示、删除与撤销恢复、外挂关联写回失败发失败提示且不发成功提示、清空最近播放与清空失败文案、重扫分类权限缺失提示、重扫进度与取消状态、扫描为空时移除全部已有条目并区分空文件夹无媒体、新增/移除汇总与中英资源校验）
-[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（经 Dispatchers.Default 计算后等待 Ready）与文件夹写操作消息状态机；重命名失败只回调弹窗、不写入全局消息；FolderSummary.mediaCount 汇总可见与隐藏条目，全隐藏文件夹确认数不为 0；文件夹移除后按 undoFolderId 定向撤销恢复目录、条目、进度/收藏、标签与字幕/歌词关联，连续移除多个文件夹时互不覆盖，路径冲突时记录 AppLog 并提示撤销失败；外挂关联写回失败时回滚已写关联、数据库不恢复并输出关联失败提示而非成功提示；无撤销仓库时清空最近播放回退直接清空并输出资源化成功消息；重扫经 onProgress 上报实时进度、取消立即清空状态并汇总新增与移除数量；扫描结果为空时已有条目全部作为失效项移除并反馈移除数，原本无条目才提示无媒体。
+[INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines（CompletableDeferred、CoroutineScope、SupervisorJob、flow.first、ExperimentalCoroutinesApi）、kotlinx-coroutines-test（TestScope、UnconfinedTestDispatcher、advanceUntilIdle、runCurrent、runTest）、同包 HomeViewModel/HomeUiState/HomeMessage/HomeUndoAction、data.MediaRepository/MediaItemDao/ImportedFolderEntity/TagEntity/MediaTagCrossRef/SubtitleAssociationAccess/LyricsAssociationAccess/MediaStoreScanResult、domain.MediaType/MediaCandidate/MediaScanProgress/MediaScanProgressPolicy/MediaScanStage/SubtitleAssociation、util.AppLog/AppLogWriter、R.string/R.plurals 与 testing 的 MainDispatcherRule/Fake 存储/cancelAndJoinScope/cancelViewModelScopeAndJoin
+[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、含隐藏条目与全隐藏文件夹的确认媒体数、文件夹重命名、合并文件夹走可逆路径且成功不写页面消息仅空结果提示、删除与撤销恢复、清空最近播放与清空失败文案、重扫分类权限缺失提示、重扫进度与取消状态、扫描为空时移除全部已有条目并区分空文件夹无媒体、新增/移除汇总与中英资源校验、外挂关联写回失败如实提示，19 个用例）
+[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（计算与 IO 调度器及仓库外部作用域注入共享 scheduler 的 UnconfinedTestDispatcher，等待 Ready）与文件夹写操作消息状态机；MainDispatcherRule 默认 StandardTestDispatcher 作 Main，用例在 runTest 中执行，夹具统一登记视图模型与外部作用域并在 finally 中先 cancelViewModelScopeAndJoin() 再 cancelAndJoinScope() 释放；重命名失败只回调弹窗、不写入全局消息；FolderSummary.mediaCount 汇总可见与隐藏条目，全隐藏文件夹确认数不为 0；文件夹移除后按 undoFolderId 定向撤销恢复目录、条目、进度/收藏、标签与字幕/歌词关联，连续移除多个文件夹时互不覆盖，路径冲突时记录 AppLog 并提示撤销失败；无撤销仓库时清空最近播放回退直接清空并输出资源化成功消息；重扫经 onProgress 上报实时进度、取消立即清空状态并汇总新增与移除数量；扫描结果为空时已有条目全部作为失效项移除并反馈移除数，原本无条目才提示无媒体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,20 +26,21 @@ import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.MainDispatcherRule
+import com.liyifan.oneframe.testing.cancelAndJoinScope
+import com.liyifan.oneframe.testing.cancelViewModelScopeAndJoin
 import com.liyifan.oneframe.testing.makeMediaItem
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.AppLogWriter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -51,7 +52,27 @@ import java.io.File
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule(UnconfinedTestDispatcher())
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val trackedViewModels = mutableListOf<HomeViewModel>()
+    private val trackedScopes = mutableListOf<CoroutineScope>()
+
+    private val dispatcherScheduler get() = mainDispatcherRule.testDispatcher.scheduler
+
+    private fun runHomeTest(body: suspend TestScope.() -> Unit) = runTest(mainDispatcherRule.testDispatcher) {
+        try {
+            body()
+        } finally {
+            releaseFixtures()
+        }
+    }
+
+    private suspend fun releaseFixtures() {
+        trackedViewModels.forEach { viewModel -> viewModel.cancelViewModelScopeAndJoin() }
+        trackedScopes.forEach { scope -> scope.cancelAndJoinScope() }
+        trackedViewModels.clear()
+        trackedScopes.clear()
+    }
 
     private class FakeSubtitleStore(
         initial: Map<String, SubtitleAssociation> = emptyMap(),
@@ -168,24 +189,29 @@ class HomeViewModelTest {
             ),
             mediaDao = mediaDao,
         )
+        val testDispatcher = UnconfinedTestDispatcher(dispatcherScheduler)
+        val externalScope = CoroutineScope(SupervisorJob() + testDispatcher)
         val repository = MediaRepository(
             folderDao = folderDao,
             mediaItemDao = mediaDaoWrapper(mediaDao),
-            externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            externalScope = externalScope,
             subtitleAssociationStore = subtitleStore,
             lyricsAssociationStore = lyricsStore,
             tagDao = tagDao,
-            associationDispatcher = Dispatchers.Unconfined,
+            associationDispatcher = testDispatcher,
         )
+        val viewModel = HomeViewModel(
+            repository = repository,
+            hasMediaPermission = { true },
+            hasMediaTypeAccess = hasMediaTypeAccess,
+            scanMediaStore = scanMediaStore,
+            computationDispatcher = testDispatcher,
+            ioDispatcher = testDispatcher,
+        )
+        trackedScopes += externalScope
+        trackedViewModels += viewModel
         return Fixture(
-            viewModel = HomeViewModel(
-                repository = repository,
-                hasMediaPermission = { true },
-                hasMediaTypeAccess = hasMediaTypeAccess,
-                scanMediaStore = scanMediaStore,
-                computationDispatcher = Dispatchers.Unconfined,
-                ioDispatcher = Dispatchers.Unconfined,
-            ),
+            viewModel = viewModel,
             folderDao = folderDao,
             mediaDao = mediaDao,
             repository = repository,
@@ -196,11 +222,9 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun builds_ready_state_with_folder_counts_and_continue_card() = runBlocking {
+    fun builds_ready_state_with_folder_counts_and_continue_card() = runHomeTest {
         val fixture = createFixture()
-        val ready = withTimeout(5_000L) {
-            fixture.viewModel.uiState.first { it is HomeUiState.Ready }
-        } as HomeUiState.Ready
+        val ready = fixture.viewModel.uiState.first { it is HomeUiState.Ready } as HomeUiState.Ready
 
         assertEquals(4, ready.totalMediaCount)
         val summary = ready.folders.single()
@@ -217,7 +241,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun rename_folder_emits_success_or_validation_message() = runBlocking {
+    fun rename_folder_emits_success_or_validation_message() = runHomeTest {
         val fixture = createFixture()
         val viewModel = fixture.viewModel
 
@@ -227,6 +251,7 @@ class HomeViewModelTest {
             invocations++
             result = it
         }
+        advanceUntilIdle()
         assertEquals(1, invocations)
         assertNull(result)
         assertEquals("New Name", fixture.folderDao.currentFolders().single().name)
@@ -235,12 +260,13 @@ class HomeViewModelTest {
         assertNull(viewModel.rescanState.value.message)
 
         viewModel.renameFolder(1L, "   ") { result = it }
+        advanceUntilIdle()
         assertEquals(R.string.folder_alias_error_empty, result?.resId)
         assertNull(viewModel.rescanState.value.message)
     }
 
     @Test
-    fun merge_folders_into_parent_uses_reversible_path_and_leaves_success_feedback_to_undo_base() = runTest(mainDispatcherRule.testDispatcher) {
+    fun merge_folders_into_parent_uses_reversible_path_and_leaves_success_feedback_to_undo_base() = runHomeTest {
         val fixture = createFixture()
         fixture.folderDao.insert(ImportedFolderEntity(name = "A", sourcePath = "Show/A", importedAt = 2L))
         fixture.folderDao.insert(ImportedFolderEntity(name = "B", sourcePath = "Show/B", importedAt = 3L))
@@ -267,7 +293,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun rescan_reports_permission_required_when_existing_media_type_is_not_readable() = runTest(mainDispatcherRule.testDispatcher) {
+    fun rescan_reports_permission_required_when_existing_media_type_is_not_readable() = runHomeTest {
         val fixture = createFixture(
             hasMediaTypeAccess = { mediaType -> mediaType != MediaType.AUDIO },
             scanMediaStore = { _ -> error("permission check must run before scanning") },
@@ -281,7 +307,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun rescan_reports_permission_required_when_scanner_skips_denied_media_type() = runTest(mainDispatcherRule.testDispatcher) {
+    fun rescan_reports_permission_required_when_scanner_skips_denied_media_type() = runHomeTest {
         val fixture = createFixture(
             scanMediaStore = { _ ->
                 MediaStoreScanResult(
@@ -331,7 +357,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun rescan_reports_progress_and_cancel_resets_state() = runTest(mainDispatcherRule.testDispatcher) {
+    fun rescan_reports_progress_and_cancel_resets_state() = runHomeTest {
         val gate = CompletableDeferred<Unit>()
         val fixture = createFixture(
             scanMediaStore = { onProgress ->
@@ -341,6 +367,7 @@ class HomeViewModelTest {
             },
         )
         fixture.viewModel.rescanFolder(1L)
+        runCurrent()
         val scanning = fixture.viewModel.rescanState.value
         assertEquals(1L, scanning.scanningFolderId)
         assertEquals(MediaScanProgress(MediaScanStage.VIDEO, 50), scanning.scanProgress)
@@ -361,7 +388,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun rescan_summarizes_added_and_removed_counts() = runTest(mainDispatcherRule.testDispatcher) {
+    fun rescan_summarizes_added_and_removed_counts() = runHomeTest {
         fun candidate(uri: String, fileName: String) = MediaCandidate(
             uri = uri,
             fileName = fileName,
@@ -419,20 +446,22 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun delete_folder_and_clear_recently_played_update_storage() = runBlocking {
+    fun delete_folder_and_clear_recently_played_update_storage() = runHomeTest {
         val fixture = createFixture()
         val viewModel = fixture.viewModel
 
         viewModel.clearRecentlyPlayed()
+        advanceUntilIdle()
         assertTrue(fixture.mediaDao.currentItems().all { it.lastPlayedAt == null })
 
         viewModel.deleteFolder(1L)
+        advanceUntilIdle()
         assertTrue(fixture.folderDao.currentFolders().isEmpty())
         assertTrue(fixture.mediaDao.currentItems().isEmpty())
     }
 
     @Test
-    fun delete_folder_is_undoable_and_undo_restores_snapshot_with_tags_and_associations() = runBlocking {
+    fun delete_folder_is_undoable_and_undo_restores_snapshot_with_tags_and_associations() = runHomeTest {
         val tagDao = FakeTagDao(
             initialTags = listOf(TagEntity(id = 1L, name = "Fav", createdAt = 1L)),
             initialRefs = listOf(MediaTagCrossRef(mediaId = 1L, tagId = 1L)),
@@ -456,6 +485,7 @@ class HomeViewModelTest {
         val originalItems = fixture.mediaDao.currentItems()
 
         fixture.viewModel.deleteFolder(1L)
+        advanceUntilIdle()
 
         assertTrue(fixture.folderDao.currentFolders().isEmpty())
         assertTrue(fixture.mediaDao.currentItems().isEmpty())
@@ -472,6 +502,7 @@ class HomeViewModelTest {
         tagDao.deleteCrossRefsByMedia(listOf(1L, 2L, 3L, 4L))
         fixture.viewModel.consumeRescanMessage()
         fixture.viewModel.undoRemovedFolder(1L)
+        advanceUntilIdle()
 
         val restoredFolder = fixture.folderDao.currentFolders().single()
         assertEquals(1L, restoredFolder.id)
@@ -494,9 +525,10 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun undo_removed_folder_reports_failure_and_logs_when_path_is_reoccupied() = runBlocking {
+    fun undo_removed_folder_reports_failure_and_logs_when_path_is_reoccupied() = runHomeTest {
         val fixture = createFixture()
         fixture.viewModel.deleteFolder(1L)
+        advanceUntilIdle()
         fixture.folderDao.insert(
             ImportedFolderEntity(name = "Other", sourcePath = "Show", importedAt = 2L),
         )
@@ -507,6 +539,7 @@ class HomeViewModelTest {
         )
         try {
             fixture.viewModel.undoRemovedFolder(1L)
+            advanceUntilIdle()
         } finally {
             AppLog.installWriterForTest(null)
         }
@@ -524,7 +557,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun undo_removed_folder_reports_association_failure_instead_of_success() = runBlocking {
+    fun undo_removed_folder_reports_association_failure_instead_of_success() = runHomeTest {
         val subtitle = SubtitleAssociation(
             uri = "content://subs/1.srt",
             mimeType = "application/x-subrip",
@@ -536,6 +569,7 @@ class HomeViewModelTest {
             lyricsStore = FakeLyricsStore(mapOf("content://media/1" to "content://lyrics/1.lrc")),
         )
         fixture.viewModel.deleteFolder(1L)
+        advanceUntilIdle()
         assertEquals(
             R.string.home_delete_folder_success_format,
             fixture.viewModel.rescanState.value.message?.resId,
@@ -543,6 +577,7 @@ class HomeViewModelTest {
         fixture.viewModel.consumeRescanMessage()
         fixture.subtitleStore.rejectPut = true
         fixture.viewModel.undoRemovedFolder(1L)
+        advanceUntilIdle()
 
         val message = fixture.viewModel.rescanState.value.message
         assertNotNull(message)
@@ -559,17 +594,19 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun removed_folder_undo_snapshots_are_keyed_by_folder_id() = runBlocking {
+    fun removed_folder_undo_snapshots_are_keyed_by_folder_id() = runHomeTest {
         val fixture = createFixture()
         val secondId = fixture.folderDao.insert(
             ImportedFolderEntity(name = "Second", sourcePath = "Second", importedAt = 2L),
         )
 
         fixture.viewModel.deleteFolder(1L)
+        advanceUntilIdle()
         val firstMessage = fixture.viewModel.rescanState.value.message
         assertEquals(R.string.home_delete_folder_success_format, firstMessage?.resId)
         assertEquals(1L, firstMessage?.undoFolderId)
         fixture.viewModel.deleteFolder(secondId)
+        advanceUntilIdle()
         val secondMessage = fixture.viewModel.rescanState.value.message
         assertEquals(R.string.home_delete_folder_success_format, secondMessage?.resId)
         assertEquals(secondId, secondMessage?.undoFolderId)
@@ -577,9 +614,11 @@ class HomeViewModelTest {
 
         // 旧提示条（folderId=1）与新提示条（folderId=2）各自按 id 恢复对应文件夹，互不覆盖。
         fixture.viewModel.undoRemovedFolder(1L)
+        advanceUntilIdle()
         assertEquals(listOf("Show"), fixture.folderDao.currentFolders().map { it.name })
         fixture.viewModel.consumeRescanMessage()
         fixture.viewModel.undoRemovedFolder(secondId)
+        advanceUntilIdle()
         assertEquals(setOf("Show", "Second"), fixture.folderDao.currentFolders().map { it.name }.toSet())
         val restoredMessage = fixture.viewModel.rescanState.value.message
         assertEquals(R.string.home_delete_folder_restore_success_format, restoredMessage?.resId)
@@ -615,7 +654,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun folder_summary_media_count_includes_hidden_items() = runBlocking {
+    fun folder_summary_media_count_includes_hidden_items() = runHomeTest {
         val fixture = createFixture()
         fixture.mediaDao.setItems(
             fixture.mediaDao.currentItems() + makeMediaItem(
@@ -629,9 +668,7 @@ class HomeViewModelTest {
                 isHidden = true,
             ),
         )
-        val ready = withTimeout(5_000L) {
-            fixture.viewModel.uiState.first { it is HomeUiState.Ready }
-        } as HomeUiState.Ready
+        val ready = fixture.viewModel.uiState.first { it is HomeUiState.Ready } as HomeUiState.Ready
         val summary = ready.folders.single()
         assertEquals("可见视频数保持排除隐藏条目", 3, summary.videoCount)
         assertEquals("可见音频数保持排除隐藏条目", 1, summary.audioCount)
@@ -640,7 +677,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun all_hidden_folder_keeps_nonzero_media_count() = runBlocking {
+    fun all_hidden_folder_keeps_nonzero_media_count() = runHomeTest {
         val fixture = createFixture()
         fixture.mediaDao.setItems(
             listOf(
@@ -664,9 +701,7 @@ class HomeViewModelTest {
                 ),
             ),
         )
-        val ready = withTimeout(5_000L) {
-            fixture.viewModel.uiState.first { it is HomeUiState.Ready }
-        } as HomeUiState.Ready
+        val ready = fixture.viewModel.uiState.first { it is HomeUiState.Ready } as HomeUiState.Ready
         val summary = ready.folders.single()
         assertEquals(0, summary.videoCount)
         assertEquals(0, summary.audioCount)
@@ -700,7 +735,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun rescan_removes_all_existing_items_when_scan_finds_no_media_and_empty_folder_reports_no_media() = runTest(mainDispatcherRule.testDispatcher) {
+    fun rescan_removes_all_existing_items_when_scan_finds_no_media_and_empty_folder_reports_no_media() = runHomeTest {
         val fixture = createFixture(
             scanMediaStore = { _ -> MediaStoreScanResult(candidates = emptyList()) },
         )

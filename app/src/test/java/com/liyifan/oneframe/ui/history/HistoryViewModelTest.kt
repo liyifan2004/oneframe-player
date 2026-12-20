@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config）、android.app.Application、androidx.lifecycle.SavedStateHandle、kotlinx.coroutines（Dispatchers、runBlocking）、同包 HistoryViewModel/HistoryUiState/HistoryEntry/HistoryFilter、ui.notice（AppNoticeText、AppNoticeTone）、data.undo.UndoResult 与同包 HistoryViewModelTestSupport（withFixture/awaitReady/awaitOffer/awaitNotice/items/entryIds/testString 等共享夹具）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config）、android.app.Application、androidx.lifecycle.SavedStateHandle、kotlinx.coroutines（ExperimentalCoroutinesApi）、kotlinx-coroutines-test（UnconfinedTestDispatcher、runTest）、同包 HistoryViewModel/HistoryUiState/HistoryEntry/HistoryFilter、ui.notice（AppNoticeText、AppNoticeTone）、data.undo.UndoResult 与同包 HistoryViewModelTestSupport（withFixture/awaitReady/awaitOffer/awaitNotice/items/entryIds/testString 等共享夹具）
 [OUTPUT]: 导出 HistoryViewModelTest（筛选持久化与就绪状态、收藏切换提示、注入 computationDispatcher、类型/收藏/未看完/标签筛选与删除回落、标记已播完/重置进度/收藏失败的撤销事务与提示、清空历史重置筛选并可整体撤销恢复，7 个用例）
-[POS]: test/ui/history 的 HistoryViewModel 成功路径与撤销测试。覆盖筛选与分组观察、收藏提示与真实 Room 撤销恢复；夹具与受控 DAO 位于 HistoryViewModelTestSupport.kt，失败回滚与流异常用例位于 HistoryViewModelFailureTest.kt。
+[POS]: test/ui/history 的 HistoryViewModel 成功路径与撤销测试。测试体经 runTest(mainDispatcherRule.testDispatcher) 驱动 StandardTestDispatcher 主调度器；覆盖筛选与分组观察、收藏提示与真实 Room 撤销恢复；夹具与受控 DAO 位于 HistoryViewModelTestSupport.kt，失败回滚与流异常用例位于 HistoryViewModelFailureTest.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,8 +15,9 @@ import com.liyifan.oneframe.data.undo.UndoResult
 import com.liyifan.oneframe.domain.HistoryFilter
 import com.liyifan.oneframe.ui.notice.AppNoticeText
 import com.liyifan.oneframe.ui.notice.AppNoticeTone
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,12 +26,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class)
 class HistoryViewModelTest : HistoryViewModelTestSupport() {
 
     @Test
-    fun saved_state_restores_and_persists_filter_and_tag_selection() = runBlocking {
+    fun saved_state_restores_and_persists_filter_and_tag_selection() = runTest(mainDispatcherRule.testDispatcher) {
         val handle = SavedStateHandle(
             mapOf(
                 "history_filter" to HistoryFilter.VIDEO.name,
@@ -64,7 +66,7 @@ class HistoryViewModelTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun favorite_toggle_reports_success_for_add_and_remove() = runBlocking {
+    fun favorite_toggle_reports_success_for_add_and_remove() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             val ready = viewModel.awaitReady()
@@ -94,8 +96,8 @@ class HistoryViewModelTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun derived_state_uses_injected_computation_dispatcher() = runBlocking {
-        val recording = RecordingDispatcher(Dispatchers.Unconfined)
+    fun derived_state_uses_injected_computation_dispatcher() = runTest(mainDispatcherRule.testDispatcher) {
+        val recording = RecordingDispatcher(UnconfinedTestDispatcher(testScheduler))
         withFixture(FixtureConfig(computationDispatcher = recording)) { fixture ->
             fixture.viewModel.awaitReady()
             assertTrue("history 派生链必须经注入的 computationDispatcher 调度", recording.dispatchCount > 0)
@@ -103,7 +105,7 @@ class HistoryViewModelTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun starts_loading_then_builds_ordered_entries_stats_and_applies_filters() = runBlocking {
+    fun starts_loading_then_builds_ordered_entries_stats_and_applies_filters() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             assertTrue(fixture.states.first() is HistoryUiState.Loading)
@@ -142,7 +144,7 @@ class HistoryViewModelTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun tag_filter_combines_with_type_filter_and_falls_back_when_tag_deleted() = runBlocking {
+    fun tag_filter_combines_with_type_filter_and_falls_back_when_tag_deleted() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             viewModel.awaitReady { state -> state.tags.map { tag -> tag.id } == listOf(5L) }
@@ -179,7 +181,7 @@ class HistoryViewModelTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun mark_watched_reset_progress_and_favorite_failures_use_undo_and_notices() = runBlocking {
+    fun mark_watched_reset_progress_and_favorite_failures_use_undo_and_notices() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             val ready = viewModel.awaitReady()
@@ -268,7 +270,7 @@ class HistoryViewModelTest : HistoryViewModelTestSupport() {
     }
 
     @Test
-    fun clear_history_resets_filters_and_undo_restores_rows_and_tags() = runBlocking {
+    fun clear_history_resets_filters_and_undo_restores_rows_and_tags() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             viewModel.awaitReady { state -> state.tags.map { tag -> tag.id } == listOf(5L) }

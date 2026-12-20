@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 Compose ui.graphics.Color；依赖 ui.theme.MediaOverlayTokens（TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops）
-[OUTPUT]: 导出 PlayerOverlayContrastTest（视频顶栏/底栏/常驻标题遮罩色标在纯白、中灰、纯黑画面合成后白字对比度 ≥4.5:1，顶栏/常驻标题/底栏色标必须取自四档黑遮罩且不低于 scrim、底部工具区 ≥0.75 的 alpha 下限断言，视频中心次级控制按钮 scrim 圆底白图标 ≥3:1 与 overlayText 步长文字 ≥4.5:1 断言）
+[OUTPUT]: 导出 PlayerOverlayContrastTest（视频顶栏/底栏/常驻标题遮罩色标在纯白、中灰、纯黑画面合成后白字对比度 ≥4.5:1，顶栏/常驻标题/底栏色标必须取自四档黑遮罩且不低于 scrim、底部工具区 ≥0.75 的 alpha 下限断言，视频中心次级控制按钮 scrim 圆底白图标 ≥3:1 与 overlayText 步长文字 ≥4.5:1 断言，中心主播放键 scrimStrong 深色圆盘白图标 ≥4.5:1 断言）
 [POS]: test/ui/player 的媒体遮罩对比度门禁。锁定 DS-02 顶栏/底部/常驻标题遮罩在亮画面上的可读性，防止后续调整 alpha 时无声跌破 WCAG AA。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -109,6 +109,20 @@ class PlayerOverlayContrastTest {
             assertTrue(
                 "中心次级控制按钮步长文字 over $baseName 对比 $stepRatio < 4.5",
                 stepRatio >= 4.5,
+            )
+        }
+    }
+
+    @Test
+    fun center_control_primary_button_scrim_keeps_white_icon_readable() {
+        val scrimAlpha = MediaOverlayTokens.scrimStrong.alpha
+        assertTrue("主播放键深色圆盘取 scrimStrong 档而非更浅档", scrimAlpha >= MediaOverlayTokens.scrim.alpha)
+        bases.forEach { (baseName, base) ->
+            val backdrop = blackScrimOver(base, scrimAlpha)
+            val iconRatio = contrast(MediaOverlayTokens.OverlayTextPrimary, backdrop)
+            assertTrue(
+                "中心主播放键纯白图标 over $baseName 对比 $iconRatio < 4.5",
+                iconRatio >= 4.5,
             )
         }
     }

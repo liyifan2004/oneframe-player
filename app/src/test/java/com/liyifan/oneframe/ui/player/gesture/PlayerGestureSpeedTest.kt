@@ -16,7 +16,7 @@ class PlayerGestureSpeedTest {
     @Test
     fun longPress_entersDefault2xAt250ms_andExitsOnRelease() {
         val driver = PlayerGestureTestDriver()
-        assertTrue(driver.down(150f, 100f, 0L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.HapticPress), driver.down(150f, 100f, 0L))
         assertEquals(250L, driver.engine.nextDeadlineMs())
         assertTrue(driver.advance(249L).isEmpty())
         assertEquals(PlayerGestureUiState.Phase.IDLE, driver.state.phase)

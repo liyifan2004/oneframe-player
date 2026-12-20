@@ -81,7 +81,7 @@ class PlayerGestureMathTest {
 
     @Test
     fun tuning_matchesContractDefaults() {
-        assertEquals(200L, PlayerGestureTuning.TAP_CONTROLS_DELAY_MS)
+        assertEquals(250L, PlayerGestureTuning.SINGLE_TAP_DECISION_DELAY_MS)
         assertEquals(600L, PlayerGestureTuning.SEQUENCE_WINDOW_MS)
         assertEquals(250L, PlayerGestureTuning.LONG_PRESS_MS)
         assertEquals(1_200L, PlayerGestureTuning.ACCUMULATION_WINDOW_MS)

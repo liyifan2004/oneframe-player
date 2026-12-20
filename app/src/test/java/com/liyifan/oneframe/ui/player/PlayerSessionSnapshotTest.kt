@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、androidx.lifecycle.SavedStateHandle、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、主源码 PlayerViewModel/PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaRequest/ExternalMediaItem/EXTERNAL_MEDIA_ID 与 testing 的 MainDispatcherRule/Fake 存储
+[INPUT]: 依赖 JUnit 4、androidx.lifecycle.SavedStateHandle、kotlinx.coroutines（CoroutineDispatcher/CoroutineScope/SupervisorJob/flow.first）、kotlinx.coroutines.test（UnconfinedTestDispatcher/runTest）、主源码 PlayerViewModel/PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaRequest/ExternalMediaItem/EXTERNAL_MEDIA_ID 与 testing 的 MainDispatcherRule/Fake 存储/ViewModelTestTeardown（cancelViewModelScopeAndJoin、cancelAndJoinScope）
 [OUTPUT]: 导出 PlayerSessionSnapshotTest（快照编解码往返与坏数据拒绝、有界编码上限与当前项降级/跳过、超大队列写入 SavedStateHandle 自动降级并可安全恢复、内部与外部媒体进程恢复队列/索引/位置/重复状态/随机状态且 resumePaused 不自动开播、内部媒体恢复以库进度覆盖旧快照位置、会话横竖屏覆盖经 SavedStateHandle 跨重建保持与清除）
-[POS]: test/ui/player 的会话快照与进程恢复单测；锁定 PL-10 进程回收后由 SavedStateHandle 恢复会话且初始保持暂停态，以及快照编码不超过 64KiB 上限、超限降级仅保存当前条目避免 TransactionTooLargeException。
+[POS]: test/ui/player 的会话快照与进程恢复单测；锁定 PL-10 进程回收后由 SavedStateHandle 恢复会话且初始保持暂停态，以及快照编码不超过 64KiB 上限、超限降级仅保存当前条目避免 TransactionTooLargeException。视图模型在测试收尾先取消并等待 viewModelScope 结束，再取消仓库外部作用域。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,16 +17,16 @@ import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.MainDispatcherRule
+import com.liyifan.oneframe.testing.cancelAndJoinScope
+import com.liyifan.oneframe.testing.cancelViewModelScopeAndJoin
 import com.liyifan.oneframe.testing.makeMediaItem
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,7 +39,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayerSessionSnapshotTest {
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule(UnconfinedTestDispatcher())
+    val mainDispatcherRule = MainDispatcherRule()
 
     @Before
     fun clearBefore() {
@@ -66,7 +66,7 @@ class PlayerSessionSnapshotTest {
         val externalScope: CoroutineScope,
     )
 
-    private fun buildRepository(items: List<MediaItemEntity>): RepoFixture {
+    private fun buildRepository(items: List<MediaItemEntity>, dispatcher: CoroutineDispatcher): RepoFixture {
         val mediaDao = FakeMediaItemDao(initial = items)
         val folderDao = FakeImportedFolderDao(
             initial = listOf(
@@ -74,19 +74,20 @@ class PlayerSessionSnapshotTest {
             ),
             mediaDao = mediaDao,
         )
-        val externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val externalScope = CoroutineScope(SupervisorJob() + dispatcher)
         return RepoFixture(
             repository = MediaRepository(
                 folderDao = folderDao,
                 mediaItemDao = mediaDao,
                 externalScope = externalScope,
                 tagDao = FakeTagDao(),
+                associationDispatcher = dispatcher,
             ),
             externalScope = externalScope,
         )
     }
 
-    private suspend fun PlayerViewModel.awaitLoaded(): PlayerUiState = withTimeout(5_000L) { uiState.first { !it.isLoading } }
+    private suspend fun PlayerViewModel.awaitLoaded(): PlayerUiState = uiState.first { !it.isLoading }
 
     @Test
     fun codec_roundtrips_internal_and_external_snapshots_with_arbitrary_text() {
@@ -140,11 +141,11 @@ class PlayerSessionSnapshotTest {
     }
 
     @Test
-    fun internal_session_restores_queue_index_position_repeat_shuffle_and_stays_paused() = runBlocking {
-        val fixture = buildRepository(internalItems())
+    fun internal_session_restores_queue_index_position_repeat_shuffle_and_stays_paused() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = buildRepository(internalItems(), UnconfinedTestDispatcher(testScheduler))
+        val handle = SavedStateHandle()
+        val first = PlayerViewModel(fixture.repository, mediaId = 1L, savedStateHandle = handle)
         try {
-            val handle = SavedStateHandle()
-            val first = PlayerViewModel(fixture.repository, mediaId = 1L, savedStateHandle = handle)
             first.awaitLoaded()
             first.playIndex(1)
             first.setRepeatMode(RepeatMode.ALL)
@@ -155,79 +156,92 @@ class PlayerSessionSnapshotTest {
             first.recordPositionForItem(currentId, 25_000L, 60_000L)
 
             val restored = PlayerViewModel(fixture.repository, mediaId = 1L, savedStateHandle = handle)
-            val state = restored.awaitLoaded()
-            assertEquals(expectedIds, state.siblings.map { it.id })
-            assertEquals(currentId, state.item?.id)
-            assertEquals(25_000L, state.startPositionMs)
-            assertEquals(RepeatMode.ALL, state.repeatMode)
-            assertTrue(state.shuffleEnabled)
-            assertTrue(state.resumePaused)
+            try {
+                val state = restored.awaitLoaded()
+                assertEquals(expectedIds, state.siblings.map { it.id })
+                assertEquals(currentId, state.item?.id)
+                assertEquals(25_000L, state.startPositionMs)
+                assertEquals(RepeatMode.ALL, state.repeatMode)
+                assertTrue(state.shuffleEnabled)
+                assertTrue(state.resumePaused)
 
-            restored.consumeResumePaused()
-            assertFalse(restored.uiState.value.resumePaused)
+                restored.consumeResumePaused()
+                assertFalse(restored.uiState.value.resumePaused)
+            } finally {
+                restored.cancelViewModelScopeAndJoin()
+            }
         } finally {
-            fixture.externalScope.cancel()
+            first.cancelViewModelScopeAndJoin()
+            fixture.externalScope.cancelAndJoinScope()
         }
     }
 
     @Test
-    fun internal_session_restore_prefers_newer_library_progress_over_snapshot_position() = runBlocking {
+    fun internal_session_restore_prefers_newer_library_progress_over_snapshot_position() = runTest(mainDispatcherRule.testDispatcher) {
         val items = internalItems().map { item ->
             if (item.id == 1L) item.copy(positionMs = 30_000L) else item
         }
-        val fixture = buildRepository(items)
+        val fixture = buildRepository(items, UnconfinedTestDispatcher(testScheduler))
+        val handle = SavedStateHandle()
+        handle["player_session_snapshot_v1"] = PlayerSessionSnapshotCodec.encode(
+            PlayerSessionSnapshot(
+                external = false,
+                internalIds = listOf(1L, 2L, 3L),
+                originalInternalIds = listOf(1L, 2L, 3L),
+                currentIndex = 0,
+                positionMs = 5_000L,
+                repeatMode = RepeatMode.OFF,
+                shuffleEnabled = false,
+                wasPlaying = true,
+            ),
+        )
+        val restored = PlayerViewModel(
+            repository = fixture.repository,
+            mediaId = 1L,
+            resumeRewindMs = 0L,
+            savedStateHandle = handle,
+        )
         try {
-            val handle = SavedStateHandle()
-            handle["player_session_snapshot_v1"] = PlayerSessionSnapshotCodec.encode(
-                PlayerSessionSnapshot(
-                    external = false,
-                    internalIds = listOf(1L, 2L, 3L),
-                    originalInternalIds = listOf(1L, 2L, 3L),
-                    currentIndex = 0,
-                    positionMs = 5_000L,
-                    repeatMode = RepeatMode.OFF,
-                    shuffleEnabled = false,
-                    wasPlaying = true,
-                ),
-            )
-            val restored = PlayerViewModel(
-                repository = fixture.repository,
-                mediaId = 1L,
-                resumeRewindMs = 0L,
-                savedStateHandle = handle,
-            )
             val state = restored.awaitLoaded()
             assertEquals(listOf(1L, 2L, 3L), state.siblings.map { it.id })
             assertEquals(0, state.currentIndex)
             assertEquals(30_000L, state.startPositionMs)
             assertTrue(state.resumePaused)
         } finally {
-            fixture.externalScope.cancel()
+            restored.cancelViewModelScopeAndJoin()
+            fixture.externalScope.cancelAndJoinScope()
         }
     }
 
     @Test
-    fun orientation_session_override_survives_saved_state_recreate_and_clears() = runBlocking {
-        val fixture = buildRepository(internalItems())
+    fun orientation_session_override_survives_saved_state_recreate_and_clears() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = buildRepository(internalItems(), UnconfinedTestDispatcher(testScheduler))
+        val handle = SavedStateHandle()
+        val first = PlayerViewModel(fixture.repository, mediaId = 1L, savedStateHandle = handle)
+        var restored: PlayerViewModel? = null
+        var cleared: PlayerViewModel? = null
         try {
-            val handle = SavedStateHandle()
-            val first = PlayerViewModel(fixture.repository, mediaId = 1L, savedStateHandle = handle)
             first.awaitLoaded()
             assertNull(first.orientationOverride.value)
 
             first.setOrientationOverride(123)
             assertEquals(123, first.orientationOverride.value)
 
-            val restored = PlayerViewModel(fixture.repository, mediaId = 1L, savedStateHandle = handle)
-            assertEquals(123, restored.orientationOverride.value)
+            val restoredViewModel = PlayerViewModel(fixture.repository, mediaId = 1L, savedStateHandle = handle)
+            restored = restoredViewModel
+            assertEquals(123, restoredViewModel.orientationOverride.value)
 
-            restored.clearOrientationOverride()
-            assertNull(restored.orientationOverride.value)
+            restoredViewModel.clearOrientationOverride()
+            assertNull(restoredViewModel.orientationOverride.value)
 
-            val cleared = PlayerViewModel(fixture.repository, mediaId = 2L, savedStateHandle = handle)
-            assertNull(cleared.orientationOverride.value)
+            val clearedViewModel = PlayerViewModel(fixture.repository, mediaId = 2L, savedStateHandle = handle)
+            cleared = clearedViewModel
+            assertNull(clearedViewModel.orientationOverride.value)
         } finally {
-            fixture.externalScope.cancel()
+            cleared?.cancelViewModelScopeAndJoin()
+            restored?.cancelViewModelScopeAndJoin()
+            first.cancelViewModelScopeAndJoin()
+            fixture.externalScope.cancelAndJoinScope()
         }
     }
 
@@ -318,20 +332,21 @@ class PlayerSessionSnapshotTest {
     }
 
     @Test
-    fun huge_external_queue_degrades_in_saved_state_and_restores_current_item_safely() = runBlocking {
-        val fixture = buildRepository(internalItems())
+    fun huge_external_queue_degrades_in_saved_state_and_restores_current_item_safely() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = buildRepository(internalItems(), UnconfinedTestDispatcher(testScheduler))
+        val handle = SavedStateHandle()
+        val items = List(80) { index ->
+            ExternalMediaItem(
+                uri = "https://example.com/$index/" + "b".repeat(2_000),
+                title = "Media $index",
+                mediaType = MediaType.VIDEO,
+            )
+        }
+        val startIndex = 35
+        ExternalMediaHandoff.set(ExternalMediaRequest(items = items, startIndex = startIndex))
+        val first = PlayerViewModel(fixture.repository, EXTERNAL_MEDIA_ID, savedStateHandle = handle)
+        var restored: PlayerViewModel? = null
         try {
-            val handle = SavedStateHandle()
-            val items = List(80) { index ->
-                ExternalMediaItem(
-                    uri = "https://example.com/$index/" + "b".repeat(2_000),
-                    title = "Media $index",
-                    mediaType = MediaType.VIDEO,
-                )
-            }
-            val startIndex = 35
-            ExternalMediaHandoff.set(ExternalMediaRequest(items = items, startIndex = startIndex))
-            val first = PlayerViewModel(fixture.repository, EXTERNAL_MEDIA_ID, savedStateHandle = handle)
             val loaded = first.awaitLoaded()
             val current = loaded.item!!
             assertEquals(items[startIndex].uri, current.uri)
@@ -344,41 +359,46 @@ class PlayerSessionSnapshotTest {
             first.recordPositionForItem(current.id, 12_000L, 60_000L)
 
             ExternalMediaHandoff.clear()
-            val restored = PlayerViewModel(fixture.repository, EXTERNAL_MEDIA_ID, savedStateHandle = handle)
-            val state = restored.awaitLoaded()
+            val restoredViewModel = PlayerViewModel(fixture.repository, EXTERNAL_MEDIA_ID, savedStateHandle = handle)
+            restored = restoredViewModel
+            val state = restoredViewModel.awaitLoaded()
             assertEquals(listOf(current.id), state.siblings.map { it.id })
             assertEquals(current.uri, state.item?.uri)
             assertEquals(0, state.currentIndex)
             assertEquals(12_000L, state.startPositionMs)
             assertTrue(state.resumePaused)
         } finally {
-            fixture.externalScope.cancel()
+            restored?.cancelViewModelScopeAndJoin()
+            first.cancelViewModelScopeAndJoin()
+            fixture.externalScope.cancelAndJoinScope()
         }
     }
 
     @Test
-    fun external_session_restores_items_and_position_without_handoff() = runBlocking {
-        val fixture = buildRepository(internalItems())
-        try {
-            val handle = SavedStateHandle()
-            ExternalMediaHandoff.set(
-                ExternalMediaRequest(
-                    items = listOf(
-                        ExternalMediaItem("https://example.com/a.mp4", "A", MediaType.VIDEO),
-                        ExternalMediaItem("https://example.com/b.mp3", "B", MediaType.AUDIO),
-                    ),
-                    startIndex = 0,
+    fun external_session_restores_items_and_position_without_handoff() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = buildRepository(internalItems(), UnconfinedTestDispatcher(testScheduler))
+        val handle = SavedStateHandle()
+        ExternalMediaHandoff.set(
+            ExternalMediaRequest(
+                items = listOf(
+                    ExternalMediaItem("https://example.com/a.mp4", "A", MediaType.VIDEO),
+                    ExternalMediaItem("https://example.com/b.mp3", "B", MediaType.AUDIO),
                 ),
-            )
-            val first = PlayerViewModel(fixture.repository, EXTERNAL_MEDIA_ID, savedStateHandle = handle)
+                startIndex = 0,
+            ),
+        )
+        val first = PlayerViewModel(fixture.repository, EXTERNAL_MEDIA_ID, savedStateHandle = handle)
+        var restored: PlayerViewModel? = null
+        try {
             first.awaitLoaded()
             first.playIndex(1)
             first.setRepeatMode(RepeatMode.ONE)
             first.recordPositionForItem(externalMediaItemId(1), 12_000L, 60_000L)
 
             ExternalMediaHandoff.clear()
-            val restored = PlayerViewModel(fixture.repository, EXTERNAL_MEDIA_ID, savedStateHandle = handle)
-            val state = restored.awaitLoaded()
+            val restoredViewModel = PlayerViewModel(fixture.repository, EXTERNAL_MEDIA_ID, savedStateHandle = handle)
+            restored = restoredViewModel
+            val state = restoredViewModel.awaitLoaded()
             assertEquals(listOf(-1L, -2L), state.siblings.map { it.id })
             assertEquals(1, state.currentIndex)
             assertEquals("B", state.item?.title)
@@ -387,7 +407,9 @@ class PlayerSessionSnapshotTest {
             assertEquals(RepeatMode.ONE, state.repeatMode)
             assertTrue(state.resumePaused)
         } finally {
-            fixture.externalScope.cancel()
+            restored?.cancelViewModelScopeAndJoin()
+            first.cancelViewModelScopeAndJoin()
+            fixture.externalScope.cancelAndJoinScope()
         }
     }
 }

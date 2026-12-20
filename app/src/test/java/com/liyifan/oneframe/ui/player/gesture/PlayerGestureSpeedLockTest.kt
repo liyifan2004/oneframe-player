@@ -100,7 +100,7 @@ class PlayerGestureSpeedLockTest {
     @Test
     fun reenterFromLocked_releaseWithoutLockRestoresLockedSpeed() {
         val driver = lockedAt2500()
-        assertTrue(driver.down(150f, 100f, 2_000L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.HapticPress), driver.down(150f, 100f, 2_000L))
         assertEquals(
             listOf(PlayerGestureEffect.TemporarySpeedEnter(2f)),
             driver.advance(2_250L),

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.os.SystemClock、androidx.test.platform.app.InstrumentationRegistry；依赖 Compose（foundation.layout.Box/fillMaxSize、runtime.MutableState/mutableStateOf/SideEffect、ui.Modifier/geometry.Offset）；依赖 Compose UI Test（createComposeRule、performTouchInput、waitUntil、click/down/up/moveTo/swipe、onRoot）；依赖主源码 ui.components.PlayerGestureLayer/rememberPlayerGestureLayerState 与 ui.player.gesture（PlayerGestureConfig、PlayerGestureEffect、PlayerGestureTuning、PlayerGestureUiState）；依赖 JUnit4 断言
-[OUTPUT]: 导出 PlayerGestureLayerTest（左/右单击 200ms 延迟、中区单击立即、双击与同区累加、单击后长按逐秒位移起速与加速、长按 250ms 临时倍速、横向 48dp 分档、下划锁定圆环与胶囊释放、上划取消、开关禁用与第二指取消 12 个仪器测试）
+[OUTPUT]: 导出 PlayerGestureLayerTest（全区域单击 250ms 延迟、窗口内双击零 ToggleControls、双击与同区累加、单击后长按逐秒位移起速与加速、长按 250ms 临时倍速、按下瞬时 HapticPress、横向 48dp 分档、下划锁定圆环与胶囊释放、上划取消、开关禁用与第二指取消 12 个仪器测试）
 [POS]: androidTest 的手势翻译层仪器测试。组合真实 PlayerGestureLayer 与状态持有器，通过 Compose 手势管线注入触摸，验证 v2 区域+序列手势体系经引擎落到效果流与相位状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -36,7 +36,7 @@ private const val LEFT_X_FRACTION: Float = 0.15f
 private const val RIGHT_X_FRACTION: Float = 0.85f
 private const val SLIDE_DEAD_ZONE_DP: Float = 20f
 private const val WAIT_TIMEOUT_MS: Long = 3_000L
-private const val TAP_DELAY_MIN_MS: Long = 180L
+private const val TAP_DELAY_MIN_MS: Long = 230L
 private const val FIRST_STEP_TICK_MIN_MS: Long = 400L
 
 class PlayerGestureLayerTest {
@@ -135,25 +135,31 @@ class PlayerGestureLayerTest {
     }
 
     @Test
-    fun left_single_tap_toggles_controls_after_200ms_delay() {
+    fun left_single_tap_toggles_controls_after_250ms_delay() {
         val recorder = launchLayer()
         val before = SystemClock.uptimeMillis()
         val left = leftPoint()
         composeRule.onRoot().performTouchInput { click(left) }
         val recorded = waitForEffect(recorder) { it == PlayerGestureEffect.ToggleControls }
         assertTrue(
-            "左区单击显隐必须延迟约 200ms，实际=${recorded.atMs - before}ms",
+            "左区单击显隐必须延迟约 250ms，实际=${recorded.atMs - before}ms",
             recorded.atMs - before >= TAP_DELAY_MIN_MS,
         )
+        assertEquals(1, recorder.effects().count { it.effect == PlayerGestureEffect.HapticPress })
     }
 
     @Test
-    fun center_single_tap_toggles_controls_immediately() {
+    fun center_single_tap_toggles_controls_after_250ms_delay() {
         val recorder = launchLayer()
+        val before = SystemClock.uptimeMillis()
         val center = centerPoint()
         composeRule.onRoot().performTouchInput { click(center) }
-        composeRule.waitForIdle()
-        assertTrue(recorder.effects().any { it.effect == PlayerGestureEffect.ToggleControls })
+        val recorded = waitForEffect(recorder) { it == PlayerGestureEffect.ToggleControls }
+        assertTrue(
+            "中区单击显隐同样必须延迟约 250ms，实际=${recorded.atMs - before}ms",
+            recorded.atMs - before >= TAP_DELAY_MIN_MS,
+        )
+        assertEquals(1, recorder.effects().count { it.effect == PlayerGestureEffect.ToggleControls })
     }
 
     @Test
@@ -173,6 +179,8 @@ class PlayerGestureLayerTest {
         assertEquals(listOf(-5_000L, -10_000L), seeks.map { it.accumulatedMs })
         assertEquals(PlayerGestureUiState.Phase.ACCUMULATING, recorder.latestState.phase)
         assertEquals(-10_000L, recorder.latestState.seekAccumulatedMs)
+        assertEquals(0, recorder.effects().count { it.effect == PlayerGestureEffect.ToggleControls })
+        assertEquals(3, recorder.effects().count { it.effect == PlayerGestureEffect.HapticPress })
     }
 
     @Test
@@ -185,6 +193,7 @@ class PlayerGestureLayerTest {
         }
         val recorded = waitForEffect(recorder) { it is PlayerGestureEffect.SeekBy }
         assertEquals(PlayerGestureEffect.SeekBy(10_000L, 10_000L), recorded.effect)
+        assertEquals(0, recorder.effects().count { it.effect == PlayerGestureEffect.ToggleControls })
     }
 
     @Test
@@ -196,7 +205,8 @@ class PlayerGestureLayerTest {
             click(center)
         }
         waitForEffect(recorder) { it == PlayerGestureEffect.TogglePlayPause }
-        assertEquals(1, recorder.effects().count { it.effect == PlayerGestureEffect.ToggleControls })
+        assertEquals(0, recorder.effects().count { it.effect == PlayerGestureEffect.ToggleControls })
+        assertEquals(2, recorder.effects().count { it.effect == PlayerGestureEffect.HapticPress })
     }
 
     @Test
@@ -321,7 +331,10 @@ class PlayerGestureLayerTest {
             )
         }
         composeRule.waitForIdle()
-        assertTrue(recorder.effects().isEmpty())
+        assertEquals(
+            listOf(PlayerGestureEffect.HapticPress),
+            recorder.effects().map { it.effect },
+        )
 
         composeRule.runOnIdle { configState.value = PlayerGestureConfig(stepSeekEnabled = false) }
         composeRule.waitForIdle()
@@ -352,6 +365,7 @@ class PlayerGestureLayerTest {
         assertTrue(effects.contains(PlayerGestureEffect.DragSeekStart))
         assertTrue(effects.contains(PlayerGestureEffect.DragSeekCancel))
         assertTrue(!effects.contains(PlayerGestureEffect.DragSeekCommit))
+        assertEquals(1, effects.count { it == PlayerGestureEffect.HapticPress })
         assertEquals(PlayerGestureUiState.Phase.IDLE, recorder.latestState.phase)
     }
 }
