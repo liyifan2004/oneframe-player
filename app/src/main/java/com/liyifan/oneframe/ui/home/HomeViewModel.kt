@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Application、android.content（ComponentCallbacks、Context、ContentResolver）、android.content.res.Configuration、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data（MediaRepository、FolderRenameResult、RemovedFolderSnapshot、ImportedFolderEntity、MediaItemEntity、MediaStoreScanResult、MediaStoreScanner）与 data.undo（UndoRepository、UndoTable）；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.components（AppUiMessage、AppUiUndoAction、UiActionResult、launchUiAction、runUiAction、resolveText）；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败、util.withAppLocale 按当前应用语言读取根目录与未命名文件夹名
+[INPUT]: 依赖 android.app.Application、android.content（ComponentCallbacks、Context、ContentResolver）、android.content.res.Configuration、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data（MediaRepository、FolderRenameResult、FolderRestoreResult、RemovedFolderSnapshot、ImportedFolderEntity、MediaItemEntity、MediaStoreScanResult、MediaStoreScanner）与 data.undo（UndoRepository、UndoTable）；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.components（AppUiMessage、AppUiUndoAction、UiActionResult、launchUiAction、runUiAction、resolveText）；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败、util.withAppLocale 按当前应用语言读取根目录与未命名文件夹名
 [OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目与含隐藏媒体的 mediaCount）、ContinueCardState、HomeUndoAction（RESTORE_FOLDER）、HomeMessage（资源 ID、参数、可撤销标记、撤销动作、可空复数 quantity、直出文本、去设置标记与可撤销文件夹目标 undoFolderId）与 HomeMessage.toUiMessage() 统一消息薄映射、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoRemovedFolder(folderId)；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、rescanRequiresMissingPermission 与 HomeMessage.resolveText（经共享模型解析）；构造支持注入根目录名与未命名文件夹回退名提供者（工厂提供经 withAppLocale() 按当前语言实时读取的 lambda）与可撤销仓库，语言切换由 notifyAppLanguageChanged() 与注册到 Application 的 ComponentCallbacks 触发重订阅刷新
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部可见媒体条目、收藏条目与隐藏媒体条目并在后台计算汇总（FolderSummary.mediaCount 统计含隐藏条目的全部条目数）、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；HomeMessage 经 toUiMessage 映射到共享 AppUiMessage 并保留直出文本、复数参数与撤销动作；全部一次性写库动作经共享 launchUiAction/runUiAction 统一取消重抛、AppLog 失败记录、忙碌/在途在 finally 释放与消息映射；deleteFolder 成功后按 folderId 保存返回的 RemovedFolderSnapshot 到撤销快照表并以携带 undoFolderId 的可撤销消息提供恢复入口（失败写失败消息并去重），undoRemovedFolder(folderId) 按 id 取出对应快照经 repository.restoreRemovedFolderResult 先原子写回外挂关联再事务恢复目录/条目/标签，外挂关联写回失败写 home_delete_folder_restore_association_failed、数据库失败写 home_delete_folder_restore_failed，失败均记录 AppLog；clearRecentlyPlayed 对重复请求去重，在 UndoRepository.perform 单事务内按已播放媒体 id 以 captureUpdated 捕获整行前像并调用 repository.clearRecentlyPlayed 清空 lastPlayedAt，撤销提示由全局提示宿主经撤销仓库记录展示，无撤销仓库时回退直接清空并写成功消息，失败写入 home_clear_recently_played_failed 提示并记录 AppLog；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消，终态消息与扫描状态清理经 launchUiAction finally 按代际一致提交；merge 走 mergeGroupIntoParentReversible，成功反馈交给撤销基座仅页面提示失败与无可整理内容，expand 结果经资源化 HomeMessage 反馈；暴露后台导入任务状态与终态消费入口供首页监听，重扫缺少权限消息携带「去设置」操作标记。
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部可见媒体条目、收藏条目与隐藏媒体条目并在后台计算汇总（FolderSummary.mediaCount 统计含隐藏条目的全部条目数）、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；HomeMessage 经 toUiMessage 映射到共享 AppUiMessage 并保留直出文本、复数参数与撤销动作；全部一次性写库动作经共享 launchUiAction/runUiAction 统一取消重抛、AppLog 失败记录、忙碌/在途在 finally 释放与消息映射；deleteFolder 成功后按 folderId 保存返回的 RemovedFolderSnapshot 到撤销快照表并以携带 undoFolderId 的可撤销消息提供恢复入口（失败写失败消息并去重），undoRemovedFolder(folderId) 按 id 取出对应快照经 repository.restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联并按 FolderRestoreResult 映射：RESTORED 写恢复成功消息并移除快照，ASSOCIATIONS_INCOMPLETE 写 home_delete_folder_restore_partial 部分失败消息并移除快照，FAILED 与异常写撤销失败消息并保留快照供重试，非完整成功记录 AppLog；clearRecentlyPlayed 对重复请求去重，在 UndoRepository.perform 单事务内按已播放媒体 id 以 captureUpdated 捕获整行前像并调用 repository.clearRecentlyPlayed 清空 lastPlayedAt，撤销提示由全局提示宿主经撤销仓库记录展示，无撤销仓库时回退直接清空并写成功消息，失败写入 home_clear_recently_played_failed 提示并记录 AppLog；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消，终态消息与扫描状态清理经 launchUiAction finally 按代际一致提交；merge 走 mergeGroupIntoParentReversible，成功反馈交给撤销基座仅页面提示失败与无可整理内容，expand 结果经资源化 HomeMessage 反馈；暴露后台导入任务状态与终态消费入口供首页监听，重扫缺少权限消息携带「去设置」操作标记。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.FolderRenameResult
+import com.liyifan.oneframe.data.FolderRestoreResult
 import com.liyifan.oneframe.data.ImportTaskState
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -26,7 +27,6 @@ import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaStoreScanResult
 import com.liyifan.oneframe.data.MediaStoreScanner
 import com.liyifan.oneframe.data.RemovedFolderSnapshot
-import com.liyifan.oneframe.data.RestoreRemovedFolderResult
 import com.liyifan.oneframe.data.undo.UndoRepository
 import com.liyifan.oneframe.data.undo.UndoTable
 import com.liyifan.oneframe.domain.ContinueCandidate
@@ -301,7 +301,7 @@ class HomeViewModel(
         }
     }
 
-    /** 按 folderId 撤销对应文件夹移除：取对应快照事务恢复目录、条目、标签与外挂关联；失败记录 AppLog 并按原因提示重试。 */
+    /** 按 folderId 撤销对应文件夹移除：取对应快照事务恢复目录、条目、标签与外挂关联；按恢复结果映射成功、部分失败或失败提示，成功与部分失败移除快照，失败保留快照供重试。 */
     fun undoRemovedFolder(folderId: Long) {
         val snapshot = removedFolderUndoSnapshots[folderId] ?: return
         if (undoRemovedFolderInFlight) return
@@ -312,49 +312,52 @@ class HomeViewModel(
             detail = { "folderId=${snapshot.folder.id}" },
             onSuccess = { result ->
                 when (result) {
-                    RestoreRemovedFolderResult.SUCCESS -> {
+                    FolderRestoreResult.RESTORED -> {
                         removedFolderUndoSnapshots.remove(folderId)
-                        val displayName = FolderAliasPolicy.displayName(
-                            snapshot.folder.name,
-                            snapshot.folder.sourcePath,
-                            unnamedFolderName,
+                        publishFolderRestoreMessage(folderRestoreSuccessMessage(snapshot))
+                    }
+                    FolderRestoreResult.ASSOCIATIONS_INCOMPLETE -> {
+                        removedFolderUndoSnapshots.remove(folderId)
+                        AppLog.w("Home", "undoRemovedFolder 外挂关联未完全恢复 folderId=${snapshot.folder.id}")
+                        publishFolderRestoreMessage(
+                            HomeMessage(R.string.home_delete_folder_restore_partial),
                         )
-                        _rescanState.update {
-                            it.copy(
-                                message = if (displayName.isNotBlank()) {
-                                    HomeMessage(
-                                        R.string.home_delete_folder_restore_success_format,
-                                        listOf(displayName),
-                                    )
-                                } else {
-                                    HomeMessage(R.string.home_delete_folder_restore_success_generic)
-                                },
-                            )
-                        }
                     }
-                    RestoreRemovedFolderResult.ASSOCIATION_FAILURE -> {
-                        AppLog.w("Home", "undoRemovedFolder 外挂关联恢复失败 folderId=${snapshot.folder.id}")
-                        _rescanState.update {
-                            it.copy(message = HomeMessage(R.string.home_delete_folder_restore_association_failed))
-                        }
-                    }
-                    RestoreRemovedFolderResult.DATABASE_FAILURE -> {
+                    FolderRestoreResult.FAILED -> {
                         AppLog.w("Home", "undoRemovedFolder 恢复失败 folderId=${snapshot.folder.id}")
-                        _rescanState.update {
-                            it.copy(message = HomeMessage(R.string.home_delete_folder_restore_failed))
-                        }
+                        publishFolderRestoreMessage(
+                            HomeMessage(R.string.home_delete_folder_restore_failed),
+                        )
                     }
                 }
             },
             onFailure = {
-                _rescanState.update {
-                    it.copy(message = HomeMessage(R.string.home_delete_folder_restore_failed))
-                }
+                publishFolderRestoreMessage(HomeMessage(R.string.home_delete_folder_restore_failed))
             },
             onFinally = { undoRemovedFolderInFlight = false },
         ) {
-            repository.restoreRemovedFolderResult(snapshot)
+            repository.restoreRemovedFolder(snapshot)
         }
+    }
+
+    private fun folderRestoreSuccessMessage(snapshot: RemovedFolderSnapshot): HomeMessage {
+        val displayName = FolderAliasPolicy.displayName(
+            snapshot.folder.name,
+            snapshot.folder.sourcePath,
+            unnamedFolderName,
+        )
+        return if (displayName.isNotBlank()) {
+            HomeMessage(
+                R.string.home_delete_folder_restore_success_format,
+                listOf(displayName),
+            )
+        } else {
+            HomeMessage(R.string.home_delete_folder_restore_success_generic)
+        }
+    }
+
+    private fun publishFolderRestoreMessage(message: HomeMessage) {
+        _rescanState.update { it.copy(message = message) }
     }
 
     /**

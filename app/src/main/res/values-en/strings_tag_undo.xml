@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="tag_undo_delete_success_format">
+        <item quantity="one">Deleted tag “%1$s” and removed %2$d media link</item>
+        <item quantity="other">Deleted tag “%1$s” and removed %2$d media links</item>
+    </plurals>
+    <string name="tag_undo_merge_success_format">Merged tag “%1$s” into “%2$s”</string>
+</resources>

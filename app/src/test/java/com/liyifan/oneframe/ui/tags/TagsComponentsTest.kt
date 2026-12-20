@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、@Config、@GraphicsMode）、Android Application 与 ApplicationProvider、Compose runtime Composable、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、performClick、performTouchInput、down/up/center、assertExists、assertDoesNotExist、assertHasClickAction、SemanticsNodeInteraction）、FocusRequester、OneFrameTheme、AppThemeId、TagSummary、R.string 标签字符串资源、testing.DebugVariantComposeUiRule 与 JUnit RuleChain、ui/tags 主源码的 TagsSearchField 与 TagRow
-[OUTPUT]: 导出 TagsComponentsTest（TagsSearchField 清除按钮说明与 tooltip 等于 tags_clear_search 并回调清除、TagRow 编辑与删除按钮说明与 tooltip 等于带标签名格式化资源并回调触发 requester、标签名与复数媒体数渲染、禁用态不触发回调，6 个用例）
-[POS]: test/ui/tags 的 TagsComponents 展示组件 Robolectric + Compose UI 行为测试。验证搜索框清除按钮与标签行编辑/删除按钮的无障碍说明、长按 tooltip 文案与点击回调，覆盖 TagsComponents 中 AppFocusIconButton tooltip 接线。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、@Config、@GraphicsMode）、Android Application 与 ApplicationProvider、Compose foundation Column、Material3 Text、Compose runtime Composable、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、onAllNodesWithText、performClick、performTouchInput、down/up/center、assertExists、assertDoesNotExist、assertHasClickAction、SemanticsNodeInteraction）、FocusRequester、OneFrameTheme、AppThemeId、TagPolicy、TagSummary、R.string 标签字符串资源、testing.DebugVariantComposeUiRule 与 JUnit RuleChain、ui/tags 主源码的 TagsSearchField/TagRow/TagsSearchEmptyState 与 TagsFeedback 文案映射
+[OUTPUT]: 导出 TagsComponentsTest（TagsSearchField 清除按钮说明与 tooltip 等于 tags_clear_search 并回调清除、TagRow 编辑与删除按钮说明与 tooltip 等于带标签名格式化资源并回调携带 requester、标签名与复数媒体数渲染、禁用态不触发回调、TagsSearchEmptyState 渲染说明并回调清除、TagsError/TagsMessage 文案本地化映射，8 个用例）
+[POS]: test/ui/tags 的 TagsComponents 展示组件与反馈文案 Robolectric + Compose UI 行为测试。验证搜索框清除按钮与标签行编辑/删除按钮的无障碍说明、长按 tooltip 文案与点击回调、无匹配搜索空态清除动作与 TagsFeedback 本地化文案映射。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,8 @@ package com.liyifan.oneframe.ui.tags
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.center
 import androidx.compose.ui.test.down
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,11 +27,13 @@ import androidx.compose.ui.test.up
 import androidx.test.core.app.ApplicationProvider
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -185,6 +190,55 @@ class TagsComponentsTest {
         composeRule.waitForIdle()
         assertEquals("禁用态标签行点击编辑不得回调", 0, editCount)
         assertEquals("禁用态标签行点击删除不得回调", 0, deleteCount)
+    }
+
+    @Test
+    fun search_empty_state_shows_query_and_clear_button_invokes_callback() {
+        val clearLabel = context.getString(R.string.tags_clear_search)
+        var clearCount = 0
+        setThemedContent {
+            TagsSearchEmptyState(
+                query = "旅行",
+                onClearSearch = { clearCount++ },
+            )
+        }
+        composeRule.onNodeWithText(context.getString(R.string.tags_search_empty_title)).assertExists()
+        composeRule.onNodeWithText(clearLabel).performClick()
+        composeRule.waitForIdle()
+        assertEquals("点击清除搜索必须回调 onClearSearch 一次", 1, clearCount)
+    }
+
+    @Test
+    fun feedback_error_and_message_texts_render_localized_copy() {
+        val expected = listOf(
+            context.getString(R.string.tags_error_name_empty),
+            context.getString(R.string.tags_error_name_too_long, TagPolicy.MAX_NAME_CODE_POINTS),
+            context.getString(R.string.tags_error_name_invalid),
+            context.getString(R.string.tags_error_duplicate),
+            context.getString(R.string.tags_error_not_found),
+            context.getString(R.string.tags_error_create_failed),
+            context.getString(R.string.tags_error_rename_failed),
+            context.getString(R.string.tags_error_delete_failed),
+            context.getString(R.string.tags_error_merge_failed),
+            context.getString(R.string.tags_error_merge_same),
+            context.getString(R.string.tags_error_merge_source_missing),
+            context.getString(R.string.tags_error_merge_target_missing),
+        )
+        setThemedContent {
+            Column {
+                TagsError.entries.forEach { error -> Text(tagsErrorMessage(error)) }
+                listOf(TagsMessage.NotFound, TagsMessage.DeleteFailed).forEach { message ->
+                    Text(tagsMessageText(message))
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        expected.forEach { text ->
+            assertTrue(
+                "应渲染错误文案：$text",
+                composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty(),
+            )
+        }
     }
 
     private companion object {

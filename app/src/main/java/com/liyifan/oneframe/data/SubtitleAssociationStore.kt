@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、util.AppLog；依赖 domain.SubtitleFilePolicy（associationKey、encodeAssociation、decodeAssociation）、domain.SubtitleAssociation 与同包 AppPreferences
-[OUTPUT]: 导出 SubtitleAssociationAccess 接口（get、put、isAutoMatchDismissed、dismissAutoMatch、remove、removeAll）与实现它的 SubtitleAssociationStore（get、put、remove、removeByUser、isAutoMatchDismissed、dismissAutoMatch、clearAutoMatchDismissed、removeAll）
-[POS]: data 层的外挂字幕关联持久化入口。使用 AppPreferences 封装的 subtitle_associations 文件，按媒体 URI 的转义键保存单个外挂字幕关联，并以独立前缀键记录用户手动移除外挂字幕后的自动匹配关闭标记；PlayerScreen 添加字幕时写入并清除自动匹配关闭标记，手动移除时删除关联并写入关闭标记，自动恢复发现文件不可读时仅删除关联，进入播放页时读取并在 IO 线程校验可读性，自动匹配路径先查询关闭标记再扫描同目录同名文件；MediaRepository 经 SubtitleAssociationAccess 读取快照、撤销时写回并在批量移除媒体条目时调用 removeAll 同时清理关联与关闭标记，撤销恢复失败回滚经接口 remove 仅删关联保留自动匹配关闭标记，失效媒体清理撤销快照经接口的 isAutoMatchDismissed 与 dismissAutoMatch 保存并恢复关闭标记；损坏条目清理与读写失败均记录 AppLog 后安全回退；提供可注入 AppPreferences 的内部构造供单测替换。
+[OUTPUT]: 导出 SubtitleAssociationAccess 接口（get、put、isAutoMatchDismissed、dismissAutoMatch、removeAll）与实现它的 SubtitleAssociationStore（get、put、remove、removeByUser、isAutoMatchDismissed、dismissAutoMatch、clearAutoMatchDismissed、removeAll）
+[POS]: data 层的外挂字幕关联持久化入口。使用 AppPreferences 封装的 subtitle_associations 文件，按媒体 URI 的转义键保存单个外挂字幕关联，并以独立前缀键记录用户手动移除外挂字幕后的自动匹配关闭标记；PlayerScreen 添加字幕时写入并清除自动匹配关闭标记，手动移除时删除关联并写入关闭标记，自动恢复发现文件不可读时仅删除关联，进入播放页时读取并在 IO 线程校验可读性，自动匹配路径先查询关闭标记再扫描同目录同名文件；MediaRepository 经 SubtitleAssociationAccess 读取快照、撤销时写回并在批量移除媒体条目时调用 removeAll 同时清理关联与关闭标记，失效媒体清理撤销快照经接口的 isAutoMatchDismissed 与 dismissAutoMatch 保存并恢复关闭标记；损坏条目清理与读写失败均记录 AppLog 后安全回退；提供可注入 AppPreferences 的内部构造供单测替换。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,9 +22,6 @@ interface SubtitleAssociationAccess {
 
     /** 写入该媒体的外挂字幕自动匹配关闭标记；未实现或不支持时忽略。 */
     fun dismissAutoMatch(mediaUri: String) = Unit
-
-    /** 删除该媒体的外挂字幕关联并保留自动匹配关闭标记；未覆盖时退回批量删除。 */
-    fun remove(mediaUri: String) = removeAll(listOf(mediaUri))
 
     fun removeAll(mediaUris: Collection<String>)
 }
@@ -61,7 +58,7 @@ class SubtitleAssociationStore internal constructor(
     }
 
     /** 删除媒体 URI 对应的外挂字幕关联；缺失键或写入失败静默忽略，不抛出异常。 */
-    override fun remove(mediaUri: String) {
+    fun remove(mediaUri: String) {
         val key = SubtitleFilePolicy.associationKey(mediaUri) ?: return
         preferences.removeAll(listOf(key), "删除字幕关联失败 length=${mediaUri.length}")
     }

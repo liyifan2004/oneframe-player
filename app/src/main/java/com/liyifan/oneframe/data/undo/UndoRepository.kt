@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.room.withTransaction、androidx.sqlite.db（SimpleSQLiteQuery、SupportSQLiteDatabase、SupportSQLiteStatement）、android.database（Cursor、sqlite.SQLiteException）、kotlinx.coroutines（CancellationException、Flow、channels.Channel、flow.receiveAsFlow）、java.util.concurrent.ConcurrentHashMap、util.AppLog 与同包的 MediaLibraryDatabase、UndoLogDao、UndoModels、UndoSnapshot 类型
-[OUTPUT]: 导出 UndoRepository（offers、registerSnapshotRestorer、perform、undo、pendingRecovery、pendingRecoveries、cleanupExpired、UNDO_TTL_MILLIS 与失败原因码 FAILURE_REASON_IMPORTED_FOLDER_NOT_EMPTY）与 UndoScope（captureDeleted、captureUpdated、captureUpdatedByKeys、noteInserted、noteInsertedByKey、captureSnapshot）
-[POS]: data/undo 的持久化撤销基础设施入口。perform 在单个 Room 事务内完成前像与非 Room 快照捕获、业务修改与撤销日志写入，空捕获不写日志也不发提示；undo 在单个事务内执行两遍恢复：第一遍按 imported_folders→tags→media_items→media_tags→media_resume_states 顺序先删除与同表前像主键冲突的新增主键行，再用 INSERT OR REPLACE 或 UPDATE 回写被删行与更新前像；第二遍按子表到父表顺序删除其余新增主键行，避免删除新增父行时级联误删已回写子行及其标签关联，删除 imported_folders 新增父行前校验该文件夹下残留 media_items 数量为零，否则抛 UndoPreconditionException 使事务整体回滚且不标记 restored，随后按枚举顺序调用已注册快照恢复器并标记 restored；offers 经无界 Channel 单消费者投递，不丢不阻塞；captureUpdated/captureUpdatedByKeys/noteInserted/noteInsertedByKey 校验键列集合覆盖表主键列且键值非空，captureDeleted 参数化 WHERE 子句，全部表名与列名经枚举与数据库 PRAGMA 白名单校验。
+[INPUT]: 依赖 androidx.room.withTransaction、androidx.sqlite.db（SimpleSQLiteQuery、SupportSQLiteDatabase、SupportSQLiteStatement）、android.database（Cursor、sqlite.SQLiteException）、kotlinx.coroutines（CancellationException、Flow、channels.Channel、flow.receiveAsFlow）、java.util.concurrent.ConcurrentHashMap、util.AppLog 与同包的 MediaLibraryDatabase、UndoLogDao、UndoModels、UndoSnapshot、UndoPrecondition 类型
+[OUTPUT]: 导出 UndoRepository（offers、registerSnapshotRestorer、registerUndoPrecondition、perform、undo、pendingRecovery、pendingRecoveries、cleanupExpired、UNDO_TTL_MILLIS 与失败原因码 FAILURE_REASON_IMPORTED_FOLDER_NOT_EMPTY、FAILURE_REASON_PRECONDITION_ERROR）与 UndoScope（captureDeleted、captureUpdated、captureUpdatedByKeys、noteInserted、noteInsertedByKey、captureSnapshot）
+[POS]: data/undo 的持久化撤销基础设施入口。perform 在单个 Room 事务内完成前像与非 Room 快照捕获、业务修改与撤销日志写入，空捕获不写日志也不发提示；undo 在单个事务内先解码载荷并按日志 action 调用已注册的 UndoPrecondition（未注册的 action 不校验），校验通过后执行两遍恢复：第一遍按 imported_folders→tags→media_items→media_tags→media_resume_states 顺序先删除与同表前像主键冲突的新增主键行，再用 INSERT OR REPLACE 或 UPDATE 回写被删行与更新前像；第二遍按子表到父表顺序删除其余新增主键行，避免删除新增父行时级联误删已回写子行及其标签关联，删除 imported_folders 新增父行前校验该文件夹下残留 media_items 数量为零；校验返回原因码、校验自身抛出非取消异常（原因码 FAILURE_REASON_PRECONDITION_ERROR 并记录 AppLog）或上述残留校验失败时抛 UndoPreconditionException 使事务整体回滚且不标记 restored 并返回 Failed(原因码)，随后按枚举顺序调用已注册快照恢复器并标记 restored；offers 经无界 Channel 单消费者投递，不丢不阻塞；captureUpdated/captureUpdatedByKeys/noteInserted/noteInsertedByKey 校验键列集合覆盖表主键列且键值非空，captureDeleted 参数化 WHERE 子句，全部表名与列名经枚举与数据库 PRAGMA 白名单校验。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -147,6 +147,8 @@ class UndoRepository(
 
     private val snapshotRestorers = ConcurrentHashMap<UndoSnapshotKind, UndoSnapshotRestorer>()
 
+    private val undoPreconditions = ConcurrentHashMap<String, UndoPrecondition>()
+
     private val pendingOffers = Channel<UndoOffer>(Channel.UNLIMITED)
 
     /**
@@ -158,6 +160,14 @@ class UndoRepository(
     /** 注册非 Room 快照恢复器；captureSnapshot 仅接受已注册的 kind。 */
     fun registerSnapshotRestorer(kind: UndoSnapshotKind, restorer: UndoSnapshotRestorer) {
         snapshotRestorers[kind] = restorer
+    }
+
+    /**
+     * 按操作类型注册撤销前校验：undo 在解码载荷之后、恢复任何行之前调用；
+     * 线程安全，同一 action 再次注册覆盖旧校验，未注册校验的 action 行为不变。
+     */
+    fun registerUndoPrecondition(action: String, precondition: UndoPrecondition) {
+        undoPreconditions[action] = precondition
     }
 
     /**
@@ -250,6 +260,20 @@ class UndoRepository(
         if (log.restored) return@withTransaction UndoResult.AlreadyRestored
         if (log.expiresAt <= now()) return@withTransaction UndoResult.Expired
         val payload = UndoPayloadCodec.decode(log.payloadJson)
+        val precondition = undoPreconditions[log.action]
+        if (precondition != null) {
+            val reason = runCatching { precondition.verify(payload) }.getOrElse { error ->
+                if (error is CancellationException) throw error
+                AppLog.failure(TAG, "撤销前校验异常 action=${log.action}", error)
+                FAILURE_REASON_PRECONDITION_ERROR
+            }
+            if (reason != null) {
+                throw UndoPreconditionException(
+                    reason = reason,
+                    message = "undo precondition rejected action=${log.action} reason=$reason",
+                )
+            }
+        }
         UndoRestoreSql(database.openHelper.writableDatabase).restoreRows(payload)
         restoreSnapshots(payload.snapshots)
         undoLogDao.markRestored(id)
@@ -281,6 +305,9 @@ class UndoRepository(
 
         /** 失败原因码：合并新建的父文件夹在合并后已有新增媒体，拒绝撤销并整体回滚。 */
         const val FAILURE_REASON_IMPORTED_FOLDER_NOT_EMPTY = "imported_folder_not_empty"
+
+        /** 失败原因码：撤销前校验自身抛出非取消异常，按通用拒绝处理并整体回滚。 */
+        const val FAILURE_REASON_PRECONDITION_ERROR = "precondition_error"
 
         private const val TAG = "UndoRepository"
         private const val DEFAULT_FAILURE_REASON = "撤销失败"

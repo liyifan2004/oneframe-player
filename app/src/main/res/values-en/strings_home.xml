@@ -219,6 +219,6 @@
     <string name="home_delete_folder_restore_success_format">Restored folder “%1$s”</string>
     <string name="home_delete_folder_restore_success_generic">Folder restored</string>
     <string name="home_delete_folder_restore_failed">Undo failed. The folder could not be restored. Try again.</string>
-    <string name="home_delete_folder_restore_association_failed">Restore incomplete: subtitle or lyrics links could not be saved, so the folder was not restored. Try again.</string>
+    <string name="home_delete_folder_restore_partial">Folder restored, but external subtitle and lyrics links could not be fully restored.</string>
     <string name="home_open_containing_folder_format">Open folder containing %1$s</string>
 </resources>

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines（CompletableDeferred、CoroutineScope、SupervisorJob、flow.first、ExperimentalCoroutinesApi）、kotlinx-coroutines-test（TestScope、UnconfinedTestDispatcher、advanceUntilIdle、runCurrent、runTest）、同包 HomeViewModelTestBase、HomeViewModel/HomeUiState/HomeMessage/HomeUndoAction、data.MediaRepository/MediaItemDao/ImportedFolderEntity/TagEntity/MediaTagCrossRef/SubtitleAssociationAccess/LyricsAssociationAccess/MediaStoreScanResult、domain.MediaType/MediaCandidate/MediaScanProgress/MediaScanProgressPolicy/MediaScanStage/SubtitleAssociation、util.AppLog/AppLogWriter、R.string/R.plurals 与 testing 的 MainDispatcherRule/Fake 存储/cancelAndJoinScope/cancelViewModelScopeAndJoin
+[INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines（CompletableDeferred、CoroutineScope、SupervisorJob、flow.first、ExperimentalCoroutinesApi）、kotlinx-coroutines-test（TestScope、UnconfinedTestDispatcher、advanceUntilIdle、runCurrent、runTest）、同包 HomeViewModel/HomeUiState/HomeMessage/HomeUndoAction、data.MediaRepository/MediaItemDao/ImportedFolderEntity/TagEntity/MediaTagCrossRef/SubtitleAssociationAccess/LyricsAssociationAccess/MediaStoreScanResult、domain.MediaType/MediaCandidate/MediaScanProgress/MediaScanProgressPolicy/MediaScanStage/SubtitleAssociation、util.AppLog/AppLogWriter、R.string/R.plurals 与 testing 的 MainDispatcherRule/Fake 存储/cancelAndJoinScope/cancelViewModelScopeAndJoin
 [OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、含隐藏条目与全隐藏文件夹的确认媒体数、文件夹重命名、合并文件夹走可逆路径且成功不写页面消息仅空结果提示、删除与撤销恢复、清空最近播放与清空失败文案、重扫分类权限缺失提示、重扫进度与取消状态、扫描为空时移除全部已有条目并区分空文件夹无媒体、新增/移除汇总与中英资源校验，18 个用例）
 [POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（计算与 IO 调度器及仓库外部作用域注入共享 scheduler 的 UnconfinedTestDispatcher，等待 Ready）与文件夹写操作消息状态机；MainDispatcherRule 默认 StandardTestDispatcher 作 Main，用例在 runTest 中执行，夹具统一登记视图模型与外部作用域并在 finally 中先 cancelViewModelScopeAndJoin() 再 cancelAndJoinScope() 释放；重命名失败只回调弹窗、不写入全局消息；FolderSummary.mediaCount 汇总可见与隐藏条目，全隐藏文件夹确认数不为 0；文件夹移除后按 undoFolderId 定向撤销恢复目录、条目、进度/收藏、标签与字幕/歌词关联，连续移除多个文件夹时互不覆盖，路径冲突时记录 AppLog 并提示撤销失败；无撤销仓库时清空最近播放回退直接清空并输出资源化成功消息；重扫经 onProgress 上报实时进度、取消立即清空状态并汇总新增与移除数量；扫描结果为空时已有条目全部作为失效项移除并反馈移除数，原本无条目才提示无媒体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -9,8 +9,12 @@ package com.liyifan.oneframe.ui.home
 
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
+import com.liyifan.oneframe.data.LyricsAssociationAccess
+import com.liyifan.oneframe.data.MediaItemDao
+import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaStoreScanResult
 import com.liyifan.oneframe.data.MediaTagCrossRef
+import com.liyifan.oneframe.data.SubtitleAssociationAccess
 import com.liyifan.oneframe.data.TagEntity
 import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaScanProgress
@@ -18,24 +22,195 @@ import com.liyifan.oneframe.domain.MediaScanProgressPolicy
 import com.liyifan.oneframe.domain.MediaScanStage
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.SubtitleAssociation
+import com.liyifan.oneframe.testing.FakeImportedFolderDao
+import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
+import com.liyifan.oneframe.testing.MainDispatcherRule
+import com.liyifan.oneframe.testing.cancelAndJoinScope
+import com.liyifan.oneframe.testing.cancelViewModelScopeAndJoin
 import com.liyifan.oneframe.testing.makeMediaItem
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.AppLogWriter
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class HomeViewModelTest : HomeViewModelTestBase() {
+class HomeViewModelTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val trackedViewModels = mutableListOf<HomeViewModel>()
+    private val trackedScopes = mutableListOf<CoroutineScope>()
+
+    private val dispatcherScheduler get() = mainDispatcherRule.testDispatcher.scheduler
+
+    private fun runHomeTest(body: suspend TestScope.() -> Unit) = runTest(mainDispatcherRule.testDispatcher) {
+        try {
+            body()
+        } finally {
+            releaseFixtures()
+        }
+    }
+
+    private suspend fun releaseFixtures() {
+        trackedViewModels.forEach { viewModel -> viewModel.cancelViewModelScopeAndJoin() }
+        trackedScopes.forEach { scope -> scope.cancelAndJoinScope() }
+        trackedViewModels.clear()
+        trackedScopes.clear()
+    }
+
+    private class FakeSubtitleStore(
+        initial: Map<String, SubtitleAssociation> = emptyMap(),
+    ) : SubtitleAssociationAccess {
+        val associations: MutableMap<String, SubtitleAssociation> = initial.toMutableMap()
+
+        override fun get(mediaUri: String): SubtitleAssociation? = associations[mediaUri]
+
+        override fun put(mediaUri: String, association: SubtitleAssociation): Boolean {
+            associations[mediaUri] = association
+            return true
+        }
+
+        override fun removeAll(mediaUris: Collection<String>) {
+            mediaUris.forEach { uri -> associations.remove(uri) }
+        }
+    }
+
+    private class FakeLyricsStore(
+        initial: Map<String, String> = emptyMap(),
+    ) : LyricsAssociationAccess {
+        val associations: MutableMap<String, String> = initial.toMutableMap()
+
+        override fun get(mediaUri: String): String? = associations[mediaUri]
+
+        override fun put(mediaUri: String, lyricsUri: String): Boolean {
+            associations[mediaUri] = lyricsUri
+            return true
+        }
+
+        override fun removeAll(mediaUris: Collection<String>) {
+            mediaUris.forEach { uri -> associations.remove(uri) }
+        }
+    }
+
+    private data class Fixture(
+        val viewModel: HomeViewModel,
+        val folderDao: FakeImportedFolderDao,
+        val mediaDao: FakeMediaItemDao,
+        val repository: MediaRepository,
+        val tagDao: FakeTagDao,
+        val subtitleStore: FakeSubtitleStore,
+        val lyricsStore: FakeLyricsStore,
+    )
+
+    private fun createFixture(
+        hasMediaTypeAccess: (MediaType) -> Boolean = { true },
+        scanMediaStore: (suspend ((MediaScanProgress) -> Unit) -> MediaStoreScanResult)? = null,
+        tagDao: FakeTagDao = FakeTagDao(),
+        subtitleStore: FakeSubtitleStore = FakeSubtitleStore(),
+        lyricsStore: FakeLyricsStore = FakeLyricsStore(),
+        mediaDaoWrapper: (FakeMediaItemDao) -> MediaItemDao = { it },
+    ): Fixture {
+        val mediaDao = FakeMediaItemDao(
+            initial = listOf(
+                makeMediaItem(
+                    id = 1L,
+                    folderId = 1L,
+                    title = "Episode 1",
+                    fileName = "ep1.mp4",
+                    mediaType = MediaType.VIDEO,
+                    relativePath = "ep1.mp4",
+                    positionMs = 10_000L,
+                    durationMs = 60_000L,
+                    lastPlayedAt = 200L,
+                    sizeBytes = 1_000L,
+                ),
+                makeMediaItem(
+                    id = 2L,
+                    folderId = 1L,
+                    title = "Episode 2",
+                    fileName = "ep2.mp4",
+                    mediaType = MediaType.VIDEO,
+                    relativePath = "ep2.mp4",
+                    durationMs = 60_000L,
+                    lastPlayedAt = 100L,
+                    sizeBytes = 2_000L,
+                ),
+                makeMediaItem(
+                    id = 3L,
+                    folderId = 1L,
+                    title = "Theme",
+                    fileName = "theme.mp3",
+                    mediaType = MediaType.AUDIO,
+                    relativePath = "Music/theme.mp3",
+                    parentPath = "Music",
+                    sizeBytes = 500L,
+                ),
+                makeMediaItem(
+                    id = 4L,
+                    folderId = 1L,
+                    title = "Favorite",
+                    fileName = "fav.mp4",
+                    mediaType = MediaType.VIDEO,
+                    relativePath = "fav.mp4",
+                    isFavorite = true,
+                    sizeBytes = 1_500L,
+                ),
+            ),
+        )
+        val folderDao = FakeImportedFolderDao(
+            initial = listOf(
+                ImportedFolderEntity(id = 1L, name = "Show", sourcePath = "Show", importedAt = 1L),
+            ),
+            mediaDao = mediaDao,
+        )
+        val testDispatcher = UnconfinedTestDispatcher(dispatcherScheduler)
+        val externalScope = CoroutineScope(SupervisorJob() + testDispatcher)
+        val repository = MediaRepository(
+            folderDao = folderDao,
+            mediaItemDao = mediaDaoWrapper(mediaDao),
+            externalScope = externalScope,
+            subtitleAssociationStore = subtitleStore,
+            lyricsAssociationStore = lyricsStore,
+            tagDao = tagDao,
+            associationDispatcher = testDispatcher,
+        )
+        val viewModel = HomeViewModel(
+            repository = repository,
+            hasMediaPermission = { true },
+            hasMediaTypeAccess = hasMediaTypeAccess,
+            scanMediaStore = scanMediaStore,
+            computationDispatcher = testDispatcher,
+            ioDispatcher = testDispatcher,
+        )
+        trackedScopes += externalScope
+        trackedViewModels += viewModel
+        return Fixture(
+            viewModel = viewModel,
+            folderDao = folderDao,
+            mediaDao = mediaDao,
+            repository = repository,
+            tagDao = tagDao,
+            subtitleStore = subtitleStore,
+            lyricsStore = lyricsStore,
+        )
+    }
+
     @Test
     fun builds_ready_state_with_folder_counts_and_continue_card() = runHomeTest {
         val fixture = createFixture()
@@ -420,15 +595,11 @@ class HomeViewModelTest : HomeViewModelTestBase() {
             "英文移除确认文案需说明可在提示条中撤销",
             en.contains("home_delete_folder_dialog_message") && en.contains("undo from the message bar"),
         )
-        listOf(
-            "home_delete_folder_restore_success_format",
-            "home_delete_folder_restore_success_generic",
-            "home_delete_folder_restore_failed",
-            "home_delete_folder_restore_association_failed",
-        ).forEach { key ->
-            assertTrue("中文缺少 $key", zh.contains("name=\"$key\""))
-            assertTrue("英文缺少 $key", en.contains("name=\"$key\""))
-        }
+        listOf("home_delete_folder_restore_success_format", "home_delete_folder_restore_success_generic", "home_delete_folder_restore_failed")
+            .forEach { key ->
+                assertTrue("中文缺少 $key", zh.contains("name=\"$key\""))
+                assertTrue("英文缺少 $key", en.contains("name=\"$key\""))
+            }
     }
 
     @Test

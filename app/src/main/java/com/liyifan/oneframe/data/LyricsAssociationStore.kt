@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、java.util.Base64、util.AppLog 与同包 AppPreferences
-[OUTPUT]: 导出 LyricsAssociationAccess 接口（get、put、isAutoMatchDismissed、dismissAutoMatch、remove、removeAll）与实现它的 LyricsAssociationStore（get、put、remove、removeByUser、isAutoMatchDismissed、dismissAutoMatch、clearAutoMatchDismissed、removeAll）
-[POS]: data 层的外挂歌词关联持久化入口。使用 AppPreferences 封装的 lyrics_associations 文件，按媒体 URI 的 URL 安全 Base64 键保存单个 LRC 歌词 URI，并以独立前缀键记录用户手动移除歌词后的自动匹配关闭标记；PlayerLyricsController 选择歌词时写入并清除关闭标记、手动移除时删除关联并写入关闭标记、损坏关联仅在读取时删除、进入播放页时读取并校验可读性、自动匹配路径查询关闭标记后扫描同目录同名 lrc；MediaRepository 经 LyricsAssociationAccess 读取快照、撤销时写回并在批量移除媒体条目时清理关联与关闭标记，撤销恢复失败回滚经接口 remove 仅删关联保留自动匹配关闭标记，失效媒体清理撤销快照经接口的 isAutoMatchDismissed 与 dismissAutoMatch 保存并恢复关闭标记；损坏条目清理并记录 AppLog，读写失败经 AppPreferences 记录日志后安全回退；非法键值忽略；提供可注入 AppPreferences 的内部构造供单测替换。
+[OUTPUT]: 导出 LyricsAssociationAccess 接口（get、put、isAutoMatchDismissed、dismissAutoMatch、removeAll）与实现它的 LyricsAssociationStore（get、put、remove、removeByUser、isAutoMatchDismissed、dismissAutoMatch、clearAutoMatchDismissed、removeAll）
+[POS]: data 层的外挂歌词关联持久化入口。使用 AppPreferences 封装的 lyrics_associations 文件，按媒体 URI 的 URL 安全 Base64 键保存单个 LRC 歌词 URI，并以独立前缀键记录用户手动移除歌词后的自动匹配关闭标记；PlayerLyricsController 选择歌词时写入并清除关闭标记、手动移除时删除关联并写入关闭标记、损坏关联仅在读取时删除、进入播放页时读取并校验可读性、自动匹配路径查询关闭标记后扫描同目录同名 lrc；MediaRepository 经 LyricsAssociationAccess 读取快照、撤销时写回并在批量移除媒体条目时清理关联与关闭标记，失效媒体清理撤销快照经接口的 isAutoMatchDismissed 与 dismissAutoMatch 保存并恢复关闭标记；损坏条目清理并记录 AppLog，读写失败经 AppPreferences 记录日志后安全回退；非法键值忽略；提供可注入 AppPreferences 的内部构造供单测替换。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,9 +21,6 @@ interface LyricsAssociationAccess {
 
     /** 写入该媒体的外挂歌词自动匹配关闭标记；未实现或不支持时忽略。 */
     fun dismissAutoMatch(mediaUri: String) = Unit
-
-    /** 删除该媒体的外挂歌词关联并保留自动匹配关闭标记；未覆盖时退回批量删除。 */
-    fun remove(mediaUri: String) = removeAll(listOf(mediaUri))
 
     fun removeAll(mediaUris: Collection<String>)
 }
@@ -55,7 +52,7 @@ class LyricsAssociationStore internal constructor(
     }
 
     /** 删除媒体 URI 对应的歌词关联；缺失键、非法键或写入失败静默忽略，不抛出异常。 */
-    override fun remove(mediaUri: String) {
+    fun remove(mediaUri: String) {
         val key = associationKey(mediaUri) ?: return
         preferences.removeAll(listOf(key), "删除歌词关联失败 length=${mediaUri.length}")
     }

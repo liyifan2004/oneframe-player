@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 data.undo（UndoRepository、UndoResult）与同包 AppNotice、AppNoticeBus、AppNoticeTone、UndoOffer、UndoOfferSource、UndoOfferUi、util.AppLog；依赖 R.string.notice_undo_failed、R.string.notice_undo_failed_folder_not_empty 与 kotlinx.coroutines（CancellationException、Flow、catch、map）
+[INPUT]: 依赖 data.undo（UndoRepository、UndoResult）、data.MediaTagRepository 与同包 AppNotice、AppNoticeBus、AppNoticeTone、UndoOffer、UndoOfferSource、UndoOfferUi、util.AppLog；依赖 R.string.notice_undo_failed、R.string.notice_undo_failed_folder_not_empty、R.string.notice_undo_failed_tag_name_taken 与 kotlinx.coroutines（CancellationException、Flow、catch、map）
 [OUTPUT]: 导出 RepositoryUndoOfferSource（把撤销仓库的记录映射为提示宿主可消费的 UndoOfferSource，含多条待恢复 pendingRecoveries 与单条 pendingRecovery）与 internal mapUndoOffers 流映射入口
-[POS]: ui/notice 与 data/undo 之间唯一的接线。MainActivity 用它把 container.undoRepository 交给 AppNoticeHost；撤销返回 NotFound/Expired/一般 Failed 时经 AppNoticeBus 投递 notice_undo_failed danger 提示，Failed 原因码为 FAILURE_REASON_IMPORTED_FOLDER_NOT_EMPTY 时投递 notice_undo_failed_folder_not_empty danger 提示；读取单条与多条待恢复记录经 runCatching 兜底异常（取消仍重抛），offers 流异常经 Flow.catch 兜底，两者均用 AppLog 记录 warning 后降级，不崩溃也不静默
+[POS]: ui/notice 与 data/undo 之间唯一的接线。MainActivity 用它把 container.undoRepository 交给 AppNoticeHost；撤销返回 NotFound/Expired/一般 Failed 时经 AppNoticeBus 投递 notice_undo_failed danger 提示，Failed 原因码为 FAILURE_REASON_IMPORTED_FOLDER_NOT_EMPTY 时投递 notice_undo_failed_folder_not_empty danger 提示，为 MediaTagRepository.FAILURE_REASON_TAG_NAME_TAKEN 时投递 notice_undo_failed_tag_name_taken danger 提示；读取单条与多条待恢复记录经 runCatching 兜底异常（取消仍重抛），offers 流异常经 Flow.catch 兜底，两者均用 AppLog 记录 warning 后降级，不崩溃也不静默
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.notice
 
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.MediaTagRepository
 import com.liyifan.oneframe.data.undo.UndoRepository
 import com.liyifan.oneframe.data.undo.UndoResult
 import com.liyifan.oneframe.util.AppLog
@@ -68,6 +69,7 @@ class RepositoryUndoOfferSource(
 
     private fun undoFailedNoticeResource(reason: String): Int = when (reason) {
         UndoRepository.FAILURE_REASON_IMPORTED_FOLDER_NOT_EMPTY -> R.string.notice_undo_failed_folder_not_empty
+        MediaTagRepository.FAILURE_REASON_TAG_NAME_TAKEN -> R.string.notice_undo_failed_tag_name_taken
         else -> R.string.notice_undo_failed
     }
 

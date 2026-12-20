@@ -30,6 +30,7 @@
 | 目录页移除/隐藏/重置进度/标记已看未看直接执行与全局撤销提示 | 2026-12 整体重设计（W4 导入与文件夹） | ✅ | `MediaRepositoryUndoTest`（16）、`FolderViewModelTest`（16）、`FolderRemovalUndoTest`（2）、`SharedControlsConvergenceGateTest`（3） | — |
 | 文件夹合并到父级并可撤销（首页入口已接可逆方法，撤销摘要含文件夹数、媒体数与目标名） | 2026-12 整体重设计（W4 导入与文件夹，W5 接线） | ✅ | `MediaRepositoryUndoTest`（16，合并与撤销回滚用例）、`UndoPreconditionTest`（3，合并后新增内容时拒绝撤销并整体回滚） | — |
 | 外挂字幕/歌词关联软删除与 24 小时后清理 | 2026-12 整体重设计（W4 导入与文件夹） | ✅ | `MediaRepositoryUndoTest`（16，关联保留与 24 小时过期清理）、`RemovedMediaAssociationStoreTest`（6） | — |
+| 标签删除/合并与隐藏媒体页撤销改为持久化（撤销基座 + 全局提示；同名标签冲突时拒绝撤销并整体回滚），文件夹恢复区分全部恢复与部分失败 | 2026-12 整体重设计（W6b 撤销持久化） | ✅ | `MediaTagRepositoryUndoTest`（10）、`UndoPreconditionRegistryTest`（6）、`HiddenMediaViewModelTest`（5）、`HomeFolderRestoreTest`（6） | — |
 | 目录页面包屑相对路径与任意层级跳转 | 补充需求 4 | ✅ | `RelativeFolderTreeTest`（4）；模拟器验证 | — |
 | 目录页子文件夹卡片与递归计数 | 补充需求 4/5 | ✅ | `RelativeFolderTreeTest` | — |
 | 目录页网格/列表双视图切换 | UI 精修阶段 | 🧪 | 模拟器验证 | 按目录记忆视图偏好 |
