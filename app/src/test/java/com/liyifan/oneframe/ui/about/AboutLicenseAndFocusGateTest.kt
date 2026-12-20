@@ -148,6 +148,20 @@ class AboutLicenseAndFocusGateTest {
             "GitHub 浏览器打开不得回退为裸 runCatching { context.startActivity }",
             Regex("""runCatching\s*\{\s*val intent = Intent""").containsMatchIn(openUriBlock),
         )
+        val licenseDialogStart = code.indexOf("private fun LicenseTextDialog(")
+        val licenseDialogEnd = code.indexOf("@Composable\nprivate fun BrandHeader(", licenseDialogStart)
+        assertTrue("应找到 LicenseTextDialog 实现", licenseDialogStart >= 0 && licenseDialogEnd > licenseDialogStart)
+        val licenseDialogBlock = code.substring(licenseDialogStart, licenseDialogEnd)
+        val headingIndex = licenseDialogBlock.indexOf("AppTextStyles.heading")
+        val closeButtonIndex = licenseDialogBlock.indexOf("AppButton(")
+        val selectionIndex = licenseDialogBlock.indexOf("SelectionContainer")
+        assertTrue(
+            "许可弹层关闭按钮必须位于标题之下、SelectionContainer 之前且保持 AppButton Secondary",
+            headingIndex >= 0 &&
+                closeButtonIndex > headingIndex &&
+                selectionIndex > closeButtonIndex &&
+                licenseDialogBlock.contains("AppButtonVariant.Secondary"),
+        )
         assertTrue(
             "许可详情必须经 AppBottomSheet 展示、保留 SelectionContainer 且不自带滚动限高，关闭经 rememberFocusReturnOnDismiss 归还行焦点",
             code.contains("private fun LicenseTextDialog(") &&
@@ -194,6 +208,13 @@ class AboutLicenseAndFocusGateTest {
                 !code.contains("showSnackbar(") &&
                 !code.contains("SnackbarHostState") &&
                 !code.contains("AppSnackbarHost"),
+        )
+        assertTrue(
+            "关于页提示 id 必须经 nextAboutNoticeId( 与 aboutNoticeCounter 递增序号生成，防止固定 id 被同 id 去重吞掉",
+            code.contains("aboutNoticeCounter") &&
+                source.contains("aboutNoticeCounter.incrementAndGet()") &&
+                source.contains("private val nextAboutNoticeId: (String) -> String") &&
+                Regex("""nextAboutNoticeId\(""").findAll(source).count() >= 3,
         )
         assertFalse(
             "GitHub 链接区不得继续用 AppTextButton 承载复制主入口",

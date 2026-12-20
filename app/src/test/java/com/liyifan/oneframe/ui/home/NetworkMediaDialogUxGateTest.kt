@@ -454,11 +454,16 @@ class NetworkMediaDialogUxGateTest {
                 confirmSheet.contains("modifier = modifier.semantics { paneTitle = texts.title }"),
         )
         val home = codeOf("ui/home/HomeScreen.kt")
+        val homeSource = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/home/HomeScreen.kt" }
+            .readText(Charsets.UTF_8)
+        val focusReturnBlocks = KotlinSourceScanner.callBlocks(homeSource, "rememberFocusReturnOnDismiss")
         assertTrue(
-            "移除文件夹确认弹层关闭后经 rememberFocusReturnOnDismiss 归还触发控件焦点",
-            home.contains("rememberFocusReturnOnDismiss(") &&
-                home.contains("visible = pendingDelete != null") &&
-                home.contains("restoreRequester = folderDialogTriggerRequester ?: folderDialogFallbackFocusRequester"),
+            "移除文件夹确认弹层关闭后经同一个 rememberFocusReturnOnDismiss 调用块归还触发控件焦点",
+            focusReturnBlocks.any { block ->
+                block.text.contains("visible = pendingDelete != null") &&
+                    block.text.contains("restoreRequester = folderDialogTriggerRequester ?: folderDialogFallbackFocusRequester")
+            },
         )
         assertTrue(
             "合并确认媒体数必须汇总 mediaCount 以包含隐藏条目",
