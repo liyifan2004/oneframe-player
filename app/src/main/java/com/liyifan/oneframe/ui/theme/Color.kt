@@ -387,12 +387,12 @@ val AppColors.themePreviewPrimaryLine: Color
 val AppColors.themePreviewSecondaryLine: Color
     get() = outline
 
-/** 错误容器底色：legacy 重指向 dangerSoft（danger 浅色 12% / 深色与纯黑 16% 叠 surface，与 toColorScheme.errorContainer 同源）。 */
+/** 错误容器底色：legacy 重指向 dangerSoft（danger 三模式 12% 叠 surface，与 toColorScheme.errorContainer 同源）。 */
 val AppColors.errorContainerColor: Color
     get() = error.copy(alpha = if (isLight) LEGACY_DANGER_SOFT_LIGHT_ALPHA else LEGACY_DANGER_SOFT_DARK_ALPHA).compositeOver(surface)
 
 private const val LEGACY_DANGER_SOFT_LIGHT_ALPHA = 0.12f
-private const val LEGACY_DANGER_SOFT_DARK_ALPHA = 0.16f
+private const val LEGACY_DANGER_SOFT_DARK_ALPHA = 0.12f
 
 private fun AppColors.legacyMode(): AppThemeMode = when {
     isLight -> AppThemeMode.LIGHT

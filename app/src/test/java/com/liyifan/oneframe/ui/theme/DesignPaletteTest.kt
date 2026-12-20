@@ -60,15 +60,15 @@ class DesignPaletteTest {
                     appDesignPalette(mode, accent, systemDark = true),
                 )
                 assertEquals("focusRing 必须等于 accent", first.accent, first.focusRing)
-                val alpha = if (resolvedFalse == AppThemeMode.LIGHT) 0.12f else 0.16f
+                val accentAlpha = if (resolvedFalse == AppThemeMode.LIGHT) 0.14f else 0.20f
                 assertColorEquals(
-                    "accentSoft 必须为 accent 以 $alpha 叠 surface",
-                    first.accent.copy(alpha = alpha).compositeOver(first.surface),
+                    "accentSoft 必须为 accent 以 $accentAlpha 叠 surface",
+                    first.accent.copy(alpha = accentAlpha).compositeOver(first.surface),
                     first.accentSoft,
                 )
                 assertColorEquals(
-                    "dangerSoft 必须为 danger 以 $alpha 叠 surface",
-                    first.danger.copy(alpha = alpha).compositeOver(first.surface),
+                    "dangerSoft 必须为 danger 以 0.12 叠 surface",
+                    first.danger.copy(alpha = 0.12f).compositeOver(first.surface),
                     first.dangerSoft,
                 )
             }
@@ -81,25 +81,30 @@ class DesignPaletteTest {
 
     @Test
     fun on_accent_soft_follows_accent_spec() {
-        assertColorEquals(
-            "琥珀浅色 onAccentSoft",
-            Color(0xFF9A3412),
-            appDesignPalette(AppThemeMode.LIGHT, AppAccentId.AMBER).onAccentSoft,
-        )
-        assertColorEquals(
-            "琥珀深色 onAccentSoft",
-            Color(0xFFFDBA74),
-            appDesignPalette(AppThemeMode.DARK, AppAccentId.AMBER).onAccentSoft,
-        )
-        assertColorEquals(
-            "琥珀纯黑 onAccentSoft",
-            Color(0xFFFDBA74),
-            appDesignPalette(AppThemeMode.BLACK, AppAccentId.AMBER).onAccentSoft,
+        val expected = mapOf(
+            AppThemeMode.LIGHT to mapOf(
+                AppAccentId.AMBER to 0xFF9A3412,
+                AppAccentId.MOSS to 0xFF3F6212,
+                AppAccentId.BERRY to 0xFF9D174D,
+            ),
+            AppThemeMode.DARK to mapOf(
+                AppAccentId.AMBER to 0xFFFDBA74,
+                AppAccentId.MOSS to 0xFFB9DB86,
+                AppAccentId.BERRY to 0xFFF9B4CC,
+            ),
+            AppThemeMode.BLACK to mapOf(
+                AppAccentId.AMBER to 0xFFFDBA74,
+                AppAccentId.MOSS to 0xFFB9DB86,
+                AppAccentId.BERRY to 0xFFF9B4CC,
+            ),
         )
         AppThemeMode.entries.filter { it != AppThemeMode.SYSTEM }.forEach { mode ->
-            listOf(AppAccentId.MOSS, AppAccentId.BERRY).forEach { accent ->
-                val palette = appDesignPalette(mode, accent)
-                assertEquals("$mode/$accent onAccentSoft 必须取 accent", palette.accent, palette.onAccentSoft)
+            AppAccentId.entries.forEach { accent ->
+                assertColorEquals(
+                    "$mode/$accent onAccentSoft",
+                    Color(expected.getValue(mode).getValue(accent)),
+                    appDesignPalette(mode, accent).onAccentSoft,
+                )
             }
         }
     }

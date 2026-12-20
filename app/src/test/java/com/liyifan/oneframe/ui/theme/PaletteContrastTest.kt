@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖 Compose ui.graphics.Color、domain（AppThemeId、SubtitleBackground、SubtitleStylePolicy、SubtitleTextColor）与 ui.theme（AppDesignPalette、AppThemeMode、AppAccentId、appDesignPalette、withHighContrast、toPalette、withHighContrast、MediaOverlayTokens、controlBorder、inactiveTrackSeparator、themePreviewPrimaryLine、themePreviewSecondaryLine、hiddenLabelSlotColor、thumbnailPlaceholderIcon、errorContainerColor、scrim、overlayAccent、overlayWarning）
-[OUTPUT]: 导出 PaletteContrastTest（遍历 3 已解析模式 × 3 强调色断言正文/语义文字对三级表面 ≥4.5:1、onAccent/accent、onDanger/danger、onAccentSoft/accentSoft 与 surface、danger/dangerSoft、textPrimary/textSecondary 对 accentSoft/dangerSoft、borderControl 与 borderHairline 同值、focusRing ≥3:1、accentSoft/dangerSoft 由 compositeOver(surface) 合成、scrim 按模式 40%/60%/70%、禁止蓝紫色相、新语义色板与 legacy AppColors 高对比模式增强；媒体遮罩 SubtitleTextColor、Hero/顶栏/底栏遮罩、Scrub/Hud 进度、锁定遮罩与派生透明度门禁）
+[OUTPUT]: 导出 PaletteContrastTest（遍历 3 已解析模式 × 3 强调色断言一级文字对三级表面 ≥7:1、次级与三级文字 ≥4.5:1、强调色色相差 ≥30° 且两两 hex 不同、onAccent/accent、onDanger/danger、onAccentSoft/accentSoft 与 surface、danger/dangerSoft、textPrimary/textSecondary 对 accentSoft/dangerSoft、borderControl 与 borderHairline 同值、focusRing ≥3:1、accentSoft/dangerSoft 由 compositeOver(surface) 合成、scrim 按模式 40%/60%/70%、禁止蓝紫色相、新语义色板与 legacy AppColors 高对比模式增强；媒体遮罩 SubtitleTextColor、Hero/顶栏/底栏遮罩、Scrub/Hud 进度、锁定遮罩与派生透明度门禁）
 [POS]: ui/theme 新色板契约的对比度单元测试门禁。锁定四档模式 × 三强调色工厂产物的语义对比度与合成规则，旧九套字面色值断言已移除；MediaOverlayTokens 的媒体覆盖层对比度与固定透明度派生继续由本测试守护。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.SubtitleBackground
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
@@ -87,6 +88,87 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun primary_text_meets_enhanced_seven_to_one_on_all_three_surfaces() {
+        allCombos().forEach { combo ->
+            val palette = combo.palette
+            mapOf(
+                "bg" to palette.bg,
+                "surface" to palette.surface,
+                "surfaceSunken" to palette.surfaceSunken,
+            ).forEach { (surfaceName, surface) ->
+                assertContrast("${combo.label} textPrimary/$surfaceName", palette.textPrimary, surface, 7.0)
+            }
+        }
+    }
+
+    @Test
+    fun secondary_and_tertiary_text_meet_four_point_five_on_all_three_surfaces() {
+        allCombos().forEach { combo ->
+            val palette = combo.palette
+            mapOf(
+                "bg" to palette.bg,
+                "surface" to palette.surface,
+                "surfaceSunken" to palette.surfaceSunken,
+            ).forEach { (surfaceName, surface) ->
+                assertContrast("${combo.label} textSecondary/$surfaceName", palette.textSecondary, surface, 4.5)
+                assertContrast("${combo.label} textTertiary/$surfaceName", palette.textTertiary, surface, 4.5)
+            }
+        }
+    }
+
+    @Test
+    fun accent_foreground_and_non_text_controls_meet_contrast() {
+        allCombos().forEach { combo ->
+            val palette = combo.palette
+            assertContrast("${combo.label} onAccent/accent", palette.onAccent, palette.accent, 4.5)
+            assertContrast("${combo.label} accent/surface", palette.accent, palette.surface, 3.0)
+            assertContrast("${combo.label} onAccentSoft/accentSoft", palette.onAccentSoft, palette.accentSoft, 4.5)
+        }
+    }
+
+    @Test
+    fun accents_are_hue_separated_and_have_distinct_hex_values() {
+        fun hueDegrees(color: Color): Float {
+            val max = maxOf(color.red, color.green, color.blue)
+            val min = minOf(color.red, color.green, color.blue)
+            val delta = max - min
+            if (delta == 0f) return 0f
+            val hue = when (max) {
+                color.red -> 60f * (((color.green - color.blue) / delta) % 6f)
+                color.green -> 60f * (((color.blue - color.red) / delta) + 2f)
+                else -> 60f * (((color.red - color.green) / delta) + 4f)
+            }
+            return if (hue < 0f) hue + 360f else hue
+        }
+        fun hueDistance(first: Float, second: Float): Float {
+            val raw = abs(first - second)
+            return minOf(raw, 360f - raw)
+        }
+        fun hexOf(color: Color): String = "%06X".format(
+            color.toArgb() and 0xFFFFFF,
+        )
+        resolvedModes.forEach { mode ->
+            val byAccent = accents.associateWith { accent -> appDesignPalette(mode, accent).accent }
+            val names = accents.map { it.name }
+            names.forEachIndexed { index, firstName ->
+                names.drop(index + 1).forEach { secondName ->
+                    val first = byAccent.getValue(AppAccentId.valueOf(firstName))
+                    val second = byAccent.getValue(AppAccentId.valueOf(secondName))
+                    val distance = hueDistance(hueDegrees(first), hueDegrees(second))
+                    assertTrue(
+                        "$mode $firstName/$secondName 强调色色相差 ${"%.1f".format(distance)}° < 30°",
+                        distance >= 30f,
+                    )
+                    assertTrue(
+                        "$mode $firstName/$secondName 强调色 hex 必须不同",
+                        hexOf(first) != hexOf(second),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun inverse_and_soft_container_tokens_meet_wcag_aa() {
         allCombos().forEach { combo ->
             val palette = combo.palette
@@ -122,18 +204,19 @@ class PaletteContrastTest {
         val tolerance = 1f / 255f
         allCombos().forEach { combo ->
             val palette = combo.palette
-            val alpha = if (combo.mode == AppThemeMode.LIGHT) 0.12f else 0.16f
-            val expectedAccentSoft = palette.accent.copy(alpha = alpha).compositeOver(palette.surface)
-            val expectedDangerSoft = palette.danger.copy(alpha = alpha).compositeOver(palette.surface)
+            val accentAlpha = if (combo.mode == AppThemeMode.LIGHT) 0.14f else 0.20f
+            val dangerAlpha = 0.12f
+            val expectedAccentSoft = palette.accent.copy(alpha = accentAlpha).compositeOver(palette.surface)
+            val expectedDangerSoft = palette.danger.copy(alpha = dangerAlpha).compositeOver(palette.surface)
             assertTrue(
-                "${combo.label} accentSoft 必须等于 accent 以 $alpha 叠 surface",
+                "${combo.label} accentSoft 必须等于 accent 以 $accentAlpha 叠 surface",
                 abs(palette.accentSoft.red - expectedAccentSoft.red) <= tolerance &&
                     abs(palette.accentSoft.green - expectedAccentSoft.green) <= tolerance &&
                     abs(palette.accentSoft.blue - expectedAccentSoft.blue) <= tolerance &&
                     abs(palette.accentSoft.alpha - 1f) <= tolerance,
             )
             assertTrue(
-                "${combo.label} dangerSoft 必须等于 danger 以 $alpha 叠 surface",
+                "${combo.label} dangerSoft 必须等于 danger 以 $dangerAlpha 叠 surface",
                 abs(palette.dangerSoft.red - expectedDangerSoft.red) <= tolerance &&
                     abs(palette.dangerSoft.green - expectedDangerSoft.green) <= tolerance &&
                     abs(palette.dangerSoft.blue - expectedDangerSoft.blue) <= tolerance &&
