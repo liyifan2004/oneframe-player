@@ -219,5 +219,6 @@
     <string name="home_delete_folder_restore_success_format">已恢复文件夹「%1$s」</string>
     <string name="home_delete_folder_restore_success_generic">已恢复文件夹</string>
     <string name="home_delete_folder_restore_failed">撤销失败，文件夹未能恢复，请重试</string>
+    <string name="home_delete_folder_restore_partial">文件夹已恢复，但外挂字幕/歌词关联未能完全恢复</string>
     <string name="home_open_containing_folder_format">「%1$s」所在文件夹</string>
 </resources>

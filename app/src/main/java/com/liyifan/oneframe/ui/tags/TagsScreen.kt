@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、BoxWithConstraints、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、KeyboardActions/KeyboardOptions）、Material3（Icon、MaterialTheme、RadioButton、Scaffold、Text）、ui.focus（FocusManager、FocusRequester、focusRestorer、focusRequester、onFocusChanged）、runtime（SideEffect、LaunchedEffect、rememberUpdatedState 等）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、imePadding、图标（Merge、Sell）、semantics（liveRegion、Role、paneTitle、semantics）、ui.theme（appRadioButtonColors、appDesignPalette）、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、tagsMessageNotice、TagRow、TagsSearchField、TagsSearchEmptyState；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.notice.LocalAppNoticeController、ui.theme、domain（ScreenLayoutPolicy、TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 TagsRoute 可组合函数（弹窗关闭焦点归还优先实际触发 requester，旋转后回退页面持久锚点）；文件内私有 TagsScreen、DialogFocusManagerHolder、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
-[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage，经 tagsMessageText 解析文案并消费消息后以唯一序号 id 将消息映射为 AppNotice 投递 LocalAppNoticeController（删除与合并消息附「撤销」动作分别按 deleteId 调用 undoDelete、按 mergeId 调用 undoMerge），页面不自建 Snackbar 宿主；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏（副标题复数标签数）、加载/错误重试/空态/列表状态机、新建输入（AppOutlinedTextField、持久 label、IME 完成键提交、实时校验与字数计数、errorMessage 显式传入创建错误作为唯一错误槽并在错误态附加 mergeDescendants polite liveRegion、写库失败时聚焦输入框，创建成功焦点回到输入框）与同 Row 顶对齐、沿用组件默认 48dp 最小高度的新建按钮、标签搜索框与复数命中数（等宽数字）、Loading（DelayedLoadingIndicator）/Error（EmptyState 重试，默认中性图标样式）/空态（首次进入仍优先聚焦新建输入框而非禁用创建按钮）或无匹配空态（liveRegion）或标签列表；首焦经共享 requestFocusVerified 判定成功后才写入 lastRequestedKey，失败后同 key 可重试补焦；Scaffold 设置页面 paneTitle；重命名/合并/删除弹窗保留 AppAlertDialog 并沿用组件默认外观（radiusCard、surface、标题 textPrimary、正文 textSecondary），按钮使用 appDesignPalette 语义色（删除确认用 danger），目标按标签 id 经 rememberSaveable 保存，旋转后临时触发 FocusRequester 丢失时统一回退到页面初始焦点持久锚点，重命名弹窗统一 AppOutlinedTextField（滚动 + imePadding）在 AppAlertDialog 的 text 内容 lambda 内读取弹窗窗口 LocalFocusManager 并经 DialogFocusManagerHolder + SideEffect 透传给异步失败回调回焦输入框，首焦点经 requestFocusVerified 以实际焦点状态判定、失败经 errorMessage 关联并在错误态附加 mergeDescendants polite liveRegion、输入经 rememberSaveable 保留；合并弹窗正文限高可垂直滚动并 imePadding 避让键盘，列出目标标签单选列表（AppOutlinedTextField 搜索过滤）并说明合并行为；删除确认弹窗使用复数资源展示受影响媒体数；删除弹窗默认聚焦取消；TV/键盘输入下首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式，首次进入聚焦新建输入框并接入 onFocusChanged 实际焦点状态判定与 moveFocus 兜底，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，搜索清除/提交后焦点保留在搜索输入框；弹窗标题带 heading 且不重复 liveRegion；全部 Compose 文案经中英字符串资源渲染；文件尾经 TagsScreenPreview 无状态回调接缝组合真实 TagsScreen，附加载/错误/空/正常 4 个页面级 @Preview。
+[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage，经 tagsMessageText 解析文案并消费消息后以唯一序号 id 将消息映射为 AppNotice 投递 LocalAppNoticeController（失败消息不带动作，删除与合并成功的撤销提示由数据层撤销基座经全局 AppNoticeHost 发出），页面不自建 Snackbar 宿主；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏（副标题复数标签数）、加载/错误重试/空态/列表状态机、新建输入（AppOutlinedTextField、持久 label、IME 完成键提交、实时校验与字数计数、errorMessage 显式传入创建错误作为唯一错误槽并在错误态附加 mergeDescendants polite liveRegion、写库失败时聚焦输入框，创建成功焦点回到输入框）与同 Row 顶对齐、沿用组件默认 48dp 最小高度的新建按钮、标签搜索框与复数命中数（等宽数字）、Loading（DelayedLoadingIndicator）/Error（EmptyState 重试，默认中性图标样式）/空态（首次进入仍优先聚焦新建输入框而非禁用创建按钮）或无匹配空态（liveRegion）或标签列表；首焦经共享 requestFocusVerified 判定成功后才写入 lastRequestedKey，失败后同 key 可重试补焦；Scaffold 设置页面 paneTitle；重命名/合并/删除弹窗保留 AppAlertDialog 并沿用组件默认外观（radiusCard、surface、标题 textPrimary、正文 textSecondary），按钮使用 appDesignPalette 语义色（删除确认用 danger），目标按标签 id 经 rememberSaveable 保存，旋转后临时触发 FocusRequester 丢失时统一回退到页面初始焦点持久锚点，重命名弹窗统一 AppOutlinedTextField（滚动 + imePadding）在 AppAlertDialog 的 text 内容 lambda 内读取弹窗窗口 LocalFocusManager 并经 DialogFocusManagerHolder + SideEffect 透传给异步失败回调回焦输入框，首焦点经 requestFocusVerified 以实际焦点状态判定、失败经 errorMessage 关联并在错误态附加 mergeDescendants polite liveRegion、输入经 rememberSaveable 保留；合并弹窗正文限高可垂直滚动并 imePadding 避让键盘，列出目标标签单选列表（AppOutlinedTextField 搜索过滤）并说明合并行为；删除确认弹窗使用复数资源展示受影响媒体数；删除弹窗默认聚焦取消；TV/键盘输入下首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式，首次进入聚焦新建输入框并接入 onFocusChanged 实际焦点状态判定与 moveFocus 兜底，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，搜索清除/提交后焦点保留在搜索输入框；弹窗标题带 heading 且不重复 liveRegion；全部 Compose 文案经中英字符串资源渲染；文件尾经 TagsScreenPreview 无状态回调接缝组合真实 TagsScreen，附加载/错误/空/正常 4 个页面级 @Preview。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -125,7 +125,6 @@ fun TagsRoute(
         null -> null
         else -> tagsMessageText(current)
     }
-    val undoLabel = stringResource(R.string.tags_undo)
     LaunchedEffect(message) {
         val current = message ?: return@LaunchedEffect
         val text = messageText ?: return@LaunchedEffect
@@ -135,14 +134,6 @@ fun TagsRoute(
                 message = current,
                 id = "tags-message-${tagsNoticeSequence.incrementAndGet()}",
                 text = text,
-                undoLabel = undoLabel,
-                onUndo = { undone ->
-                    when (undone) {
-                        is TagsMessage.Deleted -> viewModel.undoDelete(undone.deleteId)
-                        is TagsMessage.Merged -> viewModel.undoMerge(undone.mergeId)
-                        else -> Unit
-                    }
-                },
             ),
         )
     }
@@ -181,7 +172,7 @@ private fun TagsScreen(
     onCreateTag: (String, (TagsError?) -> Unit) -> Unit,
     onRenameTag: (Long, String, (TagsError?) -> Unit) -> Unit,
     onDeleteTag: (Long) -> Unit,
-    onMergeTags: (Long, Long, String, (TagsError?) -> Unit) -> Unit,
+    onMergeTags: (Long, Long, (TagsError?) -> Unit) -> Unit,
 ) {
     var newTagName by rememberSaveable { mutableStateOf("") }
     var createError by rememberSaveable { mutableStateOf<TagsError?>(null) }
@@ -715,7 +706,7 @@ private fun MergeTagDialog(
     sourceTag: TagSummary,
     busy: Boolean,
     onDismiss: () -> Unit,
-    onMerge: (Long, Long, String, (TagsError?) -> Unit) -> Unit,
+    onMerge: (Long, Long, (TagsError?) -> Unit) -> Unit,
     returnFocusRequester: FocusRequester? = null,
 ) {
     val targets = remember(tags, sourceTag.id) { TagPolicy.mergeTargets(tags, sourceTag.id) }
@@ -853,7 +844,7 @@ private fun MergeTagDialog(
             AppTextButton(
                 onClick = {
                     val target = selectedTarget ?: return@AppTextButton
-                    onMerge(sourceTag.id, target.id, target.name) { resultError ->
+                    onMerge(sourceTag.id, target.id) { resultError ->
                         if (resultError == null) onDismiss() else error = resultError
                     }
                 },
@@ -953,7 +944,7 @@ private fun TagsScreenPreview(
             onCreateTag = { _, _ -> },
             onRenameTag = { _, _, _ -> },
             onDeleteTag = {},
-            onMergeTags = { _, _, _, _ -> },
+            onMergeTags = { _, _, _ -> },
         )
     }
 }

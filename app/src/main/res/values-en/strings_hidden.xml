@@ -15,32 +15,17 @@
     <string name="hidden_clear_search">Clear search</string>
     <string name="hidden_unhide">Unhide</string>
     <string name="hidden_unhide_content_description">Unhide %1$s</string>
-    <string name="hidden_unhide_success">Restored %1$s</string>
     <string name="hidden_unhide_failed">Failed to unhide. Try again.</string>
-    <string name="hidden_undo">Undo</string>
-    <string name="hidden_undo_failed">Failed to undo. Try again.</string>
-    <plurals name="hidden_undo_success">
-        <item quantity="one">Undone. Hid %1$d item again.</item>
-        <item quantity="other">Undone. Hid %1$d items again.</item>
-    </plurals>
     <string name="hidden_unhide_all">Unhide all</string>
-    <plurals name="hidden_unhide_all_success">
-        <item quantity="one">Restored all %1$d item</item>
-        <item quantity="other">Restored all %1$d items</item>
-    </plurals>
     <string name="hidden_unhide_all_failed">Failed to restore all. Try again.</string>
-    <plurals name="hidden_unhide_all_partial_format">
-        <item quantity="one">Restored %1$d item, %2$d not restored</item>
-        <item quantity="other">Restored %1$d items, %2$d not restored</item>
-    </plurals>
+    <string name="hidden_load_failed_title">Failed to load hidden media</string>
+    <string name="hidden_load_failed">Could not read the hidden media list. Try again.</string>
+    <string name="hidden_retry">Retry</string>
+    <string name="hidden_back">Back</string>
     <string name="hidden_unhide_all_confirm_title">Unhide all hidden media?</string>
     <plurals name="hidden_unhide_all_confirm_message">
         <item quantity="one">All %1$d hidden item will be restored and appear again in folders, search, and favorites.</item>
         <item quantity="other">All %1$d hidden items will be restored and appear again in folders, search, and favorites.</item>
     </plurals>
     <string name="hidden_unhide_all_confirm">Unhide all</string>
-    <string name="hidden_load_failed_title">Failed to load hidden media</string>
-    <string name="hidden_load_failed">Could not read the hidden media list. Try again.</string>
-    <string name="hidden_retry">Retry</string>
-    <string name="hidden_back">Back</string>
 </resources>
