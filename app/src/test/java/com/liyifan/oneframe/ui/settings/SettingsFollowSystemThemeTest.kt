@@ -1,16 +1,17 @@
 /*
-[INPUT]: 依赖 JUnit 4、test/testing.KotlinSourceScanner；依赖主源码 ui.settings.themeToPersistOnFollowSystemChange、domain.AppThemeId 与页面源码
-[OUTPUT]: 导出 SettingsFollowSystemThemeTest（关闭跟随系统前保存当前生效主题纯规则、概览行复用 SettingsEntryRow 且入口行 ChevronRight 统一 AppIconSize.s20 RTL 镜像、统计文件夹名允许两行、图标卡禁用外观统一 appDesignPalette borderHairline/textTertiary 无手写透明度、恢复默认/失效媒体确认对话框移除与可逆文案中英资源、备份导入改 AppConfirmSheet 及组件标题 heading 且主题选择器 3/2 列自适应源码门禁，5 个用例）
-[POS]: test/ui/settings 的交互与外观回归门禁。锁定关闭跟随系统不跳回旧主题、图标尺寸使用既有 token、大字号文件夹名不截断、禁用外观统一 appDesignPalette token、恢复默认设置与清理失效媒体不再使用 AppAlertDialog 确认对话框且确认文案中英同步删除、备份导入用 AppConfirmSheet 且主题选择器窄屏与大字号降为 2 列。
+[INPUT]: 依赖 JUnit 4、test/testing.KotlinSourceScanner；依赖 domain（AppAppearance、AppThemeMode、AppAccentId）与 ui/settings 主源码
+[OUTPUT]: 导出 SettingsFollowSystemThemeTest（外观四档模式与三强调色替代旧跟随系统开关并经 setAppearance 写回、概览行复用 SettingsEntryRow 且入口行 ChevronRight 统一 AppIconSize.s20 RTL 镜像、统计文件夹名允许两行、图标卡禁用外观统一 appDesignPalette borderHairline/textTertiary 无手写透明度、恢复默认/失效媒体确认对话框移除与可逆文案中英资源、备份导入改 AppConfirmSheet 及组件标题 heading、外观模式与强调色区块布局 token 源码门禁，5 个用例）
+[POS]: test/ui/settings 的交互与外观回归门禁。锁定模式与强调色独立选择走 setAppearance 落库、图标尺寸使用既有 token、大字号文件夹名不截断、禁用外观统一 appDesignPalette token、恢复默认设置与清理失效媒体不再使用 AppAlertDialog 确认对话框且确认文案中英同步删除、备份导入用 AppConfirmSheet 且外观区块使用稳定布局 token。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
 
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -32,42 +33,29 @@ class SettingsFollowSystemThemeTest {
     }
 
     @Test
-    fun disabling_follow_system_freezes_current_effective_theme() {
-        assertEquals(
-            AppThemeId.INK_GILT,
-            themeToPersistOnFollowSystemChange(
-                currentTheme = AppThemeId.PAPER_CINNABAR,
-                currentlyFollowing = true,
-                nextFollowing = false,
-                systemDark = true,
-            ),
+    fun appearance_mode_and_accent_replace_follow_system_and_flow_through_repository() {
+        val screen = source("ui/settings/SettingsScreen.kt")
+        assertTrue(
+            "外观写入统一走 repository::setAppearance",
+            screen.contains("onAppearanceChange = repository::setAppearance"),
         )
-        assertEquals(
-            AppThemeId.PAPER_CINNABAR,
-            themeToPersistOnFollowSystemChange(
-                currentTheme = AppThemeId.PAPER_CINNABAR,
-                currentlyFollowing = true,
-                nextFollowing = false,
-                systemDark = false,
-            ),
+        assertTrue(
+            "旧跟随系统开关与主题卡回调必须移除",
+            !screen.contains("onFollowSystemThemeChange") &&
+                !screen.contains("themeToPersistOnFollowSystemChange") &&
+                !screen.contains("onThemeSelect"),
         )
-        assertEquals(
-            AppThemeId.ZINC_DARK,
-            themeToPersistOnFollowSystemChange(
-                currentTheme = AppThemeId.ZINC_LIGHT,
-                currentlyFollowing = false,
-                nextFollowing = true,
-                systemDark = true,
-            ),
+        val page = source("ui/settings/SettingsAppearancePage.kt")
+        assertTrue(
+            "模式与强调色各自只复制单个字段，互不联动",
+            page.contains("appearance.copy(mode = mode)") &&
+                page.contains("appearance.copy(accent = accent)") &&
+                page.contains("if (mode != appearance.mode)") &&
+                page.contains("if (accent != appearance.accent)"),
         )
-        assertNull(
-            themeToPersistOnFollowSystemChange(
-                currentTheme = AppThemeId.ZINC_LIGHT,
-                currentlyFollowing = false,
-                nextFollowing = false,
-                systemDark = false,
-            ),
-        )
+        val base = AppAppearance(mode = AppThemeMode.SYSTEM, accent = AppAccentId.AMBER)
+        assertEquals("切换模式保留强调色", AppAccentId.AMBER, base.copy(mode = AppThemeMode.DARK).accent)
+        assertEquals("切换强调色保留模式", AppThemeMode.SYSTEM, base.copy(accent = AppAccentId.MOSS).mode)
     }
 
     @Test
@@ -167,25 +155,23 @@ class SettingsFollowSystemThemeTest {
     }
 
     @Test
-    fun theme_grid_switches_between_three_and_two_columns() {
+    fun appearance_mode_and_accent_sections_use_stable_layout_tokens() {
         val themeSection = source("ui/settings/SettingsThemeSection.kt")
         assertTrue(
-            "外观主题网格必须经 BoxWithConstraints 与 themePickerColumns 按可用宽度与字体倍率排布",
-            themeSection.contains("BoxWithConstraints(") &&
-                themeSection.contains("themePickerColumns(maxWidth.value, fontScale)"),
+            "模式区块使用设置页统一行高与单选组语义",
+            themeSection.contains("AppSettingsLayout.entryRowMinHeight") &&
+                themeSection.contains("selectableGroup()") &&
+                themeSection.contains("Role.RadioButton"),
         )
         assertTrue(
-            "窄宽与大字号降为 2 列，常规 3 列，复用现有宽度阈值与字体阈值",
-            themeSection.contains("AppThreshold.FolderDualPaneListMinWidth") &&
-                themeSection.contains("FontScaleOption.XLARGE.scale") &&
-                themeSection.contains("THEME_PICKER_WIDE_COLUMNS: Int = 3") &&
-                themeSection.contains("THEME_PICKER_NARROW_COLUMNS: Int = 2"),
+            "强调色区块三卡等高单行排布",
+            themeSection.contains("height(IntrinsicSize.Max)") &&
+                themeSection.contains(".weight(1f)") &&
+                themeSection.contains(".fillMaxHeight()"),
         )
         assertTrue(
-            "主题网格按 chunked 行排布并保持同行卡片等高",
-            themeSection.contains("themes.chunked(columns)") &&
-                themeSection.contains("height(IntrinsicSize.Max)") &&
-                themeSection.contains("fillMaxHeight()"),
+            "顶部预览卡高度引用主题预览 token",
+            themeSection.contains("AppThemePreviewTokens.previewHeight"),
         )
     }
 }

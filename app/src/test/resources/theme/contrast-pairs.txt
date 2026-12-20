@@ -1,31 +1,30 @@
-# 九套主题语义对比度配对的唯一事实源（ENG-15）。
-# 由 app/src/test/java/com/liyifan/oneframe/ui/theme/PaletteContrastTest.kt
-# 与 scripts/design-token-audit.py 共同读取。
+# 三已解析模式 × 三强调色（LIGHT/DARK/BLACK × AMBER/MOSS/BERRY）语义对比度配对的唯一事实源。
+# 由 scripts/design-token-audit.py 读取并映射到 DesignTokens.kt 的语义 token。
 # 每行一个配对：<前景 token> <背景 token>；空行与 # 开头行忽略。
-# 派生 token：onError 在浅色主题取 onAccent，在深色主题取 background。
-textPrimary background
+textPrimary bg
 textPrimary surface
-textSecondary background
+textPrimary surfaceSunken
+textSecondary bg
 textSecondary surface
-textSecondary surfaceElevated
-textSecondary surfaceHigh
-textTertiary background
+textSecondary surfaceSunken
+textSecondary accentSoft
+textSecondary dangerSoft
+textTertiary bg
 textTertiary surface
-textTertiary surfaceElevated
-textTertiary surfaceHigh
-accent background
+textTertiary surfaceSunken
+accent bg
 accent surface
-accent surfaceElevated
-accent surfaceHigh
-onAccent accent
-accent accentContainer
-onAccentContainer accentContainer
-warning background
+accent surfaceSunken
+danger bg
+danger surface
+danger surfaceSunken
+danger dangerSoft
+warning bg
 warning surface
-warning surfaceElevated
-warning surfaceHigh
-error background
-error surface
-error surfaceElevated
-error surfaceHigh
-onError error
+warning surfaceSunken
+onAccent accent
+onDanger danger
+onAccentSoft accentSoft
+onAccentSoft surface
+textPrimary accentSoft
+textPrimary dangerSoft

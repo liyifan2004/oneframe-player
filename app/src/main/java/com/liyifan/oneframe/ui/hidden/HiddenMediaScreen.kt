@@ -75,7 +75,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.progressFraction
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
@@ -726,7 +726,7 @@ private fun HiddenMediaUnhideButton(
 @Preview(showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun HiddenMediaScreenEmptyPreview() {
-    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+    OneFrameTheme(appearance = AppAppearance()) {
         HiddenMediaScreen(
             items = emptyList(),
             onBack = {},

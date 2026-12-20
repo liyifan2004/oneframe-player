@@ -76,7 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
@@ -929,7 +929,7 @@ private fun TagsScreenPreview(
     busy: Boolean = false,
     fontScale: Float = 1f,
 ) {
-    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, fontScale = fontScale) {
+    OneFrameTheme(appearance = AppAppearance(), fontScale = fontScale) {
         TagsScreen(
             tags = uiState.tags,
             visibleTags = uiState.visibleTags,

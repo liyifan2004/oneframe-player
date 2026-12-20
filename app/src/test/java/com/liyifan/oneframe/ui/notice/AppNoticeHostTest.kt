@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithTag、onNodeWithContentDescription、assertExists、assertDoesNotExist、assertIsFocused、performClick、performTouchInput、swipe）、Compose foundation（clickable、focusable、focusRequester、layout.Box/fillMaxSize/padding/size、platform.testTag）、Compose geometry.Offset、FocusRequester、Compose runtime、OneFrameTheme、AppThemeId、R 字符串资源与主源码 ui.notice（AppNotice、AppNoticeAction、AppNoticeHost、DefaultAppNoticeController、UndoOfferSource、UndoOfferUi）、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithTag、onNodeWithContentDescription、assertExists、assertDoesNotExist、assertIsFocused、performClick、performTouchInput、swipe）、Compose foundation（clickable、focusable、focusRequester、layout.Box/fillMaxSize/padding/size、platform.testTag）、Compose geometry.Offset、FocusRequester、Compose runtime、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、R 字符串资源与主源码 ui.notice（AppNotice、AppNoticeAction、AppNoticeHost、DefaultAppNoticeController、UndoOfferSource、UndoOfferUi）、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 AppNoticeHostTest（显示文案、关闭按钮关闭、上滑关闭、左滑关闭、右滑关闭、提示不阻塞下层按钮、提示不抢焦点、动作回调触发一次、启动恢复撤销提示并执行撤销、启动恢复多条待撤销并受队列上限约束、待恢复与活动流按 id 去重、生命周期 ON_START/ON_STOP 上报宿主挂载计数、已投撤销 id 经 rememberSaveable 跨状态恢复保留且新 offer 仍投递、跨进程标识变化时旧待撤销 id 重新投递，14 个用例）
 [POS]: ui/notice 的 Robolectric + Compose 宿主行为测试。验证 AppNoticeHost 经真实 DefaultAppNoticeController 渲染当前提示、关闭按钮与三向滑动交互、不阻塞下层点击且不抢焦点、动作触发与多条撤销来源接入去重、STARTED/STOPPED 生命周期驱动挂载上报、旋转状态恢复后不重复投递已消费撤销提示、跨进程恢复时丢弃旧已投集合重新投递。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -39,7 +39,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
@@ -94,11 +96,7 @@ class AppNoticeHostTest {
 
     private fun setHostContent(undoOfferSource: UndoOfferSource = UndoOfferSource.None) {
         composeRule.setContent {
-            OneFrameTheme(
-                themeId = AppThemeId.ZINC_LIGHT,
-                followSystemTheme = false,
-                fontScale = 1f,
-            ) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER), fontScale = 1f) {
                 AppNoticeHost(
                     controller = controller,
                     undoOfferSource = undoOfferSource,
@@ -204,11 +202,7 @@ class AppNoticeHostTest {
     fun notice_does_not_block_touch_on_underlying_content() {
         var clicks = 0
         composeRule.setContent {
-            OneFrameTheme(
-                themeId = AppThemeId.ZINC_LIGHT,
-                followSystemTheme = false,
-                fontScale = 1f,
-            ) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER), fontScale = 1f) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Box(
                         modifier = Modifier
@@ -238,11 +232,7 @@ class AppNoticeHostTest {
     fun notice_does_not_steal_focus() {
         val requester = FocusRequester()
         composeRule.setContent {
-            OneFrameTheme(
-                themeId = AppThemeId.ZINC_LIGHT,
-                followSystemTheme = false,
-                fontScale = 1f,
-            ) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER), fontScale = 1f) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Box(
                         modifier = Modifier
@@ -378,11 +368,7 @@ class AppNoticeHostTest {
         }
         composeRule.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
-                OneFrameTheme(
-                    themeId = AppThemeId.ZINC_LIGHT,
-                    followSystemTheme = false,
-                    fontScale = 1f,
-                ) {
+                OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER), fontScale = 1f) {
                     AppNoticeHost(controller = recordingController)
                 }
             }
@@ -412,11 +398,7 @@ class AppNoticeHostTest {
             pending = UndoOfferUi(id = 42L, summary = "已删除「旋转测试」"),
         )
         restorationTester.setContent {
-            OneFrameTheme(
-                themeId = AppThemeId.ZINC_LIGHT,
-                followSystemTheme = false,
-                fontScale = 1f,
-            ) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER), fontScale = 1f) {
                 AppNoticeHost(controller = controller, undoOfferSource = source)
             }
         }
@@ -446,11 +428,7 @@ class AppNoticeHostTest {
                 pending = UndoOfferUi(id = 42L, summary = "已删除「跨进程」"),
             )
             restorationTester.setContent {
-                OneFrameTheme(
-                    themeId = AppThemeId.ZINC_LIGHT,
-                    followSystemTheme = false,
-                    fontScale = 1f,
-                ) {
+                OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER), fontScale = 1f) {
                     AppNoticeHost(controller = controller, undoOfferSource = source)
                 }
             }

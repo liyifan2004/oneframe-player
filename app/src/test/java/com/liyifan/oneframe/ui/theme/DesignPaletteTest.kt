@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖 Compose ui.graphics（Color、compositeOver）、ui.unit.dp、domain.AppThemeId 与 ui.theme（AppThemeMode、AppAccentId、AppDesignSelection、AppDesignPalette、appDesignPalette、withHighContrast、toDesignSelection、toPalette、九套兼容调色板 val、AppColors 派生扩展、AppIconSize、Motion）
-[OUTPUT]: 导出 DesignPaletteTest（色板工厂确定性与 compositeOver 合成、SYSTEM 解析永不进入 BLACK、AppThemeId 九条映射 × followSystem 真假、旧 AppColors 19 字段与派生扩展与九套兼容调色板 val 逐项指向新 token、四档图标尺寸与旧 13 档保留、三档 spring 阻尼 1.0 与进出预设）
-[POS]: test/ui/theme 的新色板工厂与兼容别名契约单测。锁定四档模式 × 三强调色纯函数确定性、旧九套主题映射表与 legacy 兼容字段重指向规则，防止色板工厂与兼容别名漂移。
+[INPUT]: 依赖 JUnit 4；依赖 Compose ui.graphics（Color、compositeOver）、ui.unit.dp、domain（AppAppearance、AppAppearancePolicy、AppThemeMode、AppAccentId、LegacyThemeId）与 ui.theme（AppDesignPalette、appDesignPalette、withHighContrast、deepColor、controlTrack、toLegacyAppColors、LocalAppDesignPalette、LocalAppColors、AppColors 派生扩展、AppIconSize、Motion）
+[OUTPUT]: 导出 DesignPaletteTest（色板工厂确定性与 compositeOver 合成、SYSTEM 解析永不进入 BLACK、AppDesignPalette.accentId/resolvedMode 与工厂一致、AppAppearancePolicy.migrateLegacy 九旧主题 9 × 2 迁移表与非法值回退、旧 AppColors 19 字段与派生扩展逐项指向新 token（含 inactiveTrack→controlTrack、surfaceHigh→surfaceSunken）、强调色 deepColor、四档图标尺寸与旧 13 档保留、三档 spring 阻尼 1.0 与进出预设，9 个用例）
+[POS]: test/ui/theme 的新色板工厂与兼容别名契约单测。锁定四档模式 × 三强调色纯函数确定性、旧九套存储键迁移表与 legacy 兼容字段重指向规则，防止色板工厂与兼容别名漂移。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,7 +10,11 @@ package com.liyifan.oneframe.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppAppearancePolicy
+import com.liyifan.oneframe.domain.AppThemeMode
+import com.liyifan.oneframe.domain.LegacyThemeId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -26,12 +30,7 @@ class DesignPaletteTest {
         assertEquals("$label alpha", expected.alpha, actual.alpha, tolerance)
     }
 
-    private fun mix(base: Color, overlay: Color, ratio: Float): Color = Color(
-        red = base.red + (overlay.red - base.red) * ratio,
-        green = base.green + (overlay.green - base.green) * ratio,
-        blue = base.blue + (overlay.blue - base.blue) * ratio,
-        alpha = 1f,
-    )
+    private val resolvedModes = listOf(AppThemeMode.LIGHT, AppThemeMode.DARK, AppThemeMode.BLACK)
 
     @Test
     fun theme_mode_resolve_maps_system_to_light_or_dark_and_never_black() {
@@ -42,6 +41,7 @@ class DesignPaletteTest {
         assertEquals(AppThemeMode.BLACK, AppThemeMode.BLACK.resolve(systemDark = false))
         assertEquals(AppThemeMode.BLACK, AppThemeMode.BLACK.resolve(systemDark = true))
         assertNotEquals(AppThemeMode.BLACK, AppThemeMode.SYSTEM.resolve(systemDark = true))
+        assertNotEquals(AppThemeMode.BLACK, AppThemeMode.SYSTEM.resolve(systemDark = false))
     }
 
     @Test
@@ -51,24 +51,30 @@ class DesignPaletteTest {
                 val first = appDesignPalette(mode, accent)
                 val second = appDesignPalette(mode, accent)
                 assertEquals("同参数两次调用结果必须相同", first, second)
+                assertEquals("accentId 必须等于工厂入参", accent, first.accentId)
+                assertEquals("resolvedMode 必须等于 mode.resolve(false)", mode.resolve(systemDark = false), first.resolvedMode)
                 val resolvedFalse = mode.resolve(systemDark = false)
                 val resolvedTrue = mode.resolve(systemDark = true)
+                val withSystemDark = appDesignPalette(mode, accent, systemDark = true)
+                assertEquals("resolvedMode 必须等于 mode.resolve(true)", resolvedTrue, withSystemDark.resolvedMode)
+                assertEquals("accentId 不随系统明暗变化", accent, withSystemDark.accentId)
+                assertNotEquals("已解析模式永不等于 SYSTEM", AppThemeMode.SYSTEM, first.resolvedMode)
                 assertEquals("resolve(false) 与默认参数一致", first, appDesignPalette(resolvedFalse, accent))
                 assertEquals(
                     "resolve(true) 与 systemDark 参数一致",
                     appDesignPalette(resolvedTrue, accent),
-                    appDesignPalette(mode, accent, systemDark = true),
+                    withSystemDark,
                 )
                 assertEquals("focusRing 必须等于 accent", first.accent, first.focusRing)
-                val alpha = if (resolvedFalse == AppThemeMode.LIGHT) 0.12f else 0.16f
+                val accentAlpha = if (resolvedFalse == AppThemeMode.LIGHT) 0.14f else 0.20f
                 assertColorEquals(
-                    "accentSoft 必须为 accent 以 $alpha 叠 surface",
-                    first.accent.copy(alpha = alpha).compositeOver(first.surface),
+                    "accentSoft 必须为 accent 以 $accentAlpha 叠 surface",
+                    first.accent.copy(alpha = accentAlpha).compositeOver(first.surface),
                     first.accentSoft,
                 )
                 assertColorEquals(
-                    "dangerSoft 必须为 danger 以 $alpha 叠 surface",
-                    first.danger.copy(alpha = alpha).compositeOver(first.surface),
+                    "dangerSoft 必须为 danger 以 0.12 叠 surface",
+                    first.danger.copy(alpha = 0.12f).compositeOver(first.surface),
                     first.dangerSoft,
                 )
             }
@@ -81,157 +87,138 @@ class DesignPaletteTest {
 
     @Test
     fun on_accent_soft_follows_accent_spec() {
-        assertColorEquals(
-            "琥珀浅色 onAccentSoft",
-            Color(0xFF9A3412),
-            appDesignPalette(AppThemeMode.LIGHT, AppAccentId.AMBER).onAccentSoft,
+        val expected = mapOf(
+            AppThemeMode.LIGHT to mapOf(
+                AppAccentId.AMBER to 0xFF7C2D12,
+                AppAccentId.MOSS to 0xFF3F6212,
+                AppAccentId.BERRY to 0xFF9D174D,
+            ),
+            AppThemeMode.DARK to mapOf(
+                AppAccentId.AMBER to 0xFFFDBA74,
+                AppAccentId.MOSS to 0xFFB9DB86,
+                AppAccentId.BERRY to 0xFFF9B4CC,
+            ),
+            AppThemeMode.BLACK to mapOf(
+                AppAccentId.AMBER to 0xFFFDBA74,
+                AppAccentId.MOSS to 0xFFB9DB86,
+                AppAccentId.BERRY to 0xFFF9B4CC,
+            ),
         )
-        assertColorEquals(
-            "琥珀深色 onAccentSoft",
-            Color(0xFFFDBA74),
-            appDesignPalette(AppThemeMode.DARK, AppAccentId.AMBER).onAccentSoft,
-        )
-        assertColorEquals(
-            "琥珀纯黑 onAccentSoft",
-            Color(0xFFFDBA74),
-            appDesignPalette(AppThemeMode.BLACK, AppAccentId.AMBER).onAccentSoft,
-        )
-        AppThemeMode.entries.filter { it != AppThemeMode.SYSTEM }.forEach { mode ->
-            listOf(AppAccentId.MOSS, AppAccentId.BERRY).forEach { accent ->
-                val palette = appDesignPalette(mode, accent)
-                assertEquals("$mode/$accent onAccentSoft 必须取 accent", palette.accent, palette.onAccentSoft)
+        resolvedModes.forEach { mode ->
+            AppAccentId.entries.forEach { accent ->
+                assertColorEquals(
+                    "$mode/$accent onAccentSoft",
+                    Color(expected.getValue(mode).getValue(accent)),
+                    appDesignPalette(mode, accent).onAccentSoft,
+                )
             }
         }
     }
 
-    private fun expectedBaseSelection(themeId: AppThemeId): Pair<AppThemeMode, AppAccentId> = when (themeId) {
-        AppThemeId.ZINC_LIGHT -> AppThemeMode.LIGHT to AppAccentId.AMBER
-        AppThemeId.ZINC_DARK -> AppThemeMode.DARK to AppAccentId.AMBER
-        AppThemeId.PAPER_CINNABAR -> AppThemeMode.LIGHT to AppAccentId.BERRY
-        AppThemeId.INK_GILT -> AppThemeMode.DARK to AppAccentId.AMBER
-        AppThemeId.PINE_PERSIMMON -> AppThemeMode.DARK to AppAccentId.AMBER
-        AppThemeId.MOON_BAMBOO -> AppThemeMode.LIGHT to AppAccentId.MOSS
-        AppThemeId.ROSE_PLUM -> AppThemeMode.LIGHT to AppAccentId.BERRY
-        AppThemeId.NIGHT_BERRY -> AppThemeMode.DARK to AppAccentId.BERRY
-        AppThemeId.AMOLED_BLACK -> AppThemeMode.BLACK to AppAccentId.AMBER
-    }
-
     @Test
-    fun legacy_theme_ids_map_to_four_modes_and_three_accents() {
-        AppThemeId.entries.forEach { themeId ->
-            val (mode, accent) = expectedBaseSelection(themeId)
+    fun accent_deep_color_matches_light_palette_accent_and_control_track_mix() {
+        AppAccentId.entries.forEach { accent ->
             assertEquals(
-                "$themeId 固定映射",
-                AppDesignSelection(mode = mode, accent = accent),
-                themeId.toDesignSelection(followSystemTheme = false, systemDark = false),
+                "$accent deepColor 必须等于该强调色浅色模式 accent",
+                appDesignPalette(AppThemeMode.LIGHT, accent).accent,
+                accent.deepColor,
             )
-            assertEquals(
-                "$themeId 固定映射忽略 systemDark",
-                AppDesignSelection(mode = mode, accent = accent),
-                themeId.toDesignSelection(followSystemTheme = false, systemDark = true),
+            assertNotEquals("$accent LIGHT 与 DARK accent 必须不同", accent.deepColor, appDesignPalette(AppThemeMode.DARK, accent).accent)
+        }
+        resolvedModes.forEach { mode ->
+            val palette = appDesignPalette(mode, AppAccentId.AMBER)
+            val expectedTrack = Color(
+                red = palette.borderHairline.red + (palette.textTertiary.red - palette.borderHairline.red) * 0.4f,
+                green = palette.borderHairline.green + (palette.textTertiary.green - palette.borderHairline.green) * 0.4f,
+                blue = palette.borderHairline.blue + (palette.textTertiary.blue - palette.borderHairline.blue) * 0.4f,
+                alpha = 1f,
             )
+            assertColorEquals("$mode controlTrack 必须为 borderHairline 6 : textTertiary 4 混色", expectedTrack, palette.controlTrack)
         }
     }
 
     @Test
-    fun legacy_theme_ids_follow_system_via_legacy_pair_resolution() {
-        AppThemeId.entries.forEach { themeId ->
-            val lightEffective = themeId.resolveThemeId(systemDark = false)
-            val darkEffective = themeId.resolveThemeId(systemDark = true)
-            val expectedLight = if (themeId == AppThemeId.AMOLED_BLACK) {
-                AppDesignSelection(AppThemeMode.BLACK, AppAccentId.AMBER)
-            } else {
-                expectedBaseSelection(lightEffective).let { (mode, accent) -> AppDesignSelection(mode, accent) }
-            }
-            val expectedDark = if (themeId == AppThemeId.AMOLED_BLACK) {
-                AppDesignSelection(AppThemeMode.BLACK, AppAccentId.AMBER)
-            } else {
-                expectedBaseSelection(darkEffective).let { (mode, accent) -> AppDesignSelection(mode, accent) }
-            }
+    fun legacy_theme_ids_migrate_through_appearance_policy_for_all_nine_themes() {
+        val expected: Map<LegacyThemeId, Pair<AppThemeMode, AppAccentId>> = mapOf(
+            LegacyThemeId.ZINC_LIGHT to (AppThemeMode.LIGHT to AppAccentId.AMBER),
+            LegacyThemeId.ZINC_DARK to (AppThemeMode.DARK to AppAccentId.AMBER),
+            LegacyThemeId.PAPER_CINNABAR to (AppThemeMode.LIGHT to AppAccentId.BERRY),
+            LegacyThemeId.INK_GILT to (AppThemeMode.DARK to AppAccentId.AMBER),
+            LegacyThemeId.PINE_PERSIMMON to (AppThemeMode.DARK to AppAccentId.AMBER),
+            LegacyThemeId.MOON_BAMBOO to (AppThemeMode.LIGHT to AppAccentId.MOSS),
+            LegacyThemeId.ROSE_PLUM to (AppThemeMode.LIGHT to AppAccentId.BERRY),
+            LegacyThemeId.NIGHT_BERRY to (AppThemeMode.DARK to AppAccentId.BERRY),
+            LegacyThemeId.AMOLED_BLACK to (AppThemeMode.BLACK to AppAccentId.AMBER),
+        )
+        assertEquals(9, LegacyThemeId.entries.size)
+        LegacyThemeId.entries.forEach { legacy ->
+            val (mode, accent) = expected.getValue(legacy)
             assertEquals(
-                "$themeId 跟随系统（浅色）",
-                expectedLight,
-                themeId.toDesignSelection(followSystemTheme = true, systemDark = false),
+                "${legacy.storageKey} 固定模式迁移",
+                AppAppearance(mode = mode, accent = accent),
+                AppAppearancePolicy.migrateLegacy(legacy.storageKey, followSystemTheme = false),
             )
             assertEquals(
-                "$themeId 跟随系统（深色）",
-                expectedDark,
-                themeId.toDesignSelection(followSystemTheme = true, systemDark = true),
+                "${legacy.storageKey} 跟随系统迁移保留强调色",
+                AppAppearance(mode = AppThemeMode.SYSTEM, accent = accent),
+                AppAppearancePolicy.migrateLegacy(legacy.storageKey, followSystemTheme = true),
             )
         }
         assertEquals(
-            "AMOLED_BLACK 跟随系统时保持 BLACK + AMBER",
-            AppDesignSelection(AppThemeMode.BLACK, AppAccentId.AMBER),
-            AppThemeId.AMOLED_BLACK.toDesignSelection(followSystemTheme = true, systemDark = false),
+            "非法旧主题键回退默认 LIGHT + AMBER",
+            AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER),
+            AppAppearancePolicy.migrateLegacy("legacy_blue", followSystemTheme = false),
         )
+        assertEquals(
+            "缺失旧主题键且跟随系统只改模式",
+            AppAppearance(AppThemeMode.SYSTEM, AppAccentId.AMBER),
+            AppAppearancePolicy.migrateLegacy(null, followSystemTheme = true),
+        )
+        assertEquals(AppThemeMode.LIGHT, AppAppearancePolicy.parseMode("bogus"))
+        assertEquals(AppAccentId.AMBER, AppAppearancePolicy.parseAccent("bogus"))
     }
 
     @Test
     fun legacy_app_colors_fields_point_to_new_design_tokens() {
-        AppThemeId.entries.forEach { themeId ->
-            val selection = themeId.toDesignSelection(followSystemTheme = false, systemDark = false)
-            val design = appDesignPalette(selection.mode, selection.accent)
-            val legacy = themeId.toPalette()
-            assertEquals("$themeId isLight", selection.mode == AppThemeMode.LIGHT, legacy.isLight)
-            assertColorEquals("$themeId background", design.bg, legacy.background)
-            assertColorEquals("$themeId surface", design.surface, legacy.surface)
-            assertColorEquals("$themeId surfaceElevated", design.surfaceSunken, legacy.surfaceElevated)
-            assertColorEquals(
-                "$themeId surfaceHigh",
-                mix(design.surfaceSunken, design.borderControl, 0.5f),
-                legacy.surfaceHigh,
-            )
-            assertColorEquals("$themeId outline", design.borderControl, legacy.outline)
-            assertColorEquals("$themeId borderSubtle", design.borderHairline, legacy.borderSubtle)
-            assertColorEquals("$themeId inactiveTrack", design.borderControl, legacy.inactiveTrack)
-            assertColorEquals("$themeId audioProgressTrack", design.surfaceSunken, legacy.audioProgressTrack)
-            assertColorEquals("$themeId audioProgressBuffered", design.borderControl, legacy.audioProgressBuffered)
-            assertColorEquals("$themeId audioProgressFill", design.accent, legacy.audioProgressFill)
-            assertColorEquals("$themeId accent", design.accent, legacy.accent)
-            assertColorEquals("$themeId onAccent", design.onAccent, legacy.onAccent)
-            assertColorEquals("$themeId accentContainer", design.accentSoft, legacy.accentContainer)
-            assertColorEquals("$themeId onAccentContainer", design.onAccentSoft, legacy.onAccentContainer)
-            assertColorEquals("$themeId warning", design.warning, legacy.warning)
-            assertColorEquals("$themeId error", design.danger, legacy.error)
-            assertColorEquals("$themeId textPrimary", design.textPrimary, legacy.textPrimary)
-            assertColorEquals("$themeId textSecondary", design.textSecondary, legacy.textSecondary)
-            assertColorEquals("$themeId textTertiary", design.textTertiary, legacy.textTertiary)
-            assertColorEquals("$themeId controlBorder", design.borderControl, legacy.controlBorder)
-            assertColorEquals("$themeId inactiveTrackSeparator", design.borderHairline, legacy.inactiveTrackSeparator)
-            assertColorEquals("$themeId errorContainerColor", design.dangerSoft, legacy.errorContainerColor)
-            assertColorEquals("$themeId scrim", design.scrim, legacy.scrim)
-            assertColorEquals("$themeId themePreviewPrimaryLine", design.accent, legacy.themePreviewPrimaryLine)
-            assertColorEquals("$themeId themePreviewSecondaryLine", design.borderControl, legacy.themePreviewSecondaryLine)
-            assertColorEquals("$themeId hiddenLabelSlotColor", design.textTertiary, legacy.hiddenLabelSlotColor)
-            assertColorEquals("$themeId thumbnailPlaceholderIcon", design.textTertiary, legacy.thumbnailPlaceholderIcon)
-            assertEquals("$themeId ColorScheme.outline", legacy.controlBorder, legacy.toColorScheme().outline)
-            assertEquals("$themeId ColorScheme.outlineVariant", legacy.borderSubtle, legacy.toColorScheme().outlineVariant)
-            assertEquals("$themeId ColorScheme.errorContainer", legacy.errorContainerColor, legacy.toColorScheme().errorContainer)
-            assertEquals("$themeId ColorScheme.scrim", legacy.scrim, legacy.toColorScheme().scrim)
+        resolvedModes.forEach { mode ->
+            AppAccentId.entries.forEach { accent ->
+                val design = appDesignPalette(mode, accent)
+                val legacy = design.toLegacyAppColors(isLight = mode == AppThemeMode.LIGHT)
+                val label = "$mode/$accent"
+                assertEquals("$label isLight", mode == AppThemeMode.LIGHT, legacy.isLight)
+                assertColorEquals("$label background", design.bg, legacy.background)
+                assertColorEquals("$label surface", design.surface, legacy.surface)
+                assertColorEquals("$label surfaceElevated", design.surfaceSunken, legacy.surfaceElevated)
+                assertColorEquals("$label surfaceHigh 重指向 surfaceSunken", design.surfaceSunken, legacy.surfaceHigh)
+                assertColorEquals("$label outline", design.borderControl, legacy.outline)
+                assertColorEquals("$label borderSubtle", design.borderHairline, legacy.borderSubtle)
+                assertColorEquals("$label inactiveTrack 重指向 controlTrack", design.controlTrack, legacy.inactiveTrack)
+                assertColorEquals("$label audioProgressTrack", design.surfaceSunken, legacy.audioProgressTrack)
+                assertColorEquals("$label audioProgressBuffered", design.borderControl, legacy.audioProgressBuffered)
+                assertColorEquals("$label audioProgressFill", design.accent, legacy.audioProgressFill)
+                assertColorEquals("$label accent", design.accent, legacy.accent)
+                assertColorEquals("$label onAccent", design.onAccent, legacy.onAccent)
+                assertColorEquals("$label accentContainer", design.accentSoft, legacy.accentContainer)
+                assertColorEquals("$label onAccentContainer", design.onAccentSoft, legacy.onAccentContainer)
+                assertColorEquals("$label warning", design.warning, legacy.warning)
+                assertColorEquals("$label error", design.danger, legacy.error)
+                assertColorEquals("$label textPrimary", design.textPrimary, legacy.textPrimary)
+                assertColorEquals("$label textSecondary", design.textSecondary, legacy.textSecondary)
+                assertColorEquals("$label textTertiary", design.textTertiary, legacy.textTertiary)
+                assertColorEquals("$label controlBorder", design.borderControl, legacy.controlBorder)
+                assertColorEquals("$label inactiveTrackSeparator", design.borderHairline, legacy.inactiveTrackSeparator)
+                assertColorEquals("$label errorContainerColor", design.dangerSoft, legacy.errorContainerColor)
+                assertColorEquals("$label scrim", design.scrim, legacy.scrim)
+                assertColorEquals("$label themePreviewPrimaryLine", design.accent, legacy.themePreviewPrimaryLine)
+                assertColorEquals("$label themePreviewSecondaryLine", design.borderControl, legacy.themePreviewSecondaryLine)
+                assertColorEquals("$label hiddenLabelSlotColor", design.textTertiary, legacy.hiddenLabelSlotColor)
+                assertColorEquals("$label thumbnailPlaceholderIcon", design.textTertiary, legacy.thumbnailPlaceholderIcon)
+                assertEquals("$label ColorScheme.outline", legacy.controlBorder, legacy.toColorScheme().outline)
+                assertEquals("$label ColorScheme.outlineVariant", legacy.borderSubtle, legacy.toColorScheme().outlineVariant)
+                assertEquals("$label ColorScheme.errorContainer", legacy.errorContainerColor, legacy.toColorScheme().errorContainer)
+                assertEquals("$label ColorScheme.scrim", legacy.scrim, legacy.toColorScheme().scrim)
+            }
         }
-    }
-
-    @Test
-    fun legacy_palette_vals_delegate_to_factory() {
-        assertEquals(AppThemeId.ZINC_LIGHT.toPalette(), ZincLightPalette)
-        assertEquals(AppThemeId.ZINC_DARK.toPalette(), ZincDarkPalette)
-        assertEquals(AppThemeId.PAPER_CINNABAR.toPalette(), PaperCinnabarPalette)
-        assertEquals(AppThemeId.INK_GILT.toPalette(), InkGiltPalette)
-        assertEquals(AppThemeId.PINE_PERSIMMON.toPalette(), PinePersimmonPalette)
-        assertEquals(AppThemeId.MOON_BAMBOO.toPalette(), MoonBambooPalette)
-        assertEquals(AppThemeId.ROSE_PLUM.toPalette(), RosePlumPalette)
-        assertEquals(AppThemeId.NIGHT_BERRY.toPalette(), NightBerryPalette)
-        assertEquals(AppThemeId.AMOLED_BLACK.toPalette(), AmoledBlackPalette)
-        assertEquals(
-            "旧九套主题中继承同一设计选择的调色板值相同",
-            ZincDarkPalette,
-            InkGiltPalette,
-        )
-        assertNotEquals(
-            "不同强调色的浅色调色板 accent 必须不同",
-            ZincLightPalette.accent,
-            PaperCinnabarPalette.accent,
-        )
     }
 
     @Test

@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.media3.common.Player
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.ui.components.PlayerGestureLayer
 import com.liyifan.oneframe.ui.components.rememberPlayerGestureLayerState
 import com.liyifan.oneframe.ui.player.gesture.PlayerGestureConfig
@@ -94,7 +95,7 @@ class PlayerFeedbackTest {
     @Test
     fun long_press_shows_temporary_speed_hud_then_hides_on_release() {
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 val layerState = rememberPlayerGestureLayerState()
                 val gestureState = layerState.state.value
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -134,7 +135,7 @@ class PlayerFeedbackTest {
         val fake = FakePlaybackPlayer()
         val controller = StepSeekPlaybackController(fake.player)
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 val layerState = rememberPlayerGestureLayerState()
                 val currentController = remember { controller }
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -179,7 +180,7 @@ class PlayerFeedbackTest {
         val controller = StepSeekPlaybackController(fake.player)
         val effects = CopyOnWriteArrayList<PlayerGestureEffect>()
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 val layerState = rememberPlayerGestureLayerState()
                 val currentController = remember { controller }
                 Box(modifier = Modifier.fillMaxSize()) {

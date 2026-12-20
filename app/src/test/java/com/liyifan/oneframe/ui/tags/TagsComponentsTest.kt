@@ -26,7 +26,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.up
 import androidx.test.core.app.ApplicationProvider
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
@@ -56,7 +58,7 @@ class TagsComponentsTest {
 
     private fun setThemedContent(content: @Composable () -> Unit) {
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 content()
             }
         }

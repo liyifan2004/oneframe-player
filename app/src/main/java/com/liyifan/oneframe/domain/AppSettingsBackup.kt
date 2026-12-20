@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖同包的 AppSettings、AppThemeId、SpeedApplyScope、RotationTransition、SettingsCodec、PlaybackSpeedPolicy、VolumeGainPolicy、PlayerOrientationPolicy、AppLanguage、AppLanguagePolicy 与共享 BackupJson 解析/转义工具；仅使用 Kotlin 标准库（不依赖 Android org.json）；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
-[OUTPUT]: 导出 AppSettingsBackup（VERSION=2、兼容解码 v1/v2、MAX_BYTES=64KB、encode 生成含 autoPlayNext、subtitleTextColor、subtitlePosition、hapticsEnabled、gestureStepSeekEnabled、rotationTransition、speedPreservePitch 与 speedGestureGuideCount 的紧凑 JSON、decode 返回 DecodeResult.Success/Failure，Failure 携带本地化 message、BackupDecodeError 结构化错误类型与可选 fieldName/position，并校验设置字段特征与拒绝媒体库预留 items 结构）、BackupDecodeError 枚举（EMPTY、FILE_TOO_LARGE、INVALID_JSON、INVALID_JSON_ROOT、UNSUPPORTED_VERSION、NOT_SETTINGS_BACKUP、FIELD_TYPE_ERROR、FIELD_VALUE_INVALID、MISSING_ITEMS、ENTRY_NOT_OBJECT、ENTRY_MISSING_URI、ENTRY_EMPTY_URI、ENTRY_STRUCTURE_INVALID、UNKNOWN）
-[POS]: domain 层的设置备份纯编解码规则。设置页导出读取 AppSettingsRepository.snapshot 后调用 encode；导入读取文件文本后调用 decode，先拒绝含媒体库 items 数组的文件，再校验版本为 1 或 2 且至少含一个已识别的设置字段，校验字段类型后经 SettingsCodec 夹取/回退默认，未知字段忽略；v2 包含 preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、布尔 autoPlayNext、布尔 persistentPlayerChrome、subtitleSize、subtitlePosition（low/standard/high）、subtitleBackground、subtitleTextColor、数值 fontScale、布尔 gestureHorizontalSeekEnabled、布尔 gestureDoubleTapSeekEnabled、布尔 gestureLongPressSpeedEnabled、布尔 gestureStepSeekEnabled、字符串 rotationTransition（instant/smooth）、布尔 speedPreservePitch、整数 speedGestureGuideCount（非整数或越界回落 0、负数回落 0）、布尔 equalizerEnabled、字符串 equalizerPreset（小写枚举名）、字符串 equalizerBands（逗号分隔 5 整数）、字符串 playerOrientation（auto/landscape/portrait）、布尔 hapticsEnabled 与字符串 appLanguage（system/zh/en），旧备份缺失字段回落默认（应用图标黑框白芯、自动画中画关闭、播完自动下一集开启、常驻标题与进度条开启、播放手势三个开关开启、逐秒位移开关开启、旋转过渡 SMOOTH、倍速保持音高开启、临时倍速引导计数 0、触觉反馈开启、字幕大小 STANDARD、位置 STANDARD、背景 SEMI、文字颜色 WHITE、字体倍率 1.0f、均衡器关闭/FLAT/全 0、屏幕方向 AUTO、应用语言 SYSTEM），fontScale 非法数值、字幕位置非法字符串回退 STANDARD、均衡器非法值、屏幕方向非法值、旋转过渡非法值与应用语言非法值回退默认，字段类型不符触发类型失败。
+[INPUT]: 依赖同包的 AppSettings、AppAppearance、AppAccentId、AppAppearancePolicy、SpeedApplyScope、RotationTransition、SettingsCodec、PlaybackSpeedPolicy、VolumeGainPolicy、PlayerOrientationPolicy、AppLanguage、AppLanguagePolicy 与共享 BackupJson 解析/转义工具；仅使用 Kotlin 标准库（不依赖 Android org.json）；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 AppSettingsBackup（VERSION=2、兼容解码 v1/v2、MAX_BYTES=64KB、encode 生成含 themeMode、accent、autoPlayNext、subtitleTextColor、subtitlePosition、hapticsEnabled、gestureStepSeekEnabled、rotationTransition、speedPreservePitch 与 speedGestureGuideCount 的紧凑 JSON、decode 返回 DecodeResult.Success/Failure，Failure 携带本地化 message、BackupDecodeError 结构化错误类型与可选 fieldName/position，并校验设置字段特征与拒绝媒体库预留 items 结构）、BackupDecodeError 枚举（EMPTY、FILE_TOO_LARGE、INVALID_JSON、INVALID_JSON_ROOT、UNSUPPORTED_VERSION、NOT_SETTINGS_BACKUP、FIELD_TYPE_ERROR、FIELD_VALUE_INVALID、MISSING_ITEMS、ENTRY_NOT_OBJECT、ENTRY_MISSING_URI、ENTRY_EMPTY_URI、ENTRY_STRUCTURE_INVALID、UNKNOWN）
+[POS]: domain 层的设置备份纯编解码规则。设置页导出读取 AppSettingsRepository.snapshot 后调用 encode；导入读取文件文本后调用 decode，先拒绝含媒体库 items 数组的文件，再校验版本为 1 或 2 且至少含一个已识别的设置字段，校验字段类型后经 SettingsCodec 夹取/回退默认，未知字段忽略；v2 包含 themeMode 与 accent 新外观字段（导入兼容旧键 themeId/followSystemTheme 并走 AppAppearancePolicy.migrateLegacy）、preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、布尔 autoPlayNext、布尔 persistentPlayerChrome、subtitleSize、subtitlePosition（low/standard/high）、subtitleBackground、subtitleTextColor、数值 fontScale、布尔 gestureHorizontalSeekEnabled、布尔 gestureDoubleTapSeekEnabled、布尔 gestureLongPressSpeedEnabled、布尔 gestureStepSeekEnabled、字符串 rotationTransition（instant/smooth）、布尔 speedPreservePitch、整数 speedGestureGuideCount（非整数或越界回落 0、负数回落 0）、布尔 equalizerEnabled、字符串 equalizerPreset（小写枚举名）、字符串 equalizerBands（逗号分隔 5 整数）、字符串 playerOrientation（auto/landscape/portrait）、布尔 hapticsEnabled 与字符串 appLanguage（system/zh/en），旧备份缺失字段回落默认（外观默认 LIGHT + AMBER，应用图标黑框白芯、自动画中画关闭、播完自动下一集开启、常驻标题与进度条开启、播放手势三个开关开启、逐秒位移开关开启、旋转过渡 SMOOTH、倍速保持音高开启、临时倍速引导计数 0、触觉反馈开启、字幕大小 STANDARD、位置 STANDARD、背景 SEMI、文字颜色 WHITE、字体倍率 1.0f、均衡器关闭/FLAT/全 0、屏幕方向 AUTO、应用语言 SYSTEM），fontScale 非法数值、字幕位置非法字符串回退 STANDARD、均衡器非法值、屏幕方向非法值、旋转过渡非法值与应用语言非法值回退默认，字段类型不符触发类型失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,6 +31,8 @@ object AppSettingsBackup {
 
     /** 设置备份可识别字段：至少命中一个才视为设置备份，避免任意 v1/v2 JSON 覆盖为默认设置。 */
     private val SETTINGS_FIELDS: Set<String> = setOf(
+        "themeMode",
+        "accent",
         "themeId",
         "followSystemTheme",
         "speedScope",
@@ -83,8 +85,8 @@ object AppSettingsBackup {
     fun encode(settings: AppSettings): String = buildString {
         append('{')
         append("\"version\":").append(VERSION)
-        append(",\"themeId\":").append(BackupJson.quote(settings.themeId.storageKey))
-        append(",\"followSystemTheme\":").append(settings.followSystemTheme)
+        append(",\"themeMode\":").append(BackupJson.quote(settings.appearance.mode.storageKey))
+        append(",\"accent\":").append(BackupJson.quote(settings.appearance.accent.storageKey))
         append(",\"speedScope\":").append(BackupJson.quote(speedScopeKey(settings.speedScope)))
         append(",\"rememberedSpeed\":").append(formatFloat(settings.rememberedSpeed, 1f))
         append(",\"doubleTapSeekStepMs\":").append(settings.doubleTapSeekStepMs)
@@ -200,10 +202,7 @@ object AppSettingsBackup {
             )
         }
         val defaults = AppSettings()
-        val themeId = SettingsCodec.parseThemeId(root.optionalString("themeId"))
-        val followSystemTheme = SettingsCodec.parseFollowSystemTheme(
-            root.optionalBoolean("followSystemTheme"),
-        )
+        val appearance = decodeAppearance(root)
         val speedScope = SettingsCodec.parseSpeedScope(root.optionalString("speedScope"))
         val rememberedSpeed = root.optionalNumber("rememberedSpeed")?.let { value ->
             SettingsCodec.sanitizeSpeed(value.toFloat())
@@ -325,8 +324,7 @@ object AppSettingsBackup {
         )
         return DecodeResult.Success(
             AppSettings(
-                themeId = themeId,
-                followSystemTheme = followSystemTheme,
+                appearance = appearance,
                 speedScope = speedScope,
                 rememberedSpeed = rememberedSpeed,
                 doubleTapSeekStepMs = doubleTapSeekStepMs,
@@ -363,6 +361,25 @@ object AppSettingsBackup {
                 playerOrientation = playerOrientation,
                 appLanguage = appLanguage,
             ),
+        )
+    }
+
+    /**
+     * 解析外观：存在新键 themeMode 或 accent 时按新键解析（缺失项回退默认）；
+     * 两者均缺失时读取旧键 themeId 与 followSystemTheme 经 AppAppearancePolicy.migrateLegacy 迁移。
+     */
+    private fun decodeAppearance(root: Map<String, BackupJsonValue>): AppAppearance {
+        val hasNewKeys = root.containsKey("themeMode") || root.containsKey("accent")
+        if (!hasNewKeys) {
+            val legacyFollowSystem = root.optionalBoolean("followSystemTheme") ?: false
+            return AppAppearancePolicy.migrateLegacy(
+                themeIdKey = root.optionalString("themeId"),
+                followSystemTheme = legacyFollowSystem,
+            )
+        }
+        return AppAppearance(
+            mode = AppAppearancePolicy.parseMode(root.optionalString("themeMode")),
+            accent = AppAppearancePolicy.parseAccent(root.optionalString("accent")),
         )
     }
 

@@ -11,6 +11,7 @@ UX 静态指标，并可对照 docs/backlog/audits/ux-static-budget.json 做棘�
   python3 scripts/ux-static-audit.py --check             按预算校验，失败退出码 1
   python3 scripts/ux-static-audit.py --check --write-report
   python3 scripts/ux-static-audit.py --budget path.json  指定预算文件
+  python3 scripts/ux-static-audit.py --root path/to/repo 指定被扫描仓库根目录
 
 约束：
   - 仅使用 Python 标准库；除 --write-report 外不写任何文件。
@@ -25,19 +26,16 @@ import json
 import pathlib
 import re
 import sys
+from dataclasses import dataclass, field
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-UI_ROOT = ROOT / "app/src/main/java/com/liyifan/oneframe/ui"
-RES_ROOT = ROOT / "app/src/main/res"
 DEFAULT_BUDGET = ROOT / "docs/backlog/audits/ux-static-budget.json"
-FLOW_DOC = ROOT / "docs/flow-audit.md"
-REPORT_MD = ROOT / "docs/backlog/audits/ux-static-audit-report.md"
-REPORT_JSON = ROOT / "docs/backlog/audits/ux-static-audit-report.json"
 
 SEPARATOR_TOKENS = (" · ", "·", " | ", "｜", " • ", "•")
 LONG_STRING_THRESHOLD = 120
 
 # 逐条白名单：路径相对 ui/ 根；原因必须写明“为什么不是缺陷”。
+# 自测 scripts/tests/test_ux_static_audit.py 断言每条路径仍存在且仍命中对应判据。
 ALLOWLISTS: dict[str, dict[str, str]] = {
     "separator_literals": {
         "player/PlayerExternalSubtitle.kt": "兼容旧版持久化标签「中文 · 文件名」的分隔符解析，不拼装新界面文案",
@@ -50,6 +48,58 @@ ALLOWLISTS: dict[str, dict[str, str]] = {
     },
     "raw_snackbar_host": {},
 }
+
+
+@dataclass(frozen=True)
+class AuditPaths:
+    """扫描上下文：所有路径由仓库根目录派生，白名单可注入，供自测在临时夹具目录复跑判据。"""
+
+    root: pathlib.Path
+    allowlists: dict[str, dict[str, str]] = field(
+        default_factory=lambda: {kind: dict(entries) for kind, entries in ALLOWLISTS.items()}
+    )
+
+    @classmethod
+    def from_root(
+        cls,
+        root: pathlib.Path,
+        allowlists: dict[str, dict[str, str]] | None = None,
+    ) -> "AuditPaths":
+        resolved = pathlib.Path(root).resolve()
+        resolved_allowlists = (
+            {kind: dict(entries) for kind, entries in ALLOWLISTS.items()}
+            if allowlists is None
+            else {kind: dict(entries) for kind, entries in allowlists.items()}
+        )
+        return cls(root=resolved, allowlists=resolved_allowlists)
+
+    @property
+    def ui_root(self) -> pathlib.Path:
+        return self.root / "app/src/main/java/com/liyifan/oneframe/ui"
+
+    @property
+    def res_root(self) -> pathlib.Path:
+        return self.root / "app/src/main/res"
+
+    @property
+    def flow_doc(self) -> pathlib.Path:
+        return self.root / "docs/flow-audit.md"
+
+    @property
+    def report_md(self) -> pathlib.Path:
+        return self.root / "docs/backlog/audits/ux-static-audit-report.md"
+
+    @property
+    def report_json(self) -> pathlib.Path:
+        return self.root / "docs/backlog/audits/ux-static-audit-report.json"
+
+
+DEFAULT_PATHS = AuditPaths.from_root(ROOT)
+UI_ROOT = DEFAULT_PATHS.ui_root
+RES_ROOT = DEFAULT_PATHS.res_root
+FLOW_DOC = DEFAULT_PATHS.flow_doc
+REPORT_MD = DEFAULT_PATHS.report_md
+REPORT_JSON = DEFAULT_PATHS.report_json
 
 # @Preview 样张画廊（文件名以 Previews.kt 结尾）：示例文案不进入生产界面，不计入硬编码可见文案与分隔符。
 def is_preview_gallery(relative: str) -> bool:
@@ -73,6 +123,19 @@ CHECKED_METRICS = (
     "live_region_declarations",
     "heading_declarations",
     "bare_dp_literals_outside_theme",
+)
+
+# 仅作说明、不受预算棘轮约束的计数指标；自测断言 scan_ui 输出的指标集合恰为两类并集。
+INFO_METRICS = (
+    "ui_kotlin_files",
+    "ui_lines_of_code",
+    "empty_state_forwarded_actions",
+    "snackbar_host_uses",
+    "show_snackbar_calls",
+    "horizontal_scroll_usages",
+    "allowlisted_separator_files",
+    "allowlisted_horizontal_scroll_files",
+    "allowlisted_raw_snackbar_files",
 )
 
 
@@ -268,9 +331,7 @@ def is_primary_app_button(call_block: str) -> bool:
     positional_index = 0
     saw_named = False
     for argument in call_arguments(call_block):
-        if not argument:
-            continue
-        named = re.match(r"^([A-Za-z_]\w*)\s*=(?!=)", argument)
+        named = re.match(r"^([A-Za-z_]\w*)\s*=(?!=)", argument) if argument else None
         if named:
             saw_named = True
             if named.group(1) == "variant":
@@ -278,6 +339,7 @@ def is_primary_app_button(call_block: str) -> bool:
                 return re.fullmatch(r"(?:[A-Za-z_]\w*\.)*AppButtonVariant\.Primary", value) is not None
             continue
         if not saw_named:
+            # 字符串实参在 mask_non_code 后为空串，仍须占一个位置参数槽位。
             positional_index += 1
             if positional_index == 4:
                 return re.fullmatch(r"(?:[A-Za-z_]\w*\.)*AppButtonVariant\.Primary", argument) is not None
@@ -306,11 +368,14 @@ def line_text(source: str, line_number: int) -> str:
     return ""
 
 
-def is_allowed(kind: str, relative: str) -> bool:
-    return relative in ALLOWLISTS.get(kind, {})
+def is_allowed(kind: str, relative: str, paths: AuditPaths) -> bool:
+    return relative in paths.allowlists.get(kind, {})
 
 
-def scan_ui() -> dict:
+def scan_ui(paths: AuditPaths | None = None) -> dict:
+    paths = paths or DEFAULT_PATHS
+    ui_root = paths.ui_root
+    res_root = paths.res_root
     metrics = {
         "ui_kotlin_files": 0,
         "ui_lines_of_code": 0,
@@ -346,17 +411,19 @@ def scan_ui() -> dict:
         "disallowed_horizontal_scroll": [],
     }
 
-    sources = sorted(UI_ROOT.rglob("*.kt")) if UI_ROOT.exists() else []
+    sources = sorted(ui_root.rglob("*.kt")) if ui_root.exists() else []
     if not sources:
-        raise SystemExit(f"找不到 UI 源码目录或目录为空：{UI_ROOT}")
+        raise SystemExit(f"找不到 UI 源码目录或目录为空：{ui_root}")
 
     raw_dp_re = re.compile(r"(?<![\w.])\d+(?:\.\d+)?\.dp\b")
-    long_copy_re = re.compile(r"\b(?:Text|AppPrimaryButton|AppSecondaryButton|AppTextButton)\s*\(\s*\"([^\"]*)\"")
+    long_copy_re = re.compile(
+        r"\b(?:Text|AppButton|AppPrimaryButton|AppSecondaryButton|AppTextButton)\s*\(\s*\"([^\"]*)\""
+    )
     text_arg_re = re.compile(r"\b(?:text|title|label|description)\s*=\s*\"([^\"]*)\"")
     cjk_re = re.compile(r"[\u4e00-\u9fff]")
 
     for path in sources:
-        relative = path.relative_to(UI_ROOT).as_posix()
+        relative = path.relative_to(ui_root).as_posix()
         source = path.read_text(encoding="utf-8")
         stripped = strip_comments(source)
         masked = mask_non_code(source)
@@ -387,14 +454,14 @@ def scan_ui() -> dict:
         # 2) Snackbar 统一宿主与裸调用。
         for match in re.finditer(r"(?<![\w])SnackbarHost\s*\(", masked):
             line_number = line_of(masked, match.start())
-            if not is_allowed("raw_snackbar_host", relative):
+            if not is_allowed("raw_snackbar_host", relative, paths):
                 metrics["raw_snackbar_host_calls"] += 1
                 findings["raw_snackbar_host_calls"].append(
                     finding(relative, line_number, line_text(source, line_number))
                 )
         for match in re.finditer(r"(?<![\w])Snackbar\s*\(", masked):
             line_number = line_of(masked, match.start())
-            if not is_allowed("raw_snackbar_host", relative):
+            if not is_allowed("raw_snackbar_host", relative, paths):
                 metrics["raw_snackbar_component_calls"] += 1
                 findings["raw_snackbar_component_calls"].append(
                     finding(relative, line_number, line_text(source, line_number))
@@ -407,7 +474,7 @@ def scan_ui() -> dict:
         # 3) 硬编码分隔符与可见文案字面量（DesignSystemPreviews 为静态样张，不计可见文案）。
         for line_number, line in enumerate(stripped.splitlines(), 1):
             for literal in string_literals(line):
-                if is_allowed("separator_literals", relative) or is_preview_gallery(relative):
+                if is_allowed("separator_literals", relative, paths) or is_preview_gallery(relative):
                     continue
                 if any(token in literal for token in SEPARATOR_TOKENS):
                     metrics["hardcoded_separator_literals"] += 1
@@ -446,7 +513,7 @@ def scan_ui() -> dict:
                         finding(relative, line_number, line_text(source, line_number))
                     )
             metrics["bare_dp_literals_outside_theme"] += len(raw_dp_re.findall(masked))
-        for match in re.finditer(r"\.clickable\s*\(", masked):
+        for match in re.finditer(r"\.(?:clickable|combinedClickable|selectable)\s*\(", masked):
             block, _ = balanced_block(masked, match.end() - 1)
             if not re.search(r"\brole\s*=", block):
                 line_number = line_of(masked, match.start())
@@ -458,7 +525,7 @@ def scan_ui() -> dict:
         # 5) 横向滚动、liveRegion 与 heading 语义。
         for match in re.finditer(r"\bhorizontalScroll\s*\(", masked):
             metrics["horizontal_scroll_usages"] += 1
-            if not is_allowed("horizontal_scroll", relative):
+            if not is_allowed("horizontal_scroll", relative, paths):
                 line_number = line_of(masked, match.start())
                 metrics["disallowed_horizontal_scroll"] += 1
                 findings["disallowed_horizontal_scroll"].append(
@@ -472,38 +539,40 @@ def scan_ui() -> dict:
     longest_by_key: dict[str, tuple[int, str, str]] = {}
     long_entries: list[dict[str, object]] = []
     strings_re = re.compile(r"<string\s+name=\"([^\"]+)\"[^>]*>(.*?)</string>", re.S)
-    for path in sorted(RES_ROOT.glob("values*/strings*.xml")):
+    for path in sorted(res_root.glob("values*/strings*.xml")):
         text = path.read_text(encoding="utf-8")
         for match in strings_re.finditer(text):
             name = match.group(1)
             value = html.unescape(re.sub(r"<[^>]+>", "", match.group(2))).strip()
             previous = longest_by_key.get(name)
             if previous is None or len(value) > previous[0]:
-                longest_by_key[name] = (len(value), name, path.relative_to(ROOT).as_posix())
+                longest_by_key[name] = (len(value), name, path.relative_to(paths.root).as_posix())
     for length, name, file_name in sorted(longest_by_key.values(), key=lambda item: (-item[0], item[1])):
         if length > LONG_STRING_THRESHOLD:
             metrics["long_string_resources_over_120_chars"] += 1
             long_entries.append({"name": name, "length": length, "file": file_name})
 
-    metrics["allowlisted_separator_files"] = len(ALLOWLISTS["separator_literals"])
-    metrics["allowlisted_horizontal_scroll_files"] = len(ALLOWLISTS["horizontal_scroll"])
-    metrics["allowlisted_raw_snackbar_files"] = len(ALLOWLISTS["raw_snackbar_host"])
+    metrics["allowlisted_separator_files"] = len(paths.allowlists.get("separator_literals", {}))
+    metrics["allowlisted_horizontal_scroll_files"] = len(paths.allowlists.get("horizontal_scroll", {}))
+    metrics["allowlisted_raw_snackbar_files"] = len(paths.allowlists.get("raw_snackbar_host", {}))
     return {
         "schema": 1,
         "source": "scripts/ux-static-audit.py",
         "metrics": metrics,
         "findings": findings,
         "long_string_resources": long_entries,
-        "allowlists": ALLOWLISTS,
+        "allowlists": paths.allowlists,
     }
 
 
-def parse_flow_audit_budgets() -> list[dict[str, object]]:
+def parse_flow_audit_budgets(paths: AuditPaths | None = None) -> list[dict[str, object]]:
     """解析 docs/flow-audit.md 核心旅程表，读取基线预算列（点击/字段/字符/页面）。"""
-    if not FLOW_DOC.exists():
+    paths = paths or DEFAULT_PATHS
+    flow_doc = paths.flow_doc
+    if not flow_doc.exists():
         return []
     journeys: list[dict[str, object]] = []
-    for line in FLOW_DOC.read_text(encoding="utf-8").splitlines():
+    for line in flow_doc.read_text(encoding="utf-8").splitlines():
         if not line.startswith("|"):
             continue
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
@@ -536,7 +605,12 @@ def parse_flow_audit_budgets() -> list[dict[str, object]]:
     return journeys
 
 
-def validate_and_compare(result: dict, budget: dict) -> list[str]:
+def validate_and_compare(
+    result: dict,
+    budget: dict,
+    paths: AuditPaths | None = None,
+) -> list[str]:
+    paths = paths or DEFAULT_PATHS
     errors: list[str] = []
     if budget.get("schema") != 1:
         errors.append("预算文件 schema 必须为 1")
@@ -606,7 +680,7 @@ def validate_and_compare(result: dict, budget: dict) -> list[str]:
     if extra_ids:
         errors.append(f"flow 预算包含未定义旅程：{', '.join(extra_ids)}")
 
-    doc_journeys = parse_flow_audit_budgets()
+    doc_journeys = parse_flow_audit_budgets(paths)
     if len(doc_journeys) != len(budget_by_id):
         errors.append(
             f"docs/flow-audit.md 解析到 {len(doc_journeys)} 条旅程，预算文件有 {len(budget_by_id)} 条"
@@ -644,13 +718,18 @@ def validate_and_compare(result: dict, budget: dict) -> list[str]:
     return errors
 
 
-def render_markdown(result: dict, budget_status: dict | None) -> str:
+def render_markdown(result: dict, budget_status: dict | None, paths: AuditPaths | None = None) -> str:
+    paths = paths or DEFAULT_PATHS
     metrics = result["metrics"]
     findings = result["findings"]
+    try:
+        ui_source = paths.ui_root.relative_to(paths.root).as_posix()
+    except ValueError:
+        ui_source = str(paths.ui_root)
     lines = [
         "# 一格 OneFrame · UX 静态扫描与预算报告",
         "",
-        "> 由 `scripts/ux-static-audit.py --write-report` 只读生成；源码根 `app/src/main/java/com/liyifan/oneframe/ui`。",
+        f"> 由 `scripts/ux-static-audit.py --write-report` 只读生成；源码根 `{ui_source}`。",
         "> 归档文件：`docs/backlog/audits/ux-static-audit-report.md` 与 `.json`。",
         "",
         "## 指标总览",
@@ -667,11 +746,11 @@ def render_markdown(result: dict, budget_status: dict | None) -> str:
         f"| `snackbar_host_uses` | {metrics['snackbar_host_uses']} | `AppSnackbarHost` / `AppUndoSnackbarHost` 调用次数 |",
         f"| `show_snackbar_calls` | {metrics['show_snackbar_calls']} | `showSnackbar(` 调用次数 |",
         f"| `hardcoded_separator_literals` | {metrics['hardcoded_separator_literals']} | 白名单外硬编码分隔符字面量（`·`、`|`、`•` 等） |",
-        f"| `hardcoded_visible_copy_literals` | {metrics['hardcoded_visible_copy_literals']} | 生产界面 `Text/text/title/label/description` 中文字面量 |",
+        f"| `hardcoded_visible_copy_literals` | {metrics['hardcoded_visible_copy_literals']} | 生产界面 `Text` / 按钮组件位置参数中文文案与 `text/title/label/description` 中文字面量 |",
         f"| `long_string_resources_over_120_chars` | {metrics['long_string_resources_over_120_chars']} | 单资源 key 各 locale 最长值超过 {LONG_STRING_THRESHOLD} 字符的数量 |",
         f"| `sub_48dp_literal_sizes` | {metrics['sub_48dp_literal_sizes']} | 尺寸字面量小于 48dp（触控基线）数量 |",
         f"| `bare_icon_button_calls` | {metrics['bare_icon_button_calls']} | 裸 Material3 `IconButton(` 数量（应改用 `AppFocusIconButton`） |",
-        f"| `clickable_calls_without_role` | {metrics['clickable_calls_without_role']} | `.clickable(` 调用块缺少 `role =` 的数量 |",
+        f"| `clickable_calls_without_role` | {metrics['clickable_calls_without_role']} | `.clickable(` / `.combinedClickable(` / `.selectable(` 调用块缺少 `role =` 的数量 |",
         f"| `live_region_declarations` | {metrics['live_region_declarations']} | `liveRegion =` 语义声明数量 |",
         f"| `heading_declarations` | {metrics['heading_declarations']} | `heading()` 语义声明数量 |",
         f"| `horizontal_scroll_usages` | {metrics['horizontal_scroll_usages']} | `horizontalScroll(` 总次数 |",
@@ -721,7 +800,7 @@ def render_markdown(result: dict, budget_status: dict | None) -> str:
         lines.append("")
 
     lines.extend(["## 核心旅程预算（与 docs/flow-audit.md 对齐）", ""])
-    doc_journeys = parse_flow_audit_budgets()
+    doc_journeys = parse_flow_audit_budgets(paths)
     if doc_journeys:
         lines.append("| 旅程 | 点击 | 字段 | 字符 | 页面 | 预算（点击 / 字段 / 字符 / 页面） |")
         lines.append("|---|---:|---:|---:|---:|---|")
@@ -751,33 +830,46 @@ def print_summary(result: dict, budget_status: dict | None) -> None:
             print(f"- {error}", file=sys.stderr)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="一格 OneFrame 只读 UX 静态扫描与预算门禁")
     parser.add_argument("--json", action="store_true", help="打印结构化 JSON")
     parser.add_argument("--write-report", action="store_true", help="写入归档 Markdown 与 JSON 报告")
     parser.add_argument("--check", action="store_true", help="按预算文件校验指标与 flow 预算，失败退出码 1")
-    parser.add_argument("--budget", type=pathlib.Path, default=DEFAULT_BUDGET, help="预算 JSON 路径")
-    args = parser.parse_args()
+    parser.add_argument("--budget", type=pathlib.Path, default=None, help="预算 JSON 路径")
+    parser.add_argument("--root", type=pathlib.Path, default=ROOT, help="被扫描仓库根目录（默认脚本所在仓库）")
+    args = parser.parse_args(argv)
 
-    result = scan_ui()
+    paths = AuditPaths.from_root(args.root)
+    budget_path = (
+        args.budget
+        if args.budget is not None
+        else paths.root / "docs/backlog/audits/ux-static-budget.json"
+    )
+    result = scan_ui(paths)
     budget_status: dict | None = None
     exit_code = 0
-    if args.check or args.budget.exists():
-        if not args.budget.exists():
+    if args.check or budget_path.exists():
+        if not budget_path.exists():
             if args.check:
-                print(f"缺少预算文件：{args.budget}", file=sys.stderr)
+                print(f"缺少预算文件：{budget_path}", file=sys.stderr)
                 return 1
         else:
             try:
-                budget = json.loads(args.budget.read_text(encoding="utf-8"))
+                budget = json.loads(budget_path.read_text(encoding="utf-8"))
             except json.JSONDecodeError as error:
-                print(f"预算文件不是合法 JSON：{args.budget}：{error}", file=sys.stderr)
+                print(f"预算文件不是合法 JSON：{budget_path}：{error}", file=sys.stderr)
                 return 1
-            errors = validate_and_compare(result, budget)
+            except OSError as error:
+                print(f"无法读取预算文件：{budget_path}：{error}", file=sys.stderr)
+                return 1
+            if not isinstance(budget, dict):
+                print(f"预算文件顶层必须是 JSON 对象：{budget_path}", file=sys.stderr)
+                return 1
+            errors = validate_and_compare(result, budget, paths)
             try:
-                budget_label = args.budget.resolve().relative_to(ROOT).as_posix()
+                budget_label = budget_path.resolve().relative_to(paths.root).as_posix()
             except ValueError:
-                budget_label = str(args.budget)
+                budget_label = str(budget_path)
             budget_status = {
                 "budget": budget_label,
                 "passed": not errors,
@@ -791,13 +883,16 @@ def main() -> int:
             result["budget"] = budget_status
 
     if args.write_report:
-        REPORT_MD.parent.mkdir(parents=True, exist_ok=True)
-        REPORT_JSON.write_text(
+        paths.report_md.parent.mkdir(parents=True, exist_ok=True)
+        paths.report_json.write_text(
             json.dumps(result, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
-        REPORT_MD.write_text(render_markdown(result, budget_status), encoding="utf-8")
-        print(f"已写入归档报告：{REPORT_MD.relative_to(ROOT)} 与 {REPORT_JSON.relative_to(ROOT)}")
+        paths.report_md.write_text(render_markdown(result, budget_status, paths), encoding="utf-8")
+        print(
+            f"已写入归档报告：{paths.report_md.relative_to(paths.root)} 与 "
+            f"{paths.report_json.relative_to(paths.root)}"
+        )
 
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))

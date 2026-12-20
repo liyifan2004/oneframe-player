@@ -24,7 +24,7 @@ members:
   PlayerOverlayContrastTest.kt: 播放器顶栏/底栏/常驻标题遮罩 token 对比度门禁（白/中灰/黑帧合成白字 ≥4.5:1、顶栏与常驻标题 ≥0.65、底部工具区 ≥0.75）与视频中心次级控制按钮 BadgeScrim 圆底白图标 ≥3:1/步长文字 ≥4.5:1，3 个用例
   PlayerLifecyclePolicyTest.kt: 播放生命周期与 TV 锁屏纯规则测试（退出清理仅在用户退出或 Activity finishing 触发，配置重建与系统回收后台 Activity 保持后台播放、服务端进度落盘准入要求正 mediaId/已知时长/无前台观察者/非无痕、解锁浮层仅触屏非 TalkBack 自动隐藏，3 个用例）
   PlaybackSessionHolderTest.kt: 共享睡眠定时持有器单测（保留队列处理器至显式释放或会话结束广播清理、处理器替换与过滤释放、有活跃 owner 时服务会话结束广播保留定时并注销保留处理器、背景控制器替换释放与过期释放幂等、多 owner 共享同一协调器与 StateFlow、最后一个释放清理持久化、keepSession 释放保留会话供系统回收后台页面后复用、PlaybackSessionLifecycle 会话结束广播清理定时、新会话不恢复旧记录、注入恢复调度器验证异步恢复不阻塞、有活跃 PlayerViewModel 持有者时服务销毁广播保留定时、无活跃持有者时才清理、用户退出显式清理，9 个用例）
-  PlayerProgressContrastTest.kt: 播放进度条对比度门禁（九套主题音频进度底轨/缓冲/已播/滑块 ≥3:1 与缓冲/已播 ≥1.5:1、视频最坏白帧+底栏遮罩 ScrubTrack/ScrubBufferedTrack/白填充对比、HUD 24% 白底轨与白填充 ≥3:1，3 个用例）
+  PlayerProgressContrastTest.kt: 播放进度条对比度门禁（3 已解析模式 × 3 强调色音频进度底轨/缓冲/已播/滑块 ≥3:1 与缓冲/已播 ≥1.5:1、视频最坏白帧+底栏遮罩 ScrubTrack/ScrubBufferedTrack/白填充对比、HUD 24% 白底轨与白填充 ≥3:1，3 个用例）
   PlayerDeepLinkTargetTest.kt: 播放页同目标深链忽略规则测试（同路由参数或引擎当前媒体忽略、不同目标或其他页面不忽略，1 个用例）
   PlayerMediaSharePolicyTest.kt: 媒体外部动作纯规则单测（http/https 网络直链分流分享链接/浏览器打开、content/file/自定义 scheme 保持文件分享/外部打开、动作一致性、分享 URI 分类 content/file/UNSUPPORTED、resolveMediaStoreFileLookup 从存储根解析 DISPLAY_NAME/RELATIVE_PATH 与拒绝目录/穿越路径、PlayerMediaFileActions 净化 file:// 经 MediaStore 转换且不外露门禁与 suspend 入口/无 runBlocking/withContext(Dispatchers.IO) 查询门禁，7 个用例）
   PlayerSessionSnapshotTest.kt: 会话快照与进程恢复单测（内部/外部快照编解码往返、坏数据与越界拒绝、有界编码 Full/Degraded/Skipped 与 64KiB 上限、超大队列写入 SavedStateHandle 自动降级并安全恢复当前条目、SavedStateHandle 恢复内部队列索引位置重复随机状态且内部媒体恢复以库进度覆盖旧快照位置、外部队列无交接恢复且 resumePaused 暂停、会话方向覆盖经 SavedStateHandle 跨重建保持与清除，9 个用例）
@@ -58,7 +58,7 @@ members:
   PlayerUiRefinementTest.kt: 新版播放页视觉精修结构门禁（手势提示经顶栏 gestureHint 插槽排在标题下方且 FlowRow 逐项卡片、音频封面无描边 extraLarge 与标题层级及 tonal 占位徽章、视频顶栏两行单行元数据优先显示 文件夹名/相对路径且文件夹名缺失时退回相对路径并去重文件名、控制层 72dp 主播放键与 52dp 最小高度/自适应宽度步进按钮及 26dp 焦点圆角 token 及底栏等宽排版、终态/错误遮罩图标容器（错误态取中性表面）、弹层分区标题与间距统一，7 个用例）
   MediaInfoGridPolicyTest.kt: 媒体信息短字段两列网格纯规则与源码门禁（twoColumnMinWidth 与 1.3× 字体倍率退化边界、MediaInfoShortGrid 两列块与 weight、MediaInfoCell 合并语义与等宽数字、文件名/相对路径/画面/声音长行整行 MediaInfoRow，3 个用例）
   PlayerVisualPolishGateTest.kt: 播放页视觉复验门禁与纯规则（媒体工具 2 列等宽网格、功能成组不拆行与末行等宽占位、工具按钮改为无边框 surfaceElevated tonal AppTextButton 并保留 48dp/可访问名称/onClickLabel/stateDescription 且 320dp/200% 字号下自动换行、音量 >100% 中性色提示不使用 warning、竖屏音频内容居中与 256dp 封面上限，4 个用例）
-  PlayerRound21StructureTest.kt: 第二十一轮验收结构门禁与纯规则（移除当前媒体弹窗 removing 状态/禁用按钮/失败恢复/ViewModel mediaRemovalState 派生与在途去重、移除当前媒体经可逆移除路径执行、播放器可见分隔符模板化、录屏弹窗焦点经调用点 rememberFocusReturnOnDismiss 归还可见主播放键无 0dp 锚点、服务销毁仅在无活跃持有者时清理共享会话、配置重建内存设置构造启动状态与 buildStartupContentState 纯规则，5 个用例）
+  PlayerRound21StructureTest.kt: 第二十一轮验收结构门禁与纯规则（移除当前媒体弹窗 removing 状态/禁用按钮/失败恢复/ViewModel mediaRemovalState 派生与在途去重、移除当前媒体经可逆移除路径执行、播放器可见分隔符模板化、录屏弹窗焦点经调用点 rememberFocusReturnOnDismiss 归还可见主播放键无 0dp 锚点、服务销毁仅在无活跃持有者时清理共享会话、配置重建内存设置构造启动状态与 buildStartupContentState(appearance, fontScale, systemDark) 纯规则，5 个用例）
   BackgroundPlaybackNotificationPromptTest.kt: 后台播放通知权限引导纯规则与接线门禁（shouldMark 仅在 Android 13+ 未授权为真、进程级标记 consume 一次、待引导键经 AppPreferences 异步持久化并在前台恢复消费或用户响应后清除、挂件 PLAY_CURRENT/PLAY_TARGET 与快速设置磁贴在启动播放前调用 markIfNeeded、MainActivity 挂载 BackgroundPlaybackNotificationPromptEffect 按权限缺失展示且复用既有弹窗文案与进程级互斥，5 个用例）
   PlayerGestureHostRulesTest.kt: 手势宿主纯规则单元测试（前 5 次临时倍速引导可见与首用判定、相对位移夹取到时长或非负下限，2 个用例）
   PlayerUtilityButtonRowWidthTest.kt: 320dp 窄屏底栏工具行宽度与滚动可达 Robolectric + Compose 测试（每按钮 ≥48dp、前五个入口首屏可见、播放队列左滑可达、溢出量阈值 56/72/56dp 对应默认/1.3× 字号/英文，3 个用例）

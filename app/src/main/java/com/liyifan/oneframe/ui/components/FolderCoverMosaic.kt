@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 布局（Column、Row）与 RectangleShape；依赖 ui.theme 的 AppIconSize、AppIcons；依赖 domain 的 FolderCover、MediaType；依赖同包 FolderCoverLayout、folderCoverLayoutFor、MediaPlaceholderCover、MediaThumbnail
 [OUTPUT]: 导出 FolderCoverMosaic 组件（generatedIconSize 默认 AppIconSize.empty 32dp，全部缩略图与拼图格关闭描边）
-[POS]: ui/components 的文件夹封面。首页文件夹卡与目录页子文件夹卡共用：有视频时用内容缩略图（三个及以上拼 2x2，少数用首张），没有视频时用按名称派生的生成封面；所有媒体缩略图统一 showBorder=false，组件本身不叠加任何外框，避免双描边
+[POS]: ui/components 的文件夹封面。首页文件夹卡与目录页子文件夹卡共用：有视频时用内容缩略图（三个及以上拼 2x2，少数用首张），没有视频时用按名称与当前主题强调色派生的同色系生成封面；所有媒体缩略图统一 showBorder=false，组件本身不叠加任何外框，避免双描边
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
 

@@ -22,7 +22,7 @@
         <item quantity="other">%1$d settings found</item>
     </plurals>
 
-    <string name="settings_search_keywords_appearance">theme light dark font size icon app icon appearance system mode</string>
+    <string name="settings_search_keywords_appearance">theme light dark black accent amber moss berry font size icon app icon appearance standard mode</string>
     <string name="settings_search_keywords_playback">speed playback speed auto play next persistent title playback orientation player orientation keep screen background playback picture in picture pip notification permission screen lock</string>
     <string name="settings_search_keywords_gestures">haptics vibration feedback</string>
     <string name="settings_search_keywords_subtitles">subtitles size position background color outline shade amber</string>
@@ -39,39 +39,29 @@
     <string name="settings_section_about_data">About &amp; data</string>
 
     <string name="appearance_mode_title">Theme mode</string>
-    <string name="appearance_mode_subtitle">Follow the system light/dark setting, or pin a light or dark theme</string>
-    <string name="appearance_mode_system">System</string>
+    <string name="appearance_mode_subtitle">Standard follows system light and dark, or pin Light, Dark, or Black</string>
+    <string name="appearance_mode_system">Standard</string>
     <string name="appearance_mode_light">Light</string>
     <string name="appearance_mode_dark">Dark</string>
+    <string name="appearance_mode_black">Black</string>
+
+    <string name="appearance_accent_title">Accent color</string>
+    <string name="appearance_accent_subtitle">Used for primary actions, selection, and progress</string>
+    <string name="appearance_accent_amber">Amber</string>
+    <string name="appearance_accent_moss">Moss</string>
+    <string name="appearance_accent_berry">Berry</string>
+
+    <string name="appearance_preview_title">My library</string>
+    <string name="appearance_preview_subtitle">12 videos</string>
+    <string name="appearance_preview_action">Play</string>
+    <string name="appearance_preview_chip">Video</string>
+
     <string name="settings_font_size_title">Font size</string>
     <string name="settings_font_size_subtitle">Extra scaling on top of the system font scale; takes effect immediately</string>
     <string name="settings_font_size_small">Small</string>
     <string name="settings_font_size_standard">Standard</string>
     <string name="settings_font_size_large">Large</string>
     <string name="settings_font_size_xlarge">Extra large</string>
-
-    <string name="settings_theme_section_title">Theme</string>
-    <string name="settings_theme_section_subtitle_light">Light themes; tap a preview to switch</string>
-    <string name="settings_theme_section_subtitle_dark">Dark themes; tap a preview to switch</string>
-    <string name="settings_theme_zinc_light_title">Zinc Light</string>
-    <string name="settings_theme_zinc_light_description">Neutral grays, crisp hairlines</string>
-    <string name="settings_theme_zinc_dark_title">Zinc Dark</string>
-    <string name="settings_theme_zinc_dark_description">Deep grays, soft borders</string>
-    <string name="settings_theme_paper_cinnabar_title">Paper Cinnabar</string>
-    <string name="settings_theme_paper_cinnabar_description">Daytime reading, warm paper base, ink text, cinnabar accent</string>
-    <string name="settings_theme_ink_gilt_title">Ink Gilt</string>
-    <string name="settings_theme_ink_gilt_description">Cinema viewing, warm ink base, brass accent</string>
-    <string name="settings_theme_pine_persimmon_title">Pine Persimmon</string>
-    <string name="settings_theme_pine_persimmon_description">Night eye comfort, pine green base, persimmon orange accent</string>
-    <string name="settings_theme_moon_bamboo_title">Moon Bamboo</string>
-    <string name="settings_theme_moon_bamboo_description">Daytime eye comfort, moon white base, deep bamboo-teal accent</string>
-    <string name="settings_theme_rose_plum_title">Rose Plum</string>
-    <string name="settings_theme_rose_plum_description">Daytime soft light, dusty pink base, plum red accent</string>
-    <string name="settings_theme_night_berry_title">Night Berry</string>
-    <string name="settings_theme_night_berry_description">Night ambience, near-black purple base, berry rose accent</string>
-    <string name="settings_theme_amoled_black_title">AMOLED Black</string>
-    <string name="settings_theme_amoled_black_description">Night battery saving, pure black base, bright accent</string>
-    <string name="settings_theme_current_description">Current theme</string>
 
     <string name="settings_player_orientation_title">Player orientation</string>
     <string name="settings_player_orientation_subtitle">Applies only on the player screen of compact phones; restores the system orientation after leaving</string>
@@ -354,6 +344,7 @@
     <string name="settings_app_icon_apply_failed">Could not change the app icon. Restored the previous style. Try again later.</string>
 
     <string name="settings_category_summary_format">%1$s, %2$s</string>
+    <string name="settings_appearance_summary_format">%1$s, %2$s, %3$s</string>
     <string name="settings_summary_playback_format">Auto next %1$s · Background %2$s</string>
     <string name="settings_summary_on">On</string>
     <string name="settings_summary_off">Off</string>

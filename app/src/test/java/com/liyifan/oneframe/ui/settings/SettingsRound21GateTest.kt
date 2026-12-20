@@ -302,8 +302,10 @@ class SettingsRound21GateTest {
         val themeSection = rawSource("ui/settings/SettingsThemeSection.kt")
         assertTrue(
             "SettingsThemeSection 注释与代码一致使用 borderControl 描边",
-            themeSection.contains("ThemeCard 使用 shapes.medium、borderControl 描边") &&
-                !themeSection.contains("ThemeCard 使用 shapes.medium、borderSubtle 描边"),
+            themeSection.contains("AccentCard 使用 shapes.medium、selectableCardBorder（选中 accent、未选 borderControl）描边") &&
+                themeSection.contains("val shape = MaterialTheme.shapes.medium") &&
+                themeSection.contains("Modifier.selectableCardBorder(selected = selected, shape = shape)") &&
+                !themeSection.contains("borderSubtle"),
         )
     }
 }

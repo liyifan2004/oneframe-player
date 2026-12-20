@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.RepeatMode
@@ -51,7 +52,7 @@ class PlayerSheetsTest {
         var selectedScope: SpeedApplyScope? = null
         var preservePitch: Boolean? = null
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 var scope by remember { mutableStateOf(SpeedApplyScope.CURRENT_MEDIA) }
                 var pitch by remember { mutableStateOf(true) }
                 PlayerSettingsSheetContent(
@@ -94,7 +95,7 @@ class PlayerSheetsTest {
         val commits = mutableListOf<Float>()
         var dismissed = 0
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 var level by remember { mutableFloatStateOf(1f) }
                 VolumeSheetContent(
                     level = level,
@@ -129,7 +130,7 @@ class PlayerSheetsTest {
     fun timer_sheet_selects_option_and_shows_dismiss_row() {
         var selected: SleepTimerOption? = null
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 var active by remember { mutableStateOf<SleepTimerOption?>(null) }
                 SleepTimerSheetContent(
                     activeOption = active,
@@ -167,7 +168,7 @@ class PlayerSheetsTest {
         var selectedIndex = -1
         var chosenMode: RepeatMode? = null
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 var mode by remember { mutableStateOf(RepeatMode.OFF) }
                 QueueSheetContent(
                     items = items,
@@ -213,7 +214,7 @@ class PlayerSheetsTest {
         var captured = 0
         var recorded = 0
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 PlayerSettingsSheetContent(
                     state = PlayerSettingsState(
                         item = video,
@@ -260,7 +261,7 @@ class PlayerSheetsTest {
     fun player_settings_audio_hides_frame_step_actions() {
         val audio = queueItem(1L, "测试音频", 60_000L)
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 PlayerSettingsSheetContent(
                     state = PlayerSettingsState(
                         item = audio,
@@ -288,7 +289,7 @@ class PlayerSheetsTest {
             fileName = "测试视频.mp4",
         )
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 QueueSheetContent(
                     items = listOf(video),
                     currentMediaId = 1L,
@@ -314,7 +315,7 @@ class PlayerSheetsTest {
     fun player_settings_ab_repeat_hidden_by_default_and_shown_when_enabled() {
         val video = queueItem(1L, "测试视频", 60_000L).copy(mediaType = MediaType.VIDEO)
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 PlayerSettingsSheetContent(
                     state = PlayerSettingsState(
                         item = video,
@@ -337,7 +338,7 @@ class PlayerSheetsTest {
     fun player_settings_ab_repeat_shown_when_enabled() {
         val video = queueItem(1L, "测试视频", 60_000L).copy(mediaType = MediaType.VIDEO)
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 PlayerSettingsSheetContent(
                     state = PlayerSettingsState(
                         item = video,
@@ -364,7 +365,7 @@ class PlayerSheetsTest {
         var tagClicks = 0
         var resizeClicks = 0
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 PlayerSettingsSheetContent(
                     state = PlayerSettingsState(
                         item = video,
@@ -415,7 +416,7 @@ class PlayerSheetsTest {
         val removeCurrent = context.getString(R.string.player_queue_remove_named_format, "第二集")
         val removeThird = context.getString(R.string.player_queue_remove_named_format, "第三集")
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 QueueSheetContent(
                     items = items,
                     currentMediaId = 2L,
@@ -443,7 +444,7 @@ class PlayerSheetsTest {
         var undoCount = 0
         val undoLabel = context.getString(R.string.player_queue_undo_remove_format, "第一集")
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 QueueSheetContent(
                     items = items,
                     currentMediaId = 2L,
@@ -470,7 +471,7 @@ class PlayerSheetsTest {
         )
         val undoLabel = context.getString(R.string.player_queue_undo_remove)
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 QueueSheetContent(
                     items = items,
                     currentMediaId = 2L,
@@ -488,7 +489,7 @@ class PlayerSheetsTest {
         val item = queueItem(1L, "唯一一项", 60_000L)
         val removeLabel = context.getString(R.string.player_queue_remove_named_format, "唯一一项")
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 QueueSheetContent(
                     items = listOf(item),
                     currentMediaId = 1L,
@@ -517,7 +518,7 @@ class PlayerSheetsTest {
             addedAt = 0L,
         )
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 TopBarOverlay(
                     item = video,
                     folderName = "电影收藏",
@@ -552,7 +553,7 @@ class PlayerSheetsTest {
             addedAt = 0L,
         )
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 TopBarOverlay(
                     item = video,
                     folderName = "示例文件夹",

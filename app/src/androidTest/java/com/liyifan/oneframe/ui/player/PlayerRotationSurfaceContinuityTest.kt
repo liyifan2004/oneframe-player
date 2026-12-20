@@ -28,6 +28,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.SubtitleBackground
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.domain.SubtitleTextColor
@@ -113,7 +114,7 @@ class PlayerRotationSurfaceContinuityTest {
         val subtitleSafeArea = SubtitleSafeAreaController()
         val surfaceHost = PlayerSurfaceHost()
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 val size = containerSize.value
                 Box(
                     modifier = Modifier.fillMaxSize().testTag("rotation-root"),
