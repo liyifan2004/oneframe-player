@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、R 的 tags_error_* 字符串资源、data.TagWriteResult、domain（TagMergeError、TagNameError）与同包 TagsError/TagsMessage/toUiMessage/toTagsError
-[OUTPUT]: 导出 TagsFeedbackTest（TagsMessage 两种失败消息 NotFound/DeleteFailed 经 toUiMessage 映射为对应错误资源且不携带撤销动作、TagWriteResult/TagMergeError/TagNameError 到 TagsError 的全部映射分支，3 个用例）
+[INPUT]: 依赖 JUnit 4、R 的 tags_error_* 字符串资源、data.TagWriteResult、domain（TagMergeError、TagNameError）与同包 TagsError/TagsMessage/tagsMessageNotice/toTagsError、ui.notice.AppNoticeText
+[OUTPUT]: 导出 TagsFeedbackTest（TagsMessage 两种失败消息 NotFound/DeleteFailed 经 tagsMessageNotice 映射为对应错误资源且不携带动作、TagWriteResult/TagMergeError/TagNameError 到 TagsError 的全部映射分支，3 个用例）
 [POS]: test/ui/tags 的标签反馈模型纯 JVM 单测。锁定删除/合并成功后的撤销提示由 data.undo 基座承担，页面消息薄映射只承载不可撤销失败文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,8 +12,9 @@ import com.liyifan.oneframe.data.TagEntity
 import com.liyifan.oneframe.data.TagWriteResult
 import com.liyifan.oneframe.domain.TagMergeError
 import com.liyifan.oneframe.domain.TagNameError
+import com.liyifan.oneframe.ui.notice.AppNoticeText
+import com.liyifan.oneframe.ui.notice.AppNoticeTone
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -25,10 +26,11 @@ class TagsFeedbackTest {
             TagsMessage.DeleteFailed to R.string.tags_error_delete_failed,
         )
         expected.forEach { (message, resId) ->
-            val uiMessage = message.toUiMessage()
-            assertEquals(resId, uiMessage.resId)
-            assertNull("页面消息不得携带撤销动作", uiMessage.undoAction)
-            assertFalse("页面消息不得声明可撤销", uiMessage.undoable)
+            val notice = tagsMessageNotice(message = message, id = "tags-message-1")
+            assertEquals("tags-message-1", notice.id)
+            assertEquals(AppNoticeText.Resource(resId), notice.text)
+            assertEquals(AppNoticeTone.DANGER, notice.tone)
+            assertNull("页面消息不得携带撤销动作", notice.action)
         }
     }
 

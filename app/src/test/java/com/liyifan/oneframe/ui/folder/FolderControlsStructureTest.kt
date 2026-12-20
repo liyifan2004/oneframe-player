@@ -475,12 +475,11 @@ class FolderControlsStructureTest {
 
     private fun assertFolderMessagesUseGlobalNotices(screen: String) {
         assertContainsAll(
-            "目录页消息必须经 LocalAppNoticeController 投递 AppNotice.plain 全局提示并解析本地化文案",
+            "目录页消息必须经 LocalAppNoticeController 投递资源 AppNotice 全局提示",
             screen,
             "LocalAppNoticeController.current",
-            "AppNotice.plain(",
             "viewModel.messages.collectLatest",
-            "message.resolveText(context)",
+            "message.toNotice(",
         )
         assertExcludesAll(
             "目录页不得再自建 Snackbar 宿主或调用旧撤销提示映射",
@@ -493,9 +492,12 @@ class FolderControlsStructureTest {
         )
         val messages = codeOf("ui/folder/FolderMessages.kt")
         assertContainsAll(
-            "FolderMessages 只保留消息文案解析，不得直接操作 SnackbarHostState 或撤销映射",
+            "FolderMessages 将目录消息映射为 AppNotice 资源/复数提示并保留文本解析，不得直接操作 SnackbarHostState 或撤销映射",
             messages,
-            "resolveAppSnackbarText(",
+            "internal fun FolderMessage.toNotice(",
+            "AppNotice.resource(",
+            "AppNotice.plural(",
+            "internal fun FolderMessage.resolveText(context: Context)",
         )
         assertExcludesAll(
             "FolderMessages 不得直接操作 SnackbarHostState 或撤销映射",

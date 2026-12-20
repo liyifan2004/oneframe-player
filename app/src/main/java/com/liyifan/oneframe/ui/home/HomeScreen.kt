@@ -180,9 +180,8 @@ fun HomeRoute(
 
     val undoLabel = stringResource(R.string.home_undo)
     val settingsActionLabel = stringResource(R.string.home_rescan_permission_settings_action)
-    LaunchedEffect(rescanState.message, context, undoLabel, settingsActionLabel) {
+    LaunchedEffect(rescanState.message, undoLabel, settingsActionLabel) {
         val message = rescanState.message ?: return@LaunchedEffect
-        val text = message.resolveText(context)
         val action = when {
             message.undoable -> message.undoFolderId?.let { folderId ->
                 AppNoticeAction(label = undoLabel) { viewModel.undoRemovedFolder(folderId) }
@@ -194,9 +193,8 @@ fun HomeRoute(
         }
         viewModel.consumeRescanMessage()
         AppNoticeBus.post(
-            AppNotice.plain(
+            message.toNotice(
                 id = nextNoticeId("home-message"),
-                text = text,
                 action = action,
             ),
         )

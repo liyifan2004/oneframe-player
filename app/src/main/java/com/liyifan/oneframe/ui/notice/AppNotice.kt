@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.annotation（PluralsRes、StringRes）、androidx.compose.runtime.Composable、androidx.compose.ui.res（pluralStringResource、stringResource）
-[OUTPUT]: 导出 AppNoticeTone（NEUTRAL/DANGER）、AppNoticeText（Plain/Resource/Quantity 三种文案来源与 asString 组合解析）、AppNoticeAction(label、onAction)、AppNotice（id、text、tone、action、durationMillis、hasAction）与 companion 构造器 plain/resource/plural
-[POS]: ui/notice 的唯一消息模型，替代旧 AppUiMessage 与 AppUndoSnackbarMessage 双模型。全部页面与进程级总线经它投递提示，AppNoticeQueuePolicy 依据 action 判定时长与保护级别，AppNoticeHost 负责文案解析与渲染。
+[OUTPUT]: 导出 AppNoticeTone（NEUTRAL/DANGER）、AppNoticeText（Plain/Resource/Quantity 三种文案来源，Resource 与 Quantity 支持格式化 args 与 asString 组合解析）、AppNoticeAction(label、onAction)、AppNotice（id、text、tone、action、durationMillis、hasAction）与 companion 构造器 plain/resource/plural
+[POS]: ui/notice 的唯一消息模型。全部页面与进程级总线经它投递提示，资源/复数文案可带格式化参数并延迟到宿主按当前语言解析；AppNoticeQueuePolicy 依据 action 判定时长与保护级别，AppNoticeHost 负责文案解析与渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,17 +19,19 @@ enum class AppNoticeTone {
     DANGER,
 }
 
-/** 提示文案的三种来源：纯字符串、字符串资源 id、复数资源 id + 数量。 */
+/** 提示文案的三种来源：纯字符串、字符串资源 id、复数资源 id + 数量；资源来源可附格式化参数。 */
 sealed interface AppNoticeText {
     data class Plain(val text: String) : AppNoticeText
 
     data class Resource(
         @StringRes val resId: Int,
+        val args: List<Any> = emptyList(),
     ) : AppNoticeText
 
     data class Quantity(
         @PluralsRes val resId: Int,
         val quantity: Int,
+        val args: List<Any> = emptyList(),
     ) : AppNoticeText
 }
 
@@ -77,9 +79,10 @@ data class AppNotice(
             @StringRes resId: Int,
             tone: AppNoticeTone = AppNoticeTone.NEUTRAL,
             action: AppNoticeAction? = null,
+            args: List<Any> = emptyList(),
         ): AppNotice = AppNotice(
             id = id,
-            text = AppNoticeText.Resource(resId = resId),
+            text = AppNoticeText.Resource(resId = resId, args = args),
             tone = tone,
             action = action,
         )
@@ -90,19 +93,28 @@ data class AppNotice(
             quantity: Int,
             tone: AppNoticeTone = AppNoticeTone.NEUTRAL,
             action: AppNoticeAction? = null,
+            args: List<Any> = emptyList(),
         ): AppNotice = AppNotice(
             id = id,
-            text = AppNoticeText.Quantity(resId = resId, quantity = quantity),
+            text = AppNoticeText.Quantity(resId = resId, quantity = quantity, args = args),
             tone = tone,
             action = action,
         )
     }
 }
 
-/** 在组合内按当前语言解析三种文案来源。 */
+/** 在组合内按当前语言解析三种文案来源与可选格式化参数。 */
 @Composable
 fun AppNoticeText.asString(): String = when (this) {
     is AppNoticeText.Plain -> text
-    is AppNoticeText.Resource -> stringResource(resId)
-    is AppNoticeText.Quantity -> pluralStringResource(resId, quantity)
+    is AppNoticeText.Resource -> if (args.isEmpty()) {
+        stringResource(resId)
+    } else {
+        stringResource(resId, *args.toTypedArray())
+    }
+    is AppNoticeText.Quantity -> if (args.isEmpty()) {
+        pluralStringResource(resId, quantity)
+    } else {
+        pluralStringResource(resId, quantity, *args.toTypedArray())
+    }
 }

@@ -4,7 +4,7 @@ parent: ../CLAUDE.md
 members:
   FolderSelectionModeTest.kt: 多选模式显式标志与空选中状态测试（2 个用例）
   FolderSelectionActionBarTest.kt: 多选底栏 Robolectric + Compose UI 行为测试（空选时移除/标签/标记/隐藏禁用且更多菜单只提供全选、单选时提供重命名并回调、全部选中时提供取消全选且标签与移除回调、收藏所选按钮按目标状态回调，4 个用例）
-  FolderRemovalUndoTest.kt: 目录非撤销消息薄映射测试（Info 映射为普通文本消息、LocalizedInfo 保留资源/参数/复数且始终不携带撤销动作，2 个用例）
+  FolderRemovalUndoTest.kt: 目录非撤销消息到 AppNotice 的映射测试（Info 映射为纯文本提示、LocalizedInfo 保留资源/参数/复数且始终不携带动作，2 个用例）
   FolderRenameFocusReturnTest.kt: 单条重命名弹窗关闭归还实际挂载行菜单触发 requester 与旋转后按选择模式回退搜索按钮持久锚点的源码门禁（FocusRequester 透传、单条/多选触发区分与搜索按钮锚点注入，2 个用例）
   FolderTagFocusReturnTest.kt: 单条标签菜单触发 requester 透传、FolderScreen 弹层关闭经 rememberFocusReturnOnDismiss 归还焦点且无无条件移焦 effect、FolderTagDialog 可选 returnFocusRequester 与 AppBottomSheet 内容 lambda 内弹层窗口 LocalFocusManager 下沉并失败兜底 moveFocusOrClear 的源码门禁（2 个用例）
   FolderClickTargetFocusRingTest.kt: 子文件夹列表行、目录媒体列表行（复用共享 MediaListRow 并传递长按/点击标签，共享行接入共享焦点环）、网格媒体卡与标签行点击目标经 MutableInteractionSource + rememberAppFocusIndicationForShape 接入共享焦点环并保留 Role/onClickLabel 语义的源码门禁（1 个用例）

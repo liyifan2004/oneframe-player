@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 data（ImportedFolderEntity、MediaItemEntity）；依赖 domain（FolderDirectoryNode、FolderSearchPolicy、MediaSelectionTarget、MediaSortField、MediaTypeFilter、PlaybackFilter、SortDirection、TagSummary）；依赖 ui.components（AppUiMessage、appUiResource、appUiText）
-[OUTPUT]: 导出 toSelectionTarget、FolderMessage（Info / LocalizedInfo，携带资源与可选复数 quantity）、FolderMessage.toUiMessage() 统一消息薄映射与 FolderUiState（含显式 selectionMode 标志与 loadFailed 加载失败标志）
-[POS]: ui/folder 的页面状态与非撤销提示消息模型。FolderMessage 经 toUiMessage 映射到共享 AppUiMessage；FolderViewModel 计算并暴露 FolderUiState 与 FolderMessage，Localized 消息携带字符串资源、参数与可选复数 quantity 供 FolderMessages 按当前语言渲染；FolderScreen 据 FolderUiState 渲染（loadFailed 展示错误重试态，hiddenCount 表示当前目录直属隐藏条目数，支持空目录区分全部媒体被隐藏），FolderTagController 与 FolderTitleController 回传提示消息。FolderUiState.allItems 保存当前导入文件夹全部媒体供播放列表导入匹配，subfolders 保存当前目录直接子文件夹，items 仅保存当前目录或搜索筛选后可见媒体，单栏与展开宽度双窗格共用同一状态。
+[INPUT]: 依赖 data（ImportedFolderEntity、MediaItemEntity）；依赖 domain（FolderDirectoryNode、FolderSearchPolicy、MediaSelectionTarget、MediaSortField、MediaTypeFilter、PlaybackFilter、SortDirection、TagSummary）
+[OUTPUT]: 导出 toSelectionTarget、FolderMessage（Info / LocalizedInfo，携带资源、格式化参数与可选复数 quantity）与 FolderUiState（含显式 selectionMode 标志与 loadFailed 加载失败标志）
+[POS]: ui/folder 的页面状态与非撤销提示消息模型。FolderMessage 由 FolderMessages 映射为全局提示 AppNotice（资源/复数延迟到宿主按当前语言解析），PlayerScreen 的标签 HUD 经同包文案解析读取；FolderViewModel 计算并暴露 FolderUiState 与 FolderMessage，Localized 消息携带字符串资源、参数与可选复数 quantity；FolderScreen 据 FolderUiState 渲染（loadFailed 展示错误重试态，hiddenCount 表示当前目录直属隐藏条目数，支持空目录区分全部媒体被隐藏），FolderTagController 与 FolderTitleController 回传提示消息。FolderUiState.allItems 保存当前导入文件夹全部媒体供播放列表导入匹配，subfolders 保存当前目录直接子文件夹，items 仅保存当前目录或搜索筛选后可见媒体，单栏与展开宽度双窗格共用同一状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,9 +17,6 @@ import com.liyifan.oneframe.domain.MediaTypeFilter
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.TagSummary
-import com.liyifan.oneframe.ui.components.AppUiMessage
-import com.liyifan.oneframe.ui.components.appUiResource
-import com.liyifan.oneframe.ui.components.appUiText
 
 internal fun MediaItemEntity.toSelectionTarget(): MediaSelectionTarget = MediaSelectionTarget(
     id = id,
@@ -37,16 +34,6 @@ sealed interface FolderMessage {
         val args: List<Any> = emptyList(),
         val quantity: Int? = null,
     ) : FolderMessage
-}
-
-/** 目录消息到统一一次性消息模型的薄映射：保留复数参数，不含撤销动作。 */
-internal fun FolderMessage.toUiMessage(): AppUiMessage = when (this) {
-    is FolderMessage.Info -> appUiText(text)
-    is FolderMessage.LocalizedInfo -> appUiResource(
-        resId = resId,
-        args = args,
-        quantity = quantity,
-    )
 }
 
 data class FolderUiState(

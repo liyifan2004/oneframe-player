@@ -160,15 +160,21 @@ class SharedControlsConvergenceGateTest {
         listOf(
             "ui/components/AppSnackbarHost.kt",
             "ui/components/AppUndoSnackbar.kt",
+            "ui/components/AppUiMessage.kt",
         ).forEach { retired ->
             assertFalse(
                 "$retired 已无生产引用，必须删除",
                 retired in allPaths,
             )
         }
+        val appNotice = codeOf("ui/notice/AppNotice.kt")
         assertTrue(
-            "资源文案解析 resolveAppSnackbarText 保留在 AppUiMessage.kt 供各页消息复用",
-            codeOf("ui/components/AppUiMessage.kt").contains("fun resolveAppSnackbarText("),
+            "唯一消息模型 AppNotice 提供文本/资源/复数来源与可选动作",
+            appNotice.contains("sealed interface AppNoticeText") &&
+                appNotice.contains("data class Resource(") &&
+                appNotice.contains("data class Quantity(") &&
+                appNotice.contains("fun resource(") &&
+                appNotice.contains("fun plural("),
         )
     }
 

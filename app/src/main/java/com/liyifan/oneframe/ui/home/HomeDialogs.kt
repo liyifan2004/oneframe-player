@@ -55,12 +55,16 @@ import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 
-/** 按当前语言资源解析首页消息文案。 */
+/** 按当前语言资源解析首页消息文案：直出文本优先，复数资源按数量解析。 */
 @Composable
-internal fun homeMessageText(message: HomeMessage): String = if (message.args.isEmpty()) {
-    stringResource(message.resId)
-} else {
-    stringResource(message.resId, *message.args.toTypedArray())
+internal fun homeMessageText(message: HomeMessage): String {
+    message.rawText?.let { return it }
+    val quantity = message.quantity
+    return when {
+        quantity != null -> pluralStringResource(message.resId, quantity, *message.args.toTypedArray())
+        message.args.isEmpty() -> stringResource(message.resId)
+        else -> stringResource(message.resId, *message.args.toTypedArray())
+    }
 }
 
 @Composable
