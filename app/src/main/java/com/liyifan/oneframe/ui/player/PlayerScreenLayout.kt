@@ -1,7 +1,13 @@
 /*
 [INPUT]: 依赖 Compose animation（animateFloatAsState）、foundation（background/focusable/layout/windowInsetsPadding）、Material3 SnackbarHostState、runtime（Composable/CompositionLocalProvider/State/getValue/mutableStateOf/remember/setValue）、lifecycle.compose.collectAsStateWithLifecycle、ui（Alignment/Modifier/Color/LocalContext/LocalDensity/LocalLayoutDirection/LocalResources/HapticFeedback）、ui.focus（focusRequester/onFocusChanged）、ui.input.pointer、ui.semantics（clearAndSetSemantics/invisibleToUser/paneTitle/semantics）、Media3 Player、data（AppSettingsRepository/MediaItemEntity）、domain（LrcLine/ResolvedSubtitleStyle/RotationTransition/ScreenLayoutPolicy/SleepTimerState）、ui.components（AppSnackbarHost/appTopSafeInsets/rememberAppWindowSize/rememberTelevisionDevice/rememberTelevisionOrKeyboardInput/rememberTelevisionOverscanHorizontal/rememberTelevisionOverscanVertical）、ui.theme（AppPlayerLayout/AppSpacing/MediaOverlayTokens/Motion/Spacing/appColors）、R.string.player_rewind_seconds/player_forward_seconds、同包组件（PlayerPlaybackPolicies、PlayerKeyboardShortcuts、PlayerFoldLayout、PlayerGestureHost、PlayerOverlays、PlayerVideoSurfaceLayer、PlayerPersistentChrome、PlayerOverlayLayers、PlayerScreenControlLayers、PlayerScreenAudioLayer、PlayerScreenFocusEffects、PlayerScreenFeedbackEffects、PlayerScreenKeyEventModifier、PlayerScreenTabletopControls、PlayerScreenErrorState、PlayerScreenChromeLabels、PlayerBottomChrome、PlayerGestureHud、PlayerSpeedGuideOverlay、PlayerSpeedLockRing）与 ui.player.gesture.PlayerGestureUiState、rotation.playerRotationTransition、kotlin.math.abs
 [OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（追加 gestureStepSeekEnabled 参数）与 internal GestureHintItem/gestureHintItems 纯规则
+<<<<<<< HEAD
 [POS]: ui/player 的播放页编排层。读取窗口尺寸、折叠姿态与 rotationTransition 设置，维护派生显隐状态、底部控制层展开动画状态与 tabletop 放置状态，并以普通 Compose 状态持有手势状态、引导可见性与锁定倍速释放入口（不进 listSaver），把 PlayerGestureUiState 驱动为累计位移 HUD、临时倍速 HUD、倍速引导、下划锁定圆环与常驻锁定倍速胶囊，PlayerGestureHost 经随 itemId+uri 重建的 itemUi 在换条目时重置手势引擎；在手势离开逐秒位移/累加相位时经 LiveAnnouncementNode 单次播报累计位移；装配焦点/弹层回归、手势提示、Snackbar 分流、错误移除状态与键盘事件副作用，并组装视频表面、手势层、音频层、控制层、常驻标题与浮层宿主；锁定倍速胶囊置顶栏下方右上角并位于锁定捕获层之上，控件或触控锁定后仍可点击解除；根容器挂载 playerRotationTransition 把翻转过渡开始/结束写入 PlayerScreenState，开启常驻进度条时底部控制层常驻并按 controlsShown 驱动同一进度条展开收回；经 state.folderNames[item.folderId] 取当前媒体文件夹名传给音频层、顶栏与常驻标题；副作用与视觉实现下沉到同包各层文件。
+||||||| parent of 3794fa9 (feat(player): 顶部固定手势提示栈与线性锁定圆环)
+[POS]: ui/player 的播放页编排层。读取窗口尺寸、折叠姿态与 rotationTransition 设置，维护派生显隐状态、底部控制层展开动画状态与 tabletop 放置状态，并以普通 Compose 状态持有手势状态、引导可见性与锁定倍速释放入口（不进 listSaver），把 PlayerGestureUiState 驱动为累计位移 HUD、临时倍速 HUD、倍速引导、下划锁定圆环与常驻锁定倍速胶囊，PlayerGestureHost 经随 itemId+uri 重建的 itemUi 在换条目时重置手势引擎；在手势离开逐秒位移/累加相位时经 LiveAnnouncementNode 单次播报累计位移；装配焦点/弹层回归、手势提示、Snackbar 分流、错误移除状态与键盘事件副作用，并组装视频表面、手势层、音频层、控制层、常驻标题与浮层宿主；锁定倍速胶囊置顶栏下方右上角并位于锁定捕获层之上，控件或触控锁定后仍可点击解除；根容器挂载 playerRotationTransition 把翻转过渡开始/结束写入 PlayerScreenState，开启常驻进度条时底部控制层常驻并按 controlsShown 驱动同一进度条展开收回；副作用与视觉实现下沉到同包各层文件。
+=======
+[POS]: ui/player 的播放页编排层。读取窗口尺寸、折叠姿态与 rotationTransition 设置，维护派生显隐状态、底部控制层展开动画状态与 tabletop 放置状态，并以普通 Compose 状态持有手势状态、引导可见性与锁定倍速释放入口（不进 listSaver），把 PlayerGestureUiState 驱动为累计位移 HUD、顶部固定锚点栈内的临时倍速胶囊/倍速引导/下划锁定圆环（三者与锁定倍速胶囊同一顶部基线）与常驻锁定倍速胶囊，PlayerGestureHost 经随 itemId+uri 重建的 itemUi 在换条目时重置手势引擎；在手势离开逐秒位移/累加相位时经 LiveAnnouncementNode 单次播报累计位移；装配焦点/弹层回归、手势提示、Snackbar 分流、错误移除状态与键盘事件副作用，并组装视频表面、手势层、音频层、控制层、常驻标题与浮层宿主；锁定倍速胶囊置顶栏下方右上角并位于锁定捕获层之上，控件或触控锁定后仍可点击解除；根容器挂载 playerRotationTransition 把翻转过渡开始/结束写入 PlayerScreenState，开启常驻进度条时底部控制层常驻并按 controlsShown 驱动同一进度条展开收回；副作用与视觉实现下沉到同包各层文件。
+>>>>>>> 3794fa9 (feat(player): 顶部固定手势提示栈与线性锁定圆环)
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -589,21 +595,31 @@ internal fun PlayerScreenLayout(
                 modifier = Modifier.matchParentSize(),
             )
 
-            PlayerTemporarySpeedHud(
-                visible = gestureUiState.phase == PlayerGestureUiState.Phase.SPEED_ADJUST,
-                speed = gestureUiState.temporarySpeed ?: 1f,
-                modifier = Modifier.matchParentSize(),
-            )
-
-            PlayerSpeedGuideOverlay(
-                visible = speedGuideVisible,
-                firstTime = speedGuideFirstTime,
-                modifier = Modifier.matchParentSize(),
-            )
-
-            PlayerGestureLockRingHost(
-                gestureState = gestureUiState,
-                modifier = Modifier.matchParentSize(),
+            PlayerGestureFeedbackStack(
+                state = PlayerGestureFeedbackState(
+                    guideVisible = speedGuideVisible,
+                    guideFirstTime = speedGuideFirstTime,
+                    lockInProgress = shouldShowLockContinueHint(
+                        phase = gestureUiState.phase,
+                        lockCompleted = gestureUiState.lockCompleted,
+                        lockProgress = gestureUiState.lockProgress,
+                    ),
+                ),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(appTopSafeInsets())
+                    .padding(top = AppPlayerLayout.recordingIndicatorTop + tvOverscanVertical),
+                speedCapsule = {
+                    PlayerTemporarySpeedHud(
+                        visible = gestureUiState.phase == PlayerGestureUiState.Phase.SPEED_ADJUST,
+                        speed = gestureUiState.temporarySpeed ?: 1f,
+                    )
+                },
+                lockRing = {
+                    PlayerGestureLockRingHost(
+                        gestureState = gestureUiState,
+                    )
+                },
             )
 
             PlayerRecordingIndicatorHost(
