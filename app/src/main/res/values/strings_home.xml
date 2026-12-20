@@ -106,10 +106,6 @@
     <string name="home_merge_to_parent_format">合并到「%1$s」（仅调整媒体库分组）</string>
     <string name="home_merge_short">合并</string>
     <string name="home_folder_action_expand_subfolders">按子文件夹展开</string>
-        <plurals name="home_merge_success_format">
-            <item quantity="one">已合并 %1$d 个文件夹、%2$d 个媒体到「%3$s」</item>
-            <item quantity="other">已合并 %1$d 个文件夹、%2$d 个媒体到「%3$s」</item>
-        </plurals>
     <plurals name="home_expand_success_format">
         <item quantity="one">已将「%1$s」展开为 %2$d 个独立文件夹</item>
         <item quantity="other">已将「%1$s」展开为 %2$d 个独立文件夹</item>
