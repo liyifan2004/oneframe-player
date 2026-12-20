@@ -252,7 +252,7 @@ class ImportScreenSemanticsTest {
         assertTrue(
             "当前文件夹卡标题使用页面级 title 字阶且选区背景使用 Motion spring",
             body.contains("style = AppTextStyles.title") &&
-                body.contains("animationSpec = ImportColorMotionSpec") &&
+                body.contains("animationSpec = Motion.microSpring<Color>()") &&
                 !body.contains("tween("),
         )
         assertTrue(
@@ -279,7 +279,7 @@ class ImportScreenSemanticsTest {
             body.contains("style = AppTextStyles.item") &&
                 body.contains("style = AppTextStyles.caption") &&
                 body.contains("AppTextStyles.caption.tabular()") &&
-                body.contains("animationSpec = ImportColorMotionSpec") &&
+                body.contains("animationSpec = Motion.microSpring<Color>()") &&
                 !body.contains("tween("),
         )
         assertTrue(

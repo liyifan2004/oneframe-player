@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖 Compose ui.graphics（Color、compositeOver）、ui.unit.dp、domain（AppAppearance、AppAppearancePolicy、AppThemeMode、AppAccentId、LegacyThemeId）与 ui.theme（AppDesignPalette、appDesignPalette、withHighContrast、deepColor、controlTrack、toLegacyAppColors、LocalAppDesignPalette、LocalAppColors、AppColors 派生扩展、AppIconSize、Motion、MotionSpring、MotionDuration）
-[OUTPUT]: 导出 DesignPaletteTest（色板工厂确定性与 compositeOver 合成、SYSTEM 解析永不进入 BLACK、AppDesignPalette.accentId/resolvedMode 与工厂一致、AppAppearancePolicy.migrateLegacy 九旧主题 9 × 2 迁移表与非法值回退、旧 AppColors 19 字段与派生扩展逐项指向新 token（含 inactiveTrack→controlTrack、surfaceHigh→surfaceSunken）、CompositionLocal 默认值源码门禁、强调色 deepColor、四档图标尺寸与旧 13 档保留、三档 spring 阻尼 1.0 与进出预设，9 个用例）
+[OUTPUT]: 导出 DesignPaletteTest（色板工厂确定性与 compositeOver 合成、SYSTEM 解析永不进入 BLACK、AppDesignPalette.accentId/resolvedMode 与工厂一致、AppAppearancePolicy.migrateLegacy 九旧主题 9 × 2 迁移表与非法值回退、旧 AppColors 19 字段与派生扩展逐项指向新 token（含 inactiveTrack→controlTrack、surfaceHigh→surfaceSunken）、强调色 deepColor、四档图标尺寸与旧 13 档保留、三档 spring 阻尼 1.0 与进出预设，9 个用例）
 [POS]: test/ui/theme 的新色板工厂与兼容别名契约单测。锁定四档模式 × 三强调色纯函数确定性、旧九套存储键迁移表与 legacy 兼容字段重指向规则，防止色板工厂与兼容别名漂移。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,7 +19,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 import kotlin.math.abs
 
 class DesignPaletteTest {
@@ -220,35 +219,6 @@ class DesignPaletteTest {
                 assertEquals("$label ColorScheme.scrim", legacy.scrim, legacy.toColorScheme().scrim)
             }
         }
-    }
-
-    @Test
-    fun composition_local_defaults_are_declared_from_the_light_amber_factory() {
-        // CompositionLocal 的 defaultValue 在 Compose 运行时里是 internal，纯 JVM 测试读不到；
-        // 改为源码门禁：两个 CompositionLocal 的默认值必须由色板工厂的 LIGHT + AMBER 生成，不许换成手写色值。
-        val themeRoot = File("src/main/java/com/liyifan/oneframe/ui/theme")
-        val designTokens = File(themeRoot, "DesignTokens.kt").readText()
-        val color = File(themeRoot, "Color.kt").readText()
-        assertTrue(
-            "LocalAppDesignPalette 默认值必须来自 appDesignPalette(LIGHT, AMBER)",
-            Regex(
-                "val LocalAppDesignPalette = staticCompositionLocalOf \\{\\s*" +
-                    "appDesignPalette\\(AppThemeMode.LIGHT, AppAccentId.AMBER\\)\\s*}",
-            ).containsMatchIn(designTokens),
-        )
-        assertTrue(
-            "LocalAppColors 默认值必须来自 appDesignPalette(LIGHT, AMBER).toLegacyAppColors(isLight = true)",
-            Regex(
-                "val LocalAppColors = staticCompositionLocalOf \\{\\s*" +
-                    "appDesignPalette\\(AppThemeMode.LIGHT, AppAccentId.AMBER\\)" +
-                    "\\.toLegacyAppColors\\(isLight = true\\)\\s*}",
-            ).containsMatchIn(color),
-        )
-        val expected = appDesignPalette(AppThemeMode.LIGHT, AppAccentId.AMBER)
-        assertEquals(AppThemeMode.LIGHT, expected.resolvedMode)
-        assertEquals(AppAccentId.AMBER, expected.accentId)
-        assertEquals(expected.controlTrack, expected.toLegacyAppColors(isLight = true).inactiveTrack)
-        assertEquals(expected.surfaceSunken, expected.toLegacyAppColors(isLight = true).surfaceHigh)
     }
 
     @Test

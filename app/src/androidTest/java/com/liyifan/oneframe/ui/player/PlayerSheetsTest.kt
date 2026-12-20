@@ -521,6 +521,7 @@ class PlayerSheetsTest {
             OneFrameTheme(appearance = AppAppearance()) {
                 TopBarOverlay(
                     item = video,
+                    folderName = "电影收藏",
                     withScrim = false,
                     showTitle = true,
                     onBack = {},
@@ -529,7 +530,8 @@ class PlayerSheetsTest {
             }
         }
         composeRule.onNodeWithText("01").assertIsDisplayed()
-        composeRule.onNodeWithText("动画/第一季/01.mp4").assertIsDisplayed()
+        composeRule.onNodeWithText("电影收藏/动画/第一季/01.mp4").assertIsDisplayed()
+        composeRule.onNodeWithText("动画/第一季/01.mp4").assertDoesNotExist()
         composeRule.onNodeWithText("第 1 集").assertDoesNotExist()
         composeRule.onNodeWithText("01.mp4").assertDoesNotExist()
         composeRule.onNodeWithText("动画/第一季").assertDoesNotExist()
@@ -554,6 +556,7 @@ class PlayerSheetsTest {
             OneFrameTheme(appearance = AppAppearance()) {
                 TopBarOverlay(
                     item = video,
+                    folderName = "示例文件夹",
                     withScrim = false,
                     showTitle = true,
                     onBack = {},
@@ -567,6 +570,8 @@ class PlayerSheetsTest {
             .assertIsDisplayed()
         composeRule.onNodeWithContentDescription(context.getString(R.string.player_player_settings))
             .assertIsDisplayed()
+        composeRule.onNodeWithText("1").assertIsDisplayed()
+        composeRule.onNodeWithText("示例文件夹/1.mp4").assertIsDisplayed()
     }
 
     private fun queueItem(id: Long, title: String, durationMs: Long): MediaItemEntity = MediaItemEntity(

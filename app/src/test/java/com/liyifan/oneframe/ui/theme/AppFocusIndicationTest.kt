@@ -81,5 +81,8 @@ class AppFocusIndicationTest {
         assertEquals(indication, indication)
         assertEquals(indication.hashCode(), indication.hashCode())
         assertNotNull(indication.create(MutableInteractionSource()))
+        // 两个构造器的默认参数分支：都不传圆角、描边、按压覆盖层与 TV 增强。
+        assertNotNull(AppFocusIndication(accentColor = { Color.Red }, onAccentColor = { Color.White }))
+        assertNotNull(AppFocusIndication(accentColor = Color.Red, onAccentColor = Color.White))
     }
 }

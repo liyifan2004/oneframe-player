@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose 布局/背景/焦点/图标与文本、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、MediaOverlayTokens、AppTextStyles、AppSpacing、domain.MediaType、data.MediaItemEntity、同包 canApplyPlayerOrientation 与 R.string.player_* 资源
 [OUTPUT]: 导出 TopBarOverlay、MediaItemEntity.displayDirectory、PlayerTitleHeader 与 playerTitleText/playerPathText/externalMediaDirectory 纯规则；文件内私有可组合 TopBarActionParams、TopBarActionButtons、TopBarBackButton、TopBarTitleBlock 与 overlayScrimBrush
-[POS]: ui/player 的顶栏控制层组件。TopBarOverlay 统一横竖屏标题布局与返回/全屏/画中画/设置操作行，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏、多窗口或电视；返回与操作按钮统一 48dp 触达、24dp 图标且操作行间距取 AppSpacing.controlGap；PlayerTitleHeader 为顶栏与常驻标题共用标题组件：主行取文件名去扩展名用 AppTextStyles.display 单行省略并声明 heading，副行取完整相对路径用 AppTextStyles.caption 单行省略，根目录文件与文件名相等时不重复显示副行，外部媒体（relativePath 为空）回退 URI 所在目录；遮罩经 overlayScrimBrush 由 MediaOverlayTokens.scrimColors 构造。
+[POS]: ui/player 的顶栏控制层组件。TopBarOverlay 统一横竖屏标题布局与返回/全屏/画中画/设置操作行，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏、多窗口或电视；返回与操作按钮统一 48dp 触达、24dp 图标且操作行间距取 AppSpacing.controlGap；PlayerTitleHeader 为顶栏与常驻标题共用标题组件：主行取文件名去扩展名用 AppTextStyles.display 单行省略并声明 heading，副行优先取 已导入文件夹名/相对路径（含根目录文件）用 AppTextStyles.caption 单行省略，文件夹名缺失或空白时退回仅相对路径且根目录文件与文件名相等时不重复显示副行，外部媒体（relativePath 为空）回退 URI 所在目录；playerPathText 接收可选 folderName；遮罩经 overlayScrimBrush 由 MediaOverlayTokens.scrimColors 构造。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -71,10 +71,15 @@ internal fun playerTitleText(item: MediaItemEntity): String {
     return raw.substringBeforeLast('.').ifBlank { raw }
 }
 
-/** 播放页标题副行：完整相对路径；与文件名相同（导入根目录文件）时不重复显示，外部媒体回退 URI 所在目录。 */
-internal fun playerPathText(item: MediaItemEntity): String {
+/**
+ * 播放页标题副行：已导入文件夹名 + 相对路径（如 A/B/c.mp4，根目录文件 A/c.mp4）。
+ * 文件夹名缺失或空白时退回仅相对路径，根目录文件与文件名相同则不重复显示；外部媒体回退 URI 所在目录。
+ */
+internal fun playerPathText(item: MediaItemEntity, folderName: String? = null): String {
     val relative = item.relativePath
     if (relative.isNotBlank()) {
+        val folder = folderName?.takeIf { it.isNotBlank() }
+        if (folder != null) return "$folder/$relative"
         return if (relative == item.fileName) "" else relative
     }
     return externalMediaDirectory(item.uri)
@@ -92,16 +97,17 @@ internal fun externalMediaDirectory(uri: String): String {
     return withoutQuery.substring(0, lastSlash)
 }
 
-/** 顶栏与常驻标题共用的两行标题组件：大字文件名去扩展名，小字完整相对路径（不重复文件名）。 */
+/** 顶栏与常驻标题共用的两行标题组件：大字文件名去扩展名，小字含已导入文件夹名的完整路径。 */
 @Composable
 internal fun PlayerTitleHeader(
     item: MediaItemEntity,
     foreground: Color,
     secondaryForeground: Color,
     modifier: Modifier = Modifier,
+    folderName: String? = null,
 ) {
     val title = playerTitleText(item)
-    val path = playerPathText(item)
+    val path = playerPathText(item, folderName)
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.Center,
@@ -137,6 +143,7 @@ internal fun overlayScrimBrush(stops: List<Pair<Float, Float>>): Brush = Brush.v
 fun TopBarOverlay(
     item: MediaItemEntity,
     onBack: () -> Unit,
+    folderName: String? = null,
     withScrim: Boolean = false,
     showTitle: Boolean = true,
     showPipButton: Boolean = false,
@@ -230,6 +237,7 @@ fun TopBarOverlay(
             }
             TopBarTitleBlock(
                 item = item,
+                folderName = folderName,
                 foreground = foreground,
                 secondaryForeground = secondaryForeground,
                 modifier = Modifier.fillMaxWidth(),
@@ -249,6 +257,7 @@ fun TopBarOverlay(
             if (showTitle) {
                 TopBarTitleBlock(
                     item = item,
+                    folderName = folderName,
                     foreground = foreground,
                     secondaryForeground = secondaryForeground,
                     modifier = Modifier.weight(1f),
@@ -379,6 +388,7 @@ private fun TopBarBackButton(
 @Composable
 private fun TopBarTitleBlock(
     item: MediaItemEntity,
+    folderName: String?,
     foreground: Color,
     secondaryForeground: Color,
     modifier: Modifier,
@@ -387,6 +397,7 @@ private fun TopBarTitleBlock(
         item = item,
         foreground = foreground,
         secondaryForeground = secondaryForeground,
+        folderName = folderName,
         modifier = modifier
             .heightIn(min = AppSize.TouchTarget)
             .padding(horizontal = Spacing.s8, vertical = Spacing.s4),

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、FlowRow、background、clickable、toggleable、selection、semantics、LocalIndication）、animation（animateColorAsState、fadeIn/fadeOut、slideInVertically/slideOutVertically、EnterTransition/ExitTransition）、animation.core.SpringSpec、Material3（Icon、Surface、Text）、runtime（Composable、CompositionLocalProvider、getValue、remember）、LocalLayoutDirection、LocalDensity、ui.res.stringResource 与 R.string/R.plurals 导入页资源；依赖 ui.components（AppCheckbox、AppCheckboxOptions、AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppStatusBanner、AppStatusBannerOptions、AppStatusBannerTone、AppTextButton、LocalAppHaptics、HapticTier、appFocusRing）、ui.formatDuration、ui.theme（appDesignPalette、AppRadii、AppComponentTokens、AppIconSize、AppIcons、AppSize、AppSpacing、AppTextStyles、AppList、Motion、Spacing、rememberAppFocusIndicationForShape、tabular）；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
+[INPUT]: 依赖 Compose foundation（布局、FlowRow、background、clickable、toggleable、selection、semantics、LocalIndication）、animation（animateColorAsState、fadeIn/fadeOut、slideInVertically/slideOutVertically、EnterTransition/ExitTransition）、Material3（Icon、Surface、Text）、runtime（Composable、CompositionLocalProvider、getValue、remember）、LocalLayoutDirection、LocalDensity、ui.res.stringResource 与 R.string/R.plurals 导入页资源；依赖 ui.components（AppCheckbox、AppCheckboxOptions、AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppStatusBanner、AppStatusBannerOptions、AppStatusBannerTone、AppTextButton、LocalAppHaptics、HapticTier、appFocusRing）、ui.formatDuration、ui.theme（appDesignPalette、AppRadii、AppComponentTokens、AppIconSize、AppIcons、AppSize、AppSpacing、AppTextStyles、AppList、Motion、Spacing、rememberAppFocusIndicationForShape、tabular）；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
 [OUTPUT]: 提供 rememberImportEnterTransition/rememberImportExitTransition（Motion.Enter / Motion.Exit 淡入 + 位移预设）、ImportBottomBarState/ImportBottomBarActions 与 ImportBottomBar（单行已选摘要、管理入口、导入进度条与取消按钮、错误状态条）、LimitedAccessBanner（AppStatusBanner 警告档 + 主操作「选择更多视频」与次级「去设置」）、GroupedRowContainer、CurrentFolderCard（页面级标题 title 22/600、统一元信息 caption 与 SELECT 触觉）、FolderNodeRow（AppCheckbox 勾选、item 标题、caption 说明与可选路径标签、TAP 触觉）、DirectMediaRow（item 标题与 caption 时长）、ImportedFolderMarkerLabel；提供内部纯函数 shouldShowImportBottomBar、shouldShowImportTopBarRefresh、folderSelectionStateDescription、importedFolderStatus、normalizeImportedFolderPaths 与 selectedFolderRelativeLabel 供单元测试
-[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn、底栏与底部弹层调用这些组件；层级统一为当前文件夹 title 22/600、子文件夹与直属媒体 item 15/500、说明与计数 caption 13/400；状态提示统一复用 W0 AppStatusBanner（错误 Error 档、权限受限 Warning 档）；所有背景与进出过渡使用 Motion spring 与 Enter/Exit 预设；Custom toggleable 与 clickable 接入 LocalAppHaptics 语义挡位（SELECT / TAP），W0 组件自带触觉不重复添加；图标只用 AppIconSize 四档语义尺寸。
+[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn、底栏与底部弹层调用这些组件；层级统一为当前文件夹 title 22/600、子文件夹与直属媒体 item 15/500、说明与计数 caption 13/400；状态提示统一复用 W0 AppStatusBanner（错误 Error 档、权限受限 Warning 档）；所有背景过渡用 Motion.microSpring<Color>()、进出过渡用 Motion.Enter/Motion.Exit 预设与 Motion.shortSpring<IntOffset>()/Motion.microSpring<IntOffset>() 位移规格；Custom toggleable 与 clickable 接入 LocalAppHaptics 语义挡位（SELECT / TAP），W0 组件自带触觉不重复添加；图标只用 AppIconSize 四档语义尺寸。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,7 +10,6 @@ package com.liyifan.oneframe.ui.importflow
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -97,21 +96,6 @@ import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
 
-private val ImportColorMotionSpec: SpringSpec<Color> = SpringSpec(
-    dampingRatio = Motion.micro.dampingRatio,
-    stiffness = Motion.micro.stiffness,
-)
-
-private val ImportEnterSlideSpec: SpringSpec<IntOffset> = SpringSpec(
-    dampingRatio = Motion.Enter.spec.dampingRatio,
-    stiffness = Motion.Enter.spec.stiffness,
-)
-
-private val ImportExitSlideSpec: SpringSpec<IntOffset> = SpringSpec(
-    dampingRatio = Motion.Exit.spec.dampingRatio,
-    stiffness = Motion.Exit.spec.stiffness,
-)
-
 /** 导入页进入过渡：淡入 + 位移 Y 8dp→0，使用 Motion.Enter。 */
 @Composable
 internal fun rememberImportEnterTransition(): EnterTransition {
@@ -119,7 +103,7 @@ internal fun rememberImportEnterTransition(): EnterTransition {
     val offsetPx = remember(density) { with(density) { Motion.Enter.offsetY.roundToPx() } }
     return remember(offsetPx) {
         fadeIn(animationSpec = Motion.Enter.spec) +
-            slideInVertically(animationSpec = ImportEnterSlideSpec) { offsetPx }
+            slideInVertically(animationSpec = Motion.shortSpring<IntOffset>()) { offsetPx }
     }
 }
 
@@ -130,7 +114,7 @@ internal fun rememberImportExitTransition(): ExitTransition {
     val offsetPx = remember(density) { with(density) { Motion.Exit.offsetY.roundToPx() } }
     return remember(offsetPx) {
         fadeOut(animationSpec = Motion.Exit.spec) +
-            slideOutVertically(animationSpec = ImportExitSlideSpec) { offsetPx }
+            slideOutVertically(animationSpec = Motion.microSpring<IntOffset>()) { offsetPx }
     }
 }
 
@@ -557,7 +541,7 @@ internal fun CurrentFolderCard(
     val haptics = LocalAppHaptics.current
     val backgroundColor by animateColorAsState(
         targetValue = if (checked) palette.accentSoft else palette.surface,
-        animationSpec = ImportColorMotionSpec,
+        animationSpec = Motion.microSpring<Color>(),
         label = "current-folder-bg",
     )
     val primaryColor = if (checked) palette.onAccentSoft else palette.textPrimary
@@ -677,7 +661,7 @@ internal fun FolderNodeRow(
     )
     val backgroundColor by animateColorAsState(
         targetValue = if (checked) palette.accentSoft else palette.surface,
-        animationSpec = ImportColorMotionSpec,
+        animationSpec = Motion.microSpring<Color>(),
         label = "folder-row-bg",
     )
     val enterInteractionSource = remember { MutableInteractionSource() }

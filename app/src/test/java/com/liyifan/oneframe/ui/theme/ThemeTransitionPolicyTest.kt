@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、domain（AppThemeMode、AppAccentId）与主源码 ui.theme（shouldAnimateThemeColors、appDesignPalette、toLegacyAppColors）；读取 ui/theme/Theme.kt
-[OUTPUT]: 导出 ThemeTransitionPolicyTest（浅深同侧主题切换才启用颜色动画、跨明暗切换立即 snap 的纯规则测试；Theme 逐字段经 animateColorAsState 过渡并保留非快照持有器与 SideEffect 更新、不写快照状态回写触发二次重组的源码门禁，2 个用例）
+[OUTPUT]: 导出 ThemeTransitionPolicyTest（浅深同侧主题切换才启用颜色动画、跨明暗切换立即 snap 的纯规则测试；Theme 逐字段经 animateColorAsState + Motion.shortSpring<Color>() 过渡且不含 tween/MotionDuration/MotionEasing/updateTransition，并保留非快照持有器与 SideEffect 更新、不写快照状态回写触发二次重组的源码门禁，2 个用例）
 [POS]: test/ui/theme 的主题切换过渡门禁。锁定跨明暗切换立即 snap，并防止上一目标色以快照状态在组合期读取、SideEffect 写回导致整棵主题子树二次重组。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -71,10 +71,12 @@ class ThemeTransitionPolicyTest {
                 themeSource.contains("previousTargetColors.value.isLight"),
         )
         assertTrue(
-            "颜色动画必须使用 animateColorAsState 与 MotionDuration.Comfortable 过渡规格",
+            "颜色动画必须使用 animateColorAsState 与 Motion.shortSpring<Color>() 过渡规格且不再使用 tween/legacy 动效",
             themeSource.contains("animateColorAsState(") &&
-                themeSource.contains("MotionDuration.Comfortable") &&
-                themeSource.contains("MotionEasing.Standard") &&
+                themeSource.contains("Motion.shortSpring<Color>()") &&
+                !themeSource.contains("tween(") &&
+                !themeSource.contains("MotionDuration") &&
+                !themeSource.contains("MotionEasing") &&
                 !themeSource.contains("updateTransition("),
         )
     }

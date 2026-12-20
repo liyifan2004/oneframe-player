@@ -1,14 +1,18 @@
 /*
-[INPUT]: 依赖 Android View.requestFocusFromTouch、Compose ui.window.Dialog/DialogProperties、foundation（background、gestures.detectTapGestures、input.pointer.pointerInput）、Material3（LocalContentColor、ProvideTextStyle、Surface）、foundation（layout.Box/Column/Row/Spacer/Arrangement/fillMaxWidth/height/width/widthIn/padding）、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue、withFrameNanos）、ui（Modifier、focus.FocusRequester、focus.focusProperties、focus.focusTarget、focus.onFocusChanged、graphics.Color、graphics.Shape、platform.LocalFocusManager、platform.LocalView、platform.LocalWindowInfo、semantics.heading、semantics.semantics、unit.Dp、window.DialogProperties）；依赖 ui.theme（AppComponentTokens、AppLayout、AppSpacing、AppTextStyles、appDesignPalette）；依赖同包 rememberTelevisionOrKeyboardInput、initialFocusGroup、FocusObservationRegistry、requestFocusBestEffort、moveFocusOrClear、restoreFocusOrFallback
-[OUTPUT]: 导出 AppAlertDialog（标准对话框包装与自定义 content 重载，默认 shapes.medium 18dp radiusCard 圆角、surface 底、scrim 遮罩、无投影无色调抬升、内边距 24dp、标题 heading、按钮右对齐间距 8dp）、AlertDialogInitialFocus（CONFIRM/DISMISS/NONE）与 rememberFocusReturnOnDismiss(visible, restoreRequester, enabled)
-[POS]: ui/components 的统一对话框包装。重载经自建全屏 scrim 遮罩 + 非点击 Surface 自绘内容，不再使用 Material3 AlertDialog 外观：palette.scrim 遮罩、surface 底、radiusCard 18dp、内边距 24dp、标题 AppTextStyles.heading、正文 AppTextStyles.body、按钮右对齐间距 8dp；TV/键盘输入下在弹窗内容自身的 FocusManager 内于弹窗窗口获得焦点后确定性聚焦确认或取消按钮（危险操作默认取消、输入弹窗设为 NONE 保留输入框焦点），以按钮容器 onFocusChanged 的真实 FocusState.hasFocus 判定成败，失败时先对弹窗视图调用 requestFocusFromTouch 退出触摸模式再重试一次并回退到另一个按钮，仍失败经弹窗内 moveFocusOrClear 兜底；关闭时仅在显式提供 returnFocusRequester 时经它归还打开前节点，未提供时不调用父窗 moveFocus；标准 title 槽统一经 mergeDescendants + heading 语义包裹；rememberFocusReturnOnDismiss 仅在显式请求失败时兜底。
+[INPUT]: 依赖 Android View.requestFocusFromTouch、Compose ui.window.Dialog/DialogProperties、foundation（background、gestures.detectTapGestures、gestures.detectDragGestures、input.pointer.pointerInput）、Material3（LocalContentColor、ProvideTextStyle、Surface）、foundation（layout.Box/Column/Row/Spacer/Arrangement/fillMaxSize/fillMaxWidth/height/width/widthIn/padding）、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableFloatStateOf、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、setValue、withFrameNanos）、animation.core（SpringSpec、VectorConverter、animate）、ui（Alignment、Modifier、MotionDurationScale、focus.FocusRequester、focus.focusProperties、focus.focusTarget、focus.onFocusChanged、geometry.Offset、graphics.Color、graphics.Shape、graphics.graphicsLayer、platform.LocalDensity、platform.LocalFocusManager、platform.LocalView、platform.LocalWindowInfo、platform.testTag、semantics.heading、semantics.semantics、unit.Dp、window.DialogProperties）、ui.theme（AppComponentTokens、AppLayout、AppSpacing、AppTextStyles、Motion、Spacing、appDesignPalette）与同包 rememberTelevisionOrKeyboardInput、initialFocusGroup、FocusObservationRegistry、requestFocusBestEffort、moveFocusOrClear、restoreFocusOrFallback；kotlinx.coroutines（CoroutineScope、Job、launch）与 kotlin.math.hypot
+[OUTPUT]: 导出 AppAlertDialog（标准对话框包装与自定义 content 重载，默认 shapes.medium 18dp radiusCard 圆角、surface 底、scrim 遮罩、无投影无色调抬升、内边距 24dp、标题 heading、按钮右对齐间距 8dp；卡片支持上滑/左滑/右滑滑动关闭：松手累计位移 ≥ TouchTarget 48dp 且允许关闭时沿滑动方向淡出并追加 Motion.Exit.offsetY 位移，Motion.Exit.spec/microSpring 动画结束才回调 onDismissRequest，未过阈值或取消经 microSpring 归位，MotionDurationScale 为 0 时直接到位并回调，下滑不累计，退出中忽略新手势，回调后仍未移除时归位恢复）、AlertDialogInitialFocus（CONFIRM/DISMISS/NONE）、rememberFocusReturnOnDismiss(visible, restoreRequester, enabled)、internal AppAlertDialogSwipeState 与测试标签常量
+[POS]: ui/components 的统一对话框包装。重载经自建全屏 scrim 遮罩 + 非点击 Surface 自绘内容，不再使用 Material3 AlertDialog 外观：palette.scrim 遮罩、surface 底、radiusCard 18dp、内边距 24dp、标题 AppTextStyles.heading、正文 AppTextStyles.body、按钮右对齐间距 8dp；卡片外层挂 detectDragGestures 滑动关闭，子组件消费的拖拽（可滚动正文、文本选择、按钮点击）不触发关闭，遮罩点击与返回键仍走原有 onDismissRequest，properties 两个关闭开关都为 false 时滑动也不关闭；TV/键盘输入下在弹窗内容自身的 FocusManager 内于弹窗窗口获得焦点后确定性聚焦确认或取消按钮（危险操作默认取消、输入弹窗设为 NONE 保留输入框焦点），以按钮容器 onFocusChanged 的真实 FocusState.hasFocus 判定成败，失败时先对弹窗视图调用 requestFocusFromTouch 退出触摸模式再重试一次并回退到另一个按钮，仍失败经弹窗内 moveFocusOrClear 兜底；关闭时仅在显式提供 returnFocusRequester 时经它归还打开前节点，未提供时不调用父窗 moveFocus；标准 title 槽统一经 mergeDescendants + heading 语义包裹；rememberFocusReturnOnDismiss 仅在显式请求失败时兜底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
 import android.view.View
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,24 +32,32 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -55,8 +67,13 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.hypot
 
 /** 对话框打开后的初始焦点目标；[NONE] 保留自定义内容（如输入框）自己的焦点处理。 */
 enum class AlertDialogInitialFocus {
@@ -328,6 +345,227 @@ fun AppAlertDialog(
     }
 }
 
+internal const val APP_ALERT_DIALOG_SURFACE_TEST_TAG: String = "appAlertDialogSurface"
+internal const val APP_ALERT_DIALOG_SCRIM_TEST_TAG: String = "appAlertDialogScrim"
+
+/**
+ * 对话框滑动关闭状态：卡片可上滑、左滑、右滑跟手拖动（下滑位移钳制为 0，不关闭），
+ * 松手累计位移达到阈值且允许关闭时沿滑动方向淡出并追加退出位移（Motion.Exit / microSpring），
+ * 动画结束后才回调 onDismissRequest；未过阈值或手势取消时经 microSpring 归位；
+ * MotionDurationScale 为 0 时直接到位并回调；退出动画进行中忽略新手势。
+ * 回调后若调用方未移除对话框（忙碌守卫拒绝），经 restoreAfterIgnoredDismiss 归位恢复。
+ */
+@Stable
+internal class AppAlertDialogSwipeState(
+    private val scope: CoroutineScope,
+    private val canDismiss: () -> Boolean,
+    private val onDismissRequest: () -> Unit,
+) {
+    var dragOffset by mutableStateOf(Offset.Zero)
+        private set
+    var exitProgress by mutableFloatStateOf(0f)
+        private set
+    var exitDirection by mutableStateOf(Offset(0f, -1f))
+        private set
+    var dismissing by mutableStateOf(false)
+        private set
+    var awaitingRemoval by mutableStateOf(false)
+        private set
+
+    private var animationJob: Job? = null
+
+    fun onDragStart() {
+        if (dismissing) return
+        cancelAnimation()
+    }
+
+    fun onDrag(delta: Offset) {
+        if (dismissing) return
+        dragOffset = Offset(
+            x = dragOffset.x + delta.x,
+            y = (dragOffset.y + delta.y).coerceAtMost(0f),
+        )
+    }
+
+    fun settleAfterDrag(thresholdPx: Float) {
+        if (dismissing) return
+        val released = dragOffset
+        if (released == Offset.Zero) return
+        val distance = hypot(released.x.toDouble(), released.y.toDouble())
+        if (distance >= thresholdPx && canDismiss()) {
+            requestDismiss(released)
+        } else {
+            animateBackToRest(released)
+        }
+    }
+
+    fun cancelDrag() {
+        if (dismissing) return
+        val released = dragOffset
+        if (released == Offset.Zero) return
+        animateBackToRest(released)
+    }
+
+    private fun requestDismiss(released: Offset) {
+        dismissing = true
+        cancelAnimation()
+        val distance = hypot(released.x.toDouble(), released.y.toDouble())
+        exitDirection = if (distance > 0.0) {
+            Offset(released.x / distance.toFloat(), released.y / distance.toFloat())
+        } else {
+            Offset(0f, -1f)
+        }
+        if (animationsDisabled()) {
+            dragOffset = Offset.Zero
+            exitProgress = 1f
+            onDismissRequest()
+            awaitingRemoval = true
+            return
+        }
+        animationJob = scope.launch {
+            animate(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = Motion.Exit.spec,
+            ) { value, _ ->
+                exitProgress = value
+            }
+            exitProgress = 1f
+            dragOffset = Offset.Zero
+            onDismissRequest()
+            awaitingRemoval = true
+        }
+    }
+
+    /** 回调后调用方未移除对话框时归位恢复，避免被忙碌守卫拒绝后停留在不可见状态。 */
+    fun restoreAfterIgnoredDismiss() {
+        if (!dismissing) return
+        awaitingRemoval = false
+        cancelAnimation()
+        if (animationsDisabled()) {
+            exitProgress = 0f
+            dismissing = false
+            return
+        }
+        val from = exitProgress
+        animationJob = scope.launch {
+            animate(
+                initialValue = from,
+                targetValue = 0f,
+                animationSpec = Motion.microSpring<Float>(),
+            ) { value, _ ->
+                exitProgress = value
+            }
+            exitProgress = 0f
+            dismissing = false
+        }
+    }
+
+    private fun animateBackToRest(initial: Offset) {
+        if (animationsDisabled()) {
+            dragOffset = Offset.Zero
+            return
+        }
+        cancelAnimation()
+        animationJob = scope.launch {
+            animateSwipeOffset(
+                initial = initial,
+                target = Offset.Zero,
+                spec = Motion.microSpring<Offset>(),
+            ) { value ->
+                dragOffset = value
+            }
+            dragOffset = Offset.Zero
+        }
+    }
+
+    private fun animationsDisabled(): Boolean = (scope.coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) <= 0f
+
+    private fun cancelAnimation() {
+        animationJob?.cancel()
+        animationJob = null
+    }
+}
+
+private suspend fun animateSwipeOffset(
+    initial: Offset,
+    target: Offset,
+    spec: SpringSpec<Offset>,
+    onValue: (Offset) -> Unit,
+) {
+    animate(
+        typeConverter = Offset.VectorConverter,
+        initialValue = initial,
+        targetValue = target,
+        animationSpec = spec,
+        block = { value, _ -> onValue(value) },
+    )
+}
+
+@Composable
+private fun rememberAppAlertDialogSwipeState(
+    onDismissRequest: () -> Unit,
+    canDismiss: Boolean,
+): AppAlertDialogSwipeState {
+    val scope = rememberCoroutineScope()
+    val latestOnDismissRequest = rememberUpdatedState(onDismissRequest)
+    val latestCanDismiss = rememberUpdatedState(canDismiss)
+    return remember(scope) {
+        AppAlertDialogSwipeState(
+            scope = scope,
+            canDismiss = { latestCanDismiss.value },
+            onDismissRequest = { latestOnDismissRequest.value() },
+        )
+    }
+}
+
+@Composable
+private fun AppDialogCard(
+    swipeState: AppAlertDialogSwipeState,
+    swipeDismissEnabled: Boolean,
+    dismissThresholdPx: Float,
+    exitOffsetPx: Float,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .testTag(APP_ALERT_DIALOG_SURFACE_TEST_TAG)
+            .pointerInput(Unit) { detectTapGestures { } },
+    ) {
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    translationX = swipeState.dragOffset.x +
+                        swipeState.exitDirection.x * exitOffsetPx * swipeState.exitProgress
+                    translationY = swipeState.dragOffset.y +
+                        swipeState.exitDirection.y * exitOffsetPx * swipeState.exitProgress
+                    alpha = 1f - swipeState.exitProgress
+                }
+                .then(
+                    if (swipeDismissEnabled) {
+                        Modifier.pointerInput(swipeState, dismissThresholdPx) {
+                            detectDragGestures(
+                                onDragStart = { swipeState.onDragStart() },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    swipeState.onDrag(dragAmount)
+                                },
+                                onDragEnd = {
+                                    swipeState.settleAfterDrag(dismissThresholdPx)
+                                },
+                                onDragCancel = { swipeState.cancelDrag() },
+                            )
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            content()
+        }
+    }
+}
+
 @Composable
 private fun AppDialogContainer(
     onDismissRequest: () -> Unit,
@@ -335,6 +573,19 @@ private fun AppDialogContainer(
     content: @Composable () -> Unit,
 ) {
     val palette = appDesignPalette
+    val swipeDismissEnabled = properties.dismissOnBackPress || properties.dismissOnClickOutside
+    val swipeState = rememberAppAlertDialogSwipeState(
+        onDismissRequest = onDismissRequest,
+        canDismiss = swipeDismissEnabled,
+    )
+    val density = LocalDensity.current
+    val dismissThresholdPx = remember(density) { with(density) { AppComponentTokens.TouchTarget.toPx() } }
+    val exitOffsetPx = remember(density) { with(density) { Motion.Exit.offsetY.toPx() } }
+    LaunchedEffect(swipeState.awaitingRemoval) {
+        if (!swipeState.awaitingRemoval) return@LaunchedEffect
+        withFrameNanos { }
+        swipeState.restoreAfterIgnoredDismiss()
+    }
     val dialogProperties = DialogProperties(
         dismissOnBackPress = properties.dismissOnBackPress,
         dismissOnClickOutside = properties.dismissOnClickOutside,
@@ -350,6 +601,7 @@ private fun AppDialogContainer(
             modifier = Modifier
                 .fillMaxSize()
                 .background(palette.scrim)
+                .testTag(APP_ALERT_DIALOG_SCRIM_TEST_TAG)
                 .then(
                     if (properties.dismissOnClickOutside) {
                         Modifier.pointerInput(onDismissRequest) {
@@ -362,11 +614,13 @@ private fun AppDialogContainer(
                 .padding(horizontal = Spacing.s20),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
-            ) {
-                content()
-            }
+            AppDialogCard(
+                swipeState = swipeState,
+                swipeDismissEnabled = swipeDismissEnabled,
+                dismissThresholdPx = dismissThresholdPx,
+                exitOffsetPx = exitOffsetPx,
+                content = content,
+            )
         }
     }
 }

@@ -256,7 +256,11 @@
     </plurals>
     <string name="settings_cache_cleared">Cache cleared</string>
     <string name="settings_cache_clear_confirm_title">Clear cache?</string>
-    <string name="settings_cache_clear_confirm_message">All thumbnail and progress preview caches will be deleted and regenerated the next time they are needed; media files and playback progress are not affected. This cannot be undone.</string>
+    <string name="settings_cache_clear_confirm_message">%1$s\n%2$s\n%3$s\n%4$s</string>
+    <string name="settings_cache_clear_confirm_scope">All thumbnail and progress preview caches will be deleted.</string>
+    <string name="settings_cache_clear_confirm_consequence">They are regenerated when you next browse the library or scrub the progress bar, which makes the list load slower.</string>
+    <string name="settings_cache_clear_confirm_duration">This usually takes from a few seconds to a few minutes, depending on the library size.</string>
+    <string name="settings_cache_clear_confirm_not_affected">Original media files and playback records are not deleted. This action cannot be undone.</string>
     <string name="settings_cache_clear_confirm_action">Clear</string>
 
     <string name="settings_about_entry_title">About OneFrame</string>

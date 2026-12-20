@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 AppAppearance、AppAccentId、AppAppearancePolicy、SpeedApplyScope、PlaybackSpeedPolicy、PlaybackTrackPolicy、RotationTransition、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、SubtitleStylePolicy、AudioEqualizerPolicy、EqualizerPreset；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
 [OUTPUT]: 导出 FontScaleOption（小 0.9 / 标准 1.0 / 大 1.15 / 超大 1.3 四档存储键与本地化 label）、FontScalePolicy（scaleOptions、resolve、parse、storageKey、label、clampedThemeScale）、PlayerOrientationOption（AUTO/LANDSCAPE/PORTRAIT 存储键与本地化 label）、PlayerOrientationPolicy（options、parse、storageKey、label）、AppLanguage（SYSTEM/CHINESE/ENGLISH 存储键与 AppLanguagePolicy options、parse、storageKey）、AppSettings（含 appearance、longPressSpeed、gestureHorizontalSeekEnabled、gestureDoubleTapSeekEnabled、gestureLongPressSpeedEnabled、gestureStepSeekEnabled、rotationTransition、speedPreservePitch、speedGestureGuideCount、hapticsEnabled、appVolumeLevel、preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、autoPlayNext、subtitleSize、subtitlePosition、subtitleBackground、subtitleTextColor、fontScale、equalizerEnabled、equalizerPreset、equalizerBandValues、playerOrientation、persistentPlayerChrome、abRepeatEnabled、appLanguage）与 SettingsCodec（设置模型、默认值、续播回退选项 RESUME_REWIND_OPTIONS、语言偏好规范化、字幕大小/位置/背景/文字颜色解析回退、字体大小解析回退、播放器屏幕方向解析回退、应用语言解析回退、均衡器开关/预设键/5 段增益编解码与回退、播放手势三个开关键常量与解析回退、逐秒位移键 KEY_GESTURE_STEP_SEEK_ENABLED 与解析回退、全屏旋转过渡键 KEY_ROTATION_TRANSITION 编解码与解析回退、倍速保持音高键 KEY_SPEED_PRESERVE_PITCH 与解析回退、临时倍速引导计数键 KEY_SPEED_GESTURE_GUIDE_COUNT 与解析回退、触觉反馈键 KEY_HAPTICS_ENABLED 常量与解析回退、播完自动下一集键 KEY_AUTO_PLAY_NEXT 常量与解析回退、应用语言键 KEY_APP_LANGUAGE 编解码与解析回退、app_settings 存储键常量与解析回退）
-[POS]: domain 层的设置模型与编解码规则。data.AppSettingsRepository 用 SharedPreferences 持久化，UI 通过 StateFlow 读取并调用它解析/清洗数值；外观唯一真相源为 AppAppearance（四档模式 × 三强调色，默认 LIGHT + AMBER），AppAppearancePolicy 持有新键与旧九套主题键常量并负责旧键迁移；首选音轨/字幕语言只接受 zh/en/ja 等规范码，其余回退空串（跟随默认）；offlineMode、incognitoPlayback 与 autoPipEnabled 默认关闭，subtitleSize 默认 STANDARD、subtitlePosition 默认 STANDARD（底部距离 0.08 与 Media3 默认一致）、subtitleBackground 默认 SEMI（半透明黑）、subtitleTextColor 默认 WHITE，fontScale 只接受四档合法倍率其余回退 1.0f，OneFrameTheme 用 clampedThemeScale 将倍率夹取到 0.8–1.4 叠加到系统字体缩放，UpdateManager 直接读取 SettingsCodec 的 app_settings 离线键，MainActivity 用 autoPipEnabled 判断离开视频时是否自动进入画中画。播放手势三个独立开关（横向滑动调进度、双击快进/快退、长按临时倍速）默认开启，键为 gesture_horizontal_seek_enabled/gesture_double_tap_seek_enabled/gesture_long_press_speed_enabled，缺失或非法值回退 true；播放页手势层按三个开关分别禁用对应手势。单击后长按逐秒位移开关默认开启，键为 gesture_step_seek_enabled，缺失或非法值回退 true。全屏旋转过渡默认 SMOOTH（约 400–600ms 连续过渡），INSTANT 为即时，键为 rotation_transition，以 instant/smooth 存储键持久化，忽略大小写解析，非法值回退 SMOOTH。倍速保持音高默认开启，键为 speed_preserve_pitch，缺失或非法值回退 true。临时倍速引导计数默认 0，键为 speed_gesture_guide_count，null 与负数回退 0。触觉反馈开关默认开启，键为 haptics_enabled，缺失或非法值回退 true；关闭后播放页自定义触觉不触发。播完自动下一集默认开启，键为 auto_play_next，缺失或非法值回退 true；播放结束处理按该开关与循环模式决定自动前进、重播当前项或停在结束页。均衡器默认关闭、预设 FLAT、5 段增益全 0；预设键以小写枚举名存储（flat/rock/pop/classical/bass_boost/custom），经 AudioEqualizerPolicy.parsePreset 忽略大小写解析，非法值回退 FLAT；5 段增益以逗号分隔 5 个整数编码，解码经 normalizeBandValues 夹取到 -15..+15，非法数字或错长度回退全 0。播放器屏幕方向默认 AUTO，以 auto/landscape/portrait 存储键持久化，忽略大小写解析，非法值回退 AUTO；domain 层只持有纯值键，不引用 Android ActivityInfo 常量。应用语言默认跟随系统（SYSTEM），以 system/zh/en 存储键持久化，忽略大小写解析，非法值回退 SYSTEM；只影响界面资源语言，不影响音轨/字幕首选语言。
+[POS]: domain 层的设置模型与编解码规则。data.AppSettingsRepository 用 SharedPreferences 持久化，UI 通过 StateFlow 读取并调用它解析/清洗数值；外观唯一真相源为 AppAppearance（四档模式 × 三强调色，默认 LIGHT + AMBER），AppAppearancePolicy 持有新键与旧九套主题键常量并负责旧键迁移；首选音轨/字幕语言只接受 zh/en/ja 等规范码，其余回退空串（跟随默认）；offlineMode、incognitoPlayback 与 autoPipEnabled 默认关闭，subtitleSize 默认 STANDARD、subtitlePosition 默认 STANDARD（底部距离 0.08 与 Media3 默认一致）、subtitleBackground 默认 SEMI（半透明黑）、subtitleTextColor 默认 WHITE，fontScale 只接受四档合法倍率其余回退 1.0f，OneFrameTheme 用 clampedThemeScale 将倍率夹取到 0.8–1.4 叠加到系统字体缩放，UpdateManager 直接读取 SettingsCodec 的 app_settings 离线键，MainActivity 用 autoPipEnabled 判断离开视频时是否自动进入画中画。播放手势三个独立开关（横向滑动调进度、双击快进/快退、长按临时倍速）默认开启，键为 gesture_horizontal_seek_enabled/gesture_double_tap_seek_enabled/gesture_long_press_speed_enabled，缺失或非法值回退 true；播放页手势层按三个开关分别禁用对应手势。单击后长按逐秒位移开关默认开启，键为 gesture_step_seek_enabled，缺失或非法值回退 true。全屏旋转过渡默认 SMOOTH（约 400–600ms 连续过渡），INSTANT 为即时，键为 rotation_transition，以 instant/smooth 存储键持久化，忽略大小写解析，非法值回退 SMOOTH。倍速保持音高默认开启，键为 speed_preserve_pitch，缺失或非法值回退 true。临时倍速引导计数默认 0，键为 speed_gesture_guide_count，null 与负数回退 0。触觉反馈开关默认开启，键为 haptics_enabled，缺失或非法值回退 true；关闭后播放页自定义触觉不触发。播完自动下一集默认开启，键为 auto_play_next，缺失或非法值回退 true；播放结束处理按该开关与循环模式决定自动前进、重播当前项或停在结束页。均衡器默认关闭、预设 FLAT、5 段增益全 0；预设键以小写枚举名存储（flat/rock/pop/classical/bass_boost/custom），经 AudioEqualizerPolicy.parsePreset 忽略大小写解析，非法值回退 FLAT；5 段增益以逗号分隔 5 个整数编码，解码经 normalizeBandValues 夹取到 -15..+15，非法数字或错长度回退全 0。播放器屏幕方向默认 AUTO，以 auto/landscape/portrait 存储键持久化，忽略大小写解析，非法值回退 AUTO；domain 层只持有纯值键，不引用 Android ActivityInfo 常量。应用语言默认跟随系统（SYSTEM），以 system/zh/en 存储键持久化，忽略大小写解析，非法值回退 SYSTEM；只影响界面资源语言，不影响音轨/字幕首选语言。常驻标题与进度条默认开启，键为 persistent_player_chrome，缺失或非法值回退 true，显式关闭保持 false。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -124,7 +124,7 @@ data class AppSettings(
     val incognitoPlayback: Boolean = false,
     val autoPipEnabled: Boolean = false,
     val autoPlayNext: Boolean = true,
-    val persistentPlayerChrome: Boolean = false,
+    val persistentPlayerChrome: Boolean = SettingsCodec.DEFAULT_PERSISTENT_PLAYER_CHROME,
     val abRepeatEnabled: Boolean = false,
     val appIconStyle: AppIconStyle = AppIconStylePolicy.DEFAULT_STYLE,
     val subtitleSize: SubtitleSize = SubtitleStylePolicy.DEFAULT_SIZE,
@@ -163,6 +163,7 @@ object SettingsCodec {
     const val DEFAULT_INCOGNITO_PLAYBACK: Boolean = false
     const val DEFAULT_AUTO_PIP_ENABLED: Boolean = false
     const val DEFAULT_AUTO_PLAY_NEXT: Boolean = true
+    const val DEFAULT_PERSISTENT_PLAYER_CHROME: Boolean = true
     const val DEFAULT_AB_REPEAT_ENABLED: Boolean = false
     const val DEFAULT_GESTURE_HORIZONTAL_SEEK_ENABLED: Boolean = true
     const val DEFAULT_GESTURE_DOUBLE_TAP_SEEK_ENABLED: Boolean = true
@@ -228,7 +229,7 @@ object SettingsCodec {
 
     fun parseAutoPlayNext(raw: Boolean?): Boolean = parseBoolean(raw, default = DEFAULT_AUTO_PLAY_NEXT)
 
-    fun parsePersistentPlayerChrome(raw: Boolean?): Boolean = parseBoolean(raw, default = false)
+    fun parsePersistentPlayerChrome(raw: Boolean?): Boolean = parseBoolean(raw, default = DEFAULT_PERSISTENT_PLAYER_CHROME)
 
     fun parseAbRepeatEnabled(raw: Boolean?): Boolean = parseBoolean(raw, default = DEFAULT_AB_REPEAT_ENABLED)
 
