@@ -6,7 +6,7 @@ members:
   navigation/CLAUDE.md: 导航单元测试子包（播放页打开目录复用/替换返回栈策略与 AppNavHost 结构门禁）
   home/CLAUDE.md: 首页单元测试子包（文件夹重命名结果文案映射、HomeViewModel 与清空最近播放撤销单测、首页结构/视觉/大字号与网络媒体弹层门禁）
   about/CLAUDE.md: 关于页单元测试子包（LazyColumn 稳定 contentType 源码门禁）
-  components/CLAUDE.md: 通用组件单元测试子包（新设计契约组件 AppButton/AppConfirmSheet/AppControls/AppIconButton/AppTextField/EmptyState/FoundationComponentsUi/MediaListRow/SectionHeader 交互与 token 测试、共享排序/播放队列菜单与撤销 Snackbar 收敛门禁、M3U 导出控制器纯逻辑、TV 组件准入纯规则与第一阶段源码门禁）
+  components/CLAUDE.md: 通用组件单元测试子包（新设计契约组件 AppButton/AppConfirmSheet/AppControls/AppIconButton/AppTextField/EmptyState/FoundationComponentsUi/MediaListRow/SectionHeader 交互与 token 测试、共享排序/播放队列菜单与全局提示宿主收敛门禁、M3U 导出控制器纯逻辑、TV 组件准入纯规则与第一阶段源码门禁）
   favorites/CLAUDE.md: 收藏页单元测试子包（可见收藏展平、播放顺序、行紧凑规则与 FavoritesViewModel 单测）
   hidden/CLAUDE.md: 隐藏媒体单元测试子包（隐藏媒体行紧凑规则单测）
   folder/CLAUDE.md: 目录页单元测试子包（可逆操作直连数据层与全局提示通道、多选底栏行为、目录浏览纯规则与源码门禁、FolderViewModel 单测）

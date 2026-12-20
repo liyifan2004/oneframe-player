@@ -1,14 +1,16 @@
 /*
-[INPUT]: 依赖 android.content.Context、androidx.annotation.AnyRes（resId 可为 string 或 plurals）、Compose runtime.Composable 与 ui.res（stringResource、pluralStringResource）、同包 AppUndoSnackbarMessage 与 resolveAppSnackbarText
-[OUTPUT]: 导出 AppUiMessage（统一一次性消息模型：直出文本或资源 ID + 参数 + 可选复数 quantity + 可选撤销动作）、AppUiUndoAction、appUiText/appUiResource 构造器、AppUiMessage.resolveText(context)/asComposableText()/undoable/toAppUndoSnackbarMessage
-[POS]: ui/components 的统一一次性消息模型。收藏、搜索、目录、标签、历史、首页与隐藏媒体页的业务消息类型经各自 toUiMessage 映射到本模型，由共享解析器与共享撤销 Snackbar 模型统一渲染；业务语义与撤销目标仍由各页消息类型携带。
+[INPUT]: 依赖 android.annotation.SuppressLint、android.content.Context、androidx.annotation（AnyRes、StringRes）、Compose runtime.Composable 与 ui.res（stringResource、pluralStringResource）
+[OUTPUT]: 导出 AppUiMessage（统一一次性消息模型：直出文本或资源 ID + 参数 + 可选复数 quantity + 可选撤销动作）、AppUiUndoAction、appUiText/appUiResource 构造器、AppUiMessage.resolveText(context)/asComposableText()/undoable 与 resolveAppSnackbarText 文案解析
+[POS]: ui/components 的统一一次性消息模型。收藏、搜索、目录、标签、历史、首页与隐藏媒体页的业务消息类型经各自 toUiMessage 映射到本模型，由共享文案解析器统一渲染；业务语义与撤销目标仍由各页消息类型携带。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
+import android.annotation.SuppressLint
 import android.content.Context
 import androidx.annotation.AnyRes
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -83,17 +85,18 @@ fun AppUiMessage.asComposableText(): String {
     }
 }
 
-/** 映射为共享 Snackbar 模型：携带撤销动作的消息映射 Undoable，其余映射 Info。 */
-fun AppUiMessage.toAppUndoSnackbarMessage(
-    text: String,
-    undoLabel: String,
-    onUndo: () -> Unit,
-): AppUndoSnackbarMessage = if (undoable) {
-    AppUndoSnackbarMessage.Undoable(
-        text = text,
-        undoLabel = undoLabel,
-        onUndo = onUndo,
+@SuppressLint("ResourceType")
+fun resolveAppSnackbarText(
+    context: Context,
+    @StringRes resId: Int,
+    args: List<Any> = emptyList(),
+    quantity: Int? = null,
+): String = when {
+    quantity != null -> context.resources.getQuantityString(
+        resId,
+        quantity,
+        *args.toTypedArray(),
     )
-} else {
-    AppUndoSnackbarMessage.Info(text = text)
+    args.isEmpty() -> context.getString(resId)
+    else -> context.getString(resId, *args.toTypedArray())
 }

@@ -247,7 +247,6 @@
     <ID>LongMethod:AppSettingsRepositoryTest.kt$AppSettingsRepositoryTest$@Test fun applyBackup_sanitizes_persists_and_syncs_changed_language_only()</ID>
     <ID>LongMethod:AppSettingsRepositoryTest.kt$AppSettingsRepositoryTest$@Test fun invalid_persisted_values_fall_back_and_valid_values_are_restored()</ID>
     <ID>LongMethod:AppSettingsRepositoryTest.kt$AppSettingsRepositoryTest$@Test fun setters_update_state_flow_persist_values_and_sync_language_only_on_change()</ID>
-    <ID>LongMethod:AppSnackbarHost.kt$@Composable fun AppSnackbarHost( hostState: SnackbarHostState, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:AppearanceModePolicyTest.kt$AppearanceModePolicyTest$@Test fun appearance_mode_section_renders_three_equal_width_chips_above_theme_grid()</ID>
     <ID>LongMethod:BreadcrumbBar.kt$@Composable fun BreadcrumbBar( crumbs: List&lt;Breadcrumb&gt;, onNavigate: (String) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:BrightnessTimerSheets.kt$@Composable fun SleepTimerSheetContent( activeOption: SleepTimerOption?, onSelect: (SleepTimerOption?) -&gt; Unit, activeCustomMinutes: Int? = null, onSelectCustom: (Int) -&gt; Unit = {}, )</ID>
@@ -1119,7 +1118,6 @@
     <ID>MatchingDeclarationName:AppPlayQueueMenu.kt$AppPlayQueueMenuItem</ID>
     <ID>MatchingDeclarationName:AppSpinner.kt$AppSpinnerDefaults</ID>
     <ID>MatchingDeclarationName:AppStatusMessage.kt$AppMessageSeverity</ID>
-    <ID>MatchingDeclarationName:AppUndoSnackbar.kt$AppUndoSnackbarMessage</ID>
     <ID>MatchingDeclarationName:HistoryExportAction.kt$HistoryPlaylistExportAction</ID>
     <ID>MatchingDeclarationName:IconSize.kt$AppIconSize</ID>
     <ID>MatchingDeclarationName:PlayerFoldLayout.kt$PlayerFoldPosture</ID>
@@ -1211,8 +1209,7 @@
     <ID>ReturnCount:WidgetPolicy.kt$WidgetPolicy$fun displayTitle(title: String, maxChars: Int = DEFAULT_MAX_TITLE_CHARS): String</ID>
     <ID>SpreadOperator:AppUiMessage.kt$(resId, *args.toTypedArray())</ID>
     <ID>SpreadOperator:AppUiMessage.kt$(resId, quantityValue, *args.toTypedArray())</ID>
-    <ID>SpreadOperator:AppUndoSnackbar.kt$( resId, quantity, *args.toTypedArray(), )</ID>
-    <ID>SpreadOperator:AppUndoSnackbar.kt$(resId, *args.toTypedArray())</ID>
+    <ID>SpreadOperator:AppUiMessage.kt$( resId, quantity, *args.toTypedArray(), )</ID>
     <ID>SpreadOperator:HomeDialogs.kt$(message.resId, *message.args.toTypedArray())</ID>
     <ID>SpreadOperator:PlayerTopBarControls.kt$( *MediaOverlayTokens.scrimColors(stops).toTypedArray(), )</ID>
     <ID>SwallowedException:AppSettingsBackup.kt$AppSettingsBackup$error: BackupJsonFormatException</ID>

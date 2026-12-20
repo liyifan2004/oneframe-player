@@ -1,14 +1,13 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/components 源码与 ui/theme 源码
-[OUTPUT]: 导出 ComponentRound19GateTest（MediaListRow 接入共享形状焦点环并保留 Role.Button/onClickLabel/48dp、AppSnackbarHost 仅消息节点 polite liveRegion 且不合并操作与关闭按钮、AppOutlinedTextField 空值垂直居中校正与固定高度稳定、ChoiceChip 允许三行不截断，4 个用例）
-[POS]: test/ui/components 的第十九轮验收修复门禁。锁定共享媒体行焦点环、Snackbar 独立操作语义、输入框空值对齐与芯片三行展示不回退。
+[OUTPUT]: 导出 ComponentRound19GateTest（MediaListRow 接入共享形状焦点环并保留 Role.Button/onClickLabel/48dp、AppOutlinedTextField 空值垂直居中校正与固定高度稳定、ChoiceChip 允许三行不截断，3 个用例）
+[POS]: test/ui/components 的第十九轮验收修复门禁。锁定共享媒体行焦点环、输入框空值对齐与芯片三行展示不回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -43,25 +42,6 @@ class ComponentRound19GateTest {
             "主点击目标保持 64dp 最小行高与 small 形状圆角裁切",
             row.contains("heightIn(min = AppList.mediaRowMinHeight)") &&
                 row.contains("val shape = RoundedCornerShape(AppRadii.control)"),
-        )
-    }
-
-    @Test
-    fun snackbar_keeps_action_and_dismiss_as_independent_semantic_nodes() {
-        val snackbar = codeOf("ui/components/AppSnackbarHost.kt")
-        assertTrue(
-            "liveRegion 仅挂在消息 Text 节点上",
-            snackbar.contains("liveRegion = LiveRegionMode.Polite") &&
-                snackbar.contains("text = data.visuals.message,"),
-        )
-        assertFalse(
-            "Snackbar 根节点不得 mergeDescendants，操作与关闭按钮保持独立语义节点",
-            snackbar.contains("mergeDescendants = true"),
-        )
-        assertTrue(
-            "操作与关闭按钮继续使用带焦点环的 AppTextButton/AppFocusIconButton",
-            snackbar.contains("AppTextButton(") &&
-                snackbar.contains("AppFocusIconButton("),
         )
     }
 
