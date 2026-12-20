@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player 纯规则 portraitCenterControlsBottomPaddingDp、resolvePortraitAudioContentBudget；读取 ui/player 与 MainActivity.kt 源码
-[OUTPUT]: 导出 PlayerNinthRoundStructureTest（竖屏中心控制组按底栏实测高度偏移、加载失败页可滚动与安全区/IME 避让、音频竖屏预算约束与固定底栏且内容垂直居中及宽度自适应封面请求/256dp 上限/占位徽章纯规则、重新输入链接预填与禁用色及关闭归还触发焦点、PiP 隐藏全局更新 UI、外挂字幕/歌词/录屏/通知入口抑制自动画中画的结构门禁与纯规则断言）
+[OUTPUT]: 导出 PlayerNinthRoundStructureTest（竖屏中心控制组按底栏实测高度偏移、加载失败页可滚动与安全区/IME 避让、音频竖屏预算约束与固定底栏且内容垂直居中及宽度自适应封面请求/256dp 上限/占位徽章纯规则、重新输入链接保留 AppAlertDialog 与 initialUrl 预填、移除 legacy 外观覆盖与禁用色由 AppTextButton 默认承接、关闭归还触发焦点、PiP 隐藏全局更新 UI、外挂字幕/歌词/录屏/通知入口抑制自动画中画的结构门禁与纯规则断言）
 [POS]: test/ui/player 的第九轮复验结构门禁。锁定布局/导航/平台问题的真实接线与纯规则，防止大字号、水印弹窗与 PiP 误触发回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,7 +9,6 @@ package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -226,12 +225,30 @@ class PlayerNinthRoundStructureTest {
                 route.contains("rememberSaveable { mutableStateOf(initialUrl) }"),
         )
         assertTrue(
-            "确认按钮禁用时必须使用 textTertiary 而非 accent",
-            route.contains("color = if (canConfirm) appColors.accent else appColors.textTertiary"),
+            "确认按钮按 canConfirm 启用且禁用态由 AppTextButton 默认 colors 承接（启用 accent、禁用 textTertiary）",
+            route.contains("enabled = canConfirm,") &&
+                route.contains("R.string.player_error_reenter_url_confirm") &&
+                !route.contains("color = appColors.accent,") &&
+                !route.contains("fontWeight ="),
         )
-        assertFalse(
-            "确认按钮不得在禁用态仍固定使用 accent",
-            route.contains("color = appColors.accent,"),
+        val textButton = source("ui/components/AppTextButton.kt")
+        assertTrue(
+            "AppTextButton 默认启用 accent、禁用 textTertiary 承接确认按钮配色",
+            textButton.contains("contentColor = appDesignPalette.accent") &&
+                textButton.contains("disabledContentColor = appDesignPalette.textTertiary"),
+        )
+        val dialog = route.substringAfter("private fun ReenterExternalUrlDialog")
+        assertTrue(
+            "输入表单保留 AppAlertDialog 并移除 legacy 外观覆盖与内联字重",
+            dialog.contains("AppAlertDialog(") &&
+                dialog.contains("initialFocus = AlertDialogInitialFocus.NONE") &&
+                !dialog.contains("MaterialTheme.shapes.extraLarge") &&
+                !dialog.contains("appColors.surfaceElevated") &&
+                !dialog.contains("titleContentColor") &&
+                !dialog.contains("textContentColor") &&
+                !dialog.contains("MaterialTheme.typography") &&
+                !dialog.contains("appColors.") &&
+                !route.contains("FontWeight"),
         )
     }
 

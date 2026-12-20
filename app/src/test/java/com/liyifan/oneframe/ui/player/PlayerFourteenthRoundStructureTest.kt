@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player.PlaybackServiceSyncGate、ui.theme.AppSpacing/Spacing；读取主源码 ui/player（PlayerScreen、PlayerScreenEffects、PlayerScreenLayout、PlayerSheets、PlayerSheetsBinding、PlayerLockOverlay、PlayerControls、QueueMediaInfoSection、QueueAbRepeatSection、QueueSheet、PlayerAudioLayout）
-[OUTPUT]: 导出 PlayerFourteenthRoundStructureTest（前台服务回前台/开播重建与去重纯规则、弹层同窗口 Snackbar 可聚焦与主窗口 Snackbar 模态隐藏、锁定透明捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距与底栏工具行横向滚动居中、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 纯规则与水平内边距/歌词行数/ token 门禁）
-[POS]: test/ui/player 的第十四轮复验结构门禁与纯规则。锁定本轮修复的接线与状态转换，防止服务停止后不重建、弹层 Snackbar 不可聚焦、空焦点节点、过密触控间距、缺 contentType 与裸 dp 预留回归。
+[OUTPUT]: 导出 PlayerFourteenthRoundStructureTest（前台服务回前台/开播重建与去重纯规则、弹层窗口默认参数全局 AppNoticeHost 与播放页无自建 Snackbar 宿主、锁定透明捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距与播放器对话框弹层化、底栏工具行横向滚动居中、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 纯规则与水平内边距/歌词行数/ token 门禁）
+[POS]: test/ui/player 的第十四轮复验结构门禁与纯规则。锁定本轮修复的接线与状态转换，防止服务停止后不重建、弹层提示宿主回退、空焦点节点、过密触控间距、缺 contentType 与裸 dp 预留回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,16 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+
+private fun assertSourceAll(label: String, source: String, vararg tokens: String) {
+    val missing = tokens.filterNot(source::contains)
+    assertTrue("$label：缺少 $missing", missing.isEmpty())
+}
+
+private fun assertSourceNone(label: String, source: String, vararg tokens: String) {
+    val found = tokens.filter(source::contains)
+    assertTrue("$label：不应出现 $found", found.isEmpty())
+}
 
 class PlayerFourteenthRoundStructureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -189,42 +199,48 @@ class PlayerFourteenthRoundStructureTest {
     }
 
     @Test
-    fun sheetSnackbarRendersInSheetWindowWithFocusableUndoAction() {
+    fun sheetNoticeHostRendersInSheetWindowWithDefaultUndoSource() {
         val layout = source("ui/player/PlayerScreenLayout.kt")
-        assertFalse(
-            "不得保留非聚焦独立 Snackbar 弹窗（TV/键盘无法聚焦撤销）",
-            layout.contains("SheetSnackbarDialog"),
-        )
-        assertTrue(
-            "主窗口 Snackbar 仅在弹层隐藏且非 PiP 时渲染避免双窗口宿主",
-            layout.contains("if (!isInPip && !modalVisible)"),
+        assertFalse("不得保留非聚焦独立 Snackbar 弹窗", layout.contains("SheetSnackbarDialog"))
+        assertSourceNone(
+            "播放页不得再条件挂载自建 Snackbar 宿主，全局提示宿主位于应用根部",
+            layout,
+            "if (!isInPip && !modalVisible)",
+            "AppSnackbarHost(",
+            "SnackbarHostState",
         )
         val overlay = layout.substringAfter("fun BoxScope.SheetFeedbackOverlay")
-        assertTrue(
-            "弹层反馈浮层只保留 HUD 非聚焦 Dialog",
-            overlay.contains("SheetHudDialog(") && overlay.contains("FLAG_NOT_FOCUSABLE"),
-        )
+        assertSourceAll("弹层反馈浮层只保留 HUD 非聚焦 Dialog", overlay, "SheetHudDialog(", "FLAG_NOT_FOCUSABLE")
         val sheets = source("ui/player/PlayerSheets.kt")
         val host = sheets.substringAfter("internal fun PlayerBottomSheetHost")
             .substringBefore("internal fun PlayerVolumeSheetHost")
-        assertTrue(
-            "弹层宿主在同一弹层窗口内渲染 AppSnackbarHost",
-            host.contains("LocalPlayerSheetSnackbarHostState.current") &&
-                host.contains("AppSnackbarHost(") &&
-                host.contains("hostState = snackbarHostState") &&
-                host.contains("Alignment.BottomCenter"),
+        assertSourceAll("弹层宿主在弹层窗口内挂载默认参数 AppNoticeHost", host, "AppNoticeHost()")
+        assertSourceNone(
+            "弹层宿主不得消费撤销来源、保留旧共享 Snackbar 宿主或另起 Dialog",
+            host,
+            "LocalPlayerSheetSnackbarHostState",
+            "AppSnackbarHost(",
+            "UndoOfferSource",
+            "controller =",
+            "undoOfferSource =",
+            "Dialog(",
         )
-        assertFalse("弹层宿主不得另起 Dialog 窗口承载 Snackbar", host.contains("Dialog("))
         val binding = source("ui/player/PlayerSheetsBinding.kt")
-        assertTrue(
-            "弹层绑定经 CompositionLocal 向全部弹层宿主提供共享 SnackbarHostState",
-            binding.contains("CompositionLocalProvider(LocalPlayerSheetSnackbarHostState provides binding.snackbarHostState)"),
+        assertSourceNone(
+            "弹层绑定不再持有或提供 SnackbarHostState",
+            binding,
+            "SnackbarHostState",
+            "LocalPlayerSheetSnackbarHostState",
+            "snackbarHostState",
+            "CompositionLocalProvider",
         )
         val screen = source("ui/player/PlayerScreen.kt")
-        assertTrue(
-            "SnackbarHostState 提升至播放页并同时传入布局与弹层绑定",
-            screen.contains("val snackbarHostState = remember { SnackbarHostState() }") &&
-                countOccurrences(screen, "snackbarHostState = snackbarHostState") >= 2,
+        assertSourceNone("播放页不持有 SnackbarHostState", screen, "SnackbarHostState", "snackbarHostState")
+        assertSourceAll(
+            "播放页接入录屏结果副作用与弹层绑定",
+            screen,
+            "rememberScreenRecordingResultEffect(",
+            "PlayerSheetsBindingState(",
         )
     }
 
@@ -264,50 +280,77 @@ class PlayerFourteenthRoundStructureTest {
     fun adjacentClickableControlsUseAtLeastEightDpGap() {
         assertTrue("AppSpacing.controlGap 必须满足 ≥8dp 规范", AppSpacing.controlGap.value >= 8f)
         assertEquals(Spacing.s8.value, AppSpacing.controlGap.value)
+        assertBottomRowSpacingContract()
+        assertFlowRowSpacingContract()
+        assertNotificationAndRecordingDialogSpacing()
+    }
 
+    private fun assertBottomRowSpacingContract() {
         val controls = source("ui/player/PlayerControls.kt")
         val utilityButtons = controls.substringAfter("val utilityButtons")
             .substringBefore("BoxWithConstraints(")
         val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
-        assertTrue(
-            "底栏工具按钮行改用 AppSpacing.controlGap 统一间距且保留 48dp 热区",
-            !utilityButtons.contains("Spacing.s4") &&
-                controls.contains("PlayerUtilityButtonRow(") &&
-                bottomChrome.contains("horizontalArrangement = Arrangement.spacedBy(") &&
-                bottomChrome.contains("space = AppSpacing.controlGap") &&
-                bottomChrome.contains("horizontalScroll(rememberScrollState())"),
+        assertSourceNone("底栏工具按钮行不得使用 4dp 间距", utilityButtons, "Spacing.s4")
+        assertSourceAll("底栏工具按钮行复用 PlayerUtilityButtonRow", controls, "PlayerUtilityButtonRow(")
+        assertSourceAll(
+            "底栏工具按钮行经 Row 间距 AppSpacing.controlGap 横向滚动居中",
+            bottomChrome,
+            "horizontalArrangement = Arrangement.spacedBy(",
+            "space = AppSpacing.controlGap",
+            "horizontalScroll(rememberScrollState())",
         )
+    }
+
+    private fun assertFlowRowSpacingContract() {
         val mediaInfo = source("ui/player/QueueMediaInfoSection.kt")
+        assertSourceNone("媒体信息操作 FlowRow 间距不得使用 4dp", mediaInfo, "Arrangement.spacedBy(Spacing.s4)")
         assertTrue(
             "媒体信息操作 FlowRow 间距改用 AppSpacing.controlGap",
-            !mediaInfo.contains("Arrangement.spacedBy(Spacing.s4)") &&
-                countOccurrences(mediaInfo, "Arrangement.spacedBy(AppSpacing.controlGap)") == 2,
+            countOccurrences(mediaInfo, "Arrangement.spacedBy(AppSpacing.controlGap)") == 2,
         )
         val abRepeat = source("ui/player/QueueAbRepeatSection.kt")
+        assertSourceNone("A-B 循环按钮 FlowRow 间距不得使用 4dp", abRepeat, "Arrangement.spacedBy(Spacing.s4)")
         assertTrue(
             "A-B 循环按钮 FlowRow 间距改用 AppSpacing.controlGap",
-            !abRepeat.contains("Arrangement.spacedBy(Spacing.s4)") &&
-                countOccurrences(abRepeat, "Arrangement.spacedBy(AppSpacing.controlGap)") == 2,
+            countOccurrences(abRepeat, "Arrangement.spacedBy(AppSpacing.controlGap)") == 2,
         )
+    }
+
+    private fun assertNotificationAndRecordingDialogSpacing() {
         val notification = source("ui/player/PlayerNotificationPermission.kt")
-        val notificationFlowRow = notification.substringAfter("FlowRow(")
-            .substringBefore(") {")
-        assertTrue(
-            "录屏通知缺失弹窗 FlowRow 横纵间距 ≥8dp 且不再使用 4dp",
-            notificationFlowRow.contains("verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
-                notificationFlowRow.contains("horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
-                !notification.contains("Arrangement.spacedBy(Spacing.s4)"),
+        val missingDialog = notification.substringAfter("private fun RecordingNotificationMissingDialog")
+            .substringBefore("fun BackgroundPlaybackNotificationPromptEffect")
+        assertSourceAll(
+            "录屏通知缺失弹窗改为 AppBottomSheet 且按钮纵向间距 ≥8dp",
+            missingDialog,
+            "AppBottomSheet(",
+            "verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)",
+            "AppButtonVariant.Destructive",
+            "AppButtonVariant.Secondary",
+            "AppButtonVariant.Ghost",
+        )
+        assertSourceNone(
+            "录屏通知缺失弹窗不得使用 4dp 间距与 FlowRow",
+            notification,
+            "Arrangement.spacedBy(Spacing.s4)",
+            "FlowRow(",
         )
         val recording = source("ui/player/PlayerScreenRecording.kt")
         val legacyDialog = recording.substringAfter("private fun PlayerRecordingLegacyAudioDialog")
             .substringBefore("internal fun rememberScreenRecordingResultEffect")
-        assertTrue(
-            "录屏 API 26–28 版本提示弹窗按钮使用 AppTextButton 与 48dp 触达高度且不出现 4dp 间距",
-            legacyDialog.contains("AppTextButton(") &&
-                legacyDialog.contains("Modifier.heightIn(min = AppComponentTokens.TouchTarget)") &&
-                !legacyDialog.contains("Spacing.s4") &&
-                !recording.contains("Arrangement.spacedBy(Spacing.s4)"),
+        assertSourceAll(
+            "录屏 API 26–28 版本提示弹窗改为 AppConfirmSheet 纯确认弹层",
+            legacyDialog,
+            "AppConfirmSheet(",
+            "AppConfirmSheetTexts(",
         )
+        assertSourceNone(
+            "录屏版本提示弹窗不得使用 AppAlertDialog 与 4dp 间距",
+            legacyDialog,
+            "AppAlertDialog(",
+            "Spacing.s4",
+        )
+        assertSourceNone("录屏文件不得使用 4dp 间距", recording, "Arrangement.spacedBy(Spacing.s4)")
     }
 
     @Test

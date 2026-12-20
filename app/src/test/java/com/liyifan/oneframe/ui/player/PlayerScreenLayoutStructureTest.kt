@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/player/PlayerScreenLayout.kt 与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerScreenLayoutStructureTest（模态焦点入口关闭接线、手势提示门控与 onClickLabel/liveRegion、截图与队列撤销 Snackbar 分流接线与队列撤销 Long 时长、中英关闭手势提示资源键门禁）
-[POS]: test/ui/player 的播放页结构门禁。经词法遮蔽验证 PlayerScreenLayout 使用纯规则关闭终态/错误遮罩底层可聚焦入口、拆分 Snackbar 处理并保留提示条可访问点击动作。
+[OUTPUT]: 导出 PlayerScreenLayoutStructureTest（模态焦点入口关闭接线、手势提示门控与 onClickLabel/liveRegion、截图与队列撤销经全局提示控制器投递且 id 唯一、无自建 Snackbar 宿主与中英关闭手势提示资源键门禁）
+[POS]: test/ui/player 的播放页结构门禁。经词法遮蔽验证 PlayerScreenLayout 与反馈效果经纯规则关闭终态/错误遮罩底层可聚焦入口、投递全局 AppNotice 并保留提示条可访问点击动作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
+private fun assertSourceContainsAll(label: String, source: String, vararg tokens: String) {
+    val missing = tokens.filterNot(source::contains)
+    assertTrue("$label：缺少 $missing", missing.isEmpty())
+}
+
+private fun assertSourceContainsNone(label: String, source: String, vararg tokens: String) {
+    val found = tokens.filter(source::contains)
+    assertTrue("$label：不应出现 $found", found.isEmpty())
+}
+
 class PlayerScreenLayoutStructureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
@@ -19,6 +29,12 @@ class PlayerScreenLayoutStructureTest {
         val file = File(mainJavaDir, "com/liyifan/oneframe/ui/player/PlayerScreenLayout.kt")
         assertTrue("找不到 PlayerScreenLayout.kt", file.isFile)
         KotlinSourceScanner.playerScreenLayoutSource(mainJavaDir)
+    }
+
+    private fun rawFile(relativePath: String): String {
+        val file = File(mainJavaDir, "com/liyifan/oneframe/$relativePath")
+        assertTrue("找不到源码：$relativePath", file.isFile)
+        return file.readText(Charsets.UTF_8)
     }
 
     private fun resolveResDir(): File {
@@ -85,33 +101,70 @@ class PlayerScreenLayoutStructureTest {
     }
 
     @Test
-    fun captureAndQueueUndoSnackbarsAreSplitWithCapturePriority() {
+    fun captureAndQueueUndoNoticesPostToGlobalControllerWithUniqueIds() {
         assertTrue(
-            "截图 Snackbar 必须使用独立 LaunchedEffect(captureResult)",
+            "截图结果必须使用独立 LaunchedEffect(captureResult)",
             source.contains("LaunchedEffect(captureResult)"),
         )
         val captureEffectStart = source.indexOf("LaunchedEffect(captureResult)")
         val captureEffect = source.substring(captureEffectStart, (captureEffectStart + 1400).coerceAtMost(source.length))
+        val feedbackRaw = rawFile("ui/player/PlayerScreenFeedbackEffects.kt")
+        assertCaptureNoticeContract(captureEffect, feedbackRaw)
+        assertQueueUndoNoticeContract(feedbackRaw)
+        assertSourceContainsNone(
+            "播放页不得保留自建 Snackbar 宿主或旧 Snackbar 分流规则",
+            source,
+            "SnackbarHostState",
+            "AppSnackbarHost",
+            "showSnackbar(",
+            "currentSnackbarData",
+            "decidePlayerSnackbar",
+            "PlayerSnackbarDecision",
+        )
+    }
+
+    private fun assertCaptureNoticeContract(captureEffect: String, feedbackRaw: String) {
+        assertSourceContainsAll(
+            "截图结果必须经全局提示控制器投递 AppNotice 且分享动作使用唯一序号 id",
+            captureEffect,
+            "noticeController.post(",
+            "AppNotice.plain(",
+            "nextPlayerNoticeId(",
+            "AppNoticeAction(label = captureShareActionLabel)",
+        )
+        assertSourceContainsNone("截图提示不得再顶掉当前提示", captureEffect, "currentSnackbarData?.dismiss()")
         assertTrue(
-            "截图 Snackbar 展示前必须抢占正在显示的队列撤销提示",
-            captureEffect.contains("currentSnackbarData?.dismiss()"),
+            "截图结果提示 id 使用 player-capture 序号前缀",
+            feedbackRaw.contains("nextPlayerNoticeId(\"player-capture\""),
         )
         assertTrue(
-            "截图 Snackbar 展示后必须消费结果状态",
+            "截图结果投递后必须消费结果状态",
             captureEffect.contains("currentOnDismissCaptureResult()"),
         )
-        assertTrue(
-            "队列撤销 Snackbar 必须经 decidePlayerSnackbar 去重并让位于截图",
-            source.contains("decidePlayerSnackbar(") &&
-                source.contains("handledQueueUndo") &&
-                source.contains("PlayerSnackbarDecision.SHOW_QUEUE_UNDO"),
+    }
+
+    private fun assertQueueUndoNoticeContract(feedbackRaw: String) {
+        assertSourceContainsAll(
+            "队列撤销必须经 shouldPostQueueUndoNotice 去重并经全局提示投递带撤销动作",
+            source,
+            "LocalAppNoticeController.current",
+            "PlayerScreenNoticeEffects(",
+            "shouldPostQueueUndoNotice(",
+            "handledQueueUndo",
+            "nextPlayerNoticeId(",
         )
-        val queueUndoEffect = source.substringAfter("LaunchedEffect(queueUndo, captureResult)")
+        assertTrue(
+            "队列撤销提示 id 使用 player-queue-undo 序号前缀",
+            feedbackRaw.contains("nextPlayerNoticeId(\"player-queue-undo\""),
+        )
+        val queueUndoEffect = source.substringAfter("LaunchedEffect(queueUndo)")
             .substringBefore("val centerControlsContent")
-        assertTrue(
-            "队列撤销 Snackbar 必须使用 Long 时长便于用户完成撤销",
-            queueUndoEffect.contains("SnackbarDuration.Long") &&
-                !queueUndoEffect.contains("SnackbarDuration.Short"),
+        assertSourceContainsAll(
+            "队列撤销提示必须携带撤销动作并经全局提示投递",
+            queueUndoEffect,
+            "AppNoticeAction(label = undoActionLabel)",
+            "noticeController.post(",
         )
+        assertSourceContainsNone("队列撤销提示不得使用 Snackbar 时长", queueUndoEffect, "SnackbarDuration")
     }
 }

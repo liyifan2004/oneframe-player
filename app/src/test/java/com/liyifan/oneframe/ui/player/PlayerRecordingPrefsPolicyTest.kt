@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test.testing.KotlinSourceScanner；依赖主源码 ui.player.shouldShowRecordingResult 与 recording.ScreenRecordingAudioMode/ScreenRecordingPolicy
-[OUTPUT]: 导出 PlayerRecordingPrefsPolicyTest（录屏结果提示去重纯规则、API 26–28 内部声音不支持提示弹窗与焦点归还门禁、麦克风权限与流程彻底移除门禁、player_recording_prefs 仅记录 last_shown_result_id 且 IO 异步读写源码门禁）
+[OUTPUT]: 导出 PlayerRecordingPrefsPolicyTest（录屏结果提示去重纯规则、API 26–28 内部声音不支持与录音权限拒绝提示改 AppConfirmSheet 及调用点 rememberFocusReturnOnDismiss 焦点归还门禁、麦克风权限与流程彻底移除门禁、player_recording_prefs 仅记录 last_shown_result_id 且 IO 异步读写源码门禁）
 [POS]: test/ui/player 的录屏入口规则单元测试。锁定 player_recording_prefs 读取不阻塞主线程、异步加载完成前不误判提示、同结果只提示一次、录屏不再请求麦克风权限且 API 26–28 给出内部声音不支持提示并归还焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,16 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+
+private fun assertSourceAll(label: String, source: String, vararg tokens: String) {
+    val missing = tokens.filterNot(source::contains)
+    assertTrue("$label：缺少 $missing", missing.isEmpty())
+}
+
+private fun assertSourceNone(label: String, source: String, vararg tokens: String) {
+    val found = tokens.filter(source::contains)
+    assertTrue("$label：不应出现 $found", found.isEmpty())
+}
 
 class PlayerRecordingPrefsPolicyTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -37,33 +47,57 @@ class PlayerRecordingPrefsPolicyTest {
     @Test
     fun legacy_audio_unsupported_dialog_guides_api_26_to_28_and_returns_focus() {
         val recording = source("ui/player/PlayerScreenRecording.kt")
-        assertTrue(
+        assertSourceAll(
             "API 29+ 以内部播放音频模式直接授权，API 26–28 先展示版本提示弹窗",
-            recording.contains("ScreenRecordingPolicy.audioMode(Build.VERSION.SDK_INT) == ScreenRecordingAudioMode.INTERNAL_PLAYBACK") &&
-                recording.contains("var showLegacyAudioDialog by rememberSaveable { mutableStateOf(false) }") &&
-                recording.contains("PlayerRecordingLegacyAudioDialog(") &&
-                recording.contains("showLegacyAudioDialog = true"),
+            recording,
+            "ScreenRecordingPolicy.audioMode(Build.VERSION.SDK_INT) == ScreenRecordingAudioMode.INTERNAL_PLAYBACK",
+            "var showLegacyAudioDialog by rememberSaveable { mutableStateOf(false) }",
+            "PlayerRecordingLegacyAudioDialog(",
+            "showLegacyAudioDialog = true",
         )
-        assertTrue(
+        assertSourceAll(
             "弹窗确认后保持 consentPending 并启动屏幕捕获授权",
-            recording.contains("showLegacyAudioDialog = false") &&
-                recording.contains("consentPending = true") &&
-                recording.contains("launchProjectionConsent()"),
+            recording,
+            "showLegacyAudioDialog = false",
+            "consentPending = true",
+            "launchProjectionConsent()",
         )
-        assertTrue(
-            "版本提示弹窗包含 heading、polite liveRegion 与四项文案资源",
-            recording.contains("modifier = Modifier.semantics { heading() }") &&
-                recording.contains("modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }") &&
-                recording.contains("R.string.player_record_internal_audio_unsupported_title") &&
-                recording.contains("R.string.player_record_internal_audio_unsupported_message") &&
-                recording.contains("R.string.player_record_internal_audio_unsupported_continue") &&
-                recording.contains("R.string.player_record_internal_audio_unsupported_cancel"),
+        val legacyBlock = recording.substringAfter("private fun PlayerRecordingLegacyAudioDialog")
+            .substringBefore("internal fun rememberScreenRecordingResultEffect")
+        assertSourceAll(
+            "版本提示弹窗改为 AppConfirmSheet 纯确认弹层并沿用四项文案资源",
+            legacyBlock,
+            "AppConfirmSheet(",
+            "AppConfirmSheetTexts(",
         )
-        assertTrue(
-            "版本提示弹窗接收并透传 returnFocusRequester",
-            recording.contains("returnFocusRequester: FocusRequester? = null") &&
-                recording.contains("returnFocusRequester = returnFocusRequester") &&
-                recording.contains("returnFocusRequester = dialogReturnFocusRequester"),
+        assertSourceNone(
+            "版本提示弹窗不得保留 AppAlertDialog 与 legacy 外观",
+            recording,
+            "AppAlertDialog(",
+            "MaterialTheme.",
+            "appColors.",
+        )
+        assertSourceAll(
+            "版本提示弹窗沿用四项文案资源",
+            recording,
+            "R.string.player_record_internal_audio_unsupported_title",
+            "R.string.player_record_internal_audio_unsupported_message",
+            "R.string.player_record_internal_audio_unsupported_continue",
+            "R.string.player_record_internal_audio_unsupported_cancel",
+        )
+        assertSourceAll(
+            "弹窗焦点归还改由调用点 rememberFocusReturnOnDismiss 接入真实主播放键请求器",
+            recording,
+            "rememberFocusReturnOnDismiss(",
+            "visible = showLegacyAudioDialog",
+            "visible = showAudioPermissionDeniedDialog",
+            "restoreRequester = dialogReturnFocusRequester",
+        )
+        assertSourceNone(
+            "弹窗不再经对话框参数透传 returnFocusRequester",
+            recording,
+            "returnFocusRequester: FocusRequester? = null",
+            "returnFocusRequester = returnFocusRequester",
         )
     }
 
@@ -126,9 +160,12 @@ class PlayerRecordingPrefsPolicyTest {
     fun recording_dialog_shares_attached_return_focus_requester() {
         val source = source("ui/player/PlayerScreenRecording.kt")
         assertTrue(
-            "版本提示弹窗调用点透传 dialogReturnFocusRequester",
+            "版本提示弹窗与录音权限拒绝弹窗的焦点归还经调用点 rememberFocusReturnOnDismiss 接入 dialogReturnFocusRequester",
             source.contains("PlayerRecordingLegacyAudioDialog(") &&
-                source.contains("returnFocusRequester = dialogReturnFocusRequester"),
+                source.contains("rememberFocusReturnOnDismiss(") &&
+                source.contains("visible = showLegacyAudioDialog") &&
+                source.contains("visible = showAudioPermissionDeniedDialog") &&
+                source.contains("restoreRequester = dialogReturnFocusRequester"),
         )
         assertTrue(
             "控制器由调用方传入实际可见触发节点的焦点归还器，不再挂载 0dp 不可见焦点锚点",

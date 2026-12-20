@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 MainActivity.buildStartupContentState 与 domain.AppThemeId；读取 ui/player、MainActivity.kt 与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerRound21StructureTest（移除当前媒体弹窗进行中状态、防重复提交与可逆移除路径门禁、播放器文案分隔符模板化、录屏弹窗焦点归还可见主播放键、配置重建首帧主题读取内存设置与启动状态纯规则）
+[OUTPUT]: 导出 PlayerRound21StructureTest（移除当前媒体弹窗进行中状态、防重复提交与可逆移除路径门禁、播放器文案分隔符模板化、录屏弹窗焦点经调用点 rememberFocusReturnOnDismiss 归还可见主播放键、配置重建首帧主题读取内存设置与启动状态纯规则）
 [POS]: test/ui/player 的第二十一轮验收结构门禁。经词法遮蔽锁定移除弹窗进度态、可见焦点归还、分隔符资源化与启动主题缓存刷新。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -164,10 +164,12 @@ class PlayerRound21StructureTest {
             recording.contains(".focusTarget()") || recording.contains("Spacing.none"),
         )
         assertTrue(
-            "录屏控制器接收并透传调用方提供的可见焦点请求器",
+            "录屏控制器接收调用方提供的可见焦点请求器并经受控调用点 rememberFocusReturnOnDismiss 归还焦点",
             recording.contains("dialogReturnFocusRequester: FocusRequester,") &&
-                recording.contains("returnFocusRequester = dialogReturnFocusRequester") &&
-                recording.contains("dialogReturnFocusRequester = dialogReturnFocusRequester"),
+                recording.contains("rememberFocusReturnOnDismiss(") &&
+                recording.contains("restoreRequester = dialogReturnFocusRequester") &&
+                recording.contains("dialogReturnFocusRequester = dialogReturnFocusRequester") &&
+                !recording.contains("returnFocusRequester = dialogReturnFocusRequester"),
         )
         val screen = source("ui/player/PlayerScreen.kt")
         val layout = source("ui/player/PlayerScreenLayout.kt")
