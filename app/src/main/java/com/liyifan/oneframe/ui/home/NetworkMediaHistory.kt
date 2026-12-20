@@ -21,7 +21,7 @@ data class NetworkMediaEntry(
     val lastUsedAt: Long = 0L,
 )
 
-/** 删除前快照：保存规范化排序前的完整列表与原条目位置，供撤销 Snackbar 按原索引插回。 */
+/** 删除前快照：保存规范化排序前的完整列表与原条目位置，供会话内撤销提示按原索引插回。 */
 data class NetworkMediaRemovalSnapshot(
     val entries: List<NetworkMediaEntry>,
     val removed: NetworkMediaEntry,

@@ -1,9 +1,9 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation（含 clickable 与 MutableInteractionSource）、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源、ui.components（AppMediaCard、SectionHeader、AppTextButton、interactivePointerIcon）、ui.formatDuration、ui.theme（含 rememberAppFocusIndicationForShape 与 tvFocusScale）、ui.focus（FocusRequester、focusRequester、focusRestorer）、data（MediaItemEntity、progressFraction）、domain；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose foundation（clickable、MutableInteractionSource、RoundedCornerShape、布局/LazyRow）、Material3.Text、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源、ui.components（AppButton、AppButtonVariant、AppMediaCard、SectionHeader、HapticTier、appHaptic、interactivePointerIcon）、ui.formatDuration、ui.theme（AppRadii、AppIconSize、AppSpacing、AppTextStyles、Spacing、appDesignPalette、rememberAppFocusIndication、tabular）、ui.focus（focusRestorer）、data（MediaItemEntity、progressFraction）、domain
 [OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel
-[POS]: ui/home 的横向轨道层。FavoriteCard 与 RecentCard 进度比例复用 MediaItemEntity.progressFraction()，缩略图/时长角标/续播进度条/两行标题/元信息统一经共享 AppMediaCard 渲染（16:9、shapes.medium、AppIconSize.s24 与 4dp 标题元信息间距），卡片外层不做圆角裁切（缩略图与形状由 AppMediaCard 自身承载），保留 MutableInteractionSource + rememberAppFocusIndicationForShape(shapes.medium) 焦点环、clickable Role.Button/onClickLabel、tvFocusScale 与 interactivePointerIcon；最近播放与收藏轨道标题统一复用 SectionHeader（titleMedium + heading 语义），最近播放「查看全部」与常规次级色「清空」（清空按钮在常规字号 trailing 与字号倍率 ≥1.3 堆叠两条分支均透传 clearFocusRequester，仅在非空时挂 Modifier.focusRequester 供清空确认弹窗关闭后归还焦点；危险错误色仅用于确认弹窗内确认按钮）在常规字号下作为 trailing、字号倍率 ≥1.3 时操作移至标题下方，按钮单行不压缩并保留 48dp 热区；收藏卡片展示位置与类型元信息，不再展示已播放位置文本；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；全部可见文案取自字符串/复数资源；AppTextButton 内文案继承共享 labelLarge 样式不显式覆盖字号字重。
+[POS]: ui/home 的横向轨道层。FavoriteCard 与 RecentCard 进度比例复用 MediaItemEntity.progressFraction()，缩略图/时长角标/续播进度条/两行标题/元信息统一经共享 AppMediaCard 渲染（16:9、AppRadii.card 圆角、AppIconSize.control 图标尺寸、item 字阶标题与 caption 字阶元信息），卡片外层不做圆角裁切，保留 MutableInteractionSource + rememberAppFocusIndication(cornerRadius = AppRadii.card) 焦点环、clickable Role.Button/onClickLabel、appHaptic(HapticTier.TAP) 与 interactivePointerIcon；最近播放与收藏轨道标题统一复用 SectionHeader，最近播放「查看全部」与「清空」分别使用 AppButton Ghost 与 Destructive 变体，常规字号放 trailing、字号倍率 ≥1.3 时操作移至标题下方；收藏卡片展示位置与类型元信息；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；全部可见文案取自字符串/复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
+*/
 
 package com.liyifan.oneframe.ui.home
 
@@ -16,19 +16,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -46,18 +43,22 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.MediaWatchStatus
 import com.liyifan.oneframe.domain.MediaWatchStatusPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.ui.components.AppButton
+import com.liyifan.oneframe.ui.components.AppButtonVariant
 import com.liyifan.oneframe.ui.components.AppMediaCard
-import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.SectionHeader
+import com.liyifan.oneframe.ui.components.appHaptic
 import com.liyifan.oneframe.ui.components.interactivePointerIcon
 import com.liyifan.oneframe.ui.formatDuration
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
+import com.liyifan.oneframe.ui.theme.appDesignPalette
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 import com.liyifan.oneframe.ui.theme.tabular
-import com.liyifan.oneframe.ui.theme.tvFocusScale
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -66,7 +67,6 @@ internal fun RecentRail(
     onPlayItem: (Long) -> Unit,
     onHistoryClick: () -> Unit,
     onClearRequest: () -> Unit,
-    clearFocusRequester: FocusRequester? = null,
 ) {
     val stackHeaderActions = LocalDensity.current.fontScale >= LargeRecentHeaderFontScaleThreshold
     Column {
@@ -84,7 +84,6 @@ internal fun RecentRail(
                         hasItems = items.isNotEmpty(),
                         onHistoryClick = onHistoryClick,
                         onClearRequest = onClearRequest,
-                        clearFocusRequester = clearFocusRequester,
                     )
                 }
             }
@@ -96,7 +95,6 @@ internal fun RecentRail(
                         hasItems = items.isNotEmpty(),
                         onHistoryClick = onHistoryClick,
                         onClearRequest = onClearRequest,
-                        clearFocusRequester = clearFocusRequester,
                     )
                 },
             )
@@ -126,43 +124,22 @@ private fun RecentRailActions(
     hasItems: Boolean,
     onHistoryClick: () -> Unit,
     onClearRequest: () -> Unit,
-    clearFocusRequester: FocusRequester? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
-        AppTextButton(
+        AppButton(
+            text = stringResource(R.string.home_view_all),
             onClick = onHistoryClick,
-            modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-        ) {
-            Text(
-                text = stringResource(R.string.home_view_all),
-                color = appColors.textSecondary,
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
+            variant = AppButtonVariant.Ghost,
+        )
         if (hasItems) {
-            AppTextButton(
+            AppButton(
+                text = stringResource(R.string.home_clear),
                 onClick = onClearRequest,
-                modifier = Modifier
-                    .heightIn(min = AppComponentTokens.TouchTarget)
-                    .then(
-                        if (clearFocusRequester != null) {
-                            Modifier.focusRequester(clearFocusRequester)
-                        } else {
-                            Modifier
-                        },
-                    ),
-            ) {
-                Text(
-                    text = stringResource(R.string.home_clear),
-                    color = appColors.textSecondary,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
+                variant = AppButtonVariant.Destructive,
+            )
         }
     }
 }
@@ -184,15 +161,11 @@ internal fun FavoritesRail(
                 items.size,
             ),
             trailing = {
-                AppTextButton(
+                AppButton(
+                    text = stringResource(R.string.home_view_all),
                     onClick = onFavoritesClick,
-                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_view_all),
-                        color = appColors.textSecondary,
-                    )
-                }
+                    variant = AppButtonVariant.Ghost,
+                )
             },
         )
         Spacer(Modifier.height(Spacing.s4))
@@ -244,14 +217,15 @@ internal fun FavoriteCard(
     )
     val cardWidth = ScreenLayoutPolicy.recentCardWidthDp(LocalDensity.current.fontScale)
     val playLabel = stringResource(R.string.home_play_action)
+    val palette = appDesignPalette
+    val cardShape = RoundedCornerShape(AppRadii.card)
     val interactionSource = remember { MutableInteractionSource() }
-    val focusIndication = rememberAppFocusIndicationForShape(MaterialTheme.shapes.medium)
-    val focusScale = Modifier.tvFocusScale(interactionSource)
+    val focusIndication = rememberAppFocusIndication(cornerRadius = AppRadii.card, drawPressOverlay = true)
     Column(
         modifier = Modifier
             .width(cardWidth.dp)
-            .then(focusScale)
             .interactivePointerIcon()
+            .appHaptic(HapticTier.TAP)
             .clickable(
                 interactionSource = interactionSource,
                 indication = focusIndication,
@@ -267,16 +241,16 @@ internal fun FavoriteCard(
             durationMs = item.durationMs,
             progressFraction = progress,
             thumbnailAspectRatio = 16f / 9f,
-            shape = MaterialTheme.shapes.medium,
-            thumbnailShape = MaterialTheme.shapes.medium,
-            thumbnailIconSize = com.liyifan.oneframe.ui.theme.AppIconSize.s24,
-            titleStyle = MaterialTheme.typography.titleMedium.tabular(),
+            shape = cardShape,
+            thumbnailShape = cardShape,
+            thumbnailIconSize = AppIconSize.control,
+            titleStyle = AppTextStyles.item.tabular(),
             meta = {
                 Column {
                     Text(
                         text = metaLabel,
-                        style = MaterialTheme.typography.bodySmall.tabular(),
-                        color = appColors.textTertiary,
+                        style = AppTextStyles.caption.tabular(),
+                        color = palette.textSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -307,14 +281,15 @@ internal fun RecentCard(
     }
     val cardWidth = ScreenLayoutPolicy.recentCardWidthDp(LocalDensity.current.fontScale)
     val playLabel = stringResource(R.string.home_play_action)
+    val palette = appDesignPalette
+    val cardShape = RoundedCornerShape(AppRadii.card)
     val interactionSource = remember { MutableInteractionSource() }
-    val focusIndication = rememberAppFocusIndicationForShape(MaterialTheme.shapes.medium)
-    val focusScale = Modifier.tvFocusScale(interactionSource)
+    val focusIndication = rememberAppFocusIndication(cornerRadius = AppRadii.card, drawPressOverlay = true)
     Column(
         modifier = Modifier
             .width(cardWidth.dp)
-            .then(focusScale)
             .interactivePointerIcon()
+            .appHaptic(HapticTier.TAP)
             .clickable(
                 interactionSource = interactionSource,
                 indication = focusIndication,
@@ -330,15 +305,15 @@ internal fun RecentCard(
             durationMs = item.durationMs,
             progressFraction = progress,
             thumbnailAspectRatio = 16f / 9f,
-            shape = MaterialTheme.shapes.medium,
-            thumbnailShape = MaterialTheme.shapes.medium,
-            thumbnailIconSize = com.liyifan.oneframe.ui.theme.AppIconSize.s24,
-            titleStyle = MaterialTheme.typography.titleMedium.tabular(),
+            shape = cardShape,
+            thumbnailShape = cardShape,
+            thumbnailIconSize = AppIconSize.control,
+            titleStyle = AppTextStyles.item.tabular(),
             meta = {
                 Text(
                     text = progressLabel,
-                    style = MaterialTheme.typography.bodySmall.tabular(),
-                    color = appColors.textTertiary,
+                    style = AppTextStyles.caption.tabular(),
+                    color = palette.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="search_message_history_cleared">
+        <item quantity="one">已清空 %1$d 条搜索历史</item>
+        <item quantity="other">已清空 %1$d 条搜索历史</item>
+    </plurals>
+</resources>

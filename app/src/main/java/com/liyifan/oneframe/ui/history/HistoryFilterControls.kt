@@ -1,23 +1,18 @@
 /*
-[INPUT]: 依赖 Compose foundation（Column/FlowRow/Row/horizontalScroll/布局/selectableGroup）、Material3（MaterialTheme）、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖 ui.components（ChoiceChip、TagFilterChip）、ui.theme（AppComponentTokens、AppSpacing、Spacing）、domain（HistoryFilter、TagSummary）
+[INPUT]: 依赖 Compose foundation（Column、FlowRow、fillMaxWidth、selection.selectableGroup）、runtime.Composable、ui.Modifier、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖 ui.components（ChoiceChip、TagFilterChip）、ui.theme（AppSpacing、Spacing）、domain（HistoryFilter、TagSummary）
 [OUTPUT]: 导出内部可组合 HistoryFilterChips 与 historyFilterLabel
-[POS]: ui/history 的筛选控件层。HistoryFilterChips 以 Column 分组（组间距 8dp）渲染共享 TagFilterChip 标签下拉入口（独立一行，无标签且未选中标签时隐藏）与单行横向滚动的类型单选芯片 Row（全部/视频/音频/收藏/未播完，selectableGroup 单选组、芯片间距 8dp、48dp 最小触达）；标签 FlowRow 与类型 Row 互不嵌套避免窄屏与 200% 字号裁切；共享标签芯片角色、操作提示、标签计数与焦点归还统一由 ui.components 提供；只接受状态与回调，不持有业务状态。
+[POS]: ui/history 的筛选控件层。HistoryFilterChips 以 Column 分组（组间距 8dp）渲染共享 TagFilterChip 标签下拉入口（独立一行 FlowRow，无标签且未选中标签时隐藏）与 FlowRow 换行的类型单选芯片（全部/视频/音频/收藏/未播完，selectableGroup 单选组、芯片间距与行距 8dp、ChoiceChip 自带 48dp 热区）；共享标签芯片角色、操作提示、标签计数与焦点归还统一由 ui.components 提供；只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.history
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -26,7 +21,6 @@ import com.liyifan.oneframe.domain.HistoryFilter
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.TagFilterChip
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 
@@ -68,20 +62,18 @@ internal fun HistoryFilterChips(
                 )
             }
         }
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s8),
         ) {
             HistoryFilter.entries.forEach { filter ->
                 ChoiceChip(
                     text = historyFilterLabel(filter),
                     selected = filter == selected,
                     onClick = { onSelect(filter) },
-                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-                    shape = MaterialTheme.shapes.small,
                 )
             }
         }

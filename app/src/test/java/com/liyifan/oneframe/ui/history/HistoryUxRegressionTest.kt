@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/history/HistoryScreen.kt、HistoryMediaItemRow.kt、HistoryRowMenu.kt 与 strings_history 中英资源
-[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、标记为已播完与重置进度均经确认弹窗且归还焦点（已播完 accent、重置 error）、日期分组标题 titleMedium 与 heading 语义及大字号条数下移独占一行、全部历史被隐藏空态（仅隐藏且已播放条目计数）与跳转隐藏媒体页、清空文本按钮移除显式 labelLarge 覆盖、清空弹窗范围/数量与 watched 语义文案、行内收藏星标与成功反馈文案、历史复用共享撤销 Snackbar 组件且无私有展示循环、错误态采用 EmptyState 默认中性样式与筛选 Column 分组独立 FlowRow 换行源码门禁，9 个用例）
-[POS]: test/ui/history 的交互与无障碍回归门禁。锁定 200% 横屏头部可滚动、重置进度需确认、清空范围明确与收藏反馈可见；历史行提取至 HistoryMediaItemRow.kt 后仍保留行内星标与重置确认焦点归还；日期分组标题与区块标题层级一致；错误态采用 EmptyState 默认中性样式，筛选标签与状态经 Column 分组且 FlowRow 互不嵌套。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing/KotlinSourceScanner；读取 ui/history/HistoryScreen.kt、HistoryMediaItemRow.kt、HistoryRowMenu.kt、HistoryViewModel.kt、HistoryExportAction.kt、HistoryFilterControls.kt、HistoryDateHeader.kt 与 strings_history / strings_w2_history 中英资源
+[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、可逆操作不再弹确认框且行菜单拆分为移出历史与重置观看进度（RotateCcw/CheckCircle/HistoryMenuItemTone.DESTRUCTIVE/ACCENT/AppIconButton hint 说明）、日期分组标题 AppTextStyles.heading 与 caption 计数及 heading 语义与大字号条数下移独占一行、全部历史被隐藏空态（仅隐藏且已播放条目计数）与跳转隐藏媒体页、顶栏清空/导出改为 AppButton Ghost 文字按钮且导出经全局提示、历史页使用 undoRepository.perform 与全局提示无私有 Snackbar 通道、错误态采用 EmptyState 默认中性样式与 appDesignPalette、空态唯一救援按钮统一 AppButton、筛选行 FlowRow 换行及中英资源键源码门禁，9 个用例）
+[POS]: test/ui/history 的交互与无障碍回归门禁。锁定头部可滚动、可逆操作直达执行并由全局撤销兜底、行菜单图标语义与文案差异、日期分组与区块标题层级一致、错误态采用 EmptyState 默认中性样式、空态主按钮与筛选 FlowRow 换行及新提示资源完整。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,88 +30,125 @@ class HistoryUxRegressionTest {
     }
 
     @Test
-    fun history_headers_scroll_and_reset_clear_confirmations_are_explicit() {
+    fun history_headers_scroll_and_reversible_actions_execute_without_confirm_dialogs() {
         val screen = source("ui/history/HistoryScreen.kt")
         val row = source("ui/history/HistoryMediaItemRow.kt")
+        val menu = source("ui/history/HistoryRowMenu.kt")
+        val viewModel = source("ui/history/HistoryViewModel.kt")
+        assertHistoryHeaderScrollsInList(screen)
+        assertHistoryClearExecutesWithoutDialog(screen)
+        assertHistoryRowActionsExecuteWithoutDialog(row)
+        assertHistoryRowFavoriteIndicator(row)
+        assertHistoryRowMenuActions(menu)
+        assertHistoryViewModelUsesUndoTransaction(viewModel)
+    }
+
+    private fun assertHistoryHeaderScrollsInList(screen: String) {
         assertTrue(
             "统计摘要与筛选芯片必须移入 LazyColumn 头部避免 200% 横屏挤占列表",
             screen.contains("item(key = \"history-header\", contentType = \"history-header\")") &&
                 screen.contains("header = headerContent"),
         )
+    }
+
+    private fun assertHistoryClearExecutesWithoutDialog(screen: String) {
         assertTrue(
-            "清空弹窗按筛选状态复数说明可见条数与全部总数",
-            screen.contains("history_clear_dialog_message_filtered") &&
-                screen.contains("history_clear_dialog_message_all") &&
-                screen.contains("pluralStringResource("),
+            "清空历史直接执行并依赖全局撤销提示，页面不得保留确认弹窗或清空回调包装",
+            screen.contains("onClearHistory = viewModel::clearHistory") &&
+                screen.contains("onClearRequest = onClearHistory") &&
+                !screen.contains("AppAlertDialog") &&
+                !screen.contains("history_clear_dialog_title") &&
+                !screen.contains("showClearDialog"),
         )
+    }
+
+    private fun assertHistoryRowActionsExecuteWithoutDialog(row: String) {
         assertTrue(
-            "重置进度必须经确认弹窗且归还行菜单触发按钮焦点",
-            row.contains("history_reset_progress_dialog_title") &&
-                row.contains("returnFocusRequester = rowMenuTriggerRequester") &&
-                row.contains("showResetConfirm = true") &&
-                row.contains("history_reset_progress_dialog_message"),
+            "标记已播完与重置进度直接回调 ViewModel，行层不得保留确认弹窗与确认文案",
+            row.contains("onMarkWatched = onMarkWatched") &&
+                row.contains("onResetProgress = onResetProgress") &&
+                !row.contains("AppAlertDialog") &&
+                !row.contains("showMarkWatchedConfirm") &&
+                !row.contains("showResetConfirm") &&
+                !row.contains("history_reset_progress_dialog_title"),
         )
-        assertTrue(
-            "标记为已播完必须经确认弹窗且归还行菜单触发按钮焦点",
-            row.contains("showMarkWatchedConfirm = true") &&
-                row.contains("history_mark_watched_dialog_title") &&
-                row.contains("history_mark_watched_dialog_message") &&
-                row.contains("history_mark_watched_confirm") &&
-                row.contains("returnFocusRequester = rowMenuTriggerRequester"),
-        )
+    }
+
+    private fun assertHistoryRowFavoriteIndicator(row: String) {
         assertTrue(
             "行标题在收藏时显示星标",
             row.contains("imageVector = AppIcons.Star") &&
                 row.contains("R.string.history_favorite_indicator"),
         )
+    }
+
+    private fun assertHistoryRowMenuActions(menu: String) {
         assertTrue(
-            "标记为已播完属于常态进度确认，确认按钮使用非危险 accent 色",
-            Regex(
-                """Text\(\s*text = stringResource\(R\.string\.history_mark_watched_confirm\),\s*color = appColors\.accent,?\s*\)""",
-            ).containsMatchIn(row),
+            "行菜单拆分出移出历史与重置观看进度两个独立项并使用新图标语义、语气枚举与 hint 说明",
+            menu.contains("R.string.history_action_remove_from_history") &&
+                menu.contains("R.string.history_action_reset_progress") &&
+                menu.contains("AppIcons.RotateCcw") &&
+                menu.contains("AppIcons.CheckCircle") &&
+                !menu.contains("AppIcons.Replay") &&
+                menu.contains("HistoryMenuItemTone.DESTRUCTIVE") &&
+                menu.contains("HistoryMenuItemTone.ACCENT") &&
+                menu.contains("AppIconButton(") &&
+                menu.contains("hint = moreActionsLabel") &&
+                menu.contains("AppIconButtonOptions(iconSize = AppIconSize.control)"),
         )
+    }
+
+    private fun assertHistoryViewModelUsesUndoTransaction(viewModel: String) {
         assertTrue(
-            "重置进度移出历史属于破坏性操作，确认按钮保留 error 色",
-            Regex(
-                """Text\(\s*text = stringResource\(R\.string\.history_reset_progress_confirm\),\s*color = appColors\.error,?\s*\)""",
-            ).containsMatchIn(row),
-        )
-        assertTrue(
-            "清空与重置确认弹窗标题均具备 heading 语义",
-            Regex("""modifier = Modifier\.semantics \{ heading\(\) \}""")
-                .findAll(screen + row)
-                .count() >= 2,
-        )
-        val menu = source("ui/history/HistoryRowMenu.kt")
-        assertTrue(
-            "HistoryRowMenu 支持外部传入触发按钮 FocusRequester",
-            menu.contains("triggerFocusRequester: FocusRequester? = null") &&
-                menu.contains("resolvedTriggerFocusRequester"),
+            "未播完进度与收藏行为保持撤销事务与全局提示",
+            viewModel.contains("undoRepository.perform(") &&
+                viewModel.contains("captureUpdated(UndoTable.MEDIA_ITEMS"),
         )
     }
 
     @Test
-    fun history_date_header_uses_section_level_title_with_heading_semantics() {
+    fun history_date_header_uses_design_typography_with_heading_semantics() {
         val header = source("ui/history/HistoryDateHeader.kt")
+        assertHistoryDateHeaderHeadingStyle(header)
+        assertHistoryDateHeaderCountStyle(header)
+        assertHistoryDateHeaderCountStacking(header)
+        assertHistoryDateHeaderFontScaleDecision()
+    }
+
+    private fun assertHistoryDateHeaderHeadingStyle(header: String) {
         assertTrue(
-            "日期分组标题与区块标题层级一致，使用 titleMedium 并保留 heading 语义、日期允许两行省略",
-            header.contains("style = MaterialTheme.typography.titleMedium") &&
-                !header.contains("style = MaterialTheme.typography.titleSmall") &&
+            "日期分组标题使用 AppTextStyles.heading 与 textPrimary 并保留 heading 语义、日期允许两行省略",
+            header.contains("style = AppTextStyles.heading") &&
+                header.contains("color = palette.textPrimary") &&
                 header.contains("heading()") &&
                 header.contains("maxLines = HISTORY_DATE_HEADER_MAX_LABEL_LINES") &&
                 header.contains("HISTORY_DATE_HEADER_MAX_LABEL_LINES = 2") &&
                 header.contains("TextOverflow.Ellipsis"),
         )
+    }
+
+    private fun assertHistoryDateHeaderCountStyle(header: String) {
         assertTrue(
-            "字体倍率 ≥1.3× 时条数经 Column 下移独占一行并允许两行省略，320dp 2.0× 中文完整日期可读",
-            header.contains("fun shouldStackHistoryDateHeaderCount(fontScale: Float): Boolean") &&
+            "日期计数使用 caption 等宽数字与 textSecondary，大字号经 Column 下移独占一行",
+            header.contains("style = AppTextStyles.caption.tabular()") &&
+                header.contains("color = palette.textSecondary") &&
+                header.contains("fun shouldStackHistoryDateHeaderCount(fontScale: Float): Boolean") &&
                 header.contains("fontScale >= HISTORY_DATE_HEADER_STACK_FONT_SCALE") &&
-                header.contains("HISTORY_DATE_HEADER_STACK_FONT_SCALE = 1.3f") &&
-                header.contains("if (stackCount) {") &&
+                header.contains("HISTORY_DATE_HEADER_STACK_FONT_SCALE = 1.3f"),
+        )
+    }
+
+    private fun assertHistoryDateHeaderCountStacking(header: String) {
+        assertTrue(
+            "日期计数使用 caption 等宽数字与 textSecondary，大字号经 Column 下移独占一行",
+            header.contains("if (stackCount) {") &&
                 header.contains("Column(") &&
                 header.contains("HISTORY_DATE_HEADER_MAX_COUNT_LINES = 2") &&
                 header.contains("shouldStackHistoryDateHeaderCount(LocalDensity.current.fontScale)"),
         )
+    }
+
+    private fun assertHistoryDateHeaderFontScaleDecision() {
         assertTrue("1.0× 与 1.29× 保持同行", !shouldStackHistoryDateHeaderCount(1.0f) && !shouldStackHistoryDateHeaderCount(1.29f))
         assertTrue("1.3× 与 2.0× 下移独占一行", shouldStackHistoryDateHeaderCount(1.3f) && shouldStackHistoryDateHeaderCount(2.0f))
     }
@@ -158,43 +195,56 @@ class HistoryUxRegressionTest {
     }
 
     @Test
-    fun history_clear_text_button_removes_explicit_label_large_override() {
+    fun history_top_bar_uses_text_buttons_and_global_notice_for_export() {
         val exportAction = source("ui/history/HistoryExportAction.kt")
-        val clearStart = exportAction.indexOf("internal fun HistoryTopBarActions(")
-        assertTrue("应找到 HistoryTopBarActions", clearStart >= 0)
-        val clearButton = exportAction.substring(clearStart, exportAction.indexOf("AppFocusIconButton(", clearStart))
         assertTrue(
-            "清空文本按钮不再显式覆盖 labelLarge，交由 AppTextButton 统一文字样式",
-            clearButton.contains("R.string.history_clear_action") &&
-                !clearButton.contains("MaterialTheme.typography.labelLarge"),
+            "顶栏清空与导出使用 AppButton Ghost 文字按钮并移除图标按钮与 Snackbar 队列",
+            exportAction.contains("R.string.history_clear_action") &&
+                exportAction.contains("R.string.history_export_action") &&
+                exportAction.contains("AppButtonVariant.Ghost") &&
+                exportAction.contains("AppButton(") &&
+                !exportAction.contains("AppFocusIconButton(") &&
+                !exportAction.contains("AppIcons.FileDownload") &&
+                !exportAction.contains("SnackbarHostState") &&
+                !exportAction.contains("Channel<"),
+        )
+        assertTrue(
+            "导出结果经 LocalAppNoticeController 投递全局提示",
+            exportAction.contains("LocalAppNoticeController.current") &&
+                exportAction.contains("AppNotice.plain(") &&
+                exportAction.contains("stateDescription = exportStateDescription"),
         )
     }
 
     @Test
-    fun history_reuses_shared_undo_snackbar_and_drops_private_snackbar_loop() {
+    fun history_uses_undo_repository_and_global_notice_without_private_snackbar_loop() {
         val screen = source("ui/history/HistoryScreen.kt")
-        val messages = source("ui/history/HistoryMessages.kt")
+        val viewModel = source("ui/history/HistoryViewModel.kt")
         assertTrue(
-            "历史页必须经共享模型映射与 showAppUndoSnackbar 展示并复用 AppUndoSnackbarHost",
-            screen.contains("toAppUndoSnackbarMessage(") &&
-                screen.contains("showAppUndoSnackbar(") &&
-                screen.contains("AppUndoSnackbarHost(hostState = snackbarHostState)") &&
-                screen.contains("viewModel.messages.collectLatest") &&
+            "历史页不得再持有 Snackbar 宿主或收集页面消息流",
+            !screen.contains("SnackbarHostState") &&
+                !screen.contains("AppUndoSnackbarHost") &&
+                !screen.contains("showAppUndoSnackbar") &&
+                !screen.contains("snackbarHostState") &&
+                !screen.contains("viewModel.messages") &&
                 !screen.contains("AppSnackbarHost("),
         )
         assertTrue(
-            "HistoryMessages 只保留业务消息与共享模型映射，不得再直接操作 SnackbarHostState",
-            messages.contains("AppUndoSnackbarMessage") &&
-                messages.contains("resolveAppSnackbarText(") &&
-                !messages.contains("SnackbarHostState") &&
-                !messages.contains("showSnackbar(") &&
-                !messages.contains("SnackbarDuration") &&
-                !messages.contains("currentSnackbarData"),
+            "历史 ViewModel 撤销全部经 UndoRepository.perform 且提示默认走 AppNoticeBus",
+            viewModel.contains("undoRepository.perform(") &&
+                viewModel.contains("AppNoticeBus::post") &&
+                viewModel.contains("noticeSink(AppNotice.plain(") &&
+                !viewModel.contains("HistoryUndoSlot") &&
+                !viewModel.contains("HistoryMessage"),
+        )
+        assertFalse(
+            "旧 HistoryMessages.kt 页面消息模型必须删除",
+            File(mainJavaDir, "com/liyifan/oneframe/ui/history/HistoryMessages.kt").exists(),
         )
     }
 
     @Test
-    fun history_error_state_uses_neutral_empty_state_style() {
+    fun history_error_state_uses_neutral_empty_state_style_and_design_palette() {
         val screen = source("ui/history/HistoryScreen.kt")
         assertTrue(
             "历史错误态保留 ErrorOutline 图标",
@@ -212,9 +262,13 @@ class HistoryUxRegressionTest {
             "历史错误态不得绕过语义 token 使用 MaterialTheme.colorScheme.errorContainer",
             screen.contains("MaterialTheme.colorScheme.errorContainer"),
         )
+        assertFalse(
+            "历史页不得保留旧 appColors 访问器",
+            screen.contains("appColors."),
+        )
         assertTrue(
-            "历史页保留 appColors 导入",
-            screen.contains("import com.liyifan.oneframe.ui.theme.appColors"),
+            "历史页使用新设计色板 appDesignPalette",
+            screen.contains("appDesignPalette"),
         )
     }
 
@@ -225,66 +279,79 @@ class HistoryUxRegressionTest {
             "历史页单按钮空态与错误态不得使用 AppSecondaryButton",
             screen.contains("AppSecondaryButton"),
         )
+        assertFalse(
+            "历史页空态与错误态不再使用旧 AppPrimaryButton",
+            screen.contains("AppPrimaryButton"),
+        )
         listOf(
             "history_retry",
             "history_back_to_library",
             "history_view_all",
         ).forEach { key ->
             assertTrue(
-                "历史页空态救援动作 $key 必须使用 AppPrimaryButton",
-                Regex("""AppPrimaryButton\(\s*text = stringResource\(R\.string\.$key\)""")
+                "历史页空态救援动作 $key 必须使用 AppButton 主按钮",
+                Regex("""AppButton\(\s*text = stringResource\(R\.string\.$key\)""")
                     .containsMatchIn(screen),
             )
         }
     }
 
     @Test
-    fun history_filter_chips_scroll_in_one_row() {
+    fun history_filter_chips_wrap_with_flow_row() {
         val controls = source("ui/history/HistoryFilterControls.kt")
         assertTrue(
-            "历史筛选类型芯片必须单行横向滚动，不再换行",
-            controls.contains(".horizontalScroll(rememberScrollState())") &&
+            "历史筛选类型芯片改为 FlowRow 换行并保留单选分组与共享标签筛选",
+            Regex("""\bFlowRow\(""").findAll(controls).count() >= 2 &&
                 controls.contains(".selectableGroup()") &&
-                controls.contains("ChoiceChip("),
+                controls.contains("ChoiceChip(") &&
+                controls.contains("TagFilterChip("),
         )
-        assertTrue("标签筛选仍保留", controls.contains("TagFilterChip("))
         assertFalse(
-            "历史筛选行不得嵌套 FlowRow",
-            Regex("""FlowRow\([\s\S]{0,260}FlowRow\(""").containsMatchIn(controls),
+            "历史筛选行不得再使用单行横向滚动",
+            controls.contains("horizontalScroll"),
         )
     }
 
     @Test
-    fun history_strings_cover_confirmations_feedback_and_scope_in_both_locales() {
-        listOf("values" to "values/strings_history.xml", "values-en" to "values-en/strings_history.xml")
-            .forEach { (locale, path) ->
-                val xml = resource(path)
-                listOf(
-                    "history_clear_dialog_message_all",
-                    "history_clear_dialog_message_filtered",
-                    "history_reset_progress_dialog_title",
-                    "history_reset_progress_dialog_message",
-                    "history_reset_progress_confirm",
-                    "history_mark_watched_dialog_title",
-                    "history_mark_watched_dialog_message",
-                    "history_mark_watched_confirm",
-                    "history_favorite_indicator",
-                    "history_message_favorited_format",
-                    "history_message_unfavorited_format",
-                ).forEach { key ->
-                    assertTrue("$locale 缺少 $key", xml.contains("\"$key\""))
-                }
+    fun history_strings_cover_actions_undo_summaries_and_watched_terminology() {
+        listOf(
+            "values" to Pair("values/strings_history.xml", "values/strings_w2_history.xml"),
+            "values-en" to Pair("values-en/strings_history.xml", "values-en/strings_w2_history.xml"),
+        ).forEach { (locale, paths) ->
+            val legacyXml = resource(paths.first)
+            val newXml = resource(paths.second)
+            listOf(
+                "history_favorite_indicator",
+                "history_message_favorited_format",
+                "history_message_unfavorited_format",
+                "history_message_remove_failed",
+                "history_message_hide_failed",
+                "history_message_clear_failed",
+            ).forEach { key ->
+                assertTrue("$locale 缺少 $key", legacyXml.contains("\"$key\""))
             }
-        val zh = resource("values/strings_history.xml")
-        val en = resource("values-en/strings_history.xml")
-        assertTrue("中文清空文案需澄清已播完标记会清除", zh.contains("已播完标记"))
-        assertFalse("历史文案不得再使用旧术语已看完", zh.contains("已看完"))
-        assertTrue("中文历史未播完进度文案使用看到而非播放中", zh.contains("<string name=\"history_progress_watched\">看到 %1${'$'}s</string>"))
-        assertTrue("中文历史进度状态描述使用未播完而非播放中", zh.contains("<string name=\"history_state_in_progress\">未播完</string>"))
-        assertTrue("英文历史未播完进度文案使用 Watched", en.contains("<string name=\"history_progress_watched\">Watched %1${'$'}s</string>"))
-        assertTrue("英文历史进度状态描述不复用 Playing", en.contains("<string name=\"history_state_in_progress\">In progress</string>"))
-        assertTrue("中文清空文案需说明未播完进度保留", zh.contains("未播完的播放进度仍会保留"))
-        assertTrue("英文清空文案需说明 finished marks", en.contains("Finished marks"))
-        assertFalse("旧清空文案不得再无条件声称进度保留", en.contains("Playback progress will be kept."))
+            listOf(
+                "history_export_action",
+                "history_action_remove_from_history",
+                "history_action_reset_progress",
+                "history_undo_summary_clear",
+                "history_undo_summary_removed_format",
+                "history_undo_summary_hidden_format",
+                "history_undo_summary_mark_watched_format",
+                "history_undo_summary_reset_progress_format",
+            ).forEach { key ->
+                assertTrue("$locale 缺少新提示资源 $key", newXml.contains("\"$key\""))
+            }
+        }
+        val zhLegacy = resource("values/strings_history.xml")
+        val enLegacy = resource("values-en/strings_history.xml")
+        val zhNew = resource("values/strings_w2_history.xml")
+        assertFalse("历史文案不得再使用旧术语已看完", zhLegacy.contains("已看完") || zhNew.contains("已看完"))
+        assertTrue("中文历史未播完进度文案使用看到而非播放中", zhLegacy.contains("<string name=\"history_progress_watched\">看到 %1${'$'}s</string>"))
+        assertTrue("中文历史进度状态描述使用未播完而非播放中", zhLegacy.contains("<string name=\"history_state_in_progress\">未播完</string>"))
+        assertTrue("英文历史未播完进度文案使用 Watched", enLegacy.contains("<string name=\"history_progress_watched\">Watched %1${'$'}s</string>"))
+        assertTrue("英文历史进度状态描述不复用 Playing", enLegacy.contains("<string name=\"history_state_in_progress\">In progress</string>"))
+        assertTrue("中文新文案说明移出历史保留进度", zhNew.contains("移出历史（保留进度）"))
+        assertTrue("中文新文案说明重置观看进度清零并移出", zhNew.contains("重置观看进度（清零并移出）"))
     }
 }

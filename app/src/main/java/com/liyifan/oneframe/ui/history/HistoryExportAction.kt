@@ -1,38 +1,26 @@
 /*
-[INPUT]: 依赖 Compose Material3（IconButton、Icon、SnackbarHostState、TextButton、Text）、图标 AppIcons.FileDownload、foundation 布局（size、heightIn）、semantics.stateDescription、runtime（Composable、LaunchedEffect、remember、rememberUpdatedState）、ui.res.stringResource、ui.focus（FocusRequester、focusRequester）与 R.string 的 history_* 字符串资源；依赖同包 HistoryEntry、HistoryPlaylistExport、rememberHistoryPlaylistExport、historyPlaylistEntries；依赖 ui.theme（appColors）；依赖 kotlinx.coroutines.channels.Channel 与 flow.receiveAsFlow；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
+[INPUT]: 依赖 Compose runtime（Composable、getValue、rememberUpdatedState）、ui.Modifier、ui.res（pluralStringResource、stringResource）、semantics.stateDescription、R.string/R.plurals 的 history_* 字符串资源、ui.notice（AppNotice、LocalAppNoticeController）、ui.components（AppButton、AppButtonOptions、AppButtonVariant）；依赖同包 HistoryEntry、HistoryPlaylistExport、rememberHistoryPlaylistExport、historyPlaylistEntries
 [OUTPUT]: 导出 HistoryPlaylistExportAction、rememberHistoryPlaylistExportAction 与 HistoryTopBarActions
-[POS]: ui/history 的导出入口与消息协调层。rememberHistoryPlaylistExportAction 用独立 Channel 串行展示导出结果 Snackbar，不调用 dismiss 以免打断当前撤销或失败消息；HistoryRoute 把当前可见历史条目快照交给导出协调器；HistoryTopBarActions 渲染顶栏 48dp 导出图标按钮与清空文本按钮（清空按钮文字移除显式 labelLarge 覆盖交由 AppTextButton 统一文字样式，可选 clearFocusRequester 供弹窗关闭归还焦点），导出中或可见条目为空时禁用导出并更新复数 stateDescription。
+[POS]: ui/history 的导出入口与顶栏操作层。rememberHistoryPlaylistExportAction 把当前可见历史条目快照交给导出协调器，导出成功/失败结果经 LocalAppNoticeController 投递全局提示；HistoryTopBarActions 在历史页有记录时渲染顶栏「清空」与「导出」两个 AppButton ghost 文字按钮，导出中或可见条目为空时禁用导出并用复数 stateDescription 播报范围。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.history
 
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
-import com.liyifan.oneframe.ui.components.AppTextButton
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppIconSize
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.appColors
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.receiveAsFlow
+import com.liyifan.oneframe.ui.components.AppButton
+import com.liyifan.oneframe.ui.components.AppButtonOptions
+import com.liyifan.oneframe.ui.components.AppButtonVariant
+import com.liyifan.oneframe.ui.notice.AppNotice
+import com.liyifan.oneframe.ui.notice.LocalAppNoticeController
 
 internal class HistoryPlaylistExportAction(
     val isExporting: Boolean,
@@ -41,17 +29,15 @@ internal class HistoryPlaylistExportAction(
 
 @Composable
 internal fun rememberHistoryPlaylistExportAction(
-    snackbarHostState: SnackbarHostState,
     visibleEntries: List<HistoryEntry>,
 ): HistoryPlaylistExportAction {
-    val exportMessages = remember { Channel<String>(Channel.UNLIMITED) }
-    LaunchedEffect(exportMessages) {
-        exportMessages.receiveAsFlow().collect { text ->
-            snackbarHostState.showSnackbar(text)
-        }
-    }
+    val noticeController = LocalAppNoticeController.current
     val playlistExport = rememberHistoryPlaylistExport(
-        onMessage = { text -> exportMessages.trySend(text) },
+        onMessage = { text ->
+            noticeController.post(
+                AppNotice.plain(id = HISTORY_EXPORT_RESULT_NOTICE_ID, text = text),
+            )
+        },
     )
     val sourceName = stringResource(R.string.history_export_source_name)
     val latestEntries by rememberUpdatedState(visibleEntries)
@@ -63,6 +49,8 @@ internal fun rememberHistoryPlaylistExportAction(
     )
 }
 
+private const val HISTORY_EXPORT_RESULT_NOTICE_ID = "history-export-result"
+
 @Composable
 internal fun HistoryTopBarActions(
     hasEntries: Boolean,
@@ -70,26 +58,13 @@ internal fun HistoryTopBarActions(
     isExportingPlaylist: Boolean,
     onClearRequest: () -> Unit,
     onExportPlaylist: () -> Unit,
-    clearFocusRequester: FocusRequester? = null,
 ) {
     if (!hasEntries) return
-    AppTextButton(
+    AppButton(
+        text = stringResource(R.string.history_clear_action),
         onClick = onClearRequest,
-        modifier = Modifier
-            .heightIn(min = AppComponentTokens.TouchTarget)
-            .then(
-                if (clearFocusRequester != null) {
-                    Modifier.focusRequester(clearFocusRequester)
-                } else {
-                    Modifier
-                },
-            ),
-    ) {
-        Text(
-            text = stringResource(R.string.history_clear_action),
-            color = appColors.textSecondary,
-        )
-    }
+        variant = AppButtonVariant.Ghost,
+    )
     val exportEnabled = visibleEntryCount > 0 && !isExportingPlaylist
     val exportStateDescription = if (isExportingPlaylist) {
         stringResource(R.string.history_export_playlist_state_exporting)
@@ -100,18 +75,11 @@ internal fun HistoryTopBarActions(
             visibleEntryCount,
         )
     }
-    AppFocusIconButton(
+    AppButton(
+        text = stringResource(R.string.history_export_action),
         onClick = onExportPlaylist,
-        enabled = exportEnabled,
-        modifier = Modifier
-            .size(AppComponentTokens.IconButtonSize)
-            .semantics { stateDescription = exportStateDescription },
-    ) {
-        Icon(
-            imageVector = AppIcons.FileDownload,
-            contentDescription = stringResource(R.string.history_export_playlist),
-            tint = if (exportEnabled) appColors.textSecondary else appColors.textTertiary,
-            modifier = Modifier.size(AppIconSize.s24),
-        )
-    }
+        variant = AppButtonVariant.Ghost,
+        options = AppButtonOptions(enabled = exportEnabled),
+        modifier = Modifier.semantics { stateDescription = exportStateDescription },
+    )
 }

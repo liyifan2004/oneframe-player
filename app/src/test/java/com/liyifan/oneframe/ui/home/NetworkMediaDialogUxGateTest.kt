@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.home.shouldAutoFocusNetworkMediaInput 与 ui/home/NetworkMediaDialog.kt、ui/home/HomeScreen.kt 源码
-[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、写盘挂起 IO 调度与互斥串行化/失败回滚与失败提示、统一错误槽/FlowRow 间距/共享焦点 helper、编辑弹窗 IME 完成保存与失焦错误/重命名错误 liveRegion、编辑链接错误延迟到失焦或提交尝试并随输入清除、首页顶栏 accent 导入入口不重复与移除图标统一、清空最近确认危险色、常规字号清空按钮焦点归还 requester 透传、首页首焦记录时机、历史行操作间距、AppPreferences 惰性读写、首页可撤销快照隔离与系统设置外部启动单向守卫（suppressPause = false）、移除/合并确认含隐藏媒体计数、首页卡片与历史行共享焦点环、弹窗窗口 LocalFocusManager 下沉、网络播放 submitting 防重与关闭取消提交源码门禁，22 个用例）
-[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点、历史写盘在协程互斥锁内经挂起 Store 于 IO 执行且失败回滚提示、统一错误槽与间距与焦点 helper、编辑弹窗 IME 完成保存与失焦/重命名错误 liveRegion 播报、编辑链接错误延迟展示且输入过程清除、清空按钮常规字号分支焦点归还 requester 透传、首页顶栏常驻导入入口与移除图标统一、首页首焦仅成功记录 lastRequestedKey，以及危险清空操作统一使用 error 色与系统设置单向启动不抑制后台暂停；同时锁定移除/合并确认媒体数包含隐藏条目、首页卡片与网络历史行共享焦点环、LocalFocusManager 在弹层/对话框内容内读取、网络播放提交防重与弹层关闭取消提交。
+[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、AppBottomSheet 承载、会话内撤销删除与无确认清空最近、全局 AppNoticeBus 提示与写盘挂起回滚、统一错误槽/liveRegion/编辑弹窗 IME 完成保存、主表单与历史行 submitting 防重与关闭取消、历史行 AppIconButton 间距与共享焦点环、首页顶栏 AppIconButton hint、清空最近按钮使用 AppButton Destructive 变体且无确认框、文件夹撤销动作经 AppNoticeAction、系统设置单向启动、隐藏媒体计数、焦点管理器读取位置，18 个用例）
+[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定网络媒体弹层迁移到 AppBottomSheet 与全局提示通道，删除与清空最近走会话内撤销提示，图标按钮迁移到 AppIconButton，写盘在协程互斥锁内经挂起 Store 于 IO 执行且失败回滚提示，保留编辑与错误播报语义、首页首焦记录时机与系统设置单向启动。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,7 +30,7 @@ class NetworkMediaDialogUxGateTest {
     }
 
     @Test
-    fun dialog_passes_saved_entry_merges_undo_and_does_not_refocus_on_entry_changes() {
+    fun dialog_passes_saved_entry_keeps_session_undo_and_does_not_refocus_on_entry_changes() {
         val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
         assertTrue(
             "onPlay 必须回传完整 NetworkMediaEntry 以保留保存的标题与媒体类型",
@@ -41,14 +41,45 @@ class NetworkMediaDialogUxGateTest {
             dialog.contains("NetworkMediaHistoryPolicy.restoreRemoval(snapshot, entries)"),
         )
         assertTrue(
+            "删除与清空最近在会话内通过带撤销动作的全局提示兜底",
+            dialog.contains("AppNoticeBus.post(") &&
+                dialog.contains("AppNoticeAction(label = undoLabel)") &&
+                dialog.contains("R.string.home_network_recent_cleared"),
+        )
+        assertTrue(
             "初始聚焦仅由弹窗是否渲染驱动并冻结首次打开时的历史空态",
-            dialog.contains("LaunchedEffect(rendered)") &&
+            dialog.contains("LaunchedEffect(visible)") &&
                 dialog.contains("entriesEmptyAtOpen") &&
                 dialog.contains("shouldAutoFocusNetworkMediaInput(televisionOrKeyboardInput, initialEmpty)"),
         )
         assertFalse(
             "LaunchedEffect 不得以 entries.isEmpty() 为 key 导致删除最后一条后重复抢焦点",
             dialog.contains("LaunchedEffect(televisionOrKeyboardInput, entries.isEmpty(), rendered)"),
+        )
+    }
+
+    @Test
+    fun dialog_uses_app_bottom_sheet_and_global_notice_bus() {
+        val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
+        assertTrue(
+            "网络媒体弹层使用 AppBottomSheet 承载",
+            dialog.contains("AppBottomSheet(") && !dialog.contains("ModalBottomSheet("),
+        )
+        assertFalse(
+            "不得保留页面自建 Snackbar 宿主",
+            dialog.contains("SnackbarHostState") || dialog.contains("AppSnackbarHost"),
+        )
+        assertFalse("不得使用 Toast.makeText", dialog.contains("Toast.makeText"))
+        val home = codeOf("ui/home/HomeScreen.kt")
+        assertFalse(
+            "HomeScreen 不得自建 Snackbar 宿主与展示协程",
+            home.contains("SnackbarHostState") ||
+                home.contains("AppSnackbarHost") ||
+                home.contains("HomeSnackbarJobHolder"),
+        )
+        assertTrue(
+            "HomeRoute 消息经 AppNoticeBus 投递并交全局提示队列",
+            home.contains("AppNoticeBus.post(") && home.contains("AppNotice.plain("),
         )
     }
 
@@ -105,16 +136,25 @@ class NetworkMediaDialogUxGateTest {
     }
 
     @Test
-    fun home_top_bar_keeps_import_and_network_actions_visible() {
+    fun home_top_bar_uses_app_icon_buttons_with_hints() {
         val home = codeOf("ui/home/HomeScreen.kt")
         assertTrue(
-            "顶栏在所有宽度常驻导入与网络媒体图标并保留可访问名称",
-            home.contains("onClick = importAction.onClick") &&
-                home.contains("contentDescription = importAction.label") &&
-                home.contains("onClick = networkAction.onClick") &&
-                home.contains("contentDescription = networkAction.label"),
+            "顶栏三个图标按钮迁移到 AppIconButton 且 hint 来自字符串资源",
+            home.contains("icon = AppIcons.Search") &&
+                home.contains("hint = stringResource(R.string.home_search_media)") &&
+                home.contains("icon = AppIcons.Add") &&
+                home.contains("hint = stringResource(R.string.home_import_folder)") &&
+                home.contains("icon = AppIcons.Link") &&
+                home.contains("hint = stringResource(R.string.home_network_media)"),
         )
-        assertTrue("顶栏图标使用中性色，不占用强调色", home.contains("tint = appColors.textSecondary"))
+        assertTrue(
+            "导入与网络媒体按钮保留各自持久焦点 requester",
+            home.contains("importModifier") &&
+                home.contains("networkModifier") &&
+                home.contains("Modifier.focusRequester(folderDialogFallbackFocusRequester)") &&
+                home.contains("Modifier.focusRequester(networkMediaTriggerRequester)"),
+        )
+        assertFalse("首页不得再使用旧 AppFocusIconButton", home.contains("AppFocusIconButton"))
         assertFalse(
             "首页顶栏不再保留溢出菜单",
             home.contains("AppDropdownMenu(") || home.contains("secondaryHeaderActions"),
@@ -122,18 +162,27 @@ class NetworkMediaDialogUxGateTest {
     }
 
     @Test
-    fun clear_recent_confirm_uses_error_color_for_destructive_action() {
+    fun network_clear_recent_executes_without_confirm_and_offers_undo() {
         val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
-        val anchor = dialog.indexOf("NetworkMediaHistoryPolicy.clearRecentKeepFavorites")
-        assertTrue("应找到清空最近确认操作", anchor >= 0)
-        val confirmBlock = dialog.substring((anchor - 300).coerceAtLeast(0), (anchor + 600).coerceAtMost(dialog.length))
-        assertTrue(
-            "清空最近确认按钮必须使用危险操作错误色 appColors.error",
-            confirmBlock.contains("color = appColors.error"),
-        )
         assertFalse(
-            "清空最近确认按钮不得使用 accent 强调色",
-            confirmBlock.contains("color = appColors.accent"),
+            "清空最近不再弹确认框",
+            dialog.contains("showClearRecentConfirm") ||
+                dialog.contains("home_network_clear_recent_confirm_title"),
+        )
+        assertTrue(
+            "清空最近直接执行并快照原列表供撤销恢复",
+            dialog.contains("NetworkMediaHistoryPolicy.clearRecentKeepFavorites(entries)") &&
+                dialog.contains("val snapshot = entries") &&
+                dialog.contains("persistHistory(snapshot, true)"),
+        )
+        val anchor = dialog.indexOf("R.string.home_network_clear_recent")
+        assertTrue("应找到清空最近入口", anchor >= 0)
+        val destructiveButton = Regex(
+            """AppButton\(\s*text = stringResource\(R\.string\.home_network_clear_recent\),\s*onClick = clearRecent,\s*variant = AppButtonVariant\.Destructive,?\s*\)""",
+        )
+        assertTrue(
+            "清空最近按钮使用 AppButton Destructive 变体",
+            destructiveButton.containsMatchIn(dialog),
         )
     }
 
@@ -165,7 +214,7 @@ class NetworkMediaDialogUxGateTest {
         val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
         val store = codeOf("ui/home/NetworkMediaHistoryStore.kt")
         assertTrue(
-            "持久化必须挂起等待写盘结果，失败回滚并触发 Snackbar 提示",
+            "持久化必须挂起等待写盘结果，失败回滚并触发全局提示",
             dialog.contains("val persistHistory: suspend (") &&
                 dialog.contains("persistNetworkMediaHistorySuspending(entries, updated)") &&
                 dialog.contains("entries = result.entries") &&
@@ -176,16 +225,17 @@ class NetworkMediaDialogUxGateTest {
         assertTrue(
             "所有历史写盘必须在协程内经互斥锁串行执行，不得在主线程同步调用",
             dialog.contains("rememberCoroutineScope()") &&
-                dialog.contains("snackbarScope.launch") &&
                 dialog.contains("historyPersistMutex.withLock") &&
                 Regex("""historyStore\.save\(""").findAll(dialog).count() == 1 &&
                 dialog.contains("persistNetworkMediaHistorySuspending(entries, updated) { candidate ->") &&
                 !dialog.contains("runCatching { historyStore.save"),
         )
         assertTrue(
-            "主表单播放写盘失败必须以 Toast 提示而非静默",
+            "主表单播放写盘失败与超限未保存经 AppNoticeBus 资源提示而非静默",
             dialog.contains("if (!persistResult.saved)") &&
-                dialog.contains("Toast.makeText(context, saveFailedNotice, Toast.LENGTH_LONG).show()"),
+                dialog.contains("R.string.home_network_save_failed") &&
+                dialog.contains("R.string.home_network_not_saved_limit") &&
+                dialog.contains("AppNotice.resource("),
         )
         assertFalse(
             "不得再以 runCatching 吞掉写盘异常",
@@ -214,6 +264,11 @@ class NetworkMediaDialogUxGateTest {
             ).containsMatchIn(rename) &&
                 Regex("""liveRegion = LiveRegionMode\.""").findAll(rename).count() == 1,
         )
+        assertFalse(
+            "首页弹窗不得再覆盖 AppAlertDialog 的 shape 与 containerColor 默认值",
+            dialogs.contains("MaterialTheme.shapes.extraLarge") ||
+                dialogs.contains("appColors.surfaceElevated"),
+        )
     }
 
     @Test
@@ -236,19 +291,13 @@ class NetworkMediaDialogUxGateTest {
     }
 
     @Test
-    fun home_removed_folder_undo_is_targeted_and_new_snackbar_replaces_old() {
+    fun home_removed_folder_undo_is_targeted_via_notice_action() {
         val home = codeOf("ui/home/HomeScreen.kt")
         val viewModel = codeOf("ui/home/HomeViewModel.kt")
         assertTrue(
-            "新的可撤销消息展示前必须 dismiss 当前 Snackbar 并取消旧展示协程",
-            home.contains("snackbarHostState.currentSnackbarData?.dismiss()") &&
-                home.contains("snackbarJobHolder.job?.cancel()") &&
-                home.contains("snackbarJobHolder.job = snackbarScope.launch"),
-        )
-        assertTrue(
-            "文件夹撤销必须按 message.undoFolderId 定向调用 undoRemovedFolder(folderId)",
-            home.contains("HomeUndoAction.RESTORE_FOLDER -> message.undoFolderId?.let { folderId ->") &&
-                home.contains("viewModel.undoRemovedFolder(folderId)"),
+            "文件夹撤销动作按 message.undoFolderId 定向调用 undoRemovedFolder(folderId)",
+            home.contains("message.undoFolderId?.let { folderId ->") &&
+                home.contains("AppNoticeAction(label = undoLabel) { viewModel.undoRemovedFolder(folderId) }"),
         )
         assertTrue(
             "HomeViewModel 必须按 folderId 保存快照并在可撤销消息携带目标 id",
@@ -280,7 +329,7 @@ class NetworkMediaDialogUxGateTest {
     }
 
     @Test
-    fun network_history_row_actions_keep_control_gap_and_48dp_targets() {
+    fun network_history_row_actions_use_app_icon_buttons_with_hints_and_control_gap() {
         val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
         val start = dialog.indexOf("private fun NetworkMediaHistoryActions(")
         assertTrue("找不到 NetworkMediaHistoryActions", start >= 0)
@@ -290,8 +339,12 @@ class NetworkMediaDialogUxGateTest {
             actions.contains("horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)"),
         )
         assertTrue(
-            "编辑/收藏/删除三个图标按钮保持 48dp 热区",
-            Regex("""Modifier\s*\.?\s*size\(AppSize\.TouchTarget\)""").findAll(actions).count() >= 3,
+            "编辑/收藏/删除三个图标按钮迁移到 AppIconButton 并带必填 hint",
+            Regex("""AppIconButton\(""").findAll(actions).count() == 3 &&
+                actions.contains("hint = editLabel") &&
+                actions.contains("hint = favoriteLabel") &&
+                actions.contains("hint = removeLabel") &&
+                !actions.contains("AppFocusIconButton"),
         )
     }
 
@@ -351,28 +404,6 @@ class NetworkMediaDialogUxGateTest {
     }
 
     @Test
-    fun recent_clear_button_receives_focus_requester_in_regular_layout() {
-        val rails = codeOf("ui/home/HomeRails.kt")
-        assertTrue(
-            "常规字号 trailing 分支与堆叠分支都必须把 clearFocusRequester 传给清空按钮",
-            Regex(
-                """RecentRailActions\(\s*hasItems = items\.isNotEmpty\(\),\s*onHistoryClick = onHistoryClick,\s*onClearRequest = onClearRequest,\s*clearFocusRequester = clearFocusRequester,\s*\)""",
-            ).findAll(rails).count() == 2,
-        )
-        assertTrue(
-            "清空按钮仅在 clearFocusRequester 非空时挂载 focusRequester",
-            rails.contains("if (clearFocusRequester != null) {\n                            Modifier.focusRequester(clearFocusRequester)"),
-        )
-        val home = codeOf("ui/home/HomeScreen.kt")
-        assertTrue(
-            "HomeRoute 必须把持久清空焦点 requester 透传到 RecentRail 与 ClearRecentDialog 归还",
-            home.contains("clearRecentFocusRequester = clearRecentTriggerRequester") &&
-                home.contains("clearFocusRequester = clearRecentFocusRequester") &&
-                home.contains("returnFocusRequester = clearRecentTriggerRequester"),
-        )
-    }
-
-    @Test
     fun url_field_error_is_announced_via_polite_live_region() {
         val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
         assertTrue(
@@ -386,6 +417,10 @@ class NetworkMediaDialogUxGateTest {
             "编辑弹窗链接错误同样经 polite liveRegion 播报并接入 errorMessage 错误槽",
             dialog.contains("if (editUrlError != null || editError != null)") &&
                 dialog.contains("errorMessage = editError ?: editUrlError"),
+        )
+        assertFalse(
+            "历史行不得再使用行内 FontWeight 覆盖",
+            dialog.contains("FontWeight"),
         )
     }
 
@@ -438,8 +473,8 @@ class NetworkMediaDialogUxGateTest {
         ).forEach { (name, block) ->
             assertTrue("$name 必须共享 MutableInteractionSource", block.contains("MutableInteractionSource()"))
             assertTrue(
-                "$name 必须经 rememberAppFocusIndicationForShape 按 shapes.medium 绘制焦点环",
-                block.contains("rememberAppFocusIndicationForShape(MaterialTheme.shapes.medium)"),
+                "$name 必须经 rememberAppFocusIndication 按 AppRadii.card 绘制焦点环",
+                block.contains("rememberAppFocusIndication(cornerRadius = AppRadii.card, drawPressOverlay = true)"),
             )
             assertTrue(
                 "$name clickable 必须使用共享 interactionSource 与焦点环 indication",
@@ -447,9 +482,10 @@ class NetworkMediaDialogUxGateTest {
                     block.contains("indication = focusIndication"),
             )
             assertTrue(
-                "$name 必须保留 Role.Button 与 onClickLabel 语义",
+                "$name 必须保留 Role.Button 与 onClickLabel 语义并接入 TAP 触觉",
                 block.contains("role = Role.Button") &&
-                    block.contains("onClickLabel = playLabel"),
+                    block.contains("onClickLabel = playLabel") &&
+                    block.contains("appHaptic(HapticTier.TAP)"),
             )
         }
         val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
@@ -460,15 +496,16 @@ class NetworkMediaDialogUxGateTest {
         assertTrue(
             "历史行主点击区必须接入共享焦点环",
             info.contains("MutableInteractionSource()") &&
-                info.contains("rememberAppFocusIndicationForShape(MaterialTheme.shapes.medium)") &&
+                info.contains("rememberAppFocusIndication(cornerRadius = AppRadii.control, drawPressOverlay = true)") &&
                 info.contains("interactionSource = interactionSource") &&
                 info.contains("indication = focusIndication"),
         )
         assertTrue(
-            "历史行必须保留 Role.Button/onClickLabel 与 48dp 热区",
+            "历史行必须保留 Role.Button/onClickLabel、48dp 热区与 TAP 触觉",
             info.contains("role = Role.Button") &&
                 info.contains("onClickLabel = playLabel") &&
-                info.contains("heightIn(min = AppSize.TouchTarget)"),
+                info.contains("heightIn(min = AppSize.TouchTarget)") &&
+                info.contains("haptics.perform(HapticTier.TAP)"),
         )
     }
 
@@ -487,20 +524,18 @@ class NetworkMediaDialogUxGateTest {
             alertIndex >= 0 && textSlotIndex > alertIndex && focusManagerIndex > textSlotIndex,
         )
         val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
-        val modalIndex = dialog.indexOf("ModalBottomSheet(")
-        val clearConfirmIndex = dialog.indexOf("if (showClearRecentConfirm)", modalIndex)
-        assertTrue("找不到 ModalBottomSheet", modalIndex >= 0 && clearConfirmIndex > modalIndex)
+        val sheetIndex = dialog.indexOf("AppBottomSheet(")
+        val editStart = dialog.indexOf("editingEntry?.let { original ->")
+        assertTrue("找不到 AppBottomSheet 与编辑弹窗", sheetIndex >= 0 && editStart > sheetIndex)
         assertFalse(
             "网络媒体弹层外层不得读取父窗口 LocalFocusManager",
-            dialog.substring(0, modalIndex).contains("LocalFocusManager.current"),
+            dialog.substring(0, sheetIndex).contains("LocalFocusManager.current"),
         )
-        val modalBlock = dialog.substring(modalIndex, clearConfirmIndex)
+        val sheetBlock = dialog.substring(sheetIndex, editStart)
         assertTrue(
-            "ModalBottomSheet 内容 lambda 内必须读取弹层自身 LocalFocusManager",
-            modalBlock.contains("val focusManager = LocalFocusManager.current"),
+            "AppBottomSheet 内容 lambda 内必须读取弹层自身 LocalFocusManager",
+            sheetBlock.contains("val focusManager = LocalFocusManager.current"),
         )
-        val editStart = dialog.indexOf("editingEntry?.let { original ->")
-        assertTrue("找不到编辑弹窗区块", editStart >= 0)
         val editBlock = dialog.substring(editStart)
         val editAlertIndex = editBlock.indexOf("AppAlertDialog(")
         val editTextIndex = editBlock.indexOf("text = {", editAlertIndex)
@@ -538,12 +573,12 @@ class NetworkMediaDialogUxGateTest {
         )
         assertTrue(
             "弹层 onDismissRequest 必须先取消提交任务",
-            dialog.substring(dialog.indexOf("ModalBottomSheet("))
+            dialog.substring(dialog.indexOf("AppBottomSheet("))
                 .substringBefore("val focusManager = LocalFocusManager.current")
                 .contains("playJob?.cancel()"),
         )
         val playStart = dialog.indexOf("val playUrl:")
-        val playEnd = dialog.indexOf("LaunchedEffect(rendered)", playStart)
+        val playEnd = dialog.indexOf("LaunchedEffect(visible)", playStart)
         assertTrue("找不到 playUrl 区块", playStart >= 0 && playEnd > playStart)
         val playBlock = dialog.substring(playStart, playEnd)
         val ensureIndex = playBlock.indexOf("ensureActive()")
@@ -553,10 +588,11 @@ class NetworkMediaDialogUxGateTest {
             ensureIndex >= 0 && onPlayIndex > ensureIndex,
         )
         assertTrue(
-            "写盘失败回滚与 Toast 提示必须保留",
+            "写盘失败回滚与全局提示必须保留",
             playBlock.contains("persistHistory(updatedEntries, false)") &&
                 playBlock.contains("if (!persistResult.saved)") &&
-                playBlock.contains("Toast.makeText(context, saveFailedNotice, Toast.LENGTH_LONG).show()"),
+                playBlock.contains("R.string.home_network_save_failed") &&
+                playBlock.contains("AppNoticeBus.post("),
         )
     }
 }

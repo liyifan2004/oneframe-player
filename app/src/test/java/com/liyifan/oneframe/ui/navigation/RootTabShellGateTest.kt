@@ -8,7 +8,7 @@ import java.io.File
 
 /**
  * 页签骨架门禁：四个一级页签必须共用 RootTabShell，导航项保持自绘（无 Material3 导航项、无 ripple），
- * 选中态只用颜色层级表达，底栏与侧栏形态一致。
+ * 底栏无顶部描边，选中态由一级文字色与 4dp accent 圆点共同表达，标签使用 micro 字阶，页签切换触发 SELECT 触觉。
  */
 class RootTabShellGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -60,6 +60,16 @@ class RootTabShellGateTest {
     }
 
     @Test
+    fun library_tab_uses_library_icon() {
+        val tab = codeOf("ui/navigation/RootTab.kt")
+        assertTrue(
+            "一级页签媒体库使用 AppIcons.Library 图标",
+            tab.contains("LIBRARY(Routes.HOME, R.string.home_nav_library, AppIcons.Library)"),
+        )
+        assertFalse("一级页签不再使用 FolderOpen 图标", tab.contains("AppIcons.FolderOpen"))
+    }
+
+    @Test
     fun tab_bar_and_rail_are_custom_without_material3_items_or_ripple() {
         val shell = codeOf("ui/navigation/RootTabShell.kt")
         val ripplePattern = Regex("""(?i)\bripple\b|LocalRippleConfiguration|rememberRipple""")
@@ -74,31 +84,35 @@ class RootTabShellGateTest {
         val item = shell.substring(itemStart)
         assertTrue("RootTabItem 必须共享 MutableInteractionSource", item.contains("remember { MutableInteractionSource() }"))
         assertTrue(
-            "RootTabItem 必须经 rememberAppFocusIndicationForShape(shapes.small, drawPressOverlay = true) 绘制焦点环与按压覆盖层",
-            item.contains("rememberAppFocusIndicationForShape(") &&
-                item.contains("shape = MaterialTheme.shapes.small") &&
+            "RootTabItem 必须经 rememberAppFocusIndication(AppRadii.control, drawPressOverlay = true) 绘制焦点环与按压覆盖层",
+            item.contains("rememberAppFocusIndication(") &&
+                item.contains("cornerRadius = AppRadii.control") &&
                 item.contains("drawPressOverlay = true"),
         )
         assertTrue(
-            "RootTabItem 必须经 selectable 保留选中语义与 Role.Tab",
+            "RootTabItem 必须经 selectable 保留选中语义与 Role.Tab 并触发 SELECT 触觉",
             item.contains(".selectable(") &&
                 item.contains("selected = selected") &&
                 item.contains("interactionSource = interactionSource") &&
                 item.contains("indication = focusIndication") &&
-                item.contains("role = Role.Tab"),
+                item.contains("role = Role.Tab") &&
+                item.contains("haptics.perform(HapticTier.SELECT)"),
         )
         assertTrue(
-            "RootTabItem 必须保留 clip shapes.small、48dp 以上触达与最小高度",
-            item.contains(".clip(MaterialTheme.shapes.small)") &&
+            "RootTabItem 必须保留 AppRadii.control 形状裁切、48dp 以上触达与最小高度",
+            item.contains("RoundedCornerShape(AppRadii.control)") &&
+                item.contains(".clip(tabShape)") &&
                 item.contains("heightIn(min = AppSize.NavigationRailItemMinHeight)") &&
                 item.contains("widthIn(min = AppComponentTokens.TouchTarget)"),
         )
         assertTrue("RootTabItem 必须调用 interactivePointerIcon() 设置桌面手型光标", item.contains(".interactivePointerIcon()"))
+        assertFalse("页签项不再使用 TV 焦点缩放", item.contains("tvFocusScale"))
     }
 
     @Test
-    fun tab_bar_is_compact_with_single_line_labels() {
+    fun tab_bar_is_borderless_with_micro_labels_and_accent_dot() {
         val shell = codeOf("ui/navigation/RootTabShell.kt")
+        assertFalse("底栏不得有顶部描边分隔线", shell.contains("HorizontalDivider"))
         assertTrue(
             "底栏必须以 heightIn(min = AppSize.NavigationBarMinHeight) 保持最小高度并允许大字号撑高",
             shell.contains(".heightIn(min = AppSize.NavigationBarMinHeight)") &&
@@ -107,25 +121,37 @@ class RootTabShellGateTest {
         assertTrue("底栏必须承接系统导航栏安全区", shell.contains("WindowInsets.navigationBars"))
         assertTrue("骨架必须消费底部安全区，避免页面 Scaffold 重复叠加", shell.contains("consumeWindowInsets(WindowInsets.navigationBars)"))
         assertTrue(
-            "页签标签必须使用 labelSmall 并仅在大字号倍率下允许两行",
-            shell.contains("style = MaterialTheme.typography.labelSmall") &&
+            "页签标签必须使用 micro 字阶并仅在大字号倍率下允许两行",
+            shell.contains("style = AppTextStyles.micro") &&
                 shell.contains("fontScale >= FontScaleOption.XLARGE.scale") &&
                 shell.contains("maxLines = if (wrapLabel) 2 else 1"),
         )
         assertTrue("页签标签必须居中并占满宽度", shell.contains("textAlign = TextAlign.Center") && shell.contains(".fillMaxWidth()"))
-        assertTrue("页签图标必须使用 AppIconSize.s24", shell.contains("AppIconSize.s24"))
+        assertTrue("页签图标必须使用 AppIconSize.nav", shell.contains("AppIconSize.nav"))
+        val itemStart = shell.indexOf("private fun RootTabItem(")
+        val item = shell.substring(itemStart)
+        assertTrue(
+            "选中页签显示 4dp accent 圆点指示器",
+            item.contains("AppComponentTokens.ProgressHeight") &&
+                item.contains("if (selected)") &&
+                item.contains("Modifier.background(palette.accent, AppRadii.pill)"),
+        )
     }
 
     @Test
-    fun selected_tab_uses_color_hierarchy_without_pill() {
+    fun selected_tab_uses_color_hierarchy_and_accent_dot_without_pill() {
         val shell = codeOf("ui/navigation/RootTabShell.kt")
         val item = shell.substring(shell.indexOf("private fun RootTabItem("))
         assertTrue(
-            "选中页签只用颜色层级表达：图标与文字一级色，未选三级色",
-            item.contains("tint = if (selected) appColors.textPrimary else appColors.textTertiary") &&
-                item.contains("color = if (selected) appColors.textPrimary else appColors.textTertiary"),
+            "选中页签图标与文字使用一级色，未选三级色",
+            item.contains("val contentColor = if (selected) palette.textPrimary else palette.textTertiary") &&
+                item.contains("tint = contentColor") &&
+                item.contains("color = contentColor"),
         )
-        assertFalse("页签项不得使用强调色或胶囊底色", item.contains("appColors.accent") || item.contains("appColors.onAccent"))
+        assertFalse(
+            "页签项不得使用强调色实底或胶囊底色表达选中",
+            item.contains("onAccent") || item.contains("accentSoft"),
+        )
     }
 
     @Test
@@ -137,5 +163,20 @@ class RootTabShellGateTest {
         assertTrue("页签根页面必须隐藏返回键", Regex("""showBack = false""").findAll(nav).count() >= 2)
         assertTrue("页签切换必须保存并恢复各页签状态", nav.contains("saveState = true") && nav.contains("restoreState = true"))
         assertTrue("从播放页进入设置仍是带返回键的下钻页", nav.contains("showBack = !settingsAsTab"))
+    }
+
+    @Test
+    fun app_nav_host_transitions_use_motion_spring_presets_without_tween_or_scale() {
+        val nav = codeOf("ui/navigation/AppNavHost.kt")
+        assertTrue(
+            "页面转场使用 Motion.Enter / Motion.Exit 弹簧预设",
+            nav.contains("Motion.Enter.spec") &&
+                nav.contains("Motion.Exit.spec") &&
+                nav.contains("enterPageTransition(") &&
+                nav.contains("exitPageTransition("),
+        )
+        assertFalse("页面转场不得使用 tween", nav.contains("tween("))
+        assertFalse("页面转场不得使用缩放进出", nav.contains("scaleIn(") || nav.contains("scaleOut("))
+        assertFalse("不得保留旧动效 token", nav.contains("MotionDuration.") || nav.contains("MotionEasing."))
     }
 }

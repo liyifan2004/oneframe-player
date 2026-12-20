@@ -18,7 +18,7 @@ enum class RootTab(
     @param:StringRes val labelRes: Int,
     val icon: ImageVector,
 ) {
-    LIBRARY(Routes.HOME, R.string.home_nav_library, AppIcons.FolderOpen),
+    LIBRARY(Routes.HOME, R.string.home_nav_library, AppIcons.Library),
     HISTORY(Routes.HISTORY, R.string.home_nav_history, AppIcons.History),
     FAVORITES(Routes.FAVORITES, R.string.home_nav_favorites, AppIcons.StarBorder),
     SETTINGS(Routes.SETTINGS, R.string.home_nav_settings, AppIcons.Settings),

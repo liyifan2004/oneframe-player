@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、AndroidJUnit4、ApplicationProvider、InstrumentationRegistry、PackageManager、AppWidgetManager、Intent/Uri/ComponentName、android.content.pm.ServiceInfo、PlaybackService、PlaybackMediaButtonReceiver、ScreenRecordingService、PlaybackTileService、ContinueWatchingWidgetProvider、ShortcutActions、MainActivity 与 androidx.test.uiautomator（UiDevice、By、Until）
-[OUTPUT]: 导出 SystemComponentsInstrumentedTest（静态快捷方式/深链/分享意图可解析到 MainActivity、MediaSession 播放服务与录屏服务清单声明及前台服务类型、挂件接收器非导出且忽略无令牌切换广播、UiAutomator 启动 oneframe 目录深链使 MainActivity 进入前台，4 个系统集成交互仪器测试）
-[POS]: androidTest/system 的系统清单与组件集成测试。验证 Manifest intent-filter、服务导出与前台类型、挂件广播信任边界，以及经系统启动器打开深链宿主的端到端行为。
+[OUTPUT]: 导出 SystemComponentsInstrumentedTest（静态快捷方式/深链/分享意图可解析到 MainActivity、MediaSession 播放服务与录屏服务清单声明及前台服务类型、挂件接收器非导出且忽略无令牌切换广播、UiAutomator 先唤醒屏幕、解除锁屏并收起通知栏再启动 oneframe 目录深链使 MainActivity 进入前台，4 个系统集成交互仪器测试）
+[POS]: androidTest/system 的系统清单与组件集成测试。验证 Manifest intent-filter、服务导出与前台类型、挂件广播信任边界，以及经系统启动器打开深链宿主的端到端行为；深链用例显式建立设备可交互前提，失败信息带屏幕与前台包名。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -175,6 +175,7 @@ class SystemComponentsInstrumentedTest {
     @Test
     fun folder_deep_link_launches_main_activity_into_foreground() {
         val device = UiDevice.getInstance(instrumentation)
+        ensureInteractiveDevice(device)
         val launchIntent = Intent(Intent.ACTION_VIEW, Uri.parse("oneframe://folder/999999"))
             .addCategory(Intent.CATEGORY_BROWSABLE)
             .setPackage(packageName)
@@ -182,11 +183,19 @@ class SystemComponentsInstrumentedTest {
 
         instrumentation.targetContext.startActivity(launchIntent)
         assertTrue(
-            "深链应启动应用并进入前台",
+            "深链应启动应用并进入前台（screenOn=${device.isScreenOn}，currentPackage=${device.currentPackageName}）",
             device.wait(Until.hasObject(By.pkg(packageName)), 15_000L),
         )
         assertEquals(packageName, device.currentPackageName)
         device.pressBack()
+        device.waitForIdle()
+    }
+
+    /** 唤醒屏幕、解除锁屏并收起通知栏：息屏或通知栏持有窗口焦点时，启动的 Activity 不会显示在前台。 */
+    private fun ensureInteractiveDevice(device: UiDevice) {
+        device.wakeUp()
+        device.executeShellCommand("wm dismiss-keyguard")
+        device.executeShellCommand("cmd statusbar collapse")
         device.waitForIdle()
     }
 }

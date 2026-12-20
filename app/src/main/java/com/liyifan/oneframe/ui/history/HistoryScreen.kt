@@ -1,11 +1,12 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState、Text、MaterialTheme）、foundation（verticalScroll、BoxWithConstraints、LazyColumn、itemsIndexed、item、布局）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、ui.focus.focusRestorer、lifecycle-runtime-compose（LocalLifecycleOwner、repeatOnLifecycle、LifecycleResumeEffect、collectAsStateWithLifecycle）、androidx.lifecycle.Lifecycle、kotlinx.coroutines.flow.collectLatest 与 delay、runtime（rememberUpdatedState/rememberSaveable/withFrameNanos）、ui.platform（LocalContext/LocalDensity/LocalFocusManager）、ui.res.stringResource/pluralStringResource 与 R.string.history_* 资源、ui.semantics（paneTitle/heading）、图标 AppIcons.History 与 ErrorOutline；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage（toAppUndoSnackbarMessage）、HistoryRow（HistoryMediaItemRow.kt）、HistoryDateHeader、formatHistoryDateLabel、HistoryFilterChips、historyFilterLabel、rememberHistoryPlaylistExportAction、HistoryTopBarActions；依赖 ui.components（AlertDialogInitialFocus、AppAlertDialog、AppCardContainer、AppPrimaryButton、AppUndoSnackbarHost、showAppUndoSnackbar、AppTextButton、AppTopBar、DelayedLoadingIndicator、EmptyState、MediaRowStackPolicy、rememberTelevisionOrKeyboardInput）、ui.formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryDateLabel、HistoryStats、ScreenLayoutPolicy）
-[OUTPUT]: 导出 HistoryRoute（含 showBack 是否显示顶栏返回键与 onOpenHidden 前往隐藏媒体页回调）与 HistoryScreen（内部含 HistorySummaryCard、HistoryList 与经 AppAlertDialog 包装的清空确认弹窗（标题 heading 语义、按是否筛选复数说明清空范围与总数、默认聚焦取消并归还清空按钮焦点、列表挂 focusRestorer）；统计摘要与筛选芯片作为 LazyColumn 头部随列表滚动；历史行在 HistoryMediaItemRow.kt，筛选控件在 HistoryFilterControls.kt，导出入口与消息协调在 HistoryExportAction.kt，M3U 导出在 HistoryPlaylistExporter.kt）
-[POS]: ui/history 的播放历史页。顶栏返回由 showBack 控制，作为一级页签根页面时隐藏；错误态/空历史空态容器可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距（不叠加 imePadding），标题说明由 EmptyState 统一播报；统计摘要卡片与筛选芯片移入 LazyColumn 头部避免 200% 横屏头部挤占列表高度；清空弹窗按筛选状态说明可见条数与全部总数，并澄清未播完进度保留而已播完标记可能丢失。HistoryRoute 经单一 collectLatest 收集循环将 HistoryMessage 经 toAppUndoSnackbarMessage 映射为共享 AppUndoSnackbarMessage（传入 LocalContext 与当前语言「撤销」文案）并调用共享 showAppUndoSnackbar 展示一次性消息（新消息取消旧展示，Undoable 点击「撤销」回调 viewModel.undoLastAction，按快照分派隐藏或移除撤销），Scaffold snackbarHost 复用共享 AppUndoSnackbarHost，并调用 rememberHistoryPlaylistExportAction 以可见历史条目快照与独立 Snackbar 通道接入导出结果消息；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔，内容按 ScreenLayoutPolicy 宽屏限宽居中；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 HistoryTopBarActions）、统计摘要卡片（AppCardContainer elevated，三块指标：记录总数、已播完数、累计播放时长，大号等宽数字配小标签，启用筛选时补充「统计基于全部历史」说明）、顶部、起止横向与底部/IME 安全区经 HistoryList startInset/endInset/topInset/bottomInset 进入 contentPadding 使列表可滚到系统栏后、筛选无结果 LazyColumn 同样以 contentPadding 消费顶部/起止横向/底部安全区、HistoryFilterChips 筛选分段与标签下拉、按本地日期分组与 HistoryDateHeader（大字号 ≥1.3× 将条数下移独占一行且日期允许两行省略，时间基准经 repeatOnLifecycle(STARTED) 生命周期感知整分钟刷新以跨午夜更新今天/昨天，恢复前台立即校准且 entries 变化不重置）、挂 focusRestorer 的 LazyColumn 历史行、点击播放、筛选无结果空态、加载态、空态（Ready.hiddenCount 表示隐藏且已播放的条目数，仅大于 0 且无可见记录时展示隐藏说明与「前往隐藏的媒体」主按钮经 onOpenHidden 跳转，否则保留原空态与返回媒体库主按钮）与清空确认弹窗（rememberSaveable 保留可见性）；HistoryList 经共享 MediaRowStackPolicy 计算行紧凑标志传入 HistoryRow；TV/键盘输入下按状态 key 变化（error↔content、filtered-empty↔list）聚焦空态主按钮或首条历史行，输入模式经 rememberUpdatedState 读取且不在 LaunchedEffect/LifecycleResumeEffect 键中（触屏首按硬件键盘不重跑首焦或抢焦点），经 onFocusChanged 实际焦点状态判定成功后才记录 lastRequestedKey 并在失败时 moveFocus(Next) 回退（返回页面保留焦点记忆且页面无焦点时回落请求初始焦点，触屏手机不主动请求；空态与筛选空态由 EmptyState 统一播报 polite liveRegion 且容器可滚动，空态按钮消失重新就绪时重置 lastRequestedKey 补焦目标）；文件尾经 HistoryScreenPreview 无状态回调接缝组合真实 HistoryScreen，附加载/错误/空/正常 4 个页面级 @Preview。
+[INPUT]: 依赖 Compose Material3（Scaffold、Text）、foundation（verticalScroll、BoxWithConstraints、LazyColumn、itemsIndexed、item、布局）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、ui.focus.focusRestorer、lifecycle-runtime-compose（LocalLifecycleOwner、repeatOnLifecycle、LifecycleResumeEffect、collectAsStateWithLifecycle）、androidx.lifecycle.Lifecycle、kotlinx.coroutines.delay、runtime（rememberUpdatedState/rememberSaveable/withFrameNanos）、ui.platform（LocalDensity/LocalFocusManager）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 history_* 资源、ui.semantics.paneTitle、图标 AppIcons.History 与 ErrorOutline；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryRow（HistoryMediaItemRow.kt）、HistoryDateHeader、formatHistoryDateLabel、HistoryFilterChips、historyFilterLabel、rememberHistoryPlaylistExportAction、HistoryTopBarActions；依赖 ui.components（AppButton、AppCardContainer、AppTopBar、DelayedLoadingIndicator、EmptyState、MediaRowStackPolicy、rememberTelevisionOrKeyboardInput）、ui.formatPlaybackTime、ui.theme（AppSpacing、AppTextStyles、Spacing、appDesignPalette、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryDateLabel、HistoryStats、ScreenLayoutPolicy）
+[OUTPUT]: 导出 HistoryRoute（含 showBack 是否显示顶栏返回键与 onOpenHidden 前往隐藏媒体页回调）与 HistoryScreen（内部含 HistorySummaryCard 与 HistoryList，列表挂 focusRestorer；统计摘要与筛选芯片作为 LazyColumn 头部随列表滚动；历史行在 HistoryMediaItemRow.kt，筛选控件在 HistoryFilterControls.kt，导出入口在 HistoryExportAction.kt，M3U 导出在 HistoryPlaylistExporter.kt）
+[POS]: ui/history 的播放历史页。顶栏返回由 showBack 控制，作为一级页签根页面时隐藏；错误态/空历史空态容器可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距（不叠加 imePadding），标题说明由 EmptyState 统一播报；统计摘要卡片与筛选芯片移入 LazyColumn 头部避免 200% 横屏头部挤占列表高度。HistoryRoute 只衔接状态、播放队列交接与 rememberHistoryPlaylistExportAction（导出结果经全局提示 Channel 展示），清空历史直接执行并经全局撤销提示兜底，不持有 Snackbar 宿主、自建消息 Channel 或确认弹窗；全部可见文案取自字符串资源 res/values/strings_history.xml、strings_w2_history.xml（values-en 提供英文翻译）；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔，内容按 ScreenLayoutPolicy 宽屏限宽居中；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 HistoryTopBarActions 清空/导出文字按钮）、统计摘要卡片（AppCardContainer elevated，三块指标：记录总数、已播完数、累计播放时长，heading 等宽数字配 caption 标签，启用筛选时补充 caption 说明「统计基于全部历史」）、顶部、起止横向与底部/IME 安全区经 HistoryList startInset/endInset/topInset/bottomInset 进入 contentPadding 使列表可滚到系统栏后、筛选无结果 LazyColumn 同样以 contentPadding 消费顶部/起止横向/底部安全区、HistoryFilterChips 筛选分段与标签下拉、按本地日期分组与 HistoryDateHeader（大字号 ≥1.3× 将条数下移独占一行且日期允许两行省略，时间基准经 repeatOnLifecycle(STARTED) 生命周期感知整分钟刷新以跨午夜更新今天/昨天，恢复前台立即校准且 entries 变化不重置）、挂 focusRestorer 的 LazyColumn 历史行、点击播放、筛选无结果空态、加载态与空态（Ready.hiddenCount 表示隐藏且已播放的条目数，仅大于 0 且无可见记录时展示隐藏说明与「前往隐藏的媒体」主按钮经 onOpenHidden 跳转，否则保留原空态与返回媒体库主按钮）；HistoryList 经共享 MediaRowStackPolicy 计算行紧凑标志传入 HistoryRow；TV/键盘输入下按状态 key 变化（error↔content、filtered-empty↔list）聚焦空态主按钮或首条历史行，输入模式经 rememberUpdatedState 读取且不在 LaunchedEffect/LifecycleResumeEffect 键中（触屏首按硬件键盘不重跑首焦或抢焦点），经 onFocusChanged 实际焦点状态判定成功后才记录 lastRequestedKey 并在失败时 moveFocus(Next) 回退（返回页面保留焦点记忆且页面无焦点时回落请求初始焦点，触屏手机不主动请求；空态与筛选空态由 EmptyState 统一播报 polite liveRegion 且容器可滚动，空态按钮消失重新就绪时重置 lastRequestedKey 补焦目标）；文件尾经 HistoryScreenPreview 无状态回调接缝组合真实 HistoryScreen，附加载/错误/空/正常 4 个页面级 @Preview。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.history
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,9 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,13 +49,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,29 +75,24 @@ import com.liyifan.oneframe.domain.HistoryGroupingPolicy
 import com.liyifan.oneframe.domain.HistoryStats
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppButton
 import com.liyifan.oneframe.ui.components.AppCardContainer
-import com.liyifan.oneframe.ui.components.AppPrimaryButton
-import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
-import com.liyifan.oneframe.ui.components.AppUndoSnackbarHost
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.requestFocusVerified
-import com.liyifan.oneframe.ui.components.showAppUndoSnackbar
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 @Composable
@@ -113,32 +105,12 @@ fun HistoryRoute(
     onOpenHidden: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showClearDialog by rememberSaveable { mutableStateOf(false) }
-    val clearTriggerRequester = remember { FocusRequester() }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
-    val undoActionLabel = stringResource(R.string.history_undo)
     val playlistExport = rememberHistoryPlaylistExportAction(
-        snackbarHostState = snackbarHostState,
         visibleEntries = (uiState as? HistoryUiState.Ready)?.entries.orEmpty(),
     )
 
-    LaunchedEffect(viewModel, context, undoActionLabel) {
-        viewModel.messages.collectLatest { message ->
-            showAppUndoSnackbar(
-                snackbarHostState = snackbarHostState,
-                message = message.toAppUndoSnackbarMessage(
-                    context = context,
-                    undoLabel = undoActionLabel,
-                    onUndo = { mediaId -> viewModel.undoLastAction(mediaId) },
-                ),
-            )
-        }
-    }
-
     HistoryScreen(
         uiState = uiState,
-        snackbarHostState = snackbarHostState,
         onBack = onBack,
         showBack = showBack,
         onRetryLoad = viewModel::retryLoad,
@@ -164,82 +136,15 @@ fun HistoryRoute(
         onResetProgress = viewModel::resetProgress,
         onRemoveEntry = viewModel::removeEntry,
         onHideEntry = viewModel::hideEntry,
-        onClearRequest = { showClearDialog = true },
+        onClearHistory = viewModel::clearHistory,
         onExportPlaylist = playlistExport.onExportRequested,
         isExportingPlaylist = playlistExport.isExporting,
-        clearTriggerRequester = clearTriggerRequester,
     )
-
-    if (showClearDialog) {
-        val readyState = uiState as? HistoryUiState.Ready
-        val totalCount = readyState?.allEntryCount ?: 0
-        val visibleCount = readyState?.entries?.size ?: 0
-        val isFiltered = readyState != null &&
-            (readyState.filter != HistoryFilter.ALL || readyState.selectedTagId != null)
-        val clearDialogMessage = if (isFiltered) {
-            pluralStringResource(
-                R.plurals.history_clear_dialog_message_filtered,
-                totalCount,
-                visibleCount,
-                totalCount,
-            )
-        } else {
-            pluralStringResource(
-                R.plurals.history_clear_dialog_message_all,
-                totalCount,
-                totalCount,
-            )
-        }
-        AppAlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            initialFocus = AlertDialogInitialFocus.DISMISS,
-            returnFocusRequester = clearTriggerRequester,
-            shape = MaterialTheme.shapes.extraLarge,
-            containerColor = appColors.surfaceElevated,
-            titleContentColor = appColors.textPrimary,
-            textContentColor = appColors.textSecondary,
-            title = {
-                Text(
-                    text = stringResource(R.string.history_clear_dialog_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() },
-                )
-            },
-            text = {
-                Text(
-                    text = clearDialogMessage,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            confirmButton = {
-                AppTextButton(
-                    onClick = {
-                        viewModel.clearHistory()
-                        showClearDialog = false
-                    },
-                ) {
-                    Text(
-                        text = stringResource(R.string.history_clear_action),
-                        color = appColors.error,
-                    )
-                }
-            },
-            dismissButton = {
-                AppTextButton(onClick = { showClearDialog = false }) {
-                    Text(
-                        text = stringResource(R.string.history_cancel),
-                        color = appColors.textSecondary,
-                    )
-                }
-            },
-        )
-    }
 }
 
 @Composable
 private fun HistoryScreen(
     uiState: HistoryUiState,
-    snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     showBack: Boolean = true,
     onRetryLoad: () -> Unit,
@@ -252,13 +157,13 @@ private fun HistoryScreen(
     onToggleFavorite: (MediaItemEntity) -> Unit,
     onMarkWatched: (HistoryEntry) -> Unit,
     onResetProgress: (HistoryEntry) -> Unit,
-    onRemoveEntry: (Long) -> Unit,
+    onRemoveEntry: (HistoryEntry) -> Unit,
     onHideEntry: (HistoryEntry) -> Unit,
-    onClearRequest: () -> Unit,
+    onClearHistory: () -> Unit,
     onExportPlaylist: () -> Unit,
     isExportingPlaylist: Boolean,
-    clearTriggerRequester: FocusRequester? = null,
 ) {
+    val palette = appDesignPalette
     val ready = uiState as? HistoryUiState.Ready
     val hasEntries = ready != null && ready.allEntryCount > 0
     val initialFocusKey: String? = when {
@@ -301,9 +206,8 @@ private fun HistoryScreen(
         modifier = Modifier
             .semantics { paneTitle = screenTitle }
             .onFocusChanged { rootHasFocus = it.hasFocus },
-        containerColor = appColors.background,
+        containerColor = palette.bg,
         contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { AppUndoSnackbarHost(hostState = snackbarHostState) },
         topBar = {
             AppTopBar(
                 title = screenTitle,
@@ -313,9 +217,8 @@ private fun HistoryScreen(
                         hasEntries = hasEntries,
                         visibleEntryCount = ready?.entries?.size ?: 0,
                         isExportingPlaylist = isExportingPlaylist,
-                        onClearRequest = onClearRequest,
+                        onClearRequest = onClearHistory,
                         onExportPlaylist = onExportPlaylist,
-                        clearFocusRequester = clearTriggerRequester,
                     )
                 },
             )
@@ -368,7 +271,7 @@ private fun HistoryScreen(
                             title = stringResource(R.string.history_load_failed_title),
                             description = stringResource(R.string.history_load_failed_description),
                             action = {
-                                AppPrimaryButton(
+                                AppButton(
                                     text = stringResource(R.string.history_retry),
                                     onClick = onRetryLoad,
                                     modifier = Modifier.focusRequester(initialFocusRequester),
@@ -401,7 +304,7 @@ private fun HistoryScreen(
                                         state.hiddenCount,
                                     ),
                                     action = {
-                                        AppPrimaryButton(
+                                        AppButton(
                                             text = stringResource(R.string.history_hidden_empty_open_hidden),
                                             onClick = onOpenHidden,
                                             modifier = Modifier.focusRequester(initialFocusRequester),
@@ -414,7 +317,7 @@ private fun HistoryScreen(
                                     title = stringResource(R.string.history_empty_title),
                                     description = stringResource(R.string.history_empty_description),
                                     action = {
-                                        AppPrimaryButton(
+                                        AppButton(
                                             text = stringResource(R.string.history_back_to_library),
                                             onClick = onBrowseLibrary,
                                             modifier = Modifier.focusRequester(initialFocusRequester),
@@ -500,7 +403,7 @@ private fun HistoryScreen(
                                                 title = stringResource(R.string.history_filtered_empty_title),
                                                 description = emptyDescription,
                                                 action = {
-                                                    AppPrimaryButton(
+                                                    AppButton(
                                                         text = stringResource(R.string.history_view_all),
                                                         onClick = onClearFilters,
                                                         modifier = Modifier.focusRequester(initialFocusRequester),
@@ -541,6 +444,7 @@ private fun HistorySummaryCard(
     isFiltered: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val palette = appDesignPalette
     AppCardContainer(
         modifier = modifier,
         elevated = true,
@@ -579,8 +483,8 @@ private fun HistorySummaryCard(
                 Spacer(Modifier.height(Spacing.s8))
                 Text(
                     text = stringResource(R.string.history_summary_all_scope),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
+                    style = AppTextStyles.caption,
+                    color = palette.textSecondary,
                 )
             }
         }
@@ -593,19 +497,20 @@ private fun HistorySummaryMetric(
     label: String,
     modifier: Modifier = Modifier,
 ) {
+    val palette = appDesignPalette
     Column(modifier = modifier) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium.tabular(),
-            color = appColors.textPrimary,
+            style = AppTextStyles.heading.tabular(),
+            color = palette.textPrimary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(Spacing.s4))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = appColors.textSecondary,
+            style = AppTextStyles.caption,
+            color = palette.textSecondary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -620,7 +525,7 @@ private fun HistoryList(
     onToggleFavorite: (MediaItemEntity) -> Unit,
     onMarkWatched: (HistoryEntry) -> Unit,
     onResetProgress: (HistoryEntry) -> Unit,
-    onRemoveEntry: (Long) -> Unit,
+    onRemoveEntry: (HistoryEntry) -> Unit,
     onHideEntry: (HistoryEntry) -> Unit,
     firstEntryFocusModifier: Modifier = Modifier,
     startInset: Dp = Spacing.none,
@@ -712,7 +617,7 @@ private fun HistoryList(
                         onMarkWatched = { onMarkWatched(entry) },
                         onResetProgress = { onResetProgress(entry) },
                         onHide = { onHideEntry(entry) },
-                        onRemove = { onRemoveEntry(entry.item.id) },
+                        onRemove = { onRemoveEntry(entry) },
                         modifier = Modifier,
                         firstEntryFocusModifier = if (groupIndex == 0 && entryIndex == 0) {
                             firstEntryFocusModifier
@@ -774,7 +679,6 @@ private fun HistoryScreenPreview(
     OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, fontScale = fontScale) {
         HistoryScreen(
             uiState = uiState,
-            snackbarHostState = remember { SnackbarHostState() },
             onBack = {},
             onRetryLoad = {},
             onPlayItem = {},
@@ -788,10 +692,9 @@ private fun HistoryScreenPreview(
             onResetProgress = {},
             onRemoveEntry = {},
             onHideEntry = {},
-            onClearRequest = {},
+            onClearHistory = {},
             onExportPlaylist = {},
             isExportingPlaylist = false,
-            clearTriggerRequester = null,
         )
     }
 }

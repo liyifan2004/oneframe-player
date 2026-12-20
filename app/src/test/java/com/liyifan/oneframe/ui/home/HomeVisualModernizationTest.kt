@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与 test/testing.makeMediaItem；读取 ui/home/HomeComponents.kt、ui/home/HomeRails.kt、ui/home/HomeDialogs.kt 与 ui/home/HomeScreen.kt
-[OUTPUT]: 导出 HomeVisualModernizationTest（首页文件夹卡无描边并使用 large 圆角与 titleMedium 标题、封面 16:9 比例与单一内容类型单格规则、加载骨架使用 AppShapeCard/surface 与 AppTextStyles.item/caption 行高预留并保持与 FolderTile 同构及列数接线、空态限宽、多按钮空态动作全宽等宽与 Hero 按钮层级统一、轨道头复用 SectionHeader、共享 AppMediaCard（标题封面 8dp 间距）与 medium 圆角卡片、最近播放清空常规色与确认弹窗危险色、分组头紧凑合并文字按钮、FolderTile 重扫进度与占用原因接线，9 个用例）
-[POS]: test/ui/home 的首页视觉现代化源码门禁。锁定首页卡片去描边改底色分层、标题元信息层级、封面比例与拼图规则、加载骨架与真实卡片同构不跳动、空态说明宽度上限、Hero 次级按钮底色统一、轨道头统一 SectionHeader 并复用共享 AppMediaCard、清空操作克制配色与合并操作内联到分组头。
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与 test/testing.makeMediaItem；读取 ui/home/HomeComponents.kt、ui/home/HomeRails.kt、ui/home/HomeHeroCard.kt、ui/home/HomeDialogs.kt、ui/home/HomeScreen.kt、ui/home/HomeViewModel.kt 与 ui/components/FolderCoverMosaic.kt
+[OUTPUT]: 导出 HomeVisualModernizationTest（首页使用 appDesignPalette/AppTextStyles/AppRadii 新契约与 AppIconButton/AppButton 组件、分组标题 heading 与卡片标题 item 与说明 caption 层级、AppMediaCard 轨道卡与 TAP 触觉、清空最近播放走 UndoRepository.perform 且无确认弹窗、空态限宽与全宽等宽动作、Hero 按钮间距、FolderTile 与骨架行高同构、分组头紧凑合并且无旧 token，9 个用例）
+[POS]: test/ui/home 的首页视觉现代化源码门禁。锁定首页卡片与轨道迁移到新设计 token、图标按钮迁移到 AppIconButton、层级与组件规范落地、清空最近播放接入持久化撤销提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,9 +21,11 @@ class HomeVisualModernizationTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun codeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+    private fun rawOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
         .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-        .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+        .readText(Charsets.UTF_8)
+
+    private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawOf(path))
 
     private fun functionBlock(code: String, startMarker: String, endMarker: String): String {
         val start = code.indexOf(startMarker)
@@ -33,30 +35,43 @@ class HomeVisualModernizationTest {
     }
 
     @Test
-    fun folder_tile_uses_borderless_surface_large_radius_and_title_hierarchy() {
+    fun folder_tile_uses_design_tokens_hierarchy_and_new_icon_button() {
         val code = codeOf("ui/home/HomeComponents.kt")
         val tile = functionBlock(code, "internal fun FolderTile(", "@Composable\ninternal fun FolderGroupHeader(")
         assertTrue(
-            "FolderTile 必须保留 borderSubtle 发丝描边，让卡片边界与页面背景分得开",
-            tile.contains("border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle)"),
+            "FolderTile 可点击卡片使用 1dp borderHairline 与 surface 底色",
+            tile.contains("border = BorderStroke(AppComponentTokens.CardBorderWidth, palette.borderHairline)") &&
+                tile.contains("color = palette.surface"),
         )
         assertTrue(
-            "FolderTile 必须使用 surface 底色与 shapes.medium 16dp 圆角",
-            tile.contains("color = appColors.surface") && tile.contains("shape = MaterialTheme.shapes.medium"),
+            "FolderTile 使用 AppRadii.card 圆角",
+            tile.contains("RoundedCornerShape(AppRadii.card)") &&
+                tile.contains("focusCornerRadius = AppRadii.card"),
         )
         assertTrue(
-            "FolderTile 标题必须使用 titleMedium",
-            tile.contains("style = MaterialTheme.typography.titleMedium"),
+            "FolderTile 标题使用 item 字阶",
+            tile.contains("style = AppTextStyles.item") &&
+                tile.contains("AppTextStyles.item.lineHeight.toDp()"),
+        )
+        assertTrue(
+            "FolderTile 页脚与扫描说明使用 caption 字阶",
+            tile.contains("AppTextStyles.caption.tabular()") &&
+                tile.contains("AppTextStyles.caption.lineHeight.toDp()"),
         )
         assertTrue(
             "FolderTile 封面必须使用 16:9 比例",
             tile.contains("aspectRatio(if (wide) 2.8f else 16f / 9f)"),
         )
         assertTrue(
-            "FolderTile 更多按钮在有封面时用 32dp 轻遮罩圆与 20dp 图标，无封面时不画底",
-            tile.contains("size(AppIconSize.s32)") &&
-                tile.contains("size(AppIconSize.s20)") &&
-                tile.contains("MediaOverlayTokens.scrimSoft") &&
+            "FolderTile 更多按钮迁移到 AppIconButton 并带必填 hint",
+            tile.contains("AppIconButton(") &&
+                tile.contains("hint = folderActionsLabel") &&
+                tile.contains("AppIcons.MoreVert") &&
+                !tile.contains("AppFocusIconButton"),
+        )
+        assertTrue(
+            "FolderTile 有视频封面时保留 scrimSoft 圆形底衬托白色图标",
+            tile.contains("MediaOverlayTokens.scrimSoft") &&
                 tile.contains("val hasCover = summary.coverItems.any { it.mediaType == MediaType.VIDEO }"),
         )
     }
@@ -93,21 +108,20 @@ class HomeVisualModernizationTest {
             empty.contains("widthIn(max = AppLayout.dialogMaxWidth)"),
         )
         assertTrue(
-            "EmptyHome 主按钮保留强调层级、次按钮使用 secondary 样式",
-            empty.contains("AppPrimaryButton(") && empty.contains("AppSecondaryButton("),
+            "EmptyHome 主按钮使用 AppButton Primary、次按钮使用 AppButton Secondary",
+            empty.contains("AppButtonVariant.Primary") && empty.contains("AppButtonVariant.Secondary"),
         )
         assertTrue(
             "多按钮空态动作容器与主次按钮全宽等宽，单按钮仍保持紧凑居中",
             empty.contains("val hasSecondaryAction = onNetworkMediaClick != null") &&
                 empty.contains("modifier = Modifier.fillMaxWidth()") &&
                 empty.contains("actionModifier.fillMaxWidth()") &&
-                empty.contains("modifier = Modifier.fillMaxWidth(),") &&
                 empty.contains("horizontalAlignment = Alignment.CenterHorizontally"),
         )
     }
 
     @Test
-    fun hero_buttons_share_padding_and_text_secondary() {
+    fun hero_buttons_share_padding_and_open_folder_icon_has_hint() {
         val code = codeOf("ui/home/HomeHeroCard.kt")
         val hero = code.substring(code.indexOf("internal fun ContinueHeroCard("))
         assertTrue(
@@ -120,10 +134,16 @@ class HomeVisualModernizationTest {
             "Hero 主按钮与次级按钮图标文案间距统一为 8dp",
             Regex("""Spacer\(Modifier\.width\(Spacing\.s8\)\)""").findAll(hero).count() >= 2,
         )
+        assertTrue(
+            "Hero 打开所在目录按钮迁移到 AppIconButton 并带必填 hint",
+            hero.contains("AppIconButton(") &&
+                hero.contains("hint = openFolderLabel") &&
+                !hero.contains("AppFocusIconButton"),
+        )
     }
 
     @Test
-    fun rails_use_shared_section_header_and_medium_card_radius() {
+    fun rails_use_shared_section_header_and_card_tokens() {
         val rails = codeOf("ui/home/HomeRails.kt")
         assertTrue(
             "最近播放标题必须复用 SectionHeader 并在大字号下保留独立操作行",
@@ -133,16 +153,18 @@ class HomeVisualModernizationTest {
         )
         assertFalse("HomeRails 不得保留旧 RecentRailTitle 私有标题", rails.contains("RecentRailTitle"))
         assertTrue(
-            "轨道卡片与封面统一 shapes.medium 圆角",
-            Regex("""MaterialTheme\.shapes\.medium""").findAll(rails).count() >= 4 &&
-                !rails.contains("MaterialTheme.shapes.small"),
-        )
-        val mediaCard = codeOf("ui/components/AppMediaCard.kt")
-        assertTrue(
-            "轨道卡片复用共享 AppMediaCard 且标题与封面间距收敛为 8dp",
+            "轨道卡片复用 AppMediaCard 与 AppRadii.card 圆角、AppTextStyles.item 标题与 caption 元信息",
             rails.contains("AppMediaCard(") &&
-                mediaCard.contains("Spacer(Modifier.height(Spacing.s8))") &&
-                !rails.contains("Spacer(Modifier.height(AppSpacing.sectionHeaderGap))"),
+                rails.contains("RoundedCornerShape(AppRadii.card)") &&
+                rails.contains("titleStyle = AppTextStyles.item.tabular()") &&
+                rails.contains("AppTextStyles.caption.tabular()"),
+        )
+        assertTrue(
+            "轨道卡点击保留共享焦点环、Role.Button 与 TAP 触觉且移除 tvFocusScale",
+            rails.contains("rememberAppFocusIndication(cornerRadius = AppRadii.card, drawPressOverlay = true)") &&
+                rails.contains("role = Role.Button") &&
+                rails.contains("appHaptic(HapticTier.TAP)") &&
+                !rails.contains("tvFocusScale"),
         )
     }
 
@@ -177,22 +199,27 @@ class HomeVisualModernizationTest {
     }
 
     @Test
-    fun recent_clear_uses_regular_color_while_confirm_dialog_keeps_error() {
+    fun clear_recently_played_is_reversible_without_confirm_dialog() {
         val rails = codeOf("ui/home/HomeRails.kt")
-        val actions = functionBlock(rails, "private fun RecentRailActions(", "internal fun FavoritesRail(")
         assertTrue(
-            "最近播放「清空」入口使用常规次级色",
-            actions.contains("color = appColors.textSecondary"),
-        )
-        assertFalse(
-            "最近播放「清空」入口不得使用危险错误色",
-            actions.contains("color = appColors.error"),
+            "最近播放清空入口使用 AppButton Destructive 变体",
+            rails.contains("AppButtonVariant.Destructive") &&
+                rails.contains("R.string.home_clear"),
         )
         val dialogs = codeOf("ui/home/HomeDialogs.kt")
-        val clearDialog = functionBlock(dialogs, "internal fun ClearRecentDialog(", "internal fun DeleteFolderDialog(")
+        assertFalse("清空最近播放不再弹确认对话框", dialogs.contains("ClearRecentDialog"))
+        val home = codeOf("ui/home/HomeScreen.kt")
         assertTrue(
-            "清空最近确认弹窗的确认按钮保留危险错误色",
-            clearDialog.contains("color = appColors.error"),
+            "首页清空最近播放直接调用 ViewModel 执行可逆操作",
+            home.contains("onClearRecentRequest = viewModel::clearRecentlyPlayed"),
+        )
+        val viewModel = codeOf("ui/home/HomeViewModel.kt")
+        assertTrue(
+            "HomeViewModel 清空最近播放经 UndoRepository.perform 捕获行前像并清空",
+            viewModel.contains("undo.perform(") &&
+                viewModel.contains("captureUpdated(UndoTable.MEDIA_ITEMS, playedIds)") &&
+                viewModel.contains("repository.clearRecentlyPlayed()") &&
+                !viewModel.contains("undoClearRecentlyPlayed"),
         )
     }
 
@@ -222,7 +249,7 @@ class HomeVisualModernizationTest {
         )
         assertTrue(
             "HomeComponents 的 FolderTile 与骨架占位共用同一组行高与页脚预留公式",
-            components.contains("val titleLineHeight = with(density) {\n        MaterialTheme.typography.titleMedium.lineHeight.toDp()\n    }") &&
+            components.contains("val titleLineHeight = with(density) {\n        AppTextStyles.item.lineHeight.toDp()\n    }") &&
                 components.contains("val titleMinHeight = titleLineHeight + titleLineHeight") &&
                 components.contains("val footerMinHeight = maxOf(AppSpinnerDefaults.SmallSize, footerLineHeight * footerMaxLines)"),
         )
@@ -237,42 +264,40 @@ class HomeVisualModernizationTest {
     }
 
     @Test
-    fun folder_group_header_uses_compact_inline_merge_action() {
+    fun folder_group_header_uses_heading_hierarchy_and_no_legacy_tokens() {
         val code = codeOf("ui/home/HomeComponents.kt")
         val header = functionBlock(code, "internal fun FolderGroupHeader(", "internal fun EmptyHome(")
         assertTrue(
-            "合并动作位于分组标题行尾并使用紧凑短文案",
-            header.contains("AppTextButton(") &&
-                header.contains("R.string.home_merge_short") &&
-                header.contains("R.string.home_merge_to_parent_format"),
+            "分组标题使用 AppTextStyles.heading 并与卡片 item 标题形成层级",
+            header.contains("style = AppTextStyles.heading") &&
+                header.contains(".semantics { heading() }"),
         )
         assertTrue(
-            "紧凑合并按钮通过语义保留完整目标与仅调整分组说明",
-            header.contains("contentDescription = mergeDescription"),
+            "合并动作位于分组标题行尾并使用 AppButton Ghost 紧凑短文案",
+            header.contains("AppButton(") &&
+                header.contains("AppButtonVariant.Ghost") &&
+                header.contains("R.string.home_merge_short") &&
+                header.contains("contentDescription = mergeDescription"),
         )
         assertFalse(
             "分组头不得再渲染占满整行的合并卡片 Surface",
             header.contains("Surface("),
         )
-    }
-
-    @Test
-    fun home_text_buttons_inherit_shared_label_style_without_local_overrides() {
         val files = listOf(
             "ui/home/HomeComponents.kt",
+            "ui/home/HomeHeroCard.kt",
             "ui/home/HomeRails.kt",
             "ui/home/HomeDialogs.kt",
+            "ui/home/HomeScreen.kt",
             "ui/home/NetworkMediaDialog.kt",
+            "ui/navigation/AppNavHost.kt",
+            "ui/navigation/RootTabShell.kt",
         )
         for (path in files) {
-            val blocks = KotlinSourceScanner.callBlocks(codeOf(path), "AppTextButton")
-            assertTrue("$path 应包含 AppTextButton 调用", blocks.isNotEmpty())
-            for (block in blocks) {
-                assertFalse(
-                    "$path AppTextButton 文案不得显式覆盖 typography.label 或 fontWeight",
-                    block.text.contains("typography.label") || block.text.contains("fontWeight"),
-                )
-            }
+            val source = codeOf(path)
+            assertFalse("$path 不得保留 appColors 旧颜色入口", source.contains("appColors"))
+            assertFalse("$path 不得保留 MaterialTheme.typography 旧字阶", source.contains("MaterialTheme.typography"))
+            assertFalse("$path 不得保留行内 FontWeight 覆盖", source.contains("fontWeight"))
         }
     }
 }

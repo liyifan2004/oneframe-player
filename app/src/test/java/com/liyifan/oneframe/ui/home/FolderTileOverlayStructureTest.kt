@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/home/HomeComponents.kt
-[OUTPUT]: 导出 FolderTileOverlayStructureTest（首页文件夹卡更多按钮为整卡同级叠加节点、关闭归还焦点、根文件夹隐藏重命名、标题两行最小高度、宽屏 Hero 限宽并以 BoxWithConstraints 显式定高与首焦/补焦不随输入模式翻转重跑 6 个用例）
-[POS]: test/ui/home 的首页文件夹卡与 Hero 无障碍与布局门禁。防止更多操作按钮再次嵌套进整卡 AppClickableSurface 导致读屏无法独立聚焦，锁定根文件夹不可重命名、同行卡片标题等高预留、≥840dp Hero 限宽并经 BoxWithConstraints 取大定高且去除 heightIn+aspectRatio 组合与输入模式翻转不重跑首焦/补焦。
+[OUTPUT]: 导出 FolderTileOverlayStructureTest（首页文件夹卡 AppIconButton 更多按钮为整卡同级叠加节点、关闭归还焦点、根文件夹隐藏重命名、标题单行省略、宽屏 Hero 限宽并以 BoxWithConstraints 显式定高与首焦/补焦不随输入模式翻转重跑 6 个用例）
+[POS]: test/ui/home 的首页文件夹卡与 Hero 无障碍与布局门禁。防止更多操作按钮再次嵌套进整卡 AppClickableSurface 导致读屏无法独立聚焦，锁定 AppIconButton 必填 hint 即无障碍名称、根文件夹不可重命名、≥840dp Hero 限宽并经 BoxWithConstraints 取大定高且去除 heightIn+aspectRatio 组合与输入模式翻转不重跑首焦/补焦。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,7 +33,7 @@ class FolderTileOverlayStructureTest {
         assertTrue("FolderTile 必须包含整卡 AppClickableSurface", surfaceBlocks.isNotEmpty())
         assertTrue(
             "更多操作按钮不得嵌套在 AppClickableSurface 内",
-            surfaceBlocks.none { block -> block.text.contains("AppFocusIconButton") },
+            surfaceBlocks.none { block -> block.text.contains("AppIconButton") },
         )
         assertTrue(
             "整卡点击区必须保留标题与描述",
@@ -41,16 +41,16 @@ class FolderTileOverlayStructureTest {
                 block.text.contains("text = displayName") && block.text.contains("text = footerText")
             },
         )
-        val moreButtons = KotlinSourceScanner.callBlocks(folderTileSource, "AppFocusIconButton")
+        val moreButtons = KotlinSourceScanner.callBlocks(folderTileSource, "AppIconButton")
         assertTrue(
-            "FolderTile 必须存在带 48dp 热区的独立更多操作按钮",
+            "FolderTile 必须存在独立更多操作 AppIconButton",
             moreButtons.any { block ->
-                block.text.contains("IconButtonSize") && block.text.contains("MoreVert")
+                block.text.contains("AppIcons.MoreVert") && block.text.contains("hint = folderActionsLabel")
             },
         )
         assertTrue(
-            "更多操作按钮必须声明文件夹操作可访问名称",
-            moreButtons.any { block -> block.text.contains("contentDescription = folderActionsLabel") },
+            "FolderTile 不得再使用旧 AppFocusIconButton",
+            !folderTileSource.contains("AppFocusIconButton"),
         )
     }
 

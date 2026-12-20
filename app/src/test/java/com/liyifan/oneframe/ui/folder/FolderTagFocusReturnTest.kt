@@ -86,7 +86,7 @@ class FolderTagFocusReturnTest {
             code.contains("returnFocusRequester: FocusRequester? = null"),
         )
         assertTrue(
-            "关闭/取消销毁弹层时必须按 requester 归还焦点并失败兜底 moveFocusOrClear",
+            "弹层销毁时必须按 requester 归还焦点并失败兜底 moveFocusOrClear",
             code.contains("val currentReturnFocusRequester by rememberUpdatedState(returnFocusRequester)") &&
                 code.contains("parentFocusManager.restoreFocusOrFallback(requester)"),
         )

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（CancellationException、CoroutineScope、delay、runBlocking）、kotlinx.coroutines.flow.MutableStateFlow、util（AppLog、AppLogLevel、AppLogWriter）、test/testing.KotlinSourceScanner 与主源码 ui.components（AppUiMessage、UiAction）及各页消息映射
-[OUTPUT]: 导出 UiActionConvergenceGateTest（AppUiMessage/UiAction 纯行为用例：消息映射保留语义与撤销目标、runUiAction 成功/失败日志/取消重抛、launchUiAction 忙碌闸门与 finally 释放；源码门禁：禁止目标 ViewModel/控制器新增私有取消 catch 模板、限制重复消息基类并锁定各页 toUiMessage 映射，共 4 个用例）
-[POS]: test/ui/components 的 ENG-62 统一消息与异步动作收敛测试。锁定一次性消息薄映射与统一异步执行器的行为及源码边界，防止 try/catch CancellationException 模板与重复消息基类回流。
+[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（CancellationException、CoroutineScope、delay、runBlocking）、kotlinx.coroutines.flow.MutableStateFlow、util（AppLog、AppLogLevel、AppLogWriter）、test/testing.KotlinSourceScanner 与主源码 ui.components（AppUiMessage、UiAction）、ui.notice.AppNotice/AppNoticeBus 与各页消息映射
+[OUTPUT]: 导出 UiActionConvergenceGateTest（AppUiMessage/UiAction 纯行为用例：目录/搜索/标签/首页/隐藏页消息映射保留语义与撤销目标，历史/收藏页无私有消息且经 undoRepository.perform 与 AppNotice/AppNoticeBus 投递、runUiAction 成功/失败日志/取消重抛、launchUiAction 忙碌闸门与 finally 释放；源码门禁：禁止目标 ViewModel/控制器新增私有取消 catch 模板、限制重复消息基类并锁定剩余页面 toUiMessage 映射，共 4 个用例）
+[POS]: test/ui/components 的 ENG-62 统一消息与异步动作收敛测试。锁定一次性消息薄映射与统一异步执行器的行为及源码边界，防止 try/catch CancellationException 模板与重复消息基类回流，并锁定已迁移全局提示的历史/收藏页不再保留私有消息模型与 toUiMessage。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,10 +9,8 @@ package com.liyifan.oneframe.ui.components
 
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import com.liyifan.oneframe.ui.favorites.FavoritesMessage
 import com.liyifan.oneframe.ui.folder.FolderMessage
 import com.liyifan.oneframe.ui.hidden.HiddenMediaMessage
-import com.liyifan.oneframe.ui.history.HistoryMessage
 import com.liyifan.oneframe.ui.home.HomeMessage
 import com.liyifan.oneframe.ui.home.HomeUndoAction
 import com.liyifan.oneframe.ui.search.SearchMessage
@@ -31,10 +29,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import com.liyifan.oneframe.ui.favorites.toUiMessage as favoritesToUiMessage
 import com.liyifan.oneframe.ui.folder.toUiMessage as folderToUiMessage
 import com.liyifan.oneframe.ui.hidden.toUiMessage as hiddenToUiMessage
-import com.liyifan.oneframe.ui.history.toUiMessage as historyToUiMessage
 import com.liyifan.oneframe.ui.home.toUiMessage as homeToUiMessage
 import com.liyifan.oneframe.ui.search.toUiMessage as searchToUiMessage
 import com.liyifan.oneframe.ui.tags.toUiMessage as tagsToUiMessage
@@ -49,17 +45,27 @@ class UiActionConvergenceGateTest {
 
     @Test
     fun page_messages_map_to_unified_model_preserving_semantics_and_undo_targets() {
-        val removed = FavoritesMessage.Removed(mediaId = 7L, title = "A").favoritesToUiMessage()
-        assertEquals(R.string.favorites_message_removed, removed.resId)
-        assertTrue(removed.undoable)
-        assertEquals("REMOVE", removed.undoAction?.kind)
-        assertEquals(listOf(7L), removed.undoAction?.targets)
+        assertPageUsesPersistentUndoAndGlobalNotice("ui/favorites/FavoritesViewModel.kt", "FavoritesMessage")
+        assertPageUsesPersistentUndoAndGlobalNotice("ui/history/HistoryViewModel.kt", "HistoryMessage")
+        assertOtherPageMessagesMapToUnifiedModel()
+    }
 
-        val batch = FavoritesMessage.RemovedBatch(listOf(1L, 2L)).favoritesToUiMessage()
-        assertEquals(2, batch.quantity)
-        assertEquals(listOf(1L, 2L), batch.undoAction?.targets)
-        assertFalse(FavoritesMessage.RemoveFailed.favoritesToUiMessage().undoable)
+    private fun assertPageUsesPersistentUndoAndGlobalNotice(path: String, legacyMessageType: String) {
+        val source = codeOf(path)
+        assertFalse(
+            "$path 不得再保留私有 $legacyMessageType 消息类型或 toUiMessage 映射",
+            source.contains(legacyMessageType) || source.contains("toUiMessage("),
+        )
+        assertTrue(
+            "$path 可逆操作经 undoRepository.perform 且提示经 AppNotice/AppNoticeBus 投递",
+            source.contains("undoRepository.perform(") &&
+                source.contains("captureUpdated(UndoTable.MEDIA_ITEMS") &&
+                source.contains("AppNotice.plain(") &&
+                source.contains("AppNoticeBus::post"),
+        )
+    }
 
+    private fun assertOtherPageMessagesMapToUnifiedModel() {
         val folderInfo = FolderMessage.LocalizedInfo(
             resId = R.plurals.folder_hide_success_format,
             args = listOf(2),
@@ -70,24 +76,18 @@ class UiActionConvergenceGateTest {
         assertEquals(2, folderInfo.quantity)
         assertFalse(FolderMessage.LocalizedInfo(R.string.folder_favorite_failed).folderToUiMessage().undoable)
 
-        val searchHidden = SearchMessage.Hidden("Clip", 3L).searchToUiMessage()
-        assertEquals(R.string.search_message_hidden_format, searchHidden.resId)
-        assertEquals(listOf(3L), searchHidden.undoAction?.targets)
         val searchHistory = SearchMessage.HistoryRemoved("alpha").searchToUiMessage()
-        assertEquals("alpha", searchHistory.undoAction?.targetText)
-        assertFalse(SearchMessage.UndoFailed.searchToUiMessage().undoable)
+        assertEquals(R.string.search_message_history_removed_format, searchHistory.resId)
+        assertEquals(listOf("alpha"), searchHistory.args)
+        assertFalse("撤销动作由搜索页映射为 AppNoticeAction，不经旧撤销动作模型", searchHistory.undoable)
+        val searchCleared = SearchMessage.HistoryCleared(2).searchToUiMessage()
+        assertEquals(R.plurals.search_message_history_cleared, searchCleared.resId)
+        assertEquals(2, searchCleared.quantity)
+        assertFalse(SearchMessage.HideFailed.searchToUiMessage().undoable)
 
         val tagsDeleted = TagsMessage.Deleted("Tag", 5L).tagsToUiMessage()
         assertEquals(listOf(5L), tagsDeleted.undoAction?.targets)
         assertFalse(TagsMessage.NotFound.tagsToUiMessage().undoable)
-
-        val historyUndo = HistoryMessage.LocalizedUndoable(
-            resId = R.string.history_message_hidden_format,
-            args = listOf("Clip"),
-            undoMediaId = 9L,
-        ).historyToUiMessage()
-        assertEquals(listOf(9L), historyUndo.undoAction?.targets)
-        assertFalse(HistoryMessage.Info("ok").historyToUiMessage().undoable)
 
         val homeFolder = HomeMessage(
             resId = R.string.home_delete_folder_success_format,
@@ -231,11 +231,9 @@ class UiActionConvergenceGateTest {
         }
 
         listOf(
-            "ui/favorites/FavoritesViewModel.kt",
             "ui/search/SearchScreen.kt",
             "ui/folder/FolderUiState.kt",
             "ui/tags/TagsFeedback.kt",
-            "ui/history/HistoryMessages.kt",
             "ui/home/HomeViewModel.kt",
             "ui/hidden/HiddenMediaViewModel.kt",
         ).forEach { path ->
@@ -247,11 +245,9 @@ class UiActionConvergenceGateTest {
         }
 
         val allowedMessageTypes = setOf(
-            "FavoritesMessage",
             "SearchMessage",
             "FolderMessage",
             "TagsMessage",
-            "HistoryMessage",
             "AppUndoSnackbarMessage",
         )
         val sealedMessage = Regex("""sealed\s+interface\s+(\w*Message)\b""")

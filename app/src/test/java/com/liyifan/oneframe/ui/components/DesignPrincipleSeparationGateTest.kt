@@ -133,9 +133,9 @@ class DesignPrincipleSeparationGateTest {
         assertTrue(
             "FolderGroupHeader 以留白与标题层级分组并保留 heading 语义",
             body.contains(".padding(vertical = AppSpacing.tightGap)") &&
-                body.contains("titleSmall") &&
+                body.contains("AppTextStyles.heading") &&
                 body.contains(".semantics { heading() }") &&
-                body.contains("AppTextButton("),
+                body.contains("AppButton("),
         )
         assertFalse(
             "FolderGroupHeader 合并操作不再单独占用下一行",

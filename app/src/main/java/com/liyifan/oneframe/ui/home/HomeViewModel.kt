@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Application、android.content（ComponentCallbacks、Context、ContentResolver）、android.content.res.Configuration、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string 的 home_*（含 home_restore_recently_played_failed）与 folder_alias_error_* 字符串资源；依赖 data（MediaRepository、FolderRenameResult、RemovedHistoryEntry、RemovedFolderSnapshot、ImportedFolderEntity、MediaItemEntity、MediaStoreScanResult、MediaStoreScanner）；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.components（AppUiMessage、AppUiUndoAction、UiActionResult、launchUiAction、runUiAction、resolveText）；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败、util.withAppLocale 按当前应用语言读取根目录与未命名文件夹名
-[OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目与含隐藏媒体的 mediaCount）、ContinueCardState、HomeUndoAction（CLEAR_RECENT / RESTORE_FOLDER）、HomeMessage（资源 ID、参数、可撤销标记、撤销动作、可空复数 quantity、直出文本、去设置标记与可撤销文件夹目标 undoFolderId）与 HomeMessage.toUiMessage() 统一消息薄映射、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoClearRecentlyPlayed/undoRemovedFolder(folderId)；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、rescanRequiresMissingPermission 与 HomeMessage.resolveText（经共享模型解析）；构造支持注入根目录名与未命名文件夹回退名提供者（工厂提供经 withAppLocale() 按当前语言实时读取的 lambda），语言切换由 notifyAppLanguageChanged() 与注册到 Application 的 ComponentCallbacks 触发重订阅刷新
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部可见媒体条目、收藏条目与隐藏媒体条目并在后台计算汇总（FolderSummary.mediaCount 统计含隐藏条目的全部条目数）、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；HomeMessage 经 toUiMessage 映射到共享 AppUiMessage 并保留直出文本、复数参数与撤销动作；全部一次性写库动作经共享 launchUiAction/runUiAction 统一取消重抛、AppLog 失败记录、忙碌/在途在 finally 释放与消息映射；deleteFolder 成功后按 folderId 保存返回的 RemovedFolderSnapshot 到撤销快照表并以携带 undoFolderId 的可撤销消息提供恢复入口（失败写失败消息并去重），undoRemovedFolder(folderId) 按 id 取出对应快照经 repository.restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联，失败记录 AppLog 并提示撤销失败；clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；clearRecentlyPlayed 先快照播放历史以便 Undo 恢复 lastPlayedAt 并给出可撤销成功消息，撤销失败写入 home_restore_recently_played_failed 提示并在成功后清空快照；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消，终态消息与扫描状态清理经 launchUiAction finally 按代际一致提交；merge/expand 结果经资源化 HomeMessage 反馈；暴露后台导入任务状态与终态消费入口供首页监听，重扫缺少权限消息携带「去设置」操作标记。
+[INPUT]: 依赖 android.app.Application、android.content（ComponentCallbacks、Context、ContentResolver）、android.content.res.Configuration、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data（MediaRepository、FolderRenameResult、RemovedFolderSnapshot、ImportedFolderEntity、MediaItemEntity、MediaStoreScanResult、MediaStoreScanner）与 data.undo（UndoRepository、UndoTable）；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.components（AppUiMessage、AppUiUndoAction、UiActionResult、launchUiAction、runUiAction、resolveText）；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败、util.withAppLocale 按当前应用语言读取根目录与未命名文件夹名
+[OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目与含隐藏媒体的 mediaCount）、ContinueCardState、HomeUndoAction（RESTORE_FOLDER）、HomeMessage（资源 ID、参数、可撤销标记、撤销动作、可空复数 quantity、直出文本、去设置标记与可撤销文件夹目标 undoFolderId）与 HomeMessage.toUiMessage() 统一消息薄映射、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoRemovedFolder(folderId)；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、rescanRequiresMissingPermission 与 HomeMessage.resolveText（经共享模型解析）；构造支持注入根目录名与未命名文件夹回退名提供者（工厂提供经 withAppLocale() 按当前语言实时读取的 lambda）与可撤销仓库，语言切换由 notifyAppLanguageChanged() 与注册到 Application 的 ComponentCallbacks 触发重订阅刷新
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部可见媒体条目、收藏条目与隐藏媒体条目并在后台计算汇总（FolderSummary.mediaCount 统计含隐藏条目的全部条目数）、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；HomeMessage 经 toUiMessage 映射到共享 AppUiMessage 并保留直出文本、复数参数与撤销动作；全部一次性写库动作经共享 launchUiAction/runUiAction 统一取消重抛、AppLog 失败记录、忙碌/在途在 finally 释放与消息映射；deleteFolder 成功后按 folderId 保存返回的 RemovedFolderSnapshot 到撤销快照表并以携带 undoFolderId 的可撤销消息提供恢复入口（失败写失败消息并去重），undoRemovedFolder(folderId) 按 id 取出对应快照经 repository.restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联，失败记录 AppLog 并提示撤销失败；clearRecentlyPlayed 对重复请求去重，在 UndoRepository.perform 单事务内按已播放媒体 id 以 captureUpdated 捕获整行前像并调用 repository.clearRecentlyPlayed 清空 lastPlayedAt，撤销提示由全局提示宿主经撤销仓库记录展示，无撤销仓库时回退直接清空并写成功消息，失败写入 home_clear_recently_played_failed 提示并记录 AppLog；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消，终态消息与扫描状态清理经 launchUiAction finally 按代际一致提交；merge/expand 结果经资源化 HomeMessage 反馈；暴露后台导入任务状态与终态消费入口供首页监听，重扫缺少权限消息携带「去设置」操作标记。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,7 +26,8 @@ import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaStoreScanResult
 import com.liyifan.oneframe.data.MediaStoreScanner
 import com.liyifan.oneframe.data.RemovedFolderSnapshot
-import com.liyifan.oneframe.data.RemovedHistoryEntry
+import com.liyifan.oneframe.data.undo.UndoRepository
+import com.liyifan.oneframe.data.undo.UndoTable
 import com.liyifan.oneframe.domain.ContinueCandidate
 import com.liyifan.oneframe.domain.ContinueWatchingPolicy
 import com.liyifan.oneframe.domain.ExistingMediaIdentity
@@ -107,9 +108,8 @@ sealed interface HomeUiState {
     ) : HomeUiState
 }
 
-/** 可撤销 Snackbar 的动作类型：清空最近播放或恢复已移除文件夹。 */
+/** 文件夹级操作撤销提示的动作类型：恢复已移除文件夹。 */
 enum class HomeUndoAction {
-    CLEAR_RECENT,
     RESTORE_FOLDER,
 }
 
@@ -117,16 +117,16 @@ enum class HomeUndoAction {
 data class HomeMessage(
     val resId: Int = 0,
     val args: List<Any> = emptyList(),
-    /** 为 true 时 Snackbar 提供「撤销」操作，具体回调由 undoAction 决定。 */
+    /** 为 true 时全局提示提供「撤销」操作，具体回调由 undoAction 决定。 */
     val undoable: Boolean = false,
     /** 非空时按复数资源解析，数值用于选择单复数形式。 */
     val quantity: Int? = null,
-    /** 非空时直接作为 Snackbar 文案，用于跨模块已格式化的导入结果通知。 */
+    /** 非空时直接作为全局提示文案，用于跨模块已格式化的导入结果通知。 */
     val rawText: String? = null,
-    /** 为 true 时 Snackbar 提供「去设置」操作，打开本应用系统设置页。 */
+    /** 为 true 时全局提示提供「去设置」操作，打开本应用系统设置页。 */
     val openSettingsAction: Boolean = false,
-    /** 可撤销消息对应的撤销动作；默认沿用清空最近播放撤销。 */
-    val undoAction: HomeUndoAction = HomeUndoAction.CLEAR_RECENT,
+    /** 可撤销消息对应的撤销动作。 */
+    val undoAction: HomeUndoAction = HomeUndoAction.RESTORE_FOLDER,
     /** 撤销恢复文件夹时按 folderId 定向取快照，避免旧提示条恢复错对象。 */
     val undoFolderId: Long? = null,
 )
@@ -134,11 +134,7 @@ data class HomeMessage(
 /** 首页消息到统一一次性消息模型的薄映射：保留直出文本、复数参数与撤销动作。 */
 internal fun HomeMessage.toUiMessage(): AppUiMessage {
     val action = if (undoable) {
-        if (undoAction == HomeUndoAction.RESTORE_FOLDER) {
-            AppUiUndoAction.of(kind = undoAction.name, id = undoFolderId)
-        } else {
-            AppUiUndoAction(kind = undoAction.name)
-        }
+        AppUiUndoAction.of(kind = undoAction.name, id = undoFolderId)
     } else {
         null
     }
@@ -175,6 +171,7 @@ class HomeViewModel(
     private val rootFolderNameProvider: () -> String = { MediaFolderTree.STORAGE_ROOT_NAME },
     private val unnamedFolderNameProvider: () -> String = { FolderAliasPolicy.FALLBACK_NAME },
     private val application: Application? = null,
+    private val undoRepository: UndoRepository? = null,
     private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
@@ -246,7 +243,6 @@ class HomeViewModel(
     private var rescanGeneration: Long = 0L
     private val deletingFolderIds = mutableSetOf<Long>()
     private var clearRecentInFlight = false
-    private var clearRecentUndoEntries: List<RemovedHistoryEntry> = emptyList()
     private val removedFolderUndoSnapshots = mutableMapOf<Long, RemovedFolderSnapshot>()
     private var undoRemovedFolderInFlight = false
 
@@ -353,7 +349,7 @@ class HomeViewModel(
 
     /**
      * 重命名导入文件夹在媒体库中的显示名称；成功后文件夹 Flow 自动刷新。
-     * 同一时间只允许一个重命名任务；失败结果只经回调在弹窗内展示，成功后写入一次性 Snackbar 消息。
+     * 同一时间只允许一个重命名任务；失败结果只经回调在弹窗内展示，成功后写入一次性全局提示消息。
      */
     fun renameFolder(folderId: Long, newName: String, onResult: (HomeMessage?) -> Unit = {}) {
         if (_renamingFolderId.value != null) return
@@ -467,26 +463,16 @@ class HomeViewModel(
         }
     }
 
-    /** 清空最近播放记录；先快照 lastPlayedAt 以支持撤销，进行中忽略重复请求，失败写入提示消息。 */
+    /**
+     * 清空最近播放记录：在撤销仓库单事务内捕获全部已播放行前像并清空 lastPlayedAt，
+     * 撤销提示由全局提示宿主接上；进行中忽略重复请求，失败写入提示消息。
+     */
     fun clearRecentlyPlayed() {
         if (clearRecentInFlight) return
         clearRecentInFlight = true
         viewModelScope.launchUiAction(
             tag = "Home",
             action = "clearRecentlyPlayed",
-            onSuccess = { snapshot ->
-                clearRecentUndoEntries = snapshot
-                _rescanState.update {
-                    it.copy(
-                        message = HomeMessage(
-                            resId = R.plurals.home_clear_recent_success_format,
-                            args = listOf(snapshot.size),
-                            undoable = snapshot.isNotEmpty(),
-                            quantity = snapshot.size,
-                        ),
-                    )
-                }
-            },
             onFailure = {
                 _rescanState.update {
                     it.copy(message = HomeMessage(R.string.home_clear_recently_played_failed))
@@ -494,53 +480,47 @@ class HomeViewModel(
             },
             onFinally = { clearRecentInFlight = false },
         ) {
-            val historySnapshot = repository.getHistoryIncludingHidden()
-            val snapshot = withContext(computationDispatcher) {
-                historySnapshot.mapNotNull { item ->
-                    val playedAt = item.lastPlayedAt
-                    if (playedAt == null || playedAt <= 0L) {
-                        null
-                    } else {
-                        RemovedHistoryEntry(
-                            mediaId = item.id,
-                            title = item.title,
-                            previousLastPlayedAt = playedAt,
-                        )
-                    }
-                }
-            }
-            repository.clearRecentlyPlayed()
-            snapshot
-        }
-    }
-
-    /** 撤销最近一次清空最近播放：按快照写回 lastPlayedAt；没有快照时忽略。 */
-    fun undoClearRecentlyPlayed() {
-        val entries = clearRecentUndoEntries
-        if (entries.isEmpty()) return
-        viewModelScope.launchUiAction(
-            tag = "Home",
-            action = "undoClearRecentlyPlayed",
-            onSuccess = {
-                clearRecentUndoEntries = emptyList()
+            val playedIds = repository.getHistoryIncludingHidden()
+                .filter { item -> (item.lastPlayedAt ?: 0L) > 0L }
+                .map { item -> item.id }
+            val undo = undoRepository
+            if (undo == null) {
+                repository.clearRecentlyPlayed()
                 _rescanState.update {
                     it.copy(
                         message = HomeMessage(
-                            resId = R.plurals.home_clear_recent_restored_format,
-                            args = listOf(entries.size),
-                            quantity = entries.size,
+                            resId = R.plurals.home_clear_recent_success_format,
+                            args = listOf(playedIds.size),
+                            quantity = playedIds.size,
                         ),
                     )
                 }
-            },
-            onFailure = {
-                _rescanState.update {
-                    it.copy(message = HomeMessage(R.string.home_restore_recently_played_failed))
-                }
-            },
-        ) {
-            entries.forEach { repository.restoreHistoryEntry(it) }
+                return@launchUiAction
+            }
+            if (playedIds.isEmpty()) {
+                repository.clearRecentlyPlayed()
+                return@launchUiAction
+            }
+            undo.perform(
+                summary = clearRecentSummary(playedIds.size),
+                action = CLEAR_RECENT_ACTION,
+            ) {
+                captureUpdated(UndoTable.MEDIA_ITEMS, playedIds)
+                repository.clearRecentlyPlayed()
+            }
         }
+    }
+
+    /** 按当前应用语言生成清空最近播放提示文案，供撤销提示摘要使用。 */
+    private fun clearRecentSummary(clearedCount: Int): String {
+        val resources = application?.withAppLocale()?.resources ?: return ""
+        return runCatching {
+            resources.getQuantityString(
+                R.plurals.home_clear_recent_success_format,
+                clearedCount,
+                clearedCount,
+            )
+        }.getOrDefault("")
     }
 
     /** 重新扫描已导入文件夹对应系统目录，增量补充新媒体文件；同一时间只允许一个扫描任务。 */
@@ -772,7 +752,10 @@ class HomeViewModel(
             languageRevision.update { it + 1 }
         }
 
-        fun factory(repository: MediaRepository): ViewModelProvider.Factory = viewModelFactory {
+        fun factory(
+            repository: MediaRepository,
+            undoRepository: UndoRepository? = null,
+        ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
                 HomeViewModel(
@@ -797,9 +780,12 @@ class HomeViewModel(
                         ) ?: FolderAliasPolicy.FALLBACK_NAME
                     },
                     application = application,
+                    undoRepository = undoRepository,
                 )
             }
         }
+
+        private const val CLEAR_RECENT_ACTION = "clear_recently_played"
     }
 }
 

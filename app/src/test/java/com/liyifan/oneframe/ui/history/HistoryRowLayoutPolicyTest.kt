@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；读取 ui.history.HistoryScreen 与 HistoryMediaItemRow 源码
-[OUTPUT]: 导出 HistoryRowLayoutPolicyTest（历史列表行迁移共享 MediaListRow/MediaRowStackPolicy、进度条与进度文案合并为单个进度块的源码门禁，3 个用例）
-[POS]: test/ui/history 的历史行演化测试。锁定历史页复用共享无描边媒体行与紧凑堆叠规则，行实现提取至 HistoryMediaItemRow.kt 后仍保持无私有阈值副本，续播进度集中在 progressLabel 插槽的进度块而非缩略图叠加层。
+[OUTPUT]: 导出 HistoryRowLayoutPolicyTest（历史列表行迁移共享 MediaListRow/MediaRowStackPolicy、进度条与进度文案合并为单行副标题的源码门禁，3 个用例）
+[POS]: test/ui/history 的历史行演化测试。锁定历史页复用共享无描边媒体行与紧凑堆叠规则，行实现提取至 HistoryMediaItemRow.kt 后仍保持无私有阈值副本，续播进度集中在缩略图进度条与单行副标题文案而非独立进度块。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
