@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖 data.undo（UndoRepository、UndoRowKey、UndoScope、UndoSnapshotKind、UndoTable）；依赖同包 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationAccess、SubtitleAssociationStore、LyricsAssociationAccess、LyricsAssociationStore、UndoSummaryStrings、RemovedMediaAssociationAccess、MediaResumeStateDao、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、MediaProgressUndoDelegate、MediaHiddenUndoDelegate、MediaRemovalUndoDelegate 与 MediaRemovalSideEffects；以及委托 MediaRepositoryModels、MediaResumeLedger、MediaAssociationDelegate、MediaFolderOrganizationDelegate、MediaImportDelegate、MediaSearchDelegate；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、SubtitleAssociation、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
-[OUTPUT]: 导出媒体库结果与快照模型（见 MediaRepositoryModels.kt）与 MediaRepository（持有 tags: MediaTagRepository、backup: MediaBackupRepository；负责文件夹与条目观察、getFolderNames 全部已导入文件夹 id 到名称映射（单次读取文件夹表）、播放历史观察、收藏条目观察、媒体库统计观察、按 id 列表批量查询、关键词搜索、兄弟条目查询、导入任务启动/取消/终态消费与落库、进度保存、标记已看完与重置观看进度、收藏/隐藏标记更新、清空最近播放、历史条目移除与恢复、文件夹删除（恢复账本与删行同事务、外部清理在提交后）与撤销恢复、合并/拆分/重命名文件夹、重命名媒体标题、批量移除媒体与可逆移除媒体、removeMediaByIdsUndoable 单事务可撤销移除媒体并捕获条目/标签/恢复账本/外挂关联前像、removeMediaByIdsReversible 目录页可逆移除并在事务前记账、保留外挂关联、可逆观看进度/标记已看完/隐藏与合并方法、restoreMediaAssociationsSnapshot 按 MEDIA_ASSOCIATIONS 快照写回外挂字幕/歌词关联与关闭标记、外挂字幕/歌词关联快照与写回、按实体快照恢复媒体条目、清理过期移除媒体关联账本、findMissingMediaIds 失效媒体扫描）
-[POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；导入通过 MediaImportDelegate 在应用级作用域执行，恢复账本、关联快照、文件夹整理与搜索查询分别委托内部类；观看进度/隐藏/移除的旧方法保持直写不写撤销日志，mergeGroupIntoParentReversible 注入撤销仓库时经 MediaFolderOrganizationDelegate 写含文件夹数、媒体数与目标名的撤销日志、未注入时回落直写，其余目录页专用可逆方法（…Reversible）分别委托 MediaProgressUndoDelegate、MediaHiddenUndoDelegate、MediaRemovalUndoDelegate 在注入撤销仓库时以基座 perform 单事务捕获前像并写撤销日志、无变化短路、未注入时回落直写，可逆移除在事务前记录移除 URI 账本、保留外挂字幕/歌词关联并供 24 小时后清理；removeMediaByIds 与 removeMediaByIdsUndoable 共用纯数据库核心 removeMediaItemsFromDatabase（持久化账本 + 删除媒体行），removeMediaByIdsUndoable(action 默认 ACTION_REMOVE_MISSING_MEDIA，可由其他批量移除调用方覆写撤销日志 action) 在 UndoRepository.perform 单事务内按 id 捕获媒体行与标签关联前像、按 pathKey 捕获已有恢复账本前像并记录新增账本主键、以媒体 id+URI 条目 JSON 捕获外挂关联快照后再执行数据库核心删除，事务成功返回后才经 cleanupRemovedMediaExternalState 清理缩略图与外挂关联（外部清理异常记录 AppLog 但不改变已提交结果，取消异常继续传播），事务内异常整体回滚且不产生不可回滚副作用；MEDIA_ASSOCIATIONS 载荷条目与编解码位于同包 MediaAssociationSnapshot.kt（MediaAssociationSnapshotEntry 与 MediaAssociationSnapshotCodec）；observeLibraryStats 的聚合计算经 flowOn(Dispatchers.Default) 在后台执行，不占用主线程；不删除设备原始文件。
+[OUTPUT]: 导出媒体库结果与快照模型（见 MediaRepositoryModels.kt）与 MediaRepository（持有 tags: MediaTagRepository、backup: MediaBackupRepository；负责文件夹与条目观察、getFolderNames 全部已导入文件夹 id 到名称映射（单次读取文件夹表）、播放历史观察、收藏条目观察、媒体库统计观察、按 id 列表批量查询、关键词搜索、兄弟条目查询、导入任务启动/取消/终态消费与落库、进度保存、标记已看完与重置观看进度、收藏/隐藏标记更新、清空最近播放、历史条目移除与恢复、文件夹删除（恢复账本与删行同事务、外部清理在提交后）与撤销恢复（restoreRemovedFolder 布尔快捷结果与 restoreRemovedFolderResult 区分外挂关联失败与数据库失败）、合并/拆分/重命名文件夹、重命名媒体标题、批量移除媒体与可逆移除媒体、removeMediaByIdsUndoable 单事务可撤销移除媒体并捕获条目/标签/恢复账本/外挂关联前像、removeMediaByIdsReversible 目录页可逆移除并在事务前记账、保留外挂关联、可逆观看进度/标记已看完/隐藏与合并方法、restoreMediaAssociationsSnapshot 按 MEDIA_ASSOCIATIONS 快照写回外挂字幕/歌词关联与关闭标记、外挂字幕/歌词关联快照与写回、按实体快照恢复媒体条目、清理过期移除媒体关联账本、findMissingMediaIds 失效媒体扫描）
+[POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；导入通过 MediaImportDelegate 在应用级作用域执行，恢复账本、关联快照、文件夹整理与搜索查询分别委托内部类；观看进度/隐藏/移除的旧方法保持直写不写撤销日志，mergeGroupIntoParentReversible 注入撤销仓库时经 MediaFolderOrganizationDelegate 写含文件夹数、媒体数与目标名的撤销日志、未注入时回落直写，其余目录页专用可逆方法（…Reversible）分别委托 MediaProgressUndoDelegate、MediaHiddenUndoDelegate、MediaRemovalUndoDelegate 在注入撤销仓库时以基座 perform 单事务捕获前像并写撤销日志、无变化短路、未注入时回落直写，可逆移除在事务前记录移除 URI 账本、保留外挂字幕/歌词关联并供 24 小时后清理；removeMediaByIds 与 removeMediaByIdsUndoable 共用纯数据库核心 removeMediaItemsFromDatabase（持久化账本 + 删除媒体行），removeMediaByIdsUndoable(action 默认 ACTION_REMOVE_MISSING_MEDIA，可由其他批量移除调用方覆写撤销日志 action) 在 UndoRepository.perform 单事务内按 id 捕获媒体行与标签关联前像、按 pathKey 捕获已有恢复账本前像并记录新增账本主键、以媒体 id+URI 条目 JSON 捕获外挂关联快照后再执行数据库核心删除，事务成功返回后才经 cleanupRemovedMediaExternalState 清理缩略图与外挂关联（外部清理异常记录 AppLog 但不改变已提交结果，取消异常继续传播），事务内异常整体回滚且不产生不可回滚副作用；MEDIA_ASSOCIATIONS 载荷条目与编解码位于同包 MediaAssociationSnapshot.kt（MediaAssociationSnapshotEntry 与 MediaAssociationSnapshotCodec）；observeLibraryStats 的聚合计算经 flowOn(Dispatchers.Default) 在后台执行，不占用主线程；restoreRemovedFolderResult 先经 MediaAssociationDelegate.applyMediaAssociationsAtomically 写回外挂关联（失败回滚已写条目且数据库未改动，返回 ASSOCIATION_FAILURE），成功后再在单次事务内恢复目录记录、媒体条目与标签关联（事务失败回滚关联与数据库事务，返回 DATABASE_FAILURE）；不删除设备原始文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -485,52 +485,42 @@ class MediaRepository(
     }
 
     /**
-     * 按快照撤销文件夹移除：在单次事务内恢复目录记录、媒体条目（保留原 id、进度、收藏与隐藏）与标签关联，
-     * 随后写回外挂字幕/歌词关联。目标路径被其他文件夹占用或写库异常记录 AppLog 并返回 false；可安全重试。
+     * 按快照撤销文件夹移除：先原子写回外挂字幕/歌词关联（失败或取消时回滚已写条目），
+     * 再在单次事务内恢复目录记录、媒体条目（保留原 id、进度、收藏与隐藏）与标签关联；
+     * 任一步骤失败均返回 false 且回滚已写入部分，可安全重试。
      */
-    suspend fun restoreRemovedFolder(snapshot: RemovedFolderSnapshot): Boolean = try {
-        folderDao.runImportTransaction {
-            val existingById = folderDao.getById(snapshot.folder.id)
-            val restoredFolderId = if (existingById != null) {
-                existingById.id
-            } else {
-                val conflicting = folderDao.getBySourcePath(snapshot.folder.sourcePath)
-                if (conflicting != null) {
-                    error("目标路径已被其他文件夹占用 sourcePath=${snapshot.folder.sourcePath}")
-                }
-                val insertedId = folderDao.insert(snapshot.folder)
-                if (insertedId == -1L) {
-                    error("恢复文件夹记录失败 folderId=${snapshot.folder.id}")
-                }
-                insertedId
-            }
-            mediaItemDao.restoreAll(
-                snapshot.items.map { item ->
-                    if (item.folderId == restoredFolderId) item else item.copy(folderId = restoredFolderId)
-                },
-            )
-            snapshot.tagIdsByMedia.forEach { (mediaId, tagIds) ->
-                if (tagIds.isNotEmpty()) {
-                    tags.setTagsForMedia(listOf(mediaId), tagIds)
-                }
-            }
-            ImportSummary(
-                foldersImported = if (existingById == null) 1 else 0,
-                foldersReused = if (existingById == null) 0 else 1,
-                filesImported = snapshot.items.size,
-                filesSkipped = 0,
-            )
+    suspend fun restoreRemovedFolder(snapshot: RemovedFolderSnapshot): Boolean = restoreRemovedFolderResult(snapshot) == RestoreRemovedFolderResult.SUCCESS
+
+    /**
+     * 按快照撤销文件夹移除并区分失败原因：外挂关联写回失败返回 ASSOCIATION_FAILURE 且数据库未改动，
+     * 目标路径被其他文件夹占用或写库异常返回 DATABASE_FAILURE 且关联已回滚、数据库事务已回滚；记录 AppLog。
+     */
+    suspend fun restoreRemovedFolderResult(snapshot: RemovedFolderSnapshot): RestoreRemovedFolderResult {
+        val associationUndo = try {
+            associationDelegate.applyMediaAssociationsAtomically(snapshot.associations)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.e(TAG, "恢复已移除文件夹外挂关联失败 folderId=${snapshot.folder.id}", error)
+            return RestoreRemovedFolderResult.ASSOCIATION_FAILURE
         }
-        val associationsRestored = restoreMediaAssociations(snapshot.associations)
-        if (!associationsRestored) {
-            AppLog.w(TAG, "恢复文件夹外挂关联部分失败 folderId=${snapshot.folder.id}")
+        if (associationUndo == null) {
+            AppLog.w(TAG, "恢复已移除文件夹外挂关联失败 folderId=${snapshot.folder.id}")
+            return RestoreRemovedFolderResult.ASSOCIATION_FAILURE
         }
-        true
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (error: Exception) {
-        AppLog.e(TAG, "恢复已移除文件夹失败 folderId=${snapshot.folder.id}", error)
-        false
+        return try {
+            folderDao.runImportTransaction {
+                restoreFolderRows(snapshot, folderDao, mediaItemDao, tags)
+            }
+            RestoreRemovedFolderResult.SUCCESS
+        } catch (cancelled: CancellationException) {
+            associationDelegate.rollbackMediaAssociations(associationUndo)
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.e(TAG, "恢复已移除文件夹失败 folderId=${snapshot.folder.id}", error)
+            associationDelegate.rollbackMediaAssociations(associationUndo)
+            RestoreRemovedFolderResult.DATABASE_FAILURE
+        }
     }
 
     /**
@@ -820,4 +810,43 @@ class MediaRepository(
         const val ITEM_QUERY_CHUNK_SIZE = 400
         const val ACTION_REMOVE_MISSING_MEDIA: String = "remove_missing_media"
     }
+}
+
+/** 在撤销恢复事务内写回文件夹记录、媒体条目与标签关联；路径被占用或插入失败抛出异常使事务回滚。 */
+private suspend fun restoreFolderRows(
+    snapshot: RemovedFolderSnapshot,
+    folderDao: ImportedFolderDao,
+    mediaItemDao: MediaItemDao,
+    tags: MediaTagRepository,
+): ImportSummary {
+    val existingById = folderDao.getById(snapshot.folder.id)
+    val restoredFolderId = if (existingById != null) {
+        existingById.id
+    } else {
+        val conflicting = folderDao.getBySourcePath(snapshot.folder.sourcePath)
+        if (conflicting != null) {
+            error("目标路径已被其他文件夹占用 sourcePath=${snapshot.folder.sourcePath}")
+        }
+        val insertedId = folderDao.insert(snapshot.folder)
+        if (insertedId == -1L) {
+            error("恢复文件夹记录失败 folderId=${snapshot.folder.id}")
+        }
+        insertedId
+    }
+    mediaItemDao.restoreAll(
+        snapshot.items.map { item ->
+            if (item.folderId == restoredFolderId) item else item.copy(folderId = restoredFolderId)
+        },
+    )
+    snapshot.tagIdsByMedia.forEach { (mediaId, tagIds) ->
+        if (tagIds.isNotEmpty()) {
+            tags.setTagsForMedia(listOf(mediaId), tagIds)
+        }
+    }
+    return ImportSummary(
+        foldersImported = if (existingById == null) 1 else 0,
+        foldersReused = if (existingById == null) 0 else 1,
+        filesImported = snapshot.items.size,
+        filesSkipped = 0,
+    )
 }

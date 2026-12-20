@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines（CompletableDeferred/runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HomeViewModel/HomeUiState/HomeMessage/HomeUndoAction、data.MediaRepository/MediaItemDao/ImportedFolderEntity/TagEntity/MediaTagCrossRef/SubtitleAssociationAccess/LyricsAssociationAccess/MediaStoreScanResult、domain.MediaType/MediaCandidate/MediaScanProgress/MediaScanProgressPolicy/MediaScanStage/SubtitleAssociation、util.AppLog/AppLogWriter、R.string/R.plurals 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、含隐藏条目与全隐藏文件夹的确认媒体数、文件夹重命名、合并文件夹走可逆路径且成功不写页面消息仅空结果提示、删除与撤销恢复、清空最近播放与清空失败文案、重扫分类权限缺失提示、重扫进度与取消状态、扫描为空时移除全部已有条目并区分空文件夹无媒体、新增/移除汇总与中英资源校验）
-[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（经 Dispatchers.Default 计算后等待 Ready）与文件夹写操作消息状态机；重命名失败只回调弹窗、不写入全局消息；FolderSummary.mediaCount 汇总可见与隐藏条目，全隐藏文件夹确认数不为 0；文件夹移除后按 undoFolderId 定向撤销恢复目录、条目、进度/收藏、标签与字幕/歌词关联，连续移除多个文件夹时互不覆盖，路径冲突时记录 AppLog 并提示撤销失败；无撤销仓库时清空最近播放回退直接清空并输出资源化成功消息；重扫经 onProgress 上报实时进度、取消立即清空状态并汇总新增与移除数量；扫描结果为空时已有条目全部作为失效项移除并反馈移除数，原本无条目才提示无媒体。
+[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、含隐藏条目与全隐藏文件夹的确认媒体数、文件夹重命名、合并文件夹走可逆路径且成功不写页面消息仅空结果提示、删除与撤销恢复、外挂关联写回失败发失败提示且不发成功提示、清空最近播放与清空失败文案、重扫分类权限缺失提示、重扫进度与取消状态、扫描为空时移除全部已有条目并区分空文件夹无媒体、新增/移除汇总与中英资源校验）
+[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（经 Dispatchers.Default 计算后等待 Ready）与文件夹写操作消息状态机；重命名失败只回调弹窗、不写入全局消息；FolderSummary.mediaCount 汇总可见与隐藏条目，全隐藏文件夹确认数不为 0；文件夹移除后按 undoFolderId 定向撤销恢复目录、条目、进度/收藏、标签与字幕/歌词关联，连续移除多个文件夹时互不覆盖，路径冲突时记录 AppLog 并提示撤销失败；外挂关联写回失败时回滚已写关联、数据库不恢复并输出关联失败提示而非成功提示；无撤销仓库时清空最近播放回退直接清空并输出资源化成功消息；重扫经 onProgress 上报实时进度、取消立即清空状态并汇总新增与移除数量；扫描结果为空时已有条目全部作为失效项移除并反馈移除数，原本无条目才提示无媒体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -57,12 +57,18 @@ class HomeViewModelTest {
         initial: Map<String, SubtitleAssociation> = emptyMap(),
     ) : SubtitleAssociationAccess {
         val associations: MutableMap<String, SubtitleAssociation> = initial.toMutableMap()
+        var rejectPut: Boolean = false
 
         override fun get(mediaUri: String): SubtitleAssociation? = associations[mediaUri]
 
         override fun put(mediaUri: String, association: SubtitleAssociation): Boolean {
+            if (rejectPut) return false
             associations[mediaUri] = association
             return true
+        }
+
+        override fun remove(mediaUri: String) {
+            associations.remove(mediaUri)
         }
 
         override fun removeAll(mediaUris: Collection<String>) {
@@ -80,6 +86,10 @@ class HomeViewModelTest {
         override fun put(mediaUri: String, lyricsUri: String): Boolean {
             associations[mediaUri] = lyricsUri
             return true
+        }
+
+        override fun remove(mediaUri: String) {
+            associations.remove(mediaUri)
         }
 
         override fun removeAll(mediaUris: Collection<String>) {
@@ -514,6 +524,41 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun undo_removed_folder_reports_association_failure_instead_of_success() = runBlocking {
+        val subtitle = SubtitleAssociation(
+            uri = "content://subs/1.srt",
+            mimeType = "application/x-subrip",
+            language = "zh",
+            label = "中文",
+        )
+        val fixture = createFixture(
+            subtitleStore = FakeSubtitleStore(mapOf("content://media/1" to subtitle)),
+            lyricsStore = FakeLyricsStore(mapOf("content://media/1" to "content://lyrics/1.lrc")),
+        )
+        fixture.viewModel.deleteFolder(1L)
+        assertEquals(
+            R.string.home_delete_folder_success_format,
+            fixture.viewModel.rescanState.value.message?.resId,
+        )
+        fixture.viewModel.consumeRescanMessage()
+        fixture.subtitleStore.rejectPut = true
+        fixture.viewModel.undoRemovedFolder(1L)
+
+        val message = fixture.viewModel.rescanState.value.message
+        assertNotNull(message)
+        assertEquals(R.string.home_delete_folder_restore_association_failed, message?.resId)
+        assertTrue(
+            "关联写回失败不得发出恢复成功提示",
+            message?.resId != R.string.home_delete_folder_restore_success_format &&
+                message?.resId != R.string.home_delete_folder_restore_success_generic,
+        )
+        assertTrue("外挂关联写回失败不得恢复文件夹记录", fixture.folderDao.currentFolders().isEmpty())
+        assertTrue("外挂关联写回失败不得恢复媒体条目", fixture.mediaDao.currentItems().isEmpty())
+        assertTrue("外挂关联写回失败需回滚已写关联", fixture.subtitleStore.associations.isEmpty())
+        assertTrue(fixture.lyricsStore.associations.isEmpty())
+    }
+
+    @Test
     fun removed_folder_undo_snapshots_are_keyed_by_folder_id() = runBlocking {
         val fixture = createFixture()
         val secondId = fixture.folderDao.insert(
@@ -558,11 +603,15 @@ class HomeViewModelTest {
             "英文移除确认文案需说明可在提示条中撤销",
             en.contains("home_delete_folder_dialog_message") && en.contains("undo from the message bar"),
         )
-        listOf("home_delete_folder_restore_success_format", "home_delete_folder_restore_success_generic", "home_delete_folder_restore_failed")
-            .forEach { key ->
-                assertTrue("中文缺少 $key", zh.contains("name=\"$key\""))
-                assertTrue("英文缺少 $key", en.contains("name=\"$key\""))
-            }
+        listOf(
+            "home_delete_folder_restore_success_format",
+            "home_delete_folder_restore_success_generic",
+            "home_delete_folder_restore_failed",
+            "home_delete_folder_restore_association_failed",
+        ).forEach { key ->
+            assertTrue("中文缺少 $key", zh.contains("name=\"$key\""))
+            assertTrue("英文缺少 $key", en.contains("name=\"$key\""))
+        }
     }
 
     @Test

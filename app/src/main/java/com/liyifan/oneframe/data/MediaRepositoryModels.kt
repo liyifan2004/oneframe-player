@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 domain（MediaTitleError、SubtitleAssociation）与同包 ImportedFolderEntity、MediaItemEntity
-[OUTPUT]: 导出 MediaRemovalResult、MediaAssociationSnapshot、RemovedHistoryEntry、RemovedFolderSnapshot、PlaybackProgressResult、MediaTitleRenameResult、FolderOrganizationFailure 与 FolderOrganizationResult
+[OUTPUT]: 导出 MediaRemovalResult、MediaAssociationSnapshot、RemovedHistoryEntry、RemovedFolderSnapshot、RestoreRemovedFolderResult、PlaybackProgressResult、MediaTitleRenameResult、FolderOrganizationFailure 与 FolderOrganizationResult
 [POS]: data 层媒体库操作的结果与快照模型集合，被 MediaRepository 及其委托类与 UI 调用方共享；不持有状态或 DAO 依赖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -53,6 +53,17 @@ data class RemovedFolderSnapshot(
     val tagIdsByMedia: Map<Long, Set<Long>> = emptyMap(),
     val associations: MediaAssociationSnapshot = MediaAssociationSnapshot(),
 )
+
+/** 撤销恢复已移除文件夹的结果：成功、外挂关联写回失败或数据库写回失败。 */
+enum class RestoreRemovedFolderResult {
+    SUCCESS,
+
+    /** 外挂字幕/歌词关联写回失败，已写条目已回滚且数据库未改动。 */
+    ASSOCIATION_FAILURE,
+
+    /** 数据库事务失败（如路径被占用），关联已回滚且数据库事务已回滚。 */
+    DATABASE_FAILURE,
+}
 
 /** 播放进度快捷操作结果：成功、时长未知无法标记、条目不存在或写库失败。 */
 sealed interface PlaybackProgressResult {
