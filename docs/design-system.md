@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.5
+  version: 3.6
 palette:
   modes: [system, light, dark, black]
   accents: [amber, moss, berry]
