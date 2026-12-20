@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.res.Resources；依赖 Compose runtime（Composable、LaunchedEffect、SideEffect、getValue、remember、rememberUpdatedState、snapshotFlow）；依赖 Compose ui（Modifier、hapticfeedback.HapticFeedback、platform.LocalLayoutDirection、platform.LocalResources、unit.LayoutDirection）；依赖 lifecycle.compose.collectAsStateWithLifecycle；依赖 Media3 Player；依赖 data.AppSettingsRepository，domain（PlaybackSpeedPolicy、PlayerControlMath、PlayerGesturePolicy、PlayerLockPolicy、VolumeGainPolicy），ui.components（HapticTier、PlayerGestureLayer、PlayerGestureLayerState、rememberAppHaptics、rememberPlayerGestureLayerState）与 ui.player.gesture（PlayerGestureConfig、PlayerGestureEffect、PlayerGestureTuning、PlayerGestureUiState、VerticalAdjustTarget）；依赖 ui.formatPlaybackTime、R.string.player_hud_* 资源、同包 PlayerControls.formatBrightnessPercent、PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud、StepSeekPlaybackController
 [OUTPUT]: 导出 PlayerGestureHost 可组合函数（保持既有参数与语义，追加 gestureStepSeekEnabled、onGestureState、onGuideVisibility、onLockedSpeedReleaseReady 四个带默认值参数）、internal 纯规则 resolveGestureSeekTarget 与 resolveSpeedGuideVisibility
-[POS]: ui/player 的手势层宿主。以 PlayerGestureEngine 效果流驱动播放器动作：控件显隐与播放暂停、双击/逐秒位移（经 seekByGesture 跳转不触发旧快退/快进 HUD，StepSeekEnter 时记录播放态并暂停，StepSeekExit 时仅恢复进入前正在播放的播放）、临时与锁定倍速（经 PlaybackSpeedPolicy.playbackParameters 实时读取 speedPreservePitch，进入/调速/锁定/恢复统一走同一函数，不写持久状态，退出恢复锁定倍速或 itemUi.speed）、横向进度拖动（按容器宽度换算比例并显示预览 HUD）、左亮度/右音量纵向调节、W0 AppHaptics 触觉与引导计数；向布局暴露手势状态与引导可见性回调，并提供锁定倍速胶囊释放入口；itemUi 随 itemId+uri 媒体键重建，其引用变化时经 layerState.resetSession() 重置引擎解除锁定倍速并清空瞬时状态；锁定与外部禁用条件经 PlayerLockPolicy 关闭手势层，锁定控件时保留锁定倍速供胶囊解除，其他禁用条件重置引擎。
+[POS]: ui/player 的手势层宿主。以 PlayerGestureEngine 效果流驱动播放器动作：控件显隐与播放暂停、双击/逐秒位移（经 seekByGesture 跳转不触发旧快退/快进 HUD，StepSeekEnter 时记录播放态并暂停，StepSeekExit 时仅恢复进入前正在播放的播放）、临时与锁定倍速（经 PlaybackSpeedPolicy.playbackParameters 实时读取 speedPreservePitch，进入/调速/锁定/恢复统一走同一函数，不写持久状态，退出恢复锁定倍速或 itemUi.speed）、横向进度拖动（按容器宽度换算比例并显示预览 HUD）、左亮度/右音量纵向调节、W0 AppHaptics 触觉（HapticPress 映射最轻 TAP 档作为按下已收到反馈）与引导计数；向布局暴露手势状态与引导可见性回调，并提供锁定倍速胶囊释放入口；itemUi 随 itemId+uri 媒体键重建，其引用变化时经 layerState.resetSession() 重置引擎解除锁定倍速并清空瞬时状态；锁定与外部禁用条件经 PlayerLockPolicy 关闭手势层，锁定控件时保留锁定倍速供胶囊解除，其他禁用条件重置引擎。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -256,6 +256,8 @@ internal fun PlayerGestureHost(
                 )
 
                 PlayerGestureEffect.HapticTick -> performGestureHaptic(HapticTier.TAP)
+
+                PlayerGestureEffect.HapticPress -> performGestureHaptic(HapticTier.TAP)
 
                 PlayerGestureEffect.HapticSelect -> performGestureHaptic(HapticTier.SELECT)
             }

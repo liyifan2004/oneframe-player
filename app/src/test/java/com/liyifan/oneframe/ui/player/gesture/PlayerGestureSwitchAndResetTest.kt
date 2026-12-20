@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 PlayerGestureConfig、PlayerGestureEffect、PlayerGestureGeometry、PlayerGestureUiState 与测试驱动 PlayerGestureTestDriver
-[OUTPUT]: 导出 PlayerGestureSwitchAndResetTest（运行中关闭四个开关的效果与状态清理、配置/尺寸热更新、reset 取消进行中手势与释放锁定、逐秒位移关闭/reset 发 StepSeekExit、pending 单击保持测试）
+[OUTPUT]: 导出 PlayerGestureSwitchAndResetTest（运行中关闭四个开关的效果与状态清理、待定窗口内关闭双击回退全新单击、配置/尺寸热更新、reset 取消进行中手势与释放锁定、逐秒位移关闭/reset 发 StepSeekExit、待定单击 250ms 保持与 reset 清空双击资格测试）
 [POS]: ui/player/gesture 的开关与生命周期单元测试。确保关闭手势时无残余状态且返回恢复原速效果，reset 覆盖全部进行中与锁定组合。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -54,7 +54,26 @@ class PlayerGestureSwitchAndResetTest {
             pendingDriver.engine.update(PlayerGestureConfig(doubleTapSeekEnabled = false), pendingDriver.geometry).isEmpty(),
         )
         assertEquals(PlayerGestureUiState.Phase.PENDING_TAP, pendingDriver.state.phase)
-        assertEquals(listOf(PlayerGestureEffect.ToggleControls), pendingDriver.advance(240L))
+        assertEquals(290L, pendingDriver.engine.nextDeadlineMs())
+        assertTrue(pendingDriver.advance(289L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.ToggleControls), pendingDriver.advance(290L))
+    }
+
+    @Test
+    fun update_disablingDoubleTapSeekDuringPendingWindowSecondPress_fallsBackToFreshSingleTap() {
+        val driver = PlayerGestureTestDriver()
+        assertTrue(driver.tap(50f, 100f, 0L, 40L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.HapticPress), driver.down(50f, 100f, 100L))
+        assertTrue(
+            driver.engine.update(PlayerGestureConfig(doubleTapSeekEnabled = false), driver.geometry).isEmpty(),
+        )
+        assertTrue(driver.up(150L).isEmpty())
+        assertEquals(PlayerGestureUiState.Phase.PENDING_TAP, driver.state.phase)
+        assertEquals(400L, driver.engine.nextDeadlineMs())
+        assertTrue(driver.advance(399L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.advance(400L))
+        assertEquals(PlayerGestureUiState.Phase.IDLE, driver.state.phase)
+        assertNull(driver.engine.nextDeadlineMs())
     }
 
     @Test
@@ -198,7 +217,7 @@ class PlayerGestureSwitchAndResetTest {
     @Test
     fun longPressDisabled_ignoresLongPressButKeepsStepSeek() {
         val driver = PlayerGestureTestDriver(PlayerGestureConfig(longPressSpeedEnabled = false))
-        assertTrue(driver.down(150f, 100f, 0L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.HapticPress), driver.down(150f, 100f, 0L))
         assertTrue(driver.advance(250L).isEmpty())
         assertEquals(PlayerGestureUiState.Phase.IDLE, driver.state.phase)
         assertNull(driver.engine.nextDeadlineMs())
@@ -233,5 +252,17 @@ class PlayerGestureSwitchAndResetTest {
         assertEquals(PlayerGestureUiState.Phase.IDLE, pendingDriver.state.phase)
         assertNull(pendingDriver.engine.nextDeadlineMs())
         assertTrue(pendingDriver.advance(300L).isEmpty())
+        assertTrue(pendingDriver.tap(50f, 100f, 310L, 350L).isEmpty())
+        assertEquals(PlayerGestureUiState.Phase.PENDING_TAP, pendingDriver.state.phase)
+        assertEquals(600L, pendingDriver.engine.nextDeadlineMs())
+        assertTrue(pendingDriver.advance(599L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.ToggleControls), pendingDriver.advance(600L))
+        val candidateDriver = PlayerGestureTestDriver()
+        assertTrue(candidateDriver.tap(150f, 100f, 0L, 30L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.HapticPress), candidateDriver.down(150f, 100f, 100L))
+        assertTrue(candidateDriver.engine.reset().isEmpty())
+        assertEquals(PlayerGestureUiState.Phase.IDLE, candidateDriver.state.phase)
+        assertNull(candidateDriver.engine.nextDeadlineMs())
+        assertTrue(candidateDriver.advance(1_000L).isEmpty())
     }
 }

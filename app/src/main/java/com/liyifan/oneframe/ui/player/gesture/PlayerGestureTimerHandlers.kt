@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 PlayerGestureState、PlayerGestureConfig、PlayerGestureEffect、PlayerGestureUiState、PlayerGestureZone、PlayerGestureTuning、PlayerGestureTapHandlers、PlayerGestureSpeedHandlers、StepSeekSchedule
 [OUTPUT]: 导出 PlayerGestureTimerHandlers（advanceTo、nextDeadlineMs）
-[POS]: ui/player/gesture 的时间推进器：按到达时刻结算待定单击显隐、长按阈值分流（进入逐秒位移发 StepSeekEnter，或进入临时倍速）、逐秒位移加速节拍、累加窗口过期与锁定圆环完成，并给出下一次需 Advance 的最早截止时刻。
+[POS]: ui/player/gesture 的时间推进器：按到达时刻结算待定单击判定到期（发出 ToggleControls 并清除双击资格）、长按阈值分流（进入逐秒位移发 StepSeekEnter，或进入临时倍速）、逐秒位移加速节拍、累加窗口过期与锁定圆环完成，并给出下一次需 Advance 的最早截止时刻。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,7 +16,7 @@ internal object PlayerGestureTimerHandlers {
         effects: MutableList<PlayerGestureEffect>,
     ) {
         PlayerGestureSpeedHandlers.advanceLock(state, timeMs, effects)
-        firePendingToggleIfDue(state, timeMs, effects)
+        firePendingSingleTapIfDue(state, timeMs, effects)
         fireLongPressIfDue(state, config, timeMs, effects)
         fireStepTicksIfDue(state, timeMs, effects)
         expireAccumulationIfDue(state, timeMs)
@@ -25,7 +25,7 @@ internal object PlayerGestureTimerHandlers {
     /** 下一次需要 Advance 的最早时刻；全部定时器空闲时返回 null。 */
     fun nextDeadlineMs(state: PlayerGestureState): Long? {
         val candidates = mutableListOf<Long>()
-        state.pendingToggleDeadlineMs?.let { candidates += it }
+        state.pendingTapDeadlineMs?.let { candidates += it }
         val pressUndecided = state.pointerDown && !state.ignoringPointer && !state.pressResolved
         if (pressUndecided && !state.pressIgnored) {
             candidates += state.downTimeMs + PlayerGestureTuning.LONG_PRESS_MS
@@ -50,14 +50,14 @@ internal object PlayerGestureTimerHandlers {
         return candidates.minOrNull()
     }
 
-    private fun firePendingToggleIfDue(
+    private fun firePendingSingleTapIfDue(
         state: PlayerGestureState,
         timeMs: Long,
         effects: MutableList<PlayerGestureEffect>,
     ) {
-        val deadline = state.pendingToggleDeadlineMs ?: return
+        val deadline = state.pendingTapDeadlineMs ?: return
         if (timeMs < deadline) return
-        PlayerGestureTapHandlers.handlePendingToggleFire(state, effects)
+        PlayerGestureTapHandlers.firePendingSingleTap(state, effects)
     }
 
     private fun fireLongPressIfDue(
