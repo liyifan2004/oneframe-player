@@ -24,8 +24,11 @@
     <string name="player_playback_brightness">播放亮度</string>
     <string name="player_playback_volume">播放音量</string>
     <string name="player_playback_speed">播放速度</string>
-    <string name="player_long_press_speed_banner">%1$s 倍速播放中 · 松手恢复</string>
-    <string name="player_hud_restore_speed">恢复 %1$s 倍速</string>
+    <string name="player_speed_guide_text">左右划动调速 · 向下划动锁定</string>
+    <string name="player_speed_lock_ring_label">锁定倍速</string>
+    <string name="player_speed_lock_ring_locked_state">已锁定</string>
+    <string name="player_speed_lock_ring_continue_hint">继续下划</string>
+    <string name="player_locked_speed_pill_hint">点击取消锁定倍速</string>
     <string name="player_hud_volume">音量 %1$s</string>
     <string name="player_hud_muted">已静音</string>
     <string name="player_hud_speed">倍速 %1$s</string>
@@ -43,10 +46,8 @@
     <string name="player_lock_state_unlocked">未锁定</string>
     <string name="player_unlock_controls">解锁触控</string>
     <string name="player_lock_state_locked_tap_unlock">已锁定，点击解锁</string>
-    <string name="player_locked_tap_to_unlock">已锁定 · 点击解锁</string>
-    <string name="player_hud_locked">已锁定触控 · 点击屏幕解锁</string>
+    <string name="player_hud_locked">已锁定 · 点击屏幕显示解锁按钮</string>
     <string name="player_show_unlock_button">显示解锁按钮</string>
-    <string name="player_lock_state_locked_tap_show_unlock">已锁定，点击显示解锁按钮</string>
     <string name="player_playback_ended">播放完毕</string>
     <string name="player_ended_announcement">播放结束，可重新播放</string>
     <string name="player_ended_announcement_with_next">播放结束，可播放下一个或重新播放</string>
@@ -404,6 +405,9 @@
     <string name="player_settings_section_ab">A-B 循环</string>
     <string name="player_settings_resize">画面比例</string>
     <string name="player_settings_brightness">亮度</string>
+    <string name="player_settings_brightness_follow_system_title">跟随系统亮度</string>
+    <string name="player_settings_brightness_follow_system_hint">清除手动亮度，播放亮度随系统亮度自动调整</string>
+    <string name="player_follow_system_brightness">跟随系统</string>
     <string name="player_settings_tags">标签</string>
     <string name="player_settings_open_directory">打开所在文件夹</string>
     <string name="player_settings_global">打开全局设置</string>

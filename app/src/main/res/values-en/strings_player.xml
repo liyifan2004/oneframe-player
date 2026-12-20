@@ -24,8 +24,11 @@
     <string name="player_playback_brightness">Playback brightness</string>
     <string name="player_playback_volume">Playback volume</string>
     <string name="player_playback_speed">Playback speed</string>
-    <string name="player_long_press_speed_banner">%1$s playback speed · release to resume</string>
-    <string name="player_hud_restore_speed">Back to %1$s speed</string>
+    <string name="player_speed_guide_text">Swipe left/right to adjust speed · swipe down to lock</string>
+    <string name="player_speed_lock_ring_label">Lock speed</string>
+    <string name="player_speed_lock_ring_locked_state">Locked</string>
+    <string name="player_speed_lock_ring_continue_hint">Keep swiping down</string>
+    <string name="player_locked_speed_pill_hint">Tap to cancel locked speed</string>
     <string name="player_hud_volume">Volume %1$s</string>
     <string name="player_hud_muted">Muted</string>
     <string name="player_hud_speed">Speed %1$s</string>
@@ -43,10 +46,8 @@
     <string name="player_lock_state_unlocked">Unlocked</string>
     <string name="player_unlock_controls">Unlock controls</string>
     <string name="player_lock_state_locked_tap_unlock">Locked, tap to unlock</string>
-    <string name="player_locked_tap_to_unlock">Locked · tap to unlock</string>
-    <string name="player_hud_locked">Touch locked · tap screen to unlock</string>
+    <string name="player_hud_locked">Locked · tap screen to show unlock button</string>
     <string name="player_show_unlock_button">Show unlock button</string>
-    <string name="player_lock_state_locked_tap_show_unlock">Locked, tap to show unlock button</string>
     <string name="player_playback_ended">Playback finished</string>
     <string name="player_ended_announcement">Playback ended. You can replay.</string>
     <string name="player_ended_announcement_with_next">Playback ended. Play next or replay.</string>
@@ -404,6 +405,9 @@
     <string name="player_settings_section_ab">A-B repeat</string>
     <string name="player_settings_resize">Aspect ratio</string>
     <string name="player_settings_brightness">Brightness</string>
+    <string name="player_settings_brightness_follow_system_title">Follow system brightness</string>
+    <string name="player_settings_brightness_follow_system_hint">Clear manual brightness so playback brightness follows the system</string>
+    <string name="player_follow_system_brightness">Follow system</string>
     <string name="player_settings_tags">Tags</string>
     <string name="player_settings_open_directory">Open containing folder</string>
     <string name="player_settings_global">Open app settings</string>

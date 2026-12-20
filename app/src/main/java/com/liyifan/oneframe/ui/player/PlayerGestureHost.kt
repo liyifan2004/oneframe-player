@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.res.Resources；依赖 Compose runtime（Composable、LaunchedEffect、SideEffect、getValue、remember、rememberUpdatedState、snapshotFlow）；依赖 Compose ui（Modifier、hapticfeedback.HapticFeedback、platform.LocalLayoutDirection、platform.LocalResources、unit.LayoutDirection）；依赖 lifecycle.compose.collectAsStateWithLifecycle；依赖 Media3（Player、PlaybackParameters）；依赖 data.AppSettingsRepository，domain（PlaybackSpeedPolicy、PlayerControlMath、PlayerGesturePolicy、PlayerLockPolicy、VolumeGainPolicy），ui.components（HapticTier、PlayerGestureLayer、PlayerGestureLayerState、rememberAppHaptics、rememberPlayerGestureLayerState）与 ui.player.gesture（PlayerGestureConfig、PlayerGestureEffect、PlayerGestureTuning、PlayerGestureUiState、VerticalAdjustTarget）；依赖 ui.formatPlaybackTime、R.string.player_hud_* 资源、同包 PlayerControls.formatBrightnessPercent、PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud、StepSeekPlaybackController
+[INPUT]: 依赖 android.content.res.Resources；依赖 Compose runtime（Composable、LaunchedEffect、SideEffect、getValue、remember、rememberUpdatedState、snapshotFlow）；依赖 Compose ui（Modifier、hapticfeedback.HapticFeedback、platform.LocalLayoutDirection、platform.LocalResources、unit.LayoutDirection）；依赖 lifecycle.compose.collectAsStateWithLifecycle；依赖 Media3 Player；依赖 data.AppSettingsRepository，domain（PlaybackSpeedPolicy、PlayerControlMath、PlayerGesturePolicy、PlayerLockPolicy、VolumeGainPolicy），ui.components（HapticTier、PlayerGestureLayer、PlayerGestureLayerState、rememberAppHaptics、rememberPlayerGestureLayerState）与 ui.player.gesture（PlayerGestureConfig、PlayerGestureEffect、PlayerGestureTuning、PlayerGestureUiState、VerticalAdjustTarget）；依赖 ui.formatPlaybackTime、R.string.player_hud_* 资源、同包 PlayerControls.formatBrightnessPercent、PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud、StepSeekPlaybackController
 [OUTPUT]: 导出 PlayerGestureHost 可组合函数（保持既有参数与语义，追加 gestureStepSeekEnabled、onGestureState、onGuideVisibility、onLockedSpeedReleaseReady 四个带默认值参数）、internal 纯规则 resolveGestureSeekTarget 与 resolveSpeedGuideVisibility
-[POS]: ui/player 的手势层宿主。以 PlayerGestureEngine 效果流驱动播放器动作：控件显隐与播放暂停、双击/逐秒位移（StepSeekEnter 时记录播放态并暂停，StepSeekExit 时仅恢复进入前正在播放的播放）、临时与锁定倍速（setPlaybackParameters，不写持久状态，退出恢复锁定倍速或 itemUi.speed）、横向进度拖动（按容器宽度换算比例并显示预览 HUD）、左亮度/右音量纵向调节、W0 AppHaptics 触觉与引导计数；向布局暴露手势状态与引导可见性回调，并提供锁定倍速胶囊释放入口；锁定与外部禁用条件经 PlayerLockPolicy 关闭手势层并重置引擎。
+[POS]: ui/player 的手势层宿主。以 PlayerGestureEngine 效果流驱动播放器动作：控件显隐与播放暂停、双击/逐秒位移（StepSeekEnter 时记录播放态并暂停，StepSeekExit 时仅恢复进入前正在播放的播放）、临时与锁定倍速（经 PlaybackSpeedPolicy.playbackParameters 实时读取 speedPreservePitch，进入/调速/锁定/恢复统一走同一函数，不写持久状态，退出恢复锁定倍速或 itemUi.speed）、横向进度拖动（按容器宽度换算比例并显示预览 HUD）、左亮度/右音量纵向调节、W0 AppHaptics 触觉与引导计数；向布局暴露手势状态与引导可见性回调，并提供锁定倍速胶囊释放入口；锁定与外部禁用条件经 PlayerLockPolicy 关闭手势层，锁定控件时保留锁定倍速供胶囊解除，其他禁用条件重置引擎。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
@@ -43,7 +42,6 @@ import com.liyifan.oneframe.ui.player.gesture.PlayerGestureUiState
 import com.liyifan.oneframe.ui.player.gesture.VerticalAdjustTarget
 import com.liyifan.oneframe.ui.theme.AppIcons
 
-private const val GESTURE_PLAYBACK_PITCH: Float = 1f
 private const val SPEED_GUIDE_VISIBLE_TIMES: Int = 5
 
 /** 临时倍速引导展示状态：visible 控制是否显示完整引导，firstTime 决定 3 秒或 2 秒停留。 */
@@ -122,6 +120,7 @@ internal fun PlayerGestureHost(
         snapshotFlow { layerState.state.value }.collect { state -> latestOnGestureState(state) }
     }
 
+    layerState.resetWhenDisabled = !ui.isControlsLocked
     PlayerGestureLayer(
         config = PlayerGestureConfig(
             horizontalSeekEnabled = gestureHorizontalSeekEnabled,
@@ -170,18 +169,22 @@ internal fun PlayerGestureHost(
                     guideState.onSpeedEnter(settingsRepository)
                     ui.applyLongPressHolding(true)
                     ui.noteInteraction()
-                    applyGestureSpeed(player, effect.speed)
+                    applyGestureSpeed(player, effect.speed, settingsRepository)
                 }
 
-                is PlayerGestureEffect.TemporarySpeedChange -> applyGestureSpeed(player, effect.speed)
+                is PlayerGestureEffect.TemporarySpeedChange ->
+                    applyGestureSpeed(player, effect.speed, settingsRepository)
 
                 PlayerGestureEffect.TemporarySpeedExit,
                 PlayerGestureEffect.TemporarySpeedCancel,
                 PlayerGestureEffect.LockedSpeedReleased,
-                -> restoreGestureSpeed(player, ui, itemUi, layerState, guideState)
+                -> {
+                    restoreGestureSpeed(player, ui, itemUi, layerState, settingsRepository)
+                    guideState.hide()
+                }
 
                 is PlayerGestureEffect.TemporarySpeedLocked -> {
-                    applyGestureSpeed(player, effect.speed)
+                    applyGestureSpeed(player, effect.speed, settingsRepository)
                     ui.applyLongPressHolding(false)
                     guideState.hide()
                 }
@@ -256,8 +259,15 @@ internal fun PlayerGestureHost(
     )
 }
 
-private fun applyGestureSpeed(player: Player, speed: Float) {
-    player.setPlaybackParameters(PlaybackParameters(speed, GESTURE_PLAYBACK_PITCH))
+private fun applyGestureSpeed(
+    player: Player,
+    speed: Float,
+    settingsRepository: AppSettingsRepository,
+) {
+    player.playbackParameters = PlaybackSpeedPolicy.playbackParameters(
+        speed = speed,
+        preservePitch = settingsRepository.settings.value.speedPreservePitch,
+    )
 }
 
 private fun restoreGestureSpeed(
@@ -265,13 +275,12 @@ private fun restoreGestureSpeed(
     ui: PlayerScreenState,
     itemUi: PlayerItemState,
     layerState: PlayerGestureLayerState,
-    guideState: SpeedGuideState,
+    settingsRepository: AppSettingsRepository,
 ) {
     ui.applyLongPressHolding(false)
     ui.noteInteraction()
     val restoreSpeed = layerState.state.value.lockedSpeed ?: itemUi.speed
-    applyGestureSpeed(player, restoreSpeed)
-    guideState.hide()
+    applyGestureSpeed(player, restoreSpeed, settingsRepository)
 }
 
 private fun handleDragSeekMove(

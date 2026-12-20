@@ -259,12 +259,10 @@ data class PlayerChromeState(
     val controlsVisible: Boolean,
     val isEnded: Boolean,
     val hasPlaybackError: Boolean,
-    val speedSheetVisible: Boolean = false,
     val volumeSheetVisible: Boolean = false,
     val timerSheetVisible: Boolean = false,
     val longPressHolding: Boolean = false,
     val tracksSheetVisible: Boolean = false,
-    val brightnessSheetVisible: Boolean = false,
     val queueSheetVisible: Boolean = false,
     val settingsSheetVisible: Boolean = false,
     val isDraggingSeek: Boolean = false,
@@ -274,11 +272,9 @@ data class PlayerChromeState(
     val touchExplorationEnabled: Boolean = false,
 ) {
     val anySheetVisible: Boolean
-        get() = speedSheetVisible ||
-            volumeSheetVisible ||
+        get() = volumeSheetVisible ||
             timerSheetVisible ||
             tracksSheetVisible ||
-            brightnessSheetVisible ||
             queueSheetVisible ||
             settingsSheetVisible
 
@@ -312,12 +308,10 @@ internal fun PlayerScreenState.toChromeState(isVideo: Boolean): PlayerChromeStat
     controlsVisible = controlsVisible,
     isEnded = isEnded,
     hasPlaybackError = playbackErrorCategory != null,
-    speedSheetVisible = speedSheetVisible,
     volumeSheetVisible = volumeSheetVisible,
     timerSheetVisible = timerSheetVisible,
     longPressHolding = longPressHolding,
     tracksSheetVisible = tracksSheetVisible,
-    brightnessSheetVisible = brightnessSheetVisible,
     queueSheetVisible = queueSheetVisible,
     settingsSheetVisible = settingsSheetVisible,
     isDraggingSeek = isDraggingSeek,

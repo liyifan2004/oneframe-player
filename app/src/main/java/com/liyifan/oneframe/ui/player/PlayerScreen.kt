@@ -552,6 +552,7 @@ internal fun PlayerScreen(
         player = player,
         itemUi = itemUi,
         ui = ui,
+        speedPreservePitch = settings.speedPreservePitch,
     )
 
     NotificationPermissionEffect(
@@ -986,6 +987,7 @@ internal fun PlayerScreen(
         gestureHorizontalSeekEnabled = settings.gestureHorizontalSeekEnabled,
         gestureDoubleTapSeekEnabled = settings.gestureDoubleTapSeekEnabled,
         gestureLongPressSpeedEnabled = settings.gestureLongPressSpeedEnabled,
+        gestureStepSeekEnabled = settings.gestureStepSeekEnabled,
         hapticsEnabled = settings.hapticsEnabled,
         longPressSpeed = settings.longPressSpeed,
         onPlayerViewAvailable = { view -> playerViewHolder.playerView = view },

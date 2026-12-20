@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.os.SystemClock、android.view.MotionEvent；依赖 Compose foundation（awaitEachGesture、awaitFirstDown、layout.Box）、runtime（Composable、DisposableEffect、LaunchedEffect、SideEffect、Stable、State、getValue、mutableStateOf、remember、rememberUpdatedState、setValue、snapshotFlow）、ui（Modifier、geometry.Offset、input.pointer.pointerInput/PointerEvent/PointerInputChange/positionChanged、layout.onSizeChanged、platform.LocalDensity/LocalViewConfiguration、unit.IntSize）；依赖 kotlinx.coroutines（CancellationException、channels.Channel/ReceiveChannel、currentCoroutineContext、flow.collectLatest/distinctUntilChanged、isActive、launch、withTimeoutOrNull）与 kotlin.math.hypot；依赖 ui.player.gesture（PlayerGestureConfig、PlayerGestureEffect、PlayerGestureEngine、PlayerGestureEvent、PlayerGestureGeometry、PlayerGestureUiState）
-[OUTPUT]: 导出 PlayerGestureLayerState（state: State<PlayerGestureUiState>、releaseLockedSpeed()）、rememberPlayerGestureLayerState() 与 PlayerGestureLayer(config, state, onEffect, modifier, enabled)
-[POS]: ui/components 的 Compose 手势翻译层与影片播放页宿主之间的桥接器。把单指原始触摸与定时唤醒翻译为 PlayerGestureEngine 事件，全部时间戳取自 SystemClock.uptimeMillis 单调时钟；第二指按下或系统取消转发 Cancel；按 engine.nextDeadlineMs() 用协程 delay 精准唤醒 Advance（无 deadline 时空闲等待信号），临时倍速态每帧以 withFrameMillis 触发一次 Advance 驱动锁定圆环；容器尺寸、密度与 touchSlop 变化时消费 engine.update 返回效果；enabled 变 false 或离开组合时 engine.reset 并下发恢复效果；PointerGestureSession 负责单指事件转发与第二指/系统取消失，状态持有器同时记录容器像素尺寸供宿主换算拖动比例。
+[OUTPUT]: 导出 PlayerGestureLayerState（state: State<PlayerGestureUiState>、releaseLockedSpeed()、resetWhenDisabled 开关）、rememberPlayerGestureLayerState() 与 PlayerGestureLayer(config, state, onEffect, modifier, enabled)
+[POS]: ui/components 的 Compose 手势翻译层与影片播放页宿主之间的桥接器。把单指原始触摸与定时唤醒翻译为 PlayerGestureEngine 事件，全部时间戳取自 SystemClock.uptimeMillis 单调时钟；第二指按下或系统取消转发 Cancel；按 engine.nextDeadlineMs() 用协程 delay 精准唤醒 Advance（无 deadline 时空闲等待信号），临时倍速态每帧以 withFrameMillis 触发一次 Advance 驱动锁定圆环；容器尺寸、密度与 touchSlop 变化时消费 engine.update 返回效果；enabled 变 false 且 resetWhenDisabled 为真（默认）或离开组合时 engine.reset 并下发恢复效果，resetWhenDisabled 为假（锁定控件关闭输入）时仅关闭输入并保留锁定倍速供胶囊解除；PointerGestureSession 负责单指事件转发与第二指/系统取消失，状态持有器同时记录容器像素尺寸供宿主换算拖动比例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -71,6 +71,9 @@ class PlayerGestureLayerState internal constructor(initialState: PlayerGestureUi
     /** 手势容器当前高度（像素），供宿主把纵向像素位移换算为画面比例。 */
     var viewportHeightPx: Float = 0f
         internal set
+
+    /** 禁用输入时是否重置引擎；锁定控件关闭手势层时置 false 以保留锁定倍速供胶囊解除。 */
+    var resetWhenDisabled: Boolean = true
 
     private var releaseLockedSpeedHandler: (() -> Unit)? = null
 
@@ -157,8 +160,9 @@ fun PlayerGestureLayer(
         }
     }
 
-    LaunchedEffect(engine, enabled) {
-        if (!enabled) {
+    val resetWhenDisabled = state.resetWhenDisabled
+    LaunchedEffect(engine, enabled, resetWhenDisabled) {
+        if (!enabled && resetWhenDisabled) {
             publish(engine.reset())
         }
     }

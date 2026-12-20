@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player（GestureHintItem、gestureHintItems）与 ui.theme（MediaOverlayTokens）；读取 ui/player 的 PlayerScreenLayout、PlayerOverlays、PlayerControls、PlayerLockOverlay、PlayerAudioLayout、PlayerStateViews、SpeedSheets、TrackSelectionSheet、BrightnessTimerSheets、VolumeSheets、PlayerSettingsSheet 与中英 strings_player.xml
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player（GestureHintItem、gestureHintItems）与 ui.theme（MediaOverlayTokens）；读取 ui/player 的 PlayerScreenLayout、PlayerOverlays、PlayerControls、PlayerLockOverlay、PlayerAudioLayout、PlayerStateViews、PlayerSettingsSpeedSection、TrackSelectionSheet、BrightnessTimerSheets、VolumeSheets、PlayerSettingsSheet 与中英 strings_player.xml
 [OUTPUT]: 导出 PlayerUiRefinementTest（手势提示顶栏槽位与逐项卡片样式、音频封面无描边与标题层级及 tonal 占位徽章、视频顶栏与常驻标题共用 PlayerTitleHeader（display 文件名去扩展名 + caption 相对路径单行元数据）、控制层主播放键 72dp、步进按钮自适应胶囊 52dp 最小高度/宽度与 28dp 圆形焦点圆角、48dp 次级按钮及等宽时间工具行、终态/错误遮罩图标容器、弹层分区标题与间距统一的结构门禁与纯规则断言）
 [POS]: test/ui/player 的新版播放页视觉精修结构门禁。锁定顶栏手势提示不再遮挡中央控制、音频封面去边框、控制层尺寸与排版统一、遮罩图标容器和弹层分区标题复用，防止后续视觉回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -278,7 +278,7 @@ class PlayerUiRefinementTest {
 
     @Test
     fun sheetsReuseSharedSectionTitlesAndConsistentHeaderSpacing() {
-        val speed = source("ui/player/SpeedSheets.kt")
+        val speed = source("ui/player/PlayerSettingsSpeedSection.kt")
         assertTrue(
             "播放速度分区复用共享设置分区容器与倍速范围标题",
             speed.contains("PlayerSettingsSection(") &&

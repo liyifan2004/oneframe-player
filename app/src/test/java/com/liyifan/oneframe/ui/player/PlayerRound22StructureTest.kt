@@ -188,7 +188,6 @@ class PlayerRound22StructureTest {
         val hudControls = source("ui/player/PlayerHudViews.kt")
         val hudPill = hudControls
             .substringAfter("fun PlayerHudPill(")
-            .substringBefore("fun LongPressSpeedBanner(")
         assertTrue(
             "HUD 图标在 mirrorInRtl 标记下按布局方向镜像",
             hudPill.contains("LocalLayoutDirection.current == LayoutDirection.Rtl") &&

@@ -263,7 +263,7 @@ class PlayerEleventhRoundStructureTest {
 
     @Test
     fun stepButtonsExposeDynamicStateDescriptions() {
-        val speed = source("ui/player/SpeedSheets.kt")
+        val speed = source("ui/player/PlayerSettingsSpeedSection.kt")
         assertTrue(
             "播放速度分区改用 W0 滑杆并把预设吸附后的倍速在松手时提交",
             speed.contains("AppSliderOptions(") &&

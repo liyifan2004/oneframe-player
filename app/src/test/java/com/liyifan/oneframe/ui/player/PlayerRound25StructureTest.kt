@@ -328,7 +328,7 @@ class PlayerRound25StructureTest {
         assertTrue(
             "tabletop 音频上区必须按两行标题、目录行与两段歌词实际高度预算",
             tabletop.contains("resolveTabletopAudioContentBudget(") &&
-                tabletop.contains("hasDirectory = item.displayDirectory().isNotEmpty()") &&
+                tabletop.contains("hasDirectory = playerPathText(item).isNotEmpty()") &&
                 !tabletop.contains("resolvePortraitAudioContentBudget("),
         )
         assertTrue(

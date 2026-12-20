@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose animation.core.animateFloatAsState、foundation（Canvas、layout.Box/size/fillMaxSize）、Material3（Surface、Text）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、ui（Alignment、Modifier、geometry.CornerRadius/Offset/Rect/Size、graphics.Path/PathEffect/StrokeCap/StrokeJoin、graphics.drawscope.Stroke、graphics.graphicsLayer、layout.Layout、platform.LocalDensity、semantics.LiveRegionMode/ProgressBarRangeInfo/contentDescription/liveRegion/progressBarRangeInfo/semantics/stateDescription、unit.Dp）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSpacing、AppTextStyles、MediaOverlayTokens、Motion、tabular）、kotlin.math.roundToInt、kotlinx.coroutines.delay
-[OUTPUT]: 导出 PlayerSpeedLockRing(visible, fingerPx, progress, locked, modifier) 下划锁定圆环浮层：fingerPx 为与外层 Box 同坐标系的手指位置（Offset 像素），圆环中心位于手指正下方 手指半径 + 间距 + 圆环半径（复用 TouchTarget 与 AppSpacing.inlineGap 拼出 56dp 垂直偏移），按 progress 填充白环；未锁定时锁图标描边随 progress 由虚线渐变为实线并提示「继续下划」；locked 时圆环填满、锁梁经 Motion.short 落位闭合且图标缩放不超过 1.0，停留 600ms 后经 Motion.Exit 淡出；visible 为 false 或 progress 为 0 时不渲染；圆环节点声明 ProgressBarRangeInfo 语义
+[INPUT]: 依赖 Compose animation.core.animateFloatAsState、foundation（Canvas、layout.Box/size/fillMaxSize）、Material3（Surface、Text）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、ui.res.stringResource、ui（Alignment、Modifier、geometry.CornerRadius/Offset/Rect/Size、graphics.Path/PathEffect/StrokeCap/StrokeJoin、graphics.drawscope.Stroke、graphics.graphicsLayer、layout.Layout、platform.LocalDensity、semantics.LiveRegionMode/ProgressBarRangeInfo/contentDescription/liveRegion/progressBarRangeInfo/semantics/stateDescription、unit.Dp）、R.string.player_speed_lock_ring_* 资源、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSpacing、AppTextStyles、MediaOverlayTokens、Motion、tabular）、kotlin.math.roundToInt、kotlinx.coroutines.delay
+[OUTPUT]: 导出 PlayerSpeedLockRing(visible, fingerPx, progress, locked, modifier) 下划锁定圆环浮层：fingerPx 为与外层 Box 同坐标系的手指位置（Offset 像素），圆环中心位于手指正下方 手指半径 + 间距 + 圆环半径（复用 TouchTarget 与 AppSpacing.inlineGap 拼出 56dp 垂直偏移），按 progress 填充白环；未锁定时锁图标描边随 progress 由虚线渐变为实线并提示「继续下划」；locked 时圆环填满、锁梁经 Motion.short 落位闭合且图标缩放不超过 1.0，停留 600ms 后经 Motion.Exit 淡出；visible 为 false 或 progress 为 0 时不渲染；圆环节点声明 ProgressBarRangeInfo 语义；无障碍文案全部取自资源
 [POS]: ui/player 的区域 + 序列手势锁定进度纯展示组件，无播放器依赖、不拦截触摸。由播放页根 Box 叠放并传入手指像素坐标；环形背景与描边沿用 MediaOverlayTokens，锁图标以 Lucide Lock 24 视口几何自绘以支持虚线到实线与锁梁落位动画。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +44,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppRadii
@@ -56,9 +58,6 @@ import kotlin.math.roundToInt
 
 internal const val SPEED_LOCK_HOLD_MS: Long = 600L
 
-private const val RING_LABEL: String = "锁定倍速"
-private const val RING_LOCKED_STATE: String = "已锁定"
-private const val RING_CONTINUE_HINT: String = "继续下划"
 private const val RING_START_ANGLE_DEGREES: Float = -90f
 private const val RING_FULL_SWEEP_DEGREES: Float = 360f
 private const val UNLOCKED_LOCK_SCALE: Float = 0.94f
@@ -201,14 +200,16 @@ private fun LockRingCircle(
     displayedProgress: Float,
     visual: SpeedLockVisual,
 ) {
+    val ringLabel = stringResource(R.string.player_speed_lock_ring_label)
+    val lockedState = stringResource(R.string.player_speed_lock_ring_locked_state)
     Box(
         modifier = Modifier
             .size(ringSize)
             .semantics {
-                contentDescription = RING_LABEL
+                contentDescription = ringLabel
                 progressBarRangeInfo = ProgressBarRangeInfo(displayedProgress, 0f..1f)
                 if (locked) {
-                    stateDescription = RING_LOCKED_STATE
+                    stateDescription = lockedState
                 }
             },
         contentAlignment = Alignment.Center,
@@ -233,7 +234,7 @@ private fun ContinueHint() {
         shape = AppRadii.pill,
     ) {
         Text(
-            text = RING_CONTINUE_HINT,
+            text = stringResource(R.string.player_speed_lock_ring_continue_hint),
             style = AppTextStyles.micro.tabular(),
             color = MediaOverlayTokens.OverlayTextPrimary,
             modifier = Modifier

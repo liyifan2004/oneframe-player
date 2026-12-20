@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsPlaybackPage.kt、SettingsGesturesPage.kt、SettingsLibraryPage.kt、SettingsThemeSection.kt、SettingsOverviewContent.kt、SettingsComponents.kt 与 ui/player 下 SpeedSheets.kt、PlayerSettingsGestureSection.kt 及 strings_settings 中英资源
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsPlaybackPage.kt、SettingsGesturesPage.kt、SettingsLibraryPage.kt、SettingsThemeSection.kt、SettingsOverviewContent.kt、SettingsComponents.kt 与 ui/player 下 PlayerSettingsSpeedSection.kt、PlayerSettingsGestureSection.kt 及 strings_settings 中英资源
 [OUTPUT]: 导出 SettingsRound20GateTest（软件设置不再重复倍速范围/双击步长/手势开关/长按倍速而由播放设置面板承载的源码门禁、字幕概览含标签摘要与中英资源门禁、单向系统设置跳转 suppressPause=false 且结果型选择器保持抑制暂停门禁，共 3 个用例）
 [POS]: test/ui/settings 的第二十轮验收回归门禁。锁定设置页分段芯片等宽与自适应列数、字幕摘要信息量与本地化、系统设置单向跳转不抑制后台暂停。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -74,7 +74,7 @@ class SettingsRound20GateTest {
 
     @Test
     fun player_settings_panel_carries_migrated_playback_controls() {
-        val speedSection = rawSource("ui/player/SpeedSheets.kt")
+        val speedSection = rawSource("ui/player/PlayerSettingsSpeedSection.kt")
         assertTrue(
             "播放设置速度分区承载倍速滑杆、倍速生效范围分段与保持音高开关",
             speedSection.contains("PlayerSettingsSegmentedRow(") &&

@@ -129,7 +129,7 @@ class PlayerSeventhRoundStructureTest {
         )
         val sheetFiles = listOf(
             "PlayerSettingsSheet.kt",
-            "SpeedSheets.kt",
+            "PlayerSettingsSpeedSection.kt",
             "VolumeSheets.kt",
             "QueueSheet.kt",
             "TrackSelectionSheet.kt",
@@ -194,16 +194,19 @@ class PlayerSeventhRoundStructureTest {
             controls.contains("defaultMinSize(minWidth = AppComponentTokens.TouchTarget, minHeight = AppComponentTokens.TouchTarget)"),
         )
         val hudControls = source("ui/player/PlayerHudViews.kt")
+        val gestureHud = source("ui/player/PlayerGestureHud.kt")
         val mergedSemanticsCount = Regex(
             """semantics\(mergeDescendants\s*=\s*true\)\s*\{\s*liveRegion\s*=\s*LiveRegionMode\.Polite\s*\}""",
-        ).findAll(hudControls).count()
+        ).findAll(hudControls + "\n" + gestureHud).count()
         assertTrue(
-            "PlayerHudPill 与 LongPressSpeedBanner 必须使用 mergeDescendants 的 polite liveRegion，实际=$mergedSemanticsCount",
+            "PlayerHudPill 与手势位移/倍速 HUD 必须使用 mergeDescendants 的 polite liveRegion，实际=$mergedSemanticsCount",
             mergedSemanticsCount >= 2,
         )
         val hudPill = hudControls.substringAfter("fun PlayerHudPill")
-        val banner = hudControls.substringAfter("fun LongPressSpeedBanner")
         assertTrue("PlayerHudPill 必须合并后代播报", hudPill.contains("mergeDescendants = true"))
-        assertTrue("LongPressSpeedBanner 必须合并后代播报", banner.contains("mergeDescendants = true"))
+        assertTrue(
+            "手势位移/倍速 HUD 必须合并后代播报",
+            gestureHud.substringAfter("private fun GestureStatusHud").contains("mergeDescendants = true"),
+        )
     }
 }

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.pm.ActivityInfo、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、SideEffect、remember）、Media3（Player、VideoSize）、domain（AppSettings、PipAspectPolicy、PlayerLockPolicy、PlayerOrientationOption）、playback.PlaybackEngine 与 ui.components（appWindowSize、isTelevisionUi）；依赖同包 canApplyPlayerOrientation、PipModeState、PlayerScreenState、PlayerItemState
+[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.pm.ActivityInfo、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、SideEffect、remember）、Media3（Player、VideoSize）、domain（AppSettings、PipAspectPolicy、PlaybackSpeedPolicy、PlayerLockPolicy、PlayerOrientationOption）、playback.PlaybackEngine 与 ui.components（appWindowSize、isTelevisionUi）；依赖同包 canApplyPlayerOrientation、PipModeState、PlayerScreenState、PlayerItemState
 [OUTPUT]: 导出 internal 可组合 PlayerOrientationEffects（含会话方向覆盖参数）、PlayerVideoPipEffects、AccessibilityTouchExplorationEffect、PlayerPipTransitionEffect 与 PlayerEngineEffects
 [POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 记录初始方向并在 dispose 恢复，经 SideEffect 在组合应用阶段同步写入方向偏好：经 canApplyPlayerOrientation 统一判定紧凑手机、非 TV、非多窗口且非 PiP 才应用设置方向，不可应用时若当前方向非 SCREEN_ORIENTATION_UNSPECIFIED 则显式恢复为 UNSPECIFIED 清除方向锁定，会话覆盖（仅本次横竖屏切换）优先于设置并随 ViewModel 配置重建保持；PlayerVideoPipEffects 监听 VideoSize 仅更新 PipModeState 宽高比（完整 PiP 参数与动作统一由 MainActivity 刷新），非视频分支清理；AccessibilityTouchExplorationEffect 监听触摸探索；PiP 进出经状态意图方法收起弹层/隐藏控制层/解锁；均衡器恢复与播放中绑定经 PlaybackEngine 挂起接口在 IO 线程执行后经 setter 写入 UI 状态，不阻塞主线程。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -22,6 +22,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.PipAspectPolicy
+import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.domain.PlayerOrientationOption
 import com.liyifan.oneframe.playback.PlaybackEngine
@@ -148,6 +149,7 @@ internal fun PlayerPipTransitionEffect(
     player: Player,
     itemUi: PlayerItemState,
     ui: PlayerScreenState,
+    speedPreservePitch: Boolean = true,
 ) {
     LaunchedEffect(isInPip) {
         if (isInPip) {
@@ -157,7 +159,10 @@ internal fun PlayerPipTransitionEffect(
             }
             if (ui.longPressHolding) {
                 ui.applyLongPressHolding(false)
-                player.setPlaybackSpeed(itemUi.speed)
+                player.playbackParameters = PlaybackSpeedPolicy.playbackParameters(
+                    speed = itemUi.speed,
+                    preservePitch = speedPreservePitch,
+                )
             }
             ui.hideControls()
             ui.hideHud()

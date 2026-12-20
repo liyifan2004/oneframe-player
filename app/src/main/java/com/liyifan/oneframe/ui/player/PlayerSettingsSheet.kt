@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、布局、IntrinsicSize、rememberScrollState、selectableGroup、verticalScroll）、Material3（Icon、Text）、runtime（Composable、getValue、mutableStateOf、rememberSaveable、setValue）、ui.res.stringResource、ui.semantics（heading、semantics、stateDescription）、ui.graphics（RectangleShape、graphicsLayer）、R.string 的 player_settings_*、player_*、settings_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、RotationTransition、SpeedApplyScope）、ui.components（AppCard、AppClickableSurface、AppSlider、AppSliderOptions、AppSwitch、ChoiceChip）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppRadii、AppSpacing、AppTextStyles、Spacing、appDesignPalette、tabular）与同包 PlayerSpeedSection、PlayerGestureSection、PlayerToolsSection、AbRepeatSection、MediaInfoSection、PlayerResizeModes、shouldShowPlayerResizeSetting、isExternalMediaId、formatBrightnessPercent、PlayerTechInfoState
+[INPUT]: 依赖 Compose foundation（background、布局、IntrinsicSize、rememberScrollState、selectableGroup、verticalScroll）、Material3（Icon、Text）、runtime（Composable、getValue、mutableStateOf、rememberSaveable、setValue）、ui.res.stringResource、ui.semantics（heading、semantics、stateDescription）、ui.graphics（RectangleShape、graphicsLayer）、R.string 的 player_settings_*、player_follow_system_brightness、player_*、settings_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、RotationTransition、SpeedApplyScope）、ui.components（AppButton、AppButtonVariant、AppCard、AppClickableSurface、AppSlider、AppSliderOptions、AppSwitch、ChoiceChip）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppRadii、AppSpacing、AppTextStyles、Spacing、appDesignPalette、tabular）与同包 PlayerSpeedSection、PlayerGestureSection、PlayerToolsSection、AbRepeatSection、MediaInfoSection、PlayerResizeModes、shouldShowPlayerResizeSetting、isExternalMediaId、formatBrightnessPercent、PlayerTechInfoState
 [OUTPUT]: 导出 PlayerSettingsSheetContent（单层内联播放设置面板）、PlayerSettingsState、PlayerSettingsCallbacks、PlayerSheetSectionTitle，以及 internal 行组件 PlayerSettingsSection/PlayerSettingsDivider/PlayerSettingsRowFrame/PlayerSettingsSwitchRow/PlayerSettingsSliderRow/PlayerSettingsSegmentedRow；媒体工具与手势分区分别由同目录 PlayerSettingsTools.kt 与 PlayerSettingsGestureSection.kt 提供
-[POS]: ui/player 的唯一播放设置面板。分区顺序为播放速度、画面、手势、其他、媒体工具、媒体信息与 A-B 循环；全部控件内联展开，禁止二级弹页与嵌套弹层；开关、分段芯片与滑杆分别承担布尔、枚举与连续值；每行统一左侧标题 + 说明、右侧控件、16/12 内边距与 hairline 分隔；亮度改为面板内滑杆，音轨字幕/播放队列/定时停止只保留底部入口；媒体工具分区见 PlayerSettingsTools.kt，手势分区见 PlayerSettingsGestureSection.kt。
+[POS]: ui/player 的唯一播放设置面板。分区顺序为播放速度、画面、手势、其他、媒体工具、媒体信息与 A-B 循环；全部控件内联展开，禁止二级弹页与嵌套弹层；开关、分段芯片与滑杆分别承担布尔、枚举与连续值；每行统一左侧标题 + 说明、右侧控件、16/12 内边距与 hairline 分隔；亮度改为面板内滑杆并在其下提供跟随系统亮度入口（AppButton Ghost 调用 onFollowSystemBrightness），音轨字幕/播放队列/定时停止只保留底部入口；媒体工具分区见 PlayerSettingsTools.kt，手势分区见 PlayerSettingsGestureSection.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,6 +48,8 @@ import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.RotationTransition
 import com.liyifan.oneframe.domain.SpeedApplyScope
+import com.liyifan.oneframe.ui.components.AppButton
+import com.liyifan.oneframe.ui.components.AppButtonVariant
 import com.liyifan.oneframe.ui.components.AppCard
 import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppSlider
@@ -88,6 +90,7 @@ data class PlayerSettingsCallbacks(
     val onPreservePitchChange: (Boolean) -> Unit = {},
     val onSelectResize: (Int) -> Unit = {},
     val onBrightnessChange: (Float) -> Unit = {},
+    val onFollowSystemBrightness: (() -> Unit)? = null,
     val onHorizontalSeekChange: (Boolean) -> Unit = {},
     val onDoubleTapSeekChange: (Boolean) -> Unit = {},
     val onStepSeekChange: (Boolean) -> Unit = {},
@@ -440,6 +443,20 @@ private fun PlayerPictureSection(
             ),
             onValueChange = callbacks.onBrightnessChange,
         )
+        val followSystem = callbacks.onFollowSystemBrightness
+        if (followSystem != null) {
+            PlayerSettingsDivider()
+            PlayerSettingsRowFrame(
+                title = stringResource(R.string.player_settings_brightness_follow_system_title),
+                description = stringResource(R.string.player_settings_brightness_follow_system_hint),
+            ) {
+                AppButton(
+                    text = stringResource(R.string.player_follow_system_brightness),
+                    onClick = followSystem,
+                    variant = AppButtonVariant.Ghost,
+                )
+            }
+        }
     }
 }
 

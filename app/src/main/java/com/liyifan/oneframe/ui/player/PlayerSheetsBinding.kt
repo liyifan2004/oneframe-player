@@ -247,6 +247,7 @@ private fun buildPlayerSettingsCallbacks(
     onPreservePitchChange = actions.onSpeedPreservePitchChange,
     onSelectResize = actions.selectResize,
     onBrightnessChange = actions.onBrightnessChange,
+    onFollowSystemBrightness = actions.onFollowSystemBrightness,
     onHorizontalSeekChange = settingsRepository::setGestureHorizontalSeekEnabled,
     onDoubleTapSeekChange = settingsRepository::setGestureDoubleTapSeekEnabled,
     onStepSeekChange = settingsRepository::setGestureStepSeekEnabled,

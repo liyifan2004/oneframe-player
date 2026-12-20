@@ -1,17 +1,13 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility/animateFloatAsState/fadeIn/fadeOut/tween）、foundation（background/focusable/layout）、Material3 SnackbarHostState、runtime（Composable/CompositionLocalProvider/State/getValue/remember）、lifecycle.compose.collectAsStateWithLifecycle、ui（Alignment/Modifier/Color/LocalContext/LocalDensity/LocalLayoutDirection/HapticFeedback）、ui.focus（focusRequester/onFocusChanged）、ui.input.pointer、ui.semantics（clearAndSetSemantics/invisibleToUser/paneTitle/semantics）、Media3 Player、data（AppSettingsRepository/MediaItemEntity）、domain（LrcLine/ResolvedSubtitleStyle/RotationTransition/ScreenLayoutPolicy/SleepTimerState）、ui.components（AppSnackbarHost/appTopSafeInsets/rememberAppWindowSize/rememberTelevisionDevice/rememberTelevisionOrKeyboardInput/rememberTelevisionOverscanVertical）、ui.theme（AppPlayerLayout/MediaOverlayTokens/Motion/MotionDuration/MotionEasing/Spacing/appColors）与同包组件（PlayerPlaybackPolicies、PlayerKeyboardShortcuts、PlayerFoldLayout、PlayerGestureHost、PlayerOverlays、PlayerVideoSurfaceLayer、PlayerPersistentChrome、PlayerOverlayLayers、PlayerScreenControlLayers、PlayerScreenAudioLayer、PlayerScreenFocusEffects、PlayerScreenFeedbackEffects、PlayerScreenKeyEventModifier、PlayerScreenTabletopControls、PlayerScreenErrorState、PlayerScreenChromeLabels、PlayerBottomChrome、rotation.playerRotationTransition）
-[OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（入参保持不变）与 internal GestureHintItem/gestureHintItems 纯规则
-[POS]: ui/player 的播放页编排层。读取窗口尺寸、折叠姿态与 rotationTransition 设置，维护派生显隐状态、底部控制层展开动画状态与 tabletop 放置状态，装配焦点/弹层回归、手势提示、Snackbar 分流、错误移除状态与键盘事件副作用，并组装视频表面、手势层、音频层、控制层、常驻标题与浮层宿主；根容器挂载 playerRotationTransition 把翻转过渡开始/结束写入 PlayerScreenState，开启常驻进度条时底部控制层常驻并按 controlsShown 驱动同一进度条展开收回；副作用与视觉实现下沉到同包各层文件。
+[INPUT]: 依赖 Compose animation（animateFloatAsState）、foundation（background/focusable/layout/windowInsetsPadding）、Material3 SnackbarHostState、runtime（Composable/CompositionLocalProvider/State/getValue/mutableStateOf/remember/setValue）、lifecycle.compose.collectAsStateWithLifecycle、ui（Alignment/Modifier/Color/LocalContext/LocalDensity/LocalLayoutDirection/HapticFeedback/geometry.Offset）、ui.focus（focusRequester/onFocusChanged）、ui.input.pointer、ui.semantics（clearAndSetSemantics/invisibleToUser/paneTitle/semantics）、Media3 Player、data（AppSettingsRepository/MediaItemEntity）、domain（LrcLine/ResolvedSubtitleStyle/RotationTransition/ScreenLayoutPolicy/SleepTimerState）、ui.components（AppSnackbarHost/appTopSafeInsets/rememberAppWindowSize/rememberTelevisionDevice/rememberTelevisionOrKeyboardInput/rememberTelevisionOverscanHorizontal/rememberTelevisionOverscanVertical）、ui.theme（AppPlayerLayout/AppSpacing/MediaOverlayTokens/Motion/Spacing/appColors）、同包组件（PlayerPlaybackPolicies、PlayerKeyboardShortcuts、PlayerFoldLayout、PlayerGestureHost、PlayerOverlays、PlayerVideoSurfaceLayer、PlayerPersistentChrome、PlayerOverlayLayers、PlayerScreenControlLayers、PlayerScreenAudioLayer、PlayerScreenFocusEffects、PlayerScreenFeedbackEffects、PlayerScreenKeyEventModifier、PlayerScreenTabletopControls、PlayerScreenErrorState、PlayerScreenChromeLabels、PlayerBottomChrome、PlayerGestureHud、PlayerSpeedGuideOverlay、PlayerSpeedLockRing）与 ui.player.gesture.PlayerGestureUiState、rotation.playerRotationTransition
+[OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（追加 gestureStepSeekEnabled 参数）与 internal GestureHintItem/gestureHintItems 纯规则
+[POS]: ui/player 的播放页编排层。读取窗口尺寸、折叠姿态与 rotationTransition 设置，维护派生显隐状态、底部控制层展开动画状态与 tabletop 放置状态，并以普通 Compose 状态持有手势状态、引导可见性与锁定倍速释放入口（不进 listSaver），把 PlayerGestureUiState 驱动为累计位移 HUD、临时倍速 HUD、倍速引导、下划锁定圆环与常驻锁定倍速胶囊；装配焦点/弹层回归、手势提示、Snackbar 分流、错误移除状态与键盘事件副作用，并组装视频表面、手势层、音频层、控制层、常驻标题与浮层宿主；锁定倍速胶囊置顶栏下方右上角并位于锁定捕获层之上，控件或触控锁定后仍可点击解除；根容器挂载 playerRotationTransition 把翻转过渡开始/结束写入 PlayerScreenState，开启常驻进度条时底部控制层常驻并按 controlsShown 驱动同一进度条展开收回；副作用与视觉实现下沉到同包各层文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,12 +22,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -60,13 +59,14 @@ import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
+import com.liyifan.oneframe.ui.player.gesture.PlayerGestureUiState
 import com.liyifan.oneframe.ui.player.rotation.playerRotationTransition
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
+import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Motion
-import com.liyifan.oneframe.ui.theme.MotionDuration
-import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -116,6 +116,7 @@ internal fun PlayerScreenLayout(
     gestureHorizontalSeekEnabled: Boolean = true,
     gestureDoubleTapSeekEnabled: Boolean = true,
     gestureLongPressSpeedEnabled: Boolean = true,
+    gestureStepSeekEnabled: Boolean = true,
     hapticsEnabled: Boolean = true,
     longPressSpeed: Float = com.liyifan.oneframe.domain.PlaybackSpeedPolicy.LONG_PRESS_SPEED,
     onPlayerViewAvailable: (PlayerView?) -> Unit = {},
@@ -149,6 +150,13 @@ internal fun PlayerScreenLayout(
     val keyboardOrTelevisionInput = rememberTelevisionOrKeyboardInput()
     val televisionUi = rememberTelevisionDevice()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
+    val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
+    var gestureUiState by remember {
+        mutableStateOf(PlayerGestureUiState(PlayerGestureUiState.Phase.IDLE))
+    }
+    var speedGuideVisible by remember { mutableStateOf(false) }
+    var speedGuideFirstTime by remember { mutableStateOf(false) }
+    var lockedSpeedRelease by remember { mutableStateOf<(() -> Unit)?>(null) }
     val layoutDirection = LocalLayoutDirection.current
     val reenterExternalUrlFocusRequester = LocalReenterExternalUrlTriggerFocusRequester.current
     val errorState = rememberPlayerErrorMessageState(item, mediaRemovalState, ui)
@@ -159,11 +167,9 @@ internal fun PlayerScreenLayout(
     val settings by settingsRepository.settings.collectAsStateWithLifecycle()
     val rotationTransitionEnabled = settings.rotationTransition == RotationTransition.SMOOTH
     val canRevealControlsByKey = chromeAvailable
-    val anySheetVisible = ui.speedSheetVisible ||
-        ui.volumeSheetVisible ||
+    val anySheetVisible = ui.volumeSheetVisible ||
         ui.timerSheetVisible ||
         ui.tracksSheetVisible ||
-        ui.brightnessSheetVisible ||
         ui.queueSheetVisible ||
         ui.settingsSheetVisible
     // 底部弹层与标签弹层共享同一模态可见状态：统一驱动自动隐藏、系统栏、Snackbar、字幕安全区、HUD 与表面重建。
@@ -398,6 +404,16 @@ internal fun PlayerScreenLayout(
                 hapticsEnabled = hapticsEnabled,
                 longPressSpeed = longPressSpeed,
                 modifier = Modifier.matchParentSize(),
+                gestureStepSeekEnabled = gestureStepSeekEnabled,
+                onGestureState = { state -> gestureUiState = state },
+                onGuideVisibility = { visible, firstTime ->
+                    speedGuideVisible = visible
+                    speedGuideFirstTime = firstTime
+                },
+                onLockedSpeedReleaseReady = { release ->
+                    lockedSpeedRelease = release
+                    actions.bindLockedSpeedRelease(release)
+                },
             )
 
             if (!isVideo) {
@@ -432,18 +448,6 @@ internal fun PlayerScreenLayout(
                 isInPip = isInPip,
                 tabletopTopPaneHeight = if (foldPosture.isTabletop) foldPosture.topPaneHeight else null,
             )
-
-            AnimatedVisibility(
-                visible = !isInPip && !ui.isControlsLocked && ui.longPressHolding,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .windowInsetsPadding(appTopSafeInsets())
-                    .padding(top = AppPlayerLayout.topControlsClearance + tvOverscanVertical),
-                enter = fadeIn(tween(MotionDuration.Micro, easing = MotionEasing.EmphasizedDecelerate)),
-                exit = fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)),
-            ) {
-                LongPressSpeedBanner(longPressSpeed = longPressSpeed)
-            }
 
             PlayerTopBarHost(
                 item = item,
@@ -550,6 +554,36 @@ internal fun PlayerScreenLayout(
                 suppressed = modalVisible,
             )
 
+            PlayerSeekAccumulationHud(
+                visible = gestureUiState.phase == PlayerGestureUiState.Phase.STEP_SEEK ||
+                    gestureUiState.phase == PlayerGestureUiState.Phase.ACCUMULATING,
+                accumulatedMs = gestureUiState.seekAccumulatedMs,
+                modifier = Modifier.matchParentSize(),
+            )
+
+            PlayerTemporarySpeedHud(
+                visible = gestureUiState.phase == PlayerGestureUiState.Phase.SPEED_ADJUST,
+                speed = gestureUiState.temporarySpeed ?: 1f,
+                modifier = Modifier.matchParentSize(),
+            )
+
+            PlayerSpeedGuideOverlay(
+                visible = speedGuideVisible,
+                firstTime = speedGuideFirstTime,
+                modifier = Modifier.matchParentSize(),
+            )
+
+            PlayerSpeedLockRing(
+                visible = gestureUiState.phase == PlayerGestureUiState.Phase.SPEED_ADJUST,
+                fingerPx = Offset(
+                    gestureUiState.pointerXPx ?: 0f,
+                    gestureUiState.pointerYPx ?: 0f,
+                ),
+                progress = gestureUiState.lockProgress,
+                locked = gestureUiState.lockCompleted,
+                modifier = Modifier.matchParentSize(),
+            )
+
             PlayerRecordingIndicatorHost(
                 isRecording = isRecording,
                 onStopRecording = onStopRecording,
@@ -603,6 +637,18 @@ internal fun PlayerScreenLayout(
         PlayerLockOverlayHost(
             ui = ui,
             actions = actions,
+        )
+
+        PlayerLockedSpeedPill(
+            speed = gestureUiState.lockedSpeed,
+            onRelease = { lockedSpeedRelease?.invoke() },
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .windowInsetsPadding(appTopSafeInsets())
+                .padding(
+                    top = AppPlayerLayout.recordingIndicatorTop + tvOverscanVertical,
+                    end = AppSpacing.screenHorizontal + tvOverscanHorizontal,
+                ),
         )
 
         LiveAnnouncementNode(

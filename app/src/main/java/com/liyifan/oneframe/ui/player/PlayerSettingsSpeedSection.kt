@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime（Composable、getValue、mutableFloatStateOf、remember、setValue）、ui.res.stringResource、domain（AppSettings、PlaybackSpeedPolicy、SpeedApplyScope）、ui.components.AppSliderOptions、同包 PlayerSettingsSection、PlayerSettingsDivider、PlayerSettingsSliderRow、PlayerSettingsSegmentedRow、PlayerSettingsSwitchRow 与 R.string 的 player_playback_speed、player_settings_speed_*、player_speed_slider_description、settings_speed_scope_* 资源
 [OUTPUT]: 导出 internal 可组合 PlayerSpeedSection（播放设置面板的播放速度分区：当前倍速滑杆、倍速生效范围分段与保持音高开关）
-[POS]: ui/player 播放设置面板的首个分区，由 PlayerSettingsSheetContent 调用。独立倍速弹层已删除，倍速生效范围只在播放设置面板出现；滑杆沿用 PlaybackSpeedPolicy 范围与预设吸附，松手提交回调。
+[POS]: ui/player 播放设置面板的首个分区 PlayerSettingsSpeedSection，由 PlayerSettingsSheetContent 调用。倍速生效范围只在播放设置面板出现；滑杆沿用 PlaybackSpeedPolicy 范围与预设吸附，松手提交回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

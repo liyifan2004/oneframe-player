@@ -53,7 +53,7 @@ class PlayerRound19StructureTest {
                 Regex("""Modifier\s*\.weight\(1f\)""").containsMatchIn(sheet) &&
                 !sheet.contains("expand ="),
         )
-        val speed = source("ui/player/SpeedSheets.kt")
+        val speed = source("ui/player/PlayerSettingsSpeedSection.kt")
         assertTrue(
             "播放速度分区经 PlayerSettingsSegmentedRow 呈现倍速生效范围",
             speed.contains("PlayerSettingsSegmentedRow(") &&

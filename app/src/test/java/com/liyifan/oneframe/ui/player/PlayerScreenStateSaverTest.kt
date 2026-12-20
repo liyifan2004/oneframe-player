@@ -103,11 +103,11 @@ class PlayerScreenStateSaverTest {
         assertEquals(null, restored.activeSheet)
 
         val openState = createState()
-        openState.openSheet(PlayerSheet.BRIGHTNESS)
+        openState.openSheet(PlayerSheet.TIMER)
         val saved = savePlayerScreenState(openState)
         val reopened = createState()
         restorePlayerScreenState(reopened, saved, AppSettings())
-        assertEquals(PlayerSheet.BRIGHTNESS, reopened.activeSheet)
+        assertEquals(PlayerSheet.TIMER, reopened.activeSheet)
         assertEquals(null, reopened.pendingSheet)
     }
 }

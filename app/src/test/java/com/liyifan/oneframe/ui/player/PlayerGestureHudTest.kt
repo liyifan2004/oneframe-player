@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、Compose runtime mutableStateOf、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithContentDescription、assertExists、assertDoesNotExist、assertHasClickAction、performClick）、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、主源码 PlayerSeekAccumulationHud、PlayerTemporarySpeedHud、PlayerLockedSpeedPill、formatSeekAccumulation、formatSpeedMultiplier 与 testing.DebugVariantComposeUiRule、JUnit RuleChain
-[OUTPUT]: 导出 PlayerGestureHudTest（位移 HUD 负号 U+2212 与正号格式、不可见时不显示；临时倍速 HUD 一位小数格式；锁定倍速胶囊 speed 为 null 时不显示、非空时显示等宽胶囊并点击触发取消回调；纯格式化函数断言，6 个用例）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、android.content.Context、R.string.player_locked_speed_pill_hint、Compose runtime mutableStateOf、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithContentDescription、assertExists、assertDoesNotExist、assertHasClickAction、performClick）、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、主源码 PlayerSeekAccumulationHud、PlayerTemporarySpeedHud、PlayerLockedSpeedPill、formatSeekAccumulation、formatSpeedMultiplier 与 testing.DebugVariantComposeUiRule、JUnit RuleChain
+[OUTPUT]: 导出 PlayerGestureHudTest（位移 HUD 负号 U+2212 与正号格式、不可见时不显示；临时倍速 HUD 一位小数格式；锁定倍速胶囊 speed 为 null 时不显示、非空时显示等宽胶囊并点击触发取消回调；提示文案经字符串资源读取；纯格式化函数断言，6 个用例）
 [POS]: test/ui/player 的手势 HUD 纯展示组件 Robolectric + Compose UI 测试。锁定位移、临时倍速与锁定倍速胶囊的文案格式、可见性与点击回调，不依赖截图。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,6 +8,7 @@
 package com.liyifan.oneframe.ui.player
 
 import android.app.Application
+import android.content.Context
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertHasClickAction
@@ -15,7 +16,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppAccentId
 import com.liyifan.oneframe.ui.theme.AppDesignSelection
@@ -35,6 +38,10 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], application = Application::class)
 class PlayerGestureHudTest {
     private val composeRule = createComposeRule()
+
+    private val lockedPillHint: String
+        get() = ApplicationProvider.getApplicationContext<Context>()
+            .getString(R.string.player_locked_speed_pill_hint)
 
     @get:Rule
     val ruleChain: RuleChain = RuleChain.outerRule(DebugVariantComposeUiRule).around(composeRule)
@@ -111,7 +118,7 @@ class PlayerGestureHudTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("1.5\u00D7").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(LOCKED_PILL_HINT).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(lockedPillHint).assertDoesNotExist()
     }
 
     @Test
@@ -124,15 +131,11 @@ class PlayerGestureHudTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("1.5\u00D7").assertExists()
-        val pill = composeRule.onNodeWithContentDescription(LOCKED_PILL_HINT)
+        val pill = composeRule.onNodeWithContentDescription(lockedPillHint)
         pill.assertExists()
         pill.assertHasClickAction()
         pill.performClick()
         composeRule.waitForIdle()
         assertTrue("点击锁定倍速胶囊必须触发取消回调", releaseCount == 1)
-    }
-
-    private companion object {
-        const val LOCKED_PILL_HINT: String = "点击取消锁定倍速"
     }
 }

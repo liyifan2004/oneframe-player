@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn、fadeOut、slideInVertically、slideOutVertically、animate.core.SpringSpec）、foundation.layout（Box、fillMaxSize、offset、padding）、Material3（Surface、Text）、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、platform.LocalDensity、semantics.LiveRegionMode/liveRegion/semantics）、ui.components.AppHudPill、ui.theme（AppRadii、AppSize、AppTextStyles、MediaOverlayTokens、Motion、Spacing、tabular）、kotlin.math.abs/roundToLong、java.util.Locale
-[OUTPUT]: 导出 PlayerSeekAccumulationHud(visible, accumulatedMs, modifier)（「−3s」/「+7s」，负号 U+2212，等宽数字）、PlayerTemporarySpeedHud(visible, speed, modifier)（「2.0×」一位小数等宽数字）、PlayerLockedSpeedPill(speed, onRelease, modifier)（基于 W0 AppHudPill 的常驻胶囊，点击取消锁定倍速）与 internal formatSeekAccumulation / formatSpeedMultiplier
+[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn、fadeOut、slideInVertically、slideOutVertically、animate.core.SpringSpec）、foundation.layout（Box、fillMaxSize、offset、padding）、Material3（Surface、Text）、runtime（Composable、getValue、remember）、ui.res.stringResource、ui（Alignment、Modifier、platform.LocalDensity、semantics.LiveRegionMode/liveRegion/semantics）、ui.components.AppHudPill、R.string.player_locked_speed_pill_hint、ui.theme（AppRadii、AppSize、AppTextStyles、MediaOverlayTokens、Motion、Spacing、tabular）、kotlin.math.abs/roundToLong、java.util.Locale
+[OUTPUT]: 导出 PlayerSeekAccumulationHud(visible, accumulatedMs, modifier)（「−3s」/「+7s」，负号 U+2212，等宽数字）、PlayerTemporarySpeedHud(visible, speed, modifier)（「2.0×」一位小数等宽数字）、PlayerLockedSpeedPill(speed, onRelease, modifier)（基于 W0 AppHudPill 的常驻胶囊，点击取消锁定倍速，提示文案取资源）与 internal formatSeekAccumulation / formatSpeedMultiplier
 [POS]: ui/player 的区域 + 序列手势 HUD 纯展示组件，无播放器依赖、无业务状态。前两个沿用现有播放器 HUD 摆位（居中上移 AppSize.PlayerHudVerticalOffset）且不可点击，进出场走 Motion spring；锁定倍速胶囊直接复用 AppHudPill 的触觉热区、提示气泡与语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,10 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.AppHudPill
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSize
@@ -44,7 +46,6 @@ private const val MILLIS_PER_SECOND: Long = 1_000L
 private const val MINUS_SIGN: String = "\u2212"
 private const val PLUS_SIGN: String = "+"
 private const val SPEED_FORMAT_PATTERN: String = "%.1f\u00D7"
-private const val LOCKED_SPEED_PILL_HINT: String = "点击取消锁定倍速"
 
 private val HudEnterSlideSpec: SpringSpec<IntOffset> = SpringSpec(
     dampingRatio = Motion.Enter.spec.dampingRatio,
@@ -103,7 +104,7 @@ fun PlayerLockedSpeedPill(
     if (speed == null) return
     AppHudPill(
         text = formatSpeedMultiplier(speed),
-        hint = LOCKED_SPEED_PILL_HINT,
+        hint = stringResource(R.string.player_locked_speed_pill_hint),
         onClick = onRelease,
         modifier = modifier,
     )
