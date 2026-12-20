@@ -56,7 +56,8 @@ class PlaybackLocalDataSourceTest {
         assertTrue(
             "外挂字幕替换必须保留 playWhenReady 与播放速度并仅在空闲且已准备时 prepare",
             replaceBlock.contains("player.playWhenReady = keepPlaying") &&
-                replaceBlock.contains("player.playbackParameters.speed != playbackSpeed") &&
+                replaceBlock.contains("PlaybackSpeedPolicy.playbackParameters(playbackSpeed, currentSpeedPreservePitch())") &&
+                replaceBlock.contains("player.playbackParameters != playbackParameters") &&
                 replaceBlock.contains("wasPrepared && player.playbackState == Player.STATE_IDLE"),
         )
         assertTrue(

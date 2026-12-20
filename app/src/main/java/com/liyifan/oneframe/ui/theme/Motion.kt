@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.compose.animation.core（CubicBezierEasing、Easing、SpringSpec、spring）与 androidx.compose.ui.unit.dp / Dp
-[OUTPUT]: 导出 MotionDuration（Micro/Fast/Standard/Comfortable/Entrance/Slow/BreadcrumbScroll 毫秒 token）、MotionEasing（Standard、Emphasized、EmphasizedDecelerate、EmphasizedAccelerate）、MotionSpring（Smooth 弹簧保留）、Motion（micro/short/medium 三档阻尼比 1.0 spring、microSpring<T>/shortSpring<T>/mediumSpring<T> 泛型弹簧工厂与 Enter/Exit 进出预设：淡入 + Y 8dp→0、淡出 + Y 0→4dp 用 micro）
-[POS]: ui/theme 的动效唯一真相源。新组件使用 Motion.micro(1200)/short(700)/medium(420) 无回弹 spring 与进/出预设（进用 short、出用 micro，位移 Y 8→0 与 0→4dp）；类型化动画规格经 Motion.microSpring<T>/shortSpring<T>/mediumSpring<T> 复用同一阻尼比与刚度常量，供 Color、Dp、IntOffset 等非 Float 值使用；全部动画经 Compose 动画 API 运行，系统动画时长缩放为 0 时由 MotionDurationScale 直接抵达目标状态；旧 MotionDuration/MotionEasing/MotionSpring.Smooth 保留供 W1–W4 迁移；界面代码不写动画魔法数字、tween 与自定义曲线。
+[INPUT]: 依赖 androidx.compose.animation.core（CubicBezierEasing、Easing、SpringSpec、spring）、androidx.compose.ui.unit（Dp、IntSize 与 dp）
+[OUTPUT]: 导出 MotionDuration（Micro/Fast/Standard/Comfortable/Entrance/Slow/BreadcrumbScroll 毫秒 token）、MotionEasing（Standard、Emphasized、EmphasizedDecelerate、EmphasizedAccelerate）、MotionSpring（Smooth 弹簧保留）、Motion（micro/short/medium 三档阻尼比 1.0 spring、microSpring<T>/shortSpring<T>/mediumSpring<T> 泛型弹簧工厂、旋转专用 rotation：阻尼比 1.0 / 刚度 250 / 1px 收敛阈值，与 Enter/Exit 进出预设：淡入 + Y 8dp→0、淡出 + Y 0→4dp 用 micro）
+[POS]: ui/theme 的动效唯一真相源。新组件使用 Motion.micro(1200)/short(700)/medium(420) 与旋转过渡专用 rotation(250) 无回弹 spring 及进/出预设（进用 short、出用 micro，位移 Y 8→0 与 0→4dp）；类型化动画规格经 Motion.microSpring<T>/shortSpring<T>/mediumSpring<T> 复用同一阻尼比与刚度常量，供 Color、Dp、IntOffset 等非 Float 值使用；全部动画经 Compose 动画 API 运行，系统动画时长缩放为 0 时由 MotionDurationScale 直接抵达目标状态；旧 MotionDuration/MotionEasing/MotionSpring.Smooth 保留供 W1–W4 迁移；界面代码不写动画魔法数字、tween 与自定义曲线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 
 /** 全局动效时长阶梯（毫秒）。legacy 保留，W1–W4 迁移后删除。 */
@@ -83,6 +84,16 @@ object Motion {
 
     /** medium 档泛型弹簧（阻尼比 1.0、stiffness 420），供 Color、Dp、IntOffset 等非 Float 值复用。 */
     fun <T> mediumSpring(): SpringSpec<T> = spring(dampingRatio = DAMPING_RATIO, stiffness = STIFFNESS_MEDIUM)
+
+    /**
+     * 竖横屏旋转过渡专用 spring：阻尼比 1.0（无回弹/过冲）、刚度 250、1px 收敛阈值，
+     * 实测能在 400–600ms 区间连续收敛（常规位移约 456ms）。
+     */
+    val rotation: SpringSpec<IntSize> = spring(
+        dampingRatio = 1f,
+        stiffness = 250f,
+        visibilityThreshold = IntSize(1, 1),
+    )
 
     /** 进入预设：淡入 + 位移 Y 8dp→0，用 short。 */
     object Enter {

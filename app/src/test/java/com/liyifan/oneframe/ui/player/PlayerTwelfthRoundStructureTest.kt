@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 domain（DoubleTapAction、EqualizerPreset、PlayerGesturePolicy）、ui.player（PlayerChromeState、PlayerScreenState、shouldStopPlaybackOnDispose、GestureHintItem、gestureHintItems）；读取 ui/player 源码与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerTwelfthRoundStructureTest（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度、常驻标题两行层级、ErrorOverlay 淡入与唤出层 contentDescription 结构门禁）
+[OUTPUT]: 导出 PlayerTwelfthRoundStructureTest（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度、常驻标题复用共用组件并保持 OverlayText 层级、ErrorOverlay 淡入与唤出层 contentDescription 结构门禁）
 [POS]: test/ui/player 的第十二轮复验结构门禁与纯规则。经纯函数断言与词法遮蔽源码扫描锁定本轮修复的接线，防止回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -54,13 +54,10 @@ class PlayerTwelfthRoundStructureTest {
 
         val gestureHost = source("ui/player/PlayerGestureHost.kt")
         assertTrue(
-            "手势层双击识别不得随两侧 seek 开关关闭，否则中央双击播放暂停失效",
-            gestureHost.contains("doubleTapEnabled = true,") &&
-                !gestureHost.contains("doubleTapEnabled = gestureDoubleTapSeekEnabled"),
-        )
-        assertTrue(
-            "双击动作仍经 PlayerGesturePolicy 过滤两侧 seek 并保留中央播放暂停",
-            gestureHost.contains("PlayerGesturePolicy.effectiveDoubleTapAction("),
+            "手势开关传入 PlayerGestureConfig，关闭两侧 seek 时引擎仍保留中央双击播放暂停",
+            gestureHost.contains("PlayerGestureConfig(") &&
+                gestureHost.contains("doubleTapSeekEnabled = gestureDoubleTapSeekEnabled") &&
+                !gestureHost.contains("doubleTapSeekEnabled = false"),
         )
     }
 
@@ -257,6 +254,7 @@ class PlayerTwelfthRoundStructureTest {
     fun overlayScrimsAndDisabledIconsUseMediaOverlayTokens() {
         val controls = listOf(
             "ui/player/PlayerControls.kt",
+            "ui/player/PlayerBottomChrome.kt",
             "ui/player/PlayerTopBarControls.kt",
             "ui/player/PlayerCenterControls.kt",
             "ui/player/PlayerHudViews.kt",
@@ -300,22 +298,31 @@ class PlayerTwelfthRoundStructureTest {
         )
         val lock = source("ui/player/PlayerLockOverlay.kt")
         assertTrue(
-            "锁定全屏捕获层取 scrimDense",
-            lock.contains("MediaOverlayTokens.scrimDense"),
+            "锁定捕获层保持透明不遮屏，仅解锁入口使用 scrimStrong 与 overlayText 圆底描边",
+            !lock.contains("MediaOverlayTokens.scrimDense") &&
+                lock.contains("MediaOverlayTokens.scrimStrong") &&
+                lock.contains("MediaOverlayTokens.overlayText"),
         )
     }
 
     @Test
     fun persistentTitleUsesOverlayTextHierarchy() {
-        val layout = source("ui/player/PlayerScreenLayout.kt")
-        val persistent = layout.substringAfter("private fun BoxScope.PersistentTitleOverlay")
-            .substringBefore("private fun BoxScope.PersistentProgressBar")
+        val persistent = source("ui/player/PlayerPersistentChrome.kt")
+        val titleControls = source("ui/player/PlayerTopBarControls.kt")
         assertTrue(
-            "常驻标题使用 OverlayTextPrimary、相对路径使用 overlayText 且不再单列重复文件名",
-            persistent.contains("color = MediaOverlayTokens.OverlayTextPrimary") &&
-                Regex("""color = MediaOverlayTokens\.overlayText\b""").findAll(persistent).count() >= 1 &&
-                !persistent.contains("item.fileName.isNotBlank()") &&
+            "常驻标题复用共用标题组件并以 OverlayTextPrimary / overlayText 呈现标题与路径",
+            persistent.contains("PlayerTitleHeader(") &&
+                persistent.contains("foreground = MediaOverlayTokens.OverlayTextPrimary") &&
+                persistent.contains("secondaryForeground = MediaOverlayTokens.overlayText") &&
+                !persistent.contains("PersistentProgressBar") &&
                 !persistent.contains("color = Color.White"),
+        )
+        val header = titleControls.substringAfter("internal fun PlayerTitleHeader(")
+        assertTrue(
+            "共用标题组件主行 foreground、副行 secondaryForeground 且单行省略",
+            header.contains("color = foreground") &&
+                header.contains("color = secondaryForeground") &&
+                Regex("""maxLines = 1,""").findAll(header).count() >= 2,
         )
     }
 

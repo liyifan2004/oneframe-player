@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、ui.formatPlaybackSpeed 与测试源码同包纯规则；读取 ui/player、ui/MediaFormat.kt 与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerRound22StructureTest（顶栏相邻图标按钮 8dp 间距、播放器设置画面比例下拉选择器选中态 accent 与「已选中」语义、底栏倍速取整一致性、无痕徽标纳入顶栏焦点观察容器、底栏按可用宽度拆行、RTL 步进按钮/手势 HUD/seekTo HUD 快进快退镜像的纯规则与结构门禁）
+[OUTPUT]: 导出 PlayerRound22StructureTest（顶栏相邻图标按钮 8dp 间距与底栏工具行 Arrangement.spacedBy 间距、播放器设置画面比例改为面板内嵌分段选择器并直接选择下标、底栏倍速取整一致性、无痕徽标纳入顶栏焦点观察容器、底栏按可用宽度拆行并经受控展开内边距布局、RTL 步进按钮/手势 HUD/seekTo HUD 快进快退镜像的纯规则与结构门禁）
 [POS]: test/ui/player 的第二十二轮验收结构门禁。经词法遮蔽锁定间距、选择器选中语义、焦点容器、宽度判决与 RTL 镜像接线，纯规则验证倍速格式化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,7 +10,6 @@ package com.liyifan.oneframe.ui.player
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.formatPlaybackSpeed
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -56,42 +55,39 @@ class PlayerRound22StructureTest {
         val controls = source("ui/player/PlayerControls.kt")
         val utilityButtons = controls.substringAfter("val utilityButtons")
             .substringBefore("BoxWithConstraints(")
-        assertEquals(
-            "底栏工具按钮行保持五处 AppSpacing.controlGap 间距",
-            5,
-            Regex("Spacer\\(Modifier.width\\(AppSpacing.controlGap\\)\\)")
-                .findAll(utilityButtons)
-                .count(),
+        val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
+        assertTrue(
+            "底栏工具按钮行经 PlayerUtilityButtonRow 以 Arrangement.spacedBy(AppSpacing.controlGap) 统一间距",
+            utilityButtons.contains("PlayerIconUtilityButton(") &&
+                !utilityButtons.contains("Spacer(") &&
+                bottomChrome.contains("Arrangement.spacedBy(") &&
+                bottomChrome.contains("AppSpacing.controlGap"),
         )
     }
 
     @Test
-    fun aspect_ratio_row_is_dropdown_selector_with_current_value() {
+    fun aspect_ratio_row_is_inline_segmented_selector_with_current_value() {
         val sheet = source("ui/player/PlayerSettingsSheet.kt")
-        val row = sheet
-            .substringAfter("private fun PlayerResizeSettingsRow(")
-            .substringBefore("private fun PlayerSettingsRow(")
+        val picture = sheet.substringAfter("private fun PlayerPictureSection(")
+            .substringBefore("private fun PlayerOtherSection(")
         assertTrue(
-            "画面比例行必须使用 AppDropdownMenu + AppDropdownMenuItem 选择当前模式",
-            row.contains("AppDropdownMenu(") &&
-                row.contains("AppDropdownMenuItem(") &&
-                row.contains("PlayerResizeModes.map") &&
-                row.contains("returnFocusRequester = triggerFocusRequester") &&
-                row.contains("onSelect(index)") &&
-                row.contains("AppIcons.Check") &&
-                row.contains("rotationZ"),
+            "画面比例行改为面板内嵌分段芯片并直接选择下标，不再依赖下拉或循环切换",
+            picture.contains("if (shouldShowPlayerResizeSetting(state.isVideo))") &&
+                picture.contains("PlayerResizeModes.mapIndexed") &&
+                picture.contains("PlayerSettingsSegmentedRow(") &&
+                picture.contains("selected = state.resizeIndex") &&
+                picture.contains("onSelect = callbacks.onSelectResize"),
         )
         assertTrue(
-            "当前项必须与共享排序菜单一致：accent 着色、Check 以「已选中」描述暴露选中语义",
-            row.contains("val selected = index == selectedIndex") &&
-                row.contains("color = if (selected) appColors.accent else appColors.textPrimary") &&
-                row.contains("contentDescription = stringResource(R.string.components_filter_selected)") &&
-                row.contains("tint = appColors.accent"),
+            "播放设置不再保留画面比例下拉与循环切换",
+            !picture.contains("AppDropdownMenu(") &&
+                !sheet.contains("onCycleResize") &&
+                !sheet.contains("resizeLabel"),
         )
-        assertFalse(
-            "画面比例行不得再以循环切换作为点击行为",
-            sheet.contains("onCycleResize") || sheet.contains("resizeLabel"),
-        )
+    }
+
+    @Test
+    fun aspect_ratio_selection_binding_and_actions_drive_resize_index() {
         val binding = source("ui/player/PlayerSheetsBinding.kt")
         assertTrue(
             "设置弹层绑定传入当前比例下标与选择回调",
@@ -167,7 +163,8 @@ class PlayerRound22StructureTest {
             live.contains("BoxWithConstraints(modifier = modifier.fillMaxWidth())") &&
                 live.contains("bottomBarUsableWidthDp(layoutWidthDp, horizontalPadding.value)") &&
                 live.contains("availableWidthDp = usableWidthDp") &&
-                live.contains(".padding(horizontal = horizontalPadding)"),
+                live.contains("playerChromeExpansionPaddings(") &&
+                live.contains("horizontal = AppSpacing.screenHorizontal"),
         )
         assertTrue(
             "窄宽拆行时将时间行与工具按钮行上下分排",
@@ -191,7 +188,6 @@ class PlayerRound22StructureTest {
         val hudControls = source("ui/player/PlayerHudViews.kt")
         val hudPill = hudControls
             .substringAfter("fun PlayerHudPill(")
-            .substringBefore("fun LongPressSpeedBanner(")
         assertTrue(
             "HUD 图标在 mirrorInRtl 标记下按布局方向镜像",
             hudPill.contains("LocalLayoutDirection.current == LayoutDirection.Rtl") &&

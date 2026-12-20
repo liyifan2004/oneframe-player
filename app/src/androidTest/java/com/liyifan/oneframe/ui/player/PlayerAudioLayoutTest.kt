@@ -77,7 +77,7 @@ class PlayerAudioLayoutTest {
     @Test
     fun portrait_orders_title_controls_then_bottom_bar() {
         launchLayout(width = 411.dp, height = 891.dp, isLandscape = false)
-        val titleNode = composeRule.onNodeWithText("测试音频").assertExists().getUnclippedBoundsInRoot()
+        val titleNode = composeRule.onNodeWithText("test").assertExists().getUnclippedBoundsInRoot()
         val center = composeRule.onNodeWithText("CENTER").assertExists().getUnclippedBoundsInRoot()
         val bottom = composeRule.onNodeWithText("BOTTOM").assertExists().getUnclippedBoundsInRoot()
 
@@ -100,7 +100,7 @@ class PlayerAudioLayoutTest {
     @Test
     fun landscape_places_controls_to_the_right_of_title() {
         launchLayout(width = 891.dp, height = 411.dp, isLandscape = true)
-        val titleNode = composeRule.onNodeWithText("测试音频").assertExists().getUnclippedBoundsInRoot()
+        val titleNode = composeRule.onNodeWithText("test").assertExists().getUnclippedBoundsInRoot()
         val center = composeRule.onNodeWithText("CENTER").assertExists().getUnclippedBoundsInRoot()
         composeRule.onNodeWithText("BOTTOM").assertExists()
 
@@ -113,7 +113,7 @@ class PlayerAudioLayoutTest {
     @Test
     fun hidden_controls_remove_center_and_bottom_slots_in_portrait() {
         launchLayout(width = 411.dp, height = 891.dp, isLandscape = false, controlsShown = false)
-        composeRule.onNodeWithText("测试音频").assertExists()
+        composeRule.onNodeWithText("test").assertExists()
         composeRule.onNodeWithText("CENTER").assertDoesNotExist()
         composeRule.onNodeWithText("BOTTOM").assertDoesNotExist()
     }

@@ -24,7 +24,7 @@
 
     <string name="settings_search_keywords_appearance">主题 浅色 深色 暗色 明暗 字体 字体大小 图标 应用图标 外观 跟随系统</string>
     <string name="settings_search_keywords_playback">倍速 播放速度 倍速生效范围 自动下一集 常驻标题 播放 屏幕方向 方向 自动连播 亮屏 息屏 后台 后台播放 画中画 通知 权限 屏幕 锁屏</string>
-    <string name="settings_search_keywords_gestures">手势 触控 双击 快进 快退 长按 倍速 触觉 振动 反馈</string>
+    <string name="settings_search_keywords_gestures">触觉 振动 反馈</string>
     <string name="settings_search_keywords_subtitles">字幕 大小 位置 背景 颜色 描边 黑底 黄色 琥珀 绿色</string>
     <string name="settings_search_keywords_library">标签 隐藏 统计 失效 清理 清除 缓存 缩略图 文件夹 媒体库 应用语言 界面语言 音轨 字幕语言 语言 English 首选 续播 回退 长按 倍速 无痕 离线 AB 循环 恢复默认 重置 偏好</string>
     <string name="settings_search_keywords_updates">更新 软件更新 版本 自动更新 检查更新</string>
@@ -85,13 +85,12 @@
     <string name="settings_speed_scope_current">仅当前音视频</string>
     <string name="settings_speed_scope_global">全局记住倍速</string>
 
-    <string name="settings_double_tap_title">双击快进 / 快退步长</string>
-    <string name="settings_double_tap_subtitle">播放器画面左右两侧双击跳转的时长</string>
+    <string name="settings_double_tap_title">双击快进步长</string>
+    <string name="settings_double_tap_subtitle">画面右侧双击快进的时长，快退固定 5 秒</string>
 
     <string name="settings_resume_rewind_title">续播回退</string>
     <string name="settings_resume_rewind_subtitle">继续播放时向前回退几秒，默认关闭（0 秒），避免错过上次停下的位置</string>
 
-    <string name="settings_long_press_speed_title">长按画面临时倍速</string>
     <string name="settings_long_press_speed_subtitle_format">长按画面以 %1$s 倍速播放，松手恢复原速</string>
 
     <string name="settings_app_language_title">应用语言</string>
@@ -124,8 +123,6 @@
     <string name="settings_auto_play_next_title">播完自动下一集</string>
     <string name="settings_auto_play_next_subtitle">开启后自动播放队列下一项；关闭后播完当前条目将停在结束页</string>
 
-    <string name="settings_gestures_title">播放手势</string>
-    <string name="settings_gestures_subtitle">关闭后对应手势不再触发；双击画面中间播放/暂停始终可用，避免误触</string>
     <string name="settings_gesture_horizontal_title">横向滑动调进度</string>
     <string name="settings_gesture_horizontal_subtitle">在播放画面左右滑动跳转播放进度</string>
     <string name="settings_gesture_double_tap_title">双击快进 / 快退</string>
@@ -357,7 +354,7 @@
     <string name="settings_summary_on">开</string>
     <string name="settings_summary_off">关</string>
     <string name="settings_summary_follow_system_format">跟随系统，%1$s</string>
-    <string name="settings_summary_gestures_format">%1$d/3 手势 · 触觉 %2$s</string>
+    <string name="settings_summary_gestures_format">触觉反馈 %1$s</string>
     <string name="settings_summary_subtitles_format">大小%1$s · 位置%2$s</string>
     <string name="settings_subtitle_background_none_summary">无背景</string>
     <string name="settings_subtitle_background_outline_summary">描边</string>

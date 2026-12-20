@@ -152,7 +152,7 @@ class WindowSizeTest {
             "横屏高度应受 ForcedSize 约束为 411dp：height=${rootBounds.bottom.value - rootBounds.top.value}",
             abs((rootBounds.bottom.value - rootBounds.top.value) - 411f) <= 1f,
         )
-        val titleBounds = composeRule.onNodeWithText("测试音频").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val titleBounds = composeRule.onNodeWithText("test").assertIsDisplayed().getUnclippedBoundsInRoot()
         val centerBounds = composeRule.onNodeWithText("CENTER").assertIsDisplayed().getUnclippedBoundsInRoot()
         composeRule.onNodeWithText("BOTTOM").assertIsDisplayed()
         assertTrue(

@@ -186,9 +186,11 @@ class SettingsRound14GateTest {
         )
         val playbackBlock = raw.substring(advancedStart, advancedEnd)
         assertTrue(
-            "续播回退与长按倍速同卡内以 borderHairline 分割线分层",
-            playbackBlock.contains("HorizontalDivider(color = appDesignPalette.borderHairline)") &&
-                playbackBlock.contains("LongPressInfoRow("),
+            "长按倍速档位已迁移到播放设置面板，媒体库页高级播放卡只保留续播回退",
+            playbackBlock.contains("R.string.settings_resume_rewind_title") &&
+                playbackBlock.contains("SettingsCodec.RESUME_REWIND_OPTIONS") &&
+                !playbackBlock.contains("LongPressInfoRow(") &&
+                !playbackBlock.contains("settings_long_press_speed_title"),
         )
         assertFalse(
             "高级设置播放卡不得再嵌套 Surface 或额外底色子卡",

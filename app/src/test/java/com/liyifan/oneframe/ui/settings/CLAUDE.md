@@ -11,7 +11,7 @@ members:
   SettingsBackupReadFailureTest.kt: 备份读取超限异常归类 TOO_LARGE 与普通读取失败 READ_FAILED 映射、backupDecodeErrorResourceId 归并内部细节、读取阶段抛 BackupFileTooLargeException 且经 backupReadFailureMessage 映射并记录 AppLog、SettingsBackupViewModel 各失败路径 emitResult 带 isFailure 标记、资源去内部术语门禁（5 个用例）
   SettingsHelpFocusGateTest.kt: 并入关于与数据页的帮助条目 focusGroup + 共享 InteractionSource 可见焦点环可聚焦、focusable 前合并子文本语义且 heading 只声明一次、关于页首卡承接二级页焦点目标与共享 requestFocusVerified/moveFocusOrClear 兜底门禁（1 个用例）
   SettingsFocusGateTest.kt: 设置二级页经共享 requestFocusVerified 判定与更新卡恢复重聚焦、关于页恒以更新卡为初始焦点与补焦、设置页应用图标 IO 切换/加载与失败经 AppNoticeBus 投递 DANGER 提示且 id 带 failureRevision（无 SnackbarHostState/showSnackbar）、备份导入确认弹层经 rememberFocusReturnOnDismiss 归还触发 requester、关于页 Canvas 品牌标记与隐私分组 heading、根焦点非快照 RootFocusHolder 源码门禁（8 个用例）
-  SettingsFollowSystemThemeTest.kt: 关闭跟随系统保存当前生效主题纯规则、概览行复用 SettingsEntryRow 与 ChevronRight RTL 镜像、统计文件夹名两行、LongPressInfoRow 标题与芯片左缘对齐无前置图标缩进、图标卡禁用外观用 appDesignPalette 无手写透明度、恢复默认/失效媒体不再使用 AppAlertDialog 且确认文案中英同步删除、备份导入改 AppConfirmSheet、确认按钮 stateDescription 与 paneTitle 接入及组件标题 heading 源码门禁、主题选择器 3/2 列自适应（5 个用例）
+  SettingsFollowSystemThemeTest.kt: 关闭跟随系统保存当前生效主题纯规则、概览行复用 SettingsEntryRow 与 ChevronRight RTL 镜像、统计文件夹名两行、图标卡禁用外观用 appDesignPalette 无手写透明度、恢复默认/失效媒体不再使用 AppAlertDialog 且确认文案中英同步删除、备份导入改 AppConfirmSheet、确认按钮 stateDescription 与 paneTitle 接入及组件标题 heading 源码门禁、主题选择器 3/2 列自适应（5 个用例）
   SettingsRound12GateTest.kt: 概览返回重聚焦纯规则矩阵、历史/收藏/设置首焦与 Resume 补焦不随输入模式翻转重跑、选项读屏描述中英模板化（含外观明暗模式）与无硬编码全角冒号、应用图标切换 liveRegion polite 与禁用可聚焦焦点迁移源码门禁（4 个用例）
   SettingsMissingMediaRescanTest.kt: 失效媒体清理授权返回自动重检纯规则矩阵与 MissingMediaTransientState/LifecycleResume 经 clearScanOutcome 清扫描结果/重检接线、权限策略委托源码门禁（2 个用例）
   SettingsBackupExportPreflightTest.kt: 媒体库备份导出预检先于系统文件选择器（startLibraryBackupExport 校验 payload 与 ViewModel Ready 才发 picker 请求、effect 消费请求后启动 CreateDocument）、结果回调超限删空文件、2MB 常量同源与重试或少量精简文案源码门禁（2 个用例）
@@ -24,7 +24,7 @@ members:
   SettingsOverviewSearchTest.kt: 设置概览搜索纯 JVM 测试与源码门禁（5 个用例）
   AppearanceModePolicyTest.kt: 外观明暗模式纯 JVM 测试与源码门禁（3 个用例）
   SettingsRound18GateTest.kt: 第十八轮验收回归门禁（概览与二级页复用唯一 SettingsEntryRow、图标样式网格大字号单列、选项组间距统一、手势副标题去内部术语、返回迁移 AppNavigationBackHandler 保留概览焦点恢复、失效媒体设置入口以 suppressPause = false 经外部 Activity 守卫且备份选择器保持默认守卫，6 个用例）
-  SettingsRound20GateTest.kt: 第二十轮验收回归门禁（倍速生效范围与双击步长等宽分段、BoxWithConstraints 自适应与 doubleTapStepColumns 降列、字幕概览短标签摘要与中英资源、通知/失效媒体单向系统设置跳转 suppressPause = false 且备份结果型选择器保持抑制暂停，3 个用例）
+  SettingsRound20GateTest.kt: 第二十轮验收回归门禁（软件设置不再重复倍速范围/双击步长/手势开关/长按倍速而由播放设置面板承载、字幕概览短标签摘要与中英资源、通知/失效媒体单向系统设置跳转 suppressPause = false 且备份结果型选择器保持抑制暂停，4 个用例）
   SettingsRound21GateTest.kt: 第二十一轮验收回归门禁（备份导出/导入进行中按钮文案与加载/stateDescription/liveRegion 与中英资源、概览首块顶留白 8dp、字幕预览标题 AppTextStyles.item 与 SettingLabel 对齐、统计视频/音频值占位符资源化、observeLibraryStats flowOn(Dispatchers.Default) 后台聚合、设计规范 v3.1 与实现同构门禁，6 个用例）
   SettingsRound22GateTest.kt: 第二十二轮验收回归门禁（已导入文件夹专用复数资源、图标样式选中卡 Check 徽标用 appDesignPalette.onAccent、设计规范 v3.1 同构、设置备份确认中英列出应用语言、字幕无背景/描边透明与四色前景 ≥4.5:1、§1.7/§1.8 token 同步、恢复默认直接执行可撤销重置与缓存清理 ViewModel 作用域且失败事件经 AppNoticeBus 投递，8 个用例）
   SettingsResetViewModelTest.kt: 恢复默认设置 ViewModel JVM 单测（点击直接执行并传本地化摘要、进行中防重复、成功不发额外事件、失败/异常结果事件与 isFailure 标记、跨收集者保留消费清空，5 个用例）

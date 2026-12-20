@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 ButtonDefaults/Icon/MaterialTheme/Text、foundation.layout.PaddingValues/Row/Spacer/heightIn/size/width、runtime.Composable、ui.Modifier、ui.graphics.vector.ImageVector、ui.components.AppTextButton 与 ui.theme（AppIconSize、AppComponentTokens、Spacing、appColors）
 [OUTPUT]: 导出 internal 的可复用文本操作按钮 SheetTextAction（可选 modifier 与 leadingIcon；48dp 最小触达高度，禁用态使用三级文字色，复用 AppTextButton 统一焦点环与内置 ripple，图标仅装饰不重复朗读）
-[POS]: ui/player 弹层集合的共享基础组件。被 SpeedSheets、VolumeSheets、BrightnessTimerSheets、TrackSelectionSheet、QueueSheet 与错误遮罩引用，统一各弹层底部文本按钮与队列撤销按钮的排版、可选前置图标、圆角点击态与禁用配色，不再维护自定义 indication=null、裸 TextButton 与局部圆角常量。
+[POS]: ui/player 弹层集合的共享基础组件。被 PlayerSettingsSpeedSection、VolumeSheets、BrightnessTimerSheets、TrackSelectionSheet、QueueSheet 与错误遮罩引用，统一各弹层底部文本按钮与队列撤销按钮的排版、可选前置图标、圆角点击态与禁用配色，不再维护自定义 indication=null、裸 TextButton 与局部圆角常量。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

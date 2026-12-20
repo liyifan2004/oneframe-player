@@ -135,9 +135,9 @@ class SettingsRound12GateTest {
             "ui/settings/SettingsSubtitlesPage.kt",
         ).joinToString("\n") { rawSource(it) }
         assertTrue(
-            "语速/字幕大小/字幕背景选项描述均经资源模板拼装",
+            "字幕大小/字幕背景选项描述均经资源模板拼装（播放速度范围已迁出软件设置）",
             Regex("""R\.string\.settings_option_content_description_format""")
-                .findAll(optionsSource).count() >= 3,
+                .findAll(optionsSource).count() >= 2,
         )
         val components = rawSource("ui/settings/SettingsComponents.kt")
         assertTrue(

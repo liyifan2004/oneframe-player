@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 domain（EqualizerPreset、PlaybackErrorCategory）、ui.player（PlayerChromeState、PlayerScreenState、toChromeState、clearPlaybackError、PlayerSheet）；读取 ui/player 与 ui/components 源码
-[OUTPUT]: 导出 PlayerThirteenthRoundStructureTest（新请求前清除错误态与结束态、顶栏标题纯展示不可点、统一 TV/键盘输入判定、底栏实测高度布局期读取、全屏旋转状态下沉 graphicsLayer、chrome 快照下沉效果子组合的结构门禁与纯规则断言）
+[OUTPUT]: 导出 PlayerThirteenthRoundStructureTest（新请求前清除错误态与结束态、共用标题组件纯展示不可点、统一 TV/键盘输入判定、底栏实测高度布局期读取、全屏旋转状态下沉 graphicsLayer、chrome 快照下沉效果子组合的结构门禁与纯规则断言）
 [POS]: test/ui/player 的第十三轮复验结构门禁与纯规则。锁定本轮修复的接线与状态转换，防止错误/结束遮罩常驻、误触停播、焦点判定分叉与组合期高频读取回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -125,18 +125,18 @@ class PlayerThirteenthRoundStructureTest {
     @Test
     fun topBarTitleIsNotClickableAndDirectoryEntryStaysExplicit() {
         val controls = source("ui/player/PlayerTopBarControls.kt")
-        val titleBlock = controls.substringAfter("private fun TopBarTitleBlock")
-            .substringBefore("private fun PlayerIconButton")
-        assertFalse("顶栏标题块不得整块可点击", titleBlock.contains(".clickable("))
-        assertFalse("顶栏标题块不得承接打开目录点击", titleBlock.contains("onOpenDirectory"))
-        assertFalse("顶栏标题块不得声明按钮角色", titleBlock.contains("Role.Button"))
-        assertTrue("顶栏标题继续声明 heading 语义", titleBlock.contains("Modifier.semantics { heading() }"))
+        val titleBlock = controls.substringAfter("internal fun PlayerTitleHeader(")
+        assertFalse("共用标题组件不得整块可点击", titleBlock.contains(".clickable("))
+        assertFalse("共用标题组件不得承接打开目录点击", titleBlock.contains("onOpenDirectory"))
+        assertFalse("共用标题组件不得声明按钮角色", titleBlock.contains("Role.Button"))
+        assertTrue("共用标题组件继续声明 heading 语义", titleBlock.contains("Modifier.semantics { heading() }"))
 
         val settings = source("ui/player/PlayerSettingsSheet.kt")
         assertTrue(
             "设置弹层必须保留明确的打开所在文件夹入口",
             settings.contains("R.string.player_settings_open_directory") &&
-                settings.contains("onClick = onOpenDirectory"),
+                settings.contains("callbacks.onOpenDirectory") &&
+                settings.contains("PlayerSettingsActionRow("),
         )
         assertTrue(
             "媒体信息展开状态必须经 rememberSaveable 旋转保留",

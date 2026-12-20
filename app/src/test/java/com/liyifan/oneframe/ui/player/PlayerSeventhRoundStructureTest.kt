@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 playback 与 ui/player 关键文件及 ui/components/AppWindowInsets.kt、ChoiceChip.kt
-[OUTPUT]: 导出 PlayerSeventhRoundStructureTest（字幕轨过滤与移除配置、定时播完 HUD 顺序、切集解锁、打开目录先停播、设置实时续播回退、音频隐藏画面比例、底部控制层与常驻进度条 displayCutout 避让、底栏大字号拆行与单行文本、HUD/长按提示合并语义 liveRegion、播放器弹层不自叠 navigationBarsPadding 的结构门禁）
+[OUTPUT]: 导出 PlayerSeventhRoundStructureTest（字幕轨过滤与移除配置、定时播完 HUD 顺序、切集解锁、打开目录先停播、设置实时续播回退、音频隐藏画面比例、底部控制层 displayCutout 避让与唯一 PlayerUnifiedSeekBar 收敛、底栏大字号拆行与单行文本、HUD/长按提示合并语义 liveRegion、播放器弹层不自叠 navigationBarsPadding 的结构门禁）
 [POS]: test/ui/player 的第七轮复验结构门禁。经词法遮蔽验证播放器与播放层关键接线，防止回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -120,7 +120,7 @@ class PlayerSeventhRoundStructureTest {
         val sheet = source("ui/player/PlayerSettingsSheet.kt")
         assertTrue(
             "设置弹层画面比例行必须经 shouldShowPlayerResizeSetting 门控",
-            sheet.contains("if (shouldShowPlayerResizeSetting(isVideo))"),
+            sheet.contains("if (shouldShowPlayerResizeSetting(state.isVideo))"),
         )
         val actions = source("ui/player/PlayerScreenActions.kt")
         assertTrue(
@@ -129,7 +129,7 @@ class PlayerSeventhRoundStructureTest {
         )
         val sheetFiles = listOf(
             "PlayerSettingsSheet.kt",
-            "SpeedSheets.kt",
+            "PlayerSettingsSpeedSection.kt",
             "VolumeSheets.kt",
             "QueueSheet.kt",
             "TrackSelectionSheet.kt",
@@ -165,13 +165,14 @@ class PlayerSeventhRoundStructureTest {
                 layout.contains(cutoutPadding) &&
                 layout.contains(".navigationBarsPadding()"),
         )
+        val controls = source("ui/player/PlayerControls.kt")
         assertTrue(
-            "常驻进度条必须叠加 displayCutout 横向避让并保留 navigationBarsPadding",
-            layout.contains("PersistentProgressBar") &&
-                layout.substringAfter("private fun BoxScope.PersistentProgressBar").contains(cutoutPadding) &&
-                layout.substringAfter("private fun BoxScope.PersistentProgressBar")
-                    .substringBefore("fun GestureHintBanner")
-                    .contains(".navigationBarsPadding()"),
+            "常驻细条与完整进度条收敛为底部控制层唯一 PlayerUnifiedSeekBar，不再保留独立 PersistentProgressBar",
+            layout.contains(cutoutPadding) &&
+                layout.contains(".navigationBarsPadding()") &&
+                controls.contains("PlayerUnifiedSeekBar(") &&
+                !source("ui/player/PlayerPersistentChrome.kt").contains("PersistentProgressBar") &&
+                !source("ui/player/PlayerControls.kt").contains("LivePlayerSeekBar"),
         )
     }
 
@@ -193,16 +194,19 @@ class PlayerSeventhRoundStructureTest {
             controls.contains("defaultMinSize(minWidth = AppComponentTokens.TouchTarget, minHeight = AppComponentTokens.TouchTarget)"),
         )
         val hudControls = source("ui/player/PlayerHudViews.kt")
+        val gestureHud = source("ui/player/PlayerGestureHud.kt")
         val mergedSemanticsCount = Regex(
             """semantics\(mergeDescendants\s*=\s*true\)\s*\{\s*liveRegion\s*=\s*LiveRegionMode\.Polite\s*\}""",
-        ).findAll(hudControls).count()
+        ).findAll(hudControls + "\n" + gestureHud).count()
         assertTrue(
-            "PlayerHudPill 与 LongPressSpeedBanner 必须使用 mergeDescendants 的 polite liveRegion，实际=$mergedSemanticsCount",
+            "PlayerHudPill 与手势位移/倍速 HUD 必须使用 mergeDescendants 的 polite liveRegion，实际=$mergedSemanticsCount",
             mergedSemanticsCount >= 2,
         )
         val hudPill = hudControls.substringAfter("fun PlayerHudPill")
-        val banner = hudControls.substringAfter("fun LongPressSpeedBanner")
         assertTrue("PlayerHudPill 必须合并后代播报", hudPill.contains("mergeDescendants = true"))
-        assertTrue("LongPressSpeedBanner 必须合并后代播报", banner.contains("mergeDescendants = true"))
+        assertTrue(
+            "手势位移/倍速 HUD 必须合并后代播报",
+            gestureHud.substringAfter("private fun GestureStatusHud").contains("mergeDescendants = true"),
+        )
     }
 }

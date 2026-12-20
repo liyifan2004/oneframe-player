@@ -131,12 +131,12 @@ class PlaybackEngineAssemblyGateTest {
             "准备顺序：唤醒模式 -> setMediaItem(起点) -> 倍速 -> prepare -> 均衡器同步 -> playWhenReady -> 清理过期字幕临时文件",
             block.contains("applyWakeModeForUri(uri)") &&
                 block.contains("player.setMediaItem(withExternalSubtitleSourceRevision(mediaItemBuilder.build()), startPositionMs)") &&
-                block.contains("player.setPlaybackSpeed(speed)") &&
+                block.contains("player.playbackParameters = PlaybackSpeedPolicy.playbackParameters(speed, currentSpeedPreservePitch())") &&
                 block.contains("player.prepare()") &&
                 block.contains("player.playWhenReady = playWhenReady") &&
                 block.contains("cleanupStaleSubtitleTempFiles()") &&
-                block.indexOf("player.setMediaItem(") < block.indexOf("player.setPlaybackSpeed(speed)") &&
-                block.indexOf("player.setPlaybackSpeed(speed)") < block.indexOf("player.prepare()") &&
+                block.indexOf("player.setMediaItem(") < block.indexOf("PlaybackSpeedPolicy.playbackParameters(speed") &&
+                block.indexOf("PlaybackSpeedPolicy.playbackParameters(speed") < block.indexOf("player.prepare()") &&
                 block.indexOf("player.prepare()") < block.indexOf("player.playWhenReady = playWhenReady"),
         )
     }

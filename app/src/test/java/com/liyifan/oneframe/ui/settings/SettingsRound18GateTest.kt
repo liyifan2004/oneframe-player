@@ -129,7 +129,7 @@ class SettingsRound18GateTest {
         assertTrue(
             "设置页统一使用 AppSpacing.sectionHeaderGap 连接区块标题与选项芯片",
             Regex("""Spacer\(Modifier\.height\(AppSpacing\.sectionHeaderGap\)\)""")
-                .findAll(screen).count() >= 6,
+                .findAll(screen).count() >= 5,
         )
         listOf(
             "ui/settings/SettingsComponents.kt",
@@ -146,18 +146,23 @@ class SettingsRound18GateTest {
     }
 
     @Test
-    fun gesture_subtitle_copy_drops_internal_accessibility_jargon_in_both_locales() {
-        val zh = stringValue(resource("values/strings_settings.xml"), "settings_gestures_subtitle")
-        val en = stringValue(resource("values-en/strings_settings.xml"), "settings_gestures_subtitle")
-        assertTrue("中文手势副标题存在", zh.isNotEmpty())
-        assertTrue("英文手势副标题存在", en.isNotEmpty())
-        assertFalse("中文手势副标题不得保留内部术语「无障碍偏好」", zh.contains("无障碍偏好"))
-        assertFalse("英文手势副标题不得保留无障碍内部术语", en.contains("accessibility", ignoreCase = true))
-        assertTrue("中文保留双击中间播放/暂停始终可用说明", zh.contains("双击画面中间播放/暂停始终可用") && zh.contains("避免误触"))
+    fun software_gestures_page_keeps_only_haptics_copy_in_both_locales() {
+        val zh = resource("values/strings_settings.xml")
+        val en = resource("values-en/strings_settings.xml")
+        assertFalse("软件设置不再保留已迁移的手势页标题", zh.contains("name=\"settings_gestures_title\""))
+        assertFalse("软件设置不再保留已迁移的手势页说明", zh.contains("name=\"settings_gestures_subtitle\""))
+        assertFalse("英文软件设置不再保留已迁移的手势页标题", en.contains("name=\"settings_gestures_title\""))
+        assertFalse("英文软件设置不再保留已迁移的手势页说明", en.contains("name=\"settings_gestures_subtitle\""))
+        assertTrue("中文保留触觉反馈开关文案", stringValue(zh, "settings_gesture_haptics_title").isNotEmpty())
+        assertTrue("英文保留触觉反馈开关文案", stringValue(en, "settings_gesture_haptics_title").isNotEmpty())
+        val page = rawSource("ui/settings/PlayerGestureSettingsSection.kt")
         assertTrue(
-            "英文同步说明双击中间播放/暂停始终可用与防误触",
-            en.contains("double-tapping the center to play or pause always stays available") &&
-                en.contains("accidental"),
+            "软件设置手势区块只渲染触觉反馈开关",
+            page.contains("R.string.settings_gesture_haptics_title") &&
+                page.contains("SwitchRow(") &&
+                !page.contains("settings_gesture_horizontal") &&
+                !page.contains("settings_gesture_double_tap") &&
+                !page.contains("settings_gesture_long_press"),
         )
     }
 

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf、getValue/setValue、saveable.listSaver）；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、AudioEqualizerPolicy、EqualizerPreset、PlaybackErrorCategory、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
-[OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates 状态类、PlayerScreenState.displayedPositionMs 扩展、PlayerSheetStates.anySheetVisible 扩展、savePlayerScreenState/restorePlayerScreenState 保存恢复纯函数与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState(itemId, itemUri, initialSpeed)、rememberPlayerSheetStates
-[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet 与先关旧再开的 pendingSheet、弹层触发焦点（FocusRequestTarget）记录与消费、HUD、手势、锁定与错误意图方法；条目级 PlayerItemState 以 playerMediaAssociationKey(itemId, itemUri) 为 rememberSaveable 键在切集或网络直链换 URI 时重建；错误态（类别、截断详情与关联 playRequestId）、定时播完停止标志 endedBySleepTimer 与打开中的 activeSheet 随 listSaver 保存并在旋转/返回时恢复（避免定时停止结束页恢复可播放下一个、弹层预览旋转丢失），保存与恢复经 savePlayerScreenState/restorePlayerScreenState 供单测直接覆盖；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器、错误、定时停止与 activeSheet UI 状态；条目级 PlayerItemState 按 itemId+itemUri 媒体键重建并经方法更新倍速、轨道覆盖与 A-B 循环；画面比例经 advanceResizeIndex 循环或 selectResizeIndex 直接选择下标（越界保持现值）；睡眠定时状态由 PlayerViewModel 持有的 PlayerSleepTimerCoordinator 承担。
+[OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerBottomChromeState、LocalPlayerBottomChromeState、AlwaysExpandedChromeExpansion、PlayerScreenState、PlayerItemState、PlayerSheetStates 状态类、PlayerScreenState.displayedPositionMs 扩展、PlayerSheetStates.anySheetVisible 扩展、savePlayerScreenState/restorePlayerScreenState 保存恢复纯函数与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState(itemId, itemUri, initialSpeed)、rememberPlayerSheetStates
+[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet（五个弹层：音量/定时/音轨/队列/播放设置）与先关旧再开的 pendingSheet、弹层触发焦点（FocusRequestTarget）记录与消费、HUD、手势、锁定（锁定即显示解锁入口并递增重绘代际）、旋转过渡进行中标志（beginRotationTransition/finishRotationTransition 供根容器与系统栏效果协调）与错误意图方法；PlayerBottomChromeState/LocalPlayerBottomChromeState/AlwaysExpandedChromeExpansion 为底部控制层提供常驻细条 ↔ 完整控件展开分数与目标展开态；条目级 PlayerItemState 以 playerMediaAssociationKey(itemId, itemUri) 为 rememberSaveable 键在切集或网络直链换 URI 时重建；错误态（类别、截断详情与关联 playRequestId）、定时播完停止标志 endedBySleepTimer、打开中的 activeSheet 与旋转过渡进行中标志随 listSaver 保存并在旋转/返回时恢复（避免定时停止结束页恢复可播放下一个、弹层预览旋转丢失），保存与恢复经 savePlayerScreenState/restorePlayerScreenState 供单测直接覆盖；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器、错误、定时停止、activeSheet 与旋转过渡 UI 状态；条目级 PlayerItemState 按 itemId+itemUri 媒体键重建并经方法更新倍速、轨道覆盖与 A-B 循环；画面比例经 advanceResizeIndex 循环或 selectResizeIndex 直接选择下标（越界保持现值）；睡眠定时状态由 PlayerViewModel 持有的 PlayerSleepTimerCoordinator 承担。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,8 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,7 +35,19 @@ import com.liyifan.oneframe.playback.PlaybackEngine
 
 internal enum class VerticalMode { NONE, BRIGHTNESS, VOLUME }
 
-internal enum class PlayerSheet { SPEED, VOLUME, TIMER, TRACKS, BRIGHTNESS, QUEUE, SETTINGS }
+internal enum class PlayerSheet { VOLUME, TIMER, TRACKS, QUEUE, SETTINGS }
+
+/** 底部控制层展开状态：expansion 为 0（常驻细条）..1（完整控件）的动画分数，expanded 为目标展开态。 */
+internal class PlayerBottomChromeState(
+    val expansion: State<Float>,
+    val expanded: Boolean,
+)
+
+/** 由播放页布局为底部控制层提供展开状态；未提供时按完整展开渲染。 */
+internal val LocalPlayerBottomChromeState = compositionLocalOf<PlayerBottomChromeState?> { null }
+
+/** 直接调用底栏（预览、截图与音频页）时使用的常量展开状态。 */
+internal val AlwaysExpandedChromeExpansion: State<Float> = mutableFloatStateOf(1f)
 
 @Stable
 internal class PlayerScreenState(
@@ -78,11 +92,9 @@ internal class PlayerScreenState(
         private set
     var pendingSheet by mutableStateOf<PlayerSheet?>(null)
         private set
-    val speedSheetVisible: Boolean get() = activeSheet == PlayerSheet.SPEED
     val volumeSheetVisible: Boolean get() = activeSheet == PlayerSheet.VOLUME
     val timerSheetVisible: Boolean get() = activeSheet == PlayerSheet.TIMER
     val tracksSheetVisible: Boolean get() = activeSheet == PlayerSheet.TRACKS
-    val brightnessSheetVisible: Boolean get() = activeSheet == PlayerSheet.BRIGHTNESS
     val queueSheetVisible: Boolean get() = activeSheet == PlayerSheet.QUEUE
     val settingsSheetVisible: Boolean get() = activeSheet == PlayerSheet.SETTINGS
     var volumeLevel by mutableFloatStateOf(initialVolumeLevel)
@@ -134,6 +146,8 @@ internal class PlayerScreenState(
     var lockOverlayVisible by mutableStateOf(false)
         private set
     var lockOverlayRevision by mutableIntStateOf(0)
+        private set
+    var rotationTransitionInProgress by mutableStateOf(false)
         private set
 
     fun applyPlaybackSnapshot(
@@ -445,7 +459,20 @@ internal class PlayerScreenState(
 
     fun lockControls() {
         isControlsLocked = true
-        lockOverlayVisible = false
+        lockOverlayVisible = true
+        lockOverlayRevision++
+    }
+
+    fun beginRotationTransition() {
+        rotationTransitionInProgress = true
+    }
+
+    fun finishRotationTransition() {
+        rotationTransitionInProgress = false
+    }
+
+    internal fun restoreRotationTransitionInProgress(inProgress: Boolean) {
+        rotationTransitionInProgress = inProgress
     }
 
     fun unlockControls() {
@@ -573,16 +600,14 @@ internal class PlayerItemState(initialSpeed: Float) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Stable
 internal class PlayerSheetStates(
-    val speed: SheetState,
     val volume: SheetState,
     val timer: SheetState,
     val tracks: SheetState,
-    val brightness: SheetState,
     val queue: SheetState,
     val settings: SheetState,
 )
 
-/** 将播放页 UI 状态编码为 listSaver 列表；末尾包含定时播完停止标志与打开中的 activeSheet。 */
+/** 将播放页 UI 状态编码为 listSaver 列表；末尾包含定时播完停止标志、打开中的 activeSheet 与旋转过渡进行中标志。 */
 internal fun savePlayerScreenState(state: PlayerScreenState): List<Any> = listOf(
     state.resizeIndex,
     state.isControlsLocked,
@@ -598,7 +623,10 @@ internal fun savePlayerScreenState(state: PlayerScreenState): List<Any> = listOf
     state.errorPlayRequestId,
     state.endedBySleepTimer,
     state.activeSheet?.name ?: "",
+    state.rotationTransitionInProgress,
 )
+
+private const val SAVED_ROTATION_TRANSITION_SLOT = 14
 
 /** 从 listSaver 列表恢复播放页 UI 状态；缺失字段回退默认值，定时播完停止标志与 activeSheet 一并恢复。 */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -631,6 +659,9 @@ internal fun restorePlayerScreenState(
     )
     state.applyEndedBySleepTimer(values.getOrNull(12) as? Boolean ?: false)
     state.restoreActiveSheet(values.getOrNull(13) as? String)
+    state.restoreRotationTransitionInProgress(
+        values.getOrNull(SAVED_ROTATION_TRANSITION_SLOT) as? Boolean ?: false,
+    )
 }
 
 /**
@@ -714,20 +745,16 @@ internal fun rememberPlayerItemState(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun rememberPlayerSheetStates(): PlayerSheetStates {
-    val speed = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val volume = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val timer = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracks = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val brightness = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val queue = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val settings = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    return remember(speed, volume, timer, tracks, brightness, queue, settings) {
+    return remember(volume, timer, tracks, queue, settings) {
         PlayerSheetStates(
-            speed = speed,
             volume = volume,
             timer = timer,
             tracks = tracks,
-            brightness = brightness,
             queue = queue,
             settings = settings,
         )
@@ -735,10 +762,8 @@ internal fun rememberPlayerSheetStates(): PlayerSheetStates {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-internal fun PlayerSheetStates.anySheetVisible(): Boolean = speed.isVisible ||
-    volume.isVisible ||
+internal fun PlayerSheetStates.anySheetVisible(): Boolean = volume.isVisible ||
     timer.isVisible ||
     tracks.isVisible ||
-    brightness.isVisible ||
     queue.isVisible ||
     settings.isVisible

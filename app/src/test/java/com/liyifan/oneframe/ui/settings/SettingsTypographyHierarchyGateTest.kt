@@ -86,7 +86,7 @@ class SettingsTypographyHierarchyGateTest {
             )
         }
         val components = rawSource("ui/settings/SettingsComponents.kt")
-        val groupHeading = functionBlock(components, "internal fun SettingsGroupHeading(", "@OptIn(")
+        val groupHeading = functionBlock(components, "internal fun SettingsGroupHeading(", "internal fun Modifier.selectableCardBorder(")
         assertTrue(
             "SettingsGroupHeading 必须使用 AppTextStyles.heading 与 textPrimary 且保留 heading 语义",
             groupHeading.contains("style = AppTextStyles.heading") &&
@@ -107,7 +107,6 @@ class SettingsTypographyHierarchyGateTest {
         val blocks = listOf(
             "SettingsEntryRow" to functionBlock(components, "internal fun SettingsEntryRow(", "@Composable"),
             "SettingLabel" to functionBlock(components, "internal fun SettingLabel(", "/**"),
-            "LongPressInfoRow" to functionBlock(components, "internal fun LongPressInfoRow(", "internal fun Modifier.selectableCardBorder("),
             "SwitchRow" to functionBlock(components, "internal fun SwitchRow(", "@Composable"),
         )
         blocks.forEach { (name, block) ->
@@ -138,7 +137,6 @@ class SettingsTypographyHierarchyGateTest {
         val captionTargets = listOf(
             "SettingsEntryRow" to functionBlock(components, "internal fun SettingsEntryRow(", "@Composable"),
             "SettingLabel" to functionBlock(components, "internal fun SettingLabel(", "/**"),
-            "LongPressInfoRow" to functionBlock(components, "internal fun LongPressInfoRow(", "internal fun Modifier.selectableCardBorder("),
             "SwitchRow" to functionBlock(components, "internal fun SwitchRow(", "@Composable"),
         )
         captionTargets.forEach { (name, block) ->

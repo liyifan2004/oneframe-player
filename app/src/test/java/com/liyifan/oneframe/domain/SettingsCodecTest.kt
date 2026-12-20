@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.SettingsCodec、AppLanguage、AppLanguagePolicy、AppThemeId、SpeedApplyScope、AppSettings、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor
-[OUTPUT]: 导出 SettingsCodecTest（九套主题存储键、旧主题键回落默认、跟随系统深浅、倍速作用域、双击步长、长按倍速选项、播放手势三个开关键默认 true 与解析、触觉反馈键默认 true 与解析、播完自动下一集键默认 true 与解析、字幕文字颜色键解析与未知值回退白色、字幕位置键解析与未知值回退标准、字体大小四档解析回退、播放器屏幕方向键解析回退、应用语言键编解码与回退、均衡器开关/预设键/5 段增益编解码与回退测试及数值设置解析测试）
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.SettingsCodec、AppLanguage、AppLanguagePolicy、AppThemeId、SpeedApplyScope、RotationTransition、AppSettings、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor
+[OUTPUT]: 导出 SettingsCodecTest（九套主题存储键、旧主题键回落默认、跟随系统深浅、倍速作用域、双击步长、长按倍速选项、播放手势三个开关键默认 true 与解析、逐秒位移开关/全屏旋转过渡/倍速保持音高/临时倍速引导计数键默认值与解析回退、触觉反馈键默认 true 与解析、播完自动下一集键默认 true 与解析、字幕文字颜色键解析与未知值回退白色、字幕位置键解析与未知值回退标准、字体大小四档解析回退、播放器屏幕方向键解析回退、应用语言键编解码与回退、均衡器开关/预设键/5 段增益编解码与回退测试及数值设置解析测试）
 [POS]: domain 层设置编解码规则的单元测试。锁定九套新主题键、旧主题键与未知值回落锌白石墨、follow_system_theme 默认关闭、手势三个开关默认开启且解析布尔、haptics_enabled 默认开启且解析布尔、auto_play_next 默认开启且解析布尔、长按倍速仅接受 1.5/2/3x、非法步长回退 10 秒、font_scale 仅接受 0.9/1.0/1.15/1.3 与非法值回退 1.0f、player_orientation 键解析 auto/landscape/portrait 忽略大小写且非法回退 AUTO、均衡器默认关闭/FLAT/全 0、预设键小写枚举名往返、增益逗号编码夹取与非法输入回退全 0 及速度夹取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -291,6 +291,50 @@ class SettingsCodecTest {
         assertEquals(AppLanguagePolicy.DEFAULT_OPTION, AppLanguage.SYSTEM)
         assertEquals(listOf(AppLanguage.SYSTEM, AppLanguage.CHINESE, AppLanguage.ENGLISH), AppLanguagePolicy.options)
         assertEquals(AppLanguage.SYSTEM, AppSettings().appLanguage)
+    }
+
+    @Test
+    fun gesture_step_rotation_pitch_and_guide_count_keys_defaults_and_parsers() {
+        assertEquals("gesture_step_seek_enabled", SettingsCodec.KEY_GESTURE_STEP_SEEK_ENABLED)
+        assertEquals("rotation_transition", SettingsCodec.KEY_ROTATION_TRANSITION)
+        assertEquals("speed_preserve_pitch", SettingsCodec.KEY_SPEED_PRESERVE_PITCH)
+        assertEquals("speed_gesture_guide_count", SettingsCodec.KEY_SPEED_GESTURE_GUIDE_COUNT)
+
+        assertTrue(SettingsCodec.DEFAULT_GESTURE_STEP_SEEK_ENABLED)
+        assertEquals(RotationTransition.SMOOTH, SettingsCodec.DEFAULT_ROTATION_TRANSITION)
+        assertTrue(SettingsCodec.DEFAULT_SPEED_PRESERVE_PITCH)
+        assertEquals(0, SettingsCodec.DEFAULT_SPEED_GESTURE_GUIDE_COUNT)
+
+        assertTrue(SettingsCodec.parseGestureStepSeekEnabled(null))
+        assertTrue(SettingsCodec.parseGestureStepSeekEnabled(true))
+        assertFalse(SettingsCodec.parseGestureStepSeekEnabled(false))
+
+        assertEquals(RotationTransition.INSTANT, SettingsCodec.parseRotationTransitionKey("instant"))
+        assertEquals(RotationTransition.SMOOTH, SettingsCodec.parseRotationTransitionKey("smooth"))
+        assertEquals(RotationTransition.INSTANT, SettingsCodec.parseRotationTransitionKey("INSTANT"))
+        assertEquals(RotationTransition.SMOOTH, SettingsCodec.parseRotationTransitionKey("Smooth"))
+        listOf(null, "", "bogus", "fade").forEach { raw ->
+            assertEquals(RotationTransition.SMOOTH, SettingsCodec.parseRotationTransitionKey(raw))
+        }
+        RotationTransition.entries.forEach { transition ->
+            assertEquals(
+                transition,
+                SettingsCodec.parseRotationTransitionKey(
+                    SettingsCodec.encodeRotationTransitionKey(transition),
+                ),
+            )
+        }
+        assertEquals("instant", SettingsCodec.encodeRotationTransitionKey(RotationTransition.INSTANT))
+        assertEquals("smooth", SettingsCodec.encodeRotationTransitionKey(RotationTransition.SMOOTH))
+
+        assertTrue(SettingsCodec.parseSpeedPreservePitch(null))
+        assertTrue(SettingsCodec.parseSpeedPreservePitch(true))
+        assertFalse(SettingsCodec.parseSpeedPreservePitch(false))
+
+        assertEquals(0, SettingsCodec.parseSpeedGestureGuideCount(null))
+        assertEquals(0, SettingsCodec.parseSpeedGestureGuideCount(0))
+        assertEquals(3, SettingsCodec.parseSpeedGestureGuideCount(3))
+        assertEquals(0, SettingsCodec.parseSpeedGestureGuideCount(-2))
     }
 
     @Test

@@ -24,7 +24,7 @@
 
     <string name="settings_search_keywords_appearance">theme light dark font size icon app icon appearance system mode</string>
     <string name="settings_search_keywords_playback">speed playback speed auto play next persistent title playback orientation player orientation keep screen background playback picture in picture pip notification permission screen lock</string>
-    <string name="settings_search_keywords_gestures">gestures touch double tap seek skip long press speed haptics vibration feedback</string>
+    <string name="settings_search_keywords_gestures">haptics vibration feedback</string>
     <string name="settings_search_keywords_subtitles">subtitles size position background color outline shade amber</string>
     <string name="settings_search_keywords_library">tags hidden stats missing media cleanup clear cache thumbnail folder library app language interface language audio track subtitle language preferred resume rewind long press speed incognito offline ab repeat reset defaults</string>
     <string name="settings_search_keywords_updates">update software update version auto update check update</string>
@@ -85,13 +85,12 @@
     <string name="settings_speed_scope_current">Current media only</string>
     <string name="settings_speed_scope_global">Remember globally</string>
 
-    <string name="settings_double_tap_title">Double-tap seek step</string>
-    <string name="settings_double_tap_subtitle">How far to seek when double-tapping either side of the video</string>
+    <string name="settings_double_tap_title">Double-tap fast-forward step</string>
+    <string name="settings_double_tap_subtitle">How far to fast-forward when double-tapping the right side; rewind is fixed at 5 seconds</string>
 
     <string name="settings_resume_rewind_title">Resume rewind</string>
     <string name="settings_resume_rewind_subtitle">Rewind a few seconds when resuming; off by default (0 s), so you do not miss where you left off</string>
 
-    <string name="settings_long_press_speed_title">Hold for temporary speed</string>
     <string name="settings_long_press_speed_subtitle_format">Hold the video to play at %1$s; release to resume normal speed</string>
 
     <string name="settings_app_language_title">App language</string>
@@ -124,8 +123,6 @@
     <string name="settings_auto_play_next_title">Auto-play next</string>
     <string name="settings_auto_play_next_subtitle">Automatically play the next item in the queue; when off, playback stops on the end screen after the current item</string>
 
-    <string name="settings_gestures_title">Playback gestures</string>
-    <string name="settings_gestures_subtitle">Disabled gestures no longer trigger on the player; double-tapping the center to play or pause always stays available to avoid accidental touches</string>
     <string name="settings_gesture_horizontal_title">Horizontal swipe to seek</string>
     <string name="settings_gesture_horizontal_subtitle">Swipe left or right on the video to seek</string>
     <string name="settings_gesture_double_tap_title">Double-tap to seek</string>
@@ -357,7 +354,7 @@
     <string name="settings_summary_on">On</string>
     <string name="settings_summary_off">Off</string>
     <string name="settings_summary_follow_system_format">Follow system, %1$s</string>
-    <string name="settings_summary_gestures_format">%1$d/3 gestures · Haptics %2$s</string>
+    <string name="settings_summary_gestures_format">Haptics %1$s</string>
     <string name="settings_summary_subtitles_format">Size %1$s · Position %2$s</string>
     <string name="settings_subtitle_background_none_summary">None</string>
     <string name="settings_subtitle_background_outline_summary">Outline</string>

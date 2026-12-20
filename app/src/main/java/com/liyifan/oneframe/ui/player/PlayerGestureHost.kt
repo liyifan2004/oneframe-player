@@ -1,34 +1,79 @@
 /*
-[INPUT]: 依赖 Compose runtime.Composable、LaunchedEffect 与 Modifier、ui.hapticfeedback（HapticFeedback、HapticFeedbackType）、ui.platform（LocalContext/LocalResources、LocalLayoutDirection）、ui.unit.LayoutDirection、ui.theme.AppIcons（FastForward、FastRewind、PlayArrow、Pause、WbSunny、VolumeUp、VolumeX）、Media3 Player；依赖 data.AppSettingsRepository、domain（DoubleTapAction、PlaybackSpeedPolicy、PlayerControlMath、PlayerGesturePolicy、PlayerLockPolicy、VolumeGainPolicy）、ui.components（PlayerGestureLayer、PlayerGestureHandlers）、ui.formatPlaybackTime、R.string.player_hud_* 资源、同包 PlayerControls.formatBrightnessPercent、PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud
-[OUTPUT]: 导出 PlayerGestureHost 可组合函数（接受 gestureHorizontalSeekEnabled/gestureDoubleTapSeekEnabled/gestureLongPressSpeedEnabled 三个开关与 hapticsEnabled 触觉开关，默认 true）
-[POS]: ui/player 的手势层宿主。PlayerScreenLayout 在视频与音频页装配它并传入设置中的三个播放手势开关与触觉开关；把 PlayerGestureLayer 的单击（视频切换控制层显隐，音频控件常显只刷新交互计时）、双击步进/播放暂停（doubleTapEnabled 恒启用，关闭两侧 seek 时经 PlayerGesturePolicy 仅保留中央播放/暂停）、长按倍速、横向拖动进度（取消回滚）、左右半屏纵向亮度/音量与长按取消全部经 PlayerScreenState 意图方法写入；亮度手势结束经 actions.onBrightnessCommit 持久化，音量手势结束写设置；HUD 文案取自字符串资源，音量手势音量归零时与键盘/弹层一致使用 AppIcons.VolumeX 与 player_hud_muted 静音文案，非零使用 player_hud_volume 百分比，横滑进度使用 player_hud_seek_time_format 模板；RTL 布局下镜像，横滑进度 HUD 标记 mirrorInRtl 使快进/快退图标在 RTL 水平翻转；触觉经 performPlayerHaptic 过滤；锁定期间经 PlayerLockPolicy 禁用手势层。
+[INPUT]: 依赖 android.content.res.Resources；依赖 Compose runtime（Composable、LaunchedEffect、SideEffect、getValue、remember、rememberUpdatedState、snapshotFlow）；依赖 Compose ui（Modifier、hapticfeedback.HapticFeedback、platform.LocalLayoutDirection、platform.LocalResources、unit.LayoutDirection）；依赖 lifecycle.compose.collectAsStateWithLifecycle；依赖 Media3 Player；依赖 data.AppSettingsRepository，domain（PlaybackSpeedPolicy、PlayerControlMath、PlayerGesturePolicy、PlayerLockPolicy、VolumeGainPolicy），ui.components（HapticTier、PlayerGestureLayer、PlayerGestureLayerState、rememberAppHaptics、rememberPlayerGestureLayerState）与 ui.player.gesture（PlayerGestureConfig、PlayerGestureEffect、PlayerGestureTuning、PlayerGestureUiState、VerticalAdjustTarget）；依赖 ui.formatPlaybackTime、R.string.player_hud_* 资源、同包 PlayerControls.formatBrightnessPercent、PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud、StepSeekPlaybackController
+[OUTPUT]: 导出 PlayerGestureHost 可组合函数（保持既有参数与语义，追加 gestureStepSeekEnabled、onGestureState、onGuideVisibility、onLockedSpeedReleaseReady 四个带默认值参数）、internal 纯规则 resolveGestureSeekTarget 与 resolveSpeedGuideVisibility
+[POS]: ui/player 的手势层宿主。以 PlayerGestureEngine 效果流驱动播放器动作：控件显隐与播放暂停、双击/逐秒位移（经 seekByGesture 跳转不触发旧快退/快进 HUD，StepSeekEnter 时记录播放态并暂停，StepSeekExit 时仅恢复进入前正在播放的播放）、临时与锁定倍速（经 PlaybackSpeedPolicy.playbackParameters 实时读取 speedPreservePitch，进入/调速/锁定/恢复统一走同一函数，不写持久状态，退出恢复锁定倍速或 itemUi.speed）、横向进度拖动（按容器宽度换算比例并显示预览 HUD）、左亮度/右音量纵向调节、W0 AppHaptics 触觉与引导计数；向布局暴露手势状态与引导可见性回调，并提供锁定倍速胶囊释放入口；itemUi 随 itemId+uri 媒体键重建，其引用变化时经 layerState.resetSession() 重置引擎解除锁定倍速并清空瞬时状态；锁定与外部禁用条件经 PlayerLockPolicy 关闭手势层，锁定控件时保留锁定倍速供胶囊解除，其他禁用条件重置引擎。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
-import com.liyifan.oneframe.domain.DoubleTapAction
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.PlayerControlMath
 import com.liyifan.oneframe.domain.PlayerGesturePolicy
 import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.domain.VolumeGainPolicy
-import com.liyifan.oneframe.ui.components.PlayerGestureHandlers
+import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.PlayerGestureLayer
+import com.liyifan.oneframe.ui.components.PlayerGestureLayerState
+import com.liyifan.oneframe.ui.components.rememberAppHaptics
+import com.liyifan.oneframe.ui.components.rememberPlayerGestureLayerState
 import com.liyifan.oneframe.ui.formatPlaybackTime
+import com.liyifan.oneframe.ui.player.gesture.PlayerGestureConfig
+import com.liyifan.oneframe.ui.player.gesture.PlayerGestureEffect
+import com.liyifan.oneframe.ui.player.gesture.PlayerGestureTuning
+import com.liyifan.oneframe.ui.player.gesture.PlayerGestureUiState
+import com.liyifan.oneframe.ui.player.gesture.VerticalAdjustTarget
 import com.liyifan.oneframe.ui.theme.AppIcons
+
+private const val SPEED_GUIDE_VISIBLE_TIMES: Int = 5
+
+/** 临时倍速引导展示状态：visible 控制是否显示完整引导，firstTime 决定 3 秒或 2 秒停留。 */
+private class SpeedGuideState {
+    private var visible: Boolean = false
+    private var firstTime: Boolean = false
+    var onVisibility: (Boolean, Boolean) -> Unit = { _, _ -> }
+
+    fun onSpeedEnter(settingsRepository: AppSettingsRepository) {
+        val previousCount = settingsRepository.settings.value.speedGestureGuideCount
+        settingsRepository.setSpeedGestureGuideCount(previousCount + 1)
+        val (show, first) = resolveSpeedGuideVisibility(previousCount)
+        visible = show
+        firstTime = first
+        onVisibility(show, first)
+    }
+
+    fun hide() {
+        if (!visible) return
+        visible = false
+        onVisibility(false, firstTime)
+    }
+}
+
+/** 前 5 次进入临时倍速显示完整引导，第 1 次为首用。 */
+internal fun resolveSpeedGuideVisibility(previousCount: Int): Pair<Boolean, Boolean> = (previousCount < SPEED_GUIDE_VISIBLE_TIMES) to (previousCount == 0)
+
+/** 相对位移夹取到媒体可播放区间；时长未知时仅保证不早于 0。 */
+internal fun resolveGestureSeekTarget(currentPositionMs: Long, durationMs: Long, deltaMs: Long): Long {
+    val rawTarget = currentPositionMs + deltaMs
+    return if (durationMs > 0L) rawTarget.coerceIn(0L, durationMs) else rawTarget.coerceAtLeast(0L)
+}
 
 @Composable
 internal fun PlayerGestureHost(
@@ -47,128 +92,126 @@ internal fun PlayerGestureHost(
     hapticsEnabled: Boolean = true,
     longPressSpeed: Float = PlaybackSpeedPolicy.LONG_PRESS_SPEED,
     modifier: Modifier = Modifier,
+    gestureStepSeekEnabled: Boolean? = null,
+    onGestureState: (PlayerGestureUiState) -> Unit = {},
+    onGuideVisibility: (visible: Boolean, firstTime: Boolean) -> Unit = { _, _ -> },
+    onLockedSpeedReleaseReady: (release: () -> Unit) -> Unit = {},
 ) {
-    val context = LocalContext.current
     val resources = LocalResources.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    LaunchedEffect(gestureLongPressSpeedEnabled) {
-        if (!gestureLongPressSpeedEnabled && ui.longPressHolding) {
-            ui.applyLongPressHolding(false)
-            player.setPlaybackSpeed(itemUi.speed)
-            actions.touchControls()
-        }
+    val settings by settingsRepository.settings.collectAsStateWithLifecycle()
+    val stepSeekEnabled = gestureStepSeekEnabled ?: settings.gestureStepSeekEnabled
+    val layerState = rememberPlayerGestureLayerState()
+    val guideState = remember { SpeedGuideState() }
+    val stepSeekPlayback = remember(player) { StepSeekPlaybackController(player) }
+    val appHaptics = rememberAppHaptics()
+    val currentHapticsEnabled by rememberUpdatedState(hapticsEnabled)
+    val performGestureHaptic: (HapticTier) -> Unit = remember(haptic, appHaptics) {
+        { tier -> if (currentHapticsEnabled) appHaptics.perform(tier) }
     }
+    val latestOnGestureState by rememberUpdatedState(onGestureState)
+    val releaseLockedSpeed = remember(layerState) { { layerState.releaseLockedSpeed() } }
+
+    SideEffect {
+        guideState.onVisibility = onGuideVisibility
+        onLockedSpeedReleaseReady(releaseLockedSpeed)
+    }
+    LaunchedEffect(layerState) {
+        snapshotFlow { layerState.state.value }.collect { state -> latestOnGestureState(state) }
+    }
+    // itemUi 经 rememberPlayerItemState 按 itemId+uri 媒体键重建：换条目时解除锁定倍速并清空手势瞬时状态。
+    LaunchedEffect(layerState, itemUi) {
+        layerState.resetSession()
+    }
+
+    layerState.resetWhenDisabled = !ui.isControlsLocked
     PlayerGestureLayer(
+        config = PlayerGestureConfig(
+            horizontalSeekEnabled = gestureHorizontalSeekEnabled,
+            doubleTapSeekEnabled = gestureDoubleTapSeekEnabled,
+            stepSeekEnabled = stepSeekEnabled,
+            longPressSpeedEnabled = gestureLongPressSpeedEnabled,
+            doubleTapForwardStepMs = seekStepMs,
+            doubleTapBackwardStepMs = PlayerGestureTuning.DEFAULT_DOUBLE_TAP_BACKWARD_STEP_MS,
+            longPressSpeed = longPressSpeed,
+            currentSpeed = itemUi.speed,
+        ),
+        state = layerState,
         enabled = enabled && PlayerLockPolicy.canHandleGesture(ui.isControlsLocked),
-        horizontalSeekEnabled = gestureHorizontalSeekEnabled,
-        doubleTapEnabled = true,
-        longPressEnabled = gestureLongPressSpeedEnabled,
-        handlers = PlayerGestureHandlers(
-            onTap = {
-                if (isVideo) {
-                    ui.toggleControlsVisibility()
+        modifier = modifier,
+        onEffect = { effect ->
+            when (effect) {
+                PlayerGestureEffect.ToggleControls -> {
+                    if (isVideo) {
+                        ui.toggleControlsVisibility()
+                    }
+                    actions.touchControls()
                 }
-                actions.touchControls()
-            },
-            onDoubleTap = { position, width ->
-                val logicalX = if (isRtl) width - position.x else position.x
-                val action = PlayerGesturePolicy.effectiveDoubleTapAction(
-                    enabled = gestureDoubleTapSeekEnabled,
-                    action = PlayerControlMath.resolveDoubleTapAction(logicalX, width),
-                )
-                when (action) {
-                    DoubleTapAction.REWIND -> {
-                        performPlayerHaptic(haptic, hapticsEnabled, HapticFeedbackType.LongPress)
-                        actions.seekTo(player.currentPosition - seekStepMs, -seekStepMs)
-                    }
 
-                    DoubleTapAction.FORWARD -> {
-                        performPlayerHaptic(haptic, hapticsEnabled, HapticFeedbackType.LongPress)
-                        actions.seekTo(player.currentPosition + seekStepMs, seekStepMs)
-                    }
+                PlayerGestureEffect.TogglePlayPause -> actions.togglePlayPause()
 
-                    DoubleTapAction.TOGGLE_PLAY -> {
-                        actions.togglePlayPause()
-                        actions.showHud(
-                            PlayerHud(
-                                icon = if (ui.playWhenReady) AppIcons.PlayArrow else AppIcons.Pause,
-                                text = resources.getString(
-                                    if (ui.playWhenReady) {
-                                        R.string.player_hud_playing
-                                    } else {
-                                        R.string.player_hud_paused
-                                    },
-                                ),
-                            ),
-                        )
-                    }
-
-                    null -> Unit
-                }
-            },
-            onLongPressStart = {
-                if (PlayerGesturePolicy.shouldEnterLongPressSpeed(gestureLongPressSpeedEnabled)) {
-                    performPlayerHaptic(haptic, hapticsEnabled, HapticFeedbackType.LongPress)
-                    ui.applyLongPressHolding(true)
-                    player.setPlaybackSpeed(
-                        PlaybackSpeedPolicy.effectiveSpeed(itemUi.speed, true, longPressSpeed),
+                is PlayerGestureEffect.SeekBy -> {
+                    val durationMs = player.duration.takeIf { it > 0L } ?: ui.durationMs
+                    actions.seekByGesture(
+                        resolveGestureSeekTarget(player.currentPosition, durationMs, effect.deltaMs),
+                        effect.deltaMs,
                     )
-                    ui.noteInteraction()
                 }
-            },
-            onLongPressEnd = {
-                if (ui.longPressHolding) {
-                    if (gestureLongPressSpeedEnabled) {
-                        performPlayerHaptic(haptic, hapticsEnabled, HapticFeedbackType.LongPress)
-                        actions.showHud(
-                            PlayerHud(
-                                AppIcons.Speed,
-                                resources.getString(
-                                    R.string.player_hud_restore_speed,
-                                    PlaybackSpeedPolicy.format(itemUi.speed),
-                                ),
-                            ),
-                        )
-                    }
+
+                PlayerGestureEffect.StepSeekEnter -> {
+                    stepSeekPlayback.onStepSeekEnter()
+                    if (stepSeekPlayback.isResumePending) ui.pauseOptimistic()
+                }
+
+                PlayerGestureEffect.StepSeekExit -> {
+                    val resumePlayback = stepSeekPlayback.isResumePending
+                    stepSeekPlayback.onStepSeekExit()
+                    if (resumePlayback) ui.playOptimistic()
+                }
+
+                is PlayerGestureEffect.TemporarySpeedEnter -> {
+                    guideState.onSpeedEnter(settingsRepository)
+                    ui.applyLongPressHolding(true)
+                    ui.noteInteraction()
+                    applyGestureSpeed(player, effect.speed, settingsRepository)
+                }
+
+                is PlayerGestureEffect.TemporarySpeedChange ->
+                    applyGestureSpeed(player, effect.speed, settingsRepository)
+
+                PlayerGestureEffect.TemporarySpeedExit,
+                PlayerGestureEffect.TemporarySpeedCancel,
+                PlayerGestureEffect.LockedSpeedReleased,
+                -> {
+                    restoreGestureSpeed(player, ui, itemUi, layerState, settingsRepository)
+                    guideState.hide()
+                }
+
+                is PlayerGestureEffect.TemporarySpeedLocked -> {
+                    applyGestureSpeed(player, effect.speed, settingsRepository)
                     ui.applyLongPressHolding(false)
-                    player.setPlaybackSpeed(itemUi.speed)
-                    ui.noteInteraction()
+                    guideState.hide()
                 }
-            },
-            onHorizontalDragStart = {
-                if (gestureHorizontalSeekEnabled) {
+
+                PlayerGestureEffect.DragSeekStart -> {
                     ui.beginHorizontalSeek(player.currentPosition.coerceAtLeast(0L))
                     actions.touchControls()
                 }
-            },
-            onHorizontalDrag = { dxFraction ->
-                val logicalDxFraction = if (isRtl) -dxFraction else dxFraction
-                if (PlayerGesturePolicy.shouldSeekHorizontally(gestureHorizontalSeekEnabled, logicalDxFraction)) {
-                    val target = PlayerControlMath.seekTargetMs(
-                        startPositionMs = ui.horizontalDragStartPositionMs,
-                        durationMs = ui.durationMs,
-                        dxFraction = logicalDxFraction,
-                    )
-                    ui.updateDragSeekPosition(target)
-                    actions.showHud(
-                        PlayerHud(
-                            icon = if (target >= ui.horizontalDragStartPositionMs) {
-                                AppIcons.FastForward
-                            } else {
-                                AppIcons.FastRewind
-                            },
-                            text = resources.getString(
-                                R.string.player_hud_seek_time_format,
-                                formatPlaybackTime(target),
-                                formatPlaybackTime(ui.durationMs),
-                            ),
-                            mirrorInRtl = true,
-                        ),
-                    )
+
+                is PlayerGestureEffect.DragSeekMove -> {
+                    val widthPx = layerState.viewportWidthPx
+                    if (widthPx > 0f) {
+                        val dxFraction = effect.totalDxPx / widthPx
+                        handleDragSeekMove(
+                            logicalDxFraction = if (isRtl) -dxFraction else dxFraction,
+                            ui = ui,
+                            actions = actions,
+                            resources = resources,
+                        )
+                    }
                 }
-            },
-            onHorizontalDragEnd = {
-                if (gestureHorizontalSeekEnabled) {
+
+                PlayerGestureEffect.DragSeekCommit -> {
                     val target = if (ui.durationMs > 0L) {
                         ui.dragSeekPositionMs.coerceIn(0L, ui.durationMs).also(player::seekTo)
                     } else {
@@ -176,117 +219,217 @@ internal fun PlayerGestureHost(
                     }
                     ui.endHorizontalSeek(target)
                     actions.touchControls()
-                } else {
+                }
+
+                PlayerGestureEffect.DragSeekCancel -> {
                     ui.cancelSeekDrag()
-                }
-            },
-            onHorizontalDragCancel = {
-                ui.cancelSeekDrag()
-                actions.touchControls()
-            },
-            onVerticalDragStart = { isLeftHalf ->
-                val logicalLeftHalf = if (isRtl) !isLeftHalf else isLeftHalf
-                if (logicalLeftHalf) {
-                    ui.beginBrightnessAdjust()
-                    actions.showHud(
-                        PlayerHud(
-                            icon = AppIcons.WbSunny,
-                            text = formatBrightnessPercent(ui.brightnessValue),
-                            levelFraction = ui.brightnessValue,
-                        ),
-                    )
-                } else {
-                    ui.beginVolumeAdjust()
-                    val muted = ui.volumeLevel <= 0f
-                    actions.showHud(
-                        PlayerHud(
-                            icon = if (muted) AppIcons.VolumeX else AppIcons.VolumeUp,
-                            text = if (muted) {
-                                resources.getString(R.string.player_hud_muted)
-                            } else {
-                                resources.getString(
-                                    R.string.player_hud_volume,
-                                    VolumeGainPolicy.percentLabel(ui.volumeLevel),
-                                )
-                            },
-                            levelFraction = ui.volumeLevel / VolumeGainPolicy.MAX_LEVEL,
-                        ),
-                    )
-                }
-                actions.touchControls()
-            },
-            onVerticalDrag = { dyFraction ->
-                when (ui.verticalMode) {
-                    VerticalMode.BRIGHTNESS -> {
-                        val newValue = PlayerControlMath.adjustBrightness(ui.verticalStartBrightness, dyFraction)
-                        ui.applyBrightnessValue(newValue)
-                        actions.applyBrightness(newValue)
-                        actions.showHud(
-                            PlayerHud(
-                                icon = AppIcons.WbSunny,
-                                text = formatBrightnessPercent(newValue),
-                                levelFraction = newValue,
-                            ),
-                        )
-                    }
-
-                    VerticalMode.VOLUME -> {
-                        val newLevel = VolumeGainPolicy.adjustByDrag(ui.verticalStartVolumeLevel, dyFraction)
-                        actions.applyVolumeLevel(newLevel)
-                        val muted = newLevel <= 0f
-                        actions.showHud(
-                            PlayerHud(
-                                icon = if (muted) AppIcons.VolumeX else AppIcons.VolumeUp,
-                                text = if (muted) {
-                                    resources.getString(R.string.player_hud_muted)
-                                } else {
-                                    resources.getString(
-                                        R.string.player_hud_volume,
-                                        VolumeGainPolicy.percentLabel(newLevel),
-                                    )
-                                },
-                                levelFraction = newLevel / VolumeGainPolicy.MAX_LEVEL,
-                            ),
-                        )
-                    }
-
-                    VerticalMode.NONE -> Unit
-                }
-            },
-            onVerticalDragEnd = {
-                val mode = ui.finishVerticalAdjust()
-                if (mode == VerticalMode.VOLUME) {
-                    settingsRepository.setAppVolumeLevel(ui.volumeLevel)
-                }
-                if (mode == VerticalMode.BRIGHTNESS) {
-                    actions.onBrightnessCommit(ui.brightnessValue)
-                }
-                actions.touchControls()
-            },
-            onVerticalDragCancel = {
-                when (ui.finishVerticalAdjust()) {
-                    VerticalMode.BRIGHTNESS -> {
-                        val startBrightness = ui.verticalStartBrightness
-                        ui.applyBrightnessValue(startBrightness)
-                        actions.applyBrightness(startBrightness)
-                    }
-
-                    VerticalMode.VOLUME -> {
-                        actions.applyVolumeLevel(ui.verticalStartVolumeLevel)
-                    }
-
-                    VerticalMode.NONE -> Unit
-                }
-                actions.touchControls()
-            },
-            onLongPressCancel = {
-                if (ui.longPressHolding) {
-                    ui.applyLongPressHolding(false)
-                    player.setPlaybackSpeed(itemUi.speed)
                     actions.touchControls()
                 }
-            },
-        ),
-        modifier = modifier,
+
+                is PlayerGestureEffect.VerticalAdjustStart -> handleVerticalAdjustStart(
+                    target = effect.target,
+                    ui = ui,
+                    actions = actions,
+                    resources = resources,
+                )
+
+                is PlayerGestureEffect.VerticalAdjustMove -> handleVerticalAdjustMove(
+                    totalDyPx = effect.totalDyPx,
+                    ui = ui,
+                    actions = actions,
+                    resources = resources,
+                    layerState = layerState,
+                )
+
+                PlayerGestureEffect.VerticalAdjustEnd -> handleVerticalAdjustFinish(
+                    cancel = false,
+                    ui = ui,
+                    actions = actions,
+                    settingsRepository = settingsRepository,
+                )
+
+                PlayerGestureEffect.VerticalAdjustCancel -> handleVerticalAdjustFinish(
+                    cancel = true,
+                    ui = ui,
+                    actions = actions,
+                    settingsRepository = settingsRepository,
+                )
+
+                PlayerGestureEffect.HapticTick -> performGestureHaptic(HapticTier.TAP)
+
+                PlayerGestureEffect.HapticSelect -> performGestureHaptic(HapticTier.SELECT)
+            }
+        },
     )
+}
+
+private fun applyGestureSpeed(
+    player: Player,
+    speed: Float,
+    settingsRepository: AppSettingsRepository,
+) {
+    player.playbackParameters = PlaybackSpeedPolicy.playbackParameters(
+        speed = speed,
+        preservePitch = settingsRepository.settings.value.speedPreservePitch,
+    )
+}
+
+private fun restoreGestureSpeed(
+    player: Player,
+    ui: PlayerScreenState,
+    itemUi: PlayerItemState,
+    layerState: PlayerGestureLayerState,
+    settingsRepository: AppSettingsRepository,
+) {
+    ui.applyLongPressHolding(false)
+    ui.noteInteraction()
+    val restoreSpeed = layerState.state.value.lockedSpeed ?: itemUi.speed
+    applyGestureSpeed(player, restoreSpeed, settingsRepository)
+}
+
+private fun handleDragSeekMove(
+    logicalDxFraction: Float,
+    ui: PlayerScreenState,
+    actions: PlayerScreenActions,
+    resources: Resources,
+) {
+    if (!PlayerGesturePolicy.shouldSeekHorizontally(enabled = true, deltaX = logicalDxFraction)) return
+    val target = PlayerControlMath.seekTargetMs(
+        startPositionMs = ui.horizontalDragStartPositionMs,
+        durationMs = ui.durationMs,
+        dxFraction = logicalDxFraction,
+    )
+    ui.updateDragSeekPosition(target)
+    actions.showHud(
+        PlayerHud(
+            icon = if (target >= ui.horizontalDragStartPositionMs) {
+                AppIcons.FastForward
+            } else {
+                AppIcons.FastRewind
+            },
+            text = resources.getString(
+                R.string.player_hud_seek_time_format,
+                formatPlaybackTime(target),
+                formatPlaybackTime(ui.durationMs),
+            ),
+            mirrorInRtl = true,
+        ),
+    )
+}
+
+private fun handleVerticalAdjustStart(
+    target: VerticalAdjustTarget,
+    ui: PlayerScreenState,
+    actions: PlayerScreenActions,
+    resources: Resources,
+) {
+    when (target) {
+        VerticalAdjustTarget.BRIGHTNESS -> {
+            ui.beginBrightnessAdjust()
+            actions.showHud(
+                PlayerHud(
+                    icon = AppIcons.WbSunny,
+                    text = formatBrightnessPercent(ui.brightnessValue),
+                    levelFraction = ui.brightnessValue,
+                ),
+            )
+        }
+
+        VerticalAdjustTarget.VOLUME -> {
+            ui.beginVolumeAdjust()
+            val muted = ui.volumeLevel <= 0f
+            actions.showHud(
+                PlayerHud(
+                    icon = if (muted) AppIcons.VolumeX else AppIcons.VolumeUp,
+                    text = if (muted) {
+                        resources.getString(R.string.player_hud_muted)
+                    } else {
+                        resources.getString(
+                            R.string.player_hud_volume,
+                            VolumeGainPolicy.percentLabel(ui.volumeLevel),
+                        )
+                    },
+                    levelFraction = ui.volumeLevel / VolumeGainPolicy.MAX_LEVEL,
+                ),
+            )
+        }
+    }
+    actions.touchControls()
+}
+
+private fun handleVerticalAdjustMove(
+    totalDyPx: Float,
+    ui: PlayerScreenState,
+    actions: PlayerScreenActions,
+    resources: Resources,
+    layerState: PlayerGestureLayerState,
+) {
+    val heightPx = layerState.viewportHeightPx
+    if (heightPx <= 0f) return
+    val dyFraction = totalDyPx / heightPx
+    when (ui.verticalMode) {
+        VerticalMode.BRIGHTNESS -> {
+            val newValue = PlayerControlMath.adjustBrightness(ui.verticalStartBrightness, dyFraction)
+            ui.applyBrightnessValue(newValue)
+            actions.applyBrightness(newValue)
+            actions.showHud(
+                PlayerHud(
+                    icon = AppIcons.WbSunny,
+                    text = formatBrightnessPercent(newValue),
+                    levelFraction = newValue,
+                ),
+            )
+        }
+
+        VerticalMode.VOLUME -> {
+            val newLevel = VolumeGainPolicy.adjustByDrag(ui.verticalStartVolumeLevel, dyFraction)
+            actions.applyVolumeLevel(newLevel)
+            val muted = newLevel <= 0f
+            actions.showHud(
+                PlayerHud(
+                    icon = if (muted) AppIcons.VolumeX else AppIcons.VolumeUp,
+                    text = if (muted) {
+                        resources.getString(R.string.player_hud_muted)
+                    } else {
+                        resources.getString(
+                            R.string.player_hud_volume,
+                            VolumeGainPolicy.percentLabel(newLevel),
+                        )
+                    },
+                    levelFraction = newLevel / VolumeGainPolicy.MAX_LEVEL,
+                ),
+            )
+        }
+
+        VerticalMode.NONE -> Unit
+    }
+}
+
+private fun handleVerticalAdjustFinish(
+    cancel: Boolean,
+    ui: PlayerScreenState,
+    actions: PlayerScreenActions,
+    settingsRepository: AppSettingsRepository,
+) {
+    val mode = ui.finishVerticalAdjust()
+    if (cancel) {
+        when (mode) {
+            VerticalMode.BRIGHTNESS -> {
+                val startBrightness = ui.verticalStartBrightness
+                ui.applyBrightnessValue(startBrightness)
+                actions.applyBrightness(startBrightness)
+            }
+
+            VerticalMode.VOLUME -> actions.applyVolumeLevel(ui.verticalStartVolumeLevel)
+            VerticalMode.NONE -> Unit
+        }
+    } else {
+        if (mode == VerticalMode.VOLUME) {
+            settingsRepository.setAppVolumeLevel(ui.volumeLevel)
+        }
+        if (mode == VerticalMode.BRIGHTNESS) {
+            actions.onBrightnessCommit(ui.brightnessValue)
+        }
+    }
+    actions.touchControls()
 }

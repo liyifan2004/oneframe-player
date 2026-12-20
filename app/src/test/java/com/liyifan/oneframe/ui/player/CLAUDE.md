@@ -60,4 +60,13 @@ members:
   PlayerVisualPolishGateTest.kt: 播放页视觉复验门禁与纯规则（媒体工具 2 列等宽网格、功能成组不拆行与末行等宽占位、工具按钮改为无边框 surfaceElevated tonal AppTextButton 并保留 48dp/可访问名称/onClickLabel/stateDescription 且 320dp/200% 字号下自动换行、音量 >100% 中性色提示不使用 warning、竖屏音频内容居中与 256dp 封面上限，4 个用例）
   PlayerRound21StructureTest.kt: 第二十一轮验收结构门禁与纯规则（移除当前媒体弹窗 removing 状态/禁用按钮/失败恢复/ViewModel mediaRemovalState 派生与在途去重、播放器可见分隔符模板化、录屏弹窗焦点归还可见主播放键无 0dp 锚点、服务销毁仅在无活跃持有者时清理共享会话、配置重建内存设置构造启动状态与 buildStartupContentState 纯规则，5 个用例）
   BackgroundPlaybackNotificationPromptTest.kt: 后台播放通知权限引导纯规则与接线门禁（shouldMark 仅在 Android 13+ 未授权为真、进程级标记 consume 一次、待引导键经 AppPreferences 异步持久化并在前台恢复消费或用户响应后清除、挂件 PLAY_CURRENT/PLAY_TARGET 与快速设置磁贴在启动播放前调用 markIfNeeded、MainActivity 挂载 BackgroundPlaybackNotificationPromptEffect 按权限缺失展示且复用既有弹窗文案与进程级互斥，5 个用例）
+  PlayerGestureHostRulesTest.kt: 手势宿主纯规则单元测试（前 5 次临时倍速引导可见与首用判定、相对位移夹取到时长或非负下限，2 个用例）
+  PlayerGestureHudTest.kt: 手势 HUD 纯展示 Robolectric + Compose UI 测试（位移累计 U+2212 负号与正号格式及不可见隐藏、位移 HUD 不声明 liveRegion、临时倍速一位小数、锁定倍速胶囊显隐与点击取消回调、提示文案取资源、纯格式化函数，7 个用例）
+  PlayerGestureFixRegressionTest.kt: 手势与播放页缺陷修复回归测试（离开位移相位单次播报、手势位移绕过旧 HUD 与位移 HUD 无 liveRegion 源码门禁、媒体条目变化重置引擎解除锁定、锁定期间保持音高沿用实际倍速、锁定完成相位圆环可见性、窗口尺寸变化重跑方向效果源码门禁，6 个用例）
+  PlayerSpeedGuideOverlayTest.kt: 临时倍速引导浮层 Robolectric + Compose UI 测试（不可见不渲染、可见后显示资源文案并在约 2 秒后隐藏、firstTime 停留约 3 秒、系统动画时长缩放为 0 时禁用箭头微动画，4 个用例）
+  PlayerSpeedLockRingTest.kt: 下划锁定圆环 Robolectric + Compose UI 测试（progress 为 0 或不可见时不存在、未锁定显示「继续下划」并暴露 progressBarRangeInfo、progress 变化更新语义、locked 填满并在 600ms 停留后淡出、圆环位于手指正下方并水平居中、PlayerGestureLockRingHost 锁定完成相位保留闭合展示与末帧手指位置，6 个用例）
+  PlayerTitleTextPolicyTest.kt: 播放页标题与副标题纯规则测试（文件名去扩展名、相对路径完整原值、根目录文件不重复显示文件名、无扩展名保留原名与外部媒体回退 URI 所在目录，4 个用例）
+  StepSeekPlaybackControllerTest.kt: 逐秒位移播放控制器单元测试（播放中进入暂停并松手恢复、进入前已暂停保持暂停、缓冲中 playWhenReady 仍暂停并恢复、未进入或多调用幂等退出，4 个用例）
+  gesture/CLAUDE.md: 手势引擎单元测试子包（事件驱动封装、区域/点击/累加/逐秒位移/倍速/锁定/拖动/开关重置与纯计算测试）
+  rotation/CLAUDE.md: 旋转过渡单元测试子包（PlayerRotationTransition 行为测试与 MainActivity 旋转不重建配置验证）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

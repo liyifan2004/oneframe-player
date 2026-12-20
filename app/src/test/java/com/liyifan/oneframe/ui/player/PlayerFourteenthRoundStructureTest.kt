@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player.PlaybackServiceSyncGate、ui.theme.AppSpacing/Spacing；读取主源码 ui/player（PlayerScreen、PlayerScreenEffects、PlayerScreenLayout、PlayerSheets、PlayerSheetsBinding、PlayerLockOverlay、PlayerControls、QueueMediaInfoSection、QueueAbRepeatSection、QueueSheet、PlayerAudioLayout）
-[OUTPUT]: 导出 PlayerFourteenthRoundStructureTest（前台服务回前台/开播重建与去重纯规则、弹层同窗口 Snackbar 可聚焦与主窗口 Snackbar 模态隐藏、锁定全屏捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 纯规则与水平内边距/歌词行数/ token 门禁）
+[OUTPUT]: 导出 PlayerFourteenthRoundStructureTest（前台服务回前台/开播重建与去重纯规则、弹层同窗口 Snackbar 可聚焦与主窗口 Snackbar 模态隐藏、锁定透明捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距与底栏工具行横向滚动居中、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 纯规则与水平内边距/歌词行数/ token 门禁）
 [POS]: test/ui/player 的第十四轮复验结构门禁与纯规则。锁定本轮修复的接线与状态转换，防止服务停止后不重建、弹层 Snackbar 不可聚焦、空焦点节点、过密触控间距、缺 contentType 与裸 dp 预留回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -206,7 +206,7 @@ class PlayerFourteenthRoundStructureTest {
         )
         val sheets = source("ui/player/PlayerSheets.kt")
         val host = sheets.substringAfter("internal fun PlayerBottomSheetHost")
-            .substringBefore("internal fun PlayerSpeedSheetHost")
+            .substringBefore("internal fun PlayerVolumeSheetHost")
         assertTrue(
             "弹层宿主在同一弹层窗口内渲染 AppSnackbarHost",
             host.contains("LocalPlayerSheetSnackbarHostState.current") &&
@@ -218,7 +218,7 @@ class PlayerFourteenthRoundStructureTest {
         val binding = source("ui/player/PlayerSheetsBinding.kt")
         assertTrue(
             "弹层绑定经 CompositionLocal 向全部弹层宿主提供共享 SnackbarHostState",
-            binding.contains("CompositionLocalProvider(LocalPlayerSheetSnackbarHostState provides snackbarHostState)"),
+            binding.contains("CompositionLocalProvider(LocalPlayerSheetSnackbarHostState provides binding.snackbarHostState)"),
         )
         val screen = source("ui/player/PlayerScreen.kt")
         assertTrue(
@@ -232,10 +232,8 @@ class PlayerFourteenthRoundStructureTest {
     fun lockOverlayCaptureLayerHasSemanticsAndSkipsTraversalWhenControlVisible() {
         val lock = source("ui/player/PlayerLockOverlay.kt")
         assertTrue(
-            "解锁按钮或可聚焦锁徽标可见时全屏捕获层退出焦点遍历",
-            lock.contains(
-                "val overlayFocusable = !showUnlockButton && !(keyboardOrTelevisionInput && showLockBadge)",
-            ),
+            "解锁入口可见时全屏捕获层退出焦点遍历",
+            lock.contains("val overlayFocusable = !showUnlockButton"),
         )
         assertTrue("必须声明 overlayFocusModifier", lock.contains("val overlayFocusModifier = if (overlayFocusable)"))
         assertTrue(
@@ -270,10 +268,14 @@ class PlayerFourteenthRoundStructureTest {
         val controls = source("ui/player/PlayerControls.kt")
         val utilityButtons = controls.substringAfter("val utilityButtons")
             .substringBefore("BoxWithConstraints(")
+        val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
         assertTrue(
-            "底栏六个工具按钮间距改用 AppSpacing.controlGap",
+            "底栏工具按钮行改用 AppSpacing.controlGap 统一间距且保留 48dp 热区",
             !utilityButtons.contains("Spacing.s4") &&
-                countOccurrences(utilityButtons, "Spacer(Modifier.width(AppSpacing.controlGap))") == 5,
+                controls.contains("PlayerUtilityButtonRow(") &&
+                bottomChrome.contains("horizontalArrangement = Arrangement.spacedBy(") &&
+                bottomChrome.contains("space = AppSpacing.controlGap") &&
+                bottomChrome.contains("horizontalScroll(rememberScrollState())"),
         )
         val mediaInfo = source("ui/player/QueueMediaInfoSection.kt")
         assertTrue(

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/player 下播放器相关文件与中英 strings_player.xml；依赖主源码纯规则 planEqualizerBandUpdate/shouldPersistEqualizerBandCommit
-[OUTPUT]: 导出 PlayerEleventhRoundStructureTest（均衡器松手落盘、旋转不复位控制层/轨道/AB、播放页偏好 IO 读取、弹层反馈 HUD 浮层与弹层同窗口 Snackbar、外挂入口按媒体类型显隐、共享分区标题、遮罩 token（无痕徽标取 scrim）与交互时序常量、步进按钮动态播报、48dp 触达与目录最小宽、详情语义与错误页按钮、弹层先关旧再开与焦点恢复、弹层切换焦点记录与标签弹层纳入 modalVisible 阻塞退焦等结构门禁）
+[OUTPUT]: 导出 PlayerEleventhRoundStructureTest（均衡器松手落盘、旋转不复位控制层/轨道/AB、播放页偏好 IO 读取、弹层反馈 HUD 浮层与弹层同窗口 Snackbar、外挂入口按媒体类型显隐、共享分区标题、遮罩 token（无痕徽标取 scrim、锁定捕获层不遮屏且入口取 scrimStrong/overlayText）与交互时序常量、步进按钮动态播报、48dp 触达与目录最小宽、详情语义与错误页按钮、弹层先关旧再开与焦点恢复、弹层切换焦点记录与标签弹层纳入 modalVisible 阻塞退焦等结构门禁）
 [POS]: test/ui/player 的第十一轮复验结构门禁。经词法遮蔽与纯函数断言锁定本轮修复的接线与行为，防止回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -187,11 +187,12 @@ class PlayerEleventhRoundStructureTest {
             "QueueSheet 分区标题统一复用 PlayerSheetSectionTitle",
             countOccurrences(queue, "PlayerSheetSectionTitle(") >= 2,
         )
-        val settings = source("ui/player/PlayerSettingsSheet.kt")
+        val settings = source("ui/player/PlayerSettingsSheet.kt") + "\n" + source("ui/player/PlayerSettingsTools.kt")
         assertTrue(
-            "PlayerSettingsSheet 定义共享 PlayerSheetSectionTitle 并用于三个分区",
+            "PlayerSettingsSheet 定义共享 PlayerSheetSectionTitle 并经 PlayerSettingsSection 与媒体工具分区复用",
             settings.contains("internal fun PlayerSheetSectionTitle(") &&
-                countOccurrences(settings, "PlayerSheetSectionTitle(") >= 4,
+                settings.contains("PlayerSettingsSection(") &&
+                countOccurrences(settings, "PlayerSheetSectionTitle(") >= 3,
         )
         assertFalse(
             "弹层分区标题不得再保留 titleSmall 标题分支",
@@ -235,11 +236,12 @@ class PlayerEleventhRoundStructureTest {
         )
         val lock = source("ui/player/PlayerLockOverlay.kt")
         assertFalse("锁定浮层不得硬编码 0.82 alpha", lock.contains("alpha = 0.82f"))
+        assertFalse("锁定浮层不得使用全屏 scrimDense 覆盖画面", lock.contains("MediaOverlayTokens.scrimDense"))
         assertTrue(
-            "锁定浮层使用 MediaOverlayTokens.scrimDense/scrimStrong/scrim 三档遮罩 token",
-            lock.contains("MediaOverlayTokens.scrimDense") &&
-                lock.contains("MediaOverlayTokens.scrimStrong") &&
-                lock.contains("MediaOverlayTokens.scrim"),
+            "锁定浮层仅以 scrimStrong 圆底与 overlayText 描边承托边缘解锁入口",
+            lock.contains("MediaOverlayTokens.scrimStrong") &&
+                lock.contains("MediaOverlayTokens.overlayText") &&
+                lock.contains("MediaOverlayTokens.OverlayTextPrimary"),
         )
         val effects = source("ui/player/PlayerScreenEffects.kt")
         assertTrue(
@@ -261,12 +263,13 @@ class PlayerEleventhRoundStructureTest {
 
     @Test
     fun stepButtonsExposeDynamicStateDescriptions() {
-        val speed = source("ui/player/SpeedSheets.kt")
+        val speed = source("ui/player/PlayerSettingsSpeedSection.kt")
         assertTrue(
-            "倍速步进按钮必须把当前倍速作为动态 stateDescription 传入",
-            speed.contains("stateDescription: String,") &&
-                countOccurrences(speed, "stateDescription = speedStateDescription") >= 2 &&
-                speed.contains("stateDescription = stateDescription"),
+            "播放速度分区改用 W0 滑杆并把预设吸附后的倍速在松手时提交",
+            speed.contains("AppSliderOptions(") &&
+                speed.contains("contentDescription = sliderDescription") &&
+                speed.contains("PlaybackSpeedPolicy.snapToPreset(raw)") &&
+                speed.contains("onValueChangeFinished = { callbacks.onSpeedCommit(draftSpeed) }"),
         )
         val timer = source("ui/player/BrightnessTimerSheets.kt")
         assertTrue(
@@ -379,11 +382,6 @@ class PlayerEleventhRoundStructureTest {
                 state.contains("fun restoreActiveSheet(sheetName: String?)") &&
                 state.contains("state.activeSheet?.name ?:"),
         )
-        val actions = source("ui/player/PlayerScreenActions.kt")
-        assertTrue(
-            "设置弹层切到亮度/定时/音轨/队列均经 switchSheetAfterCurrentCloses",
-            countOccurrences(actions, "ui.switchSheetAfterCurrentCloses(PlayerSheet.") >= 4,
-        )
         val screen = source("ui/player/PlayerScreen.kt")
         assertTrue(
             "PlayerScreen 等待旧弹层退场后再打开 pendingSheet",
@@ -396,16 +394,40 @@ class PlayerEleventhRoundStructureTest {
             "队列 LazyColumn 启用 focusRestorer 在删除聚焦行后恢复焦点",
             queue.contains(".focusRestorer()"),
         )
-        val settings = source("ui/player/PlayerSettingsSheet.kt")
-        assertTrue(
-            "设置行值文本限宽权重并允许两行避免挤压标题",
-            settings.contains("modifier = Modifier.weight(0.45f, fill = false)") &&
-                settings.contains("maxLines = 2,"),
-        )
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
             "弹层焦点归还记录按 activeSheet 更新 lastOpenSheet",
             layout.contains("LaunchedEffect(item.id, modalVisible, ui.activeSheet, keyboardOrTelevisionInput)"),
+        )
+    }
+
+    @Test
+    fun settingsPanelIsSingleLayerWithoutSecondarySheetNavigation() {
+        val actions = source("ui/player/PlayerScreenActions.kt")
+        assertTrue(
+            "播放设置面板不再经 switchSheetAfterCurrentCloses 切换到二级弹页",
+            !actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.") &&
+                !actions.contains("openBrightnessSheetFromSettings") &&
+                !actions.contains("openTimerSheetFromSettings"),
+        )
+        assertTrue(
+            "播放设置面板不再保留音轨/队列的二级入口",
+            !actions.contains("openTracksSheetFromSettings") &&
+                !actions.contains("openQueueSheetFromSettings"),
+        )
+        val settings = source("ui/player/PlayerSettingsSheet.kt")
+        assertTrue(
+            "播放设置面板单层滚动且不再保留定时/音轨/队列/亮度二级入口",
+            settings.contains("verticalScroll(rememberScrollState())") &&
+                !settings.contains("onTimerClick") &&
+                !settings.contains("onTracksClick") &&
+                !settings.contains("onQueueClick") &&
+                !settings.contains("onBrightnessClick"),
+        )
+        assertTrue(
+            "亮度改为面板内联滑杆",
+            settings.contains("PlayerSettingsSliderRow(") &&
+                settings.contains("R.string.player_brightness_slider_description"),
         )
     }
 }

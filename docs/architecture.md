@@ -28,7 +28,7 @@ domain（纯 Kotlin，无 Android 依赖）
 - **playback**：应用级 ExoPlayer（含软件增益处理器）与前台播放服务。
 - **util**：`AppLog` 统一日志门面（DEBUG 构建输出 d 级，w/e 始终输出），供 data/playback/update/recording/system/widget 捕获点记录诊断信息；`AppLocale` 经 `withAppLocale()` 按当前应用语言与系统基准 Locale 包装任意 `Context`，供非 Compose 与后台路径读取当前语言资源；domain 保持纯 Kotlin 不引用。
 - **update**：公开 GitHub Releases 重定向检查（不内置密钥、不使用 REST API）、`UpdateManager` 单例状态流、WorkManager 每 6 小时周期检查与前台 `dataSync` 续传下载、下载会话持久化、APK 校验与安装前复验、FileProvider 系统安装器引导。
-- **ui**：ViewModel + Screen + `ui/components` 通用组件（统一顶栏、按钮、区块标题、面包屑、空状态、选项芯片、缩略图、时长/进度徽标、进度条、手势层）；颜色通过 `appColors`（`LocalAppColors`）与 MaterialTheme 取色，时间与数值使用 `TextStyle.tabular()`；间距通过 `ui/theme/Spacing.kt` 的 4dp 阶梯 `Spacing` 与语义 `AppSpacing` 取值；播放页由 `PlayerRoute` 分发、`PlayerScreen` 编排，副作用、音频布局、控件、弹层、终态视图分别位于 `PlayerScreenEffects` / `PlayerAudioLayout` / `PlayerControls` / `PlayerSheets` / `PlayerStateViews`；全局唯一提示宿主 `AppNoticeHost` 位于 `ui/notice`，经 `AppNoticeBus` 接收全应用提示并承接撤销提示；确认类弹层使用可下滑关闭的 `AppBottomSheet` / `AppConfirmSheet`。
+- **ui**：ViewModel + Screen + `ui/components` 通用组件（统一顶栏、按钮、区块标题、面包屑、空状态、选项芯片、缩略图、时长/进度徽标、进度条、手势层）；颜色通过 `appColors`（`LocalAppColors`）与 MaterialTheme 取色，时间与数值使用 `TextStyle.tabular()`；间距通过 `ui/theme/Spacing.kt` 的 4dp 阶梯 `Spacing` 与语义 `AppSpacing` 取值；播放页由 `PlayerRoute` 分发、`PlayerScreen` 编排，界面装配与副作用位于 `PlayerScreenLayout` / `PlayerScreenEffects` / `PlayerScreenState`，唯一进度条与常驻控件位于 `PlayerBottomChrome` / `PlayerPersistentChrome` / `PlayerControls`，顶栏与标题区位于 `PlayerTopBarControls`，锁定浮层位于 `PlayerLockOverlay`，弹层宿主位于 `PlayerSheetsBinding` / `PlayerSheets`，播放设置单层内联面板位于 `PlayerSettingsSheet`（手势分区 `PlayerSettingsGestureSection`、媒体工具分区 `PlayerSettingsTools`、播放速度分区 `SpeedSheets`）；手势引擎位于 `ui/player/gesture/`（纯 Kotlin 状态机，无 Android 依赖），宿主与 Compose 翻译层位于 `PlayerGestureHost` 与 `ui/components/PlayerGestures.kt`；旋转连续过渡位于 `ui/player/rotation/PlayerRotationTransition.kt`；全局唯一提示宿主 `AppNoticeHost` 位于 `ui/notice`，经 `AppNoticeBus` 接收全应用提示并承接撤销提示；确认类弹层使用可下滑关闭的 `AppBottomSheet` / `AppConfirmSheet`。
 - **依赖注入**：`AppDependencies` 接口暴露 `repository`、`thumbnailStore`、`settingsRepository`、`playbackEngine`；`AppContainer` 实现该接口并装配真实数据层与播放内核；`AppNavHost` 只依赖接口。`MainActivity` 通过 `CompositionLocalProvider` 注入 `LocalThumbnailStore`、`LocalPlaybackEngine`、`LocalAppSettingsRepository`，并订阅设置切换 `OneFrameTheme(themeId)`。
 - **端到端测试缝**：`androidTest/.../flow/AppPlayerFlowTest` 用内存 Room 库与真实 `PlaybackEngine` 构造 `AppDependencies`，直接挂载生产 `AppNavHost` 验证首页→目录→播放器→返回全链路，不读写本机媒体库与设置。
 
@@ -94,13 +94,13 @@ domain（纯 Kotlin，无 Android 依赖）
 ### 播放器交互（TDD 规则 → UI）
 
 1. **队列与进度**：`PlayerViewModel` 加载同目录同类型兄弟队列（自然排序），切换前记录进度；`PlaybackResumePolicy` 负责续播起点与片尾 3 秒归零。
-2. **倍速**：`PlaybackSpeedPolicy` 提供 0.25x–4x 夹取、0.05x 步进、10 个预设、长按 2x 生效/恢复与格式化；`SpeedScopePolicy` 决定新媒体的初始倍速与是否持久化。`PlayerScreen` 以 `remember(item.id)` 初始化倍速；弹层内可滑杆预览（`onPreview`）并在松手/选档时提交（`onCommit`，按作用域写回 `rememberedSpeed`）。长按由 `PlayerGestureLayer` 计时触发 `onLongPressStart/End`，临时 `setPlaybackSpeed(2f)` 且不写入记忆。
-3. **双击与按钮**：`PlayerControlMath.resolveDoubleTapAction` 判定左/中/右区域；步长来自设置，中心快进/快退按钮共用该步长，并在按钮内显示「N 秒」标签与动态描述。
+2. **倍速**：`PlaybackSpeedPolicy` 提供 0.25x–4x 夹取、0.05x 步进、预设吸附、磁吸与格式化，`playbackParameters` 按 `speedPreservePitch` 生成保持音高或音调随速的播放参数；`SpeedScopePolicy` 决定新媒体的初始倍速与是否持久化。`PlayerScreen` 以 `remember(item.id)` 初始化倍速；播放设置面板内联滑杆可预览（`onPreview`）并在松手时提交（`onCommit`，按作用域写回 `rememberedSpeed`）。长按临时倍速与锁定倍速由 `ui/player/gesture/` 状态机输出效果，经 `PlayerGestureHost` 写入播放器（`setPlaybackParameters`）；进入倍率恒等于播放设置的「长按倍速」设定值，横向 48dp 一档 0.5× 吸附调速（0.5×–4.0×），下划约 0.5 秒圆环锁定，上划取消，松手未锁定回原速；临时倍速与锁定倍速均不写入持久状态。
+3. **区域与序列手势**：`PlayerGestureEngine` 先按画面宽度三等分判左 / 中 / 右区，再维护 `PENDING_TAP` / `ACCUMULATING` / `STEP_SEEK` / `SPEED_ADJUST` / `SPEED_LOCKED` / `DRAG_SEEK` / `VERTICAL_ADJUST` 相位；左 / 右区单击延迟 200ms 判定显隐，中区不延迟；左区双击快退 5 秒、右区双击快进 10 秒、中区双击播放暂停，双击后 1.2 秒内同区点击累加步长；左 / 右区单击抬起后 600ms 内同区再按并保持 ≥250ms 进入逐秒位移（0.5 秒起步，间隔 0.5→0.3→0.2→0.15→0.12→0.10 秒封顶，进入时暂停播放、松手恢复）；长按 250ms 进入临时倍速；四个手势开关组位于播放设置，关闭时引擎清理对应相位并发出恢复效果。步长来自设置，中心快进 / 快退按钮共用该步长并显示「N 秒」标签。
 4. **音量手势与弹层**：右侧纵向拖动由 `VolumeGainPolicy.adjustByDrag` 把整屏高度映射为 0–300% 变化；HUD 进度条按 0–300% 归一；底部音量按钮打开滑杆与 0/50/100/150/200/250/300% 预设，弹层关闭时持久化当前音量。
 5. **定时停止**：`SleepTimerPolicy` 以 `elapsedRealtime` 计算截止时间与剩余格式化；`LaunchedEffect(sleepDeadlineMs)` 每 500ms 刷新状态行「定时停止 · 剩余时间」，到期暂停并清空定时；`END_OF_CURRENT` 在 `Player.STATE_ENDED` 时清空定时并把 `endedBySleepTimer` 置真，播完弹层隐藏「播放下一个」。
-6. **手势识别**：`PlayerGestureLayer` 使用 `awaitEachGesture` + `coroutineScope` 中的长按计时协程：按下启动计时，移动超过 `touchSlop` 取消长按并锁定横/纵方向；抬起时根据状态分派拖动结束、长按结束或单击/双击。
-7. **横竖屏**：`ScreenLayoutPolicy` 判定横屏、自适应网格列数与音频封面尺寸；音频页竖屏居中封面/标题、控件靠近底栏，横屏左侧封面信息、右侧控制组并按可用高度收缩封面；`MainActivity` 不声明 `configChanges`，旋转与窗口尺寸变化走系统标准 Activity 重建：导航路由由 `rememberNavController` 恢复、Navigation 范围 ViewModel 存活、`rememberSaveable` 状态恢复，未消费的快捷方式/外部媒体/深链载荷经 `onSaveInstanceState` 恢复；播放器组合态与 `stopAndClear` 清理尚未移出 Activity 组合生命周期（PL-07/AND-09）。进度条拖动与纵向手势期间暂停控制层自动隐藏，拖动进度条时显示时间气泡。
-8. **系统栏与亮度**：视频控制层可见时叠加 30% 黑色遮罩提升控件可读性；视频且控制层隐藏（且无弹层、非长按、未播完）时通过 `WindowInsetsControllerCompat` 隐藏系统栏；显示控制层、弹层、长按或离开页面时恢复。亮度写入当前窗口属性，离开播放页恢复原值。
+6. **手势识别与 HUD**：`PlayerGestureLayer`（`ui/components/PlayerGestures.kt`）把单指指针事件与单调时钟翻译为 `PlayerGestureEngine` 的 `Down` / `Move` / `Up` / `Cancel` / `Advance` 事件，按 `nextDeadlineMs` 协程唤醒定时器并在临时倍速态逐帧推进锁定圆环；第二指按下与系统取消转发 `Cancel`。`PlayerGestureHost` 消费效果流映射为播放器动作、`AppHaptics` 触觉与引导计数：双击累加与逐秒位移 HUD 显示累计位移，临时倍速 HUD 显示倍率，下划锁定显示圆环与锁图标，锁定后常驻倍速胶囊点击释放；引导浮层在前 5 次进入临时倍速态时显示（首次约 3 秒、之后约 2 秒），播放设置提供「重置手势引导」。
+7. **横竖屏与旋转过渡**：`ScreenLayoutPolicy` 判定横屏、自适应网格列数与音频封面尺寸；音频页竖屏居中封面 / 标题、控件靠近底栏，横屏左侧封面信息、右侧控制组并按可用高度收缩封面。`MainActivity` 声明 `configChanges="orientation|screenSize|screenLayout|keyboardHidden"`，旋转与窗口尺寸变化不重建 Activity，播放器实例与播放状态跨配置保留；`PlayerScreenLayout` 根容器挂载 `Modifier.playerRotationTransition`（`ui/player/rotation/PlayerRotationTransition.kt`），在「旋转过渡：平滑」时以旧尺寸为首帧、经 `Motion.rotation` 弹簧约 400–600ms 连续过渡到新尺寸，「即时」档与系统移除动画直接到位；过渡期由 `PlayerScreenState.rotationTransitionInProgress` 通知系统栏效果延后切换。常驻细条与完整进度条由同一元素 `PlayerUnifiedSeekBar` 连续过渡，常驻细条不接收点击。
+8. **系统栏与亮度**：视频控制层可见时叠加 30% 黑色遮罩提升控件可读性；视频且控制层隐藏（且无弹层、非长按、未播完）时通过 `WindowInsetsControllerCompat` 隐藏系统栏；显示控制层、弹层、长按或离开页面时恢复；旋转过渡进行中跳过系统栏切换，待过渡结束后统一应用。亮度写入当前窗口属性，离开播放页恢复原值。
 
 ### 应用内自动更新
 
@@ -120,7 +120,7 @@ domain（纯 Kotlin，无 Android 依赖）
 | 0–300% 应用内音量 + PCM16 软件增益 | 同时解决原声过大（低于系统最小）与过小（超系统最大）；与系统音量叠加 | 非 PCM16 输出自动旁路；后续支持 Float PCM 增益与均衡器 |
 | SharedPreferences 存设置 | 字段少、读取同步、实现简单 | 复杂设置迁移时再切 DataStore；当前通过 SettingsCodec 统一解析回退 |
 | 九套浅深主题（含纯黑 OLED）+ CompositionLocal Token + 对比度单测门禁 | 覆盖浅色/深色与非蓝强调色，shadcn/ui 式发丝描边与圆角体系，不改组件 API 即可全局换肤 | 跟随系统明暗与用户自定义主题后续再评估 |
-| 手势与自动化的纯规则抽离到 domain | 双击区域、倍速、增益、定时、布局、设置编解码可 TDD 单测 | Compose 手势层本身仍需仪器测试覆盖 |
+| 手势与自动化的纯规则抽离为纯 Kotlin 状态机与 domain 规则 | `PlayerGestureEngine`（`ui/player/gesture/`）不依赖 Android / Compose / 协程 / 时钟，区域三区、序列判定、逐秒位移节拍、倍速调速与锁定均可 TDD 单测；domain 保留倍速、增益、定时、布局、设置编解码 | Compose 手势翻译层与真机手感仍需仪器测试与真机验证 |
 | 更新源选公开 GitHub Releases | 无需自建服务器、无需在应用内保存 GitHub token；APK 与版本说明集中管理 | 仓库必须公开；使用网页端 302 重定向而非 REST API，避免匿名限流；APK 资产名固定为 app-release.apk；标签版本必须与 APK versionName 一致 |
 | 独立 release 签名密钥 + `scripts/release.sh` | 保证后续 APK 可覆盖安装；发布流程可重复；`versionName` 唯一来源为 `gradle/libs.versions.toml` 的 `appVersionName` | 密钥文件与密码必须本地备份，丢失后无法原地升级 |
 | AndroidX Test Orchestrator 与 Compose 编译器报告 | 仪器测试每用例独立进程并清空包数据；编译器将稳定性与可跳过性报告输出到 `app/build/reports/compose/` | 直接 `adb shell am instrument` 不经过 Orchestrator；报告产物位于 gitignored `build/`，由 CI 可选上传 |
@@ -155,7 +155,7 @@ domain（纯 Kotlin，无 Android 依赖）
   1. **统一焦点环与按压覆盖层、禁用 Material3 ripple**：`OneFrameTheme` 向 `LocalIndication` 注入 `AppFocusIndication`，作为全局唯一按压反馈策略（16% accent + 12% onAccent 按压覆盖层、按 `MaterialTheme.shapes` 推导圆角、TV/键盘下 3dp accent 外圈 + 2dp onAccent 内圈），交互控件经 `clickable/selectable/indication = focusIndication` 复用且不叠加 M3 ripple。M3 `Button`/`FilterChip`/`NavigationBar*` 等自带 ripple/state layer 与固定指示机制，直接替换会破坏统一的按压覆盖层与焦点环门禁。
   2. **TV/键盘可达性**：自建控件统一接入 `tvFocusScale`（TV/键盘输入下 1.05× 焦点放大）、`interactivePointerIcon`（桌面临界手型指针）、确定性初始焦点（`initialFocusGroup`/`rememberInitialScreenFocusRequester`）、弹窗/菜单/弹层关闭后的焦点归还与兜底（`restoreFocusOrFallback`/`moveFocusOrClear`），以及 TV 增强焦点环。M3 默认组件不提供这组焦点契约，需要在每个调用点重新包装。
   3. **跨页面一致性门禁与视觉语言**：九套自建主题（shadcn 式发丝描边、平铺无阴影、自定义圆角/字距）与 `PaletteContrastTest`（文本 ≥4.5:1、非文本 ≥3:1、色觉与表面 ΔL）、`ThemeResourceConsistencyTest`、`DesignSystemGateTest`、`AccessibilityGateTest`、`design-adoption-audit.py`（`bare_alert_dialog`/`bare_outlined_text_field`/`bare_icon_button` 计数与设计 token 棘轮）共同约束跨页面一致性；M3 组件默认色调/形状/字阶/触达尺寸需要逐参数覆盖且难与九套主题的对比度门禁同源，自建共享组件已把 48dp 触达、Role 语义、stateDescription/liveRegion 与焦点环集中在一处维护。
-  4. **Material You 动态配色未启用**：沿用 `docs/design-system.md` §9.6（VIS-A23）的评估结论，不启用系统动态取色（代码中无 `dynamicLightColorScheme`/`dynamicDarkColorScheme` 调用）。原因：壁纸派生色可能引入蓝色/青色系（与既有配色偏好和无蓝门禁冲突）且对比度不可控；九套人工校准主题（含纯黑 OLED）是品牌资产，必须整体通过 `PaletteContrastTest` 的对比度、色弱与表面 ΔL 门禁；当前 Material 3 仅使用九套主题到 `ColorScheme`/`Typography`/`Shapes` 的映射。
+  4. **Material You 动态配色未启用**：沿用 `docs/design-system.md` 的禁用色结论（§1.6），不启用系统动态取色（代码中无 `dynamicLightColorScheme`/`dynamicDarkColorScheme` 调用）。原因：壁纸派生色可能引入蓝色/青色系（与既有配色偏好和无蓝门禁冲突）且对比度不可控；九套人工校准主题（含纯黑 OLED）是品牌资产，必须整体通过 `PaletteContrastTest` 的对比度、色弱与表面 ΔL 门禁；当前 Material 3 仅使用九套主题到 `ColorScheme`/`Typography`/`Shapes` 的映射。
 - **触发重新评估条件**：满足任一条件时重开本 ADR 并评估将特定控件迁移或试点 M3 组件：
   - (a) 进入 `ENG-36` 季度工具链/依赖升级窗口（Compose BOM / Material3 / Kotlin / AGP 升级），且新版 M3 组件提供稳定的无 ripple 指示/焦点环定制钩子、TV/键盘焦点与弹窗焦点管理能力；
   - (b) 自建共享组件在多个页面反复暴露缺陷、无障碍语义缺口或维护成本明显高于 M3 等价组件，或出现不要求 TV/键盘一体的新交互页面；
@@ -169,7 +169,7 @@ domain（纯 Kotlin，无 Android 依赖）
 - **当前基线**：`app/build.gradle.kts` 为 `compileSdk = 36`、`targetSdk = 36`、`minSdk = 26`；`AndroidManifest.xml` 已声明 `android:enableOnBackInvokedCallback="true"`、`android:supportsRtl="true"`，`MainActivity` 声明 `resizeableActivity="true"` 且未锁定 `screenOrientation`。
 - **预测性返回（Android 16 / API 36、Android 17 / API 37）**：Manifest 已启用 `enableOnBackInvokedCallback`；搜索、设置、收藏、目录、导入与播放器页面已使用 `AppNavigationBackHandler`（NavigationEvent）接管返回，播放页在手势进行中按进度预览收起控制层，播放路由另有 `BackHandler`。`targetSdk` 36 已在 API 36 模拟器回归仪器测试；API 37 待评估。
 - **Widget bitmap 内存上限**：按 `glance-appwidget-updates-and-memory` 评估，Android 17（API 37）的 `RemoteViews` 单次更新 bitmap 内存上限为 `6 × width × height` 字节（升级前以官方行为变更文档复核）。当前 `ContinueWatchingWidgetProvider` 只使用文本、矢量图标（`setImageViewResource` 写入 `ic_widget_play`/`ic_widget_pause`）、进度条与纯色背景，**不含任何 bitmap 图片**，未触达上限。若未来加入封面/缩略图/进度图：按 `calculateWidgetMemoryCapBytes(context) / distinctImageCount` 做字节预算，先两阶段下采样并优先 `RGB_565`/`ALPHA_8`，在 `provideGlance`/刷新路径一次性解码共享 `Bitmap`，避免每个部件重复解码。
-- **其他 API 36/37 行为变更核对项**：大屏方向与尺寸可调整性（现有 `resizeableActivity="true"`，横竖屏走系统 Activity 重建并保留导航与可保存状态）、edge-to-edge 系统栏（已 `enableEdgeToEdge()` 与 `safeDrawing` insets）、前台服务类型与后台启动限制（`PlaybackService` 为 `mediaPlayback`，`ScreenRecordingService` 为 `mediaProjection|microphone`）、媒体权限（已声明 `READ_MEDIA_VIDEO`/`READ_MEDIA_AUDIO`/`READ_MEDIA_VISUAL_USER_SELECTED`）与通知权限流程。
+- **其他 API 36/37 行为变更核对项**：大屏方向与尺寸可调整性（现有 `resizeableActivity="true"`，`MainActivity` 声明 `configChanges="orientation|screenSize|screenLayout|keyboardHidden"`，旋转不重建 Activity，播放页画面与控件约 400–600ms 连续过渡并延后切换系统栏）、edge-to-edge 系统栏（已 `enableEdgeToEdge()` 与 `safeDrawing` insets）、前台服务类型与后台启动限制（`PlaybackService` 为 `mediaPlayback`，`ScreenRecordingService` 为 `mediaProjection|microphone`）、媒体权限（已声明 `READ_MEDIA_VIDEO`/`READ_MEDIA_AUDIO`/`READ_MEDIA_VISUAL_USER_SELECTED`）与通知权限流程。
 - **升级结论**：`compileSdk` 与 `targetSdk` 已升至 36，预测性返回、大屏、前台服务与权限在 API 36 模拟器回归仪器测试；API 37 待 Android 17 正式 SDK 与 AGP 支持稳定后按同一流程评估。升级前复跑 `scripts/preflight.sh --with-device-tests`、单元/Lint 与 42 张主题基线对比。
 
 ## Macrobenchmark 启动与滚动基准
@@ -190,5 +190,5 @@ domain（纯 Kotlin，无 Android 依赖）
 - **字幕**：读取同目录同名 `.srt/.ass/.vtt`，Media3 `SubtitleConfiguration` 注入并解析轨道选择；内嵌字幕轨道切换。
 - **播放列表与自动连播**：`playlists` / `playlist_items` 表；顺序/循环/随机策略在 domain 层；播完倒计时下一集。
 - **MediaSession 升级**：用 `MediaSessionService` 替换自定义前台服务，获得通知栏进度条、锁屏与系统媒体中心控制。
-- **自动化测试**：为手势层、底部弹层、主题切换、横竖屏补充 Compose UI / 仪器化测试。
+- **自动化测试**：为手势层、底部弹层、主题切换、横竖屏补充 Compose UI / 仪器化测试，并完成旋转过渡、逐秒位移与锁定圆环的真机体验回归。
 - **媒体库**：搜索、排序、筛选、缩略图时间戳失效校验、SAF 导入。

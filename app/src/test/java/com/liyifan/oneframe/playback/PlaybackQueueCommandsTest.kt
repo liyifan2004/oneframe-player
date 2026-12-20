@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Media3 Player 与主源码 playback（PlaybackQueueCommands/PlaybackQueueCommandHandler、buildQueueAwarePlayerCommands、PlaybackSessionLifecycle）
-[OUTPUT]: 导出 PlaybackQueueCommandsTest（注册转发、未注册安全返回 false、只解除自身注册、多处理器后进先出与注销回退、会话结束广播隔离监听异常）
+[OUTPUT]: 导出 PlaybackQueueCommandsTest（注册转发、未注册安全返回 false、只解除自身注册、多处理器后进先出与注销回退、监听增删与 notifyChanged 广播、会话结束广播隔离监听异常）
 [POS]: test/playback 的 MediaSession 队列命令桥纯规则单元测试；锁定 PL-19 上一首/下一首命令有效转发到当前队列处理器。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -117,5 +117,23 @@ class PlaybackQueueCommandsTest {
         }
         PlaybackSessionLifecycle.notifySessionStopped()
         assertEquals(2, goodCalls)
+    }
+
+    @Test
+    fun remove_listener_and_notify_changed_forward_to_remaining_listeners() {
+        var firstCalls = 0
+        var secondCalls = 0
+        val first: () -> Unit = { firstCalls++ }
+        val second: () -> Unit = { secondCalls++ }
+        PlaybackQueueCommands.addListener(first)
+        PlaybackQueueCommands.addListener(second)
+        PlaybackQueueCommands.notifyChanged()
+        assertEquals(1, firstCalls)
+        assertEquals(1, secondCalls)
+
+        PlaybackQueueCommands.removeListener(first)
+        PlaybackQueueCommands.notifyChanged()
+        assertEquals(1, firstCalls)
+        assertEquals(2, secondCalls)
     }
 }

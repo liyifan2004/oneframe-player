@@ -297,12 +297,12 @@ class ChipFocusGateTest {
             !themeSection.contains("expand =") &&
                 Regex("""Modifier\s*\.weight\(1f\)""").containsMatchIn(themeSection),
         )
-        val speedSheets = codeOnly("ui/player/SpeedSheets.kt")
+        val settingsSheet = codeOnly("ui/player/PlayerSettingsSheet.kt")
         assertTrue(
-            "倍速作用域分段单列用 fillMaxWidth()、并排用 weight(1f) 控制展开且不再传 expand",
-            !speedSheets.contains("expand =") &&
-                speedSheets.contains("Modifier.fillMaxWidth()") &&
-                Regex("""Modifier\s*\.weight\(1f\)""").containsMatchIn(speedSheets),
+            "播放设置分段行用 weight(1f) 控制芯片等宽展开且不再传 expand",
+            !settingsSheet.contains("expand =") &&
+                settingsSheet.contains("Modifier.fillMaxWidth()") &&
+                Regex("""Modifier\s*\.weight\(1f\)""").containsMatchIn(settingsSheet),
         )
     }
 }

@@ -286,26 +286,27 @@ class PlayerRound27StructureTest {
             iconsSection.contains("| `VolumeX` | 静音 | 静音按钮、音量 0 HUD |") &&
                 iconsSection.contains("| `VolumeUp` | 音量 | 音量按钮、音量 HUD、音量设置 |"),
         )
-        val noticeSection = doc.substringAfter("### 11.2 其他反馈通道")
-            .substringBefore("## 12.")
+        val noticeSection = doc.substringAfter("### 11.2 其他反馈通道").substringBefore("## 12.")
         assertTrue(
-            "§11.2 必须登记 HUD 仅播放器覆盖层使用、1.1s 自动消失且不承载可撤销操作",
+            "§11.2 必须登记 HUD 仅播放器覆盖层使用、1.1s 自动消失、锁定倍速胶囊常驻且不承载可撤销操作",
             noticeSection.contains(
-                "| HUD | 播放器瞬时状态（音量、倍速、步进、定时） | 仅播放器覆盖层使用，1.1s 自动消失；不承载可撤销操作。 |",
+                "| HUD | 播放器瞬时状态（音量、位移、倍速、定时） | 仅播放器覆盖层使用；无操作 1.1s 自动消失；锁定倍速胶囊常驻到取消；不承载可撤销操作。 |",
             ),
         )
         val hapticsSection = doc.substringAfter("## 8. 触觉反馈")
             .substringBefore("## 9.")
+        val hapticsText = "进度条拖动只在起步与停止各触发一次 `tap`；逐秒位移每移动 1 秒触发一次 `tap`；" +
+            "临时倍速横向滑动每跨一档触发一次 `tap`；禁止每帧触发。"
         assertTrue(
-            "§8 必须登记连续移动仅在起步与停止各一次 tap 触觉且禁用不触发",
-            hapticsSection.contains("连续移动（长按加速、进度条拖动）只在起步与停止各触发一次 `tap`") &&
-                hapticsSection.contains("禁用、加载中与不可用控件不触发触觉"),
+            "§8 必须登记进度条起步/停止各一次 tap、逐秒位移与临时倍速跨档节拍且禁用不触发",
+            hapticsSection.contains(hapticsText) &&
+                hapticsSection.contains("禁用、加载中与不可用控件不触发触觉。"),
         )
-        val gesturesSection = doc.substringAfter("## 9. 手势语法（播放器）")
-            .substringBefore("## 11.")
+        val gesturesSection = doc.substringAfter("## 9. 手势语法（播放器）").substringBefore("## 11.")
         assertTrue(
-            "§9 必须登记长按倍速与按住快进快退连续加速并显示 HUD",
-            gesturesSection.contains("| 长按任意位置 | 临时倍速 |") &&
+            "§9 必须登记区域手势表中的长按临时倍速与下划锁定倍速并显示累计位移 HUD",
+            gesturesSection.contains("| 全区域 | 长按 | 临时倍速 | 见 §9.3。 |") &&
+                gesturesSection.contains("| 全区域 | 临时倍速态 + 下划 | 锁定倍速 | 见 §9.3。 |") &&
                 gesturesSection.contains("HUD 显示累计位移"),
         )
     }

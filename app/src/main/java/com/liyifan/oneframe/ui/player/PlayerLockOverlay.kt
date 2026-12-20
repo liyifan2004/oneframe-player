@@ -1,13 +1,12 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、focusable、gestures.detectTapGestures、interaction.MutableInteractionSource、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、LaunchedEffect、getValue、remember、rememberUpdatedState）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusProperties、graphics.Color、platform.LocalFocusManager、input.key Key/KeyEventType/key/onPreviewKeyEvent/type、input.pointer.pointerInput、res.stringResource、semantics Role/contentDescription/onClick/role/semantics/stateDescription）、ui.components（AppFocusIconButton、rememberTelevisionOrKeyboardInput）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、MediaOverlayTokens、Spacing）、R.string.player_* 资源、domain（InteractionTiming、PlayerLockPolicy）、kotlinx.coroutines.delay
-[OUTPUT]: 导出 PlayerLockOverlay（BoxScope 锁定态点击捕获、半透明锁徽标与 AppPlayerLayout.unlockButtonSize 解锁浮层）与 PlayerLockEntryButton（控制层 48dp 锁定入口按钮，图标 18dp 与底栏工具行一致，支持 focusUpRequester），以及 internal 纯规则 shouldAutoHideLockOverlay(keyboardOrTelevisionInput, touchExplorationEnabled)
-[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay 并对底层内容做语义与指针模态隔离；锁定后屏蔽常规控制层，仅由它接收单击或 D-pad 确认/方向键显示解锁浮层：触屏手机按 InteractionTiming.LockAutoHideMs 自动隐藏；TV/非触控/键盘输入不自动隐藏；解锁按钮、锁徽标与全屏捕获层各持 FocusRequestTarget 并经 onFocusChanged 记录实际焦点状态，焦点请求统一交 requestFocusWithRetry（等一帧、失败 80ms 重试、仍失败记录 AppLog 并经 moveFocus(Next)/clearFocus 兜底）；解锁浮层可见时聚焦解锁按钮，TV/键盘且解锁浮层隐藏时聚焦可见锁徽标（AppFocusIconButton 焦点环可见），其余情况聚焦全屏捕获层；全屏捕获层仅在解锁按钮与可聚焦锁徽标均不可聚焦时参与焦点遍历，并声明 Role.Button、「显示解锁按钮」contentDescription 与 onClick 点击动作，禁止出现无角色/无名称的空焦点节点；锁定入口、解锁按钮与锁徽标统一复用 AppFocusIconButton 圆形焦点环与 ripple；全屏捕获层使用 MediaOverlayTokens.scrimDense，解锁按钮使用 MediaOverlayTokens.scrimStrong、提示胶囊使用 scrimStrong、锁徽标使用 scrim 底色，配 OverlayTextPrimary 全不透明图标/文字与 overlayText 描边确保亮/暗画面 ≥3:1 可见；全部提示与无障碍文案取自 R.string.player_* 资源。
+[INPUT]: 依赖 Compose foundation（background、border、focusable、gestures.detectTapGestures、interaction.MutableInteractionSource、layout、shape.CircleShape、WindowInsets/safeDrawing/windowInsetsPadding/padding）、runtime（Composable、LaunchedEffect、getValue、remember、rememberUpdatedState）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusProperties、graphics.Color、platform.LocalFocusManager、input.key Key/KeyEventType/key/onPreviewKeyEvent/type、input.pointer.pointerInput、res.stringResource、semantics Role/contentDescription/onClick/role/semantics/stateDescription）、ui.components（AppFocusIconButton、AppIconButton、AppIconButtonOptions、rememberTelevisionOrKeyboardInput）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、MediaOverlayTokens）、R.string.player_* 资源、domain.InteractionTiming、kotlinx.coroutines.delay
+[OUTPUT]: 导出 PlayerLockOverlay（BoxScope 透明锁定点击捕获、屏幕边缘 48dp 圆形解锁入口与 3 秒自动隐藏）与 PlayerLockEntryButton（控制层 48dp 锁定入口按钮，图标 18dp 与底栏工具行一致，支持 focusUpRequester），以及 internal 纯规则 shouldAutoHideLockOverlay(keyboardOrTelevisionInput, touchExplorationEnabled)
+[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay 并对底层内容做语义与指针模态隔离；锁定后画面完全可见、无全屏半透明遮罩与居中大锁徽标，仅在全屏透明捕获层上接收单击或 D-pad 确认/方向键唤出屏幕右下安全区内的 AppIconButton 圆形解锁入口，触屏手机按 InteractionTiming.LockAutoHideMs 自动隐藏，TV/非触控/键盘与触摸探索不自动隐藏；解锁按钮与全屏捕获层经 FocusRequestTarget 记录实际焦点，焦点请求统一交 requestFocusWithRetry（等一帧、失败 80ms 重试、仍失败记录 AppLog 并经 moveFocus(Next)/clearFocus 兜底）；解锁入口可见时聚焦解锁入口，隐藏时聚焦全屏捕获层；捕获层声明 Role.Button、「显示解锁按钮」contentDescription 与 onClick 点击动作；解锁入口使用 MediaOverlayTokens.scrimStrong 圆底、overlayText 描边与 OverlayTextPrimary 图标确保亮/暗画面可见；全部提示与无障碍文案取自 R.string.player_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -15,16 +14,13 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,15 +48,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.InteractionTiming
-import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.AppIconButton
+import com.liyifan.oneframe.ui.components.AppIconButtonOptions
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppPlayerLayout
+import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
-import com.liyifan.oneframe.ui.theme.Spacing
 import kotlinx.coroutines.delay
 
 internal const val LOCK_OVERLAY_AUTO_HIDE_MS: Long = InteractionTiming.LockAutoHideMs
@@ -125,16 +121,10 @@ internal fun BoxScope.PlayerLockOverlay(
     val keyboardOrTelevisionInput = rememberTelevisionOrKeyboardInput()
     val currentOnHideUnlockOverlay by rememberUpdatedState(onHideUnlockOverlay)
     val unlockFocusTarget = remember { FocusRequestTarget() }
-    val lockBadgeFocusTarget = remember { FocusRequestTarget() }
     val overlayFocusTarget = remember { FocusRequestTarget() }
     val focusManager = LocalFocusManager.current
-    val showLockBadge = PlayerLockPolicy.shouldShowLockBadge(
-        locked = locked,
-        controlsVisible = showUnlockButton,
-    )
     val showUnlockLabel = stringResource(R.string.player_show_unlock_button)
-    val lockedShowUnlockState = stringResource(R.string.player_lock_state_locked_tap_show_unlock)
-    val overlayFocusable = !showUnlockButton && !(keyboardOrTelevisionInput && showLockBadge)
+    val overlayFocusable = !showUnlockButton
     val overlayInteractionSource = remember { MutableInteractionSource() }
     val overlayFocusModifier = if (overlayFocusable) {
         Modifier
@@ -163,20 +153,14 @@ internal fun BoxScope.PlayerLockOverlay(
             currentOnHideUnlockOverlay()
         }
     }
-    // 每次唤出解锁浮层或锁定态变化都重新确认焦点落点：解锁浮层可见聚焦解锁按钮；
-    // TV/键盘且浮层隐藏时聚焦可见锁徽标获得焦点环；其余聚焦全屏捕获层。
-    LaunchedEffect(showUnlockButton, showLockBadge, lockOverlayRevision, keyboardOrTelevisionInput) {
-        val target = when {
-            showUnlockButton -> unlockFocusTarget
-            keyboardOrTelevisionInput && showLockBadge -> lockBadgeFocusTarget
-            else -> overlayFocusTarget
-        }
+    // 每次唤出解锁入口或锁定态变化都重新确认焦点落点：入口可见时聚焦解锁入口，隐藏时聚焦全屏捕获层。
+    LaunchedEffect(showUnlockButton, lockOverlayRevision, keyboardOrTelevisionInput) {
+        val target = if (showUnlockButton) unlockFocusTarget else overlayFocusTarget
         requestFocusWithRetry(target, "PlayerLockOverlay", focusManager)
     }
     Box(
         modifier = Modifier
             .matchParentSize()
-            .background(MediaOverlayTokens.scrimDense)
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key.isLockOverlayRevealKey()) {
                     onTapLockedScreen()
@@ -194,17 +178,19 @@ internal fun BoxScope.PlayerLockOverlay(
     if (showUnlockButton) {
         val unlockLabel = stringResource(R.string.player_unlock_controls)
         val lockedTapUnlockState = stringResource(R.string.player_lock_state_locked_tap_unlock)
-        val lockedTapUnlockText = stringResource(R.string.player_locked_tap_to_unlock)
-        Column(
-            modifier = Modifier.align(Alignment.Center),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(AppSpacing.screenHorizontal),
         ) {
-            AppFocusIconButton(
+            AppIconButton(
+                icon = AppIcons.LockOpen,
+                hint = unlockLabel,
                 onClick = onUnlock,
                 modifier = Modifier
-                    .size(AppPlayerLayout.unlockButtonSize)
                     .clip(CircleShape)
-                    .background(MediaOverlayTokens.scrimStrong)
+                    .background(MediaOverlayTokens.scrimStrong, CircleShape)
                     .border(
                         AppComponentTokens.CardBorderWidth,
                         MediaOverlayTokens.overlayText,
@@ -212,68 +198,11 @@ internal fun BoxScope.PlayerLockOverlay(
                     )
                     .then(unlockFocusTarget.modifier())
                     .semantics { stateDescription = lockedTapUnlockState },
-                focusCornerRadius = AppPlayerLayout.unlockButtonCornerRadius,
-            ) {
-                Icon(
-                    imageVector = AppIcons.LockOpen,
-                    contentDescription = unlockLabel,
+                options = AppIconButtonOptions(
+                    circular = true,
+                    iconSize = AppIconSize.s24,
                     tint = MediaOverlayTokens.OverlayTextPrimary,
-                    modifier = Modifier.size(AppIconSize.s28),
-                )
-            }
-            Spacer(Modifier.height(Spacing.s8))
-            Surface(
-                color = MediaOverlayTokens.scrimStrong,
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(
-                    AppComponentTokens.CardBorderWidth,
-                    MediaOverlayTokens.overlayText,
                 ),
-            ) {
-                Text(
-                    text = lockedTapUnlockText,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MediaOverlayTokens.OverlayTextPrimary,
-                    modifier = Modifier.padding(
-                        horizontal = Spacing.s12,
-                        vertical = Spacing.s4,
-                    ),
-                )
-            }
-        }
-    } else if (showLockBadge) {
-        AppFocusIconButton(
-            onClick = onTapLockedScreen,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .size(AppComponentTokens.IconButtonSize)
-                .clip(CircleShape)
-                .background(MediaOverlayTokens.scrim)
-                .border(
-                    AppComponentTokens.CardBorderWidth,
-                    MediaOverlayTokens.overlayText,
-                    CircleShape,
-                )
-                .then(lockBadgeFocusTarget.modifier())
-                .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown &&
-                        event.key != Key.DirectionCenter &&
-                        event.key.isLockOverlayRevealKey()
-                    ) {
-                        onTapLockedScreen()
-                        true
-                    } else {
-                        false
-                    }
-                }
-                .semantics { stateDescription = lockedShowUnlockState },
-            focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
-        ) {
-            Icon(
-                imageVector = AppIcons.Lock,
-                contentDescription = showUnlockLabel,
-                tint = MediaOverlayTokens.OverlayTextPrimary,
-                modifier = Modifier.size(AppIconSize.s20),
             )
         }
     }
