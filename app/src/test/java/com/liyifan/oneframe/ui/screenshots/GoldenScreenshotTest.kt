@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao）、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
-[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 12 组合 × 首页/目录网格/设置外观页/音频播放页共 48 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层、搜索页、目录空态、首页错误态与首页 RTL，共 120 张 golden 截图）
+[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 112 张 golden 截图）
 [POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（浅色默认无标记、深色带 _dark，12 组合矩阵带 mode_accent）、宽度与字体倍率；播放页夹具传入已导入文件夹名以覆盖含文件夹名的路径行与根目录音频路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -73,6 +73,10 @@ import com.liyifan.oneframe.ui.player.AutoMatchDirectoryState
 import com.liyifan.oneframe.ui.player.LocalPlayerMediaType
 import com.liyifan.oneframe.ui.player.PlayerBottomControls
 import com.liyifan.oneframe.ui.player.PlayerCenterControls
+import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackStack
+import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackState
+import com.liyifan.oneframe.ui.player.PlayerSpeedLockRing
+import com.liyifan.oneframe.ui.player.PlayerTemporarySpeedHud
 import com.liyifan.oneframe.ui.player.SubtitleEncodingOption
 import com.liyifan.oneframe.ui.player.TopBarOverlay
 import com.liyifan.oneframe.ui.player.TrackSelectionSheetContent
@@ -87,6 +91,7 @@ import com.liyifan.oneframe.ui.settings.AppearancePreviewCard
 import com.liyifan.oneframe.ui.settings.SettingsCard
 import com.liyifan.oneframe.ui.settings.SettingsOverviewPreviewContent
 import com.liyifan.oneframe.ui.theme.AppLayout
+import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
@@ -273,6 +278,8 @@ class GoldenScreenshotTest {
                                             linkedExternalSubtitle = true,
                                         )
                                         GoldenScreen.VIDEO_CONTROLS -> VideoPlayerControlsSample(videoItem, videoFolderName)
+                                        GoldenScreen.SPEED_HUD_GUIDE -> SpeedHudSample(lockInProgress = false)
+                                        GoldenScreen.SPEED_HUD_LOCK -> SpeedHudSample(lockInProgress = true)
                                         GoldenScreen.SEARCH -> SearchSample(searchViewModel)
                                         GoldenScreen.FOLDER_EMPTY -> FolderEmptySample(folderEmptyState)
                                         GoldenScreen.HOME_ERROR -> HomeSample(HomeUiState.Error)
@@ -357,6 +364,18 @@ class GoldenScreenshotTest {
                 )
             }
             FONT_SCALES.forEach { (fontLabel, fontScale) ->
+                capture(
+                    screen = GoldenScreen.SPEED_HUD_GUIDE,
+                    appearance = darkAppearance,
+                    fontScale = fontScale,
+                    fileName = "player_speed_hud_guide_w400dp_font$fontLabel.png",
+                )
+                capture(
+                    screen = GoldenScreen.SPEED_HUD_LOCK,
+                    appearance = darkAppearance,
+                    fontScale = fontScale,
+                    fileName = "player_speed_hud_lock_w400dp_font$fontLabel.png",
+                )
                 capture(
                     screen = GoldenScreen.FOLDER_EMPTY,
                     appearance = lightAppearance,
@@ -648,6 +667,36 @@ class GoldenScreenshotTest {
                 onTimerClick = {},
                 darkOverlay = true,
                 modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+
+    @Composable
+    private fun SpeedHudSample(lockInProgress: Boolean) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MediaOverlayTokens.SubtitlePreviewBackground),
+        ) {
+            PlayerGestureFeedbackStack(
+                state = PlayerGestureFeedbackState(
+                    guideVisible = !lockInProgress,
+                    guideFirstTime = false,
+                    lockInProgress = lockInProgress,
+                ),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = AppPlayerLayout.recordingIndicatorTop),
+                speedCapsule = {
+                    PlayerTemporarySpeedHud(visible = true, speed = 2f)
+                },
+                lockRing = {
+                    PlayerSpeedLockRing(
+                        visible = lockInProgress,
+                        progress = if (lockInProgress) 0.6f else 0f,
+                        locked = false,
+                    )
+                },
             )
         }
     }
@@ -997,6 +1046,8 @@ class GoldenScreenshotTest {
         TRACK_SELECTION_NO_EXTERNAL("track_selection_no_external"),
         TRACK_SELECTION_LINKED("track_selection_linked_subtitle"),
         VIDEO_CONTROLS("player_video_controls"),
+        SPEED_HUD_GUIDE("player_speed_hud_guide"),
+        SPEED_HUD_LOCK("player_speed_hud_lock"),
         SEARCH("search"),
         FOLDER_EMPTY("folder_empty"),
         HOME_ERROR("home_error"),

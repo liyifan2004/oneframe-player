@@ -9,7 +9,7 @@
 | 触摸容差 | ✅ | 手势方向判定使用系统 `ViewConfiguration.touchSlop`；临时倍速态另有 12dp 滑动死区（`ui/components/PlayerGestures.kt`、`ui/player/gesture/PlayerGestureTuning.kt`） |
 | 滞回机制 | ⬜ | 目前靠磁吸与轴锁定避免抖动；如需可对音量/亮度手势加边界滞回 |
 | 输入缓冲 | ✅ | 导入有 `isImporting` 守卫与按钮禁用；播放/暂停乐观更新即时响应（`ImportViewModel`、`PlayerScreen`） |
-| 手势消歧 | ✅ | 先按画面宽度三等分判左 / 中 / 右区，再判类型；左 / 右区单击延迟 200ms 判定显隐，中区不延迟；单击抬起后 600ms 内同区域再按并保持 ≥250ms 进入逐秒位移；长按 250ms 进入临时倍速；双击后 1.2s 内同区点击累加步长；拖动超过 `touchSlop` 后才分流横向进度与左亮度 / 右音量（`ui/player/gesture/`、`ui/components/PlayerGestures.kt`） |
+| 手势消歧 | ✅ | 先按画面宽度三等分判左 / 中 / 右区，再判类型；全区域单击统一延迟 250ms 判定显隐，窗口内第二击判双击，单击生效后该次点击永久失去双击资格；单击抬起后 600ms 内同区域再按并保持 ≥250ms 进入逐秒位移；长按 250ms 进入临时倍速；双击后 1.2s 内同区点击累加步长；拖动超过 `touchSlop` 后才分流横向进度与左亮度 / 右音量（`ui/player/gesture/`、`ui/components/PlayerGestures.kt`） |
 | 指针捕获 | ✅ | Compose `pointerInput` 隐式捕获，拖出控件外仍持续收到事件；进度比例夹在 0..1（`PlayerSeekBar.kt`） |
 | 指针取消 | ✅ | 系统取消与第二指按下回滚当前手势并清理状态，逐秒位移离开时发出恢复播放效果（`ui/player/gesture/PlayerGesturePressHandlers.kt`、`ui/components/PlayerGestures.kt`） |
 | 触觉反馈 | ✅ | `AppHaptics` 四档：双击累加每次位移一次 `tap`，逐秒位移每移动 1 秒一次 `tap`（同一档），临时倍速每跨一档一次 `tap`，锁定倍速确认一次 `select`；锁定与触觉开关门控（`ui/components/AppHaptics.kt`、`ui/player/PlayerGestureHost.kt`） |

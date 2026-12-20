@@ -185,7 +185,8 @@ class PlayerGestureLayerLandscapeTest {
             click(center)
         }
         waitForEffect(recorder) { it == PlayerGestureEffect.TogglePlayPause }
-        assertEquals(1, recorder.effects().count { it.effect == PlayerGestureEffect.ToggleControls })
+        assertEquals(0, recorder.effects().count { it.effect == PlayerGestureEffect.ToggleControls })
+        assertEquals(2, recorder.effects().count { it.effect == PlayerGestureEffect.HapticPress })
         assertTrue("中区双击不得产生位移", recorder.seekEffects().isEmpty())
     }
 

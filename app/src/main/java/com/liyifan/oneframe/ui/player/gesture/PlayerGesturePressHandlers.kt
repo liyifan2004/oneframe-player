@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 PlayerGestureState、PlayerGestureConfig、PlayerGestureGeometry、PlayerGestureEffect、PlayerGestureUiState、PlayerGestureZone、PlayerGestureTuning、PlayerGestureTapHandlers、PlayerGestureSpeedHandlers 与 kotlin.math（abs/hypot）
 [OUTPUT]: 导出 PlayerGesturePressHandlers（handleDown、handleMove、handleUp、handleCancel）
-[POS]: ui/player/gesture 的指针手势路由：按下时判定区域、序列窗口与累加窗口，越过 touchSlop 后分流为横向进度拖动或左亮度/右音量竖向调节，抬起结算点击或提交/结束拖动，取消与第二指回滚当前手势；离开逐秒位移时发出 StepSeekExit。
+[POS]: ui/player/gesture 的指针手势路由：主指针按下即发出 HapticPress（第二指不触发）并判定双击候选、序列窗口与累加窗口，越过 touchSlop 后分流为横向进度拖动或左亮度/右音量竖向调节，抬起结算点击或提交/结束拖动，取消与第二指回滚当前手势；离开逐秒位移时发出 StepSeekExit。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,7 +11,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 internal object PlayerGesturePressHandlers {
-    /** 指针按下：已在按下状态则视为第二指并回滚；否则登记新按压并判定累加或序列第二击候选。 */
+    /** 指针按下：已在按下状态则视为第二指并回滚；否则登记新按压、发出 HapticPress 并判定双击候选、累加或序列候选。 */
     fun handleDown(
         state: PlayerGestureState,
         config: PlayerGestureConfig,
@@ -29,11 +29,14 @@ internal object PlayerGesturePressHandlers {
             state.pressIgnored = false
             state.accumulationPress = false
             state.sequenceCandidate = false
+            state.doubleTapCandidate = false
             state.clearPointer()
             return
         }
         beginPress(state, geometry, x, y, timeMs)
-        PlayerGestureTapHandlers.cancelPendingToggle(state)
+        effects += PlayerGestureEffect.HapticPress
+        val doubleTapCandidate = state.doubleTapEligible && state.lastTapZone == state.downZone
+        PlayerGestureTapHandlers.cancelPendingSingleTap(state)
         val zone = state.downZone
         val continuesAccumulation = state.phase == PlayerGestureUiState.Phase.ACCUMULATING &&
             zone == state.accumulationZone &&
@@ -44,6 +47,7 @@ internal object PlayerGesturePressHandlers {
         }
         if (state.phase == PlayerGestureUiState.Phase.ACCUMULATING) state.clearAccumulation()
         state.settleToRest()
+        state.doubleTapCandidate = doubleTapCandidate
         val previousZone = state.lastTapZone
         val withinWindow = previousZone == zone &&
             timeMs - state.lastTapUpTimeMs <= PlayerGestureTuning.SEQUENCE_WINDOW_MS
@@ -235,6 +239,7 @@ internal object PlayerGesturePressHandlers {
         state.pressIgnored = false
         state.accumulationPress = false
         state.sequenceCandidate = false
+        state.doubleTapCandidate = false
         state.ignoringPointer = false
         state.downZone = null
     }

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖同包 PlayerGestureTuning、PlayerGestureUiState、PlayerGestureZone、VerticalAdjustTarget
-[OUTPUT]: 导出 internal 可变状态容器 PlayerGestureState（含锁定圆环填充标志 lockDownActive、settleToRest、clearPointer、resetAll、clearLastTap、clearAccumulation 与 snapshot）
+[OUTPUT]: 导出 internal 可变状态容器 PlayerGestureState（含待定单击截止时刻 pendingTapDeadlineMs、双击资格 doubleTapEligible、双击第二击候选 doubleTapCandidate、锁定圆环填充标志 lockDownActive、settleToRest、clearPointer、resetAll、clearLastTap、clearAccumulation 与 snapshot）
 [POS]: ui/player/gesture 状态机的唯一可变会话数据。各手势处理器对象只读写此容器，引擎对外经 snapshot 暴露不可变 PlayerGestureUiState。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,9 +23,17 @@ internal class PlayerGestureState {
     var lastY: Float = 0f
     var pointerXPx: Float? = null
     var pointerYPx: Float? = null
-    var pendingToggleDeadlineMs: Long? = null
+
+    /** 待定单击截止时刻：抬起后等待单击判定延迟，到期发出 ToggleControls。 */
+    var pendingTapDeadlineMs: Long? = null
     var lastTapZone: PlayerGestureZone? = null
     var lastTapUpTimeMs: Long = 0L
+
+    /** 双击资格：最近一次待定单击是否仍可作为双击第一击；该单击生效后对本次点击永久置假。 */
+    var doubleTapEligible: Boolean = false
+
+    /** 当前按压是否为双击第二击候选：按下时上一单击仍在待定窗口内且同区。 */
+    var doubleTapCandidate: Boolean = false
     var accumulationZone: PlayerGestureZone? = null
     var accumulationMs: Long = 0L
     var lastClickTimeMs: Long = 0L
@@ -71,6 +79,7 @@ internal class PlayerGestureState {
     fun clearLastTap() {
         lastTapZone = null
         lastTapUpTimeMs = 0L
+        doubleTapEligible = false
     }
 
     fun clearAccumulation() {
@@ -97,9 +106,11 @@ internal class PlayerGestureState {
         lastY = 0f
         pointerXPx = null
         pointerYPx = null
-        pendingToggleDeadlineMs = null
+        pendingTapDeadlineMs = null
         lastTapZone = null
         lastTapUpTimeMs = 0L
+        doubleTapEligible = false
+        doubleTapCandidate = false
         accumulationZone = null
         accumulationMs = 0L
         lastClickTimeMs = 0L

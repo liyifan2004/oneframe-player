@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 PlayerGestureConfig、PlayerGestureEffect、PlayerGestureUiState 与测试驱动 PlayerGestureTestDriver
-[OUTPUT]: 导出 PlayerGestureStepSeekTest（单击后长按逐秒位移的 StepSeekEnter/StepSeekExit 效果、起步 0.5s 与 0.3/0.2/0.15/0.12/0.10s 加速封顶、左右方向、跨帧补发、600ms 窗口边界与换区、关闭开关与移动忽略、取消/第二指退出测试）
+[OUTPUT]: 导出 PlayerGestureStepSeekTest（单击后长按逐秒位移的 StepSeekEnter/StepSeekExit 效果、起步 0.5s 与 0.3/0.2/0.15/0.12/0.10s 加速封顶、左右方向、跨帧补发、单击生效后 600ms 窗口边界与换区、关闭开关与移动忽略、取消/第二指退出测试）
 [POS]: ui/player/gesture 的逐秒位移单元测试。锁定节奏表、HUD 累计位移符号、松手即停与序列窗口分流。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -92,8 +92,9 @@ class PlayerGestureStepSeekTest {
     @Test
     fun stepSeek_secondPressAt600msBoundaryStillEntersStepSeek() {
         val driver = PlayerGestureTestDriver()
-        driver.tap(50f, 100f, 0L, 40L)
-        driver.down(50f, 100f, 640L)
+        assertTrue(driver.tap(50f, 100f, 0L, 40L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.advance(290L))
+        assertEquals(listOf(PlayerGestureEffect.HapticPress), driver.down(50f, 100f, 640L))
         assertEquals(listOf(PlayerGestureEffect.StepSeekEnter), driver.advance(890L))
         assertEquals(PlayerGestureUiState.Phase.STEP_SEEK, driver.state.phase)
         assertEquals(1_140L, driver.engine.nextDeadlineMs())
@@ -102,8 +103,9 @@ class PlayerGestureStepSeekTest {
     @Test
     fun stepSeek_secondPressAfter600msBecomesTemporarySpeed() {
         val driver = PlayerGestureTestDriver()
-        driver.tap(50f, 100f, 0L, 40L)
-        driver.down(50f, 100f, 641L)
+        assertTrue(driver.tap(50f, 100f, 0L, 40L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.advance(290L))
+        assertEquals(listOf(PlayerGestureEffect.HapticPress), driver.down(50f, 100f, 641L))
         val effects = driver.advance(891L)
         assertEquals(listOf(PlayerGestureEffect.TemporarySpeedEnter(2f)), effects)
         assertEquals(PlayerGestureUiState.Phase.SPEED_ADJUST, driver.state.phase)
@@ -112,28 +114,32 @@ class PlayerGestureStepSeekTest {
     @Test
     fun stepSeek_differentZoneSecondPressBecomesTemporarySpeed() {
         val driver = PlayerGestureTestDriver()
-        driver.tap(50f, 100f, 0L, 40L)
-        driver.down(250f, 100f, 100L)
+        assertTrue(driver.tap(50f, 100f, 0L, 40L).isEmpty())
+        val downEffects = driver.down(250f, 100f, 100L)
+        assertEquals(listOf(PlayerGestureEffect.HapticPress), downEffects)
         val effects = driver.advance(350L)
         assertEquals(listOf(PlayerGestureEffect.TemporarySpeedEnter(2f)), effects)
         assertEquals(PlayerGestureUiState.Phase.SPEED_ADJUST, driver.state.phase)
+        assertTrue((downEffects + effects).none { it == PlayerGestureEffect.ToggleControls })
     }
 
     @Test
     fun stepSeek_centerSecondHoldBecomesTemporarySpeed() {
         val driver = PlayerGestureTestDriver()
-        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.tap(150f, 100f, 0L, 30L))
-        driver.down(150f, 100f, 100L)
+        assertTrue(driver.tap(150f, 100f, 0L, 30L).isEmpty())
+        val downEffects = driver.down(150f, 100f, 100L)
+        assertEquals(listOf(PlayerGestureEffect.HapticPress), downEffects)
         val effects = driver.advance(350L)
         assertEquals(listOf(PlayerGestureEffect.TemporarySpeedEnter(2f)), effects)
         assertEquals(PlayerGestureUiState.Phase.SPEED_ADJUST, driver.state.phase)
+        assertTrue((downEffects + effects).none { it == PlayerGestureEffect.ToggleControls })
     }
 
     @Test
     fun stepSeekDisabled_treatsSecondHoldAsTemporarySpeed() {
         val driver = PlayerGestureTestDriver(PlayerGestureConfig(stepSeekEnabled = false))
-        driver.tap(50f, 100f, 0L, 40L)
-        driver.down(50f, 100f, 100L)
+        assertTrue(driver.tap(50f, 100f, 0L, 40L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.HapticPress), driver.down(50f, 100f, 100L))
         val effects = driver.advance(350L)
         assertEquals(listOf(PlayerGestureEffect.TemporarySpeedEnter(2f)), effects)
         assertEquals(PlayerGestureUiState.Phase.SPEED_ADJUST, driver.state.phase)
