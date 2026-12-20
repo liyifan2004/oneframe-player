@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3 Text、focus、platform（LocalDensity/LocalFocusManager/LocalSoftwareKeyboardController）、saveable（rememberSaveable）、semantics（LiveRegionMode/liveRegion/semantics）、TextOverflow、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖 ui.components（AppSearchField、AppSearchFieldOptions、FilterToggleChip、rememberTelevisionOrKeyboardInput、Modifier.releaseFocusOnBack、requestFocusBestEffort、moveFocusOrClear）、domain.ScreenLayoutPolicy 与 ui.theme（AppSpacing/Spacing/AppTextStyles/appDesignPalette/tabular）
-[OUTPUT]: 导出内部 FolderSearchInput（基于 W0 AppSearchField：清除按钮与前置搜索图标由组件内置并携带 clearHint，自动聚焦仅在 autoFocus 由用户点击展开且未处理、搜索词为空、触屏输入时下一帧经 requestFocusBestEffort 聚焦并弹软键盘，失败 moveFocusOrClear 兜底，处理状态经 rememberSaveable 保留使旋转恢复/已有搜索词不自动弹键盘；TV/键盘输入不自动弹 IME 且 Back/Escape 先释放输入焦点；IME 搜索提交经 AppSearchFieldOptions.keyboardActions 清焦隐藏键盘或保持 TV/键盘焦点）、纯规则 shouldAutoFocusFolderSearch、shouldStackFolderSearchOptionsMeta 与 FolderSearchOptionsRow（「包含子文件夹」ChoiceChip 与结果计数）
+[OUTPUT]: 导出内部 FolderSearchInput（基于 W0 AppSearchField：清除按钮与前置搜索图标由组件内置并携带 clearHint，自动聚焦仅在 autoFocus 由用户点击展开且未处理、搜索词为空、触屏输入时下一帧经 requestFocusBestEffort 聚焦并弹软键盘，失败 moveFocusOrClear 兜底，处理状态经 rememberSaveable 保留使旋转恢复/已有搜索词不自动弹键盘；清除分支清空查询后经 requestInputFocus 回焦输入框，触屏聚焦成功才弹软键盘、TV/键盘不弹 IME；TV/键盘输入不自动弹 IME 且 Back/Escape 先释放输入焦点；IME 搜索提交经 AppSearchFieldOptions.keyboardActions 清焦隐藏键盘或保持 TV/键盘焦点）、纯规则 shouldAutoFocusFolderSearch、shouldStackFolderSearchOptionsMeta 与 FolderSearchOptionsRow（「包含子文件夹」ChoiceChip 与结果计数）
 [POS]: ui/folder 的目录内搜索控件层。FolderScreen 在展开搜索时挂载搜索输入框与搜索选项行，仅点击展开传 autoFocus = true 并在处理后回调清除；搜索输入框复用 W0 AppSearchField（surfaceSunken 底、focusRing 聚焦描边、内置清除 AppIconButton 带说明），FolderSearchInput 只保留自动聚焦与焦点归还胶水逻辑；「包含子文件夹」开关芯片复用共享 FilterToggleChip（toggleable Role.Switch，不重复 stateDescription），结果计数使用复数资源，仅在正结果数时播报 polite liveRegion，零结果交给空态单一播报；字体倍率 ≥1.3× 时结果计数经 shouldStackFolderSearchOptionsMeta 下移到开关芯片下一行独占整行并允许两行省略，360dp 2.0× 中英完整可读。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -77,9 +77,12 @@ internal fun FolderSearchInput(
     val keyboardController = LocalSoftwareKeyboardController.current
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     val focusScope = rememberCoroutineScope()
-    val requestInputFocus: () -> Unit = {
+    val requestInputFocus: (Boolean) -> Unit = { showKeyboard ->
         focusScope.launch {
-            if (!focusRequester.requestFocusBestEffort()) {
+            val focused = focusRequester.requestFocusBestEffort()
+            if (focused) {
+                if (showKeyboard) keyboardController?.show()
+            } else {
                 focusManager.moveFocusOrClear()
             }
         }
@@ -107,6 +110,7 @@ internal fun FolderSearchInput(
         onValueChange = { newValue ->
             if (newValue.isEmpty()) {
                 onClearQuery()
+                requestInputFocus(!televisionOrKeyboardInput)
             } else {
                 onQueryChange(newValue)
             }
@@ -135,7 +139,7 @@ internal fun FolderSearchInput(
                     if (!televisionOrKeyboardInput) {
                         focusManager.clearFocus()
                     } else {
-                        requestInputFocus()
+                        requestInputFocus(false)
                     }
                 },
             ),

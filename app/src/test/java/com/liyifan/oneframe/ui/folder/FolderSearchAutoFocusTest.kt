@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui.folder.shouldAutoFocusFolderSearch、FolderSearchBar.kt、FolderScreen.kt 源码
-[OUTPUT]: 导出 FolderSearchAutoFocusTest（自动聚焦纯规则 1 个用例、FolderSearchInput 仅在用户点击展开且无搜索词时触屏聚焦并复用 W0 AppSearchField 的源码门禁 1 个用例、FolderRoute 仅在 onOpenSearch 置位 searchAutoFocus 并清除的源码门禁 1 个用例）
-[POS]: test/ui/folder 的目录搜索键盘门禁。锁定旋转恢复、返回或已有搜索词时不自动聚焦弹出软键盘，仅触屏点击搜索图标首次展开触发；搜索输入复用 W0 AppSearchField（内置清除按钮带 clearHint），FolderSearchInput 只保留自动聚焦与焦点归还胶水并移除旧 AppOutlinedTextField/AppFocusIconButton 实现。
+[OUTPUT]: 导出 FolderSearchAutoFocusTest（自动聚焦纯规则 1 个用例、FolderSearchInput 仅在用户点击展开且无搜索词时触屏聚焦并复用 W0 AppSearchField 的源码门禁 1 个用例、目录与导入搜索清除后按输入模式回焦且仅触屏聚焦成功弹软键盘的源码门禁 1 个用例、FolderRoute 仅在 onOpenSearch 置位 searchAutoFocus 并清除的源码门禁 1 个用例）
+[POS]: test/ui/folder 的目录搜索键盘门禁。锁定旋转恢复、返回或已有搜索词时不自动聚焦弹出软键盘，仅触屏点击搜索图标首次展开触发；清除分支清空查询后复用 requestInputFocus 回焦输入框，触屏聚焦成功才弹软键盘、TV/键盘不弹 IME；搜索输入复用 W0 AppSearchField（内置清除按钮带 clearHint），FolderSearchInput 只保留自动聚焦与焦点归还胶水并移除旧 AppOutlinedTextField/AppFocusIconButton 实现。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -77,6 +77,34 @@ class FolderSearchAutoFocusTest {
                 code.contains("AppFocusIconButton") ||
                 code.contains("trailingIcon ="),
         )
+    }
+
+    @Test
+    fun folder_and_import_search_refocus_after_clear_and_only_show_ime_on_touch() {
+        val folder = codeOf("ui/folder/FolderSearchBar.kt")
+        val import = codeOf("ui/importflow/ImportSearchBar.kt")
+        assertTrue(
+            "目录搜索清除分支必须清空查询后按输入模式回焦，触屏聚焦成功才弹软键盘",
+            Regex(
+                """if \(newValue\.isEmpty\(\)\) \{\s*onClearQuery\(\)\s*requestInputFocus\(!televisionOrKeyboardInput\)\s*\}""",
+            ).containsMatchIn(folder),
+        )
+        assertTrue(
+            "导入搜索清除为空后必须按输入模式回焦，触屏聚焦成功才弹软键盘",
+            Regex(
+                """if \(newValue\.isEmpty\(\) && query\.isNotEmpty\(\)\) \{\s*requestInputFocus\(!televisionOrKeyboardInput\)\s*\}""",
+            ).containsMatchIn(import),
+        )
+        for ((name, code) in listOf("FolderSearchBar" to folder, "ImportSearchBar" to import)) {
+            assertTrue(
+                "$name 回焦必须经 requestFocusBestEffort 判定、失败 moveFocusOrClear 兜底，仅聚焦成功且 showKeyboard 时弹软键盘",
+                code.contains("val requestInputFocus: (Boolean) -> Unit = { showKeyboard ->") &&
+                    code.contains("val focused = focusRequester.requestFocusBestEffort()") &&
+                    code.contains("if (showKeyboard) keyboardController?.show()") &&
+                    code.contains("focusManager.moveFocusOrClear()") &&
+                    code.contains("requestInputFocus(false)"),
+            )
+        }
     }
 
     @Test
