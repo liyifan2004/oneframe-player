@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose（AnimatedVisibility、fadeIn/fadeOut、slideInVertically/slideOutVertically、Scaffold、FlowRow、布局/滚动/语义/图标尺寸）、lifecycle-runtime-compose、saveable、ui.components（AppTopBar、AppIconButton、AppIconButtonOptions、AppTextButton、AppPrimaryButton、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、AppNavigationBackHandler、焦点/窗口尺寸/焦点归还辅助）、ui.notice（AppNotice、LocalAppNoticeController）、ui.navigation.AppTopBarObstruction、ui.player.PlaybackQueueHandoff、ui.theme（AppComponentTokens、AppIcons、AppSpacing、AppTextStyles、Motion、Spacing、OneFrameTheme、appDesignPalette）、data、domain 与 R.string/R.plurals 的 folder_* 字符串资源；依赖同包状态、控制器、消息（resolveText）、控件、内容、搜索栏、FolderDualPane、shouldShowFolderDualPane、FolderSelectionActionBar 与播放列表导入导出
+[INPUT]: 依赖 Compose（AnimatedVisibility、fadeIn/fadeOut、slideInVertically/slideOutVertically、Scaffold、FlowRow、布局/滚动/语义/图标尺寸）、lifecycle-runtime-compose、saveable、ui.components（AppTopBar、AppIconButton、AppIconButtonOptions、AppTextButton、AppPrimaryButton、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、AppNavigationBackHandler、焦点/窗口尺寸/焦点归还辅助）、ui.notice.LocalAppNoticeController、ui.navigation.AppTopBarObstruction、ui.player.PlaybackQueueHandoff、ui.theme（AppComponentTokens、AppIcons、AppSpacing、AppTextStyles、Motion、Spacing、OneFrameTheme、appDesignPalette）、data、domain 与 R.string/R.plurals 的 folder_* 字符串资源；依赖同包状态、控制器、消息（toNotice）、控件、内容、搜索栏、FolderDualPane、shouldShowFolderDualPane、FolderSelectionActionBar 与播放列表导入导出
 [OUTPUT]: 导出 FolderRoute（含 onOpenHidden 前往隐藏媒体页回调）、internal FolderScreen（含仅在点击展开时置位的 searchAutoFocus 与处理回调，支持外部注入 searchButtonFocusRequester 作为关闭弹窗的持久锚点）与 internal FolderUiActions（收敛目录页全部交互回调含 onOpenHidden）与 internal shouldCollapseFolderSearch；internal FolderScrollMemory（按不含布局后缀的记忆键保存布局形态、索引、偏移与首个可见媒体 id 锚点）；文件内私有 buildBreadcrumbs、空目录 @Preview 与展开宽度双窗格 @Preview
-[POS]: ui/folder 的目录浏览页顶层编排。顶栏经同一 AppTopBar 在浏览态与多选态间就地切换：浏览态标题为当前目录名、副标题为当前目录子树可见媒体数复数资源并展示播放队列菜单（QueueMusic 触发器、PlaylistPlay 播放全部、Shuffle 随机播放、Download 导出、FileUpload 导入，加载中/失败/不存在或 folder 为空时隐藏）与搜索图标按钮；多选态标题为已选数量、副标题保留当前目录相对路径（根目录取导入文件夹显示名或内部存储名，子目录取 currentPath），返回回退为退出多选，顶栏无队列与搜索操作；搜索、视图切换与多选底栏图标按钮全部使用 W0 AppIconButton 并传必填 hint，状态切换共享同一元素。搜索展开状态、上次路径与 searchAutoFocus 经 rememberSaveable 保留，仅 shouldCollapseFolderSearch 判定 currentPath 实际变化时收起搜索，searchAutoFocus 仅用户点击搜索图标时置位并在处理/关闭/收起/进入多选后清除。工具栏经 FlowRow 排列共享 AppSortMenu（footer 承载文件夹按名称排序说明）、视图切换 AppIconButton、FolderFilterToggle 与进入多选文本按钮，横向/纵向间距 AppSpacing.controlGap，窄屏与大字号自动换行不挤压；筛选面板经 AnimatedVisibility 以 Motion.Enter/Motion.Exit 淡入淡出并以 Motion.shortSpring<IntOffset>()/Motion.microSpring<IntOffset>() 位移显隐，展开时隐藏单栏列表头筛选摘要行；双窗格右栏筛选摘要在其面板展开时隐藏且面板状态由 dualPaneFiltersExpanded 控制。面包屑与筛选摘要经 listHeader 移入 Lazy 列表首项，双窗格 dualPaneHeader 承载右栏筛选摘要与 FilterChipsRow。目录页不再自建 Snackbar 宿主：FolderRoute 以 collectLatest 收集 viewModel.messages，经 FolderMessage.resolveText(context) 解析后以 AppNotice.plain 投递 LocalAppNoticeController，由根部唯一 AppNoticeHost 呈现；可逆操作（移除单条/批量、隐藏、重置进度、标记已看/未看）直接执行不弹确认，单条移除直连 viewModel.removeMedia，撤销由 data.undo 基座与全局提示宿主负责。多选底栏经 Scaffold bottomBar 与 AnimatedVisibility（Motion.Enter/Motion.Exit）挂载 FolderSelectionActionBar（W0 SelectionActionBar 固定高度，主操作收藏、标签、更多、移除，低频重命名/全选/标记已看/未看/隐藏收进更多菜单），进入多选时聚焦更多菜单触发器。系统返回经 AppNavigationBackHandler 仅在存在弹层/多选/搜索/子目录时启用并消费完整进度后按待确认导入→标题编辑→标签弹层→多选→搜索→上级目录优先级处理，顶栏返回与系统返回都直接返回上级目录。加载失败/不存在/空目录全屏空态可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距，空目录面包屑保留顶部与横向安全区，内容可滚到系统栏后且不叠加 imePadding；空目录态仅当当前目录直属 hiddenCount 大于 0 时展示隐藏说明与前往隐藏媒体主按钮（onOpenHidden）。展开宽度经 rememberAppWindowSize 与 shouldShowFolderDualPane(windowSize.widthClass, uiState.isSearchActive, searchExpanded) 判定，叶目录不再整块卸载双窗格，传入 leftPaneVisible = !isSearchActive && !searchExpanded；右栏复用网格或列表渲染 uiState.items 与 dualPaneHeader，多选、队列、导出与播放交接统一使用 uiState.items。搜索展开时测量搜索块高度换算 dp 并经 SideEffect 写入 AppTopBarObstruction.extraHeightDp，关闭或离开页面重置 0。标签弹层经 rememberFocusReturnOnDismiss 与 returnFocusRequester 归还实际触发节点；单条重命名透传实际触发 requester 并在旋转后按选择模式回退多选更多触发器或搜索按钮持久锚点；paneTitle、首项焦点与返回补充、滚动记忆 FolderScrollMemory、空态与筛选空态保持既有行为；支持单条媒体长按菜单直出重命名/编辑标签/隐藏/移除；FolderScreen 通过 FolderUiActions 保持无状态可预览，TV/键盘下按错误态/空态动作与内容首项请求初始焦点。 页面级预览经 OneFrameTheme(appearance = AppAppearance()) 组合主题。
+[POS]: ui/folder 的目录浏览页顶层编排。顶栏经同一 AppTopBar 在浏览态与多选态间就地切换：浏览态标题为当前目录名、副标题为当前目录子树可见媒体数复数资源并展示播放队列菜单（QueueMusic 触发器、PlaylistPlay 播放全部、Shuffle 随机播放、Download 导出、FileUpload 导入，加载中/失败/不存在或 folder 为空时隐藏）与搜索图标按钮；多选态标题为已选数量、副标题保留当前目录相对路径（根目录取导入文件夹显示名或内部存储名，子目录取 currentPath），返回回退为退出多选，顶栏无队列与搜索操作；搜索、视图切换与多选底栏图标按钮全部使用 W0 AppIconButton 并传必填 hint，状态切换共享同一元素。搜索展开状态、上次路径与 searchAutoFocus 经 rememberSaveable 保留，仅 shouldCollapseFolderSearch 判定 currentPath 实际变化时收起搜索，searchAutoFocus 仅用户点击搜索图标时置位并在处理/关闭/收起/进入多选后清除。工具栏经 FlowRow 排列共享 AppSortMenu（footer 承载文件夹按名称排序说明）、视图切换 AppIconButton、FolderFilterToggle 与进入多选文本按钮，横向/纵向间距 AppSpacing.controlGap，窄屏与大字号自动换行不挤压；筛选面板经 AnimatedVisibility 以 Motion.Enter/Motion.Exit 淡入淡出并以 Motion.shortSpring<IntOffset>()/Motion.microSpring<IntOffset>() 位移显隐，展开时隐藏单栏列表头筛选摘要行；双窗格右栏筛选摘要在其面板展开时隐藏且面板状态由 dualPaneFiltersExpanded 控制。面包屑与筛选摘要经 listHeader 移入 Lazy 列表首项，双窗格 dualPaneHeader 承载右栏筛选摘要与 FilterChipsRow。目录页不再自建 Snackbar 宿主：FolderRoute 以 collectLatest 收集 viewModel.messages，经 FolderMessage.toNotice 映射为资源 AppNotice 投递 LocalAppNoticeController，由根部唯一 AppNoticeHost 呈现；可逆操作（移除单条/批量、隐藏、重置进度、标记已看/未看）直接执行不弹确认，单条移除直连 viewModel.removeMedia，撤销由 data.undo 基座与全局提示宿主负责。多选底栏经 Scaffold bottomBar 与 AnimatedVisibility（Motion.Enter/Motion.Exit）挂载 FolderSelectionActionBar（W0 SelectionActionBar 固定高度，主操作收藏、标签、更多、移除，低频重命名/全选/标记已看/未看/隐藏收进更多菜单），进入多选时聚焦更多菜单触发器。系统返回经 AppNavigationBackHandler 仅在存在弹层/多选/搜索/子目录时启用并消费完整进度后按待确认导入→标题编辑→标签弹层→多选→搜索→上级目录优先级处理，顶栏返回与系统返回都直接返回上级目录。加载失败/不存在/空目录全屏空态可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距，空目录面包屑保留顶部与横向安全区，内容可滚到系统栏后且不叠加 imePadding；空目录态仅当当前目录直属 hiddenCount 大于 0 时展示隐藏说明与前往隐藏媒体主按钮（onOpenHidden）。展开宽度经 rememberAppWindowSize 与 shouldShowFolderDualPane(windowSize.widthClass, uiState.isSearchActive, searchExpanded) 判定，叶目录不再整块卸载双窗格，传入 leftPaneVisible = !isSearchActive && !searchExpanded；右栏复用网格或列表渲染 uiState.items 与 dualPaneHeader，多选、队列、导出与播放交接统一使用 uiState.items。搜索展开时测量搜索块高度换算 dp 并经 SideEffect 写入 AppTopBarObstruction.extraHeightDp，关闭或离开页面重置 0。标签弹层经 rememberFocusReturnOnDismiss 与 returnFocusRequester 归还实际触发节点；单条重命名透传实际触发 requester 并在旋转后按选择模式回退多选更多触发器或搜索按钮持久锚点；paneTitle、首项焦点与返回补充、滚动记忆 FolderScrollMemory、空态与筛选空态保持既有行为；支持单条媒体长按菜单直出重命名/编辑标签/隐藏/移除；FolderScreen 通过 FolderUiActions 保持无状态可预览，TV/键盘下按错误态/空态动作与内容首项请求初始焦点。 页面级预览经 OneFrameTheme(appearance = AppAppearance()) 组合主题。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -53,7 +53,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -102,7 +101,6 @@ import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.components.requestFocusVerified
 import com.liyifan.oneframe.ui.components.shouldStartInitialScreenFocus
 import com.liyifan.oneframe.ui.navigation.AppTopBarObstruction
-import com.liyifan.oneframe.ui.notice.AppNotice
 import com.liyifan.oneframe.ui.notice.LocalAppNoticeController
 import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -131,16 +129,12 @@ fun FolderRoute(
     val noticeIds = remember { AtomicLong(0L) }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var searchAutoFocus by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
     val tagActionFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(viewModel, context, noticeController) {
+    LaunchedEffect(viewModel, noticeController) {
         viewModel.messages.collectLatest { message ->
             noticeController.post(
-                AppNotice.plain(
-                    id = "folder-notice-${noticeIds.incrementAndGet()}",
-                    text = message.resolveText(context),
-                ),
+                message.toNotice(id = "folder-notice-${noticeIds.incrementAndGet()}"),
             )
         }
     }

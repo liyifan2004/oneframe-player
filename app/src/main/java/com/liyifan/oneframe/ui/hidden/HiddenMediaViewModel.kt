@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle（ViewModel、ViewModelProvider、viewModelScope、viewModelFactory）、kotlinx.coroutines（Channel、Job、flow）、R.string 的 hidden_unhide_failed 与 hidden_unhide_all_failed 字符串资源、ui.components（AppUiMessage、launchUiAction）、data（MediaItemEntity、MediaRepository）与 util.AppLog
-[OUTPUT]: 导出 HiddenMediaUiState、HiddenMediaMessage（资源 ID、参数与复数数量）与 HiddenMediaMessage.toUiMessage() 统一消息薄映射（不含撤销动作）、HiddenMediaError（LoadFailed）以及 HiddenMediaViewModel（加载/重试、单条取消隐藏与全部恢复的防重复提交、经数据层可逆方法写入并仅在失败时发出页内失败消息）
-[POS]: ui/hidden 的状态持有者。HiddenMediaRoute 通过 factory 注入 MediaRepository 并收集状态与消息；单条取消隐藏调 repository.setHiddenReversible，全部恢复调 repository.setHiddenBatchReversible，成功提示与撤销由数据层撤销基座经全局 AppNoticeHost 发出，页面仅在返回 false / 0 或异常时发出不可撤销失败消息；全部写库动作经共享 launchUiAction 统一取消重抛、AppLog 失败记录、忙碌态与 finally 清理；消息经 Channel 一次性交付，页面经 toUiMessage 薄映射解析后投递全局提示通道。
+[INPUT]: 依赖 androidx.lifecycle（ViewModel、ViewModelProvider、viewModelScope、viewModelFactory）、kotlinx.coroutines（Channel、Job、flow）、R.string 的 hidden_unhide_failed 与 hidden_unhide_all_failed 字符串资源、ui.components.launchUiAction、data（MediaItemEntity、MediaRepository）与 util.AppLog
+[OUTPUT]: 导出 HiddenMediaUiState、HiddenMediaMessage（资源 ID、参数与复数数量）、HiddenMediaError（LoadFailed）以及 HiddenMediaViewModel（加载/重试、单条取消隐藏与全部恢复的防重复提交、经数据层可逆方法写入并仅在失败时发出页内失败消息）
+[POS]: ui/hidden 的状态持有者。HiddenMediaRoute 通过 factory 注入 MediaRepository 并收集状态与消息；单条取消隐藏调 repository.setHiddenReversible，全部恢复调 repository.setHiddenBatchReversible，成功提示与撤销由数据层撤销基座经全局 AppNoticeHost 发出，页面仅在返回 false / 0 或异常时发出不可撤销失败消息；全部写库动作经共享 launchUiAction 统一取消重抛、AppLog 失败记录、忙碌态与 finally 清理；消息经 Channel 一次性交付，页面经 hiddenMediaNotice 映射为资源 AppNotice 投递全局提示通道。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,7 +15,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
-import com.liyifan.oneframe.ui.components.AppUiMessage
 import com.liyifan.oneframe.ui.components.launchUiAction
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.Job
@@ -38,13 +37,6 @@ data class HiddenMediaMessage(
     val resId: Int,
     val args: List<Any> = emptyList(),
     val quantity: Int? = null,
-)
-
-/** 隐藏媒体消息到统一一次性消息模型的薄映射：保留资源参数与复数数量，不携带撤销动作。 */
-internal fun HiddenMediaMessage.toUiMessage(): AppUiMessage = AppUiMessage(
-    resId = resId,
-    args = args,
-    quantity = quantity,
 )
 
 data class HiddenMediaUiState(

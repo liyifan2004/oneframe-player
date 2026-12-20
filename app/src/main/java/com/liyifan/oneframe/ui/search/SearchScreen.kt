@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、interaction.MutableInteractionSource、layout/WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、键盘选项与动作）、Material3（Icon/Scaffold/Text）、ui.focus、ui.input.key（消费硬件 Enter）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 资源、lifecycle-runtime-compose、runtime（LaunchedEffect/rememberSaveable/rememberUpdatedState）、ui.components（AppTopBar、AppSortMenu、AppSearchField、AppSearchFieldOptions、AppIconButton、AppIconButtonOptions、AppPrimaryButton、AppSecondaryButton、AppTextButton、DelayedLoadingIndicator、EmptyState、SectionHeader、HapticTier、appHaptic、rememberTelevisionOrKeyboardInput、initialFocusGroup）、ui.notice（AppNotice、AppNoticeAction、LocalAppNoticeController）、ui.player.PlaybackQueueHandoff、ui.theme（appDesignPalette、AppTextStyles、AppRadii、AppSpacing、AppIconSize、AppIcons、appFocusIndication 等）与同包 SearchViewModel、SearchUiState、SearchPhase、SearchMessage（toUiMessage 薄映射）、SearchError、SearchResultItem、SearchResultList、FilterChips、mediaSearchFilterLabel、visibleSearchPlaybackIds
-[OUTPUT]: 导出 SearchRoute（含 onBack、onPlayItem、onImportClick、onOpenHidden；返回前 clearSessionOnLeave）与 internal SearchMessage.toUiMessage；文件内私有 SearchScreen、SearchInput、RecentSearches、EmptySearchResults、StateMessage、rememberFirstEntryFocusRequester 与页面级 @Preview
-[POS]: ui/search 的搜索页。SearchRoute 在返回时清理会话、打开结果前记录当前查询并写入 PlaybackQueueHandoff；SearchScreen 把一次性消息解析为文案后经 LocalAppNoticeController 投递全局 AppNotice，历史删除与清空携带撤销动作 AppNoticeAction（调用 undoRemoveHistory/undoClearHistory），不再自建 Snackbar 宿主或取消旧 Snackbar；隐藏结果的成功反馈与撤销由持久化撤销仓库与全局提示宿主承接。搜索输入使用 AppSearchField（clearHint 必填、清除回焦、IME 搜索与硬件 Enter 处理），保留首次进入触屏自动聚焦、lastRequestedKey、onFocusChanged 实际焦点验证、LifecycleResume 补焦与 clearQueryAndFocusInput 统一入口；最近搜索行保留共享焦点环与 TAP 触觉，删除按钮使用 AppIconButton + DeleteOutline，清空历史直接执行不弹确认；结果上方 FilterChips，结果计数使用 micro 等宽 liveRegion，空查询/空库/隐藏引导/加载/无结果/筛选无结果/错误 EmptyState（错误重试使用 Replay 图标）状态完整，Scaffold safeDrawing 内边距与宽屏限宽居中。 页面级预览经 OneFrameTheme(appearance = AppAppearance()) 组合主题。
+[INPUT]: 依赖 Compose foundation（clickable、interaction.MutableInteractionSource、layout/WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、键盘选项与动作）、Material3（Icon/Scaffold/Text）、ui.focus、ui.input.key（消费硬件 Enter）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 资源、lifecycle-runtime-compose、runtime（LaunchedEffect/rememberSaveable/rememberUpdatedState）、ui.components（AppTopBar、AppSortMenu、AppSearchField、AppSearchFieldOptions、AppIconButton、AppIconButtonOptions、AppPrimaryButton、AppSecondaryButton、AppTextButton、DelayedLoadingIndicator、EmptyState、SectionHeader、HapticTier、appHaptic、rememberTelevisionOrKeyboardInput、initialFocusGroup）、ui.notice（AppNotice、AppNoticeAction、LocalAppNoticeController）、ui.player.PlaybackQueueHandoff、ui.theme（appDesignPalette、AppTextStyles、AppRadii、AppSpacing、AppIconSize、AppIcons、appFocusIndication 等）与同包 SearchViewModel、SearchUiState、SearchPhase、SearchMessage（asText 资源解析）、SearchError、SearchResultItem、SearchResultList、FilterChips、mediaSearchFilterLabel、visibleSearchPlaybackIds
+[OUTPUT]: 导出 SearchRoute（含 onBack、onPlayItem、onImportClick、onOpenHidden；返回前 clearSessionOnLeave）与 internal SearchMessage.asText；文件内私有 SearchScreen、SearchInput、RecentSearches、EmptySearchResults、StateMessage、rememberFirstEntryFocusRequester 与页面级 @Preview
+[POS]: ui/search 的搜索页。SearchRoute 在返回时清理会话、打开结果前记录当前查询并写入 PlaybackQueueHandoff；SearchScreen 把一次性消息按资源解析为文案后经 LocalAppNoticeController 投递全局 AppNotice，历史删除与清空携带撤销动作 AppNoticeAction（调用 undoRemoveHistory/undoClearHistory），不再自建 Snackbar 宿主或取消旧 Snackbar；隐藏结果的成功反馈与撤销由持久化撤销仓库与全局提示宿主承接。搜索输入使用 AppSearchField（clearHint 必填、清除回焦、IME 搜索与硬件 Enter 处理），保留首次进入触屏自动聚焦、lastRequestedKey、onFocusChanged 实际焦点验证、LifecycleResume 补焦与 clearQueryAndFocusInput 统一入口；最近搜索行保留共享焦点环与 TAP 触觉，删除按钮使用 AppIconButton + DeleteOutline，清空历史直接执行不弹确认；结果上方 FilterChips，结果计数使用 micro 等宽 liveRegion，空查询/空库/隐藏引导/加载/无结果/筛选无结果/错误 EmptyState（错误重试使用 Replay 图标）状态完整，Scaffold safeDrawing 内边距与宽屏限宽居中。 页面级预览经 OneFrameTheme(appearance = AppAppearance()) 组合主题。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -106,14 +106,11 @@ import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSortMenu
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
-import com.liyifan.oneframe.ui.components.AppUiMessage
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.appHaptic
-import com.liyifan.oneframe.ui.components.appUiResource
-import com.liyifan.oneframe.ui.components.asComposableText
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.notice.AppNotice
@@ -134,24 +131,21 @@ import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-/** 搜索消息到统一一次性消息模型的薄映射：保留收藏/隐藏/撤销与历史删除语义。 */
-internal fun SearchMessage.toUiMessage(): AppUiMessage = when (this) {
+/** 搜索消息按当前语言资源解析文案；撤销动作由 SearchRoute 按消息类型装配。 */
+@Composable
+internal fun SearchMessage.asText(): String = when (this) {
     SearchMessage.FavoriteUpdateFailed ->
-        appUiResource(R.string.search_favorite_update_failed)
-    is SearchMessage.FavoriteUpdated -> if (isFavorite) {
-        appUiResource(R.string.search_favorite_added_format, args = listOf(title))
-    } else {
-        appUiResource(R.string.search_favorite_removed_format, args = listOf(title))
-    }
-    SearchMessage.HideFailed ->
-        appUiResource(R.string.search_message_hide_failed)
-    is SearchMessage.HistoryRemoved ->
-        appUiResource(R.string.search_message_history_removed_format, args = listOf(query))
-    is SearchMessage.HistoryCleared -> appUiResource(
-        R.plurals.search_message_history_cleared,
-        args = listOf(count),
-        quantity = count,
+        stringResource(R.string.search_favorite_update_failed)
+    is SearchMessage.FavoriteUpdated -> stringResource(
+        if (isFavorite) R.string.search_favorite_added_format else R.string.search_favorite_removed_format,
+        title,
     )
+    SearchMessage.HideFailed ->
+        stringResource(R.string.search_message_hide_failed)
+    is SearchMessage.HistoryRemoved ->
+        stringResource(R.string.search_message_history_removed_format, query)
+    is SearchMessage.HistoryCleared ->
+        pluralStringResource(R.plurals.search_message_history_cleared, count, count)
 }
 
 @Composable
@@ -300,11 +294,7 @@ private fun SearchScreen(
         }
     }
     val currentMessage = uiState.message
-    val messageText = if (currentMessage == null) {
-        null
-    } else {
-        currentMessage.toUiMessage().asComposableText()
-    }
+    val messageText = currentMessage?.asText()
     val undoLabel = stringResource(R.string.search_undo)
     LaunchedEffect(uiState.message) {
         val message = uiState.message ?: return@LaunchedEffect

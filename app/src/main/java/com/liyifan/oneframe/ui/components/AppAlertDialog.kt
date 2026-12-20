@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Android View.requestFocusFromTouch、Compose ui.window.Dialog/DialogProperties、foundation（background、gestures.detectTapGestures、gestures.detectDragGestures、input.pointer.pointerInput）、Material3（LocalContentColor、ProvideTextStyle、Surface）、foundation（layout.Box/Column/Row/Spacer/Arrangement/fillMaxSize/fillMaxWidth/height/width/widthIn/padding）、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableFloatStateOf、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、setValue、withFrameNanos）、animation.core（SpringSpec、VectorConverter、animate）、ui（Alignment、Modifier、MotionDurationScale、focus.FocusRequester、focus.focusProperties、focus.focusTarget、focus.onFocusChanged、geometry.Offset、graphics.Color、graphics.Shape、graphics.graphicsLayer、platform.LocalDensity、platform.LocalFocusManager、platform.LocalView、platform.LocalWindowInfo、platform.testTag、semantics.heading、semantics.semantics、unit.Dp、window.DialogProperties）、ui.theme（AppComponentTokens、AppLayout、AppSpacing、AppTextStyles、Motion、Spacing、appDesignPalette）与同包 rememberTelevisionOrKeyboardInput、initialFocusGroup、FocusObservationRegistry、requestFocusBestEffort、moveFocusOrClear、restoreFocusOrFallback；kotlinx.coroutines（CoroutineScope、Job、launch）与 kotlin.math.hypot
+[INPUT]: 依赖 Android View.requestFocusFromTouch、Compose ui.window.Dialog/DialogProperties、foundation（background、gestures.detectTapGestures、gestures.detectDragGestures、input.pointer.pointerInput）、Material3（LocalContentColor、ProvideTextStyle、Surface）、foundation（layout.Box/Column/Row/Spacer/Arrangement/fillMaxSize/fillMaxWidth/height/width/widthIn/padding）、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableFloatStateOf、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、setValue、withFrameNanos）、animation.core（SpringSpec、VectorConverter、animate）、ui（Alignment、Modifier、MotionDurationScale、focus.FocusRequester、focus.focusProperties、focus.focusTarget、focus.onFocusChanged、geometry.Offset、graphics.Color、graphics.Shape、graphics.graphicsLayer、platform.LocalDensity、platform.LocalFocusManager、platform.LocalView、platform.LocalWindowInfo、platform.testTag、semantics.heading、semantics.semantics、unit.Dp、window.DialogProperties）、ui.notice.AppNoticeHost、ui.theme（AppComponentTokens、AppLayout、AppSpacing、AppTextStyles、Motion、Spacing、appDesignPalette）与同包 rememberTelevisionOrKeyboardInput、initialFocusGroup、FocusObservationRegistry、requestFocusBestEffort、moveFocusOrClear、restoreFocusOrFallback；kotlinx.coroutines（CoroutineScope、Job、launch）与 kotlin.math.hypot
 [OUTPUT]: 导出 AppAlertDialog（标准对话框包装与自定义 content 重载，默认 shapes.medium 18dp radiusCard 圆角、surface 底、scrim 遮罩、无投影无色调抬升、内边距 24dp、标题 heading、按钮右对齐间距 8dp；卡片支持上滑/左滑/右滑滑动关闭：松手累计位移 ≥ TouchTarget 48dp 且允许关闭时沿滑动方向淡出并追加 Motion.Exit.offsetY 位移，Motion.Exit.spec/microSpring 动画结束才回调 onDismissRequest，未过阈值或取消经 microSpring 归位，MotionDurationScale 为 0 时直接到位并回调，下滑不累计，退出中忽略新手势，回调后仍未移除时归位恢复）、AlertDialogInitialFocus（CONFIRM/DISMISS/NONE）、rememberFocusReturnOnDismiss(visible, restoreRequester, enabled)、internal AppAlertDialogSwipeState 与测试标签常量
-[POS]: ui/components 的统一对话框包装。重载经自建全屏 scrim 遮罩 + 非点击 Surface 自绘内容，不再使用 Material3 AlertDialog 外观：palette.scrim 遮罩、surface 底、radiusCard 18dp、内边距 24dp、标题 AppTextStyles.heading、正文 AppTextStyles.body、按钮右对齐间距 8dp；卡片外层挂 detectDragGestures 滑动关闭，子组件消费的拖拽（可滚动正文、文本选择、按钮点击）不触发关闭，遮罩点击与返回键仍走原有 onDismissRequest，properties 两个关闭开关都为 false 时滑动也不关闭；TV/键盘输入下在弹窗内容自身的 FocusManager 内于弹窗窗口获得焦点后确定性聚焦确认或取消按钮（危险操作默认取消、输入弹窗设为 NONE 保留输入框焦点），以按钮容器 onFocusChanged 的真实 FocusState.hasFocus 判定成败，失败时先对弹窗视图调用 requestFocusFromTouch 退出触摸模式再重试一次并回退到另一个按钮，仍失败经弹窗内 moveFocusOrClear 兜底；关闭时仅在显式提供 returnFocusRequester 时经它归还打开前节点，未提供时不调用父窗 moveFocus；标准 title 槽统一经 mergeDescendants + heading 语义包裹；rememberFocusReturnOnDismiss 仅在显式请求失败时兜底。
+[POS]: ui/components 的统一对话框包装。重载经自建全屏 scrim 遮罩 + 非点击 Surface 自绘内容，不再使用 Material3 AlertDialog 外观：palette.scrim 遮罩、surface 底、radiusCard 18dp、内边距 24dp、标题 AppTextStyles.heading、正文 AppTextStyles.body、按钮右对齐间距 8dp；同一 Dialog 窗口内挂载 AppNoticeHost 使全局提示显示在对话框之上且不阻塞与可滑动关闭；卡片外层挂 detectDragGestures 滑动关闭，子组件消费的拖拽（可滚动正文、文本选择、按钮点击）不触发关闭，遮罩点击与返回键仍走原有 onDismissRequest，properties 两个关闭开关都为 false 时滑动也不关闭；TV/键盘输入下在弹窗内容自身的 FocusManager 内于弹窗窗口获得焦点后确定性聚焦确认或取消按钮（危险操作默认取消、输入弹窗设为 NONE 保留输入框焦点），以按钮容器 onFocusChanged 的真实 FocusState.hasFocus 判定成败，失败时先对弹窗视图调用 requestFocusFromTouch 退出触摸模式再重试一次并回退到另一个按钮，仍失败经弹窗内 moveFocusOrClear 兜底；关闭时仅在显式提供 returnFocusRequester 时经它归还打开前节点，未提供时不调用父窗 moveFocus；标准 title 槽统一经 mergeDescendants + heading 语义包裹；rememberFocusReturnOnDismiss 仅在显式请求失败时兜底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.liyifan.oneframe.ui.notice.AppNoticeHost
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -621,6 +622,8 @@ private fun AppDialogContainer(
                 exitOffsetPx = exitOffsetPx,
                 content = content,
             )
+            // 对话框为独立窗口，需在窗口内同样挂载全局提示宿主，避免根部提示被对话框遮挡。
+            AppNoticeHost()
         }
     }
 }

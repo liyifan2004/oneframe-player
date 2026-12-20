@@ -881,12 +881,17 @@ class RepositoryGuardTests(unittest.TestCase):
             "fun EmptyState(",
             "fun AppFocusIconButton(",
             "fun AppPrimaryButton(",
-            "fun resolveAppSnackbarText(",
+            "data class AppNotice(",
             "enum class AppButtonVariant",
             "AppButtonVariant.Primary",
         ):
             self.assertIn(needle, combined, msg=f"判据依赖的组件签名缺失：{needle}")
-        for retired in ("fun AppSnackbarHost(", "fun AppUndoSnackbarHost("):
+        for retired in (
+            "fun AppSnackbarHost(",
+            "fun AppUndoSnackbarHost(",
+            "fun resolveAppSnackbarText(",
+            "data class AppUiMessage(",
+        ):
             self.assertNotIn(retired, combined, msg=f"死代码 {retired} 已删除，不得回流")
         self.assertEqual(
             ux.ALLOWLISTS["raw_snackbar_host"],

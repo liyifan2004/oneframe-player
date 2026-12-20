@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue；foundation.layout.Column/fillMaxWidth/padding；Material3.Text）、ui.res.stringResource、ui.semantics（mergeDescendants/liveRegion）、domain（AppSettings、InteractionTiming、PlaybackSpeedPolicy、RotationTransition、SettingsCodec）、ui.components（AppButton、AppButtonVariant）、ui.theme（AppTextStyles、Spacing、appDesignPalette）、与同包 PlayerSettingsSection、PlayerSettingsDivider、PlayerSettingsRowFrame、PlayerSettingsSwitchRow、PlayerSettingsSegmentedRow、PlayerSettingsSegment、PlayerSettingsCallbacks 及 R.string 的 player_settings_gesture_*、player_settings_long_press_*、player_settings_rotation_*、settings_gesture_*、settings_long_press_*、settings_double_tap_*、settings_seconds_format 资源
+[INPUT]: 依赖 Compose（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue；foundation.layout.Column/fillMaxWidth/padding；Material3.Text）、ui.res.stringResource、ui.semantics（mergeDescendants/liveRegion）、domain（AppSettings、InteractionTiming、PlaybackSpeedPolicy、RotationTransition、SettingsCodec）、ui.components（AppButton、AppButtonVariant）、ui.theme（AppTextStyles、Spacing、appDesignPalette）、与同包 PlayerSettingsSection、PlayerSettingsDivider、PlayerSettingsRowFrame、PlayerSettingsRowSlots、PlayerSettingsSwitchRow、PlayerSettingsSegmentedRow、PlayerSettingsSegment、PlayerSettingsCallbacks 及 R.string 的 player_settings_gesture_*、player_settings_long_press_*、player_settings_rotation_*、settings_gesture_*、settings_long_press_*、settings_double_tap_*、settings_seconds_format 资源
 [OUTPUT]: 导出 internal 可组合 PlayerGestureSection（播放设置面板的手势分区）与文件内私有 PlayerGestureTuningRows、PlayerGestureGuideResetRow
 [POS]: ui/player 播放设置面板的手势分区，由 PlayerSettingsSheetContent 调用：四个手势开关、长按倍速档位、双击快进步长、旋转过渡分段与重置手势引导按钮，全部内联展开；重置结果在按钮行下方以面板内联文字反馈约 2 秒并声明 polite liveRegion，避免被播放设置弹层窗口遮挡。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -142,16 +142,19 @@ private fun PlayerGestureGuideResetRow(onReset: () -> Unit) {
         PlayerSettingsRowFrame(
             title = stringResource(R.string.player_settings_gesture_guide_reset_title),
             description = stringResource(R.string.player_settings_gesture_guide_reset_desc),
-        ) {
-            AppButton(
-                text = stringResource(R.string.player_settings_gesture_guide_reset_action),
-                onClick = {
-                    onReset()
-                    noticeRevision++
+            slots = PlayerSettingsRowSlots(
+                trailing = {
+                    AppButton(
+                        text = stringResource(R.string.player_settings_gesture_guide_reset_action),
+                        onClick = {
+                            onReset()
+                            noticeRevision++
+                        },
+                        variant = AppButtonVariant.Ghost,
+                    )
                 },
-                variant = AppButtonVariant.Ghost,
-            )
-        }
+            ),
+        )
         if (noticeVisible) {
             Text(
                 text = resetNotice,

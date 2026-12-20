@@ -1,12 +1,15 @@
 /*
-[INPUT]: 依赖同包 ImportedFolderDao、MediaItemDao、TagDao、MediaResumeStateDao、MediaResumeStateEntity、MediaItemEntity、TagEntity、MediaTagCrossRef、MediaTagName；依赖 domain.ImportedFolderOrganizationPolicy/TagPolicy、util.AppLog 与 kotlinx.coroutines.CancellationException
-[OUTPUT]: 导出 internal 类 MediaResumeLedger（restoreImportedItemStates、loadResumeStates、restoreTagNames、persistResumeStates、resolvePersistPathKeys、existingPathKeys）
+[INPUT]: 依赖同包 ImportedFolderDao、MediaItemDao、TagDao、MediaResumeStateDao、MediaResumeStateEntity、MediaItemEntity、TagEntity、MediaTagCrossRef、MediaTagName；依赖 data.undo（UndoScope、UndoRowKey、UndoTable）、domain.ImportedFolderOrganizationPolicy/TagPolicy、util.AppLog 与 kotlinx.coroutines.CancellationException
+[OUTPUT]: 导出 internal 类 MediaResumeLedger（restoreImportedItemStates、loadResumeStates、restoreTagNames、persistResumeStates、resolvePersistPathKeys、existingPathKeys、captureResumeLedgerChanges(scope, items)）
 [POS]: data 层移除恢复账本委托。导入时按 pathKey 恢复进度/收藏/隐藏/标签；删除文件夹与移除媒体前持久化账本快照；buildResumeStateEntries 以单一的「条目 → (pathKey, MediaResumeStateEntity)」推导供 resolvePersistPathKeys 与 persistResumeStates 共用，existingPathKeys 查询已存在键供撤销事务在写入前捕获前像与新增主键；标签读取失败记录 AppLog 并降级为空快照，账本写入异常默认记录 AppLog 不向调用方抛出，propagateFailure 为 true 时向上抛出使撤销事务回滚。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.data
 
+import com.liyifan.oneframe.data.undo.UndoRowKey
+import com.liyifan.oneframe.data.undo.UndoScope
+import com.liyifan.oneframe.data.undo.UndoTable
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.util.AppLog
@@ -131,6 +134,22 @@ internal class MediaResumeLedger(
         } catch (error: Exception) {
             if (propagateFailure) throw error
             AppLog.e(TAG, "持久化恢复账本失败 count=${states.size}", error)
+        }
+    }
+
+    /** 在撤销事务内捕获恢复账本前像并登记将新增的账本主键；供批量移除与可撤销删除文件夹复用。 */
+    suspend fun captureResumeLedgerChanges(scope: UndoScope, items: List<MediaItemEntity>) {
+        val pathKeys = resolvePersistPathKeys(items)
+        if (pathKeys.isEmpty()) return
+        val existingKeys = existingPathKeys(pathKeys)
+        if (existingKeys.isNotEmpty()) {
+            scope.captureUpdatedByKeys(
+                UndoTable.MEDIA_RESUME_STATES,
+                existingKeys.map { key -> UndoRowKey.ofText("pathKey", key) },
+            )
+        }
+        pathKeys.filterNot { key -> key in existingKeys }.forEach { key ->
+            scope.noteInsertedByKey(UndoTable.MEDIA_RESUME_STATES, UndoRowKey.ofText("pathKey", key))
         }
     }
 

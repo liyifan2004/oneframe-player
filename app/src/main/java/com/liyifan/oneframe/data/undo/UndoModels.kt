@@ -21,9 +21,11 @@ data class UndoOffer(
     val summary: String,
 )
 
-/** 撤销执行结果：已恢复、记录不存在、已恢复过、已过期或失败。 */
+/** 撤销执行结果：已恢复、部分恢复（行与其余快照已提交，部分快照失败可只重试快照）、记录不存在、已恢复过、已过期或失败。 */
 sealed interface UndoResult {
     data object Restored : UndoResult
+
+    data class PartialRestored(val reason: String) : UndoResult
 
     data object NotFound : UndoResult
 

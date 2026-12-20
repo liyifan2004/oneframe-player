@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose runtime、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖 data.TagWriteResult；依赖 domain（TagMergeError、TagNameError、TagPolicy）；依赖 ui.components（AppUiMessage、appUiResource、asComposableText）、ui.notice（AppNotice、AppNoticeTone）
-[OUTPUT]: 导出 TagsError、TagsMessage（不可撤销失败消息 NotFound/DeleteFailed）、TagsMessage.toUiMessage() 统一消息薄映射、TagsError 映射扩展（TagNameError.toTagsError、TagWriteResult.toTagsError、TagMergeError.toTagsError）与可组合文案映射 tagsErrorMessage、tagsMessageText（经统一模型解析）、tagsMessageTone（失败消息取 DANGER）与 tagsMessageNotice（映射为不带动作的 AppNotice）
-[POS]: ui/tags 的标签错误与一次性消息模型层。TagsViewModel 用枚举保存校验、写库与合并错误；创建/重命名与合并校验/失败错误经回调展示弹窗内联错误，NotFound/DeleteFailed 经 TagsRoute 投递全局提示通道，映射结果不含撤销动作（撤销提示与撤销执行由 data.undo 基座与全局 AppNoticeHost 承担）。
+[INPUT]: 依赖 Compose runtime、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖 data.TagWriteResult；依赖 domain（TagMergeError、TagNameError、TagPolicy）；依赖 ui.notice（AppNotice、AppNoticeTone）
+[OUTPUT]: 导出 TagsError、TagsMessage（不可撤销失败消息 NotFound/DeleteFailed）、TagsError 映射扩展（TagNameError.toTagsError、TagWriteResult.toTagsError、TagMergeError.toTagsError）与可组合文案映射 tagsErrorMessage、tagsMessageText（按资源渲染）、tagsMessageTone（失败消息取 DANGER）与 tagsMessageNotice（映射为不带动作的 AppNotice 资源提示）
+[POS]: ui/tags 的标签错误与一次性消息模型层。TagsViewModel 用枚举保存校验、写库与合并错误；创建/重命名与合并校验/失败错误经回调展示弹窗内联错误，NotFound/DeleteFailed 经 TagsRoute 投递全局提示通道，映射结果为资源 AppNotice 且不含撤销动作（撤销提示与撤销执行由 data.undo 基座与全局 AppNoticeHost 承担）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,9 +14,6 @@ import com.liyifan.oneframe.data.TagWriteResult
 import com.liyifan.oneframe.domain.TagMergeError
 import com.liyifan.oneframe.domain.TagNameError
 import com.liyifan.oneframe.domain.TagPolicy
-import com.liyifan.oneframe.ui.components.AppUiMessage
-import com.liyifan.oneframe.ui.components.appUiResource
-import com.liyifan.oneframe.ui.components.asComposableText
 import com.liyifan.oneframe.ui.notice.AppNotice
 import com.liyifan.oneframe.ui.notice.AppNoticeTone
 
@@ -43,10 +40,10 @@ sealed interface TagsMessage {
     data object DeleteFailed : TagsMessage
 }
 
-/** 标签消息到统一一次性消息模型的薄映射：只承载普通失败文案，不携带撤销动作。 */
-internal fun TagsMessage.toUiMessage(): AppUiMessage = when (this) {
-    TagsMessage.NotFound -> appUiResource(R.string.tags_error_not_found)
-    TagsMessage.DeleteFailed -> appUiResource(R.string.tags_error_delete_failed)
+/** 标签消息对应的错误文案资源：只承载普通失败文案，不携带撤销动作。 */
+private fun tagsMessageResource(message: TagsMessage): Int = when (message) {
+    TagsMessage.NotFound -> R.string.tags_error_not_found
+    TagsMessage.DeleteFailed -> R.string.tags_error_delete_failed
 }
 
 internal fun TagNameError.toTagsError(): TagsError = when (this) {
@@ -90,7 +87,7 @@ internal fun tagsErrorMessage(error: TagsError): String = when (error) {
 }
 
 @Composable
-internal fun tagsMessageText(message: TagsMessage): String = message.toUiMessage().asComposableText()
+internal fun tagsMessageText(message: TagsMessage): String = stringResource(tagsMessageResource(message))
 
 /** 失败类标签消息使用危险语气，其余使用中性语气。 */
 internal fun tagsMessageTone(message: TagsMessage): AppNoticeTone = when (message) {
@@ -99,13 +96,12 @@ internal fun tagsMessageTone(message: TagsMessage): AppNoticeTone = when (messag
     -> AppNoticeTone.DANGER
 }
 
-/** 把标签页一次性消息映射为全局提示：只展示文案与失败语气，不带动作。 */
+/** 把标签页一次性消息映射为全局提示：资源文案与失败语气，不带动作。 */
 internal fun tagsMessageNotice(
     message: TagsMessage,
     id: String,
-    text: String,
-): AppNotice = AppNotice.plain(
+): AppNotice = AppNotice.resource(
     id = id,
-    text = text,
+    resId = tagsMessageResource(message),
     tone = tagsMessageTone(message),
 )

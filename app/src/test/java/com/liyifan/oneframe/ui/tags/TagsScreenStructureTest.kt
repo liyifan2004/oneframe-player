@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/tags/TagsScreen.kt、ui/tags/TagsFeedback.kt 与 ui/tags/TagsComponents.kt；依赖同包 TagsMessage 与 ui.notice.AppNoticeTone
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/tags/TagsScreen.kt、ui/tags/TagsFeedback.kt 与 ui/tags/TagsComponents.kt；依赖同包 TagsMessage 与 ui.notice（AppNoticeText、AppNoticeTone）
 [OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数与合并目标媒体计数等宽数字、输入错误统一错误槽与错误态 polite liveRegion、标签行删除图标常态使用 textSecondary 仅删除确认按钮使用 danger 危险色、删除确认显示关联媒体数与经全局提示通道投递无动作的失败消息、标签消息到全局提示的映射、弹窗使用 AppAlertDialog 默认外观与新 token、首焦与 LifecycleResume 不因输入模式翻转重跑、弹窗焦点归还旋转后回退持久锚点、首焦仅验证成功后才记录 lastRequestedKey、新建标签输入行顶对齐与默认 48dp 按钮高度、EditTagDialog 经 holder 使用弹窗窗口焦点管理器的源码门禁，13 个用例）
 [POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、命中数与合并目标媒体计数等宽、标签行删除图标常态中性色（仅确认弹窗保留 danger 危险色）、输入错误 polite liveRegion 播报、删除确认关联媒体数文案、全局提示通道唯一 id 与页面无撤销接线、标签消息映射的危险语气与无动作、弹窗改用 AppAlertDialog 默认外观与新色板 token、输入模式翻转不重跑首焦/补焦、旋转后重命名/合并/删除弹窗焦点归还回退页面持久锚点、首焦失败可重试、新建输入行与按钮顶对齐保持一致，以及 EditTagDialog 焦点兜底作用于弹窗窗口而非父窗口。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,7 +7,9 @@
 
 package com.liyifan.oneframe.ui.tags
 
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.testing.KotlinSourceScanner
+import com.liyifan.oneframe.ui.notice.AppNoticeText
 import com.liyifan.oneframe.ui.notice.AppNoticeTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -180,19 +182,25 @@ class TagsScreenStructureTest {
         val notFound = tagsMessageNotice(
             message = TagsMessage.NotFound,
             id = "tags-message-1",
-            text = "标签不存在",
         )
         assertEquals("tags-message-1", notFound.id)
         assertEquals(AppNoticeTone.DANGER, notFound.tone)
+        assertEquals(
+            AppNoticeText.Resource(R.string.tags_error_not_found),
+            notFound.text,
+        )
         assertNull("失败消息不带动作", notFound.action)
 
         val deleteFailed = tagsMessageNotice(
             message = TagsMessage.DeleteFailed,
             id = "tags-message-2",
-            text = "删除失败",
         )
         assertEquals("tags-message-2", deleteFailed.id)
         assertEquals(AppNoticeTone.DANGER, deleteFailed.tone)
+        assertEquals(
+            AppNoticeText.Resource(R.string.tags_error_delete_failed),
+            deleteFailed.text,
+        )
         assertNull("失败消息不带动作", deleteFailed.action)
 
         listOf(TagsMessage.NotFound, TagsMessage.DeleteFailed).forEach { message ->

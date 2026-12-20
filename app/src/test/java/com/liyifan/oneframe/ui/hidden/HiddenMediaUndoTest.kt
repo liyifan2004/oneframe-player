@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.hidden（HiddenMediaMessage、hiddenMediaNotice、hiddenMediaNoticeTone）、ui.notice（AppNoticeText、AppNoticeTone）与 R 资源；读取 HiddenMediaScreen.kt、HiddenMediaViewModel.kt 与中英 strings_hidden.xml
-[OUTPUT]: 导出 HiddenMediaUndoTest（消息到全局提示的映射用例、消息到 AppUiMessage 薄映射用例、ViewModel 可逆数据层调用与无内存撤销源码门禁、页面经全局提示通道投递且无 Snackbar 宿主与撤销接线源码门禁、中英资源键集与空态纯来源说明文案校验，共 5 个用例）
+[OUTPUT]: 导出 HiddenMediaUndoTest（消息到全局提示的资源/复数/危险语气映射用例、ViewModel 可逆数据层调用与无内存撤销源码门禁、页面经全局提示通道投递且无 Snackbar 宿主与撤销接线源码门禁、中英资源键集与空态纯来源说明文案校验，共 4 个用例）
 [POS]: test/ui/hidden 的隐藏媒体提示与空态文案纯 JVM 测试。锁定隐藏页只经数据层 setHiddenReversible / setHiddenBatchReversible 写入、成功提示与撤销由撤销基座全局发出、页面仅经 LocalAppNoticeController 投递不可撤销失败消息且无自建 Snackbar，并检查全部恢复确认弹窗沿用默认外观、中英资源接线与空态说明只列来源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -61,19 +61,18 @@ class HiddenMediaUndoTest {
         val failed = hiddenMediaNotice(
             message = HiddenMediaMessage(R.string.hidden_unhide_failed),
             id = "hidden-message-1",
-            text = "取消隐藏失败，请重试",
         )
         assertEquals("hidden-message-1", failed.id)
-        assertEquals(AppNoticeText.Plain("取消隐藏失败，请重试"), failed.text)
+        assertEquals(AppNoticeText.Resource(R.string.hidden_unhide_failed), failed.text)
         assertEquals(AppNoticeTone.DANGER, failed.tone)
         assertNull("隐藏页消息不提供动作", failed.action)
 
         val allFailed = hiddenMediaNotice(
             message = HiddenMediaMessage(R.string.hidden_unhide_all_failed),
             id = "hidden-message-2",
-            text = "全部恢复失败，请重试",
         )
         assertEquals("hidden-message-2", allFailed.id)
+        assertEquals(AppNoticeText.Resource(R.string.hidden_unhide_all_failed), allFailed.text)
         assertEquals(AppNoticeTone.DANGER, allFailed.tone)
         assertNull(allFailed.action)
 
@@ -90,17 +89,33 @@ class HiddenMediaUndoTest {
     }
 
     @Test
-    fun hidden_message_maps_to_ui_message_without_undo_action() {
-        val failed = HiddenMediaMessage(
-            resId = R.string.hidden_unhide_failed,
-            args = listOf("x"),
-            quantity = 1,
-        ).toUiMessage()
-        assertEquals(R.string.hidden_unhide_failed, failed.resId)
-        assertEquals(listOf("x"), failed.args)
-        assertEquals(1, failed.quantity)
-        assertFalse("隐藏页失败消息不得携带撤销动作", failed.undoable)
-        assertNull(failed.undoAction)
+    fun hidden_message_maps_to_resource_or_plural_notice_without_undo_action() {
+        val resourceNotice = hiddenMediaNotice(
+            message = HiddenMediaMessage(
+                resId = R.string.hidden_unhide_failed,
+                args = listOf("x"),
+            ),
+            id = "hidden-message-3",
+        )
+        assertEquals(
+            AppNoticeText.Resource(R.string.hidden_unhide_failed, listOf("x")),
+            resourceNotice.text,
+        )
+        assertNull("隐藏页失败消息不得携带撤销动作", resourceNotice.action)
+
+        val pluralNotice = hiddenMediaNotice(
+            message = HiddenMediaMessage(
+                resId = R.string.hidden_unhide_failed,
+                args = listOf("x"),
+                quantity = 1,
+            ),
+            id = "hidden-message-4",
+        )
+        assertEquals(
+            AppNoticeText.Quantity(R.string.hidden_unhide_failed, 1, listOf("x")),
+            pluralNotice.text,
+        )
+        assertNull("隐藏页失败消息不得携带撤销动作", pluralNotice.action)
     }
 
     @Test
@@ -152,9 +167,7 @@ class HiddenMediaUndoTest {
             "隐藏页必须经全局提示通道投递失败消息",
             screenCode.contains("LocalAppNoticeController.current") &&
                 screenCode.contains("noticeController.post(") &&
-                screenCode.contains("hiddenMediaNotice(") &&
-                screenCode.contains("toUiMessage()") &&
-                screenCode.contains("resolveText(context)"),
+                screenCode.contains("hiddenMediaNotice("),
         )
         assertTrue(
             "隐藏页每次消息必须投递进程内唯一 id 防止同 id 去重吞掉提示",
