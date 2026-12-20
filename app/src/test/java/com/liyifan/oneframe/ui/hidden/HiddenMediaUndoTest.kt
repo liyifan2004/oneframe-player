@@ -205,5 +205,15 @@ class HiddenMediaUndoTest {
                 screenCode.contains("AppSnackbarHost") ||
                 screenCode.contains("showSnackbar("),
         )
+        val dialogBlocks = KotlinSourceScanner.callBlocks(screen, "AppAlertDialog")
+        assertEquals("隐藏页应保留唯一的全部恢复确认弹窗", 1, dialogBlocks.size)
+        val dialogCode = KotlinSourceScanner.maskNonCode(dialogBlocks.single().text)
+        listOf(
+            "MaterialTheme.shapes.extraLarge",
+            "appColors.",
+            "MaterialTheme.typography",
+        ).forEach { legacy ->
+            assertFalse("隐藏页确认弹窗不得覆盖 legacy 外观：$legacy", dialogCode.contains(legacy))
+        }
     }
 }

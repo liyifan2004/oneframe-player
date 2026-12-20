@@ -233,7 +233,6 @@ fun HiddenMediaRoute(onBack: () -> Unit) {
                 ) {
                     Text(
                         text = stringResource(R.string.hidden_unhide_all_confirm),
-                        style = MaterialTheme.typography.labelLarge,
                         color = appDesignPalette.accent,
                     )
                 }
@@ -245,7 +244,6 @@ fun HiddenMediaRoute(onBack: () -> Unit) {
                 ) {
                     Text(
                         text = stringResource(R.string.home_cancel),
-                        style = MaterialTheme.typography.labelLarge,
                         color = appDesignPalette.textSecondary,
                     )
                 }
