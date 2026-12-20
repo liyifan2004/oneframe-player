@@ -367,24 +367,6 @@ class SnackbarCriteriaTests(AuditFixtureTestCase):
         self.assert_findings(result, "raw_snackbar_host_calls", 1)
         self.assert_findings(result, "raw_snackbar_component_calls", 1)
 
-    def test_allowlisted_snackbar_host_is_exempt(self) -> None:
-        self.fixture.write_ui(
-            "components/AppSnackbarHost.kt",
-            "\n".join(
-                [
-                    "package demo",
-                    "fun AppSnackbarHost(hostState: SnackbarHostState) {",
-                    "    SnackbarHost(hostState = hostState) { }",
-                    "    Snackbar(data = data) { }",
-                    "}",
-                ]
-            ),
-        )
-        result = self.fixture.scan()
-        self.assert_findings(result, "raw_snackbar_host_calls", 0)
-        self.assert_findings(result, "raw_snackbar_component_calls", 0)
-        self.assertEqual(result["metrics"]["allowlisted_raw_snackbar_files"], 1)
-
     def test_themed_hosts_and_show_snackbar_are_counted_not_raw(self) -> None:
         self.fixture.write_ui(
             "Screen.kt",
@@ -897,14 +879,20 @@ class RepositoryGuardTests(unittest.TestCase):
         for needle in (
             "fun AppButton(",
             "fun EmptyState(",
-            "fun AppSnackbarHost(",
             "fun AppFocusIconButton(",
-            "fun AppUndoSnackbarHost(",
             "fun AppPrimaryButton(",
+            "fun resolveAppSnackbarText(",
             "enum class AppButtonVariant",
             "AppButtonVariant.Primary",
         ):
             self.assertIn(needle, combined, msg=f"判据依赖的组件签名缺失：{needle}")
+        for retired in ("fun AppSnackbarHost(", "fun AppUndoSnackbarHost("):
+            self.assertNotIn(retired, combined, msg=f"死代码 {retired} 已删除，不得回流")
+        self.assertEqual(
+            ux.ALLOWLISTS["raw_snackbar_host"],
+            {},
+            msg="旧 Snackbar 宿主已删除，raw_snackbar_host 白名单必须保持为空",
+        )
 
     def test_app_button_signature_contract_for_variant_position(self) -> None:
         app_button_source = None
