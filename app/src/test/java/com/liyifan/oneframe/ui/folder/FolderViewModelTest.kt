@@ -1,14 +1,13 @@
 /*
-[INPUT]: 依赖 JUnit 4、androidx.lifecycle（SavedStateHandle、viewModelScope）、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 FolderViewModel/FolderUiState/FolderMessage/FolderPreferences/FolderPreferencesStore/FolderTitleError/FolderTagError、data（MediaRepository/ImportedFolderEntity/TagEntity/MediaTagCrossRef/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
+[INPUT]: 依赖 JUnit 4、androidx.lifecycle.SavedStateHandle、kotlinx.coroutines（flow.first、cancelAndJoin）与 kotlinx-coroutines-test（runTest、UnconfinedTestDispatcher、advanceUntilIdle）、同包 FolderViewModel/FolderUiState/FolderMessage/FolderPreferences/FolderPreferencesStore/FolderTitleError/FolderTagError、data（MediaRepository/ImportedFolderEntity/TagEntity/MediaTagCrossRef/MediaItemEntity）与 testing 的 MainDispatcherRule/cancelAndJoinScope/cancelViewModelScopeAndJoin/Fake 存储
 [OUTPUT]: 导出 FolderViewModelTest（偏好恢复与持久化、目录浏览与子文件夹导航、当前路径写入 SavedStateHandle 供导航复用、筛选排序与标签删除回落、搜索与递归、多选批量收藏/隐藏/标记观看（含时长未知文案且成功不重复发页内提示）、单条隐藏与移除不依赖选择、隐藏/移除当前目录唯一直接媒体后停留当前目录且标题/计数/空态规则一致、移除保留外挂字幕/歌词关联、失败保留、标题编辑与标签弹层、普通信息消息、当前目录隐藏条目计数与目录空态展示规则）
-[POS]: ui/folder ViewModel 与目录展示纯规则的 JVM 单元测试，用内存 Fake DAO、Fake 关联存储与 FakePreferencesStore 驱动真实 MediaRepository 与 viewModelScope（偏好读取注入 Unconfined 调度器验证异步加载合并），不依赖 Android/网络/真实 SharedPreferences；目录导航经 openDirectory/navigateUp 进入与返回子目录，items 始终只包含当前目录直属（或搜索命中）可见媒体；夹具结束时刻取消 viewModelScope、消息作用域与外部作用域，不留跨测试协程。
+[POS]: ui/folder ViewModel 与目录展示纯规则的 JVM 单元测试，用内存 Fake DAO、Fake 关联存储与 FakePreferencesStore 驱动真实 MediaRepository 与 viewModelScope，不依赖 Android/网络/真实 SharedPreferences；主调度器为 MainDispatcherRule 默认 StandardTestDispatcher，测试体用 runTest(mainDispatcherRule.testDispatcher)，注入的偏好、计算、关联与外部作用域调度器统一为共享同一 testScheduler 的 UnconfinedTestDispatcher；目录导航经 openDirectory/navigateUp 进入与返回子目录，items 始终只包含当前目录直属（或搜索命中）可见媒体；夹具收尾先取消消息 collector 并等待，再等待 viewModelScope 与外部作用域取消完成，不留跨测试协程。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.viewModelScope
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.LyricsAssociationAccess
@@ -28,17 +27,19 @@ import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.testing.MainDispatcherRule
+import com.liyifan.oneframe.testing.cancelAndJoinScope
+import com.liyifan.oneframe.testing.cancelViewModelScopeAndJoin
 import com.liyifan.oneframe.testing.makeMediaItem
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -50,7 +51,7 @@ import java.io.File
 @OptIn(ExperimentalCoroutinesApi::class)
 class FolderViewModelTest {
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule(UnconfinedTestDispatcher())
+    val mainDispatcherRule = MainDispatcherRule()
 
     private class FakePreferencesStore(
         initial: FolderPreferences = FolderPreferences(),
@@ -193,14 +194,19 @@ class FolderViewModelTest {
         ),
     )
 
+    private data class FixtureSetup(
+        val initialPreferences: FolderPreferences = FolderPreferences(),
+        val initialPath: String = "",
+        val savedStateHandle: SavedStateHandle? = null,
+        val subtitleAssociations: Map<String, SubtitleAssociation> = emptyMap(),
+        val lyricsAssociations: Map<String, String> = emptyMap(),
+    )
+
     private fun withFixture(
-        initialPreferences: FolderPreferences = FolderPreferences(),
-        initialPath: String = "",
-        savedStateHandle: SavedStateHandle? = null,
-        subtitleAssociations: Map<String, SubtitleAssociation> = emptyMap(),
-        lyricsAssociations: Map<String, String> = emptyMap(),
-        block: suspend (Fixture) -> Unit,
-    ) = runBlocking {
+        setup: FixtureSetup = FixtureSetup(),
+        block: suspend TestScope.(Fixture) -> Unit,
+    ): Unit = runTest(mainDispatcherRule.testDispatcher) {
+        val testDispatcher = UnconfinedTestDispatcher(testScheduler)
         val mediaDao = FakeMediaItemDao(initial = defaultItems())
         val folderDao = FakeImportedFolderDao(
             initial = listOf(
@@ -215,9 +221,9 @@ class FolderViewModelTest {
                 MediaTagCrossRef(mediaId = 2L, tagId = 5L),
             ),
         )
-        val subtitleStore = FakeSubtitleStore(subtitleAssociations)
-        val lyricsStore = FakeLyricsStore(lyricsAssociations)
-        val externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val subtitleStore = FakeSubtitleStore(setup.subtitleAssociations)
+        val lyricsStore = FakeLyricsStore(setup.lyricsAssociations)
+        val externalScope = CoroutineScope(SupervisorJob() + testDispatcher)
         val repository = MediaRepository(
             folderDao = folderDao,
             mediaItemDao = mediaDao,
@@ -225,31 +231,38 @@ class FolderViewModelTest {
             subtitleAssociationStore = subtitleStore,
             lyricsAssociationStore = lyricsStore,
             tagDao = tagDao,
-            associationDispatcher = Dispatchers.Unconfined,
+            associationDispatcher = testDispatcher,
         )
-        val store = FakePreferencesStore(initialPreferences)
+        val store = FakePreferencesStore(setup.initialPreferences)
         val viewModel = FolderViewModel(
             repository = repository,
             folderId = 1L,
-            initialPath = initialPath,
+            initialPath = setup.initialPath,
             preferencesStore = store,
-            computeDispatcher = Dispatchers.Unconfined,
-            preferencesDispatcher = Dispatchers.Unconfined,
-            savedStateHandle = savedStateHandle,
+            computeDispatcher = testDispatcher,
+            preferencesDispatcher = testDispatcher,
+            savedStateHandle = setup.savedStateHandle,
         )
         val messages = mutableListOf<FolderMessage>()
-        val messageScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        messageScope.launch { viewModel.messages.collect { message -> messages += message } }
+        val messageJob = backgroundScope.launch(testDispatcher) {
+            viewModel.messages.collect { message -> messages += message }
+        }
         try {
             block(Fixture(viewModel, mediaDao, tagDao, store, subtitleStore, lyricsStore, messages))
         } finally {
-            viewModel.viewModelScope.cancel()
-            messageScope.cancel()
-            externalScope.cancel()
+            messageJob.cancelAndJoin()
+            viewModel.cancelViewModelScopeAndJoin()
+            externalScope.cancelAndJoinScope()
         }
     }
 
-    private suspend fun FolderViewModel.awaitUi(predicate: (FolderUiState) -> Boolean): FolderUiState = withTimeout(5_000L) { uiState.first { state -> predicate(state) } }
+    private suspend fun TestScope.awaitUi(
+        viewModel: FolderViewModel,
+        predicate: (FolderUiState) -> Boolean,
+    ): FolderUiState {
+        advanceUntilIdle()
+        return viewModel.uiState.first { state -> predicate(state) }
+    }
 
     private fun List<MediaItemEntity>.ids(): List<Long> = map { it.id }
 
@@ -274,14 +287,16 @@ class FolderViewModelTest {
 
     @Test
     fun restores_preferences_and_persists_sort_and_grid_changes() = withFixture(
-        initialPreferences = FolderPreferences(
-            sortField = MediaSortField.SIZE,
-            sortDirection = SortDirection.DESC,
-            gridMode = false,
+        FixtureSetup(
+            initialPreferences = FolderPreferences(
+                sortField = MediaSortField.SIZE,
+                sortDirection = SortDirection.DESC,
+                gridMode = false,
+            ),
         ),
     ) { fixture ->
         val viewModel = fixture.viewModel
-        val state = viewModel.awaitUi { it.folder != null && !it.isLoading }
+        val state = awaitUi(viewModel) { it.folder != null && !it.isLoading }
         assertEquals(MediaSortField.SIZE, state.sortField)
         assertEquals(SortDirection.DESC, state.sortDirection)
         assertFalse(state.gridMode)
@@ -303,7 +318,7 @@ class FolderViewModelTest {
             ),
             fixture.preferencesStore.stored,
         )
-        val updated = viewModel.awaitUi {
+        val updated = awaitUi(viewModel) {
             it.sortField == MediaSortField.DURATION &&
                 it.sortDirection == SortDirection.ASC &&
                 it.gridMode
@@ -314,12 +329,12 @@ class FolderViewModelTest {
     @Test
     fun persists_current_path_in_saved_state_handle_for_navigation_reuse() {
         val handle = SavedStateHandle()
-        withFixture(initialPath = "Season", savedStateHandle = handle) { fixture ->
+        withFixture(FixtureSetup(initialPath = "Season", savedStateHandle = handle)) { fixture ->
             val viewModel = fixture.viewModel
             assertEquals("Season", handle.get<String>(FOLDER_STATE_CURRENT_PATH))
-            viewModel.awaitUi { it.currentPath == "Season" && it.folder != null }
+            awaitUi(viewModel) { it.currentPath == "Season" && it.folder != null }
             viewModel.openDirectory("Season/Extras")
-            viewModel.awaitUi { it.currentPath == "Season/Extras" && it.folder != null }
+            awaitUi(viewModel) { it.currentPath == "Season/Extras" && it.folder != null }
             assertEquals("Season/Extras", handle.get<String>(FOLDER_STATE_CURRENT_PATH))
             assertTrue(viewModel.navigateUp())
             assertEquals("Season", handle.get<String>(FOLDER_STATE_CURRENT_PATH))
@@ -329,7 +344,7 @@ class FolderViewModelTest {
     @Test
     fun browses_root_subfolders_and_navigates_up_and_down() = withFixture { fixture ->
         val viewModel = fixture.viewModel
-        val root = viewModel.awaitUi { it.folder != null && !it.isLoading }
+        val root = awaitUi(viewModel) { it.folder != null && !it.isLoading }
         assertEquals("", root.currentPath)
         assertEquals(listOf(1L, 2L, 3L), root.items.ids())
         assertEquals(3, root.mediaInDirectoryCount)
@@ -341,46 +356,46 @@ class FolderViewModelTest {
         assertEquals(1, season.subfolderCount)
 
         viewModel.openDirectory("Season")
-        val seasonState = viewModel.awaitUi { it.currentPath == "Season" && it.folder != null }
+        val seasonState = awaitUi(viewModel) { it.currentPath == "Season" && it.folder != null }
         assertEquals(listOf(4L), seasonState.items.ids())
         assertEquals(listOf("Season/Extras"), seasonState.subfolders.map { it.path })
         assertEquals(1, seasonState.mediaInDirectoryCount)
 
         viewModel.openDirectory("Season/Extras")
-        val extrasState = viewModel.awaitUi { it.currentPath == "Season/Extras" && it.folder != null }
+        val extrasState = awaitUi(viewModel) { it.currentPath == "Season/Extras" && it.folder != null }
         assertEquals(listOf(5L), extrasState.items.ids())
         assertTrue(extrasState.subfolders.isEmpty())
 
         assertTrue(viewModel.navigateUp())
-        viewModel.awaitUi { it.currentPath == "Season" }
+        awaitUi(viewModel) { it.currentPath == "Season" }
         assertTrue(viewModel.navigateUp())
-        viewModel.awaitUi { it.currentPath == "" }
+        awaitUi(viewModel) { it.currentPath == "" }
         assertFalse(viewModel.navigateUp())
     }
 
     @Test
     fun filters_by_type_playback_favorites_tag_and_clears_on_tag_delete_and_filter_change() = withFixture { fixture ->
         val viewModel = fixture.viewModel
-        viewModel.awaitUi { it.folder != null && !it.isLoading }
+        awaitUi(viewModel) { it.folder != null && !it.isLoading }
 
         viewModel.setMediaTypeFilter(MediaTypeFilter.VIDEO)
-        viewModel.awaitUi { it.mediaTypeFilter == MediaTypeFilter.VIDEO && it.items.ids() == listOf(1L, 2L) }
+        awaitUi(viewModel) { it.mediaTypeFilter == MediaTypeFilter.VIDEO && it.items.ids() == listOf(1L, 2L) }
         assertEquals(3, viewModel.uiState.value.mediaInDirectoryCount)
 
         viewModel.setOnlyFavorites(true)
-        viewModel.awaitUi { it.onlyFavorites && it.items.ids() == listOf(2L) }
+        awaitUi(viewModel) { it.onlyFavorites && it.items.ids() == listOf(2L) }
 
         viewModel.setOnlyFavorites(false)
-        viewModel.awaitUi { !it.onlyFavorites && it.items.ids() == listOf(1L, 2L) }
+        awaitUi(viewModel) { !it.onlyFavorites && it.items.ids() == listOf(1L, 2L) }
 
         viewModel.setPlaybackFilter(PlaybackFilter.IN_PROGRESS)
-        viewModel.awaitUi { it.playbackFilter == PlaybackFilter.IN_PROGRESS && it.items.ids() == listOf(1L) }
+        awaitUi(viewModel) { it.playbackFilter == PlaybackFilter.IN_PROGRESS && it.items.ids() == listOf(1L) }
 
         viewModel.setPlaybackFilter(PlaybackFilter.UNWATCHED)
-        viewModel.awaitUi { it.playbackFilter == PlaybackFilter.UNWATCHED && it.items.ids() == listOf(2L) }
+        awaitUi(viewModel) { it.playbackFilter == PlaybackFilter.UNWATCHED && it.items.ids() == listOf(2L) }
 
         viewModel.clearFilters()
-        viewModel.awaitUi {
+        awaitUi(viewModel) {
             it.playbackFilter == PlaybackFilter.ALL &&
                 it.mediaTypeFilter == MediaTypeFilter.ALL &&
                 !it.onlyFavorites &&
@@ -388,15 +403,15 @@ class FolderViewModelTest {
         }
 
         viewModel.setTagFilter(5L)
-        viewModel.awaitUi { it.selectedTagId == 5L && it.items.ids() == listOf(1L, 2L) }
+        awaitUi(viewModel) { it.selectedTagId == 5L && it.items.ids() == listOf(1L, 2L) }
 
         fixture.tagDao.deleteTag(5L)
-        viewModel.awaitUi { it.selectedTagId == null && it.items.ids() == listOf(1L, 2L, 3L) }
+        awaitUi(viewModel) { it.selectedTagId == null && it.items.ids() == listOf(1L, 2L, 3L) }
 
         viewModel.toggleSelection(1L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L) && it.selectionMode }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L) && it.selectionMode }
         viewModel.setMediaTypeFilter(MediaTypeFilter.AUDIO)
-        viewModel.awaitUi {
+        awaitUi(viewModel) {
             it.mediaTypeFilter == MediaTypeFilter.AUDIO &&
                 it.items.ids() == listOf(3L) &&
                 it.selectedIds.isEmpty() &&
@@ -404,10 +419,10 @@ class FolderViewModelTest {
         }
 
         viewModel.clearFilters()
-        viewModel.awaitUi { it.mediaTypeFilter == MediaTypeFilter.ALL && it.items.ids() == listOf(1L, 2L, 3L) }
+        awaitUi(viewModel) { it.mediaTypeFilter == MediaTypeFilter.ALL && it.items.ids() == listOf(1L, 2L, 3L) }
         viewModel.setSortField(MediaSortField.SIZE)
         viewModel.setSortDirection(SortDirection.DESC)
-        viewModel.awaitUi {
+        awaitUi(viewModel) {
             it.sortField == MediaSortField.SIZE &&
                 it.sortDirection == SortDirection.DESC &&
                 it.items.ids() == listOf(2L, 1L, 3L)
@@ -417,13 +432,13 @@ class FolderViewModelTest {
     @Test
     fun search_filters_direct_and_recursive_clears_selection_and_resets_on_directory_change() = withFixture { fixture ->
         val viewModel = fixture.viewModel
-        viewModel.awaitUi { it.folder != null && !it.isLoading }
+        awaitUi(viewModel) { it.folder != null && !it.isLoading }
 
         viewModel.toggleSelection(1L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L) && it.selectionMode }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L) && it.selectionMode }
 
         viewModel.setSearchQuery("ep")
-        viewModel.awaitUi {
+        awaitUi(viewModel) {
             it.searchQuery == "ep" &&
                 it.isSearchActive &&
                 it.items.isEmpty() &&
@@ -433,13 +448,13 @@ class FolderViewModelTest {
         }
 
         viewModel.toggleSearchRecursive()
-        viewModel.awaitUi { it.searchRecursive && it.items.ids() == listOf(4L) }
+        awaitUi(viewModel) { it.searchRecursive && it.items.ids() == listOf(4L) }
 
         viewModel.setSearchQuery("extra")
-        viewModel.awaitUi { it.items.ids() == listOf(5L) }
+        awaitUi(viewModel) { it.items.ids() == listOf(5L) }
 
         viewModel.clearSearch()
-        viewModel.awaitUi {
+        awaitUi(viewModel) {
             it.searchQuery == "" &&
                 !it.isSearchActive &&
                 it.items.ids() == listOf(1L, 2L, 3L) &&
@@ -447,16 +462,16 @@ class FolderViewModelTest {
         }
 
         viewModel.toggleSelection(1L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L) }
         viewModel.toggleSearchRecursive()
-        viewModel.awaitUi { !it.searchRecursive && it.selectedIds.isEmpty() && !it.selectionMode }
+        awaitUi(viewModel) { !it.searchRecursive && it.selectedIds.isEmpty() && !it.selectionMode }
 
         viewModel.setSearchQuery("alpha")
-        viewModel.awaitUi { it.isSearchActive && it.items.ids() == listOf(1L) }
+        awaitUi(viewModel) { it.isSearchActive && it.items.ids() == listOf(1L) }
         viewModel.toggleSelection(1L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L) }
         viewModel.openDirectory("Season")
-        viewModel.awaitUi {
+        awaitUi(viewModel) {
             it.currentPath == "Season" &&
                 it.searchQuery == "" &&
                 it.items.ids() == listOf(4L) &&
@@ -467,31 +482,31 @@ class FolderViewModelTest {
     @Test
     fun selection_batch_favorite_and_hide_update_storage_and_clear_selection() = withFixture { fixture ->
         val viewModel = fixture.viewModel
-        viewModel.awaitUi { it.folder != null && !it.isLoading }
+        awaitUi(viewModel) { it.folder != null && !it.isLoading }
 
         viewModel.enterSelectionMode()
-        viewModel.awaitUi { it.selectionMode && it.selectedIds.isEmpty() }
+        awaitUi(viewModel) { it.selectionMode && it.selectedIds.isEmpty() }
 
         viewModel.toggleSelection(1L)
         viewModel.toggleSelection(2L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L, 2L) && it.selectionMode }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L, 2L) && it.selectionMode }
         viewModel.selectAll()
-        viewModel.awaitUi { it.selectedIds == setOf(1L, 2L, 3L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L, 2L, 3L) }
         viewModel.deselectAll()
-        viewModel.awaitUi { it.selectedIds.isEmpty() && it.selectionMode }
+        awaitUi(viewModel) { it.selectedIds.isEmpty() && it.selectionMode }
         viewModel.selectAll()
-        viewModel.awaitUi { it.selectedIds == setOf(1L, 2L, 3L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L, 2L, 3L) }
         viewModel.toggleSelection(2L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L, 3L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L, 3L) }
         viewModel.clearSelection()
-        viewModel.awaitUi { it.selectedIds.isEmpty() && !it.selectionMode }
+        awaitUi(viewModel) { it.selectedIds.isEmpty() && !it.selectionMode }
 
         viewModel.toggleSelection(1L)
         viewModel.toggleSelection(2L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L, 2L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L, 2L) }
         fixture.messages.clear()
         viewModel.setSelectedFavorite(false)
-        viewModel.awaitUi {
+        awaitUi(viewModel) {
             it.selectedIds.isEmpty() &&
                 !it.selectionMode &&
                 it.items.none { item -> item.isFavorite }
@@ -502,10 +517,10 @@ class FolderViewModelTest {
         )
 
         viewModel.toggleSelection(1L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L) }
         fixture.messages.clear()
         viewModel.setSelectedFavorite(true)
-        viewModel.awaitUi {
+        awaitUi(viewModel) {
             it.selectedIds.isEmpty() && it.items.first { item -> item.id == 1L }.isFavorite
         }
         assertEquals(
@@ -514,11 +529,11 @@ class FolderViewModelTest {
         )
 
         viewModel.toggleSelection(1L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L) }
         fixture.mediaDao.favoriteFailure = IllegalStateException("write failed")
         fixture.messages.clear()
         viewModel.setSelectedFavorite(false)
-        viewModel.awaitUi { it.selectedIds == setOf(1L) && it.selectionMode }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L) && it.selectionMode }
         assertEquals(
             listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.string.folder_favorite_failed)),
             fixture.messages,
@@ -526,10 +541,10 @@ class FolderViewModelTest {
         fixture.mediaDao.favoriteFailure = null
 
         viewModel.toggleSelection(2L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L, 2L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L, 2L) }
         fixture.messages.clear()
         viewModel.hideSelectedMedia()
-        viewModel.awaitUi {
+        awaitUi(viewModel) {
             it.selectedIds.isEmpty() &&
                 !it.selectionMode &&
                 it.items.ids() == listOf(3L)
@@ -544,28 +559,28 @@ class FolderViewModelTest {
     @Test
     fun single_item_hide_and_remove_work_without_selection() = withFixture { fixture ->
         val viewModel = fixture.viewModel
-        viewModel.awaitUi { it.folder != null && !it.isLoading }
+        awaitUi(viewModel) { it.folder != null && !it.isLoading }
 
         fixture.messages.clear()
         viewModel.hideMedia(2L)
-        viewModel.awaitUi { it.items.ids() == listOf(1L, 3L) }
+        awaitUi(viewModel) { it.items.ids() == listOf(1L, 3L) }
         assertFalse(viewModel.uiState.value.selectionMode)
         assertTrue(fixture.mediaDao.currentItems().first { it.id == 2L }.isHidden)
         assertTrue(fixture.messages.isEmpty())
 
         fixture.messages.clear()
         viewModel.removeMedia(1L)
-        viewModel.awaitUi { it.items.ids() == listOf(3L) }
+        awaitUi(viewModel) { it.items.ids() == listOf(3L) }
         assertFalse(viewModel.uiState.value.selectionMode)
         assertTrue(fixture.messages.isEmpty())
         assertTrue(fixture.mediaDao.currentItems().none { item -> item.id == 1L })
 
         viewModel.toggleSelection(3L)
-        viewModel.awaitUi { it.selectedIds == setOf(3L) && it.selectionMode }
+        awaitUi(viewModel) { it.selectedIds == setOf(3L) && it.selectionMode }
         fixture.mediaDao.deleteFailure = IllegalStateException("db locked")
         fixture.messages.clear()
         viewModel.removeSelectedMedia()
-        viewModel.awaitUi { it.selectedIds == setOf(3L) && it.selectionMode }
+        awaitUi(viewModel) { it.selectedIds == setOf(3L) && it.selectionMode }
         assertEquals(
             listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.string.folder_removal_failed)),
             fixture.messages,
@@ -576,14 +591,14 @@ class FolderViewModelTest {
     @Test
     fun batch_mark_watched_and_unwatched_update_progress_and_report_failure() = withFixture { fixture ->
         val viewModel = fixture.viewModel
-        viewModel.awaitUi { it.folder != null && !it.isLoading }
+        awaitUi(viewModel) { it.folder != null && !it.isLoading }
 
         viewModel.toggleSelection(1L)
         viewModel.toggleSelection(2L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L, 2L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L, 2L) }
         fixture.messages.clear()
         viewModel.markSelectedWatched()
-        viewModel.awaitUi {
+        awaitUi(viewModel) {
             it.selectedIds.isEmpty() &&
                 it.items.first { item -> item.id == 1L }.positionMs == 60_000L &&
                 it.items.first { item -> item.id == 2L }.positionMs == 120_000L
@@ -592,10 +607,10 @@ class FolderViewModelTest {
 
         viewModel.toggleSelection(1L)
         viewModel.toggleSelection(3L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L, 3L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L, 3L) }
         fixture.messages.clear()
         viewModel.resetSelectedWatched()
-        viewModel.awaitUi {
+        awaitUi(viewModel) {
             it.selectedIds.isEmpty() &&
                 it.items.first { item -> item.id == 1L }.positionMs == 0L &&
                 it.items.first { item -> item.id == 1L }.lastPlayedAt == null
@@ -607,12 +622,12 @@ class FolderViewModelTest {
                 if (item.id == 3L) item.copy(durationMs = 0L) else item
             },
         )
-        viewModel.awaitUi { it.items.first { item -> item.id == 3L }.durationMs == 0L }
+        awaitUi(viewModel) { it.items.first { item -> item.id == 3L }.durationMs == 0L }
         viewModel.toggleSelection(3L)
-        viewModel.awaitUi { it.selectedIds == setOf(3L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(3L) }
         fixture.messages.clear()
         viewModel.markSelectedWatched()
-        viewModel.awaitUi { it.selectedIds == setOf(3L) && it.selectionMode }
+        awaitUi(viewModel) { it.selectedIds == setOf(3L) && it.selectionMode }
         assertEquals(
             listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.string.folder_mark_watched_unknown_duration)),
             fixture.messages,
@@ -622,14 +637,14 @@ class FolderViewModelTest {
     @Test
     fun remove_selected_media_removes_items_and_reports_failure() = withFixture { fixture ->
         val viewModel = fixture.viewModel
-        viewModel.awaitUi { it.folder != null && !it.isLoading }
+        awaitUi(viewModel) { it.folder != null && !it.isLoading }
 
         viewModel.toggleSelection(1L)
         viewModel.toggleSelection(2L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L, 2L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L, 2L) }
         fixture.messages.clear()
         viewModel.removeSelectedMedia()
-        viewModel.awaitUi {
+        awaitUi(viewModel) {
             it.selectedIds.isEmpty() &&
                 !it.selectionMode &&
                 it.items.ids() == listOf(3L)
@@ -638,11 +653,11 @@ class FolderViewModelTest {
         assertTrue(fixture.mediaDao.currentItems().none { item -> item.id == 1L || item.id == 2L })
 
         viewModel.toggleSelection(3L)
-        viewModel.awaitUi { it.selectedIds == setOf(3L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(3L) }
         fixture.mediaDao.deleteFailure = IllegalStateException("db locked")
         fixture.messages.clear()
         viewModel.removeSelectedMedia()
-        viewModel.awaitUi { it.selectedIds == setOf(3L) && it.selectionMode }
+        awaitUi(viewModel) { it.selectedIds == setOf(3L) && it.selectionMode }
         assertEquals(
             listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.string.folder_removal_failed)),
             fixture.messages,
@@ -652,24 +667,26 @@ class FolderViewModelTest {
 
     @Test
     fun removal_keeps_subtitle_and_lyrics_associations_available() = withFixture(
-        subtitleAssociations = mapOf(
-            "content://media/1" to SubtitleAssociation(
-                uri = "content://subtitles/1.srt",
-                mimeType = "application/x-subrip",
-                language = "zh",
-                label = "中文",
+        FixtureSetup(
+            subtitleAssociations = mapOf(
+                "content://media/1" to SubtitleAssociation(
+                    uri = "content://subtitles/1.srt",
+                    mimeType = "application/x-subrip",
+                    language = "zh",
+                    label = "中文",
+                ),
             ),
+            lyricsAssociations = mapOf("content://media/1" to "content://lyrics/1.lrc"),
         ),
-        lyricsAssociations = mapOf("content://media/1" to "content://lyrics/1.lrc"),
     ) { fixture ->
         val viewModel = fixture.viewModel
-        viewModel.awaitUi { it.folder != null && !it.isLoading }
+        awaitUi(viewModel) { it.folder != null && !it.isLoading }
 
         viewModel.toggleSelection(1L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L) }
         fixture.messages.clear()
         viewModel.removeSelectedMedia()
-        viewModel.awaitUi { it.items.ids() == listOf(2L, 3L) }
+        awaitUi(viewModel) { it.items.ids() == listOf(2L, 3L) }
         assertTrue(fixture.messages.isEmpty())
         assertEquals(
             "content://subtitles/1.srt",
@@ -684,12 +701,19 @@ class FolderViewModelTest {
     @Test
     fun title_editor_and_tag_dialog_track_selection_state() = withFixture { fixture ->
         val viewModel = fixture.viewModel
-        viewModel.awaitUi { it.folder != null && !it.isLoading }
+        awaitUi(viewModel) { it.folder != null && !it.isLoading }
+        verifyTitleEditorTrackSelection(viewModel, fixture)
+        verifyTagDialogTrackSelection(viewModel, fixture)
+    }
 
+    private suspend fun TestScope.verifyTitleEditorTrackSelection(
+        viewModel: FolderViewModel,
+        fixture: Fixture,
+    ) {
         viewModel.openTitleEditor()
         assertFalse(viewModel.titleEditState.value.visible)
         viewModel.toggleSelection(1L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L) }
         viewModel.openTitleEditor()
         assertEquals(1L, viewModel.titleEditState.value.mediaId)
         assertEquals("Alpha", viewModel.titleEditState.value.initialTitle)
@@ -703,7 +727,7 @@ class FolderViewModelTest {
 
         fixture.messages.clear()
         viewModel.renameMediaTitle("  New Alpha  ")
-        viewModel.awaitUi {
+        awaitUi(viewModel) {
             it.selectedIds.isEmpty() &&
                 !it.selectionMode &&
                 it.items.first { item -> item.id == 1L }.title == "New Alpha"
@@ -716,29 +740,38 @@ class FolderViewModelTest {
 
         viewModel.toggleSelection(1L)
         viewModel.toggleSelection(2L)
-        viewModel.awaitUi { it.selectedIds == setOf(1L, 2L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(1L, 2L) }
         viewModel.openTitleEditor()
         assertFalse(viewModel.titleEditState.value.visible)
+    }
 
+    private suspend fun TestScope.verifyTagDialogTrackSelection(
+        viewModel: FolderViewModel,
+        fixture: Fixture,
+    ) {
         viewModel.clearSelection()
-        viewModel.awaitUi { it.selectedIds.isEmpty() }
+        awaitUi(viewModel) { it.selectedIds.isEmpty() }
         viewModel.toggleSelection(3L)
-        viewModel.awaitUi { it.selectedIds == setOf(3L) }
+        awaitUi(viewModel) { it.selectedIds == setOf(3L) }
         viewModel.openTagDialog()
+        advanceUntilIdle()
         assertTrue(viewModel.tagState.value.visible)
         assertEquals(listOf(3L), viewModel.tagState.value.selectedMediaIds)
         assertFalse(viewModel.tagState.value.loading)
 
         viewModel.toggleTagForSelected(5L)
+        advanceUntilIdle()
         assertTrue(viewModel.tagState.value.tagIdsByMedia[3L]?.contains(5L) == true)
 
         var createError: FolderTagError? = FolderTagError.CREATE_FAILED
         viewModel.createTagForSelected(" 新标签 ") { error -> createError = error }
+        advanceUntilIdle()
         assertNull(createError)
         val createdTag = fixture.tagDao.currentTags().first { tag -> tag.name == "新标签" }
         assertTrue(viewModel.tagState.value.tagIdsByMedia[3L]?.contains(createdTag.id) == true)
 
         viewModel.clearSelection()
+        awaitUi(viewModel) { it.selectedIds.isEmpty() }
         assertFalse(viewModel.tagState.value.visible)
         assertTrue(viewModel.tagState.value.selectedMediaIds.isEmpty())
 
@@ -760,12 +793,12 @@ class FolderViewModelTest {
     @Test
     fun hiding_or_removing_last_direct_media_stays_in_current_directory_with_consistent_helpers() = withFixture { fixture ->
         val viewModel = fixture.viewModel
-        viewModel.awaitUi { it.folder != null && !it.isLoading }
+        awaitUi(viewModel) { it.folder != null && !it.isLoading }
 
         viewModel.openDirectory("Season")
-        viewModel.awaitUi { it.currentPath == "Season" && it.items.ids() == listOf(4L) }
+        awaitUi(viewModel) { it.currentPath == "Season" && it.items.ids() == listOf(4L) }
         viewModel.hideMedia(4L)
-        val seasonAfterHide = viewModel.awaitUi {
+        val seasonAfterHide = awaitUi(viewModel) {
             it.currentPath == "Season" && it.items.isEmpty() && it.mediaInDirectoryCount == 0
         }
         assertEquals(listOf("Season/Extras"), seasonAfterHide.subfolders.map { it.path })
@@ -783,9 +816,9 @@ class FolderViewModelTest {
         assertEquals(1, folderDirectoryMediaCount(seasonAfterHide.allItems, seasonAfterHide.currentPath))
 
         viewModel.openDirectory("Season/Extras")
-        viewModel.awaitUi { it.currentPath == "Season/Extras" && it.items.ids() == listOf(5L) }
+        awaitUi(viewModel) { it.currentPath == "Season/Extras" && it.items.ids() == listOf(5L) }
         viewModel.removeMedia(5L)
-        val extrasAfterRemove = viewModel.awaitUi {
+        val extrasAfterRemove = awaitUi(viewModel) {
             it.currentPath == "Season/Extras" && it.items.isEmpty() && it.mediaInDirectoryCount == 0
         }
         assertEquals("Season/Extras", extrasAfterRemove.currentPath)
@@ -809,7 +842,7 @@ class FolderViewModelTest {
 
     @Test
     fun hidden_count_tracks_current_directory_hidden_media_for_hidden_empty_state() = withFixture { fixture ->
-        val initial = fixture.viewModel.awaitUi {
+        val initial = awaitUi(fixture.viewModel) {
             it.folder != null && !it.isLoading && it.hiddenCount == 1
         }
         assertEquals(
@@ -818,12 +851,12 @@ class FolderViewModelTest {
             initial.hiddenCount,
         )
         fixture.viewModel.openDirectory("Season")
-        val season = fixture.viewModel.awaitUi {
+        val season = awaitUi(fixture.viewModel) {
             it.currentPath == "Season" && !it.isLoading && it.hiddenCount == 0
         }
         assertEquals("其他目录的隐藏条目不误报为当前目录隐藏", 0, season.hiddenCount)
         fixture.viewModel.hideMedia(4L)
-        val seasonAfterHide = fixture.viewModel.awaitUi {
+        val seasonAfterHide = awaitUi(fixture.viewModel) {
             it.currentPath == "Season" && it.hiddenCount == 1
         }
         assertEquals("当前目录隐藏条目计入 hiddenCount", 1, seasonAfterHide.hiddenCount)
@@ -832,11 +865,11 @@ class FolderViewModelTest {
                 if (item.id == 4L) item.copy(isHidden = false) else item
             },
         )
-        fixture.viewModel.awaitUi { it.currentPath == "Season" && it.hiddenCount == 0 }
+        awaitUi(fixture.viewModel) { it.currentPath == "Season" && it.hiddenCount == 0 }
         fixture.viewModel.navigateUp()
-        fixture.viewModel.awaitUi { it.currentPath.isEmpty() && it.hiddenCount == 1 }
+        awaitUi(fixture.viewModel) { it.currentPath.isEmpty() && it.hiddenCount == 1 }
         fixture.viewModel.hideMedia(2L)
-        val afterHide = fixture.viewModel.awaitUi {
+        val afterHide = awaitUi(fixture.viewModel) {
             it.currentPath.isEmpty() && it.hiddenCount == 2
         }
         assertEquals(2, afterHide.hiddenCount)
@@ -845,7 +878,7 @@ class FolderViewModelTest {
                 if (item.id == 2L) item.copy(isHidden = false) else item
             },
         )
-        val afterUndo = fixture.viewModel.awaitUi {
+        val afterUndo = awaitUi(fixture.viewModel) {
             it.currentPath.isEmpty() && it.hiddenCount == 1
         }
         assertEquals(1, afterUndo.hiddenCount)
@@ -853,7 +886,7 @@ class FolderViewModelTest {
 
     @Test
     fun folder_empty_and_header_helpers_keep_title_count_and_list_consistent() = withFixture { fixture ->
-        val state = fixture.viewModel.awaitUi { it.folder != null && !it.isLoading }
+        val state = awaitUi(fixture.viewModel) { it.folder != null && !it.isLoading }
         assertEquals("Movies", folderDirectoryTitle("Movies", ""))
         assertEquals("Season", folderDirectoryTitle("Movies", "Season"))
         assertEquals("Extras", folderDirectoryTitle("Movies", "Season/Extras"))

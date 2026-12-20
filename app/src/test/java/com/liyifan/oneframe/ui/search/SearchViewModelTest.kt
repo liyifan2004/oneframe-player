@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore/SearchSession/SearchSessionStore/SearchUndoScope/SearchUndoTransaction/SearchUndoSummaryFormatter/SearchUndoDependencies、data（MediaRepository、MediaTagCrossRef、TagEntity、undo.UndoTable）、domain（MediaSearchFilter、MediaSortField、MediaType）与 testing 的 MainDispatcherRule/Fake 存储
+[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（launch、cancelAndJoin）与 kotlinx-coroutines-test（runTest、TestScope、TestDispatcher、advanceTimeBy、advanceUntilIdle、runCurrent）、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore/SearchSession/SearchSessionStore/SearchUndoScope/SearchUndoTransaction/SearchUndoSummaryFormatter/SearchUndoDependencies、data（MediaRepository、MediaTagCrossRef、TagEntity、undo.UndoTable）、domain（MediaSearchFilter、MediaSortField、MediaType）与 testing 的 MainDispatcherRule/cancelAndJoinScope/cancelViewModelScopeAndJoin/Fake 存储
 [OUTPUT]: 导出 SearchViewModelTest（离开搜索清理查询/筛选/会话并忽略晚到旧会话、200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚与成功反馈、隐藏结果经撤销事务捕获前像并移除、库观察检测隐藏条目恢复后重新查询、查询变化、搜索历史位置重插撤销与清空整表会话内撤销及失效规则、会话恢复与清空、可见结果播放队列顺序、持久化读盘经 ioDispatcher 且 Store 经 AppPreferences 惰性加载源码门禁）
-[POS]: ui/search ViewModel 的 JVM 单元测试，注入 Unconfined IO 调度器驱动异步会话加载与假撤销事务，锁定离开搜索清理会话、防抖期间 Loading 状态、显式历史写入、内存重排、写库回滚与反馈、隐藏撤销事务捕获与全局撤销后的结果恢复、搜索历史会话内撤销关键路径；真实 Room 撤销恢复另由 SearchUndoIntegrationTest 覆盖。
+[POS]: ui/search ViewModel 的 JVM 单元测试。主调度器为 MainDispatcherRule 默认 StandardTestDispatcher，测试体经 runSearchTest 在 runTest(mainDispatcherRule.testDispatcher) 中运行并注入共享 testScheduler 的 UnconfinedTestDispatcher 驱动异步会话加载与假撤销事务；UI collector 挂在 backgroundScope；每个用例收尾先取消 backgroundScope 并等待，再对注册的全部 SearchViewModel 调用 cancelViewModelScopeAndJoin 等待取消完成。锁定离开搜索清理会话、防抖期间 Loading 状态、显式历史写入、内存重排、写库回滚与反馈、隐藏撤销事务捕获与全局撤销后的结果恢复、搜索历史会话内撤销关键路径；真实 Room 撤销恢复另由 SearchUndoIntegrationTest 覆盖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,11 +22,15 @@ import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.testing.MainDispatcherRule
+import com.liyifan.oneframe.testing.cancelAndJoinScope
+import com.liyifan.oneframe.testing.cancelViewModelScopeAndJoin
 import com.liyifan.oneframe.testing.makeMediaItem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -66,6 +70,18 @@ private class FakeSearchUndoTransaction : SearchUndoTransaction {
 class SearchViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    private val createdViewModels = mutableListOf<SearchViewModel>()
+
+    private fun runSearchTest(block: suspend TestScope.() -> Unit) = runTest(mainDispatcherRule.testDispatcher) {
+        try {
+            block()
+        } finally {
+            backgroundScope.cancelAndJoinScope()
+            createdViewModels.forEach { viewModel -> viewModel.cancelViewModelScopeAndJoin() }
+            createdViewModels.clear()
+        }
+    }
 
     private class FakeHistoryStore(initial: List<String> = emptyList()) : SearchHistoryStore {
         var stored: List<String> = initial
@@ -171,19 +187,21 @@ class SearchViewModelTest {
             summaryCalls += Triple(resId, args, quantity)
             "summary:$resId:${args.joinToString(",")}"
         }
-        return Fixture(
-            viewModel = SearchViewModel(
-                repository = repository,
-                historyStore = historyStore,
-                sessionStore = sessionStore,
-                computationDispatcher = UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
-                ioDispatcher = ioDispatcherOverride
-                    ?: UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
-                undo = SearchUndoDependencies(
-                    transaction = undoTransaction,
-                    summaryFormatter = summaryFormatter,
-                ),
+        val viewModel = SearchViewModel(
+            repository = repository,
+            historyStore = historyStore,
+            sessionStore = sessionStore,
+            computationDispatcher = UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
+            ioDispatcher = ioDispatcherOverride
+                ?: UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
+            undo = SearchUndoDependencies(
+                transaction = undoTransaction,
+                summaryFormatter = summaryFormatter,
             ),
+        )
+        createdViewModels += viewModel
+        return Fixture(
+            viewModel = viewModel,
             repository = repository,
             mediaDao = mediaDao,
             historyStore = historyStore,
@@ -223,7 +241,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun debounce_shows_loading_for_200ms_and_does_not_record_history_while_typing() = runTest(mainDispatcherRule.testDispatcher) {
+    fun debounce_shows_loading_for_200ms_and_does_not_record_history_while_typing() = runSearchTest {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
         advanceUntilIdle()
@@ -247,7 +265,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun submit_records_history_and_ignores_queries_shorter_than_two_code_points() = runTest(mainDispatcherRule.testDispatcher) {
+    fun submit_records_history_and_ignores_queries_shorter_than_two_code_points() = runSearchTest {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
         advanceUntilIdle()
@@ -266,7 +284,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun restores_saved_session_filters_and_clears_session_on_clear_query() = runTest(mainDispatcherRule.testDispatcher) {
+    fun restores_saved_session_filters_and_clears_session_on_clear_query() = runSearchTest {
         val fixture = createFixture(
             backgroundScope,
             session = SearchSession(
@@ -295,7 +313,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun submit_query_skips_debounce_and_blank_query_returns_to_idle() = runTest(mainDispatcherRule.testDispatcher) {
+    fun submit_query_skips_debounce_and_blank_query_returns_to_idle() = runSearchTest {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
         advanceUntilIdle()
@@ -311,7 +329,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun filters_sorting_and_tag_filter_rebuild_results_in_memory() = runTest(mainDispatcherRule.testDispatcher) {
+    fun filters_sorting_and_tag_filter_rebuild_results_in_memory() = runSearchTest {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
         advanceUntilIdle()
@@ -348,7 +366,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun search_failure_sets_error_phase_with_raw_detail() = runTest(mainDispatcherRule.testDispatcher) {
+    fun search_failure_sets_error_phase_with_raw_detail() = runSearchTest {
         val fixture = createFixture(backgroundScope)
         fixture.mediaDao.searchFailure = IllegalStateException("database closed")
         val viewModel = fixture.viewModel
@@ -365,7 +383,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun toggle_favorite_rolls_back_and_reports_failure() = runTest(mainDispatcherRule.testDispatcher) {
+    fun toggle_favorite_rolls_back_and_reports_failure() = runSearchTest {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
         advanceUntilIdle()
@@ -385,7 +403,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun toggle_favorite_success_reports_feedback_message() = runTest(mainDispatcherRule.testDispatcher) {
+    fun toggle_favorite_success_reports_feedback_message() = runSearchTest {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
         advanceUntilIdle()
@@ -402,7 +420,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun hide_result_captures_updated_row_and_removes_item_on_success_or_keeps_on_failure() = runTest(mainDispatcherRule.testDispatcher) {
+    fun hide_result_captures_updated_row_and_removes_item_on_success_or_keeps_on_failure() = runSearchTest {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
         advanceUntilIdle()
@@ -435,7 +453,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun restored_hidden_item_from_global_undo_triggers_search_refresh() = runTest(mainDispatcherRule.testDispatcher) {
+    fun restored_hidden_item_from_global_undo_triggers_search_refresh() = runSearchTest {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -457,7 +475,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun library_updates_after_playback_refresh_progress_and_keep_current_filter_and_sort() = runTest(mainDispatcherRule.testDispatcher) {
+    fun library_updates_after_playback_refresh_progress_and_keep_current_filter_and_sort() = runSearchTest {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -483,7 +501,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun search_history_supports_select_remove_and_clear() = runTest(mainDispatcherRule.testDispatcher) {
+    fun search_history_supports_select_remove_and_clear() = runSearchTest {
         val fixture = createFixture(backgroundScope, history = listOf("old", "older"))
         val viewModel = fixture.viewModel
         advanceUntilIdle()
@@ -507,7 +525,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun clear_history_undo_restores_snapshot_and_is_invalidated_by_new_record() = runTest(mainDispatcherRule.testDispatcher) {
+    fun clear_history_undo_restores_snapshot_and_is_invalidated_by_new_record() = runSearchTest {
         val fixture = createFixture(backgroundScope, history = listOf("one", "two", "three"))
         val viewModel = fixture.viewModel
         advanceUntilIdle()
@@ -530,7 +548,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun search_history_undo_reinserts_only_removed_query_at_original_position() = runTest(mainDispatcherRule.testDispatcher) {
+    fun search_history_undo_reinserts_only_removed_query_at_original_position() = runSearchTest {
         val fixture = createFixture(backgroundScope, history = listOf("one", "two", "three"))
         val viewModel = fixture.viewModel
         advanceUntilIdle()
@@ -544,7 +562,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun search_history_undo_is_invalidated_by_new_record_clear_or_next_delete() = runTest(mainDispatcherRule.testDispatcher) {
+    fun search_history_undo_is_invalidated_by_new_record_clear_or_next_delete() = runSearchTest {
         val fixture = createFixture(backgroundScope, history = listOf("old", "older"))
         val viewModel = fixture.viewModel
         advanceUntilIdle()
@@ -577,7 +595,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun library_sync_is_subscription_aware_and_stops_without_ui_collector() = runTest(mainDispatcherRule.testDispatcher) {
+    fun library_sync_is_subscription_aware_and_stops_without_ui_collector() = runSearchTest {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
         advanceUntilIdle()
@@ -598,11 +616,11 @@ class SearchViewModelTest {
         val afterSubscribe = (viewModel.uiState.value.phase as SearchPhase.Results)
             .items.first { it.item.id == 1L }.item
         assertEquals(30_000L, afterSubscribe.positionMs)
-        collector.cancel()
+        collector.cancelAndJoin()
     }
 
     @Test
-    fun leaving_search_clears_query_filters_and_session_so_next_entry_starts_idle() = runTest(mainDispatcherRule.testDispatcher) {
+    fun leaving_search_clears_query_filters_and_session_so_next_entry_starts_idle() = runSearchTest {
         val fixture = createFixture(
             backgroundScope,
             session = SearchSession(
@@ -639,6 +657,7 @@ class SearchViewModelTest {
             computationDispatcher = UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
             ioDispatcher = UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
         )
+        createdViewModels += nextEntry
         advanceUntilIdle()
         assertEquals("", nextEntry.uiState.value.query)
         assertEquals(SearchPhase.Idle, nextEntry.uiState.value.phase)
@@ -647,7 +666,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun clear_on_leave_ignores_late_persisted_session_restore() = runTest(mainDispatcherRule.testDispatcher) {
+    fun clear_on_leave_ignores_late_persisted_session_restore() = runSearchTest {
         val fixture = createFixture(
             backgroundScope,
             session = SearchSession(query = "alpha", filter = MediaSearchFilter.VIDEO),
@@ -664,7 +683,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun hidden_count_tracks_hidden_results_for_hidden_empty_state() = runTest(mainDispatcherRule.testDispatcher) {
+    fun hidden_count_tracks_hidden_results_for_hidden_empty_state() = runSearchTest {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
         advanceUntilIdle()

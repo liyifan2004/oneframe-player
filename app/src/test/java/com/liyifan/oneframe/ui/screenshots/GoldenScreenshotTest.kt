@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppThemeId、ThumbnailStore、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao）、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppThemeId、ThumbnailStore、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、cancelAndJoinScope、cancelViewModelScopeAndJoin）、kotlinx.coroutines（CoroutineScope、Dispatchers.Main、SupervisorJob、launch）、kotlinx-coroutines-test.UnconfinedTestDispatcher、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
 [OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色 Zinc 主题下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层、搜索页、目录空态、首页错误态与首页 RTL，共 72 张 golden 截图）
-[POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（深色主题带 _dark）、宽度与字体倍率；播放页夹具传入已导入文件夹名以覆盖含文件夹名的路径行与根目录音频路径。
+[POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（深色主题带 _dark）、宽度与字体倍率；播放页夹具传入已导入文件夹名以覆盖含文件夹名的路径行与根目录音频路径。: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（深色主题带 _dark）、宽度与字体倍率。截图用的 SearchViewModel 与其仓库外部作用域注入共享 TestCoroutineScheduler 的 UnconfinedTestDispatcher 保持同步渲染，用例结束前在主线程协程发起 viewModelScope 与外部作用域取消并等待完成，循环 idle Robolectric 主线程消息避免 runBlocking 阻塞死锁。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.screenshots
 
 import android.app.Application
+import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,6 +53,8 @@ import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
+import com.liyifan.oneframe.testing.cancelAndJoinScope
+import com.liyifan.oneframe.testing.cancelViewModelScopeAndJoin
 import com.liyifan.oneframe.testing.makeMediaItem
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.folder.FolderGridContent
@@ -82,7 +85,12 @@ import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -90,9 +98,11 @@ import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import org.junit.runners.model.Statement
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class)
@@ -116,6 +126,13 @@ class GoldenScreenshotTest {
 
     @get:Rule
     val ruleChain: RuleChain = RuleChain.outerRule(roborazziTaskGate).around(composeRule)
+
+    private var searchFixture: SearchFixture? = null
+
+    @After
+    fun tearDownSearchFixture() {
+        cleanupSearchFixture()
+    }
 
     // maxDistance 容忍跨平台 Skia 光栅化的 1–2 级通道差异；changeThreshold 允许 0.01% 像素差异，吸收 Linux 与 macOS 光栅化的细小像素偏移。
     private val roborazziOptions = RoborazziOptions(
@@ -153,7 +170,9 @@ class GoldenScreenshotTest {
         val videoItem = sampleVideoItem()
         val audioFolderName = "音乐现场"
         val videoFolderName = "电影收藏"
-        val searchViewModel = createSearchViewModel()
+        val searchFixture = createSearchFixture()
+        this.searchFixture = searchFixture
+        val searchViewModel = searchFixture.viewModel
         var currentScreen by mutableStateOf(GoldenScreen.HOME)
         var currentTheme by mutableStateOf(AppThemeId.ZINC_LIGHT)
         var currentFontScale by mutableFloatStateOf(1f)
@@ -309,6 +328,27 @@ class GoldenScreenshotTest {
                 )
             }
         }
+        cleanupSearchFixture()
+    }
+
+    private fun cleanupSearchFixture() {
+        val fixture = searchFixture ?: return
+        searchFixture = null
+        var cleanupFinished = false
+        CoroutineScope(Dispatchers.Main.immediate).launch {
+            try {
+                fixture.viewModel.cancelViewModelScopeAndJoin()
+                fixture.externalScope.cancelAndJoinScope()
+            } finally {
+                cleanupFinished = true
+            }
+        }
+        val deadlineNanos = System.nanoTime() + CLEANUP_TIMEOUT_MS * 1_000_000L
+        while (!cleanupFinished && System.nanoTime() < deadlineNanos) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(1L)
+        }
+        check(cleanupFinished) { "截图夹具的 viewModelScope 未在 ${CLEANUP_TIMEOUT_MS}ms 内取消完成" }
     }
 
     @Composable
@@ -553,89 +593,96 @@ class GoldenScreenshotTest {
         )
     }
 
-    private fun createSearchViewModel(): SearchViewModel {
-        val mediaDao = FakeMediaItemDao(
-            initial = listOf(
-                makeMediaItem(
-                    id = 10L,
-                    folderId = 1L,
-                    title = "设计模式第一集",
-                    fileName = "设计模式第一集.mp4",
-                    mediaType = MediaType.VIDEO,
-                    relativePath = "第 1 季/设计模式第一集.mp4",
-                    parentPath = "第 1 季",
-                    addedAt = 1_700_000_000_000L,
-                    durationMs = 2_700_000L,
-                    sizeBytes = 64_000_000L,
-                    positionMs = 754_000L,
-                    lastPlayedAt = 1_700_000_500_000L,
-                    isFavorite = true,
-                    uri = "content://sample/10",
-                ),
-                makeMediaItem(
-                    id = 11L,
-                    folderId = 2L,
-                    title = "设计原声带",
-                    fileName = "设计原声带.mp3",
-                    mediaType = MediaType.AUDIO,
-                    relativePath = "设计原声带.mp3",
-                    parentPath = "",
-                    addedAt = 1_700_000_100_000L,
-                    durationMs = 1_542_000L,
-                    sizeBytes = 8_000_000L,
-                    lastPlayedAt = 1_700_000_400_000L,
-                    uri = "content://sample/11",
-                ),
-            ),
-        )
-        val folderDao = FakeImportedFolderDao(
-            initial = listOf(
-                ImportedFolderEntity(
-                    id = 1L,
-                    name = "电影收藏",
-                    sourcePath = "Movies",
-                    importedAt = 1_700_000_000_000L,
-                ),
-                ImportedFolderEntity(
-                    id = 2L,
-                    name = "音乐现场",
-                    sourcePath = "Music",
-                    importedAt = 1_700_000_100_000L,
-                ),
-            ),
-            mediaDao = mediaDao,
-        )
-        val tagDao = FakeTagDao(
-            initialTags = listOf(TagEntity(id = 5L, name = "纪录片", createdAt = 1L)),
-            initialRefs = listOf(MediaTagCrossRef(mediaId = 10L, tagId = 5L)),
-        )
+    private class SearchFixture(
+        val viewModel: SearchViewModel,
+        val externalScope: CoroutineScope,
+    )
+
+    private fun createSearchFixture(): SearchFixture {
+        val testDispatcher = UnconfinedTestDispatcher(TestCoroutineScheduler())
+        val externalScope = CoroutineScope(SupervisorJob() + testDispatcher)
+        val mediaDao = createSearchMediaDao()
         val repository = MediaRepository(
-            folderDao = folderDao,
+            folderDao = createSearchFolderDao(mediaDao),
             mediaItemDao = mediaDao,
-            externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
-            tagDao = tagDao,
+            externalScope = externalScope,
+            tagDao = FakeTagDao(
+                initialTags = listOf(TagEntity(id = 5L, name = "纪录片", createdAt = 1L)),
+                initialRefs = listOf(MediaTagCrossRef(mediaId = 10L, tagId = 5L)),
+            ),
         )
-        val historyStore = object : SearchHistoryStore {
-            override fun load(): List<String> = listOf("纪录片", "演唱会")
-
-            override fun save(history: List<String>) = Unit
-        }
-        val sessionStore = object : SearchSessionStore {
-            override fun load(): SearchSession? = null
-
-            override fun save(session: SearchSession?) = Unit
-        }
         val viewModel = SearchViewModel(
             repository = repository,
-            historyStore = historyStore,
-            sessionStore = sessionStore,
-            computationDispatcher = Dispatchers.Unconfined,
-            ioDispatcher = Dispatchers.Unconfined,
+            historyStore = object : SearchHistoryStore {
+                override fun load(): List<String> = listOf("纪录片", "演唱会")
+
+                override fun save(history: List<String>) = Unit
+            },
+            sessionStore = object : SearchSessionStore {
+                override fun load(): SearchSession? = null
+
+                override fun save(session: SearchSession?) = Unit
+            },
+            computationDispatcher = testDispatcher,
+            ioDispatcher = testDispatcher,
         )
         viewModel.onQueryChange("设计")
         viewModel.submitQuery()
-        return viewModel
+        return SearchFixture(viewModel = viewModel, externalScope = externalScope)
     }
+
+    private fun createSearchMediaDao(): FakeMediaItemDao = FakeMediaItemDao(
+        initial = listOf(
+            makeMediaItem(
+                id = 10L,
+                folderId = 1L,
+                title = "设计模式第一集",
+                fileName = "设计模式第一集.mp4",
+                mediaType = MediaType.VIDEO,
+                relativePath = "第 1 季/设计模式第一集.mp4",
+                parentPath = "第 1 季",
+                addedAt = 1_700_000_000_000L,
+                durationMs = 2_700_000L,
+                sizeBytes = 64_000_000L,
+                positionMs = 754_000L,
+                lastPlayedAt = 1_700_000_500_000L,
+                isFavorite = true,
+                uri = "content://sample/10",
+            ),
+            makeMediaItem(
+                id = 11L,
+                folderId = 2L,
+                title = "设计原声带",
+                fileName = "设计原声带.mp3",
+                mediaType = MediaType.AUDIO,
+                relativePath = "设计原声带.mp3",
+                parentPath = "",
+                addedAt = 1_700_000_100_000L,
+                durationMs = 1_542_000L,
+                sizeBytes = 8_000_000L,
+                lastPlayedAt = 1_700_000_400_000L,
+                uri = "content://sample/11",
+            ),
+        ),
+    )
+
+    private fun createSearchFolderDao(mediaDao: FakeMediaItemDao): FakeImportedFolderDao = FakeImportedFolderDao(
+        initial = listOf(
+            ImportedFolderEntity(
+                id = 1L,
+                name = "电影收藏",
+                sourcePath = "Movies",
+                importedAt = 1_700_000_000_000L,
+            ),
+            ImportedFolderEntity(
+                id = 2L,
+                name = "音乐现场",
+                sourcePath = "Music",
+                importedAt = 1_700_000_100_000L,
+            ),
+        ),
+        mediaDao = mediaDao,
+    )
 
     private fun folderEmptyActions(): FolderUiActions = FolderUiActions(
         onToggleViewMode = {},
@@ -917,6 +964,7 @@ class GoldenScreenshotTest {
             TrackChoice(id = "2", label = "中文（简体） · PGS", isSelected = true),
             TrackChoice(id = "3", label = "English · SubRip", isSelected = false),
         )
+        const val CLEANUP_TIMEOUT_MS: Long = 5_000L
         val ROBORAZZI_TASK_PROPERTIES: List<String> = listOf(
             "roborazzi.test.record",
             "roborazzi.test.verify",
