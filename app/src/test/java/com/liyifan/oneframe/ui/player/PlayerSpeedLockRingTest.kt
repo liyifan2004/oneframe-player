@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、android.content.Context、R.string.player_speed_lock_ring_* 与 player_speed_guide_text、Compose foundation（Box、fillMaxSize）、Compose runtime（mutableStateOf、Snapshot）、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、assert、assertExists、assertDoesNotExist、getUnclippedBoundsInRoot、SemanticsMatcher）、Compose ui（Alignment、Density、LocalDensity、semantics.ProgressBarRangeInfo、SemanticsProperties）、ui.player.gesture.PlayerGestureUiState、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、主源码 PlayerGestureFeedbackStack、PlayerSpeedLockRing、PlayerGestureLockRingHost、PlayerTemporarySpeedHud、SPEED_LOCK_HOLD_MS 与 testing.DebugVariantComposeUiRule、JUnit RuleChain
-[OUTPUT]: 导出 PlayerSpeedLockRingTest（progress 为 0 或 visible 为 false 时不存在、未锁定态显示「继续下划」并暴露 progressBarRangeInfo、progress 变化更新圆环语义、locked 填满并隐藏提示且在 600ms 停留后淡出、圆环固定于 48dp 槽位中心且不随手指坐标移动、PlayerGestureLockRingHost 锁定完成相位保留闭合展示且锚点不变、栈内显隐切换不推动圆环位置、shouldShowLockContinueHint 纯规则，8 个用例）
+[OUTPUT]: 导出 PlayerSpeedLockRingTest（progress 为 0 或 visible 为 false 时不存在、未锁定态显示「继续下划」并暴露 progressBarRangeInfo、progress 变化更新圆环语义、locked 填满并隐藏提示且在 600ms 停留后淡出、圆环固定于 48dp 槽位中心且不随手指坐标移动、PlayerGestureLockRingHost 锁定完成相位保留闭合展示且锚点不变、栈内显隐切换不推动圆环位置、倍速胶囊水平居中且圆环紧贴其右侧一个控件间距、shouldShowLockContinueHint 纯规则，9 个用例）
 [POS]: test/ui/player 的下划锁定圆环与顶部固定栈 Robolectric + Compose UI 测试，锁定圆环资源文案语义、提示文案、锁定停留淡出时长与固定锚点不随指针移动，并经 PlayerGestureFeedbackStack 验证槽位恒定布局。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,6 +24,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.R
@@ -32,6 +33,8 @@ import com.liyifan.oneframe.ui.player.gesture.PlayerGestureUiState
 import com.liyifan.oneframe.ui.theme.AppAccentId
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppDesignSelection
+import com.liyifan.oneframe.ui.theme.AppPlayerLayout
+import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
@@ -344,6 +347,35 @@ class PlayerSpeedLockRingTest {
         composeRule.mainClock.advanceTimeBy(600L)
         composeRule.onNodeWithText("2.0\u00D7").assertDoesNotExist()
         assertRingAnchored(anchorXDp, anchorYDp, "倍速胶囊隐藏不推动圆环")
+    }
+
+    @Test
+    fun pill_is_centered_and_ring_sits_right_of_pill() {
+        setFeedbackStack(
+            PlayerGestureUiState(
+                phase = PlayerGestureUiState.Phase.SPEED_ADJUST,
+                temporarySpeed = 2f,
+                lockProgress = 0.5f,
+            ),
+        )
+        val root = composeRule.onRoot().getUnclippedBoundsInRoot()
+        val rootCenterX = (root.left.value + root.right.value) / 2f
+        val pill = composeRule.onNodeWithText("2.0\u00D7").getUnclippedBoundsInRoot()
+        val ring = composeRule.onNodeWithContentDescription(ringLabel).getUnclippedBoundsInRoot()
+
+        assertEquals("倍速胶囊水平居中", rootCenterX, (pill.left.value + pill.right.value) / 2f, 0.5f)
+        assertEquals(
+            "锁定圆环紧贴倍速胶囊右侧一个控件间距",
+            rootCenterX + AppPlayerLayout.primaryButtonSize.value / 2f + AppSpacing.controlGap.value,
+            ring.left.value,
+            0.5f,
+        )
+        assertEquals(
+            "锁定圆环与倍速胶囊同一水平线",
+            (pill.top.value + pill.bottom.value) / 2f,
+            (ring.top.value + ring.bottom.value) / 2f,
+            0.5f,
+        )
     }
 
     @Test
