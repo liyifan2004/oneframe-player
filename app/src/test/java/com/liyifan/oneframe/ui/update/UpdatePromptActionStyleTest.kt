@@ -36,7 +36,9 @@ class UpdatePromptActionStyleTest {
         )
         assertFalse(
             "忽略版本确认是可逆操作，不得设为破坏性确认",
-            skipBlock.text.contains("destructive = true") || skipBlock.text.contains("AppButtonVariant.Destructive"),
+            Regex("""AppConfirmSheetOptions\(\s*(destructive\s*=\s*)?true""")
+                .containsMatchIn(skipBlock.text) ||
+                skipBlock.text.contains("AppButtonVariant.Destructive"),
         )
         assertFalse(
             "忽略版本确认不得再使用居中 AppAlertDialog",
