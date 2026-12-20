@@ -1,9 +1,9 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation（BorderStroke、Brush）、ui.platform.LocalDensity、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 FolderSummary 与 HomeHeroCard.ContinueHeroCard；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、FolderCoverMosaic、AppSpinner、AppSpinnerDefaults、AppDropdownMenu、AppDropdownMenuItem、AppFocusIconButton、AppTextButton、AppClickableSurface、rememberTelevisionDevice）与 ui.components.tv（TvFolderCard、shouldUseTvComponents）、ui.theme（appColors、AppSpacing、AppHomeLayout、AppLayout、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、domain（FolderCover、MediaType、MediaScanProgress、FolderAliasPolicy、ImportedFolderOrganizationPolicy、ScreenLayoutPolicy、ScreenWidthClass）
+[INPUT]: 依赖 Compose foundation（BorderStroke、background、layout）、Material3（Icon、Text）、ui.platform.LocalDensity、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 FolderSummary 与 HomeHeroCard.ContinueHeroCard；依赖 ui.components（AppButton、AppButtonOptions、AppButtonVariant、AppIconButton、AppIconButtonOptions、EmptyState、FolderCoverMosaic、AppSpinner、AppSpinnerDefaults、AppDropdownMenu、AppDropdownMenuItem、AppClickableSurface、rememberTelevisionDevice）与 ui.components.tv（TvFolderCard、shouldUseTvComponents）、ui.theme（appDesignPalette、AppSpacing、AppHomeLayout、AppLayout、AppRadii、AppComponentTokens、MediaOverlayTokens、AppIconSize、AppIcons、AppTextStyles、tabular）、domain（FolderCover、MediaType、MediaScanProgress、FolderAliasPolicy、ImportedFolderOrganizationPolicy、ScreenLayoutPolicy、ScreenWidthClass）
 [OUTPUT]: 导出 internal 可组合 FolderTile、FolderGroupHeader、EmptyHome 与 folderTileFooterMaxLines、WIDE_HERO_ASPECT_RATIO、shouldUseWideHeroLayout、wideHeroMinHeight、heroProgressStacksVertically 纯规则
-[POS]: ui/home 的文件夹卡片与首页空态展示层。FolderTile 以带 borderSubtle 发丝描边的 surface 底色 shapes.medium 圆角卡展示 16:9（宽屏 2.8:1）由 FolderCoverMosaic 渲染的文件夹封面（FolderSummary.coverItems 映射为 FolderCover，生成封面以显示名为种子）、单行标题与按字体倍率决定行数的页脚（扫描中显示进行中文案），更多菜单作为整卡同级叠加节点并归还触发焦点（有视频封面时按钮底取 scrimSoft，无视频时透明底）；TV 设备经 shouldUseTvComponents(rememberTelevisionDevice()) 将该卡分流到 ui/components/tv/TvFolderCard 并保留打开文件夹标签与同一更多菜单，手机/平板保持 AppClickableSurface 路径；FolderGroupHeader 以留白与 titleSmall 标题分级并在行尾放 textSecondary 中性色紧凑合并按钮；EmptyHome 提供导入与播放网络媒体两个动作并限宽。续播 Hero 卡片 ContinueHeroCard 位于 HomeHeroCard.kt。
+[POS]: ui/home 的文件夹卡片与首页空态展示层。FolderTile 以 1dp borderHairline 描边、surface 底色与 AppRadii.card 圆角卡展示 16:9（宽屏 2.8:1）由 FolderCoverMosaic 渲染的文件夹封面（FolderSummary.coverItems 映射为 FolderCover，生成封面以显示名为种子）、item 字阶单行标题与按字体倍率决定行数的 caption 字阶页脚（扫描中显示进行中文案与 accent 文字），更多按钮为整卡同级叠加节点 AppIconButton（必填 hint 为文件夹操作说明，有视频封面时在其后衬 scrimSoft 圆形底并取 overlayTextPrimary 图标色）且菜单关闭后归还触发焦点；TV 设备经 shouldUseTvComponents(rememberTelevisionDevice()) 将该卡分流到 ui/components/tv/TvFolderCard 并保留打开文件夹标签与同一更多菜单，手机/平板保持 AppClickableSurface 路径；FolderGroupHeader 以留白与 AppTextStyles.heading 标题分级并在行尾放 AppButton Ghost 紧凑合并按钮并保留完整目标语义；EmptyHome 提供 AppButton Primary/Secondary 导入与播放网络媒体动作并限宽。续播 Hero 卡片 ContinueHeroCard 位于 HomeHeroCard.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
+*/
 
 package com.liyifan.oneframe.ui.home
 
@@ -21,9 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,15 +50,16 @@ import com.liyifan.oneframe.domain.MediaScanProgress
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.ScreenWidthClass
+import com.liyifan.oneframe.ui.components.AppButton
+import com.liyifan.oneframe.ui.components.AppButtonOptions
+import com.liyifan.oneframe.ui.components.AppButtonVariant
 import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
-import com.liyifan.oneframe.ui.components.AppPrimaryButton
-import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.components.AppIconButton
+import com.liyifan.oneframe.ui.components.AppIconButtonOptions
 import com.liyifan.oneframe.ui.components.AppSpinner
 import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
-import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.FolderCoverMosaic
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
@@ -70,11 +70,13 @@ import com.liyifan.oneframe.ui.theme.AppHomeLayout
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
+import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
 
 /** 宽屏（≥840dp）Hero 采用横幅限宽与 16:9 比例，避免封面被压成贴边细条。 */
@@ -120,14 +122,15 @@ internal fun FolderTile(
             unnamedFolderFallback,
         )
     }
+    val palette = appDesignPalette
     val density = LocalDensity.current
     val titleLineHeight = with(density) {
-        MaterialTheme.typography.titleMedium.lineHeight.toDp()
+        AppTextStyles.item.lineHeight.toDp()
     }
     val titleMinHeight = titleLineHeight + titleLineHeight
     val footerMaxLines = folderTileFooterMaxLines(density.fontScale)
     val footerLineHeight = with(density) {
-        MaterialTheme.typography.bodySmall.lineHeight.toDp()
+        AppTextStyles.caption.lineHeight.toDp()
     }
     val footerMinHeight = maxOf(AppSpinnerDefaults.SmallSize, footerLineHeight * footerMaxLines)
     val canRename = !FolderAliasPolicy.isRootFolder(summary.folder.sourcePath)
@@ -211,8 +214,8 @@ internal fun FolderTile(
                             Spacer(Modifier.width(AppSpacing.inlineGap))
                             Text(
                                 text = scanningProgressLabel,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = appColors.accent,
+                                style = AppTextStyles.caption,
+                                color = palette.accent,
                                 maxLines = footerMaxLines,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -220,8 +223,8 @@ internal fun FolderTile(
                     } else {
                         Text(
                             text = footerText,
-                            style = MaterialTheme.typography.bodySmall.tabular(),
-                            color = appColors.textSecondary,
+                            style = AppTextStyles.caption.tabular(),
+                            color = palette.textSecondary,
                             maxLines = footerMaxLines,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.heightIn(min = footerMinHeight),
@@ -230,11 +233,13 @@ internal fun FolderTile(
                 },
             )
         } else {
+            val tileShape = RoundedCornerShape(AppRadii.card)
             AppClickableSurface(
                 onClick = onClick,
-                shape = MaterialTheme.shapes.medium,
-                color = appColors.surface,
-                border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
+                shape = tileShape,
+                color = palette.surface,
+                border = BorderStroke(AppComponentTokens.CardBorderWidth, palette.borderHairline),
+                focusCornerRadius = AppRadii.card,
                 modifier = cardModifier.fillMaxWidth(),
             ) {
                 Column {
@@ -261,8 +266,8 @@ internal fun FolderTile(
                     ) {
                         Text(
                             text = displayName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = appColors.textPrimary,
+                            style = AppTextStyles.item,
+                            color = palette.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -279,8 +284,8 @@ internal fun FolderTile(
                                 Spacer(Modifier.width(AppSpacing.inlineGap))
                                 Text(
                                     text = scanningProgressLabel,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = appColors.accent,
+                                    style = AppTextStyles.caption,
+                                    color = palette.accent,
                                     maxLines = footerMaxLines,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -288,8 +293,8 @@ internal fun FolderTile(
                         } else {
                             Text(
                                 text = footerText,
-                                style = MaterialTheme.typography.bodySmall.tabular(),
-                                color = appColors.textSecondary,
+                                style = AppTextStyles.caption.tabular(),
+                                color = palette.textSecondary,
                                 maxLines = footerMaxLines,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.heightIn(min = footerMinHeight),
@@ -304,33 +309,31 @@ internal fun FolderTile(
                 .align(Alignment.TopEnd)
                 .padding(Spacing.s8),
         ) {
-            AppFocusIconButton(
-                onClick = { menuExpanded = true },
-                modifier = Modifier
-                    .size(AppComponentTokens.IconButtonSize)
-                    .focusRequester(menuTriggerRequester),
+            val hasCover = summary.coverItems.any { it.mediaType == MediaType.VIDEO }
+            Box(
+                modifier = Modifier.focusRequester(menuTriggerRequester),
+                contentAlignment = Alignment.Center,
             ) {
-                val hasCover = summary.coverItems.any { it.mediaType == MediaType.VIDEO }
-                Box(
-                    modifier = Modifier
-                        .size(AppIconSize.s32)
-                        .clip(CircleShape)
-                        .then(
-                            if (hasCover) {
-                                Modifier.background(MediaOverlayTokens.scrimSoft)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = AppIcons.MoreVert,
-                        contentDescription = folderActionsLabel,
-                        tint = if (hasCover) MediaOverlayTokens.OverlayTextPrimary else appColors.textTertiary,
-                        modifier = Modifier.size(AppIconSize.s20),
+                if (hasCover) {
+                    Box(
+                        modifier = Modifier
+                            .size(AppIconSize.s40)
+                            .clip(AppRadii.pill)
+                            .background(MediaOverlayTokens.scrimSoft),
                     )
                 }
+                AppIconButton(
+                    icon = AppIcons.MoreVert,
+                    hint = folderActionsLabel,
+                    onClick = { menuExpanded = true },
+                    options = AppIconButtonOptions(
+                        tint = if (hasCover) {
+                            MediaOverlayTokens.OverlayTextPrimary
+                        } else {
+                            palette.textSecondary
+                        },
+                    ),
+                )
             }
             AppDropdownMenu(
                 expanded = menuExpanded,
@@ -346,11 +349,11 @@ internal fun FolderTile(
                                 !rescanEnabled -> rescanBusyLabel
                                 else -> rescanLabel
                             },
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = AppTextStyles.body,
                             color = if (!isScanning && !rescanEnabled) {
-                                appColors.textTertiary
+                                palette.textTertiary
                             } else {
-                                appColors.textPrimary
+                                palette.textPrimary
                             },
                         )
                     },
@@ -365,11 +368,11 @@ internal fun FolderTile(
                                 imageVector = AppIcons.Refresh,
                                 contentDescription = null,
                                 tint = if (rescanEnabled) {
-                                    appColors.textSecondary
+                                    palette.textSecondary
                                 } else {
-                                    appColors.textTertiary
+                                    palette.textTertiary
                                 },
-                                modifier = Modifier.size(AppIconSize.s20),
+                                modifier = Modifier.size(AppIconSize.control),
                             )
                         }
                     },
@@ -383,16 +386,16 @@ internal fun FolderTile(
                         text = {
                             Text(
                                 text = stringResource(R.string.home_folder_action_expand_subfolders),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = appColors.textPrimary,
+                                style = AppTextStyles.body,
+                                color = palette.textPrimary,
                             )
                         },
                         leadingIcon = {
                             Icon(
                                 imageVector = AppIcons.FolderOpen,
                                 contentDescription = null,
-                                tint = appColors.textSecondary,
-                                modifier = Modifier.size(AppIconSize.s20),
+                                tint = palette.textSecondary,
+                                modifier = Modifier.size(AppIconSize.control),
                             )
                         },
                         modifier = Modifier.heightIn(min = AppSize.TouchTarget),
@@ -417,16 +420,16 @@ internal fun FolderTile(
                                     R.string.home_merge_to_parent_format,
                                     mergeTargetName,
                                 ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = appColors.textPrimary,
+                                style = AppTextStyles.body,
+                                color = palette.textPrimary,
                             )
                         },
                         leadingIcon = {
                             Icon(
                                 imageVector = AppIcons.Merge,
                                 contentDescription = null,
-                                tint = appColors.textSecondary,
-                                modifier = Modifier.size(AppIconSize.s20),
+                                tint = palette.textSecondary,
+                                modifier = Modifier.size(AppIconSize.control),
                             )
                         },
                         modifier = Modifier.heightIn(min = AppSize.TouchTarget),
@@ -442,16 +445,16 @@ internal fun FolderTile(
                         text = {
                             Text(
                                 text = renameLabel,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = appColors.textPrimary,
+                                style = AppTextStyles.body,
+                                color = palette.textPrimary,
                             )
                         },
                         leadingIcon = {
                             Icon(
                                 imageVector = AppIcons.Edit,
                                 contentDescription = null,
-                                tint = appColors.textSecondary,
-                                modifier = Modifier.size(AppIconSize.s20),
+                                tint = palette.textSecondary,
+                                modifier = Modifier.size(AppIconSize.control),
                             )
                         },
                         modifier = Modifier.heightIn(min = AppSize.TouchTarget),
@@ -463,19 +466,19 @@ internal fun FolderTile(
                     )
                 }
                 AppDropdownMenuItem(
+                    destructive = true,
                     text = {
                         Text(
                             text = removeLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = appColors.error,
+                            style = AppTextStyles.body,
                         )
                     },
                     leadingIcon = {
                         Icon(
                             imageVector = AppIcons.DeleteOutline,
                             contentDescription = null,
-                            tint = appColors.error,
-                            modifier = Modifier.size(AppIconSize.s20),
+                            tint = palette.danger,
+                            modifier = Modifier.size(AppIconSize.control),
                         )
                     },
                     onClick = {
@@ -503,11 +506,12 @@ internal fun FolderGroupHeader(
             .padding(vertical = AppSpacing.tightGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val palette = appDesignPalette
         Icon(
             imageVector = AppIcons.FolderOpen,
             contentDescription = null,
-            tint = appColors.textSecondary,
-            modifier = Modifier.size(AppIconSize.s18),
+            tint = palette.textSecondary,
+            modifier = Modifier.size(AppIconSize.control),
         )
         Spacer(Modifier.width(AppSpacing.inlineGap))
         Text(
@@ -517,8 +521,8 @@ internal fun FolderGroupHeader(
                 title,
                 folderCount,
             ),
-            style = MaterialTheme.typography.titleSmall,
-            color = appColors.textPrimary,
+            style = AppTextStyles.heading,
+            color = palette.textPrimary,
             modifier = Modifier
                 .weight(1f)
                 .semantics { heading() },
@@ -527,18 +531,12 @@ internal fun FolderGroupHeader(
         )
         Spacer(Modifier.width(Spacing.s4))
         val mergeDescription = stringResource(R.string.home_merge_to_parent_format, mergeTargetName)
-        AppTextButton(
+        AppButton(
+            text = stringResource(R.string.home_merge_short),
             onClick = onMergeClick,
-            modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-        ) {
-            Text(
-                text = stringResource(R.string.home_merge_short),
-                color = appColors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { contentDescription = mergeDescription },
-            )
-        }
+            variant = AppButtonVariant.Ghost,
+            modifier = Modifier.semantics { contentDescription = mergeDescription },
+        )
     }
 }
 
@@ -563,10 +561,11 @@ internal fun EmptyHome(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    AppPrimaryButton(
+                    AppButton(
                         text = stringResource(R.string.home_import_folder),
                         onClick = onImportClick,
-                        leadingIcon = AppIcons.Add,
+                        variant = AppButtonVariant.Primary,
+                        options = AppButtonOptions(leadingIcon = AppIcons.Add),
                         modifier = if (hasSecondaryAction) {
                             actionModifier.fillMaxWidth()
                         } else {
@@ -575,10 +574,11 @@ internal fun EmptyHome(
                     )
                     if (onNetworkMediaClick != null) {
                         Spacer(Modifier.height(AppSpacing.controlGap))
-                        AppSecondaryButton(
+                        AppButton(
                             text = stringResource(R.string.home_network_media),
                             onClick = onNetworkMediaClick,
-                            leadingIcon = AppIcons.Link,
+                            variant = AppButtonVariant.Secondary,
+                            options = AppButtonOptions(leadingIcon = AppIcons.Link),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }

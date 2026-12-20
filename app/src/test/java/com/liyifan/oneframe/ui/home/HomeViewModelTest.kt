@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines（CompletableDeferred/runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HomeViewModel/HomeUiState/HomeMessage/HomeUndoAction、data.MediaRepository/MediaItemDao/ImportedFolderEntity/TagEntity/MediaTagCrossRef/SubtitleAssociationAccess/LyricsAssociationAccess/MediaStoreScanResult、domain.MediaType/MediaCandidate/MediaScanProgress/MediaScanProgressPolicy/MediaScanStage/SubtitleAssociation、util.AppLog/AppLogWriter、R.string/R.plurals 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、含隐藏条目与全隐藏文件夹的确认媒体数、文件夹重命名、删除与撤销恢复、清空最近播放及恢复失败专用文案、含隐藏条目的清空快照与撤销往返、重扫分类权限缺失提示、重扫进度与取消状态、扫描为空时移除全部已有条目并区分空文件夹无媒体、新增/移除汇总与中英资源校验）
-[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（经 Dispatchers.Default 计算后等待 Ready）与文件夹写操作消息状态机；重命名失败只回调弹窗、不写入全局 Snackbar 消息；FolderSummary.mediaCount 汇总可见与隐藏条目，全隐藏文件夹确认数不为 0；文件夹移除后按 undoFolderId 定向撤销恢复目录、条目、进度/收藏、标签与字幕/歌词关联，连续移除多个文件夹时互不覆盖，路径冲突时记录 AppLog 并提示撤销失败；撤销清空最近播放失败使用 home_restore_recently_played_failed 文案并记录 AppLog；重扫经 onProgress 上报实时进度、取消立即清空状态并汇总新增与移除数量；扫描结果为空时已有条目全部作为失效项移除并反馈移除数，原本无条目才提示无媒体；清空最近播放快照包含隐藏条目历史且撤销完整恢复隐藏时间戳。
+[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、含隐藏条目与全隐藏文件夹的确认媒体数、文件夹重命名、删除与撤销恢复、清空最近播放与清空失败文案、重扫分类权限缺失提示、重扫进度与取消状态、扫描为空时移除全部已有条目并区分空文件夹无媒体、新增/移除汇总与中英资源校验）
+[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（经 Dispatchers.Default 计算后等待 Ready）与文件夹写操作消息状态机；重命名失败只回调弹窗、不写入全局消息；FolderSummary.mediaCount 汇总可见与隐藏条目，全隐藏文件夹确认数不为 0；文件夹移除后按 undoFolderId 定向撤销恢复目录、条目、进度/收藏、标签与字幕/歌词关联，连续移除多个文件夹时互不覆盖，路径冲突时记录 AppLog 并提示撤销失败；无撤销仓库时清空最近播放回退直接清空并输出资源化成功消息；重扫经 onProgress 上报实时进度、取消立即清空状态并汇总新增与移除数量；扫描结果为空时已有条目全部作为失效项移除并反馈移除数，原本无条目才提示无媒体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -96,12 +96,6 @@ class HomeViewModelTest {
         val subtitleStore: FakeSubtitleStore,
         val lyricsStore: FakeLyricsStore,
     )
-
-    private class FailingRestoreMediaItemDao(
-        private val delegate: MediaItemDao,
-    ) : MediaItemDao by delegate {
-        override suspend fun restoreLastPlayedAt(id: Long, lastPlayedAt: Long): Int = error("模拟恢复最近播放失败")
-    }
 
     private fun createFixture(
         hasMediaTypeAccess: (MediaType) -> Boolean = { true },
@@ -604,32 +598,6 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun undo_clear_recently_played_failure_uses_restore_failure_message() = runBlocking {
-        val fixture = createFixture(
-            mediaDaoWrapper = { dao -> FailingRestoreMediaItemDao(dao) },
-        )
-        val viewModel = fixture.viewModel
-        viewModel.clearRecentlyPlayed()
-        assertTrue(fixture.mediaDao.currentItems().all { it.lastPlayedAt == null })
-        viewModel.consumeRescanMessage()
-        val logs = mutableListOf<String>()
-        AppLog.installWriterForTest(
-            AppLogWriter { _, tag, message, _ -> logs += "$tag:$message" },
-        )
-        try {
-            viewModel.undoClearRecentlyPlayed()
-        } finally {
-            AppLog.installWriterForTest(null)
-        }
-        val message = viewModel.rescanState.value.message
-        assertEquals(R.string.home_restore_recently_played_failed, message?.resId)
-        assertTrue(
-            "撤销恢复最近播放失败必须记录 AppLog",
-            logs.any { line -> line.contains("Home") && line.contains("undoClearRecentlyPlayed") },
-        )
-    }
-
-    @Test
     fun restore_recently_played_failure_strings_exist_in_both_languages() {
         val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
         val resDir = listOf(
@@ -694,45 +662,5 @@ class HomeViewModelTest {
             R.string.home_rescan_no_media,
             fixture.viewModel.rescanState.value.message?.resId,
         )
-    }
-
-    @Test
-    fun clear_recently_played_snapshots_and_restores_hidden_history() = runBlocking {
-        val fixture = createFixture()
-        fixture.mediaDao.setItems(
-            fixture.mediaDao.currentItems() + makeMediaItem(
-                id = 5L,
-                folderId = 1L,
-                title = "Hidden Played",
-                fileName = "hidden-played.mp4",
-                mediaType = MediaType.VIDEO,
-                relativePath = "hidden-played.mp4",
-                positionMs = 5_000L,
-                durationMs = 60_000L,
-                lastPlayedAt = 300L,
-                sizeBytes = 900L,
-                isHidden = true,
-            ),
-        )
-        val viewModel = fixture.viewModel
-
-        viewModel.clearRecentlyPlayed()
-        assertTrue(fixture.mediaDao.currentItems().all { it.lastPlayedAt == null })
-        val cleared = viewModel.rescanState.value.message
-        assertEquals(R.plurals.home_clear_recent_success_format, cleared?.resId)
-        assertEquals(listOf(3), cleared?.args)
-        assertEquals(3, cleared?.quantity)
-        assertEquals(true, cleared?.undoable)
-
-        viewModel.consumeRescanMessage()
-        viewModel.undoClearRecentlyPlayed()
-        val restored = fixture.mediaDao.currentItems().associateBy { it.id }
-        assertEquals(200L, restored.getValue(1L).lastPlayedAt)
-        assertEquals(100L, restored.getValue(2L).lastPlayedAt)
-        assertEquals("隐藏条目的播放时间戳也应随撤销恢复", 300L, restored.getValue(5L).lastPlayedAt)
-        assertTrue(restored.getValue(5L).isHidden)
-        val restoredMessage = viewModel.rescanState.value.message
-        assertEquals(R.plurals.home_clear_recent_restored_format, restoredMessage?.resId)
-        assertEquals(listOf(3), restoredMessage?.args)
     }
 }

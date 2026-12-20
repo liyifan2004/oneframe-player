@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（BoxWithConstraints/LazyColumn/layout）、foundation Box、Material3（Icon/MaterialTheme/Text）、图标 AppIcons（Star/StarBorder/MoreVert/VisibilityOff）、ui.res.stringResource 与 R.string 搜索结果资源、runtime（remember/mutableStateOf）、focus（FocusRequester/focusRequester/focusRestorer）、LocalDensity；同包 SearchResultItem；data（MediaItemEntity、progressFraction）、domain（MediaType、MediaSearchPolicy）、ui.components（AppDropdownMenu、AppDropdownMenuItem、AppFocusIconButton、HighlightedText、MediaListRow、MediaRowStackPolicy、MediaTagChips、WatchStatusBadge）、ui.theme（appColors/AppSpacing/Spacing/tabular/AppIconSize/AppComponentTokens）
+[INPUT]: 依赖 Compose foundation（BoxWithConstraints/LazyColumn/layout）、foundation Box、Material3（Icon/Text）、图标 AppIcons（Star/StarBorder/MoreVert/VisibilityOff）、ui.res.stringResource 与 R.string 搜索结果资源、runtime（remember/mutableStateOf）、focus（FocusRequester/focusRequester/focusRestorer）、LocalDensity；同包 SearchResultItem；data（MediaItemEntity、progressFraction）、domain（MediaType、MediaSearchPolicy）、ui.components（AppDropdownMenu、AppDropdownMenuItem、AppIconButton、AppIconButtonOptions、HighlightedText、MediaListRow、MediaRowStackPolicy、MediaTagChips、WatchStatusBadge）、ui.theme（appDesignPalette/AppSpacing/Spacing/AppTextStyles/tabular/AppIconSize/AppComponentTokens）
 [OUTPUT]: 导出内部 SearchResultList 搜索结果列表；文件内私有 SearchResultRow（经共享 MediaListRow 渲染，已收藏标题旁显示星标，尾部更多菜单收纳收藏与隐藏）
 [POS]: ui/search 的搜索结果列表渲染层。SearchResultRow 进度比例复用 MediaItemEntity.progressFraction()；SearchResultList 接收当前查询词与 bottomInset，经共享 MediaRowStackPolicy 计算紧凑标志并传给 SearchResultRow；SearchResultRow 经共享 MediaListRow 渲染无描边平铺行，用共享 HighlightedText 高亮标题、文件名提示与位置标签中命中的查询词且不改字重，按结构化 isRootLocation 渲染根目录标签，仅文件名命中且与标题不同时在标题下展示文件名，标题旁显示 Star 收藏星标与「已收藏」描述，元信息仅显示类型，观看状态与标签芯片经共享行 FlowRow 换行；主体行点击 Role.Button，尾部单一 48dp 更多操作菜单收纳收藏与隐藏，不持有业务状态；文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,7 +45,8 @@ import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.AppIconButton
+import com.liyifan.oneframe.ui.components.AppIconButtonOptions
 import com.liyifan.oneframe.ui.components.HighlightedText
 import com.liyifan.oneframe.ui.components.MediaListRow
 import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
@@ -56,8 +56,9 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -118,6 +119,7 @@ private fun SearchResultRow(
     onHide: () -> Unit,
     stackActions: Boolean,
 ) {
+    val palette = appDesignPalette
     val item = result.item
     var menuExpanded by remember { mutableStateOf(false) }
     val menuTriggerRequester = remember { FocusRequester() }
@@ -132,19 +134,16 @@ private fun SearchResultRow(
     val hideLabel = stringResource(R.string.search_hide_media)
     val actionsMenu: @Composable () -> Unit = {
         Box {
-            AppFocusIconButton(
+            AppIconButton(
+                icon = AppIcons.MoreVert,
+                hint = actionsLabel,
                 onClick = { menuExpanded = true },
-                modifier = Modifier
-                    .size(AppComponentTokens.IconButtonSize)
-                    .focusRequester(menuTriggerRequester),
-            ) {
-                Icon(
-                    imageVector = AppIcons.MoreVert,
-                    contentDescription = actionsLabel,
-                    tint = appColors.textTertiary,
-                    modifier = Modifier.size(AppIconSize.s24),
-                )
-            }
+                modifier = Modifier.focusRequester(menuTriggerRequester),
+                options = AppIconButtonOptions(
+                    iconSize = AppIconSize.control,
+                    tint = palette.textTertiary,
+                ),
+            )
             AppDropdownMenu(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
@@ -155,16 +154,15 @@ private fun SearchResultRow(
                     text = {
                         Text(
                             text = favoriteLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = appColors.textPrimary,
+                            style = AppTextStyles.body,
                         )
                     },
                     leadingIcon = {
                         Icon(
                             imageVector = if (item.isFavorite) AppIcons.Star else AppIcons.StarBorder,
                             contentDescription = null,
-                            tint = if (item.isFavorite) appColors.accent else appColors.textSecondary,
-                            modifier = Modifier.size(AppIconSize.s20),
+                            tint = if (item.isFavorite) palette.accent else palette.textSecondary,
+                            modifier = Modifier.size(AppIconSize.control),
                         )
                     },
                     onClick = {
@@ -177,16 +175,15 @@ private fun SearchResultRow(
                     text = {
                         Text(
                             text = hideLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = appColors.textPrimary,
+                            style = AppTextStyles.body,
                         )
                     },
                     leadingIcon = {
                         Icon(
                             imageVector = AppIcons.VisibilityOff,
                             contentDescription = null,
-                            tint = appColors.textSecondary,
-                            modifier = Modifier.size(AppIconSize.s20),
+                            tint = palette.textSecondary,
+                            modifier = Modifier.size(AppIconSize.control),
                         )
                     },
                     onClick = {
@@ -233,8 +230,8 @@ private fun SearchResultRow(
                 Icon(
                     imageVector = AppIcons.Star,
                     contentDescription = stringResource(R.string.search_favorite_indicator),
-                    tint = appColors.accent,
-                    modifier = Modifier.size(AppIconSize.s16),
+                    tint = palette.accent,
+                    modifier = Modifier.size(AppIconSize.inline),
                 )
             }
         } else {
@@ -246,16 +243,16 @@ private fun SearchResultRow(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = stringResource(R.string.search_result_filename_label),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = appColors.textTertiary,
+                            style = AppTextStyles.caption,
+                            color = palette.textTertiary,
                         )
                         Spacer(Modifier.width(Spacing.s4))
                         HighlightedText(
                             text = item.fileName,
                             query = query,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = appColors.textSecondary,
-                            highlightColor = appColors.accent,
+                            style = AppTextStyles.caption,
+                            color = palette.textSecondary,
+                            highlightColor = palette.accent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -266,9 +263,9 @@ private fun SearchResultRow(
                 HighlightedText(
                     text = locationText,
                     query = query,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
-                    highlightColor = appColors.accent,
+                    style = AppTextStyles.caption,
+                    color = palette.textTertiary,
+                    highlightColor = palette.accent,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -277,8 +274,8 @@ private fun SearchResultRow(
         metadata = {
             Text(
                 text = metaText,
-                style = MaterialTheme.typography.bodySmall.tabular(),
-                color = if (hasProgress) appColors.textSecondary else appColors.textTertiary,
+                style = AppTextStyles.caption.tabular(),
+                color = if (hasProgress) palette.textSecondary else palette.textTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

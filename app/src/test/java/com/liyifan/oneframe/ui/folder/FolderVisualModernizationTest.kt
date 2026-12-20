@@ -110,11 +110,7 @@ class FolderVisualModernizationTest {
             "FolderScreen 单按钮空态不得再使用 AppSecondaryButton",
             folderScreen.contains("AppSecondaryButton"),
         )
-        listOf(
-            "ui/search/SearchScreen.kt" to "search_retry",
-            "ui/favorites/FavoritesScreen.kt" to "favorites_retry",
-            "ui/history/HistoryScreen.kt" to "history_retry",
-        ).forEach { (path, retryString) ->
+        listOf("ui/search/SearchScreen.kt" to "search_retry").forEach { (path, retryString) ->
             val screen = codeOf(path)
             assertTrue(
                 "$path 错误态唯一救援动作必须使用 AppPrimaryButton",
@@ -122,17 +118,25 @@ class FolderVisualModernizationTest {
                     .containsMatchIn(screen),
             )
         }
-        val favorites = codeOf("ui/favorites/FavoritesScreen.kt")
+        assertRescueActionsUseAppButtonPrimary("ui/favorites/FavoritesScreen.kt", "favorites_retry", 4)
+        assertRescueActionsUseAppButtonPrimary("ui/history/HistoryScreen.kt", "history_retry", 3)
+    }
+
+    private fun assertRescueActionsUseAppButtonPrimary(path: String, retryString: String, minButtonCount: Int) {
+        val screen = codeOf(path)
         assertTrue(
-            "收藏页空态与错误态唯一救援动作全部使用 AppPrimaryButton 且无 AppSecondaryButton",
-            !favorites.contains("AppSecondaryButton") &&
-                Regex("""AppPrimaryButton\(""").findAll(favorites).count() >= 4,
+            "$path 错误态唯一救援动作必须使用 AppButton 主按钮",
+            Regex("""AppButton\(\s*text = stringResource\(R\.string\.$retryString\)""").containsMatchIn(screen) &&
+                !screen.contains("AppPrimaryButton"),
         )
-        val history = codeOf("ui/history/HistoryScreen.kt")
         assertTrue(
-            "历史页空态与错误态唯一救援动作全部使用 AppPrimaryButton 且无 AppSecondaryButton",
-            !history.contains("AppSecondaryButton") &&
-                Regex("""AppPrimaryButton\(""").findAll(history).count() >= 3,
+            "$path 空态与错误态唯一救援动作全部使用 AppButton Primary 变体且无旧按钮/次按钮",
+            !screen.contains("AppSecondaryButton") &&
+                !screen.contains("AppPrimaryButton") &&
+                !screen.contains("AppButtonVariant.Secondary") &&
+                !screen.contains("AppButtonVariant.Destructive") &&
+                !screen.contains("AppButtonVariant.Ghost") &&
+                Regex("""AppButton\(""").findAll(screen).count() >= minButtonCount,
         )
     }
 

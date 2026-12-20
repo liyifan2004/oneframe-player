@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_export_action">导出</string>
+    <string name="history_action_remove_from_history">移出历史（保留进度）</string>
+    <string name="history_action_reset_progress">重置观看进度（清零并移出）</string>
+    <string name="history_undo_summary_clear">已清空播放历史</string>
+    <string name="history_undo_summary_removed_format">已将「%1$s」移出历史</string>
+    <string name="history_undo_summary_hidden_format">已隐藏「%1$s」</string>
+    <string name="history_undo_summary_mark_watched_format">已将「%1$s」标记为已播完</string>
+    <string name="history_undo_summary_reset_progress_format">已重置「%1$s」的观看进度</string>
+    <string name="favorites_undo_summary_removed_format">已取消收藏「%1$s」</string>
+    <string name="favorites_undo_summary_hidden_format">已隐藏「%1$s」</string>
+    <plurals name="favorites_undo_summary_removed_batch">
+        <item quantity="one">已取消收藏 %1$d 项</item>
+        <item quantity="other">已取消收藏 %1$d 项</item>
+    </plurals>
+    <plurals name="favorites_undo_summary_cleared_all">
+        <item quantity="one">已清除全部 %1$d 个收藏</item>
+        <item quantity="other">已清除全部 %1$d 个收藏</item>
+    </plurals>
+</resources>

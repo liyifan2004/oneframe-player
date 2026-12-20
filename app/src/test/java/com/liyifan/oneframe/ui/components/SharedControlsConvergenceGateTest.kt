@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/components 共享组件源码、ui/search、ui/favorites、ui/folder、ui/history 页面源码与 strings_components 中英资源
-[OUTPUT]: 导出 SharedControlsConvergenceGateTest（DS-30 共享排序/播放队列菜单与禁止页面私有副本门禁、CP-100 共享可撤销 Snackbar 消息模型/宿主/展示工具与三页复用门禁，3 个用例）
-[POS]: test/ui/components 的共享控件收敛源码门禁。锁定搜索、收藏、目录复用 AppSortMenu 与 AppPlayQueueMenu 且不再保留私有实现，锁定目录、历史、收藏复用 AppUndoSnackbarMessage/showAppUndoSnackbar/AppUndoSnackbarHost 且页面不再直接操作 SnackbarHostState。
+[OUTPUT]: 导出 SharedControlsConvergenceGateTest（DS-30 共享排序/播放队列菜单与禁止页面私有副本门禁、CP-100 共享可撤销 Snackbar 基座契约与五页改用全局提示加持久化撤销门禁，3 个用例）
+[POS]: test/ui/components 的共享控件收敛源码门禁。锁定搜索、收藏、目录复用 AppSortMenu 与 AppPlayQueueMenu 且不再保留私有实现，锁定历史、收藏、目录、搜索、首页经全局提示通道投递消息、可逆操作经 UndoRepository 单事务执行，且页面不自建 Snackbar 宿主、不用旧可撤销 Snackbar 与 Toast。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -127,8 +127,67 @@ class SharedControlsConvergenceGateTest {
     }
 
     @Test
-    fun folder_history_favorites_reuse_shared_undo_snackbar_and_drop_direct_snackbar_control() {
+    fun pages_use_global_notice_and_persistent_undo_without_private_snackbar() {
         val shared = codeOf("ui/components/AppUndoSnackbar.kt")
+        assertSharedUndoSnackbarModelApi(shared)
+        assertSharedUndoSnackbarHostInteractions(shared)
+        assertUndoSnackbarMessageModel()
+        assertFolderMessagesAvoidDirectSnackbarHost(codeOf("ui/folder/FolderMessages.kt"))
+        listOf(
+            "ui/history/HistoryExportAction.kt",
+            "ui/favorites/FavoritesScreen.kt",
+            "ui/folder/FolderScreen.kt",
+            "ui/search/SearchScreen.kt",
+            "ui/home/HomeScreen.kt",
+            "ui/home/NetworkMediaDialog.kt",
+        ).forEach { path ->
+            val code = codeOf(path)
+            assertTrue(
+                "$path 必须经全局提示通道投递消息",
+                code.contains("LocalAppNoticeController") || code.contains("AppNoticeBus"),
+            )
+        }
+        listOf(
+            "ui/history/HistoryScreen.kt",
+            "ui/history/HistoryExportAction.kt",
+            "ui/favorites/FavoritesScreen.kt",
+            "ui/folder/FolderScreen.kt",
+            "ui/search/SearchScreen.kt",
+            "ui/home/HomeScreen.kt",
+            "ui/home/NetworkMediaDialog.kt",
+        ).forEach { path ->
+            val code = codeOf(path)
+            assertFalse(
+                "$path 不得自建 Snackbar 宿主、使用旧可撤销 Snackbar 或 Toast",
+                code.contains("AppUndoSnackbarHost") ||
+                    code.contains("showAppUndoSnackbar(") ||
+                    code.contains("SnackbarHostState") ||
+                    code.contains("Toast.makeText"),
+            )
+        }
+        listOf(
+            "ui/history/HistoryViewModel.kt",
+            "ui/favorites/FavoritesViewModel.kt",
+            "ui/home/HomeViewModel.kt",
+        ).forEach { path ->
+            val code = codeOf(path)
+            assertTrue(
+                "$path 的可逆操作必须经 UndoRepository.perform 单事务执行",
+                code.contains("import com.liyifan.oneframe.data.undo.UndoRepository") && code.contains(".perform("),
+            )
+        }
+        assertTrue(
+            "目录可逆动作必须经数据层可逆方法执行",
+            codeOf("ui/folder/FolderMediaActionController.kt").contains("removeMediaByIdsReversible(") &&
+                codeOf("ui/folder/FolderMediaActionController.kt").contains("setHiddenBatchReversible("),
+        )
+        assertTrue(
+            "搜索隐藏结果必须经持久化撤销仓库执行",
+            codeOf("ui/search/SearchViewModel.kt").contains("import com.liyifan.oneframe.data.undo.UndoRepository"),
+        )
+    }
+
+    private fun assertSharedUndoSnackbarModelApi(shared: String) {
         assertTrue(
             "AppUndoSnackbar 必须提供统一消息模型、宿主、展示工具与资源文案解析",
             shared.contains("sealed interface AppUndoSnackbarMessage") &&
@@ -137,75 +196,31 @@ class SharedControlsConvergenceGateTest {
                 shared.contains("fun appSnackbarMessage(") &&
                 shared.contains("fun AppUndoSnackbarHost(") &&
                 shared.contains("suspend fun showAppUndoSnackbar(") &&
-                shared.contains("fun resolveAppSnackbarText(") &&
-                shared.contains("snackbarHostState.currentSnackbarData?.dismiss()") &&
+                shared.contains("fun resolveAppSnackbarText("),
+        )
+    }
+
+    private fun assertSharedUndoSnackbarHostInteractions(shared: String) {
+        assertTrue(
+            "AppUndoSnackbar 必须提供统一消息模型、宿主、展示工具与资源文案解析",
+            shared.contains("snackbarHostState.currentSnackbarData?.dismiss()") &&
                 shared.contains("duration = SnackbarDuration.Long") &&
                 shared.contains("SnackbarResult.ActionPerformed") &&
                 shared.contains("AppSnackbarHost(hostState = hostState, modifier = modifier)"),
         )
-        val folderMessages = codeOf("ui/folder/FolderMessages.kt")
-        val historyMessages = codeOf("ui/history/HistoryMessages.kt")
-        val favoritesScreen = codeOf("ui/favorites/FavoritesScreen.kt")
-        listOf(
-            "ui/folder/FolderMessages.kt" to folderMessages,
-            "ui/history/HistoryMessages.kt" to historyMessages,
-            "ui/favorites/FavoritesScreen.kt" to favoritesScreen,
-        ).forEach { (path, code) ->
-            assertFalse(
-                "$path 不得再直接关闭或展示 SnackbarHostState",
-                code.contains("showSnackbar(") ||
-                    code.contains("currentSnackbarData") ||
-                    code.contains("SnackbarDuration") ||
-                    code.contains("SnackbarResult"),
-            )
-        }
-        assertTrue(
-            "历史消息模型映射到共享 AppUndoSnackbarMessage 并各置撤销回调；目录消息只解析文本，不再提供撤销映射",
-            !folderMessages.contains("toAppUndoSnackbarMessage(") &&
-                folderMessages.contains("fun FolderMessage.resolveText(") &&
-                folderMessages.contains("resolveAppSnackbarText(") &&
-                historyMessages.contains("toAppUndoSnackbarMessage(") &&
-                historyMessages.contains("AppUndoSnackbarMessage.Undoable(") &&
-                historyMessages.contains("resolveAppSnackbarText("),
-        )
-        assertTrue(
-            "收藏页消息映射到共享 AppUndoSnackbarMessage 并保留撤销定向分派",
-            favoritesScreen.contains("FavoritesMessage.toAppUndoSnackbarMessage(") &&
-                favoritesScreen.contains("favoritesSnackbarMessage(") &&
-                favoritesScreen.contains("AppUndoSnackbarMessage.Info(text = text)") &&
-                favoritesScreen.contains("viewModel.undoRemoveFavorite(message.mediaId)") &&
-                favoritesScreen.contains("viewModel.undoHideFavorite(message.mediaId)"),
-        )
-        val folderScreen = codeOf("ui/folder/FolderScreen.kt")
-        val historyScreen = codeOf("ui/history/HistoryScreen.kt")
-        assertFalse(
-            "目录页可逆反馈由撤销基座经全局 AppNoticeHost 发出，页面不得再自建 Snackbar 宿主",
-            folderScreen.contains("showAppUndoSnackbar(") ||
-                folderScreen.contains("AppUndoSnackbarHost(") ||
-                folderScreen.contains("AppSnackbarHost(") ||
-                folderScreen.contains("snackbarHostState"),
-        )
-        assertTrue(
-            "目录页非撤销消息必须经全局提示通道投递",
-            folderScreen.contains("LocalAppNoticeController") &&
-                folderScreen.contains("AppNotice.plain("),
-        )
-        listOf(
-            "ui/history/HistoryScreen.kt" to historyScreen,
-            "ui/favorites/FavoritesScreen.kt" to favoritesScreen,
-        ).forEach { (path, code) ->
-            assertTrue(
-                "$path 必须经 showAppUndoSnackbar 展示并复用 AppUndoSnackbarHost",
-                code.contains("showAppUndoSnackbar(") &&
-                    code.contains("AppUndoSnackbarHost(hostState = snackbarHostState)"),
-            )
-        }
-        assertTrue(
-            "目录与历史的收集循环必须使用 collectLatest 使新消息取消旧展示",
-            folderScreen.contains("viewModel.messages.collectLatest") &&
-                historyScreen.contains("viewModel.messages.collectLatest"),
-        )
+    }
 
+    private fun assertFolderMessagesAvoidDirectSnackbarHost(folderMessages: String) {
+        assertFalse(
+            "目录消息层不得再直接关闭或展示 SnackbarHostState",
+            folderMessages.contains("showSnackbar(") ||
+                folderMessages.contains("currentSnackbarData") ||
+                folderMessages.contains("SnackbarDuration") ||
+                folderMessages.contains("SnackbarResult"),
+        )
+    }
+
+    private fun assertUndoSnackbarMessageModel() {
         val info = AppUndoSnackbarMessage.Info(text = "已恢复播放记录")
         assertFalse("Info 消息不得声明可撤销", info.undoable)
         var undone = false

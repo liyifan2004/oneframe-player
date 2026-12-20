@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、Compose ui.input.InputMode 与主源码 ui.components.shouldScaleFocusedItem、ui.theme.AppFocusDefaults、MotionDuration、MotionEasing
-[OUTPUT]: 导出 TvFocusScalePolicyTest（TV/键盘焦点缩放准入纯规则：电视或键盘输入且非触摸探索启用、触屏不缩放，TvFocusScale 位于 1.04–1.06× 区间；FocusScale 使用 graphicsLayer + animateFloatAsState + Motion token 且主要卡片/按钮/导航项接入源码门禁）
-[POS]: test/ui/theme 的 TV 卡片焦点缩放纯规则与源码门禁。锁定缩放仅改绘制不改测量、只在 TV/键盘输入启用且覆盖主要可聚焦组件。
+[OUTPUT]: 导出 TvFocusScalePolicyTest（TV/键盘焦点缩放准入纯规则：电视或键盘输入且非触摸探索启用、触屏不缩放，TvFocusScale 位于 1.04–1.06× 区间；FocusScale 使用 graphicsLayer + animateFloatAsState + Motion token，目录页面（FolderMediaItems/FolderMediaGridTile）、共享按钮、首页轨道与页签骨架不再接入 tvFocusScale，共享 MediaListRow 保留共享 Modifier 接线源码门禁）
+[POS]: test/ui/theme 的 TV 卡片焦点缩放纯规则与源码门禁。锁定缩放实现仅改绘制不改测量、只在 TV/键盘输入启用，并锁定目录页面与首页/导航取消接入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -107,24 +107,33 @@ class TvFocusScalePolicyTest {
                 !code.contains("tvFocusScale"),
             )
         }
-        val required = listOf(
-            "ui/components/MediaListRow.kt" to "共享媒体列表行",
+        listOf(
             "ui/folder/FolderMediaItems.kt" to "目录子文件夹行与媒体列表行",
             "ui/folder/FolderMediaGridTile.kt" to "媒体网格卡",
+        ).forEach { (path, role) ->
+            assertTrue(
+                "$path（$role）按 v3.3 取消 TV 焦点放大，不再接入 tvFocusScale",
+                !codeOf(path).contains("tvFocusScale"),
+            )
+        }
+        val sharedMediaRow = codeOf("ui/components/MediaListRow.kt")
+        assertTrue(
+            "共享媒体列表行保留共享 Modifier.tvFocusScale(interactionSource) 接线",
+            sharedMediaRow.contains("tvFocusScale") &&
+                sharedMediaRow.contains(".tvFocusScale(interactionSource)"),
+        )
+        listOf(
             "ui/navigation/RootTabShell.kt" to "页签底栏与侧栏导航项",
             "ui/home/HomeRails.kt" to "首页最近与收藏卡片",
-        )
-        required.forEach { (path, role) ->
-            val code = codeOf(path)
+        ).forEach { (path, role) ->
             assertTrue(
-                "$path（$role）必须接入共享 Modifier.tvFocusScale",
-                code.contains("tvFocusScale") &&
-                    code.contains(".tvFocusScale(interactionSource)"),
+                "$path（$role）按 v3.3 取消 TV 焦点放大，不再接入 tvFocusScale",
+                !codeOf(path).contains("tvFocusScale"),
             )
         }
         val homeComponents = codeOf("ui/home/HomeComponents.kt")
         assertTrue(
-            "首页文件夹卡继续经 AppClickableSurface 复用 TV 焦点缩放",
+            "首页文件夹卡继续经 AppClickableSurface 复用按压反馈与焦点环",
             homeComponents.contains("AppClickableSurface("),
         )
     }

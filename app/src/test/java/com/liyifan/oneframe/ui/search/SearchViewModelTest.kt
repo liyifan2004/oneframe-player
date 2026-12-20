@@ -1,15 +1,17 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore/SearchSession/SearchSessionStore、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.MediaSearchFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 SearchViewModelTest（离开搜索清理查询/筛选/会话并忽略晚到旧会话、200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚与成功反馈、隐藏撤销成功/失败、多隐藏按媒体 id 定向撤销、订阅感知库观察同步播放进度并保留筛选排序、查询变化后撤销隐藏不注入旧结果、搜索历史位置重插撤销与新增/清空/再删除失效、会话恢复与清空、可见结果播放队列顺序、持久化读盘经 ioDispatcher 且 Store 经 AppPreferences 惰性加载源码门禁）
-[POS]: ui/search ViewModel 的 JVM 单元测试，注入 Unconfined IO 调度器驱动异步会话加载，锁定离开搜索清理会话与再次进入空闲态、防抖期间 Loading 状态、显式历史写入、内存重排、写库回滚与成功反馈、隐藏撤销与会话恢复关键路径。
+[INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore/SearchSession/SearchSessionStore/SearchUndoScope/SearchUndoTransaction/SearchUndoSummaryFormatter/SearchUndoDependencies、data（MediaRepository、MediaTagCrossRef、TagEntity、undo.UndoTable）、domain（MediaSearchFilter、MediaSortField、MediaType）与 testing 的 MainDispatcherRule/Fake 存储
+[OUTPUT]: 导出 SearchViewModelTest（离开搜索清理查询/筛选/会话并忽略晚到旧会话、200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚与成功反馈、隐藏结果经撤销事务捕获前像并移除、库观察检测隐藏条目恢复后重新查询、查询变化、搜索历史位置重插撤销与清空整表会话内撤销及失效规则、会话恢复与清空、可见结果播放队列顺序、持久化读盘经 ioDispatcher 且 Store 经 AppPreferences 惰性加载源码门禁）
+[POS]: ui/search ViewModel 的 JVM 单元测试，注入 Unconfined IO 调度器驱动异步会话加载与假撤销事务，锁定离开搜索清理会话、防抖期间 Loading 状态、显式历史写入、内存重排、写库回滚与反馈、隐藏撤销事务捕获与全局撤销后的结果恢复、搜索历史会话内撤销关键路径；真实 Room 撤销恢复另由 SearchUndoIntegrationTest 覆盖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.search
 
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaTagCrossRef
 import com.liyifan.oneframe.data.TagEntity
+import com.liyifan.oneframe.data.undo.UndoTable
 import com.liyifan.oneframe.domain.MediaSearchFilter
 import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.MediaSortField
@@ -36,6 +38,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+
+private class FakeSearchUndoScope : SearchUndoScope {
+    val updated = mutableListOf<Pair<UndoTable, List<Long>>>()
+
+    override suspend fun captureUpdated(table: UndoTable, primaryKeys: List<Long>, primaryKeyColumn: String) {
+        updated += table to primaryKeys
+    }
+}
+
+private class FakeSearchUndoTransaction : SearchUndoTransaction {
+    val actions = mutableListOf<String>()
+    val summaries = mutableListOf<String>()
+    val scopes = mutableListOf<FakeSearchUndoScope>()
+
+    override suspend fun <T> perform(summary: String, action: String, block: suspend SearchUndoScope.() -> T): T {
+        val scope = FakeSearchUndoScope()
+        val result = scope.block()
+        actions += action
+        summaries += summary
+        scopes += scope
+        return result
+    }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModelTest {
@@ -72,6 +97,8 @@ class SearchViewModelTest {
         val mediaDao: FakeMediaItemDao,
         val historyStore: FakeHistoryStore,
         val sessionStore: FakeSessionStore,
+        val undoTransaction: FakeSearchUndoTransaction,
+        val summaryCalls: MutableList<Triple<Int, List<Any>, Int?>>,
     )
 
     private fun createFixture(
@@ -138,6 +165,12 @@ class SearchViewModelTest {
         )
         val historyStore = FakeHistoryStore(history)
         val sessionStore = FakeSessionStore(session)
+        val undoTransaction = FakeSearchUndoTransaction()
+        val summaryCalls = mutableListOf<Triple<Int, List<Any>, Int?>>()
+        val summaryFormatter = SearchUndoSummaryFormatter { resId, args, quantity ->
+            summaryCalls += Triple(resId, args, quantity)
+            "summary:$resId:${args.joinToString(",")}"
+        }
         return Fixture(
             viewModel = SearchViewModel(
                 repository = repository,
@@ -146,11 +179,17 @@ class SearchViewModelTest {
                 computationDispatcher = UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
                 ioDispatcher = ioDispatcherOverride
                     ?: UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
+                undo = SearchUndoDependencies(
+                    transaction = undoTransaction,
+                    summaryFormatter = summaryFormatter,
+                ),
             ),
             repository = repository,
             mediaDao = mediaDao,
             historyStore = historyStore,
             sessionStore = sessionStore,
+            undoTransaction = undoTransaction,
+            summaryCalls = summaryCalls,
         )
     }
 
@@ -363,7 +402,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun hide_result_removes_item_on_success_and_keeps_on_failure() = runTest(mainDispatcherRule.testDispatcher) {
+    fun hide_result_captures_updated_row_and_removes_item_on_success_or_keeps_on_failure() = runTest(mainDispatcherRule.testDispatcher) {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
         advanceUntilIdle()
@@ -376,49 +415,43 @@ class SearchViewModelTest {
         advanceUntilIdle()
         assertEquals(SearchMessage.HideFailed, viewModel.uiState.value.message)
         assertEquals(3, (viewModel.uiState.value.phase as SearchPhase.Results).items.size)
+        assertTrue(fixture.undoTransaction.actions.isEmpty())
 
         viewModel.consumeMessage()
         fixture.mediaDao.hiddenFailure = null
         viewModel.hideResult(resultItem)
         advanceUntilIdle()
-        assertEquals(SearchMessage.Hidden("Alpha Clip", 1L), viewModel.uiState.value.message)
+        assertNull("隐藏成功提示由持久化撤销仓库发出", viewModel.uiState.value.message)
         assertEquals(listOf(3L, 2L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
-
-        viewModel.consumeMessage()
-        viewModel.undoHide()
-        advanceUntilIdle()
-        assertEquals(SearchMessage.Restored("Alpha Clip"), viewModel.uiState.value.message)
-        assertEquals(listOf(1L, 3L, 2L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
+        assertEquals(listOf("hide_media"), fixture.undoTransaction.actions)
+        assertEquals(
+            listOf(UndoTable.MEDIA_ITEMS to listOf(1L)),
+            fixture.undoTransaction.scopes.single().updated,
+        )
+        assertTrue(
+            fixture.summaryCalls.any { call -> call.first == R.string.search_message_hidden_format && call.second == listOf("Alpha Clip") },
+        )
+        assertTrue(fixture.mediaDao.currentItems().first { it.id == 1L }.isHidden)
     }
 
     @Test
-    fun undo_hide_restores_only_targeted_media_when_multiple_items_were_hidden() = runTest(mainDispatcherRule.testDispatcher) {
+    fun restored_hidden_item_from_global_undo_triggers_search_refresh() = runTest(mainDispatcherRule.testDispatcher) {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
         advanceUntilIdle()
         viewModel.onHistorySelect("alpha")
         runCurrent()
-        val first = (viewModel.uiState.value.phase as SearchPhase.Results).items.first { it.item.id == 1L }.item
-        val second = (viewModel.uiState.value.phase as SearchPhase.Results).items.first { it.item.id == 3L }.item
-        viewModel.hideResult(first)
+        val target = (viewModel.uiState.value.phase as SearchPhase.Results).items.first { it.item.id == 1L }.item
+        viewModel.hideResult(target)
         advanceUntilIdle()
-        viewModel.consumeMessage()
-        viewModel.hideResult(second)
-        advanceUntilIdle()
-        assertEquals(SearchMessage.Hidden("Alpha Part 2", 3L), viewModel.uiState.value.message)
-        assertEquals(emptyList<Long>(), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
-        viewModel.consumeMessage()
+        assertEquals(listOf(3L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
 
-        viewModel.undoHide(1L)
+        fixture.mediaDao.setHidden(id = 1L, hidden = false)
         advanceUntilIdle()
-        assertEquals(SearchMessage.Restored("Alpha Clip"), viewModel.uiState.value.message)
-        assertEquals(listOf(1L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
-        assertTrue(fixture.mediaDao.currentItems().first { it.id == 3L }.isHidden)
-        viewModel.consumeMessage()
 
-        viewModel.undoHide(3L)
-        advanceUntilIdle()
-        assertEquals(SearchMessage.Restored("Alpha Part 2"), viewModel.uiState.value.message)
         assertEquals(listOf(1L, 3L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
         assertTrue(fixture.mediaDao.currentItems().none { it.isHidden })
     }
@@ -450,88 +483,6 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun undo_hide_after_query_change_restores_visibility_without_injecting_stale_result() = runTest(mainDispatcherRule.testDispatcher) {
-        val fixture = createFixture(backgroundScope)
-        val viewModel = fixture.viewModel
-        advanceUntilIdle()
-        viewModel.onHistorySelect("alpha")
-        runCurrent()
-        val resultItem = (viewModel.uiState.value.phase as SearchPhase.Results).items.first { it.item.id == 1L }.item
-        viewModel.hideResult(resultItem)
-        advanceUntilIdle()
-        assertEquals(SearchMessage.Hidden("Alpha Clip", 1L), viewModel.uiState.value.message)
-        viewModel.consumeMessage()
-
-        viewModel.onQueryChange("beta")
-        advanceTimeBy(200)
-        runCurrent()
-        assertEquals(listOf(2L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
-
-        viewModel.undoHide()
-        advanceUntilIdle()
-        val after = viewModel.uiState.value.phase as SearchPhase.Results
-        assertEquals(listOf(2L), after.ids())
-        assertEquals(1, after.unfilteredCount)
-        assertEquals(SearchMessage.Restored("Alpha Clip"), viewModel.uiState.value.message)
-        assertEquals(false, fixture.mediaDao.currentItems().first { it.id == 1L }.isHidden)
-    }
-
-    @Test
-    fun undo_hide_requires_snapshot_query_filter_favorites_and_tag_to_match() {
-        assertTrue(
-            snapshotMatchesSearchContext(
-                snapshotQuery = "alpha",
-                snapshotFilter = MediaSearchFilter.VIDEO,
-                snapshotFavoritesOnly = true,
-                snapshotTagId = 5L,
-                currentQuery = " Alpha ",
-                currentFilter = MediaSearchFilter.VIDEO,
-                currentFavoritesOnly = true,
-                currentTagId = 5L,
-            ),
-        )
-        assertEquals(
-            false,
-            snapshotMatchesSearchContext(
-                snapshotQuery = "alpha",
-                snapshotFilter = MediaSearchFilter.VIDEO,
-                snapshotFavoritesOnly = false,
-                snapshotTagId = null,
-                currentQuery = "beta",
-                currentFilter = MediaSearchFilter.VIDEO,
-                currentFavoritesOnly = false,
-                currentTagId = null,
-            ),
-        )
-        assertEquals(
-            false,
-            snapshotMatchesSearchContext(
-                snapshotQuery = "alpha",
-                snapshotFilter = MediaSearchFilter.VIDEO,
-                snapshotFavoritesOnly = false,
-                snapshotTagId = null,
-                currentQuery = "alpha",
-                currentFilter = MediaSearchFilter.ALL,
-                currentFavoritesOnly = false,
-                currentTagId = null,
-            ),
-        )
-        assertEquals(
-            false,
-            snapshotMatchesSearchContext(
-                snapshotQuery = "alpha",
-                snapshotFilter = MediaSearchFilter.VIDEO,
-                snapshotFavoritesOnly = false,
-                snapshotTagId = 5L,
-                currentQuery = "alpha",
-                currentFilter = MediaSearchFilter.VIDEO,
-                currentFavoritesOnly = false,
-                currentTagId = null,
-            ),
-        )
-    }
-
-    @Test
     fun search_history_supports_select_remove_and_clear() = runTest(mainDispatcherRule.testDispatcher) {
         val fixture = createFixture(backgroundScope, history = listOf("old", "older"))
         val viewModel = fixture.viewModel
@@ -550,6 +501,32 @@ class SearchViewModelTest {
         viewModel.clearHistory()
         assertEquals(emptyList<String>(), viewModel.uiState.value.history)
         assertEquals(emptyList<String>(), fixture.historyStore.stored)
+        assertEquals(SearchMessage.HistoryCleared(2), viewModel.uiState.value.message)
+        viewModel.consumeMessage()
+        assertNull(viewModel.uiState.value.message)
+    }
+
+    @Test
+    fun clear_history_undo_restores_snapshot_and_is_invalidated_by_new_record() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope, history = listOf("one", "two", "three"))
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+
+        viewModel.clearHistory()
+        assertEquals(emptyList<String>(), fixture.historyStore.stored)
+        viewModel.undoClearHistory()
+        assertEquals(listOf("one", "two", "three"), fixture.historyStore.stored)
+        assertEquals(listOf("one", "two", "three"), viewModel.uiState.value.history)
+        viewModel.undoClearHistory()
+        assertEquals(listOf("one", "two", "three"), fixture.historyStore.stored)
+
+        viewModel.clearHistory()
+        viewModel.onQueryChange("alpha")
+        viewModel.submitQuery()
+        runCurrent()
+        assertEquals(listOf("alpha"), fixture.historyStore.stored)
+        viewModel.undoClearHistory()
+        assertEquals(listOf("alpha"), fixture.historyStore.stored)
     }
 
     @Test
@@ -705,8 +682,7 @@ class SearchViewModelTest {
             1,
             viewModel.uiState.value.hiddenCount,
         )
-        viewModel.consumeMessage()
-        viewModel.undoHide(1L)
+        fixture.mediaDao.setHidden(id = 1L, hidden = false)
         advanceUntilIdle()
         assertEquals(0, viewModel.uiState.value.hiddenCount)
     }

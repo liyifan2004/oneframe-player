@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn/fadeOut、slideInVertically/slideOutVertically）、animation.core.SpringSpec、foundation（ExperimentalFoundationApi、combinedClickable、border、interaction.MutableInteractionSource、Arrangement、FlowRow、布局）、Material3（Text、MaterialTheme shapes）、runtime（mutableStateOf/remember）、platform.LocalDensity、semantics（Role/selected）、ui.res.stringResource 与 R.string.folder_* 资源、ui.components（AppMediaCard、MediaTagChips、WatchStatusBadge、interactivePointerIcon、rememberTelevisionDevice、rememberTelevisionOrKeyboardInput、LocalAppHaptics、HapticTier）与 ui.components.tv（TvMediaCard、shouldUseTvComponents）、ui.theme（AppSpacing/Motion/AppTextStyles/appDesignPalette/AppComponentTokens/AppRadii/rememberAppFocusIndicationForShape/tvFocusScale）、data.MediaItemEntity 与 progressFraction、domain.TagSummary；依赖同包 FOLDER_GRID_CARD_ASPECT_RATIO、FolderMediaActionsMenu、SelectionMarker、MediaMoreActionsButton、FavoriteToggleButton、MediaMetaText
+[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn/fadeOut、slideInVertically/slideOutVertically）、animation.core.SpringSpec、foundation（ExperimentalFoundationApi、combinedClickable、border、interaction.MutableInteractionSource、Arrangement、FlowRow、布局）、Material3（Text、MaterialTheme shapes）、runtime（mutableStateOf/remember）、platform.LocalDensity、semantics（Role/selected）、ui.res.stringResource 与 R.string.folder_* 资源、ui.components（AppMediaCard、MediaTagChips、WatchStatusBadge、interactivePointerIcon、rememberTelevisionDevice、rememberTelevisionOrKeyboardInput、LocalAppHaptics、HapticTier）与 ui.components.tv（TvMediaCard、shouldUseTvComponents）、ui.theme（AppSpacing/Motion/AppTextStyles/appDesignPalette/AppComponentTokens/AppRadii/rememberAppFocusIndicationForShape）、data.MediaItemEntity 与 progressFraction、domain.TagSummary；依赖同包 FOLDER_GRID_CARD_ASPECT_RATIO、FolderMediaActionsMenu、SelectionMarker、MediaMoreActionsButton、FavoriteToggleButton、MediaMetaText
 [OUTPUT]: 导出 internal MediaGridTile（目录媒体网格卡，经共享 AppMediaCard 渲染缩略图、时长角标、续播进度条、高亮标题与相对路径/元信息槽；TV 设备经 ui.components.tv.TvMediaCard 承载同一内容与底部操作行；新增可选 modifier 参数由列表项动画传入）
-[POS]: ui/folder 的媒体网格卡视觉层。整卡在手机/平板路径 combinedClickable 声明 Role.Button 并经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.medium) 接入共享焦点环，外层经 tvFocusScale 在 TV/键盘输入下按实际焦点态放大 1.05×（触屏保持 1.0）并经 interactivePointerIcon 显示桌面手型指针，点击触发 TAP 或选择切换 SELECT 触觉、长按触发 TAP 或选择切换 SELECT 触觉；TV 设备经 shouldUseTvComponents(rememberTelevisionDevice()) 分流到 ui/components/tv/TvMediaCard（保留点击/长按标签、选中语义与收藏/更多操作行）。媒体缩略图与文件夹封面共用 FOLDER_GRID_CARD_ASPECT_RATIO（16:10）；非多选态在卡片底栏始终显示可见的 48dp 更多操作按钮（触屏仅此按钮，TV/键盘输入另加左置收藏星标，顺序为星标在左、更多在右，间距 AppSpacing.controlGap 8dp，与列表行尾口径一致），底栏与选中边框、缩略图左上选中标记载体经 Motion.Enter / Motion.Exit 进出，多选态隐藏底栏；选中态叠加 accent 边框与选中标记，常态无边框；缩略图、时长角标、续播进度条、高亮标题（AppTextStyles.item）与相对路径/元信息槽委托共享 AppMediaCard 渲染，观看状态徽标或选中标记经缩略图左上叠加槽挂载，标题下方以单个 FlowRow 短信息块把类型元信息与非多选态标签芯片就近成组展示；长按与按钮菜单经共享 FolderMediaActionsMenu 统一 AppDropdownMenuItem 并在关闭后归还实际触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；不持有业务状态。
+[POS]: ui/folder 的媒体网格卡视觉层。整卡在手机/平板路径 combinedClickable 声明 Role.Button 并经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.medium) 接入共享焦点环（TV 与键盘只留焦点环，不放大）并经 interactivePointerIcon 显示桌面手型指针，点击触发 TAP 或选择切换 SELECT 触觉、长按触发 TAP 或选择切换 SELECT 触觉；TV 设备经 shouldUseTvComponents(rememberTelevisionDevice()) 分流到 ui/components/tv/TvMediaCard（保留点击/长按标签、选中语义与收藏/更多操作行）。媒体缩略图与文件夹封面共用 FOLDER_GRID_CARD_ASPECT_RATIO（16:10）；非多选态在卡片底栏始终显示可见的 48dp 更多操作按钮（触屏仅此按钮，TV/键盘输入另加左置收藏星标，顺序为星标在左、更多在右，间距 AppSpacing.controlGap 8dp，与列表行尾口径一致），底栏与选中边框、缩略图左上选中标记载体经 Motion.Enter / Motion.Exit 进出，多选态隐藏底栏；选中态叠加 accent 边框与选中标记，常态无边框；缩略图、时长角标、续播进度条、高亮标题（AppTextStyles.item）与相对路径/元信息槽委托共享 AppMediaCard 渲染，观看状态徽标或选中标记经缩略图左上叠加槽挂载，标题下方以单个 FlowRow 短信息块把类型元信息与非多选态标签芯片就近成组展示；长按与按钮菜单经共享 FolderMediaActionsMenu 统一 AppDropdownMenuItem 并在关闭后归还实际触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -68,7 +68,6 @@ import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
-import com.liyifan.oneframe.ui.theme.tvFocusScale
 
 /** 将 Motion 进出预设的阻尼比与刚度适配为 IntOffset 位移规格，保持无回弹。 */
 private val GridTileEnterSlideSpec: SpringSpec<IntOffset> = SpringSpec(
@@ -107,7 +106,6 @@ internal fun MediaGridTile(
         shape = shape,
         drawPressOverlay = true,
     )
-    val focusScale = Modifier.tvFocusScale(interactionSource)
     val haptics = LocalAppHaptics.current
     val density = LocalDensity.current
     val enterOffsetY = remember(density) { with(density) { Motion.Enter.offsetY.roundToPx() } }
@@ -204,7 +202,6 @@ internal fun MediaGridTile(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(focusScale)
                     .interactivePointerIcon()
                     .focusRequester(rowMenuTriggerRequester)
                     .combinedClickable(

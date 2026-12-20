@@ -1,12 +1,12 @@
 /*
-[INPUT]: 依赖 androidx.ui.components.AppNavigationBackHandler、Compose Material3（Scaffold、SnackbarHostState）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、foundation 布局（含 BoxWithConstraints、verticalScroll、WindowInsetsSides、only、windowInsetsPadding）、ui.focus.focusRequester、图标 AppIcons（StarBorder/VisibilityOff/PlayArrow/PlaylistPlay/Shuffle/FileDownload/DeleteOutline）、lifecycle-runtime-compose、android.content.Context、ui.platform.LocalContext、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 favorites_* 字符串资源、ui.semantics.heading、runtime（DisposableEffect、SideEffect、launch）、ui.platform.LocalDensity、ui.layout.onGloballyPositioned、ui.navigation.AppTopBarObstruction、kotlinx.coroutines.channels.Channel 与 flow（filterNotNull、distinctUntilChanged、map、collectLatest）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSelectionActionBar、favoritesFilterLabel、toggleFavoriteSelection、buildFavoritePlayOrder、buildSelectedFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem、AppUndoSnackbarHost、AppUndoSnackbarMessage、showAppUndoSnackbar、resolveText、AppPrimaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、initialFocusGroup、requestFocusBestEffort、moveFocusOrClear、requestFocusVerified）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
-[OUTPUT]: 导出 FavoritesRoute（含 showBack 是否显示顶栏返回键、onBrowseLibrary 与 onHiddenClick 回调）可组合函数与 favoritesMessageText、FavoritesMessage.toAppUndoSnackbarMessage、favoritesSnackbarMessage（FavoritesScreen 支持加载/错误重试/空态（含全部收藏被隐藏时提示并跳转隐藏媒体页）/列表/多选选择操作栏）（Composable 与基于 Context 的纯函数重载；内部含 FavoritesScreen；清除全部弹窗标题 heading 语义并经 queueMenuTriggerRequester 归还顶栏菜单焦点；RemovedBatch 撤销回调 undoRemoveFavorites 并映射为可撤销 Snackbar）
-[POS]: ui/favorites 的收藏聚合页与消息映射。顶栏返回由 showBack 控制，作为一级页签根页面时隐藏；favoritesMessageText 经 FavoritesMessage.toUiMessage() 委托共享 AppUiMessage.resolveText 解析文案；消息仍经 FavoritesMessage.toAppUndoSnackbarMessage/favoritesSnackbarMessage 映射为共享 AppUndoSnackbarMessage 并由 showAppUndoSnackbar 展示，撤销仍按消息目标媒体 id 回调 ViewModel 定向撤销方法；其余布局、选择、焦点与无障碍行为保持不变；文件尾经 FavoritesScreenPreview 无状态回调接缝组合真实 FavoritesScreen，附加载/错误/空/正常 4 个页面级 @Preview。
+[INPUT]: 依赖 androidx.ui.components.AppNavigationBackHandler、Compose Material3（Scaffold）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、foundation 布局（含 BoxWithConstraints、verticalScroll、WindowInsetsSides、only、windowInsetsPadding）、ui.focus.focusRequester、图标 AppIcons（StarBorder/VisibilityOff/PlayArrow/QueueMusic/Shuffle/Download/DeleteOutline）、lifecycle-runtime-compose、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 favorites_* 字符串资源、runtime（DisposableEffect、SideEffect、launch）、ui.platform.LocalDensity、ui.layout.onGloballyPositioned、ui.navigation.AppTopBarObstruction、ui.notice（AppNotice、LocalAppNoticeController）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesFilterRow、FavoritesGroupList、FavoritesSelectionActionBar、favoritesFilterLabel、toggleFavoriteSelection、buildFavoritePlayOrder、buildSelectedFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppButton、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem、DelayedLoadingIndicator、EmptyState、initialFocusGroup、requestFocusBestEffort、moveFocusOrClear、requestFocusVerified）、ui.player.PlaybackQueueHandoff、ui.theme（AppSpacing、OneFrameTheme、Spacing、appDesignPalette）、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
+[OUTPUT]: 导出 FavoritesRoute（含 showBack 是否显示顶栏返回键、onBrowseLibrary 与 onHiddenClick 回调）可组合函数；内部含 FavoritesScreen（支持加载/错误重试/空态（含全部收藏被隐藏时提示并跳转隐藏媒体页）/列表/多选选择操作栏）
+[POS]: ui/favorites 的收藏聚合页。顶栏返回由 showBack 控制，作为一级页签根页面时隐藏；收藏操作结果与导出结果经 LocalAppNoticeController 投递全局提示，撤销由全局 RepositoryUndoOfferSource 兜底，不再持有 Snackbar 宿主、自建消息 Channel 或清除全部确认弹窗；顶栏队列菜单触发使用 QueueMusic 图标、导出菜单项使用 Download 图标并保留文字；选择模式顶栏提供已选标题与选择操作栏（全选复选框、danger 取消收藏所选与播放所选），退出多选归还首项焦点并上报操作栏高度供更新横幅避让；内部布局、选择、焦点与无障碍行为保持不变；文件尾经 FavoritesScreenPreview 无状态回调接缝组合真实 FavoritesScreen，附加载/错误/空/正常 4 个页面级 @Preview。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.favorites
-import android.content.Context
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -26,10 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,13 +45,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -70,17 +65,12 @@ import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.SortDirection
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppButton
 import com.liyifan.oneframe.ui.components.AppNavigationBackHandler
 import com.liyifan.oneframe.ui.components.AppPlayQueueMenu
 import com.liyifan.oneframe.ui.components.AppPlayQueueMenuItem
-import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSortMenu
-import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
-import com.liyifan.oneframe.ui.components.AppUndoSnackbarHost
-import com.liyifan.oneframe.ui.components.AppUndoSnackbarMessage
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.initialFocusGroup
@@ -88,21 +78,15 @@ import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.components.requestFocusVerified
-import com.liyifan.oneframe.ui.components.resolveText
-import com.liyifan.oneframe.ui.components.showAppUndoSnackbar
 import com.liyifan.oneframe.ui.navigation.AppTopBarObstruction
+import com.liyifan.oneframe.ui.notice.AppNotice
+import com.liyifan.oneframe.ui.notice.LocalAppNoticeController
 import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.receiveAsFlow
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import kotlinx.coroutines.launch
 
 @Composable
@@ -115,49 +99,13 @@ fun FavoritesRoute(
     onHiddenClick: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
-    val undoLabel = stringResource(R.string.favorites_undo)
-    val snackbarQueue = remember { Channel<AppUndoSnackbarMessage>(Channel.BUFFERED) }
-    DisposableEffect(snackbarQueue) {
-        onDispose { snackbarQueue.close() }
-    }
-    LaunchedEffect(viewModel, snackbarQueue) {
-        launch {
-            viewModel.uiState
-                .map { state -> (state as? FavoritesUiState.Ready)?.message }
-                .distinctUntilChanged()
-                .filterNotNull()
-                .collect { currentMessage ->
-                    val snackbarMessage = favoritesSnackbarMessage(
-                        context = context,
-                        message = currentMessage,
-                        undoLabel = undoLabel,
-                        onUndo = { message ->
-                            when (message) {
-                                is FavoritesMessage.Removed -> viewModel.undoRemoveFavorite(message.mediaId)
-                                is FavoritesMessage.RemovedBatch -> viewModel.undoRemoveFavorites(message.mediaIds)
-                                is FavoritesMessage.Hidden -> viewModel.undoHideFavorite(message.mediaId)
-                                else -> Unit
-                            }
-                        },
-                    )
-                    viewModel.consumeMessage()
-                    snackbarQueue.send(snackbarMessage)
-                }
-        }
-        snackbarQueue.receiveAsFlow().collectLatest { message ->
-            showAppUndoSnackbar(
-                snackbarHostState = snackbarHostState,
-                message = message,
-            )
-        }
-    }
-    var showClearAllDialog by rememberSaveable { mutableStateOf(false) }
+    val noticeController = LocalAppNoticeController.current
     val queueMenuTriggerRequester = remember { FocusRequester() }
     val playlistExport = rememberFavoritesPlaylistExport(
         onMessage = { text ->
-            snackbarQueue.trySend(AppUndoSnackbarMessage.Info(text = text))
+            noticeController.post(
+                AppNotice.plain(id = FAVORITES_EXPORT_RESULT_NOTICE_ID, text = text),
+            )
         },
     )
     val exportSourceName = stringResource(R.string.favorites_export_source_name)
@@ -191,7 +139,6 @@ fun FavoritesRoute(
 
     FavoritesScreen(
         uiState = uiState,
-        snackbarHostState = snackbarHostState,
         onBack = onBack,
         showBack = showBack,
         onRetryLoad = viewModel::retryLoad,
@@ -210,7 +157,7 @@ fun FavoritesRoute(
         onShuffleAll = { startVisiblePlayback(true) },
         onExportPlaylist = exportVisibleFavorites,
         isExportingPlaylist = playlistExport.isExporting,
-        onClearAll = { showClearAllDialog = true },
+        onClearAll = viewModel::clearAllFavorites,
         onBrowseLibrary = onBrowseLibrary,
         onHiddenClick = onHiddenClick,
         onFilterSelect = viewModel::setFilter,
@@ -224,95 +171,13 @@ fun FavoritesRoute(
         onPlaySelected = startSelectedPlayback,
         queueMenuTriggerRequester = queueMenuTriggerRequester,
     )
-    if (showClearAllDialog) {
-        val totalCount = (uiState as? FavoritesUiState.Ready)?.totalFavoritesCount ?: 0
-        AppAlertDialog(
-            onDismissRequest = { showClearAllDialog = false },
-            initialFocus = AlertDialogInitialFocus.DISMISS,
-            returnFocusRequester = queueMenuTriggerRequester,
-            shape = MaterialTheme.shapes.extraLarge,
-            containerColor = appColors.surfaceElevated,
-            titleContentColor = appColors.textPrimary,
-            textContentColor = appColors.textSecondary,
-            title = {
-                Text(
-                    text = stringResource(R.string.favorites_clear_all_dialog_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() },
-                )
-            },
-            text = {
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.favorites_clear_all_dialog_message,
-                        totalCount,
-                        totalCount,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            confirmButton = {
-                AppTextButton(
-                    onClick = {
-                        showClearAllDialog = false
-                        viewModel.clearAllFavorites()
-                    },
-                ) {
-                    Text(
-                        text = stringResource(R.string.favorites_clear_all_confirm),
-                        color = appColors.error,
-                    )
-                }
-            },
-            dismissButton = {
-                AppTextButton(onClick = { showClearAllDialog = false }) {
-                    Text(
-                        text = stringResource(R.string.favorites_cancel),
-                        color = appColors.textSecondary,
-                    )
-                }
-            },
-        )
-    }
 }
 
-@Composable
-internal fun favoritesMessageText(message: FavoritesMessage): String = favoritesMessageText(LocalContext.current, message)
-
-internal fun FavoritesMessage.toAppUndoSnackbarMessage(
-    text: String,
-    undoLabel: String,
-    onUndo: (FavoritesMessage) -> Unit,
-): AppUndoSnackbarMessage = when (this) {
-    is FavoritesMessage.Removed,
-    is FavoritesMessage.RemovedBatch,
-    is FavoritesMessage.Hidden,
-    -> AppUndoSnackbarMessage.Undoable(
-        text = text,
-        undoLabel = undoLabel,
-        onUndo = { onUndo(this) },
-    )
-
-    else -> AppUndoSnackbarMessage.Info(text = text)
-}
-
-internal fun favoritesSnackbarMessage(
-    context: Context,
-    message: FavoritesMessage,
-    undoLabel: String,
-    onUndo: (FavoritesMessage) -> Unit,
-): AppUndoSnackbarMessage = message.toAppUndoSnackbarMessage(
-    text = favoritesMessageText(context, message),
-    undoLabel = undoLabel,
-    onUndo = onUndo,
-)
-
-internal fun favoritesMessageText(context: Context, message: FavoritesMessage): String = message.toUiMessage().resolveText(context)
+private const val FAVORITES_EXPORT_RESULT_NOTICE_ID = "favorites-export-result"
 
 @Composable
 private fun FavoritesScreen(
     uiState: FavoritesUiState,
-    snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     showBack: Boolean = true,
     onRetryLoad: () -> Unit,
@@ -438,14 +303,14 @@ private fun FavoritesScreen(
         }
         onPauseOrDispose { }
     }
+    val palette = appDesignPalette
     val screenTitle = stringResource(R.string.favorites_title)
     Scaffold(
         modifier = Modifier
             .semantics { paneTitle = screenTitle }
             .onFocusChanged { rootHasFocus = it.hasFocus },
-        containerColor = appColors.background,
+        containerColor = palette.bg,
         contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { AppUndoSnackbarHost(hostState = snackbarHostState) },
         topBar = {
             if (selectionMode) {
                 Column(
@@ -523,7 +388,7 @@ private fun FavoritesScreen(
                             )
                         }
                         AppPlayQueueMenu(
-                            triggerIcon = AppIcons.PlayArrow,
+                            triggerIcon = AppIcons.QueueMusic,
                             triggerContentDescription = stringResource(
                                 R.string.favorites_play_queue_content_description,
                             ),
@@ -557,7 +422,7 @@ private fun FavoritesScreen(
                                         ),
                                         AppPlayQueueMenuItem(
                                             label = stringResource(R.string.favorites_export_playlist),
-                                            icon = AppIcons.FileDownload,
+                                            icon = AppIcons.Download,
                                             stateDescription = exportStateDescription,
                                             enabled = !isExportingPlaylist,
                                             onClick = onExportPlaylist,
@@ -630,7 +495,7 @@ private fun FavoritesScreen(
                             title = stringResource(R.string.favorites_load_failed_title),
                             description = stringResource(R.string.favorites_load_failed_description),
                             action = {
-                                AppPrimaryButton(
+                                AppButton(
                                     text = stringResource(R.string.favorites_retry),
                                     onClick = onRetryLoad,
                                     modifier = Modifier.focusRequester(initialFocusRequester),
@@ -664,7 +529,7 @@ private fun FavoritesScreen(
                                         hiddenFavoritesCount,
                                     ),
                                     action = {
-                                        AppPrimaryButton(
+                                        AppButton(
                                             text = stringResource(R.string.favorites_hidden_empty_open_hidden),
                                             onClick = onHiddenClick,
                                             modifier = Modifier.focusRequester(initialFocusRequester),
@@ -677,7 +542,7 @@ private fun FavoritesScreen(
                                     title = stringResource(R.string.favorites_empty_title),
                                     description = stringResource(R.string.favorites_empty_description),
                                     action = {
-                                        AppPrimaryButton(
+                                        AppButton(
                                             text = stringResource(R.string.favorites_back_to_library),
                                             onClick = onBrowseLibrary,
                                             modifier = Modifier.focusRequester(initialFocusRequester),
@@ -765,7 +630,7 @@ private fun FavoritesScreen(
                                             title = stringResource(R.string.favorites_filtered_empty_title),
                                             description = description,
                                             action = {
-                                                AppPrimaryButton(
+                                                AppButton(
                                                     text = stringResource(
                                                         if (selectedTag != null) {
                                                             R.string.favorites_clear_filters
@@ -853,7 +718,6 @@ private fun FavoritesScreenPreview(
     OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, fontScale = fontScale) {
         FavoritesScreen(
             uiState = uiState,
-            snackbarHostState = remember { SnackbarHostState() },
             onBack = {},
             onRetryLoad = {},
             onPlayItem = {},

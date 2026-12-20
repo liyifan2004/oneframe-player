@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_export_action">Export</string>
+    <string name="history_action_remove_from_history">Remove from history (keep progress)</string>
+    <string name="history_action_reset_progress">Reset progress (clear &amp; remove)</string>
+    <string name="history_undo_summary_clear">Cleared playback history</string>
+    <string name="history_undo_summary_removed_format">Removed “%1$s” from history</string>
+    <string name="history_undo_summary_hidden_format">Hidden “%1$s”</string>
+    <string name="history_undo_summary_mark_watched_format">Marked “%1$s” as finished</string>
+    <string name="history_undo_summary_reset_progress_format">Reset progress for “%1$s”</string>
+    <string name="favorites_undo_summary_removed_format">Removed “%1$s” from favorites</string>
+    <string name="favorites_undo_summary_hidden_format">Hidden “%1$s”</string>
+    <plurals name="favorites_undo_summary_removed_batch">
+        <item quantity="one">Removed %1$d favorite</item>
+        <item quantity="other">Removed %1$d favorites</item>
+    </plurals>
+    <plurals name="favorites_undo_summary_cleared_all">
+        <item quantity="one">Cleared all %1$d favorite</item>
+        <item quantity="other">Cleared all %1$d favorites</item>
+    </plurals>
+</resources>

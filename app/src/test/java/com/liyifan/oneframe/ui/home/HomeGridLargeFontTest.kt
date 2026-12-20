@@ -102,7 +102,7 @@ class HomeGridLargeFontTest {
         assertTrue(
             "页脚最小高度必须按 bodySmall 行高与最大行数预留使同行卡片等高",
             tile.contains("val footerLineHeight = with(density)") &&
-                tile.contains("MaterialTheme.typography.bodySmall.lineHeight.toDp()") &&
+                tile.contains("AppTextStyles.caption.lineHeight.toDp()") &&
                 tile.contains("val footerMinHeight = maxOf(AppSpinnerDefaults.SmallSize, footerLineHeight * footerMaxLines)"),
         )
         assertTrue(
@@ -114,9 +114,10 @@ class HomeGridLargeFontTest {
                 !tile.contains("modifier = Modifier.heightIn(min = AppSpinnerDefaults.SmallSize)"),
         )
         assertTrue(
-            "仍保持 16:9 封面（单文件夹宽屏 2.8:1）与发丝描边规范",
+            "仍保持 16:9 封面（单文件夹宽屏 2.8:1）、AppRadii.card 圆角与 borderHairline 发丝描边",
             tile.contains("aspectRatio(if (wide) 2.8f else 16f / 9f)") &&
-                tile.contains("border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle)"),
+                tile.contains("RoundedCornerShape(AppRadii.card)") &&
+                tile.contains("border = BorderStroke(AppComponentTokens.CardBorderWidth, palette.borderHairline)"),
         )
         val footerStart = tile.indexOf("text = footerText")
         assertTrue("找不到页脚计数文本", footerStart >= 0)
@@ -187,7 +188,7 @@ class HomeGridLargeFontTest {
             "大字号进度两行均保持等宽数字并允许两行省略兜底",
             stacked.contains("text = watchedProgress") &&
                 stacked.contains("text = remainingLabel") &&
-                Regex("bodySmall\\.tabular\\(\\)").findAll(stacked).count() == 2 &&
+                Regex("AppTextStyles\\.caption\\.tabular\\(\\)").findAll(stacked).count() == 2 &&
                 Regex("maxLines = 2").findAll(stacked).count() >= 2,
         )
         assertTrue(

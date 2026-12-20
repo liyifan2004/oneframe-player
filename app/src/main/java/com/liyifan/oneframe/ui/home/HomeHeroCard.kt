@@ -1,9 +1,9 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation（Brush/布局/FlowRow）、ui.platform.LocalDensity、ui.res.stringResource 与 R.string.home_* 资源；依赖同包 ContinueCardState、WIDE_HERO_ASPECT_RATIO、wideHeroMinHeight、heroProgressStacksVertically；依赖 ui.components（MediaThumbnail、PlaybackProgressBar、AppFocusIconButton、AppClickableSurface）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、AppComponentTokens、AppIconSize、AppIcons、AppHomeLayout、AppLayout、AppTransparent、MediaOverlayTokens、tabular）、data.progressFraction 与 domain.MediaItemEntity
+[INPUT]: 依赖 Compose foundation（Brush/布局/FlowRow）、Material3（Icon、Text）、ui.platform.LocalDensity、ui.res.stringResource 与 R.string.home_* 资源；依赖同包 ContinueCardState、WIDE_HERO_ASPECT_RATIO、wideHeroMinHeight、heroProgressStacksVertically；依赖 ui.components（MediaThumbnail、PlaybackProgressBar、AppIconButton、AppIconButtonOptions、AppClickableSurface）、ui.formatDuration、ui.theme（AppRadii、Spacing、AppSpacing、AppComponentTokens、AppIconSize、AppIcons、AppHomeLayout、AppLayout、AppTextStyles、AppTransparent、MediaOverlayTokens、tabular）、data.progressFraction 与 domain.MediaItemEntity
 [OUTPUT]: 导出 internal 可组合 ContinueHeroCard；文件内私有可组合 HeroPrimaryButton
-[POS]: ui/home 的继续观看 Hero 卡片。展示当前主媒体封面与四段渐变遮罩、继续观看/接下来观看标签、标题与观看进度（大字号 ≥1.3× 改为上下两行）、主播放按钮与可选的下一项次级按钮；宽屏 ≥840dp 经 BoxWithConstraints 以可用宽与 AppLayout.bannerMaxWidth 限制并按 maxOf(w / 16:9, wideHeroMinHeight(fontScale)) 显式定高；封面经 MediaThumbnail 隐藏占位图标（showPlaceholderIcon=false）直接露出生成封面；主按钮接收 primaryActionModifier 供初始焦点直达，次级按钮取 AppTransparent 底与 overlayText 文字。
+[POS]: ui/home 的继续观看 Hero 卡片。展示当前主媒体封面与四段渐变遮罩、继续观看/接下来观看标签、display 字阶标题与 caption 等宽数字观看进度（大字号 ≥1.3× 改为上下两行）、主播放按钮与可选的下一项次级按钮；宽屏 ≥840dp 经 BoxWithConstraints 以可用宽与 AppLayout.bannerMaxWidth 限制并按 maxOf(w / 16:9, wideHeroMinHeight(fontScale)) 显式定高；卡片圆角与按钮圆角取 AppRadii.card / AppRadii.control；封面经 MediaThumbnail 隐藏占位图标（showPlaceholderIcon=false）直接露出生成封面；目录按钮为带必填 hint 的 AppIconButton（overlayTextPrimary 图标色），主按钮接收 primaryActionModifier 供初始焦点直达，次级按钮取 AppTransparent 底与 overlayText 文字，按钮图标 16dp。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
+*/
 
 package com.liyifan.oneframe.ui.home
 
@@ -24,8 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,13 +37,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.progressFraction
 import com.liyifan.oneframe.ui.components.AppClickableSurface
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.AppIconButton
+import com.liyifan.oneframe.ui.components.AppIconButtonOptions
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
 import com.liyifan.oneframe.ui.formatDuration
@@ -52,7 +51,9 @@ import com.liyifan.oneframe.ui.theme.AppHomeLayout
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
+import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.AppTransparent
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -73,7 +74,8 @@ internal fun ContinueHeroCard(
     val lastPlayed = card.lastPlayedItem
     val progress = lastPlayed.progressFraction()
     val remainingMs = (lastPlayed.durationMs - lastPlayed.positionMs).coerceAtLeast(0L)
-    val shape = MaterialTheme.shapes.large
+    val shape = RoundedCornerShape(AppRadii.card)
+    val secondaryButtonShape = RoundedCornerShape(AppRadii.control)
     val primaryLabel = stringResource(
         if (card.isResume) R.string.home_continue_play else R.string.home_play_next,
     )
@@ -137,7 +139,7 @@ internal fun ContinueHeroCard(
                 mediaType = primary.mediaType,
                 modifier = Modifier.matchParentSize(),
                 shape = shape,
-                iconSize = AppIconSize.s48,
+                iconSize = AppIconSize.empty,
                 showBorder = false,
                 showPlaceholderIcon = false,
             )
@@ -163,33 +165,24 @@ internal fun ContinueHeroCard(
                 ) {
                     Text(
                         text = heroLabel,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = AppTextStyles.label,
                         color = MediaOverlayTokens.OverlayTextPrimary,
                         modifier = Modifier.weight(1f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.width(Spacing.s4))
-                    AppFocusIconButton(
+                    AppIconButton(
+                        icon = AppIcons.FolderOpen,
+                        hint = openFolderLabel,
                         onClick = onOpenDirectory,
-                        modifier = Modifier
-                            .size(AppComponentTokens.IconButtonSize)
-                            .semantics {
-                                contentDescription = openFolderLabel
-                            },
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.FolderOpen,
-                            contentDescription = null,
-                            tint = MediaOverlayTokens.OverlayTextPrimary,
-                            modifier = Modifier.size(AppIconSize.s24),
-                        )
-                    }
+                        options = AppIconButtonOptions(tint = MediaOverlayTokens.OverlayTextPrimary),
+                    )
                 }
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = primary.title,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = AppTextStyles.display,
                         color = MediaOverlayTokens.OverlayTextPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -203,14 +196,14 @@ internal fun ContinueHeroCard(
                             ) {
                                 Text(
                                     text = watchedProgress,
-                                    style = MaterialTheme.typography.bodySmall.tabular(),
+                                    style = AppTextStyles.caption.tabular(),
                                     color = MediaOverlayTokens.OverlayTextPrimary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = remainingLabel,
-                                    style = MaterialTheme.typography.bodySmall.tabular(),
+                                    style = AppTextStyles.caption.tabular(),
                                     color = MediaOverlayTokens.OverlayTextPrimary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
@@ -220,7 +213,7 @@ internal fun ContinueHeroCard(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = watchedProgress,
-                                    style = MaterialTheme.typography.bodySmall.tabular(),
+                                    style = AppTextStyles.caption.tabular(),
                                     color = MediaOverlayTokens.OverlayTextPrimary,
                                     modifier = Modifier.weight(1f),
                                     maxLines = 1,
@@ -229,7 +222,7 @@ internal fun ContinueHeroCard(
                                 Spacer(Modifier.width(Spacing.s4))
                                 Text(
                                     text = remainingLabel,
-                                    style = MaterialTheme.typography.bodySmall.tabular(),
+                                    style = AppTextStyles.caption.tabular(),
                                     color = MediaOverlayTokens.OverlayTextPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -241,7 +234,7 @@ internal fun ContinueHeroCard(
                     } else {
                         Text(
                             text = nextUpDescription,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = AppTextStyles.caption,
                             color = MediaOverlayTokens.OverlayTextPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -262,10 +255,10 @@ internal fun ContinueHeroCard(
                         card.nextItem?.let { next ->
                             AppClickableSurface(
                                 onClick = { onPlayItem(next.id) },
-                                shape = MaterialTheme.shapes.small,
+                                shape = secondaryButtonShape,
                                 color = AppTransparent,
                                 contentColor = MediaOverlayTokens.overlayText,
-                                focusCornerRadius = AppComponentTokens.ButtonCornerRadius,
+                                focusCornerRadius = AppRadii.control,
                                 modifier = Modifier.heightIn(min = AppComponentTokens.ButtonHeight),
                             ) {
                                 Row(
@@ -275,12 +268,12 @@ internal fun ContinueHeroCard(
                                     Icon(
                                         imageVector = AppIcons.SkipNext,
                                         contentDescription = null,
-                                        modifier = Modifier.size(AppIconSize.s18),
+                                        modifier = Modifier.size(AppIconSize.inline),
                                     )
                                     Spacer(Modifier.width(Spacing.s8))
                                     Text(
                                         text = nextLabel,
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = AppTextStyles.label,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -303,10 +296,10 @@ private fun HeroPrimaryButton(
 ) {
     AppClickableSurface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.small,
+        shape = RoundedCornerShape(AppRadii.control),
         color = MediaOverlayTokens.OverlayPrimaryBackground,
         contentColor = MediaOverlayTokens.OverlayPrimaryContent,
-        focusCornerRadius = AppComponentTokens.ButtonCornerRadius,
+        focusCornerRadius = AppRadii.control,
         modifier = modifier.heightIn(min = AppComponentTokens.ButtonHeight),
     ) {
         Row(
@@ -318,12 +311,12 @@ private fun HeroPrimaryButton(
                 imageVector = leadingIcon,
                 contentDescription = null,
                 tint = MediaOverlayTokens.OverlayPrimaryContent,
-                modifier = Modifier.size(AppIconSize.s18),
+                modifier = Modifier.size(AppIconSize.inline),
             )
             Spacer(Modifier.width(Spacing.s8))
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelLarge,
+                style = AppTextStyles.label,
                 color = MediaOverlayTokens.OverlayPrimaryContent,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

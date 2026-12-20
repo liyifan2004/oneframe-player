@@ -1,17 +1,14 @@
 /*
-[INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 ui/favorites/FavoritesScreen.kt、ui/components/AppSortMenu.kt、AppPlayQueueMenu.kt、AppUndoSnackbar.kt
-[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与共享顶栏队列菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、全部收藏被隐藏时空态提示并跳转隐藏媒体页、未就绪重置 lastRequestedKey 并经受共享 requestFocusVerified 重试补焦、错误态采用 EmptyState 默认中性样式、筛选行 FlowRow 换行、收藏复用共享排序/队列菜单与撤销消息模型映射源码门禁，7 个用例）
-[POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页对话框焦点归还、隐藏收藏空态引导、重试后首焦点补焦不丢失与错误态中性样式与筛选行换行，并锁定排序/队列菜单与可撤销 Snackbar 收敛到共享组件。
+[INPUT]: 依赖 JUnit 4 与 test/testing/KotlinSourceScanner；读取 ui/favorites/FavoritesScreen.kt、FavoritesComponents.kt、FavoritesViewModel.kt、ui/components/AppSortMenu.kt、AppPlayQueueMenu.kt 与 strings_favorites / strings_w2_history 中英资源
+[OUTPUT]: 导出 FavoritesUxRegressionTest（顶栏队列菜单 QueueMusic 触发与 Download 导出图标保留文字、清除全部直接执行经撤销事务并走全局提示、全部收藏被隐藏空态提示与隐藏媒体入口导航、未就绪重置 lastRequestedKey 并经共享 requestFocusVerified 重试补焦、错误态采用 EmptyState 默认中性样式与 appDesignPalette、空态唯一救援按钮统一 AppButton 与筛选行 FlowRow 换行、收藏复用共享排序/队列菜单与 AppIconButton hint 及新撤销摘要资源源码门禁，8 个用例）
+[POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页队列菜单触发按钮焦点归还与图标语义、清除全部不再确认而经 perform 写入撤销日志、隐藏收藏空态引导、重试后首焦点补焦不丢失与错误态中性样式与筛选行换行，并锁定排序/队列菜单收敛到共享组件、行与操作栏采用新设计契约组件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.favorites
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import com.liyifan.oneframe.ui.components.AppUndoSnackbarMessage
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -33,18 +30,21 @@ class FavoritesUxRegressionTest {
     }
 
     @Test
-    fun clear_all_dialog_returns_focus_to_queue_menu_and_has_heading() {
+    fun top_bar_queue_menu_uses_queue_music_trigger_and_returns_focus() {
         val screen = source("ui/favorites/FavoritesScreen.kt")
         assertTrue(
-            "清除全部弹窗必须经顶栏队列菜单触发按钮归还焦点",
+            "顶栏队列菜单触发按钮使用 QueueMusic 图标并经 triggerFocusRequester 归还焦点",
             screen.contains("val queueMenuTriggerRequester = remember { FocusRequester() }") &&
-                screen.contains("returnFocusRequester = queueMenuTriggerRequester") &&
+                screen.contains("AppPlayQueueMenu(") &&
+                screen.contains("triggerIcon = AppIcons.QueueMusic") &&
                 screen.contains("triggerFocusRequester = queueMenuTriggerRequester"),
         )
         assertTrue(
-            "清除全部弹窗标题必须具备 heading 语义",
-            screen.contains("favorites_clear_all_dialog_title") &&
-                Regex("""modifier = Modifier\.semantics \{ heading\(\) \}""").containsMatchIn(screen),
+            "导出菜单项不使用含义不明的 FileDownload 并保留文字标签",
+            screen.contains("R.string.favorites_export_playlist") &&
+                screen.contains("icon = AppIcons.Download") &&
+                !screen.contains("AppIcons.FileDownload") &&
+                !screen.contains("AppIcons.PlayArrow,"),
         )
         val sharedQueueMenu = source("ui/components/AppPlayQueueMenu.kt")
         assertTrue(
@@ -52,76 +52,87 @@ class FavoritesUxRegressionTest {
             sharedQueueMenu.contains("triggerFocusRequester: FocusRequester? = null") &&
                 sharedQueueMenu.contains("resolvedTriggerFocusRequester"),
         )
-        assertTrue(
-            "FavoritesScreen 必须复用共享 AppPlayQueueMenu 并透传 queueMenuTriggerRequester",
-            screen.contains("AppPlayQueueMenu(") &&
-                screen.contains("triggerFocusRequester = queueMenuTriggerRequester"),
-        )
     }
 
     @Test
-    fun favorites_reuses_shared_sort_queue_menus_and_undo_snackbar_model() {
+    fun favorites_reuses_shared_menus_and_global_notice_without_undo_snackbar() {
         val screen = source("ui/favorites/FavoritesScreen.kt")
+        val viewModel = source("ui/favorites/FavoritesViewModel.kt")
+        assertFavoritesUsesSharedMenus(screen)
+        assertFavoritesScreenAvoidsSnackbar(screen)
+        assertFavoritesExportUsesGlobalNotice(screen)
+        assertFavoritesViewModelUsesUndoRepository(viewModel)
+    }
+
+    private fun assertFavoritesUsesSharedMenus(screen: String) {
         assertTrue(
             "收藏页必须复用共享 AppSortMenu 与 AppPlayQueueMenu 并删除私有菜单文件",
             screen.contains("AppSortMenu(") &&
                 screen.contains("AppPlayQueueMenu(") &&
                 !File(mainJavaDir, "com/liyifan/oneframe/ui/favorites/FavoritesFilterControls.kt").exists(),
         )
+    }
+
+    private fun assertFavoritesScreenAvoidsSnackbar(screen: String) {
         assertTrue(
-            "收藏消息经共享 showAppUndoSnackbar 展示、宿主使用 AppUndoSnackbarHost、导出消息包装为准共享 Info 模型",
-            screen.contains("showAppUndoSnackbar(") &&
-                screen.contains("AppUndoSnackbarHost(hostState = snackbarHostState)") &&
-                screen.contains("AppUndoSnackbarMessage.Info(text = text)") &&
-                screen.contains("favoritesSnackbarMessage(") &&
+            "收藏页不得再持有 Snackbar 宿主、自建消息 Channel 或页面消息映射",
+            !screen.contains("showAppUndoSnackbar(") &&
+                !screen.contains("AppUndoSnackbarHost(") &&
+                !screen.contains("SnackbarHostState") &&
+                !screen.contains("Channel<") &&
+                !screen.contains("FavoritesMessage") &&
+                !screen.contains("favoritesSnackbarMessage(") &&
                 !screen.contains("showSnackbar(") &&
                 !screen.contains("currentSnackbarData"),
         )
-        var undone: FavoritesMessage? = null
-        val undoable = FavoritesMessage.Removed(mediaId = 7L, title = "标题").toAppUndoSnackbarMessage(
-            text = "已取消收藏",
-            undoLabel = "撤销",
-            onUndo = { message -> undone = message },
-        )
-        assertTrue("Removed 消息必须映射为带撤销动作的 Undoable", undoable is AppUndoSnackbarMessage.Undoable)
-        val undoableMessage = undoable as AppUndoSnackbarMessage.Undoable
-        assertEquals("已取消收藏", undoableMessage.text)
-        assertEquals("撤销", undoableMessage.undoLabel)
-        undoableMessage.onUndo?.invoke()
-        assertEquals(FavoritesMessage.Removed(mediaId = 7L, title = "标题"), undone)
+    }
 
-        val hidden = FavoritesMessage.Hidden(title = "标题", mediaId = 9L).toAppUndoSnackbarMessage(
-            text = "已隐藏",
-            undoLabel = "撤销",
-            onUndo = { message -> undone = message },
+    private fun assertFavoritesExportUsesGlobalNotice(screen: String) {
+        assertTrue(
+            "导出结果经 LocalAppNoticeController 投递全局提示",
+            screen.contains("LocalAppNoticeController.current") &&
+                screen.contains("AppNotice.plain(") &&
+                screen.contains("FAVORITES_EXPORT_RESULT_NOTICE_ID"),
         )
-        assertTrue("Hidden 消息必须映射为带撤销动作的 Undoable", hidden is AppUndoSnackbarMessage.Undoable)
-        (hidden as AppUndoSnackbarMessage.Undoable).onUndo?.invoke()
-        assertEquals(FavoritesMessage.Hidden(title = "标题", mediaId = 9L), undone)
+    }
 
-        val info = FavoritesMessage.RemoveFailed.toAppUndoSnackbarMessage(
-            text = "取消收藏失败，请重试",
-            undoLabel = "撤销",
-            onUndo = { message -> undone = message },
+    private fun assertFavoritesViewModelUsesUndoRepository(viewModel: String) {
+        assertTrue(
+            "收藏 ViewModel 撤销经 UndoRepository.perform 且提示默认走 AppNoticeBus",
+            viewModel.contains("undoRepository.perform(") &&
+                viewModel.contains("captureUpdated(UndoTable.MEDIA_ITEMS") &&
+                viewModel.contains("AppNoticeBus::post") &&
+                !viewModel.contains("removedSnapshots") &&
+                !viewModel.contains("hiddenSnapshots") &&
+                !viewModel.contains("undoRemoveFavorite") &&
+                !viewModel.contains("consumeMessage"),
         )
-        assertTrue("非可撤销消息必须映射为 Info", info is AppUndoSnackbarMessage.Info)
-        assertNull("Info 不得携带撤销回调", info.onUndo)
     }
 
     @Test
-    fun clear_all_dialog_copy_explains_hidden_favorites_and_irreversible_effect() {
+    fun clear_all_executes_directly_with_undo_instead_of_confirmation_dialog() {
         val screen = source("ui/favorites/FavoritesScreen.kt")
+        val viewModel = source("ui/favorites/FavoritesViewModel.kt")
         assertTrue(
-            "清除全部计数必须包含隐藏收藏",
-            screen.contains("readyState?.totalFavoritesCount") &&
-                screen.contains("?.totalFavoritesCount ?: 0"),
+            "清除全部收藏直接调用 ViewModel，不再弹 AppAlertDialog 或展开确认状态",
+            screen.contains("onClearAll = viewModel::clearAllFavorites") &&
+                !screen.contains("AppAlertDialog") &&
+                !screen.contains("showClearAllDialog") &&
+                !screen.contains("favorites_clear_all_dialog_title") &&
+                !screen.contains("favorites_clear_all_confirm"),
         )
-        val zh = resource("values/strings_favorites.xml")
-        val en = resource("values-en/strings_favorites.xml")
-        assertTrue("中文弹窗需说明包含隐藏中的收藏", zh.contains("包括隐藏中的收藏"))
-        assertTrue("中文弹窗需说明不可撤销", zh.contains("此操作不可撤销"))
-        assertTrue("英文弹窗需说明 hidden favorites", en.contains("including hidden favorites"))
-        assertTrue("英文弹窗需说明不可撤销", en.contains("This cannot be undone."))
+        assertTrue(
+            "清除全部收藏走 undoRepository.perform 并捕获全部收藏前像",
+            viewModel.contains("fun clearAllFavorites()") &&
+                viewModel.contains("(allFavoriteIds + hiddenFavoriteIds.value).distinct()") &&
+                viewModel.contains("captureUpdated(UndoTable.MEDIA_ITEMS, ids)") &&
+                viewModel.contains("repository.setFavoriteBatch(ids, favorite = false)"),
+        )
+        assertTrue(
+            "清除全部仍提供独立破坏性菜单分组",
+            screen.contains("favorites_clear_all_action") &&
+                screen.contains("destructive = true"),
+        )
     }
 
     @Test
@@ -168,22 +179,7 @@ class FavoritesUxRegressionTest {
     }
 
     @Test
-    fun clear_all_confirm_text_button_removes_explicit_label_large_override() {
-        val screen = source("ui/favorites/FavoritesScreen.kt")
-        val confirmStart = screen.indexOf("confirmButton = {")
-        val dismissStart = screen.indexOf("dismissButton = {", confirmStart)
-        assertTrue("应找到清除全部确认弹窗按钮区", confirmStart >= 0 && dismissStart > confirmStart)
-        val confirmBlock = screen.substring(confirmStart, dismissStart)
-        assertTrue(
-            "确认文本按钮保留 error 色且不再显式覆盖 labelLarge，交由 AppTextButton 统一文字样式",
-            confirmBlock.contains("favorites_clear_all_confirm") &&
-                confirmBlock.contains("color = appColors.error") &&
-                !confirmBlock.contains("MaterialTheme.typography.labelLarge"),
-        )
-    }
-
-    @Test
-    fun favorites_error_state_uses_neutral_empty_state_style() {
+    fun favorites_error_state_uses_neutral_empty_state_style_and_design_palette() {
         val screen = source("ui/favorites/FavoritesScreen.kt")
         assertTrue(
             "收藏错误态保留 ErrorOutline 图标",
@@ -201,9 +197,13 @@ class FavoritesUxRegressionTest {
             "收藏错误态不得绕过语义 token 使用 MaterialTheme.colorScheme.errorContainer",
             screen.contains("MaterialTheme.colorScheme.errorContainer"),
         )
+        assertFalse(
+            "收藏页不得保留旧 appColors 访问器",
+            screen.contains("appColors."),
+        )
         assertTrue(
-            "收藏页保留 appColors 导入",
-            screen.contains("import com.liyifan.oneframe.ui.theme.appColors"),
+            "收藏页使用新设计色板 appDesignPalette",
+            screen.contains("appDesignPalette"),
         )
     }
 
@@ -214,6 +214,10 @@ class FavoritesUxRegressionTest {
             "收藏页单按钮空态与错误态不得使用 AppSecondaryButton",
             screen.contains("AppSecondaryButton"),
         )
+        assertFalse(
+            "收藏页空态与错误态不再使用旧 AppPrimaryButton",
+            screen.contains("AppPrimaryButton"),
+        )
         listOf(
             "favorites_retry",
             "favorites_hidden_empty_open_hidden",
@@ -221,8 +225,8 @@ class FavoritesUxRegressionTest {
             "favorites_clear_filters",
         ).forEach { key ->
             assertTrue(
-                "收藏页空态救援动作 $key 必须使用 AppPrimaryButton",
-                Regex("""AppPrimaryButton\(\s*text = stringResource\([\s\S]{0,200}?R\.string\.$key""")
+                "收藏页空态救援动作 $key 必须使用 AppButton 主按钮",
+                Regex("""AppButton\(\s*text = stringResource\([\s\S]{0,200}?R\.string\.$key""")
                     .containsMatchIn(screen),
             )
         }

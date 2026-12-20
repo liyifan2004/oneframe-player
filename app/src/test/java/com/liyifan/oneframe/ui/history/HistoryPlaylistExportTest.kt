@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 ui.history（HistoryEntry、HISTORY_PLAYLIST_EXPORT_MIME_TYPE、historyPlaylistEntries）与 data.MediaItemEntity、domain（M3uEntry、M3uPlaylistPolicy、MediaType）；依赖 javax.xml.parsers 与 java.io.File 读取 strings_history 中英资源
-[OUTPUT]: 导出 HistoryPlaylistExportTest（可见历史条目按日期分组展示顺序映射、标题回退文件名、空白 URI 过滤、空列表、MIME 常量、M3U 文本集成与中英导出资源 key/占位符一致性用例）
+[OUTPUT]: 导出 HistoryPlaylistExportTest（可见历史条目按日期分组展示顺序映射、标题回退文件名、空白 URI 过滤、空列表、省略 nowMs/timeZone 时默认当前时间与默认时区、MIME 常量、M3U 文本集成与中英导出资源 key/占位符一致性用例）
 [POS]: ui/history 的 M3U 导出单元测试。锁定历史页导出快照的展示顺序、字段映射与 SAF MIME 常量，并校验新增中英字符串资源完整与占位符一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -132,6 +132,21 @@ class HistoryPlaylistExportTest {
             emptyList<M3uEntry>(),
             historyPlaylistEntries(entries = emptyList(), nowMs = nowMs, timeZone = utc),
         )
+    }
+
+    @Test
+    fun entries_fall_back_to_current_time_and_default_time_zone_when_omitted() {
+        val nowEntry = entry(
+            id = 1L,
+            title = "当前时间",
+            uri = "content://media/1",
+            lastPlayedAt = System.currentTimeMillis(),
+        )
+        assertEquals(
+            listOf(M3uEntry(title = "当前时间", uri = "content://media/1", durationMs = 1_000L)),
+            historyPlaylistEntries(entries = listOf(nowEntry)),
+        )
+        assertEquals(emptyList<M3uEntry>(), historyPlaylistEntries(entries = emptyList()))
     }
 
     @Test

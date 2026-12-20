@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 ui.theme 的 appColors、AppIcons、AppIconSize、AppSize、AppComponentTokens、Spacing、rememberAppFocusIndicationForShape、tvFocusScale；依赖 ui.components 的 interactivePointerIcon、rememberAppWindowSize；依赖 domain 的 ScreenWidthClass 与 FontScaleOption；依赖 R.string 的 home_nav_* 文案
+[INPUT]: 依赖 ui.theme 的 appDesignPalette、AppIcons、AppIconSize、AppSize、AppComponentTokens、AppRadii、AppTextStyles、Spacing、rememberAppFocusIndication；依赖 ui.components 的 HapticTier、LocalAppHaptics、interactivePointerIcon、rememberAppWindowSize；依赖 domain 的 ScreenWidthClass 与 FontScaleOption；依赖 R.string 的 home_nav_* 文案
 [OUTPUT]: 导出 RootTabShell 组件（页签根页面共用的常驻底栏或侧栏骨架），依赖同包 RootTab
-[POS]: ui/navigation 的一级页签骨架。四个页签根页面（媒体库、历史、收藏、设置）共用同一套导航条，下钻页面不使用，保证导航条在页签之间常驻、形态一致
+[POS]: ui/navigation 的一级页签骨架。四个页签根页面（媒体库、历史、收藏、设置）共用同一套导航条，下钻页面不使用，保证导航条在页签之间常驻、形态一致；底栏与侧栏 surface 底色无顶部描边，页签项使用 AppRadii.control 裁切与焦点环，选中态由一级文字色与 4dp accent 圆点共同表达、未选三级文字色，标签使用 micro 字阶，图标 AppIconSize.nav，页签切换触发 SELECT 触觉，不接入 TV 焦点缩放。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
 
@@ -33,10 +33,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -51,15 +50,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.domain.FontScaleOption
 import com.liyifan.oneframe.domain.ScreenWidthClass
+import com.liyifan.oneframe.ui.components.HapticTier
+import com.liyifan.oneframe.ui.components.LocalAppHaptics
 import com.liyifan.oneframe.ui.components.interactivePointerIcon
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSize
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
-import com.liyifan.oneframe.ui.theme.tvFocusScale
+import com.liyifan.oneframe.ui.theme.appDesignPalette
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 
 /**
  * 页签根页面骨架：紧凑宽度在底部常驻页签栏，中等及以上宽度在起始侧常驻页签侧栏。
@@ -114,13 +116,9 @@ private fun RootTabBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(appColors.surface)
+            .background(appDesignPalette.surface)
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
     ) {
-        HorizontalDivider(
-            thickness = AppComponentTokens.CardBorderWidth,
-            color = appColors.borderSubtle,
-        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -151,7 +149,7 @@ private fun RootTabRail(
         modifier = modifier
             .width(AppSize.NavigationRailWidth)
             .fillMaxHeight()
-            .background(appColors.surface)
+            .background(appDesignPalette.surface)
             .verticalScroll(rememberScrollState())
             .selectableGroup(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -168,7 +166,7 @@ private fun RootTabRail(
     }
 }
 
-/** 页签项：选中态只靠颜色层级表达（一级文字对三级文字），不画胶囊底色。 */
+/** 页签项：选中态由一级文字色与 4dp accent 圆点共同表达，未选为三级文字色。 */
 @Composable
 private fun RootTabItem(
     selected: Boolean,
@@ -177,37 +175,42 @@ private fun RootTabItem(
     label: String,
     modifier: Modifier = Modifier,
 ) {
+    val palette = appDesignPalette
+    val haptics = LocalAppHaptics.current
+    val tabShape = RoundedCornerShape(AppRadii.control)
     val interactionSource = remember { MutableInteractionSource() }
-    val focusIndication = rememberAppFocusIndicationForShape(
-        shape = MaterialTheme.shapes.small,
+    val focusIndication = rememberAppFocusIndication(
+        cornerRadius = AppRadii.control,
         drawPressOverlay = true,
     )
-    val focusScale = Modifier.tvFocusScale(interactionSource)
     val fontScale = LocalDensity.current.fontScale
     val wrapLabel = fontScale >= FontScaleOption.XLARGE.scale
+    val contentColor = if (selected) palette.textPrimary else palette.textTertiary
     Column(
         modifier = modifier
             .heightIn(min = AppSize.NavigationRailItemMinHeight)
             .widthIn(min = AppComponentTokens.TouchTarget)
-            .then(focusScale)
             .interactivePointerIcon()
-            .clip(MaterialTheme.shapes.small)
+            .clip(tabShape)
             .selectable(
                 selected = selected,
                 interactionSource = interactionSource,
                 indication = focusIndication,
                 role = Role.Tab,
-                onClick = onClick,
+                onClick = {
+                    haptics.perform(HapticTier.SELECT)
+                    onClick()
+                },
             )
-            .padding(vertical = Spacing.s8),
+            .padding(vertical = Spacing.s4),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (selected) appColors.textPrimary else appColors.textTertiary,
-            modifier = Modifier.size(AppIconSize.s24),
+            tint = contentColor,
+            modifier = Modifier.size(AppIconSize.nav),
         )
         Spacer(Modifier.height(Spacing.s4))
         Text(
@@ -215,12 +218,32 @@ private fun RootTabItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Spacing.s4),
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) appColors.textPrimary else appColors.textTertiary,
+            style = AppTextStyles.micro,
+            color = contentColor,
             maxLines = if (wrapLabel) 2 else 1,
             softWrap = wrapLabel,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(Spacing.s4))
+        TabSelectionDot(selected = selected)
     }
+}
+
+/** 页签选中指示圆点：固定占位 4dp，选中时填充 accent 色。 */
+@Composable
+private fun TabSelectionDot(selected: Boolean) {
+    val palette = appDesignPalette
+    Box(
+        modifier = Modifier
+            .size(AppComponentTokens.ProgressHeight)
+            .clip(AppRadii.pill)
+            .then(
+                if (selected) {
+                    Modifier.background(palette.accent, AppRadii.pill)
+                } else {
+                    Modifier
+                },
+            ),
+    )
 }

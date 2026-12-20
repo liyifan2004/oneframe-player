@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下 ui 页面源码与资源文件
-[OUTPUT]: 导出 PageAccessibilityGateTest（liveRegion 必须位于 Text 节点或带 mergeDescendants/contentDescription 的语义节点，允许组件内部 AppStatusMessage/HomeSkeletonPlaceholder 等实现；appSheetWindowInsets 仅底部安全区且各弹层同步引用；收藏/历史/首页/标签页使用 lastRequestedKey 并经共享 requestFocusVerified 重新聚焦；页面小字号不使用 SemiBold 覆盖；隐藏媒体空态使用通用「返回上一页」文案）
+[OUTPUT]: 导出 PageAccessibilityGateTest（liveRegion 必须位于 Text 节点或带 mergeDescendants/contentDescription 的语义节点，允许组件内部 AppStatusMessage/HomeSkeletonPlaceholder 等实现；appSheetWindowInsets 仅底部安全区且仍在用 ModalBottomSheet 的弹层同步引用，网络媒体与标签弹层使用基座 AppBottomSheet；收藏/历史/首页/标签页使用 lastRequestedKey 并经共享 requestFocusVerified 重新聚焦；页面小字号不使用 SemiBold 覆盖；隐藏媒体空态使用通用「返回上一页」文案）
 [POS]: test/ui/a11y 的页面级无障碍与设计源码门禁。经 KotlinSourceScanner 词法遮蔽后扫描，防止 liveRegion 挂在无文本未合并容器、弹层安全区回退、首焦点一次性消费或裸 runCatching requestFocus、字重覆盖回退与隐藏媒体空态返回文案失真。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -127,7 +127,6 @@ class PageAccessibilityGateTest {
                 sheetBody.contains("WindowInsetsSides.Horizontal"),
         )
         listOf(
-            "ui/home/NetworkMediaDialog.kt",
             "ui/player/PlayerSheets.kt",
         ).forEach { path ->
             val code = codeOf(path)
@@ -136,11 +135,16 @@ class PageAccessibilityGateTest {
                 code.contains("contentWindowInsets = { appSheetWindowInsets() }"),
             )
         }
-        val folderTagDialog = codeOf("ui/folder/FolderTagDialog.kt")
-        assertTrue(
-            "标签弹层使用 W0 AppBottomSheet，由基座统一处理安全区，不再直接使用 ModalBottomSheet",
-            folderTagDialog.contains("AppBottomSheet(") && !folderTagDialog.contains("ModalBottomSheet("),
-        )
+        listOf(
+            "ui/folder/FolderTagDialog.kt",
+            "ui/home/NetworkMediaDialog.kt",
+        ).forEach { path ->
+            val code = codeOf(path)
+            assertTrue(
+                "$path 使用基座 AppBottomSheet 容器承接安全区与滚动",
+                code.contains("AppBottomSheet(") && !code.contains("ModalBottomSheet("),
+            )
+        }
     }
 
     @Test
@@ -179,10 +183,13 @@ class PageAccessibilityGateTest {
             val code = codeOf(path)
             assertFalse("$path 不得继续覆盖 FontWeight.SemiBold", code.contains("FontWeight.SemiBold"))
         }
-        assertTrue(codeOf("ui/home/NetworkMediaDialog.kt").contains("FontWeight.Medium"))
         assertFalse(
-            "ui/folder/FolderTagDialog.kt 不得内联覆盖字重，字重由 AppTextStyles 角色决定",
+            "FolderTagDialog 必须使用 AppTextStyles.label 而非就地覆盖字重",
             codeOf("ui/folder/FolderTagDialog.kt").contains("FontWeight."),
+        )
+        assertFalse(
+            "首页网络媒体弹层不得再用行内 FontWeight 覆盖，改用语义字阶角色",
+            codeOf("ui/home/NetworkMediaDialog.kt").contains("FontWeight"),
         )
     }
 

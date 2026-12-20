@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -73,7 +72,6 @@ internal fun FilterChips(
                         selected = filter == selected,
                         onClick = { onSelect(filter) },
                         modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-                        shape = MaterialTheme.shapes.small,
                     )
                 }
         }
