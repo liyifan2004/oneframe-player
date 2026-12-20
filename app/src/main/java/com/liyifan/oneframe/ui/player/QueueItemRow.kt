@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose（Composable、foundation background/clickable/focusGroup/Column/Row/Spacer/fillMaxWidth/height/heightIn/padding/width、layout.size）、Material3（Icon、MaterialTheme、Text）、ui.components.AppFocusIconButton、图标 AppIcons.Close、语义（Role、contentDescription、stateDescription、semantics）、graphics.Color、TextOverflow、ui.res.stringResource、R.string.player_queue_* 资源、ui.formatDuration、ui.theme（Spacing、appColors、tabular）
+[INPUT]: 依赖 Compose（Composable、foundation background/clickable/focusGroup/Column/Row/Spacer/fillMaxWidth/height/heightIn/padding/width、layout.size）、Material3（Icon、MaterialTheme、Text）、ui.components.AppFocusIconButton、图标 AppIcons.Close、语义（Role、contentDescription、stateDescription、semantics）、TextOverflow、ui.res.stringResource、R.string.player_queue_* 资源、ui.formatDuration、ui.theme（Spacing、AppTransparent、appColors、tabular）
 [OUTPUT]: 导出 internal 可组合 QueueItemRow（title、durationMs、isCurrent、onClick、canRemove 默认 false、onRemove 默认空操作）
 [POS]: ui/player 队列弹层的单条队列行：外层 Row 仅承载 focusGroup、背景与最小高度（AppList），内层可点击主体 Row 以 weight(1f) 占满剩余宽度并经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环（高度至少 48dp 触达），标题允许最多两行换行适配大字号并显示格式化时长；canRemove 为 true 时行尾使用 AppFocusIconButton 48dp 移除按钮作为点击主体的同级兄弟节点而非嵌套子节点，保证 TalkBack 可独立聚焦与操作移除（带媒体标题的移除可访问名称与 stateDescription、tooltip），点击移除不触发整行播放；当前项强调色容器高亮并标记「正在播放」；由 QueueSheetContent 的单一 LazyColumn 调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -28,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +41,7 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppList
+import com.liyifan.oneframe.ui.theme.AppTransparent
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
@@ -66,7 +66,7 @@ internal fun QueueItemRow(
             .fillMaxWidth()
             .focusGroup()
             .clip(rowShape)
-            .background(if (isCurrent) appColors.accentContainer else Color.Transparent)
+            .background(if (isCurrent) appColors.accentContainer else AppTransparent)
             .heightIn(min = AppList.rowMinHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {

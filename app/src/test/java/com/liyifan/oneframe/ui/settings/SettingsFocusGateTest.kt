@@ -167,8 +167,8 @@ class SettingsFocusGateTest {
         )
         assertTrue(
             "品牌标记使用 accent 圆角方形底与 onAccent 几何图形",
-            about.contains("appColors.accent") &&
-                about.contains("appColors.onAccent") &&
+            about.contains("appDesignPalette.accent") &&
+                about.contains("appDesignPalette.onAccent") &&
                 about.contains("MaterialTheme.shapes.large"),
         )
         assertFalse(
