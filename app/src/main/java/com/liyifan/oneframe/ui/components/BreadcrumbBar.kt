@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 的 horizontalScroll、clickable、rememberScrollState、LocalIndication、layout、shape、ui.res.stringResource 与 R.string.components_breadcrumb_open_format；依赖 material3 图标 ChevronRight、Text、MaterialTheme；依赖 runtime（CompositionLocalProvider）；依赖 LocalLayoutDirection 与 LayoutDirection 判断 RTL；依赖 domain.Breadcrumb；依赖同包 LocalAppHaptics、HapticTier；依赖 ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppRadii、AppTextStyles、Motion、MotionDuration、Spacing、appDesignPalette、rememberAppFocusIndication）
+[INPUT]: 依赖 Compose foundation 的 horizontalScroll、clickable、rememberScrollState、LocalIndication、layout、shape、ui.res.stringResource 与 R.string.components_breadcrumb_open_format；依赖 material3 图标 ChevronRight、Text、MaterialTheme；依赖 runtime（CompositionLocalProvider）；依赖 LocalLayoutDirection 与 LayoutDirection 判断 RTL；依赖 domain.Breadcrumb；依赖同包 LocalAppHaptics、HapticTier；依赖 ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppRadii、AppTextStyles、Motion、Spacing、appDesignPalette、rememberAppFocusIndication）
 [OUTPUT]: 导出 BreadcrumbBar 可组合函数（横向滚动路径，当前层级 textPrimary、父级 textSecondary，统一 AppTextStyles.label 不覆盖字重，分隔 ChevronRight 16dp，每级高 48dp 热区，父级可点击跳转并声明 Role.Button 与 TAP 触觉，自动滚到末尾并镜像方向箭头）
-[POS]: ui/components 的路径导航统一组件。目录浏览页与导入页共用，可点父级统一 48dp 最小宽高触控热区、Role.Button 与 8dp 水平内边距，经 rememberAppFocusIndication 按 AppRadii.small 8dp 圆角绘制焦点环并裁切 AppShapeSmall；ChevronRight 在 RTL 下用 scaleX 水平镜像，切换后延迟 MotionDuration.BreadcrumbScroll 以 Motion.medium 滚动到末尾。
+[POS]: ui/components 的路径导航统一组件。目录浏览页与导入页共用，可点父级统一 48dp 最小宽高触控热区、Role.Button 与 8dp 水平内边距，经 rememberAppFocusIndication 按 AppRadii.small 8dp 圆角绘制焦点环并裁切 AppShapeSmall；ChevronRight 在 RTL 下用 scaleX 水平镜像，切换后延迟 Motion.Delay.BreadcrumbScrollMs 以 Motion.medium 滚动到末尾。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,7 +41,6 @@ import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Motion
-import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
@@ -64,7 +63,7 @@ fun BreadcrumbBar(
     val haptics = LocalAppHaptics.current
     val lastPath = crumbs.last().path
     LaunchedEffect(lastPath) {
-        delay(MotionDuration.BreadcrumbScroll.toLong())
+        delay(Motion.Delay.BreadcrumbScrollMs)
         scrollState.animateScrollTo(
             value = scrollState.maxValue,
             animationSpec = Motion.medium,

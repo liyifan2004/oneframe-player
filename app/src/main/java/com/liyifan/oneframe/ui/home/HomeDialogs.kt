@@ -1,9 +1,9 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、verticalScroll、imePadding、键盘选项/动作）、Material3.Text、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、platform.LocalFocusManager、semantics（liveRegion/heading）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals.home_* 首页资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（AppSize、AppTextStyles、Spacing、appDesignPalette）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）
+[INPUT]: 依赖 Compose foundation（布局、verticalScroll、imePadding、键盘选项/动作）、Material3.Text、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppConfirmSheet、AppConfirmSheetTexts、AppConfirmSheetOptions、AppOutlinedTextField、AppTextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、platform.LocalFocusManager、semantics（liveRegion/heading）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals.home_* 首页资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（AppSize、AppTextStyles、Spacing、appDesignPalette）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）
 [OUTPUT]: 导出 internal 可组合 DeleteFolderDialog、RenameFolderDialog、FolderOrganizeConfirmDialog 与 homeMessageText
-[POS]: ui/home 的文件夹整理与重命名弹窗层。HomeRoute 在移除文件夹、重命名文件夹或整理文件夹请求时渲染；所有弹窗经 AppAlertDialog 默认 surface 底色与 radiusCard 形状呈现，标题 heading 字阶带 heading 语义、正文 body 字阶、辅助说明 caption 字阶；显示名在根目录空路径与空白路径时使用本地化根名/未命名回退名；移除确认文案说明收藏/标签/隐藏记录一并移除、原文件不删除且移除后可在提示条中撤销或重新导入恢复，媒体数量取 FolderSummary.mediaCount（含隐藏条目）并使用复数资源，数量为 0 时确认按钮回退通用 home_remove_folder_confirm 文案避免出现「移除 0 项」；确认弹窗仅正文保留单一 liveRegion；重命名弹窗使用 AppOutlinedTextField 并经 errorMessage 统一错误槽展示校验与服务端错误，错误态附加 mergeDescendants polite liveRegion 播报，LocalFocusManager 在 AppAlertDialog 内容 lambda 内读取以操作弹窗窗口焦点树，首焦点经 withFrameNanos 等待并以输入框 onFocusChanged 实际焦点状态判定成功、失败重试一次并 moveFocus(Next) 兜底，校验或服务端失败时聚焦输入框，支持一键恢复默认名称，内容可滚动并 imePadding 避让键盘；整理确认弹窗默认聚焦取消；禁用态取消/确认文字按 enabled 取 textTertiary；AppTextButton 内文案继承共享 label 样式；弹窗支持 returnFocusRequester 归还触发控件焦点。
+[POS]: ui/home 的文件夹整理与重命名弹窗层。HomeRoute 在移除文件夹、重命名文件夹或整理文件夹请求时渲染；移除文件夹确认走不可逆确认弹层 AppConfirmSheet（AppConfirmSheetTexts 标题/正文/确认/取消 + AppConfirmSheetOptions(destructive = true)，默认焦点在取消，关闭经调用点 rememberFocusReturnOnDismiss 归还触发焦点），说明影响、原文件不删除且移除后可在提示条撤销或重新导入恢复，媒体数量取 FolderSummary.mediaCount（含隐藏条目）并使用复数资源，数量为 0 时确认按钮回退通用 home_remove_folder_confirm 文案避免出现「移除 0 项」；重命名与整理确认保留 AppAlertDialog 默认 surface 底色与 radiusCard 形状，标题 heading 字阶带 heading 语义、正文 body 字阶、辅助说明 caption 字阶，显示名在根目录空路径与空白路径时使用本地化根名/未命名回退名；整理确认弹窗仅正文保留单一 liveRegion 且默认聚焦取消；重命名弹窗使用 AppOutlinedTextField 并经 errorMessage 统一错误槽展示校验与服务端错误，错误态附加 mergeDescendants polite liveRegion 播报，LocalFocusManager 在 AppAlertDialog 内容 lambda 内读取以操作弹窗窗口焦点树，首焦点经 withFrameNanos 等待并以输入框 onFocusChanged 实际焦点状态判定成功、失败重试一次并 moveFocus(Next) 兜底，校验或服务端失败时聚焦输入框，支持一键恢复默认名称，内容可滚动并 imePadding 避让键盘；禁用态取消/确认文字按 enabled 取 textTertiary；AppTextButton 内文案继承共享 label 样式；弹窗支持 returnFocusRequester 归还触发控件焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
-*/
+ */
 
 package com.liyifan.oneframe.ui.home
 
@@ -44,6 +44,9 @@ import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppConfirmSheet
+import com.liyifan.oneframe.ui.components.AppConfirmSheetOptions
+import com.liyifan.oneframe.ui.components.AppConfirmSheetTexts
 import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.folder.folderAliasErrorMessage
@@ -65,9 +68,7 @@ internal fun DeleteFolderDialog(
     summary: FolderSummary,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    returnFocusRequester: FocusRequester? = null,
 ) {
-    val palette = appDesignPalette
     val mediaCount = summary.mediaCount
     val unnamedFolderFallback = stringResource(R.string.settings_stats_unnamed_folder)
     val displayName = if (MediaFolderTree.normalizePath(summary.folder.sourcePath).isEmpty()) {
@@ -79,52 +80,31 @@ internal fun DeleteFolderDialog(
             unnamedFolderFallback,
         )
     }
-    AppAlertDialog(
-        onDismissRequest = onDismiss,
-        initialFocus = AlertDialogInitialFocus.DISMISS,
-        returnFocusRequester = returnFocusRequester,
-        title = {
-            Text(
-                text = stringResource(R.string.home_delete_folder_dialog_title),
-                style = AppTextStyles.heading,
-                modifier = Modifier.semantics { heading() },
-            )
-        },
-        text = {
-            Text(
-                text = pluralStringResource(
-                    R.plurals.home_delete_folder_dialog_message,
-                    mediaCount,
-                    displayName,
-                    mediaCount,
-                ),
-                style = AppTextStyles.body,
-            )
-        },
-        confirmButton = {
-            AppTextButton(onClick = onConfirm) {
-                Text(
-                    text = if (mediaCount == 0) {
-                        stringResource(R.string.home_remove_folder_confirm)
-                    } else {
-                        pluralStringResource(
-                            R.plurals.home_remove_confirm,
-                            mediaCount,
-                            mediaCount,
-                        )
-                    },
-                    color = palette.danger,
-                )
-            }
-        },
-        dismissButton = {
-            AppTextButton(onClick = onDismiss) {
-                Text(
-                    stringResource(R.string.home_cancel),
-                    color = palette.textSecondary,
-                )
-            }
-        },
+    val message = pluralStringResource(
+        R.plurals.home_delete_folder_dialog_message,
+        mediaCount,
+        displayName,
+        mediaCount,
+    )
+    val confirmText = if (mediaCount == 0) {
+        stringResource(R.string.home_remove_folder_confirm)
+    } else {
+        pluralStringResource(
+            R.plurals.home_remove_confirm,
+            mediaCount,
+            mediaCount,
+        )
+    }
+    AppConfirmSheet(
+        texts = AppConfirmSheetTexts(
+            title = stringResource(R.string.home_delete_folder_dialog_title),
+            message = message,
+            confirmText = confirmText,
+            dismissText = stringResource(R.string.home_cancel),
+        ),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        options = AppConfirmSheetOptions(destructive = true),
     )
 }
 

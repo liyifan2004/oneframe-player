@@ -1,18 +1,15 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility/fadeIn/fadeOut/scaleIn/scaleOut/tween）、foundation（background/layout/onSizeChanged）、runtime（Composable/State）、ui（Alignment/Modifier/Color/ImageBitmap/Density/IntOffset/dp/graphicsLayer）、Media3 Player、domain（SleepTimerPolicy/SleepTimerState）、ui.theme（AppPlayerLayout/MediaOverlayTokens/Motion/MotionDuration/MotionEasing/Spacing）与同包 PlayerCenterControls、PlayerBottomControlsLive、PlayerSheet、LocalPlayerBottomChromeState、portraitCenterControlsBottomPaddingDp、overlayScrimBrush、PlayerFoldPosture、TabletopCenterControlsPlacement、SubtitleSafeAreaController
+[INPUT]: 依赖 Compose animation（AnimatedVisibility/fadeIn/fadeOut）、foundation（background/layout/onSizeChanged）、runtime（Composable/State）、ui（Alignment/Modifier/Color/ImageBitmap/Density/IntOffset/dp/graphicsLayer）、Media3 Player、domain（SleepTimerPolicy/SleepTimerState）、ui.theme（AppPlayerLayout/MediaOverlayTokens/Motion/Spacing）与同包 PlayerCenterControls、PlayerBottomControlsLive、PlayerSheet、LocalPlayerBottomChromeState、portraitCenterControlsBottomPaddingDp、overlayScrimBrush、PlayerFoldPosture、TabletopCenterControlsPlacement、SubtitleSafeAreaController
 [OUTPUT]: 导出 internal BottomControlsHeightHolder、playerCenterControlsContent、playerBottomControlsContent、PlayerVideoCenterControlsLayer、PlayerVideoBottomControlsLayer
-[POS]: ui/player 的控制层装配：音频与视频共用的中心控制组和底栏内容建造器（音量与倍速经 provider lambda 下沉读取，底栏透传音轨字幕定时音量倍速锁定与播放队列入口）、视频中心控制组与底部控制栏显隐动画、底栏遮罩按 LocalPlayerBottomChromeState 展开分数联动透明度（常驻收起时无背景遮罩）与实测高度回写。
+[POS]: ui/player 的控制层装配：音频与视频共用的中心控制组和底栏内容建造器（音量与倍速经 provider lambda 下沉读取，底栏透传音轨字幕定时音量倍速锁定与播放队列入口）、视频中心控制组（进 Motion.short 淡入、出 Motion.micro 淡出，无缩放无 tween）与底部控制栏显隐动画、底栏遮罩按 LocalPlayerBottomChromeState 展开分数联动透明度（常驻收起时无背景遮罩）与实测高度回写。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -41,8 +38,6 @@ import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Motion
-import com.liyifan.oneframe.ui.theme.MotionDuration
-import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
 
 /** 底栏实测高度的非快照持有器：布局回调写入、offset lambda 布局期读取，避免快照回写触发额外布局。 */
@@ -211,16 +206,8 @@ internal fun BoxScope.PlayerVideoCenterControlsLayer(
                 }
                 .then(controlsGestureModifier)
         },
-        enter = fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedDecelerate)) +
-            scaleIn(
-                tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate),
-                initialScale = 0.92f,
-            ),
-        exit = fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) +
-            scaleOut(
-                tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate),
-                targetScale = 0.94f,
-            ),
+        enter = fadeIn(animationSpec = Motion.short),
+        exit = fadeOut(animationSpec = Motion.micro),
     ) {
         content()
     }

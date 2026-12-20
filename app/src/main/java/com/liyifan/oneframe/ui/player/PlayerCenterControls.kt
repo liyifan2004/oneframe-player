@@ -1,13 +1,17 @@
 /*
-[INPUT]: 依赖 Compose 布局/手势/焦点/图形与语义、ui.theme（AppComponentTokens、AppPlayerLayout、AppSpacing、AppIconSize、AppIcons、MediaOverlayTokens、appColors、tabular、rememberAppFocusIndicationForShape、seekIconScaleX）、ui.components.AppTooltip/AppFocusIconButton、PlayerPressRepeat.seekPressRepeat 与同包 resolvePlayerCenterControlsLayout、R.string.player_* 资源
-[OUTPUT]: 导出 PlayerCenterControls；文件内私有可组合 PlayerIconButton 与 SeekStepButton
-[POS]: ui/player 的中心播放控制组。PlayerCenterControls 经 BoxWithConstraints 与 resolvePlayerCenterControlsLayout 在可用宽度不足 304dp 时切换紧凑按钮与 4dp 间距，支持 primaryOnly 仅渲染紧凑主播放键；主播放键 72dp 配 32dp 图标，步进按钮为 widthIn(min)/heightIn(min) 自适应胶囊并在 RTL 镜像图标；透明背景次级按钮使用 scrim 圆形深色底。
+[INPUT]: 依赖 Compose animation.core.animateFloatAsState、foundation（background、clickable、interaction.MutableInteractionSource/collectIsPressedAsState、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Text）、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color/graphicsLayer/vector.ImageVector、platform.LocalLayoutDirection、res.stringResource、semantics.Role/contentDescription/semantics、unit.Dp/LayoutDirection/dp）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、Motion、appColors、mediaPrimaryButtonColors、rememberAppFocusIndication、tabular、seekIconScaleX）、ui.components（AppTooltip、HapticTier、LocalAppHaptics、interactivePointerIcon）、PlayerPressRepeat.seekPressRepeat 与同包 resolvePlayerCenterControlsLayout、R.string.player_* 资源
+[OUTPUT]: 导出 PlayerCenterControls；文件内私有可组合 PlayerCircleButton（整体按压缩放 0.98 + 整体透明度 0.72，Motion.micro，无 ripple 无内层方形压感底，保留 contentDescription、AppTooltip 长按 400ms 说明、TV/键盘焦点环、interactivePointerIcon 与可注入触觉档位）、PlayerIconButton 与 SeekStepButton
+[POS]: ui/player 的中心播放控制组。PlayerCenterControls 经 BoxWithConstraints 与 resolvePlayerCenterControlsLayout 在可用宽度不足 304dp 时切换紧凑按钮与 4dp 间距，支持 primaryOnly 仅渲染紧凑主播放键；整个圆（72dp，紧凑 48dp）即主播放/暂停可点击节点，视频覆盖层主键为 scrimStrong 半透明深色圆盘 + OverlayTextPrimary 32dp 线性图标（不描边、不投影、无 88% 白圆），音频主题表面主键沿用 accent/onAccent；次级图标按钮共用 PlayerCircleButton 整体按压，步进按钮为 widthIn(min)/heightIn(min) 自适应胶囊并在 RTL 镜像图标。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,6 +26,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,24 +36,116 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppTooltip
+import com.liyifan.oneframe.ui.components.HapticTier
+import com.liyifan.oneframe.ui.components.LocalAppHaptics
+import com.liyifan.oneframe.ui.components.interactivePointerIcon
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.mediaPrimaryButtonColors
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 import com.liyifan.oneframe.ui.theme.tabular
+
+private const val PLAYER_BUTTON_PRESS_SCALE: Float = 0.98f
+private const val PLAYER_BUTTON_PRESS_ALPHA: Float = 0.72f
+
+/** 圆形播放器按钮的无障碍与触觉规格：说明文案同时作为长按气泡标题与 contentDescription。 */
+private data class PlayerButtonSpec(
+    val contentDescription: String,
+    val tooltipDescription: String?,
+    val focusCornerRadius: Dp,
+    val hapticTier: HapticTier,
+    val enabled: Boolean = true,
+)
+
+/**
+ * 播放器中心控制组专用圆形按钮：整个圆即唯一可点击与可聚焦节点。
+ * 按下时整体缩放 0.98 并整体降到 72% 透明度（Motion.micro），不叠加 ripple 与内层方形压感底；
+ * 焦点环、长按 400ms 说明气泡、桌面手型指针与触觉档位由入参保留。
+ */
+@Composable
+private fun PlayerCircleButton(
+    onClick: () -> Unit,
+    spec: PlayerButtonSpec,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressActive = pressed && spec.enabled
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressActive) PLAYER_BUTTON_PRESS_SCALE else 1f,
+        animationSpec = Motion.micro,
+        label = "playerCircleButtonPressScale",
+    )
+    val pressAlpha by animateFloatAsState(
+        targetValue = if (pressActive) PLAYER_BUTTON_PRESS_ALPHA else 1f,
+        animationSpec = Motion.micro,
+        label = "playerCircleButtonPressAlpha",
+    )
+    val focusIndication = rememberAppFocusIndication(
+        cornerRadius = spec.focusCornerRadius,
+        drawPressOverlay = true,
+    )
+    val haptics = LocalAppHaptics.current
+    val button: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                    alpha = pressAlpha
+                }
+                .then(modifier)
+                .interactivePointerIcon()
+                .semantics { this.contentDescription = spec.contentDescription }
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = focusIndication,
+                    enabled = spec.enabled,
+                    role = Role.Button,
+                    onClick = {
+                        haptics.perform(spec.hapticTier)
+                        onClick()
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
+    }
+    if (spec.contentDescription.isBlank()) {
+        button()
+    } else {
+        AppTooltip(label = spec.contentDescription, description = spec.tooltipDescription) { button() }
+    }
+}
+
+/**
+ * 主播放键配色：视频覆盖层取 scrimStrong 半透明深色圆盘 + 纯白图标（最坏白帧合成底上对比约 11.6:1），
+ * 音频主题表面沿用主题 accent/onAccent，保证浅深主题下都保持唯一主焦点。
+ */
+@Composable
+private fun playerPrimaryButtonColors(transparentBackground: Boolean): Pair<Color, Color> = if (transparentBackground) {
+    MediaOverlayTokens.scrimStrong to MediaOverlayTokens.OverlayTextPrimary
+} else {
+    val primaryColors = appColors.mediaPrimaryButtonColors(onMediaOverlay = false)
+    primaryColors.background to primaryColors.foreground
+}
 
 @Composable
 private fun PlayerIconButton(
@@ -62,20 +160,23 @@ private fun PlayerIconButton(
     background: Color,
     tooltipDescription: String? = null,
 ) {
-    AppFocusIconButton(
+    PlayerCircleButton(
         onClick = onClick,
+        spec = PlayerButtonSpec(
+            contentDescription = contentDescription,
+            tooltipDescription = tooltipDescription,
+            focusCornerRadius = size / 2,
+            hapticTier = HapticTier.TAP,
+            enabled = enabled,
+        ),
         modifier = modifier
             .size(size)
             .clip(CircleShape)
             .background(background),
-        enabled = enabled,
-        focusCornerRadius = size / 2,
-        tooltip = contentDescription,
-        tooltipDescription = tooltipDescription,
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = contentDescription,
+            contentDescription = null,
             tint = if (enabled) tint else MediaOverlayTokens.disabledOverlayTint(tint),
             modifier = Modifier.size(iconSize),
         )
@@ -159,8 +260,7 @@ fun PlayerCenterControls(
     } else {
         controlBackground
     }
-    val primaryColors = appColors.mediaPrimaryButtonColors(onMediaOverlay = transparentBackground)
-    val primaryBackground = primaryColors.background
+    val (primaryBackground, primaryForeground) = playerPrimaryButtonColors(transparentBackground)
     BoxWithConstraints(modifier = modifier) {
         val layout = resolvePlayerCenterControlsLayout(
             availableWidthDp = maxWidth.value,
@@ -201,25 +301,24 @@ fun PlayerCenterControls(
         }
         val controlGap = layout.gapDp.dp
         val playPauseButton: @Composable () -> Unit = {
-            AppFocusIconButton(
+            PlayerCircleButton(
                 onClick = onTogglePlayPause,
+                spec = PlayerButtonSpec(
+                    contentDescription = if (isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play),
+                    tooltipDescription = stringResource(R.string.player_play_pause_hint),
+                    focusCornerRadius = primaryFocusCornerRadius,
+                    hapticTier = HapticTier.PRIMARY,
+                ),
                 modifier = Modifier
                     .size(primaryButtonSize)
                     .clip(CircleShape)
                     .background(primaryBackground)
                     .then(primaryButtonModifier),
-                focusCornerRadius = primaryFocusCornerRadius,
-                tooltip = if (isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play),
-                tooltipDescription = stringResource(R.string.player_play_pause_hint),
             ) {
                 Icon(
                     imageVector = if (isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
-                    contentDescription = if (isPlaying) {
-                        stringResource(R.string.player_pause)
-                    } else {
-                        stringResource(R.string.player_play)
-                    },
-                    tint = primaryColors.foreground,
+                    contentDescription = null,
+                    tint = primaryForeground,
                     modifier = Modifier.size(AppIconSize.s32),
                 )
             }

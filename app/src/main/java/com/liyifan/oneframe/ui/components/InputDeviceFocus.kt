@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.content.res.Configuration、Compose foundation 布局无关焦点修饰（focusProperties、focusRequester、focusTarget、onFocusChanged）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui（Dp、focus.FocusDirection/FocusManager/FocusRequester、input.InputMode、input.key（Key、KeyEventType、key、onPreviewKeyEvent、type）、input.pointer（PointerIcon、pointerHoverIcon）、platform（LocalAccessibilityManager、LocalConfiguration、LocalContext、LocalFocusManager、LocalInputModeManager、SoftwareKeyboardController））、util.AppLog、ui.theme.Spacing
-[OUTPUT]: 导出 isTelevisionUi(context, configuration)、纯规则 resolveTelevisionUi(uiModeType, hasLeanbackFeature, hasTelevisionHardwareFeature)、rememberTelevisionDevice()、rememberTelevisionOrKeyboardInput()、纯规则 shouldScaleFocusedItem(inputMode, isTelevision, touchExplorationEnabled)、rememberShouldScaleFocusedItem()、Modifier.interactivePointerIcon()、TelevisionOverscanHorizontal/Vertical、rememberTelevisionOverscanHorizontal()/rememberTelevisionOverscanVertical()、rememberInitialScreenFocusRequester(isReady, key, enabled) 与纯规则 shouldStartInitialScreenFocus(isReady, enabled, lastRequestedKey, currentKey)、Modifier.initialFocusGroup(requester)、Modifier.releaseFocusOnBack(enabled, focusManager, keyboardController, onFocusReleased) 与焦点确认辅助 FocusObservationRegistry、FocusRequester.requestFocusBestEffort()、FocusRequester.requestFocusVerified(focusManager, hasFocus, tag)、FocusManager.moveFocusOrClear()、FocusManager.restoreFocusOrFallback(requester)
-[POS]: ui/components 的输入设备判定、TV 过扫描边距与焦点交互辅助。isTelevisionUi 仅按 UI 模式 TELEVISION、FEATURE_LEANBACK 或 FEATURE_TELEVISION 硬件特性判定电视，无触屏桌面与手机均返回 false；rememberTelevisionOrKeyboardInput 在 TV 判定之上叠加 InputMode.Keyboard 供 TV/键盘交互辅助使用；触屏手机返回 false 不主动请求焦点；shouldScaleFocusedItem 仅在 TV 或键盘输入模式且未开启触摸探索时返回 true，供 TV/键盘焦点缩放使用，触屏与 TalkBack 保持不缩放；rememberShouldScaleFocusedItem 综合 UI 模式、输入模式与无障碍触摸探索状态；interactivePointerIcon 为可交互控件提供桌面鼠标手型指针，触屏无指针时无效果；TV 过扫描引用 Spacing.s32 横向 / Spacing.s24 纵向，手机与桌面返回 Spacing.none；releaseFocusOnBack 在 TV/键盘输入下先消费 Back/Escape 释放输入焦点与软键盘，避免直接退出页面；rememberInitialScreenFocusRequester 以 isReady/key 为 LaunchedEffect 键并经 rememberUpdatedState 读取 enabled，输入模式翻转不重跑首焦；initialFocusGroup 把不可聚焦容器作为焦点组并经 onFocusChanged 把组内实际 hasFocus 写入 FocusObservationRegistry；requestFocus 在 Compose 1.7 返回 Unit，焦点成败一律以 FocusState.hasFocus 或 moveFocus 返回的 Boolean 判定，失败重试一次并回退；requestFocusVerified 读取调用方 onFocusChanged 实际焦点状态，失败重试一次仍失败时记录 AppLog 并经 moveFocusOrClear 兜底。
+[INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.content.res.Configuration、Compose foundation 布局无关焦点修饰（focusProperties、focusRequester、focusTarget、onFocusChanged）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui（Dp、focus.FocusDirection/FocusManager/FocusRequester、input.InputMode、input.key（Key、KeyEventType、key、onPreviewKeyEvent、type）、input.pointer（PointerIcon、pointerHoverIcon）、platform（LocalConfiguration、LocalContext、LocalFocusManager、LocalInputModeManager、SoftwareKeyboardController））、util.AppLog、ui.theme.Spacing
+[OUTPUT]: 导出 isTelevisionUi(context, configuration)、纯规则 resolveTelevisionUi(uiModeType, hasLeanbackFeature, hasTelevisionHardwareFeature)、rememberTelevisionDevice()、rememberTelevisionOrKeyboardInput()、Modifier.interactivePointerIcon()、TelevisionOverscanHorizontal/Vertical、rememberTelevisionOverscanHorizontal()/rememberTelevisionOverscanVertical()、rememberInitialScreenFocusRequester(isReady, key, enabled) 与纯规则 shouldStartInitialScreenFocus(isReady, enabled, lastRequestedKey, currentKey)、Modifier.initialFocusGroup(requester)、Modifier.releaseFocusOnBack(enabled, focusManager, keyboardController, onFocusReleased) 与焦点确认辅助 FocusObservationRegistry、FocusRequester.requestFocusBestEffort()、FocusRequester.requestFocusVerified(focusManager, hasFocus, tag)、FocusManager.moveFocusOrClear()、FocusManager.restoreFocusOrFallback(requester)
+[POS]: ui/components 的输入设备判定、TV 过扫描边距与焦点交互辅助。isTelevisionUi 仅按 UI 模式 TELEVISION、FEATURE_LEANBACK 或 FEATURE_TELEVISION 硬件特性判定电视，无触屏桌面与手机均返回 false；rememberTelevisionOrKeyboardInput 在 TV 判定之上叠加 InputMode.Keyboard 供 TV/键盘交互辅助使用；触屏手机返回 false 不主动请求焦点；interactivePointerIcon 为可交互控件提供桌面鼠标手型指针，触屏无指针时无效果；TV 过扫描引用 Spacing.s32 横向 / Spacing.s24 纵向，手机与桌面返回 Spacing.none；releaseFocusOnBack 在 TV/键盘输入下先消费 Back/Escape 释放输入焦点与软键盘，避免直接退出页面；rememberInitialScreenFocusRequester 以 isReady/key 为 LaunchedEffect 键并经 rememberUpdatedState 读取 enabled，输入模式翻转不重跑首焦；initialFocusGroup 把不可聚焦容器作为焦点组并经 onFocusChanged 把组内实际 hasFocus 写入 FocusObservationRegistry；requestFocus 在 Compose 1.7 返回 Unit，焦点成败一律以 FocusState.hasFocus 或 moveFocus 返回的 Boolean 判定，失败重试一次并回退；requestFocusVerified 读取调用方 onFocusChanged 实际焦点状态，失败重试一次仍失败时记录 AppLog 并经 moveFocusOrClear 兜底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,7 +10,6 @@ package com.liyifan.oneframe.ui.components
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,35 +94,6 @@ fun rememberTelevisionOrKeyboardInput(): Boolean {
     val inputMode = LocalInputModeManager.current.inputMode
     return remember(context, configuration, inputMode) {
         isTelevisionUi(context, configuration) || inputMode == InputMode.Keyboard
-    }
-}
-
-/**
- * TV/键盘焦点缩放准入纯规则：仅在电视设备或键盘输入模式且未开启触摸探索时返回 true；
- * 触屏手机与 TalkBack 触摸探索保持不缩放。
- */
-internal fun shouldScaleFocusedItem(
-    inputMode: InputMode,
-    isTelevision: Boolean,
-    touchExplorationEnabled: Boolean = false,
-): Boolean = !touchExplorationEnabled && (isTelevision || inputMode == InputMode.Keyboard)
-
-/** 组合内读取当前输入模式与无障碍触摸探索状态，决定是否启用 TV/键盘焦点缩放。 */
-@Composable
-fun rememberShouldScaleFocusedItem(): Boolean {
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    val inputMode = LocalInputModeManager.current.inputMode
-    val accessibilityManager = remember(context) {
-        context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-    }
-    val touchExplorationEnabled = accessibilityManager?.isTouchExplorationEnabled == true
-    return remember(context, configuration, inputMode, touchExplorationEnabled) {
-        shouldScaleFocusedItem(
-            inputMode = inputMode,
-            isTelevision = isTelevisionUi(context, configuration),
-            touchExplorationEnabled = touchExplorationEnabled,
-        )
     }
 }
 

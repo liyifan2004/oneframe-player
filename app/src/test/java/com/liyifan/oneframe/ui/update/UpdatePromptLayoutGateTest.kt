@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、Compose ui.unit.dp、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/update/UpdatePrompt.kt 源码与 ui/theme/Spacing.kt
-[OUTPUT]: 导出 UpdatePromptLayoutGateTest（更新弹窗忽略/稍后按钮 FlowRow 换行门禁、等待 Wi-Fi 两个全宽按钮间距 ≥8dp 门禁、横幅操作 FlowRow 纵向间距 8dp 门禁、横幅动态顶栏遮挡与字体倍率搜索框避让状态接线门禁，3 个用例）
-[POS]: test/ui/update 的更新弹窗与横幅大字号布局门禁。锁定 200% 字体或窄屏下按钮可读可点，全宽按钮之间保持 8dp 控件间距，横幅按 AppTopBarObstruction 动态状态与字体倍率避让顶栏附加内容与搜索框。
+[OUTPUT]: 导出 UpdatePromptLayoutGateTest（更新就绪弹层经 AppBottomSheet 承载并声明 paneTitle、主操作/稍后/忽略按钮变体与忽略/稍后 FlowRow 换行门禁、等待 Wi-Fi 两个全宽按钮间距 ≥8dp 门禁、横幅操作 FlowRow 纵向间距 8dp 门禁、横幅动态顶栏遮挡与字体倍率搜索框避让状态接线门禁，3 个用例）
+[POS]: test/ui/update 的更新弹层与横幅大字号布局门禁。锁定 200% 字体或窄屏下按钮可读可点，全宽按钮之间保持 8dp 控件间距，横幅按 AppTopBarObstruction 动态状态与字体倍率避让顶栏附加内容与搜索框。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,7 +42,20 @@ class UpdatePromptLayoutGateTest {
             "UpdatePromptHost 必须声明 ExperimentalLayoutApi 以使用 FlowRow",
             code.contains("@OptIn(ExperimentalLayoutApi::class)\n@Composable\nfun UpdatePromptHost("),
         )
-        val dismiss = block(host, "dismissButton = {", "if (skipConfirmVersion == readyVersion)")
+        assertTrue(
+            "更新就绪提示必须经可下滑关闭的 AppBottomSheet 承载并声明 paneTitle",
+            host.contains("AppBottomSheet(") &&
+                host.contains("onDismissRequest = updateManager::dismissPrompt") &&
+                host.contains("paneTitle = promptTitle") &&
+                !host.contains("AppAlertDialog("),
+        )
+        assertTrue(
+            "更新就绪提示主操作使用 primary，稍后使用 secondary，忽略此版本使用 ghost",
+            host.contains("variant = AppButtonVariant.Primary") &&
+                host.contains("variant = AppButtonVariant.Secondary") &&
+                host.contains("variant = AppButtonVariant.Ghost"),
+        )
+        val dismiss = block(host, "FlowRow(", "if (skipConfirmVisible)")
         assertTrue(
             "忽略版本与稍后两个按钮必须放入可换行的 FlowRow，200% 字体或窄屏不裁切",
             dismiss.contains("FlowRow(") &&

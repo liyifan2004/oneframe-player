@@ -83,7 +83,9 @@ class PlayerGestureDragTest {
         assertTrue(driver.move(66f, 100f, 20L).isEmpty())
         assertTrue(driver.up(40L).isEmpty())
         assertEquals(PlayerGestureUiState.Phase.PENDING_TAP, driver.state.phase)
-        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.advance(240L))
+        assertEquals(290L, driver.engine.nextDeadlineMs())
+        assertTrue(driver.advance(289L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.advance(290L))
     }
 
     @Test

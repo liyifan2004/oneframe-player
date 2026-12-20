@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.home.shouldAutoFocusNetworkMediaInput 与 ui/home/NetworkMediaDialog.kt、ui/home/HomeScreen.kt 源码
-[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、AppBottomSheet 承载、会话内撤销删除与无确认清空最近、全局 AppNoticeBus 提示与写盘挂起回滚、统一错误槽/liveRegion/编辑弹窗 IME 完成保存、主表单与历史行 submitting 防重与关闭取消、历史行 AppIconButton 间距与共享焦点环、首页顶栏 AppIconButton hint、清空最近按钮使用 AppButton Destructive 变体且无确认框、文件夹撤销动作经 AppNoticeAction、系统设置单向启动、隐藏媒体计数、焦点管理器读取位置，18 个用例）
-[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定网络媒体弹层迁移到 AppBottomSheet 与全局提示通道，删除与清空最近走会话内撤销提示，图标按钮迁移到 AppIconButton，写盘在协程互斥锁内经挂起 Store 于 IO 执行且失败回滚提示，保留编辑与错误播报语义、首页首焦记录时机与系统设置单向启动。
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.home.shouldAutoFocusNetworkMediaInput 与 ui/home/NetworkMediaDialog.kt、ui/home/HomeScreen.kt、ui/home/HomeDialogs.kt、ui/components/AppConfirmSheet.kt 源码
+[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、AppBottomSheet 承载、会话内撤销删除与无确认清空最近、全局 AppNoticeBus 提示与写盘挂起回滚、统一错误槽/liveRegion/编辑弹窗 IME 完成保存、主表单与历史行 submitting 防重与关闭取消、历史行 AppIconButton 间距与共享焦点环、首页顶栏 AppIconButton hint、清空最近按钮使用 AppButton Destructive 变体且无确认框、文件夹撤销动作经 AppNoticeAction、移除文件夹确认走 AppConfirmSheet 破坏性确认并经 rememberFocusReturnOnDismiss 归还焦点、系统设置单向启动、隐藏媒体计数、焦点管理器读取位置，18 个用例）
+[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定网络媒体弹层迁移到 AppBottomSheet 与全局提示通道，删除与清空最近走会话内撤销提示，图标按钮迁移到 AppIconButton，写盘在协程互斥锁内经挂起 Store 于 IO 执行且失败回滚提示，保留编辑与错误播报语义、首页首焦记录时机与系统设置单向启动，移除文件夹确认迁移到 AppConfirmSheet 且不再使用 AppAlertDialog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -443,7 +443,28 @@ class NetworkMediaDialogUxGateTest {
             "数量为 0 时确认按钮回退通用移除文件夹文案，避免显示「移除 0 项」",
             deleteBlock.contains("R.string.home_remove_folder_confirm"),
         )
+        val confirmSheet = codeOf("ui/components/AppConfirmSheet.kt")
+        assertTrue(
+            "移除文件夹确认必须走 AppConfirmSheet 破坏性确认（组件按 texts.title 声明 paneTitle），不得继续使用 AppAlertDialog",
+            deleteBlock.contains("AppConfirmSheet(") &&
+                deleteBlock.contains("AppConfirmSheetTexts(") &&
+                deleteBlock.contains("R.string.home_delete_folder_dialog_title") &&
+                deleteBlock.contains("AppConfirmSheetOptions(destructive = true)") &&
+                !deleteBlock.contains("AppAlertDialog(") &&
+                confirmSheet.contains("modifier = modifier.semantics { paneTitle = texts.title }"),
+        )
         val home = codeOf("ui/home/HomeScreen.kt")
+        val homeSource = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/home/HomeScreen.kt" }
+            .readText(Charsets.UTF_8)
+        val focusReturnBlocks = KotlinSourceScanner.callBlocks(homeSource, "rememberFocusReturnOnDismiss")
+        assertTrue(
+            "移除文件夹确认弹层关闭后经同一个 rememberFocusReturnOnDismiss 调用块归还触发控件焦点",
+            focusReturnBlocks.any { block ->
+                block.text.contains("visible = pendingDelete != null") &&
+                    block.text.contains("restoreRequester = folderDialogTriggerRequester ?: folderDialogFallbackFocusRequester")
+            },
+        )
         assertTrue(
             "合并确认媒体数必须汇总 mediaCount 以包含隐藏条目",
             home.contains("val mediaCount = folders.sumOf { it.mediaCount }"),
