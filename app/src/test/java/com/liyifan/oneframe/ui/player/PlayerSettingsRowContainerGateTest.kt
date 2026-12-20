@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/player 全部主源码
-[OUTPUT]: 导出 PlayerSettingsRowContainerGateTest（播放设置行容器门禁：播放设置行只在面板文件声明；未走 PlayerSettingsRowFrame 的行必须恰好等于已知缺口清单，2 个用例）
-[POS]: test/ui/player 的播放设置行对齐门禁。统一行容器是 PlayerSettingsRowFrame；滑杆行、分段行、动作行与媒体信息开关行尚未走该容器，以严格棘轮锁定已知缺口清单，新增或减少都需同步清单。
+[OUTPUT]: 导出 PlayerSettingsRowContainerGateTest（播放设置行容器门禁：播放设置行只在面板文件声明；全部播放设置行必须走 PlayerSettingsRowFrame，未走容器的行必须为空集，2 个用例）
+[POS]: test/ui/player 的播放设置行对齐门禁。统一行容器是 PlayerSettingsRowFrame；开关行、滑杆行、分段行、动作行与媒体信息开关行全部经该容器渲染，未走容器的行清单为空集，新增未统一的行即失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,12 +23,7 @@ class PlayerSettingsRowContainerGateTest {
         "ui/player/PlayerSettingsGestureSection.kt",
     )
 
-    private val rowsWithoutSharedFrame = setOf(
-        "PlayerSettingsSliderRow",
-        "PlayerSettingsSegmentedRow",
-        "PlayerSettingsActionRow",
-        "PlayerMediaInfoToggleRow",
-    )
+    private val rowsWithoutSharedFrame = emptySet<String>()
 
     private val rowDeclaration = Regex(
         """\bfun\s+(?:<[^>]+>\s+)?(PlayerSettings[A-Za-z0-9_]*Row|PlayerMediaInfoToggleRow|PlayerGestureGuideResetRow)\s*\(""",
@@ -69,8 +64,7 @@ class PlayerSettingsRowContainerGateTest {
             }
             .toSet()
         assertEquals(
-            "未走统一行容器 PlayerSettingsRowFrame 的播放设置行必须恰好是已知缺口清单；" +
-                "新增未统一的行即失败，某一行改走容器后请同步从清单移除",
+            "未走统一行容器 PlayerSettingsRowFrame 的播放设置行必须为空集；新增未统一的行即失败",
             rowsWithoutSharedFrame,
             actual,
         )

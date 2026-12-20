@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、布局、IntrinsicSize、rememberScrollState、selectableGroup、verticalScroll）、Material3（Icon、Text）、runtime（Composable、getValue、mutableStateOf、rememberSaveable、setValue）、ui.res.stringResource、ui.semantics（heading、semantics、stateDescription）、ui.graphics（RectangleShape、graphicsLayer）、R.string 的 player_settings_*、player_follow_system_brightness、player_*、settings_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、RotationTransition、SpeedApplyScope）、ui.components（AppButton、AppButtonVariant、AppCard、AppClickableSurface、AppSlider、AppSliderOptions、AppSwitch、ChoiceChip）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppRadii、AppSpacing、AppTextStyles、Spacing、appDesignPalette、tabular）与同包 PlayerSpeedSection、PlayerGestureSection、PlayerToolsSection、AbRepeatSection、MediaInfoSection、PlayerResizeModes、shouldShowPlayerResizeSetting、isExternalMediaId、formatBrightnessPercent、PlayerTechInfoState
 [OUTPUT]: 导出 PlayerSettingsSheetContent（单层内联播放设置面板）、PlayerSettingsState、PlayerSettingsCallbacks、PlayerSheetSectionTitle，以及 internal 行组件 PlayerSettingsSection/PlayerSettingsDivider/PlayerSettingsRowFrame/PlayerSettingsSwitchRow/PlayerSettingsSliderRow/PlayerSettingsSegmentedRow；媒体工具与手势分区分别由同目录 PlayerSettingsTools.kt 与 PlayerSettingsGestureSection.kt 提供
-[POS]: ui/player 的唯一播放设置面板。分区顺序为播放速度、画面、手势、其他、媒体工具、媒体信息与 A-B 循环；全部控件内联展开，禁止二级弹页与嵌套弹层；开关、分段芯片与滑杆分别承担布尔、枚举与连续值；每行统一左侧标题 + 说明、右侧控件、16/12 内边距与 hairline 分隔；亮度改为面板内滑杆并在其下提供跟随系统亮度入口（AppButton Ghost 调用 onFollowSystemBrightness），音轨字幕/播放队列/定时停止只保留底部入口；媒体工具分区见 PlayerSettingsTools.kt，手势分区见 PlayerSettingsGestureSection.kt。
+[POS]: ui/player 的唯一播放设置面板。分区顺序为播放速度、画面、手势、其他、媒体工具、媒体信息与 A-B 循环；全部控件内联展开，禁止二级弹页与嵌套弹层；开关、分段芯片与滑杆分别承担布尔、枚举与连续值；每行经统一行容器 PlayerSettingsRowFrame 渲染左侧标题 + 说明、可选行尾值、右侧控件或下方控件与 16/12 内边距、hairline 分隔；亮度改为面板内滑杆并在其下提供跟随系统亮度入口（AppButton Ghost 调用 onFollowSystemBrightness），音轨字幕/播放队列/定时停止只保留底部入口；媒体工具分区见 PlayerSettingsTools.kt，手势分区见 PlayerSettingsGestureSection.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -219,35 +219,57 @@ internal fun PlayerSettingsDivider() {
 internal fun PlayerSettingsRowFrame(
     title: String,
     description: String?,
-    trailing: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    headerTrailing: (@Composable () -> Unit)? = null,
+    below: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val palette = appDesignPalette
-    Row(
-        modifier = Modifier
+    Column(
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = AppComponentTokens.TouchTarget)
             .padding(horizontal = Spacing.s16, vertical = Spacing.s12),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = AppTextStyles.item,
-                color = palette.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!description.isNullOrBlank()) {
-                Spacer(Modifier.height(Spacing.s4))
-                Text(
-                    text = description,
-                    style = AppTextStyles.caption,
-                    color = palette.textSecondary,
-                )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = title,
+                        style = AppTextStyles.item,
+                        color = palette.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (headerTrailing != null) {
+                        headerTrailing()
+                    }
+                }
+                if (!description.isNullOrBlank()) {
+                    Spacer(Modifier.height(Spacing.s4))
+                    Text(
+                        text = description,
+                        style = AppTextStyles.caption,
+                        color = palette.textSecondary,
+                    )
+                }
+            }
+            if (trailing != null) {
+                Spacer(Modifier.width(Spacing.s12))
+                trailing()
             }
         }
-        Spacer(Modifier.width(Spacing.s12))
-        trailing()
+        if (below != null) {
+            Spacer(Modifier.height(Spacing.s8))
+            below()
+        }
     }
 }
 
@@ -273,41 +295,26 @@ internal fun PlayerSettingsSliderRow(
     onValueChange: (Float) -> Unit,
 ) {
     val palette = appDesignPalette
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.s16, vertical = Spacing.s12),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = spec.title,
-                style = AppTextStyles.item,
-                color = palette.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+    PlayerSettingsRowFrame(
+        title = spec.title,
+        description = spec.description,
+        headerTrailing = {
             Spacer(Modifier.width(Spacing.s8))
             Text(
                 text = spec.valueLabel,
                 style = AppTextStyles.item.tabular(),
                 color = palette.textPrimary,
             )
-        }
-        Spacer(Modifier.height(Spacing.s4))
-        Text(
-            text = spec.description,
-            style = AppTextStyles.caption,
-            color = palette.textSecondary,
-        )
-        Spacer(Modifier.height(Spacing.s8))
-        AppSlider(
-            value = spec.value,
-            onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
-            options = spec.options,
-        )
-    }
+        },
+        below = {
+            AppSlider(
+                value = spec.value,
+                onValueChange = onValueChange,
+                modifier = Modifier.fillMaxWidth(),
+                options = spec.options,
+            )
+        },
+    )
 }
 
 @Composable
@@ -318,47 +325,30 @@ internal fun <T> PlayerSettingsSegmentedRow(
     selected: T,
     onSelect: (T) -> Unit,
 ) {
-    val palette = appDesignPalette
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.s16, vertical = Spacing.s12),
-    ) {
-        Text(
-            text = title,
-            style = AppTextStyles.item,
-            color = palette.textPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (!description.isNullOrBlank()) {
-            Spacer(Modifier.height(Spacing.s4))
-            Text(
-                text = description,
-                style = AppTextStyles.caption,
-                color = palette.textSecondary,
-            )
-        }
-        Spacer(Modifier.height(Spacing.s8))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Max)
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-        ) {
-            options.forEach { option ->
-                ChoiceChip(
-                    text = option.label,
-                    selected = option.value == selected,
-                    onClick = { onSelect(option.value) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                )
+    PlayerSettingsRowFrame(
+        title = title,
+        description = description,
+        below = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max)
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            ) {
+                options.forEach { option ->
+                    ChoiceChip(
+                        text = option.label,
+                        selected = option.value == selected,
+                        onClick = { onSelect(option.value) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    )
+                }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -377,36 +367,18 @@ private fun PlayerSettingsActionRow(
         focusCornerRadius = AppRadii.control,
         onClickLabel = title,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = AppComponentTokens.TouchTarget)
-                .padding(horizontal = Spacing.s16, vertical = Spacing.s12),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = AppTextStyles.item,
-                    color = palette.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+        PlayerSettingsRowFrame(
+            title = title,
+            description = description,
+            trailing = {
+                Icon(
+                    imageVector = AppIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = palette.textTertiary,
+                    modifier = Modifier.size(AppIconSize.control),
                 )
-                Spacer(Modifier.height(Spacing.s4))
-                Text(
-                    text = description,
-                    style = AppTextStyles.caption,
-                    color = palette.textSecondary,
-                )
-            }
-            Spacer(Modifier.width(Spacing.s12))
-            Icon(
-                imageVector = AppIcons.ChevronRight,
-                contentDescription = null,
-                tint = palette.textTertiary,
-                modifier = Modifier.size(AppIconSize.control),
-            )
-        }
+            },
+        )
     }
 }
 
@@ -543,31 +515,20 @@ private fun PlayerMediaInfoToggleRow(
         focusCornerRadius = AppRadii.control,
         onClickLabel = onClickLabel,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = AppComponentTokens.TouchTarget)
-                .padding(horizontal = Spacing.s16, vertical = Spacing.s12),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title,
-                style = AppTextStyles.item,
-                color = palette.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(Spacing.s12))
-            Icon(
-                imageVector = AppIcons.ChevronRight,
-                contentDescription = null,
-                tint = palette.textTertiary,
-                modifier = Modifier
-                    .size(AppIconSize.control)
-                    .graphicsLayer { rotationZ = if (expanded) 90f else 0f },
-            )
-        }
+        PlayerSettingsRowFrame(
+            title = title,
+            description = null,
+            trailing = {
+                Icon(
+                    imageVector = AppIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = palette.textTertiary,
+                    modifier = Modifier
+                        .size(AppIconSize.control)
+                        .graphicsLayer { rotationZ = if (expanded) 90f else 0f },
+                )
+            },
+        )
     }
 }
 

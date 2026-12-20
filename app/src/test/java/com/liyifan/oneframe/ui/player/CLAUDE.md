@@ -70,5 +70,5 @@ members:
   StepSeekPlaybackControllerTest.kt: 逐秒位移播放控制器单元测试（播放中进入暂停并松手恢复、进入前已暂停保持暂停、缓冲中 playWhenReady 仍暂停并恢复、未进入或多调用幂等退出，4 个用例）
   gesture/CLAUDE.md: 手势引擎单元测试子包（事件驱动封装、区域/点击/累加/逐秒位移/倍速/锁定/拖动/开关重置与纯计算测试）
   rotation/CLAUDE.md: 旋转过渡单元测试子包（PlayerRotationTransition 行为测试与 MainActivity 旋转不重建配置验证）
-  PlayerSettingsRowContainerGateTest.kt: 播放设置行容器门禁（播放设置行只在面板文件声明；未走 PlayerSettingsRowFrame 的行必须恰好等于已知缺口清单，严格棘轮，2 个用例）
+  PlayerSettingsRowContainerGateTest.kt: 播放设置行容器门禁（播放设置行只在面板文件声明；全部行必须走 PlayerSettingsRowFrame，未走容器的行必须为空集，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
