@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、border、selectable、interaction.MutableInteractionSource、布局 Box/Column/IntrinsicSize/Row、selectableGroup）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、remember）、platform.testTag、semantics（Role、clearAndSetSemantics、contentDescription、semantics）、ui.text.style（TextAlign、TextOverflow）、ui.res.stringResource 与 R.string 的 appearance_mode_*、appearance_accent_*、appearance_preview_* 与 settings_option_content_description_format 资源；依赖 domain（AppAccentId、AppAppearance、AppThemeMode）、ui.theme（AppComponentTokens、AppDesignPalette、AppIconSize、AppIcons、AppSize、AppRadii、AppSettingsLayout、AppSpacing、AppTextStyles、AppThemePreviewTokens、Spacing、appDesignPalette、rememberAppFocusIndicationForShape）、同包 SettingLabel、selectableCardBorder、appearanceModeLabelRes 与 appearanceAccentLabelRes
-[OUTPUT]: 导出 AppearancePreviewCard（当前模式 × 强调色真实色板渲染的迷你界面样张）、AppearanceModeSection（四档模式单选组）、AccentColorSection（三张强调色色卡单选组）、appearanceModeTestTag 与 appearanceAccentTestTag 纯规则；文件内私有模式选项、强调色色卡、迷你预览与开关/按钮/进度/芯片样张
-[POS]: ui/settings 的外观选择器控件。AppearancePreviewCard 在顶部以 appDesignPalette(mode, accent, systemDark) 取色绘制标题行、次要文字、主按钮、开关、进度条与选中芯片，不嵌套 OneFrameTheme；AppearanceModeSection 以 selectableGroup + selectable(Role.RadioButton) 纵向呈现跟随系统/浅色/深色/纯黑并带 testTag 与「主题模式：选项」读屏描述；AccentColorSection 以三张等宽色卡呈现琥珀/墨绿/莓红，每张以该强调色在当前模式下绘制主按钮、进度条与芯片，选中态复用共享 accent 描边与勾选徽标；两个区块只输出选择回调，独立不联动，不持有页面状态。
+[INPUT]: 依赖 Compose foundation（background、border、selectable、interaction.MutableInteractionSource、布局 Arrangement/Box/Column/IntrinsicSize/Row/Spacer/fillMaxHeight/fillMaxWidth/height/heightIn/padding/size/width、selectableGroup）、Material3（MaterialTheme、Surface、Text）、runtime（Composable、remember）、platform.testTag、semantics（Role、contentDescription、semantics）、ui.text.style（TextAlign、TextOverflow）、ui.res.stringResource 与 R.string 的 appearance_mode_*、appearance_accent_*、appearance_preview_* 与 settings_option_content_description_format 资源；依赖 domain（AppAccentId、AppAppearance、AppThemeMode）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSettingsLayout、AppSpacing、AppTextStyles、AppThemePreviewTokens、Spacing、appDesignPalette、rememberAppFocusIndicationForShape）、同包 SettingLabel、selectableCardBorder、appearanceModeLabelRes、appearanceAccentLabelRes 与同包 AppearancePreviewParts.kt 的 AccentMiniPreview、PreviewSwitch、PreviewActionButton、PreviewProgressBar、PreviewSelectedChip、AppearanceSelectedBadge
+[OUTPUT]: 导出 AppearancePreviewCard（当前模式 × 强调色真实色板渲染的迷你界面样张）、AppearanceModeSection（四档模式单选组）、AccentColorSection（三张强调色色卡单选组）、appearanceModeTestTag 与 appearanceAccentTestTag 纯规则；文件内私有 AccentCardContent、模式选项、强调色色卡
+[POS]: ui/settings 的外观选择器控件。AppearancePreviewCard 在顶部以 appDesignPalette(mode, accent, systemDark) 取色绘制标题行、次要文字、主按钮、开关、进度条与选中芯片，不嵌套 OneFrameTheme；迷你样张与开关/按钮/进度/芯片绘制部件位于 AppearancePreviewParts.kt；AppearanceModeSection 以 selectableGroup + selectable(Role.RadioButton) 纵向呈现跟随系统/浅色/深色/纯黑并带 testTag 与「主题模式：选项」读屏描述；AccentColorSection 以三张等宽色卡呈现琥珀/墨绿/莓红，每张以该强调色在当前模式下绘制主按钮、进度条与芯片，选中态复用共享 accent 描边与勾选徽标；两个区块只输出选择回调，独立不联动，不持有页面状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,8 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -48,20 +45,15 @@ import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppDesignPalette
 import com.liyifan.oneframe.ui.theme.AppIconSize
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSettingsLayout
-import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.AppThemePreviewTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
-
-private const val PREVIEW_PROGRESS_FRACTION: Float = 0.62f
 
 /** 模式选项测试标签：供 UI 测试按固定标签定位四档模式。 */
 internal fun appearanceModeTestTag(mode: AppThemeMode): String = when (mode) {
@@ -273,11 +265,13 @@ internal fun AccentColorSection(
                 label,
             )
             AccentCard(
-                accent = accent,
-                label = label,
-                description = description,
-                mode = mode,
-                systemDark = systemDark,
+                content = AccentCardContent(
+                    accent = accent,
+                    label = label,
+                    description = description,
+                    mode = mode,
+                    systemDark = systemDark,
+                ),
                 selected = accent == selectedAccent,
                 onClick = { onAccentSelect(accent) },
                 modifier = Modifier
@@ -288,22 +282,26 @@ internal fun AccentColorSection(
     }
 }
 
+private data class AccentCardContent(
+    val accent: AppAccentId,
+    val label: String,
+    val description: String,
+    val mode: AppThemeMode,
+    val systemDark: Boolean,
+)
+
 /** AccentCard 使用 shapes.medium、selectableCardBorder（选中 accent、未选 borderControl）描边。 */
 @Composable
 private fun AccentCard(
-    accent: AppAccentId,
-    label: String,
-    description: String,
-    mode: AppThemeMode,
-    systemDark: Boolean,
+    content: AccentCardContent,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = appDesignPalette(
-        mode = mode,
-        accent = accent,
-        systemDark = systemDark,
+        mode = content.mode,
+        accent = content.accent,
+        systemDark = content.systemDark,
     )
     val currentPalette = appDesignPalette
     val shape = MaterialTheme.shapes.medium
@@ -314,7 +312,7 @@ private fun AccentCard(
         color = currentPalette.surface,
         modifier = modifier
             .clip(shape)
-            .testTag(appearanceAccentTestTag(accent))
+            .testTag(appearanceAccentTestTag(content.accent))
             .selectable(
                 selected = selected,
                 interactionSource = interactionSource,
@@ -322,7 +320,7 @@ private fun AccentCard(
                 role = Role.RadioButton,
                 onClick = onClick,
             )
-            .semantics { contentDescription = description }
+            .semantics { contentDescription = content.description }
             .then(Modifier.selectableCardBorder(selected = selected, shape = shape)),
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -335,7 +333,7 @@ private fun AccentCard(
                 AccentMiniPreview(palette = palette)
                 Spacer(Modifier.height(AppSpacing.tightGap))
                 Text(
-                    text = label,
+                    text = content.label,
                     style = AppTextStyles.item,
                     color = currentPalette.textPrimary,
                     textAlign = TextAlign.Center,
@@ -354,166 +352,5 @@ private fun AccentCard(
                 }
             }
         }
-    }
-}
-
-/** 强调色色卡内的迷你样张：主按钮、进度条与芯片均使用该强调色在当前模式下的色板。 */
-@Composable
-private fun AccentMiniPreview(palette: AppDesignPalette) {
-    val previewShape = MaterialTheme.shapes.small
-    val chipShape = RoundedCornerShape(AppRadii.small)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(previewShape)
-            .background(palette.bg)
-            .border(AppComponentTokens.CardBorderWidth, palette.borderHairline, previewShape)
-            .padding(Spacing.s8),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s8),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = AppThemePreviewTokens.swatchHeight)
-                .clip(MaterialTheme.shapes.small)
-                .background(palette.accent)
-                .padding(horizontal = Spacing.s4),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(R.string.appearance_preview_action),
-                style = AppTextStyles.micro,
-                color = palette.onAccent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        PreviewProgressBar(palette = palette, modifier = Modifier.fillMaxWidth())
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = AppThemePreviewTokens.swatchHeight)
-                .clip(chipShape)
-                .background(palette.accentSoft)
-                .border(AppComponentTokens.HairlineWidth, palette.accent, chipShape)
-                .padding(horizontal = Spacing.s4),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(R.string.appearance_preview_chip),
-                style = AppTextStyles.micro,
-                color = palette.onAccentSoft,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun PreviewSwitch(palette: AppDesignPalette) {
-    Box(
-        modifier = Modifier
-            .size(width = AppThemePreviewTokens.swatchWidth, height = AppThemePreviewTokens.swatchHeight)
-            .clip(AppRadii.pill)
-            .background(palette.accent, AppRadii.pill)
-            .padding(AppComponentTokens.BadgePaddingVertical),
-        contentAlignment = Alignment.CenterEnd,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(AppSize.SelectionBadgeSize)
-                .clip(AppRadii.pill)
-                .background(palette.surface, AppRadii.pill),
-        )
-    }
-}
-
-@Composable
-private fun PreviewActionButton(palette: AppDesignPalette) {
-    Box(
-        modifier = Modifier
-            .heightIn(min = AppThemePreviewTokens.swatchHeight)
-            .clip(MaterialTheme.shapes.small)
-            .background(palette.accent)
-            .padding(horizontal = Spacing.s12),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(R.string.appearance_preview_action),
-            style = AppTextStyles.micro,
-            color = palette.onAccent,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun PreviewProgressBar(
-    palette: AppDesignPalette,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .height(AppThemePreviewTokens.progressHeight)
-            .clip(AppRadii.pill)
-            .background(palette.surfaceSunken, AppRadii.pill),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(PREVIEW_PROGRESS_FRACTION)
-                .height(AppThemePreviewTokens.progressHeight)
-                .background(palette.accent),
-        )
-    }
-}
-
-@Composable
-private fun PreviewSelectedChip(palette: AppDesignPalette) {
-    val chipShape = RoundedCornerShape(AppRadii.small)
-    Row(
-        modifier = Modifier
-            .heightIn(min = AppThemePreviewTokens.swatchHeight)
-            .clip(chipShape)
-            .background(palette.accentSoft)
-            .border(AppComponentTokens.HairlineWidth, palette.accent, chipShape)
-            .padding(horizontal = Spacing.s8),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppComponentTokens.BadgeContentGap),
-    ) {
-        Icon(
-            imageVector = AppIcons.Check,
-            contentDescription = null,
-            tint = palette.onAccentSoft,
-            modifier = Modifier.size(AppIconSize.s12),
-        )
-        Text(
-            text = stringResource(R.string.appearance_preview_chip),
-            style = AppTextStyles.micro,
-            color = palette.onAccentSoft,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/** 当前强调色卡右上角的选中勾选徽标。 */
-@Composable
-private fun AppearanceSelectedBadge() {
-    Box(
-        modifier = Modifier
-            .size(AppSize.SelectionBadgeSize)
-            .clip(AppRadii.pill)
-            .background(appDesignPalette.accent)
-            .clearAndSetSemantics { },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = AppIcons.Check,
-            contentDescription = null,
-            tint = appDesignPalette.onAccent,
-            modifier = Modifier.size(AppIconSize.s12),
-        )
     }
 }

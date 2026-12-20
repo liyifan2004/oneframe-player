@@ -16,13 +16,13 @@ members:
   SettingsMissingMediaRescanTest.kt: 失效媒体清理授权返回自动重检纯规则矩阵与 MissingMediaTransientState/LifecycleResume 经 clearScanOutcome 清扫描结果/重检接线、权限策略委托源码门禁（2 个用例）
   SettingsBackupExportPreflightTest.kt: 媒体库备份导出预检先于系统文件选择器（startLibraryBackupExport 校验 payload 与 ViewModel Ready 才发 picker 请求、effect 消费请求后启动 CreateDocument）、结果回调超限删空文件、2MB 常量同源与重试或少量精简文案源码门禁（2 个用例）
   SettingsRound14GateTest.kt: 离开页面清空一次性事件纯规则、备份与失效媒体 ViewModel 作用域旋转续跑、备份结果不常驻、设置 Lazy 列表 contentType、概览三组单卡（heading textPrimary 组标题、24dp 上间距、appDesignPalette.borderHairline 分割线、唯一 SettingsEntryRow）、入口行摘要按 settingsSummaryMaxLines 单行/≥1.3× 两行、媒体库页去嵌套与 borderHairline 分层、播放页通知状态 FlowRow 换行、恢复按钮复用破坏性 AppButton 并经 onReset 直接执行、设置页按钮统一迁移 AppButton 且无旧 AppSecondaryButton、按 page 经 SaveableStateProvider 保留 LazyListState 源码门禁（10 个用例）
-  SettingsThemeGridPolicyTest.kt: 外观选择器源码门禁（四档模式与三强调色枚举及稳定 testTag、预览卡与强调色色卡经 appDesignPalette(mode, accent, systemDark) 取色、三张强调色色卡等高单行与共享选中描边及勾选徽标、模式与强调色中英资源齐备，4 个用例）
+  SettingsThemeGridPolicyTest.kt: 外观选择器源码门禁（四档模式与三强调色枚举及稳定 testTag、外观预览卡按当前外观色板取色、强调色色卡与 AppearancePreviewParts.kt 迷你样张按当前模式 × 强调色色板取色、三张强调色色卡等高单行与共享选中描边及勾选徽标、模式与强调色中英资源齐备，6 个用例）
   AppIconStyleApplyCoordinatorTest.kt: 应用图标切换协调器纯 JVM 测试与设置页经进程级协调器提交源码门禁（6 个用例）
   SettingsRound15GateTest.kt: 图标卡与主题卡选中描边动画 State 仅在 drawWithContent 绘制阶段读取与禁用组合期 by 委托、主题卡复用共享选中描边与 RadioButton 选中态及勾选、本包 tween 动画显式指定 MotionEasing 源码门禁（2 个用例）
   SettingsPlaybackSwitchCardTest.kt: 播放页自动下一集与常驻标题两个开关合于同一 SettingsCard item 并以 appDesignPalette.borderHairline HorizontalDivider 分隔、保留 SwitchRow 回调的源码门禁（1 个用例）
   SettingsOverviewGroupTest.kt: 设置概览分组纯 JVM 测试（3 个用例）
   SettingsOverviewSearchTest.kt: 设置概览搜索纯 JVM 测试与源码门禁（5 个用例）
-  AppearanceModePolicyTest.kt: 模式四档与强调色三档 testTag 契约、模式与强调色互不联动值选择、外观页独立 copy 单字段经 repository::setAppearance 落库源码门禁与标签映射中英资源齐备（4 个用例）
+  AppearanceModePolicyTest.kt: 模式四档与强调色三档 testTag 契约、模式与强调色互不联动值选择、模式与强调色区块源码门禁与旧主题网格移除、外观页声明顺序与独立 copy 单字段经 repository::setAppearance 落库源码门禁、标签映射与中英资源齐备（9 个用例）
   SettingsRound18GateTest.kt: 第十八轮验收回归门禁（概览与二级页复用唯一 SettingsEntryRow、图标样式网格大字号单列、选项组间距统一、手势副标题去内部术语、返回迁移 AppNavigationBackHandler 保留概览焦点恢复、失效媒体设置入口以 suppressPause = false 经外部 Activity 守卫且备份选择器保持默认守卫，6 个用例）
   SettingsRound20GateTest.kt: 第二十轮验收回归门禁（软件设置不再重复倍速范围/双击步长/手势开关/长按倍速而由播放设置面板承载、字幕概览短标签摘要与中英资源、通知/失效媒体单向系统设置跳转 suppressPause = false 且备份结果型选择器保持抑制暂停，4 个用例）
   SettingsRound21GateTest.kt: 第二十一轮验收回归门禁（备份导出/导入进行中按钮文案与加载/stateDescription/liveRegion 与中英资源、概览首块顶留白 8dp、字幕预览标题 AppTextStyles.item 与 SettingLabel 对齐、统计视频/音频值占位符资源化、observeLibraryStats flowOn(Dispatchers.Default) 后台聚合、设计规范 v3.1 与实现同构门禁，6 个用例）

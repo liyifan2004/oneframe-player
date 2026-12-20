@@ -151,12 +151,13 @@ internal fun LazyListScope.settingsOverviewItems(overview: SettingsOverviewPageS
                         }
                         val category = categories.getValue(page)
                         SettingsEntryRow(
-                            title = category.title,
-                            subtitle = category.subtitle,
-                            trailingCount = null,
+                            content = SettingsEntryRowContent(
+                                title = category.title,
+                                subtitle = category.subtitle,
+                                leadingIcon = settingsPageLeadingIcon(category.page),
+                            ),
                             onClick = { overview.onNavigate(SettingsPage.OVERVIEW, category.page) },
                             horizontalPadding = AppSettingsLayout.menuRowPaddingHorizontal,
-                            leadingIcon = settingsPageLeadingIcon(category.page),
                             modifier = Modifier
                                 .heightIn(min = AppSettingsLayout.menuRowMinHeight)
                                 .then(

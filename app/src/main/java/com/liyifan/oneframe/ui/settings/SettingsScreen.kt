@@ -449,7 +449,6 @@ private fun SettingsScreen(
     )
     val overviewCategoryItems = buildSettingsOverviewCategories(
         settings = settings,
-        systemDark = state.systemDark,
         includeUpdates = updateManager != null,
         tagCount = state.tagCount,
         hiddenCount = state.hiddenCount,

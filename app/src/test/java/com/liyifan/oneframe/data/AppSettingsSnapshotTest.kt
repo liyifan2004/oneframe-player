@@ -165,7 +165,8 @@ class AppSettingsSnapshotTest {
         val store = FakeRawSnapshotStore(
             RawSettingsSnapshot(
                 settings = linkedMapOf(
-                    AppAppearancePolicy.KEY_THEME_MODE to "dark", AppAppearancePolicy.KEY_ACCENT to "amber",
+                    AppAppearancePolicy.KEY_THEME_MODE to "dark",
+                    AppAppearancePolicy.KEY_ACCENT to "amber",
                     SettingsCodec.KEY_APP_LANGUAGE to "zh",
                 ),
                 language = linkedMapOf("app_language" to "zh"),

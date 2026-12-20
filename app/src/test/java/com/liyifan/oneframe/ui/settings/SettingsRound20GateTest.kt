@@ -125,8 +125,8 @@ class SettingsRound20GateTest {
             assertTrue("英文字符串缺少 $name", en.contains("name=\"$name\""))
         }
         val overviewContent = rawSource("ui/settings/SettingsOverviewContent.kt")
-        val summaryStart = overviewContent.indexOf("val subtitleSize = SubtitleStylePolicy.parseSize(")
-        val summaryEnd = overviewContent.indexOf("val librarySummary", summaryStart)
+        val summaryStart = overviewContent.indexOf("private fun overviewSummaries(")
+        val summaryEnd = overviewContent.indexOf("@Composable", summaryStart + 1)
         assertTrue("找不到字幕摘要实现块", summaryStart >= 0 && summaryEnd > summaryStart)
         val summaryBlock = overviewContent.substring(summaryStart, summaryEnd)
         assertTrue(

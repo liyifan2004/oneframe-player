@@ -76,12 +76,10 @@ object AppAppearancePolicy {
     val DEFAULT_APPEARANCE: AppAppearance = AppAppearance()
 
     /** 解析模式存储键（system/light/dark/black）；null 与未知键回退默认 LIGHT。 */
-    fun parseMode(raw: String?): AppThemeMode =
-        AppThemeMode.entries.firstOrNull { it.storageKey == raw } ?: DEFAULT_APPEARANCE.mode
+    fun parseMode(raw: String?): AppThemeMode = AppThemeMode.entries.firstOrNull { it.storageKey == raw } ?: DEFAULT_APPEARANCE.mode
 
     /** 解析强调色存储键（amber/moss/berry）；null 与未知键回退默认 AMBER。 */
-    fun parseAccent(raw: String?): AppAccentId =
-        AppAccentId.entries.firstOrNull { it.storageKey == raw } ?: DEFAULT_APPEARANCE.accent
+    fun parseAccent(raw: String?): AppAccentId = AppAccentId.entries.firstOrNull { it.storageKey == raw } ?: DEFAULT_APPEARANCE.accent
 
     /** 旧九套主题键与跟随系统开关迁移为新外观；未知或缺失主题键按旧默认 ZINC_LIGHT 迁移。 */
     fun migrateLegacy(themeIdKey: String?, followSystemTheme: Boolean): AppAppearance {

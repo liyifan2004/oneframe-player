@@ -202,8 +202,8 @@ class HomeVisualModernizationTest {
     fun clear_recently_played_is_reversible_without_confirm_dialog() {
         val rails = codeOf("ui/home/HomeRails.kt")
         assertTrue(
-            "最近播放清空入口使用 AppButton Destructive 变体",
-            rails.contains("AppButtonVariant.Destructive") &&
+            "最近播放清空入口使用 AppButton DestructiveGhost 变体（破坏语义但不铺红色实底）",
+            rails.contains("AppButtonVariant.DestructiveGhost") &&
                 rails.contains("R.string.home_clear"),
         )
         val dialogs = codeOf("ui/home/HomeDialogs.kt")

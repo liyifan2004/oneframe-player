@@ -28,8 +28,7 @@ private const val BAND_START_AT_START_EDGE: Float = 0.62f
 private const val BAND_START_AT_END_EDGE: Float = 0.36f
 
 /** 按名称与当前强调色派生封面配色：同一强调色与名称始终得到同一组同色系颜色。 */
-internal fun placeholderCoverColors(seed: String, accentId: AppAccentId): Pair<Color, Color> =
-    PlaceholderCoverTokens.forSeed(accentId = accentId, seed = seed)
+internal fun placeholderCoverColors(seed: String, accentId: AppAccentId): Pair<Color, Color> = PlaceholderCoverTokens.forSeed(accentId = accentId, seed = seed)
 
 /** 生成封面：同色系底色加一道同色系更深档的斜切第二色，居中一个白色图标。 */
 @Composable

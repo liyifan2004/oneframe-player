@@ -216,7 +216,7 @@ class SettingsOverviewSearchTest {
             .readText(Charsets.UTF_8)
         assertTrue(
             "概览构造搜索入口时必须注入 overviewSearchKeywordsRes 关键词",
-            overviewContent.contains("overviewSearchKeywordsRes(SettingsPage.APPEARANCE)") &&
+            overviewContent.contains("keywords = stringResource(overviewSearchKeywordsRes(page))") &&
                 (
                     overviewContent.contains("keywords = category.keywords") ||
                         settingsScreen.contains("keywords = category.keywords")

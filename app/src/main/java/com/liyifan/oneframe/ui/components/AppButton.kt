@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、border、BorderStroke、clickable、interaction.MutableInteractionSource、collectIsPressedAsState、layout.Arrangement/Row/heightIn/widthIn/padding/size）、animation.core.animateFloatAsState、Material3（Icon、Text）、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color、graphics.Shape、graphics.graphicsLayer、graphics.vector.ImageVector、res.stringResource、semantics.Role、semantics.clearAndSetSemantics、semantics.semantics、semantics.stateDescription、text.style.TextOverflow）、R.string.components_processing、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppTextStyles、Motion、Spacing、appDesignPalette、rememberAppFocusIndication）与同包（AppSpinner、LocalAppHaptics、HapticTier、TouchTargetLayout）
-[OUTPUT]: 导出 AppButtonVariant（Primary/Secondary/Destructive/Ghost）、AppButtonOptions(enabled, loading, leadingIcon)、AppButton(text, onClick, modifier, variant, options) 统一文字按钮（四变体非 M3 外观、48dp 触控热区包围 44dp 视觉高（Ghost 40dp）、88dp 最小宽、20dp 横向内边距、16dp 前置图标、加载/禁用态、按压 0.98 缩放与内建触觉）及 internal 纯规则 resolveAppButtonContentColor
-[POS]: ui/components 的新设计文字按钮唯一入口。外层 TouchTargetLayout 承载 clickable 语义、48dp 触控热区与按压缩放，内层视觉 Row 保持 44dp 高（幽灵 40dp）并绘制背景描边；主按钮 accent 实底 radiusPill 触觉 PRIMARY、次按钮 surface 底 1dp borderControl radiusControl 触觉 TAP、破坏按钮 danger 实底 radiusPill 触觉 DESTRUCTIVE、幽灵按钮无底无描边 accent 字触觉 TAP；所有变体经 rememberAppFocusIndication 绘制焦点环与按压覆盖层（无 ripple）、不投影，供 W1–W4 全面替换旧按钮。
+[OUTPUT]: 导出 AppButtonVariant（Primary/Secondary/Destructive/Ghost/DestructiveGhost）、AppButtonOptions(enabled, loading, leadingIcon)、AppButton(text, onClick, modifier, variant, options) 统一文字按钮（四变体非 M3 外观、48dp 触控热区包围 44dp 视觉高（Ghost 40dp）、88dp 最小宽、20dp 横向内边距、16dp 前置图标、加载/禁用态、按压 0.98 缩放与内建触觉）及 internal 纯规则 resolveAppButtonContentColor
+[POS]: ui/components 的新设计文字按钮唯一入口。外层 TouchTargetLayout 承载 clickable 语义、48dp 触控热区与按压缩放，内层视觉 Row 保持 44dp 高（幽灵 40dp）并绘制背景描边；主按钮 accent 实底 radiusPill 触觉 PRIMARY、次按钮 surface 底 1dp borderControl radiusControl 触觉 TAP、破坏按钮 danger 实底 radiusPill 触觉 DESTRUCTIVE、幽灵按钮无底无描边 accent 字触觉 TAP、破坏性文字按钮无底无描边 danger 字触觉 DESTRUCTIVE（用于区块标题里的破坏操作，不铺红色实底）；所有变体经 rememberAppFocusIndication 绘制焦点环与按压覆盖层（无 ripple）、不投影，供 W1–W4 全面替换旧按钮。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -63,6 +63,7 @@ enum class AppButtonVariant {
     Secondary,
     Destructive,
     Ghost,
+    DestructiveGhost,
 }
 
 data class AppButtonOptions(
@@ -80,17 +81,20 @@ private data class AppButtonVisual(
     val height: Dp,
 )
 
+private val AppButtonContentColorResolvers: Map<AppButtonVariant, (AppDesignPalette, Boolean, Boolean) -> Color> = mapOf(
+    AppButtonVariant.Primary to { palette, enabled, loading -> if (enabled || loading) palette.onAccent else palette.textTertiary },
+    AppButtonVariant.Destructive to { palette, enabled, loading -> if (enabled || loading) palette.onDanger else palette.textTertiary },
+    AppButtonVariant.Secondary to { palette, enabled, _ -> if (enabled) palette.textPrimary else palette.textTertiary },
+    AppButtonVariant.Ghost to { palette, enabled, loading -> if (enabled || loading) palette.accent else palette.textTertiary },
+    AppButtonVariant.DestructiveGhost to { palette, enabled, loading -> if (enabled || loading) palette.danger else palette.textTertiary },
+)
+
 internal fun resolveAppButtonContentColor(
     palette: AppDesignPalette,
     variant: AppButtonVariant,
     enabled: Boolean,
     loading: Boolean,
-): Color = when (variant) {
-    AppButtonVariant.Primary -> if (enabled || loading) palette.onAccent else palette.textTertiary
-    AppButtonVariant.Destructive -> if (enabled || loading) palette.onDanger else palette.textTertiary
-    AppButtonVariant.Secondary -> if (enabled) palette.textPrimary else palette.textTertiary
-    AppButtonVariant.Ghost -> if (enabled || loading) palette.accent else palette.textTertiary
-}
+): Color = AppButtonContentColorResolvers.getValue(variant)(palette, enabled, loading)
 
 private fun isAppButtonPill(variant: AppButtonVariant): Boolean = variant == AppButtonVariant.Primary || variant == AppButtonVariant.Destructive
 
@@ -102,7 +106,7 @@ private fun resolveAppButtonContainerColor(
     AppButtonVariant.Primary -> if (active) palette.accent else palette.surfaceSunken
     AppButtonVariant.Destructive -> if (active) palette.danger else palette.surfaceSunken
     AppButtonVariant.Secondary -> if (active) palette.surface else palette.surfaceSunken
-    AppButtonVariant.Ghost -> null
+    AppButtonVariant.Ghost, AppButtonVariant.DestructiveGhost -> null
 }
 
 private fun resolveAppButtonBorderColor(
@@ -128,7 +132,11 @@ private fun resolveAppButtonVisual(
         contentColor = resolveAppButtonContentColor(palette, variant, options.enabled, options.loading),
         shape = if (pill) AppRadii.pill else ControlShape,
         focusCornerRadius = if (pill) AppComponentTokens.IconButtonCornerRadius else AppRadii.control,
-        height = if (variant == AppButtonVariant.Ghost) GhostHeight else ButtonHeight,
+        height = if (variant == AppButtonVariant.Ghost || variant == AppButtonVariant.DestructiveGhost) {
+            GhostHeight
+        } else {
+            ButtonHeight
+        },
     )
 }
 
@@ -161,6 +169,7 @@ private fun hapticTierFor(variant: AppButtonVariant): HapticTier = when (variant
     AppButtonVariant.Secondary -> HapticTier.TAP
     AppButtonVariant.Destructive -> HapticTier.DESTRUCTIVE
     AppButtonVariant.Ghost -> HapticTier.TAP
+    AppButtonVariant.DestructiveGhost -> HapticTier.DESTRUCTIVE
 }
 
 @Composable

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color 与 domain.AppThemeMode、domain.AppAccentId
-[OUTPUT]: 导出 AppDesignPalette（18 个语义颜色 token + accentId + resolvedMode）、纯函数 appDesignPalette(mode, accent, systemDark) 与 AppDesignPalette.withHighContrast(enabled)、派生扩展 AppDesignPalette.controlTrack（borderHairline 与 textTertiary 按 4:6 混色）与 AppAccentId.deepColor（该强调色的浅色模式取值）、internal mixColors、LocalAppDesignPalette 与 appDesignPalette 的 CompositionLocal 访问器
-[POS]: ui/theme 的设计契约层与颜色语义唯一真相源。四档模式 × 三强调色经纯函数工厂确定生成，不依赖 Composable；色板工厂同时服务 Compose 主题与 widget 非 Compose 取色。DARK 表面抬到石墨灰，BLACK 保持纯黑底，两者 bg / surface / surfaceSunken 保持层级；三强调色在同一模式内明度对齐（LIGHT 相对亮度约 0.13–0.16，DARK 约 0.32–0.33）。accentSoft 由 accent 以浅色 14% / 深色与纯黑 20% 叠 surface 合成，dangerSoft 由 danger 以 12% 叠 surface 合成，不手写结果色值；SYSTEM 仅解析为 LIGHT 或 DARK，永不进入 BLACK。AppThemeMode 与 AppAccentId 由 domain 定义；旧九套主题迁移由 domain.AppAppearancePolicy 负责。
+[INPUT]: 依赖 androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color、domain.AppThemeMode、domain.AppAccentId 与同包 AppDesignPalette
+[OUTPUT]: 导出纯函数 appDesignPalette(mode, accent, systemDark) 与 AppDesignPalette.withHighContrast(enabled)、派生扩展 AppDesignPalette.controlTrack（borderHairline 与 textTertiary 按 4:6 混色）与 AppAccentId.deepColor（该强调色的浅色模式取值）、internal mixColors、LocalAppDesignPalette 与 appDesignPalette 的 CompositionLocal 访问器
+[POS]: ui/theme 的设计契约层与颜色语义唯一真相源（色板值类型 AppDesignPalette 定义在同包 AppDesignPalette.kt）。四档模式 × 三强调色经纯函数工厂确定生成，不依赖 Composable；色板工厂同时服务 Compose 主题与 widget 非 Compose 取色。DARK 表面抬到石墨灰，BLACK 保持纯黑底，两者 bg / surface / surfaceSunken 保持层级；三强调色在同一模式内明度对齐（LIGHT 相对亮度约 0.13–0.16，DARK 约 0.32–0.33）。accentSoft 由 accent 以浅色 14% / 深色与纯黑 20% 叠 surface 合成，dangerSoft 由 danger 以 12% 叠 surface 合成，不手写结果色值；SYSTEM 仅解析为 LIGHT 或 DARK，永不进入 BLACK。AppThemeMode 与 AppAccentId 由 domain 定义；旧九套主题迁移由 domain.AppAppearancePolicy 负责。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,30 +14,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppThemeMode
-
-/** 语义颜色 token（18 个固定名字 + 已解析外观元数据），全部由 4 档模式 × 3 强调色工厂生成。 */
-data class AppDesignPalette(
-    val bg: Color,
-    val surface: Color,
-    val surfaceSunken: Color,
-    val borderHairline: Color,
-    val borderControl: Color,
-    val textPrimary: Color,
-    val textSecondary: Color,
-    val textTertiary: Color,
-    val scrim: Color,
-    val danger: Color,
-    val onDanger: Color,
-    val dangerSoft: Color,
-    val warning: Color,
-    val focusRing: Color,
-    val accent: Color,
-    val onAccent: Color,
-    val accentSoft: Color,
-    val onAccentSoft: Color,
-    val accentId: AppAccentId,
-    val resolvedMode: AppThemeMode,
-)
 
 private object ColorPrimitives {
     const val WARM_INK: Long = 0xFF1C1B19

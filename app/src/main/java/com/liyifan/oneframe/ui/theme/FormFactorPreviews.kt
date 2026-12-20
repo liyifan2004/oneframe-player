@@ -69,82 +69,90 @@ private fun FormFactorHomeFolderContent(appearance: AppAppearance) {
                         minTileWidthDp = HOME_GRID_MIN_TILE_WIDTH_DP,
                         fontScale = LocalDensity.current.fontScale,
                     )
-                    val summaries = remember {
-                        listOf(
-                            FolderSummary(
-                                folder = ImportedFolderEntity(
-                                    id = 1L,
-                                    name = "电影收藏",
-                                    sourcePath = "Movies",
-                                    importedAt = 1_700_000_000_000L,
-                                ),
-                                videoCount = 24,
-                                audioCount = 0,
-                                subfolderCount = 3,
-                                totalSizeBytes = 12_000_000_000L,
-                                coverItems = emptyList(),
-                            ),
-                            FolderSummary(
-                                folder = ImportedFolderEntity(
-                                    id = 2L,
-                                    name = "音乐现场",
-                                    sourcePath = "Music",
-                                    importedAt = 1_700_000_100_000L,
-                                ),
-                                videoCount = 0,
-                                audioCount = 18,
-                                subfolderCount = 2,
-                                totalSizeBytes = 2_400_000_000L,
-                                coverItems = emptyList(),
-                            ),
-                            FolderSummary(
-                                folder = ImportedFolderEntity(
-                                    id = 3L,
-                                    name = "纪录片",
-                                    sourcePath = "Documentaries",
-                                    importedAt = 1_700_000_200_000L,
-                                ),
-                                videoCount = 9,
-                                audioCount = 0,
-                                subfolderCount = 1,
-                                totalSizeBytes = 8_600_000_000L,
-                                coverItems = emptyList(),
-                            ),
-                        )
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(
-                                start = AppSpacing.screenHorizontal,
-                                end = AppSpacing.screenHorizontal,
-                                top = AppSpacing.screenTop,
-                                bottom = AppSpacing.screenBottom,
-                            ),
-                        verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
-                    ) {
-                        summaries.chunked(columns).forEach { rowItems ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
-                                rowItems.forEach { summary ->
-                                    FolderTile(
-                                        summary = summary,
-                                        wide = false,
-                                        isScanning = false,
-                                        rescanEnabled = false,
-                                        onClick = {},
-                                        onRescanRequest = {},
-                                        onRenameRequest = {},
-                                        onDeleteRequest = {},
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                                repeat(columns - rowItems.size) {
-                                    Spacer(Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
+                    val summaries = remember { sampleHomeFolderSummaries() }
+                    HomeFolderGrid(summaries = summaries, columns = columns)
+                }
+            }
+        }
+    }
+}
+
+private fun sampleHomeFolderSummaries(): List<FolderSummary> = listOf(
+    FolderSummary(
+        folder = ImportedFolderEntity(
+            id = 1L,
+            name = "电影收藏",
+            sourcePath = "Movies",
+            importedAt = 1_700_000_000_000L,
+        ),
+        videoCount = 24,
+        audioCount = 0,
+        subfolderCount = 3,
+        totalSizeBytes = 12_000_000_000L,
+        coverItems = emptyList(),
+    ),
+    FolderSummary(
+        folder = ImportedFolderEntity(
+            id = 2L,
+            name = "音乐现场",
+            sourcePath = "Music",
+            importedAt = 1_700_000_100_000L,
+        ),
+        videoCount = 0,
+        audioCount = 18,
+        subfolderCount = 2,
+        totalSizeBytes = 2_400_000_000L,
+        coverItems = emptyList(),
+    ),
+    FolderSummary(
+        folder = ImportedFolderEntity(
+            id = 3L,
+            name = "纪录片",
+            sourcePath = "Documentaries",
+            importedAt = 1_700_000_200_000L,
+        ),
+        videoCount = 9,
+        audioCount = 0,
+        subfolderCount = 1,
+        totalSizeBytes = 8_600_000_000L,
+        coverItems = emptyList(),
+    ),
+)
+
+@Composable
+private fun HomeFolderGrid(
+    summaries: List<FolderSummary>,
+    columns: Int,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(
+                start = AppSpacing.screenHorizontal,
+                end = AppSpacing.screenHorizontal,
+                top = AppSpacing.screenTop,
+                bottom = AppSpacing.screenBottom,
+            ),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+    ) {
+        summaries.chunked(columns).forEach { rowItems ->
+            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
+                rowItems.forEach { summary ->
+                    FolderTile(
+                        summary = summary,
+                        wide = false,
+                        isScanning = false,
+                        rescanEnabled = false,
+                        onClick = {},
+                        onRescanRequest = {},
+                        onRenameRequest = {},
+                        onDeleteRequest = {},
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                repeat(columns - rowItems.size) {
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -181,37 +189,42 @@ private fun FormFactorDirectoryListContent(appearance: AppAppearance) {
                     verticalArrangement = Arrangement.spacedBy(Spacing.s4),
                 ) {
                     SectionHeader(title = "目录列表", meta = "3 项")
-                    MediaListRow(
-                        title = "海边日落 4K 延时摄影",
-                        uri = "content://preview/video-1",
-                        mediaType = MediaType.VIDEO,
-                        onClick = {},
-                        durationMs = 2_700_000L,
-                        progressFraction = 0.32f,
-                        stackActions = stackActions,
-                    )
-                    MediaListRow(
-                        title = "雨夜爵士现场 · 第三乐章",
-                        uri = "content://preview/audio-1",
-                        mediaType = MediaType.AUDIO,
-                        onClick = {},
-                        durationMs = 1_542_000L,
-                        progressFraction = 0.64f,
-                        stackActions = stackActions,
-                    )
-                    MediaListRow(
-                        title = "山林徒步记录",
-                        uri = "content://preview/video-2",
-                        mediaType = MediaType.VIDEO,
-                        onClick = {},
-                        durationMs = 3_960_000L,
-                        progressFraction = 0f,
-                        stackActions = stackActions,
-                    )
+                    DirectoryListSampleRows(stackActions = stackActions)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun DirectoryListSampleRows(stackActions: Boolean) {
+    MediaListRow(
+        title = "海边日落 4K 延时摄影",
+        uri = "content://preview/video-1",
+        mediaType = MediaType.VIDEO,
+        onClick = {},
+        durationMs = 2_700_000L,
+        progressFraction = 0.32f,
+        stackActions = stackActions,
+    )
+    MediaListRow(
+        title = "雨夜爵士现场 · 第三乐章",
+        uri = "content://preview/audio-1",
+        mediaType = MediaType.AUDIO,
+        onClick = {},
+        durationMs = 1_542_000L,
+        progressFraction = 0.64f,
+        stackActions = stackActions,
+    )
+    MediaListRow(
+        title = "山林徒步记录",
+        uri = "content://preview/video-2",
+        mediaType = MediaType.VIDEO,
+        onClick = {},
+        durationMs = 3_960_000L,
+        progressFraction = 0f,
+        stackActions = stackActions,
+    )
 }
 
 @Composable

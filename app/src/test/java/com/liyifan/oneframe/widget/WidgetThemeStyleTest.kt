@@ -30,8 +30,7 @@ class WidgetThemeStyleTest {
         AppThemeMode.BLACK -> R.drawable.widget_background_black
     }
 
-    private fun widgetBackground(palette: AppDesignPalette, mode: AppThemeMode): Color =
-        if (mode == AppThemeMode.BLACK) palette.bg else palette.surface
+    private fun widgetBackground(palette: AppDesignPalette, mode: AppThemeMode): Color = if (mode == AppThemeMode.BLACK) palette.bg else palette.surface
 
     private fun relativeLuminance(color: Color): Double {
         fun channel(value: Float): Double {
@@ -143,10 +142,9 @@ class WidgetThemeStyleTest {
         }
     }
 
-    private fun highContrastIcon(palette: AppDesignPalette, background: Color): Color =
-        if (contrast(palette.accent, background) >= 3.0) {
-            palette.accent
-        } else {
-            palette.textPrimary
-        }
+    private fun highContrastIcon(palette: AppDesignPalette, background: Color): Color = if (contrast(palette.accent, background) >= 3.0) {
+        palette.accent
+    } else {
+        palette.textPrimary
+    }
 }

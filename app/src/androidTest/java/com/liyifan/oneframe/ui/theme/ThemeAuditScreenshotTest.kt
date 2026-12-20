@@ -71,8 +71,7 @@ class ThemeAuditScreenshotTest {
         AppAccentId.entries.map { accent -> AppAppearance(mode = mode, accent = accent) }
     }
 
-    private fun appearanceFileSuffix(appearance: AppAppearance): String =
-        "${appearance.mode.storageKey}_${appearance.accent.storageKey}"
+    private fun appearanceFileSuffix(appearance: AppAppearance): String = "${appearance.mode.storageKey}_${appearance.accent.storageKey}"
 
     @Test
     fun capture_settings_screen_for_all_twelve_appearances() {

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable、MutableInteractionSource、RoundedCornerShape、布局/LazyRow）、Material3.Text、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源、ui.components（AppButton、AppButtonVariant、AppMediaCard、SectionHeader、HapticTier、appHaptic、interactivePointerIcon）、ui.formatDuration、ui.theme（AppRadii、AppIconSize、AppSpacing、AppTextStyles、Spacing、appDesignPalette、rememberAppFocusIndication、tabular）、ui.focus（focusRestorer）、data（MediaItemEntity、progressFraction）、domain
 [OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel
-[POS]: ui/home 的横向轨道层。FavoriteCard 与 RecentCard 进度比例复用 MediaItemEntity.progressFraction()，缩略图/时长角标/续播进度条/两行标题/元信息统一经共享 AppMediaCard 渲染（16:9、AppRadii.card 圆角、AppIconSize.control 图标尺寸、item 字阶标题与 caption 字阶元信息），卡片外层不做圆角裁切，保留 MutableInteractionSource + rememberAppFocusIndication(cornerRadius = AppRadii.card) 焦点环、clickable Role.Button/onClickLabel、appHaptic(HapticTier.TAP) 与 interactivePointerIcon；最近播放与收藏轨道标题统一复用 SectionHeader，最近播放「查看全部」与「清空」分别使用 AppButton Ghost 与 Destructive 变体，常规字号放 trailing、字号倍率 ≥1.3 时操作移至标题下方；收藏卡片展示位置与类型元信息；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；全部可见文案取自字符串/复数资源。
+[POS]: ui/home 的横向轨道层。FavoriteCard 与 RecentCard 进度比例复用 MediaItemEntity.progressFraction()，缩略图/时长角标/续播进度条/两行标题/元信息统一经共享 AppMediaCard 渲染（16:9、AppRadii.card 圆角、AppIconSize.control 图标尺寸、item 字阶标题与 caption 字阶元信息），卡片外层不做圆角裁切，保留 MutableInteractionSource + rememberAppFocusIndication(cornerRadius = AppRadii.card) 焦点环、clickable Role.Button/onClickLabel、appHaptic(HapticTier.TAP) 与 interactivePointerIcon；最近播放与收藏轨道标题统一复用 SectionHeader，最近播放「查看全部」与「清空」分别使用 AppButton Ghost 与 DestructiveGhost 变体（清空不铺红色实底），常规字号放 trailing、字号倍率 ≥1.3 时操作移至标题下方；收藏卡片展示位置与类型元信息；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；全部可见文案取自字符串/复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
 
@@ -138,7 +138,7 @@ private fun RecentRailActions(
             AppButton(
                 text = stringResource(R.string.home_clear),
                 onClick = onClearRequest,
-                variant = AppButtonVariant.Destructive,
+                variant = AppButtonVariant.DestructiveGhost,
             )
         }
     }

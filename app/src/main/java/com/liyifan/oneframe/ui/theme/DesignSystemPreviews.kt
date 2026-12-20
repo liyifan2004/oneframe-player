@@ -83,86 +83,116 @@ private fun DesignSystemPreviewContent(
                     .padding(horizontal = AppLayout.screenHorizontal),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.blockGap),
             ) {
-                SectionHeader(title = "外观", meta = "${appearance.mode.storageKey} / ${appearance.accent.storageKey}")
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-                    ChoiceChip(text = "全部", selected = true, onClick = {})
-                    ChoiceChip(text = "视频", selected = false, onClick = {})
-                    ChoiceChip(text = "音频", selected = false, onClick = {})
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AppPrimaryButton(text = "导入文件夹", onClick = {})
-                    AppSecondaryButton(text = "取消", onClick = {})
-                }
-                AppOutlinedTextField(
-                    value = "",
-                    onValueChange = {},
-                    modifier = Modifier.fillMaxWidth(),
-                    label = "标签名称",
-                    placeholder = "输入标签名称",
-                    leadingIcon = AppIcons.Sell,
-                    leadingIconContentDescription = null,
-                )
-                AppOutlinedTextField(
-                    value = "超长标签名称示例",
-                    onValueChange = {},
-                    modifier = Modifier.fillMaxWidth(),
-                    isError = true,
-                    label = "标签名称",
-                    supportingText = "标签名称不能超过 24 个字符",
-                )
-                AppStatusMessage(
-                    text = "无法读取该文件夹，请检查存储权限后重试。",
-                    severity = AppMessageSeverity.ERROR,
-                )
-                AppStatusMessage(
-                    text = "还有 3 个媒体文件未找到。",
-                    severity = AppMessageSeverity.WARNING,
-                )
-                AppCardContainer {
-                    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.inlineGap)) {
-                        Text(
-                            text = "示例媒体 · 第 1 集",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = appColors.textPrimary,
-                        )
-                        Text(
-                            text = "上次播放到 12:34 / 45:00",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = appColors.textSecondary,
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            DurationBadge(durationMs = 2_700_000L)
-                            WatchStatusBadge(positionMs = 754_000L, durationMs = 2_700_000L)
-                        }
-                        PlaybackProgressBar(
-                            progress = 0.28f,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-                SkeletonPlaceholder(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(AppComponentTokens.EmptyStateIconContainerSize),
-                )
-                EmptyState(
-                    icon = AppIcons.FolderOpen,
-                    title = "还没有媒体",
-                    description = "导入一个本地文件夹，即可开始浏览与播放。",
-                    action = {
-                        AppPrimaryButton(text = "导入文件夹", onClick = {})
-                    },
-                )
+                DesignSystemPreviewHeaderSection(appearance = appearance)
+                DesignSystemPreviewInputSection()
+                DesignSystemPreviewStatusSection()
+                DesignSystemPreviewCardSection()
+                DesignSystemPreviewSkeletonSection()
+                DesignSystemPreviewEmptyStateSection()
                 Spacer(Modifier.height(Spacing.s16))
             }
         }
     }
+}
+
+@Composable
+private fun DesignSystemPreviewHeaderSection(appearance: AppAppearance) {
+    SectionHeader(title = "外观", meta = "${appearance.mode.storageKey} / ${appearance.accent.storageKey}")
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+        ChoiceChip(text = "全部", selected = true, onClick = {})
+        ChoiceChip(text = "视频", selected = false, onClick = {})
+        ChoiceChip(text = "音频", selected = false, onClick = {})
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppPrimaryButton(text = "导入文件夹", onClick = {})
+        AppSecondaryButton(text = "取消", onClick = {})
+    }
+}
+
+@Composable
+private fun DesignSystemPreviewInputSection() {
+    AppOutlinedTextField(
+        value = "",
+        onValueChange = {},
+        modifier = Modifier.fillMaxWidth(),
+        label = "标签名称",
+        placeholder = "输入标签名称",
+        leadingIcon = AppIcons.Sell,
+        leadingIconContentDescription = null,
+    )
+    AppOutlinedTextField(
+        value = "超长标签名称示例",
+        onValueChange = {},
+        modifier = Modifier.fillMaxWidth(),
+        isError = true,
+        label = "标签名称",
+        supportingText = "标签名称不能超过 24 个字符",
+    )
+}
+
+@Composable
+private fun DesignSystemPreviewStatusSection() {
+    AppStatusMessage(
+        text = "无法读取该文件夹，请检查存储权限后重试。",
+        severity = AppMessageSeverity.ERROR,
+    )
+    AppStatusMessage(
+        text = "还有 3 个媒体文件未找到。",
+        severity = AppMessageSeverity.WARNING,
+    )
+}
+
+@Composable
+private fun DesignSystemPreviewCardSection() {
+    AppCardContainer {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.inlineGap)) {
+            Text(
+                text = "示例媒体 · 第 1 集",
+                style = MaterialTheme.typography.titleMedium,
+                color = appColors.textPrimary,
+            )
+            Text(
+                text = "上次播放到 12:34 / 45:00",
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textSecondary,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DurationBadge(durationMs = 2_700_000L)
+                WatchStatusBadge(positionMs = 754_000L, durationMs = 2_700_000L)
+            }
+            PlaybackProgressBar(
+                progress = 0.28f,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DesignSystemPreviewSkeletonSection() {
+    SkeletonPlaceholder(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(AppComponentTokens.EmptyStateIconContainerSize),
+    )
+}
+
+@Composable
+private fun DesignSystemPreviewEmptyStateSection() {
+    EmptyState(
+        icon = AppIcons.FolderOpen,
+        title = "还没有媒体",
+        description = "导入一个本地文件夹，即可开始浏览与播放。",
+        action = {
+            AppPrimaryButton(text = "导入文件夹", onClick = {})
+        },
+    )
 }
 
 @Preview(name = "System Amber", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)

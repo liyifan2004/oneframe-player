@@ -167,7 +167,7 @@ class SettingsRound14GateTest {
         assertTrue(
             "SettingsEntryRow 摘要必须按字体倍率阈值单行或两行省略",
             entryRow.contains("settingsSummaryMaxLines(LocalDensity.current.fontScale)") &&
-                Regex("""text = subtitle,[\s\S]*?maxLines = summaryMaxLines,[\s\S]*?TextOverflow\.Ellipsis""")
+                Regex("""text = content\.subtitle,[\s\S]*?maxLines = summaryMaxLines,[\s\S]*?TextOverflow\.Ellipsis""")
                     .containsMatchIn(entryRow),
         )
     }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsThemeSection.kt 与中英 strings_settings.xml 资源
-[OUTPUT]: 导出 SettingsThemeGridPolicyTest（模式四档与强调色三档独立渲染、外观预览卡与强调色迷你样张使用当前模式 × 强调色真实色板、三张强调色色卡等高与共享选中描边及勾选徽标、模式与强调色中英资源齐备，4 个用例）
-[POS]: test/ui/settings 的外观选择器源码门禁。锁定四档模式 + 三档强调色替代旧九套主题网格，预览卡与色卡由 appDesignPalette(mode, accent, systemDark) 取色，模式与强调色独立回调且不联动。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsThemeSection.kt、ui/settings/AppearancePreviewParts.kt 与中英 strings_settings.xml 资源
+[OUTPUT]: 导出 SettingsThemeGridPolicyTest（模式四档与强调色三档独立渲染、外观预览卡使用当前外观色板、强调色色卡与迷你样张使用当前模式 × 强调色真实色板、三张强调色色卡等高与共享选中描边及勾选徽标、模式与强调色中英资源齐备，6 个用例）
+[POS]: test/ui/settings 的外观选择器源码门禁。锁定四档模式 + 三档强调色替代旧九套主题网格，预览卡与色卡由 appDesignPalette(mode, accent, systemDark) 取色，迷你样张绘制部件位于 AppearancePreviewParts.kt，模式与强调色独立回调且不联动。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,9 +28,13 @@ class SettingsThemeGridPolicyTest {
         return candidates.first { it.isFile }.readText(Charsets.UTF_8)
     }
 
-    private fun themeSectionSource(): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
-        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsThemeSection.kt" }
+    private fun uiSettingsSource(relativePath: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
         .readText(Charsets.UTF_8)
+
+    private fun themeSectionSource(): String = uiSettingsSource("ui/settings/SettingsThemeSection.kt")
+
+    private fun appearancePreviewPartsSource(): String = uiSettingsSource("ui/settings/AppearancePreviewParts.kt")
 
     @Test
     fun mode_options_and_accent_cards_cover_all_entries_with_stable_tags() {
@@ -46,7 +50,7 @@ class SettingsThemeGridPolicyTest {
         assertTrue(
             "强调色区块遍历三档强调色并挂 appearance_accent_* testTag",
             code.contains("AppAccentId.entries.forEach") &&
-                code.contains(".testTag(appearanceAccentTestTag(accent))") &&
+                code.contains(".testTag(appearanceAccentTestTag(content.accent))") &&
                 code.contains("appearanceAccentTestTag"),
         )
         assertFalse(
@@ -59,13 +63,10 @@ class SettingsThemeGridPolicyTest {
     }
 
     @Test
-    fun preview_card_and_accent_cards_use_selected_appearance_palette() {
-        val source = themeSectionSource()
-        val code = KotlinSourceScanner.maskNonCode(source)
+    fun preview_card_uses_selected_appearance_palette() {
+        val code = KotlinSourceScanner.maskNonCode(themeSectionSource())
         val previewStart = code.indexOf("internal fun AppearancePreviewCard(")
         val modeStart = code.indexOf("internal fun AppearanceModeSection(")
-        val accentStart = code.indexOf("internal fun AccentColorSection(")
-        val cardStart = code.indexOf("private fun AccentCard(")
         assertTrue(
             "外观预览卡必须按当前模式与强调色经 appDesignPalette(mode, accent, systemDark) 取色",
             previewStart >= 0 &&
@@ -77,21 +78,33 @@ class SettingsThemeGridPolicyTest {
                 code.substring(previewStart, modeStart).contains("AppThemePreviewTokens.previewHeight") &&
                 !code.substring(previewStart, modeStart).contains("OneFrameTheme("),
         )
+    }
+
+    @Test
+    fun accent_card_uses_mode_and_accent_palette_with_mini_preview() {
+        val code = KotlinSourceScanner.maskNonCode(themeSectionSource())
+        val accentStart = code.indexOf("internal fun AccentColorSection(")
+        val cardStart = code.indexOf("private fun AccentCard(")
         assertTrue(
             "强调色色卡以当前模式与该强调色经色板工厂取色并绘制迷你样张与色卡标签",
             accentStart >= 0 &&
                 cardStart > accentStart &&
-                code.substring(cardStart).contains("mode = mode") &&
-                code.substring(cardStart).contains("accent = accent") &&
-                code.substring(cardStart).contains("systemDark = systemDark") &&
+                code.substring(cardStart).contains("mode = content.mode") &&
+                code.substring(cardStart).contains("accent = content.accent") &&
+                code.substring(cardStart).contains("systemDark = content.systemDark") &&
                 code.substring(cardStart).contains("appDesignPalette(") &&
                 code.substring(cardStart).contains("AccentMiniPreview(") &&
                 code.substring(cardStart).contains("AppTextStyles.item") &&
                 code.substring(cardStart).contains("maxLines = 2"),
         )
+    }
+
+    @Test
+    fun accent_mini_preview_draws_with_accent_palette_tokens() {
+        val code = KotlinSourceScanner.maskNonCode(appearancePreviewPartsSource())
         assertTrue(
             "迷你样张用该强调色绘制主按钮、进度条与芯片",
-            code.contains("private fun AccentMiniPreview(") &&
+            code.contains("internal fun AccentMiniPreview(") &&
                 code.contains("palette.accent") &&
                 code.contains("palette.onAccent") &&
                 code.contains("palette.accentSoft") &&
@@ -123,9 +136,10 @@ class SettingsThemeGridPolicyTest {
                 cardBlock.contains("if (selected)") &&
                 cardBlock.contains("rememberAppFocusIndicationForShape(shape)"),
         )
-        val badgeStart = code.indexOf("private fun AppearanceSelectedBadge(")
+        val badgeCode = KotlinSourceScanner.maskNonCode(appearancePreviewPartsSource())
+        val badgeStart = badgeCode.indexOf("internal fun AppearanceSelectedBadge(")
         assertTrue("应找到 AppearanceSelectedBadge 实现", badgeStart >= 0)
-        val badgeBlock = code.substring(badgeStart)
+        val badgeBlock = badgeCode.substring(badgeStart)
         assertTrue(
             "选中徽标使用强调色底与勾选图标",
             badgeBlock.contains("AppIcons.Check") &&
