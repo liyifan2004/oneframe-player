@@ -133,7 +133,7 @@ class SearchUndoIntegrationTest {
             ioDispatcher = testDispatcher,
             undo = SearchUndoDependencies(
                 transaction = UndoRepositorySearchTransaction(undoRepository),
-                summaryFormatter = SearchUndoSummaryFormatter { resId, args, _ ->
+                summaryFormatter = SearchUndoSummaryFormatter { resId, args ->
                     "summary:$resId:${args.joinToString(",")}"
                 },
             ),

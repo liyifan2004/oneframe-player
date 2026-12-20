@@ -123,7 +123,7 @@ class SearchViewModelTest {
         val historyStore: FakeHistoryStore,
         val sessionStore: FakeSessionStore,
         val undoTransaction: FakeSearchUndoTransaction,
-        val summaryCalls: MutableList<Triple<Int, List<Any>, Int?>>,
+        val summaryCalls: MutableList<Pair<Int, List<Any>>>,
     )
 
     private fun createFixture(
@@ -191,9 +191,9 @@ class SearchViewModelTest {
         val historyStore = FakeHistoryStore(history)
         val sessionStore = FakeSessionStore(session)
         val undoTransaction = FakeSearchUndoTransaction()
-        val summaryCalls = mutableListOf<Triple<Int, List<Any>, Int?>>()
-        val summaryFormatter = SearchUndoSummaryFormatter { resId, args, quantity ->
-            summaryCalls += Triple(resId, args, quantity)
+        val summaryCalls = mutableListOf<Pair<Int, List<Any>>>()
+        val summaryFormatter = SearchUndoSummaryFormatter { resId, args ->
+            summaryCalls += resId to args
             "summary:$resId:${args.joinToString(",")}"
         }
         val viewModel = SearchViewModel(

@@ -92,10 +92,10 @@ internal interface SearchUndoTransaction {
 }
 
 internal fun interface SearchUndoSummaryFormatter {
-    fun format(@StringRes resId: Int, args: List<Any>, quantity: Int?): String
+    fun format(@StringRes resId: Int, args: List<Any>): String
 }
 
-private val defaultSearchUndoSummaryFormatter: SearchUndoSummaryFormatter = SearchUndoSummaryFormatter { _, args, _ ->
+private val defaultSearchUndoSummaryFormatter: SearchUndoSummaryFormatter = SearchUndoSummaryFormatter { _, args ->
     args.joinToString(" ")
 }
 
@@ -121,12 +121,11 @@ internal class UndoRepositorySearchTransaction(
 
 private fun searchUndoSummaryFormatter(context: Context): SearchUndoSummaryFormatter {
     val localized = context.applicationContext.withAppLocale()
-    return SearchUndoSummaryFormatter { resId, args, quantity ->
+    return SearchUndoSummaryFormatter { resId, args ->
         resolveNoticeResourceText(
             context = localized,
             resId = resId,
             args = args,
-            quantity = quantity,
         )
     }
 }
@@ -620,7 +619,6 @@ class SearchViewModel internal constructor(
         val summary = undo.summaryFormatter.format(
             resId = R.string.search_message_hidden_format,
             args = listOf(current.title),
-            quantity = null,
         )
         viewModelScope.launchUiAction(
             tag = "SearchViewModel",

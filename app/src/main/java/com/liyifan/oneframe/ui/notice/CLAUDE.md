@@ -2,7 +2,7 @@ module: ui/notice/
 level: L2
 parent: ../CLAUDE.md
 members:
-  AppNotice.kt: 唯一提示消息模型 AppNotice（id、AppNoticeText 三种文案来源 Plain/Resource/Quantity，Resource 与 Quantity 支持格式化 args、AppNoticeTone NEUTRAL/DANGER、可选 AppNoticeAction(label, onAction)、durationMillis 有动作 6000ms 无动作 4000ms）与组合内文案解析 asString，companion 提供 plain/resource/plural 构造器
+  AppNotice.kt: 唯一提示消息模型 AppNotice（id、AppNoticeText 三种文案来源 Plain/Resource/Quantity，Resource 与 Quantity 支持格式化 args、AppNoticeTone NEUTRAL/DANGER、可选 AppNoticeAction(label, onAction)、durationMillis 有动作 6000ms 无动作 4000ms）与组合内文案解析 asString、非组合解析 resolveNoticeResourceText/resolveNoticePluralText（最多 4 个格式化参数），companion 提供 plain/resource/plural 构造器
   AppNoticeQueuePolicy.kt: 纯队列规则 AppNoticeQueuePolicy 与 AppNoticeQueueState（不依赖 Compose 与 Android）：同一时刻仅一条 current；全部排队；上限 3 条，超出只淘汰最旧无动作提示，带动作提示永不丢弃，无普通提示可淘汰时允许超过上限；同 id 去重；consumeAction 一次性认领动作；expire 到期出队并提升下一条；onHostMounted 挂载时当前提示按完整时长重新计时；shouldRunExpiry 仅在宿主已挂载且存在当前提示时运行过期定时器
   AppNoticeController.kt: 提示控制器契约 AppNoticeController（current、post、dismiss、performAction 与默认空实现的 onHostMounted/onHostUnmounted）、默认实现 DefaultAppNoticeController（锁内同步队列状态与 StateFlow、维护幂等的活跃宿主挂载计数且仅在计数大于 0 时按截止时刻延迟过期并防 timerToken 串扰、计数归零暂停计时且重新挂载重计完整时长、动作回调在锁外只触发一次）与组合入口 LocalAppNoticeController（默认回落 AppNoticeBus.controller）
   AppNoticeBus.kt: 进程级提示总线 AppNoticeBus 单例（惰性主线程 scope、controller 与 post/dismiss/performAction 静态入口、每次进程启动随机生成的 processSessionId 与测试覆写），供非 Composable 代码与 LocalAppNoticeController 默认值共用一个控制器，并供 AppNoticeHost 判定已投撤销 id 恢复是否属于同一进程

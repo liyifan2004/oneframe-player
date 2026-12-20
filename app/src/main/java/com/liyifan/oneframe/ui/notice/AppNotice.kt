@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context、androidx.annotation（PluralsRes、StringRes）、androidx.compose.runtime.Composable、androidx.compose.ui.res（pluralStringResource、stringResource）
-[OUTPUT]: 导出 AppNoticeTone（NEUTRAL/DANGER）、AppNoticeText（Plain/Resource/Quantity 三种文案来源，Resource 与 Quantity 支持格式化 args 与 asString 组合解析）、AppNoticeAction(label、onAction)、AppNotice（id、text、tone、action、durationMillis、hasAction）、companion 构造器 plain/resource/plural 与 internal resolveNoticeResourceText(context, resId, args, quantity) 非组合资源解析
+[OUTPUT]: 导出 AppNoticeTone（NEUTRAL/DANGER）、AppNoticeText（Plain/Resource/Quantity 三种文案来源，Resource 与 Quantity 支持格式化 args 与 asString 组合解析）、AppNoticeAction(label、onAction)、AppNotice（id、text、tone、action、durationMillis、hasAction）、companion 构造器 plain/resource/plural 与 internal resolveNoticeResourceText(context, resId, args)、resolveNoticePluralText(context, resId, quantity, args) 非组合资源解析
 [POS]: ui/notice 的唯一消息模型。全部页面与进程级总线经它投递提示，资源/复数文案可带格式化参数并延迟到宿主按当前语言解析；AppNoticeQueuePolicy 依据 action 判定时长与保护级别，AppNoticeHost 负责文案解析与渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -149,37 +149,41 @@ private fun pluralStringResourceWithArgs(
     else -> throw IllegalArgumentException("提示文案格式化参数最多支持 4 个")
 }
 
-/** 非组合路径按当前 Context 语言解析带格式化参数的资源或复数文案；最多支持 4 个格式化参数。 */
+/** 非组合路径按当前 Context 语言解析带格式化参数的字符串资源；最多支持 4 个格式化参数。 */
 internal fun resolveNoticeResourceText(
     context: Context,
     @StringRes resId: Int,
     args: List<Any> = emptyList(),
-    quantity: Int? = null,
+): String = when (args.size) {
+    0 -> context.getString(resId)
+    1 -> context.getString(resId, args[0])
+    2 -> context.getString(resId, args[0], args[1])
+    ARGS_COUNT_THREE -> context.getString(resId, args[0], args[1], args[2])
+    ARGS_COUNT_FOUR -> context.getString(resId, args[0], args[1], args[2], args[ARG_INDEX_THIRD])
+    else -> throw IllegalArgumentException("提示文案格式化参数最多支持 4 个")
+}
+
+/** 非组合路径按当前 Context 语言解析带数量与格式化参数的复数资源；最多支持 4 个格式化参数。 */
+internal fun resolveNoticePluralText(
+    context: Context,
+    @PluralsRes resId: Int,
+    quantity: Int,
+    args: List<Any> = emptyList(),
 ): String {
     val resources = context.resources
-    if (quantity != null) {
-        return when (args.size) {
-            0 -> resources.getQuantityString(resId, quantity)
-            1 -> resources.getQuantityString(resId, quantity, args[0])
-            2 -> resources.getQuantityString(resId, quantity, args[0], args[1])
-            ARGS_COUNT_THREE -> resources.getQuantityString(resId, quantity, args[0], args[1], args[2])
-            ARGS_COUNT_FOUR -> resources.getQuantityString(
-                resId,
-                quantity,
-                args[0],
-                args[1],
-                args[2],
-                args[ARG_INDEX_THIRD],
-            )
-            else -> throw IllegalArgumentException("提示文案格式化参数最多支持 4 个")
-        }
-    }
     return when (args.size) {
-        0 -> context.getString(resId)
-        1 -> context.getString(resId, args[0])
-        2 -> context.getString(resId, args[0], args[1])
-        ARGS_COUNT_THREE -> context.getString(resId, args[0], args[1], args[2])
-        ARGS_COUNT_FOUR -> context.getString(resId, args[0], args[1], args[2], args[ARG_INDEX_THIRD])
+        0 -> resources.getQuantityString(resId, quantity)
+        1 -> resources.getQuantityString(resId, quantity, args[0])
+        2 -> resources.getQuantityString(resId, quantity, args[0], args[1])
+        ARGS_COUNT_THREE -> resources.getQuantityString(resId, quantity, args[0], args[1], args[2])
+        ARGS_COUNT_FOUR -> resources.getQuantityString(
+            resId,
+            quantity,
+            args[0],
+            args[1],
+            args[2],
+            args[ARG_INDEX_THIRD],
+        )
         else -> throw IllegalArgumentException("提示文案格式化参数最多支持 4 个")
     }
 }
