@@ -102,10 +102,10 @@ class SystemJourneyTest {
 
         composeRule.waitUntil(timeoutMillis = 15_000L) {
             handled.get() &&
-                hasNodeWithText("深链播放音轨") &&
+                hasNodeWithText("deep_link_player") &&
                 hasNodeWithContentDescription(context.getString(R.string.player_back))
         }
-        composeRule.onNodeWithText("深链播放音轨").assertIsDisplayed()
+        composeRule.onNodeWithText("deep_link_player").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription(context.getString(R.string.player_back)).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖同包 PlayerGestureTuning、PlayerGestureUiState、PlayerGestureZone、VerticalAdjustTarget
-[OUTPUT]: 导出 internal 可变状态容器 PlayerGestureState（含 settleToRest、clearPointer、resetAll、clearLastTap、clearAccumulation 与 snapshot）
+[OUTPUT]: 导出 internal 可变状态容器 PlayerGestureState（含锁定圆环填充标志 lockDownActive、settleToRest、clearPointer、resetAll、clearLastTap、clearAccumulation 与 snapshot）
 [POS]: ui/player/gesture 状态机的唯一可变会话数据。各手势处理器对象只读写此容器，引擎对外经 snapshot 暴露不可变 PlayerGestureUiState。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -126,6 +126,7 @@ internal class PlayerGestureState {
         seekAccumulatedMs = seekAccumulatedMs,
         temporarySpeed = temporarySpeed,
         lockProgress = lockProgress,
+        lockDownActive = lockDownActive,
         lockCompleted = lockCompleted,
         lockedSpeed = lockedSpeed,
         pointerXPx = pointerXPx,

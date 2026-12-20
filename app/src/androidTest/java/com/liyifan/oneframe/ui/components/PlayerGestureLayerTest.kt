@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 android.os.SystemClock、androidx.test.platform.app.InstrumentationRegistry；依赖 Compose（foundation.layout.Box/fillMaxSize、runtime.SideEffect、ui.Modifier/geometry.Offset）；依赖 Compose UI Test（createComposeRule、performTouchInput、waitUntil、click/down/up/moveTo/swipe、onRoot）；依赖主源码 ui.components.PlayerGestureLayer/rememberPlayerGestureLayerState 与 ui.player.gesture（PlayerGestureConfig、PlayerGestureEffect、PlayerGestureTuning、PlayerGestureUiState）；依赖 JUnit4 断言
+[INPUT]: 依赖 android.os.SystemClock、androidx.test.platform.app.InstrumentationRegistry；依赖 Compose（foundation.layout.Box/fillMaxSize、runtime.MutableState/mutableStateOf/SideEffect、ui.Modifier/geometry.Offset）；依赖 Compose UI Test（createComposeRule、performTouchInput、waitUntil、click/down/up/moveTo/swipe、onRoot）；依赖主源码 ui.components.PlayerGestureLayer/rememberPlayerGestureLayerState 与 ui.player.gesture（PlayerGestureConfig、PlayerGestureEffect、PlayerGestureTuning、PlayerGestureUiState）；依赖 JUnit4 断言
 [OUTPUT]: 导出 PlayerGestureLayerTest（左/右单击 200ms 延迟、中区单击立即、双击与同区累加、单击后长按逐秒位移起速与加速、长按 250ms 临时倍速、横向 48dp 分档、下划锁定圆环与胶囊释放、上划取消、开关禁用与第二指取消 12 个仪器测试）
 [POS]: androidTest 的手势翻译层仪器测试。组合真实 PlayerGestureLayer 与状态持有器，通过 Compose 手势管线注入触摸，验证 v2 区域+序列手势体系经引擎落到效果流与相位状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -10,7 +10,9 @@ package com.liyifan.oneframe.ui.components
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
@@ -66,9 +68,12 @@ class PlayerGestureLayerTest {
     private val density: Float
         get() = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
 
-    private fun launchLayer(config: PlayerGestureConfig = PlayerGestureConfig()): Recorder {
+    private fun launchLayer(config: PlayerGestureConfig = PlayerGestureConfig()): Recorder = launchLayer(mutableStateOf(config))
+
+    private fun launchLayer(configState: MutableState<PlayerGestureConfig>): Recorder {
         val recorder = Recorder()
         composeRule.setContent {
+            val config = configState.value
             val layerState = rememberPlayerGestureLayerState()
             SideEffect {
                 recorder.layerState = layerState
@@ -304,7 +309,8 @@ class PlayerGestureLayerTest {
 
     @Test
     fun disabled_horizontal_seek_and_disabled_step_seek_fall_back_to_temporary_speed() {
-        val horizontalRecorder = launchLayer(config = PlayerGestureConfig(horizontalSeekEnabled = false))
+        val configState = mutableStateOf(PlayerGestureConfig(horizontalSeekEnabled = false))
+        val recorder = launchLayer(configState)
         val horizontalCenter = centerPoint()
         composeRule.onRoot().performTouchInput {
             val y = horizontalCenter.y
@@ -315,17 +321,18 @@ class PlayerGestureLayerTest {
             )
         }
         composeRule.waitForIdle()
-        assertTrue(horizontalRecorder.effects().isEmpty())
+        assertTrue(recorder.effects().isEmpty())
 
-        val stepRecorder = launchLayer(config = PlayerGestureConfig(stepSeekEnabled = false))
+        composeRule.runOnIdle { configState.value = PlayerGestureConfig(stepSeekEnabled = false) }
+        composeRule.waitForIdle()
         val stepLeft = leftPoint()
         composeRule.onRoot().performTouchInput {
             click(stepLeft)
             down(stepLeft)
         }
-        waitForEffect(stepRecorder) { it is PlayerGestureEffect.TemporarySpeedEnter }
+        waitForEffect(recorder) { it is PlayerGestureEffect.TemporarySpeedEnter }
         composeRule.onRoot().performTouchInput { up() }
-        waitForEffect(stepRecorder) { it == PlayerGestureEffect.TemporarySpeedExit }
+        waitForEffect(recorder) { it == PlayerGestureEffect.TemporarySpeedExit }
     }
 
     @Test

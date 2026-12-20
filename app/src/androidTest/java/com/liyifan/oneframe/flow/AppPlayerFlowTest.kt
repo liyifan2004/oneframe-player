@@ -189,7 +189,7 @@ class AppPlayerFlowTest {
         }
         assertEquals(Player.STATE_READY, onMain { player.playbackState })
         assertTrue(onMain { player.playWhenReady })
-        composeRule.onNodeWithText("测试音轨").assertIsDisplayed()
+        composeRule.onNodeWithText("e2e_tone").assertIsDisplayed()
 
         // 暂停与恢复：UI 主按钮与播放器状态同步
         composeRule.onNodeWithContentDescription(pauseLabel).performClick()
@@ -257,7 +257,7 @@ class AppPlayerFlowTest {
             hasNodeWithContentDescription(backLabel) &&
                 (hasNodeWithContentDescription(pauseLabel) || hasNodeWithContentDescription(playLabel))
         }
-        composeRule.onNodeWithText("测试音轨").assertIsDisplayed()
+        composeRule.onNodeWithText("e2e_tone").assertIsDisplayed()
         composeRule.onNodeWithContentDescription(backLabel).assertIsDisplayed()
     }
 
