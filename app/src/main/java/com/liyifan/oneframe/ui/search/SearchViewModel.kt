@@ -33,6 +33,7 @@ import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.launchUiAction
 import com.liyifan.oneframe.ui.components.runUiAction
+import com.liyifan.oneframe.ui.notice.resolveNoticeResourceText
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.withAppLocale
 import kotlinx.coroutines.CoroutineDispatcher
@@ -121,13 +122,12 @@ internal class UndoRepositorySearchTransaction(
 private fun searchUndoSummaryFormatter(context: Context): SearchUndoSummaryFormatter {
     val localized = context.applicationContext.withAppLocale()
     return SearchUndoSummaryFormatter { resId, args, quantity ->
-        with(localized.resources) {
-            when {
-                quantity != null -> getQuantityString(resId, quantity, *args.toTypedArray())
-                args.isEmpty() -> localized.getString(resId)
-                else -> localized.getString(resId, *args.toTypedArray())
-            }
-        }
+        resolveNoticeResourceText(
+            context = localized,
+            resId = resId,
+            args = args,
+            quantity = quantity,
+        )
     }
 }
 

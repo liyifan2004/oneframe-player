@@ -10,11 +10,9 @@ package com.liyifan.oneframe.ui.components
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.folder.FolderMessage
-import com.liyifan.oneframe.ui.folder.toNotice as folderToNotice
 import com.liyifan.oneframe.ui.hidden.HiddenMediaMessage
 import com.liyifan.oneframe.ui.hidden.hiddenMediaNotice
 import com.liyifan.oneframe.ui.home.HomeMessage
-import com.liyifan.oneframe.ui.home.toNotice as homeToNotice
 import com.liyifan.oneframe.ui.notice.AppNoticeAction
 import com.liyifan.oneframe.ui.notice.AppNoticeText
 import com.liyifan.oneframe.ui.tags.TagsMessage
@@ -33,6 +31,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import com.liyifan.oneframe.ui.folder.toNotice as folderToNotice
+import com.liyifan.oneframe.ui.home.toNotice as homeToNotice
 
 class UiActionConvergenceGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -272,7 +272,8 @@ class UiActionConvergenceGateTest {
             val code = codeOf(path)
             assertTrue(
                 "$path 必须把页面消息映射为 AppNotice 全局提示模型",
-                code.contains("AppNotice."),
+                code.contains("AppNotice") &&
+                    (code.contains("AppNotice.") || code.contains("AppNotice(") || code.contains("AppNoticeText.")),
             )
         }
 

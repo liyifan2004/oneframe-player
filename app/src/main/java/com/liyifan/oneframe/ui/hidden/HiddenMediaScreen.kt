@@ -95,6 +95,7 @@ import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.components.requestFocusVerified
 import com.liyifan.oneframe.ui.components.shouldStartInitialScreenFocus
 import com.liyifan.oneframe.ui.notice.AppNotice
+import com.liyifan.oneframe.ui.notice.AppNoticeText
 import com.liyifan.oneframe.ui.notice.AppNoticeTone
 import com.liyifan.oneframe.ui.notice.LocalAppNoticeController
 import com.liyifan.oneframe.ui.settings.LocalMediaRepository
@@ -141,22 +142,16 @@ internal fun hiddenMediaNotice(
     id: String,
 ): AppNotice {
     val tone = hiddenMediaNoticeTone(message)
-    return if (message.quantity != null) {
-        AppNotice.plural(
-            id = id,
+    val text = if (message.quantity != null) {
+        AppNoticeText.Quantity(
             resId = message.resId,
             quantity = message.quantity,
-            tone = tone,
             args = message.args,
         )
     } else {
-        AppNotice.resource(
-            id = id,
-            resId = message.resId,
-            tone = tone,
-            args = message.args,
-        )
+        AppNoticeText.Resource(resId = message.resId, args = message.args)
     }
+    return AppNotice(id = id, text = text, tone = tone)
 }
 
 @Composable

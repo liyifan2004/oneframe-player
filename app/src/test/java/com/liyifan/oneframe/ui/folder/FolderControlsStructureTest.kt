@@ -495,8 +495,8 @@ class FolderControlsStructureTest {
             "FolderMessages 将目录消息映射为 AppNotice 资源/复数提示并保留文本解析，不得直接操作 SnackbarHostState 或撤销映射",
             messages,
             "internal fun FolderMessage.toNotice(",
-            "AppNotice.resource(",
-            "AppNotice.plural(",
+            "AppNoticeText.Resource(",
+            "AppNoticeText.Quantity(",
             "internal fun FolderMessage.resolveText(context: Context)",
         )
         assertExcludesAll(

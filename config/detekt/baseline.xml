@@ -1204,10 +1204,6 @@
     <ID>ReturnCount:UpdateNotification.kt$internal fun resolveUpdateNotification(state: UpdateUiState): UpdateNotificationSpec?</ID>
     <ID>ReturnCount:UpdatePromptPolicy.kt$fun resolveGlobalUpdateBanner(state: UpdateUiState): UpdateGlobalBannerKind?</ID>
     <ID>ReturnCount:WidgetPolicy.kt$WidgetPolicy$fun displayTitle(title: String, maxChars: Int = DEFAULT_MAX_TITLE_CHARS): String</ID>
-    <ID>SpreadOperator:AppUiMessage.kt$(resId, *args.toTypedArray())</ID>
-    <ID>SpreadOperator:AppUiMessage.kt$(resId, quantityValue, *args.toTypedArray())</ID>
-    <ID>SpreadOperator:AppUiMessage.kt$( resId, quantity, *args.toTypedArray(), )</ID>
-    <ID>SpreadOperator:HomeDialogs.kt$(message.resId, *message.args.toTypedArray())</ID>
     <ID>SpreadOperator:PlayerTopBarControls.kt$( *MediaOverlayTokens.scrimColors(stops).toTypedArray(), )</ID>
     <ID>SwallowedException:AppSettingsBackup.kt$AppSettingsBackup$error: BackupJsonFormatException</ID>
     <ID>SwallowedException:LibraryBackup.kt$LibraryBackup$error: BackupJsonFormatException</ID>

@@ -50,6 +50,8 @@ import com.liyifan.oneframe.ui.components.AppConfirmSheetTexts
 import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.folder.folderAliasErrorMessage
+import com.liyifan.oneframe.ui.notice.AppNoticeText
+import com.liyifan.oneframe.ui.notice.asString
 import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -60,10 +62,10 @@ import com.liyifan.oneframe.ui.theme.appDesignPalette
 internal fun homeMessageText(message: HomeMessage): String {
     message.rawText?.let { return it }
     val quantity = message.quantity
-    return when {
-        quantity != null -> pluralStringResource(message.resId, quantity, *message.args.toTypedArray())
-        message.args.isEmpty() -> stringResource(message.resId)
-        else -> stringResource(message.resId, *message.args.toTypedArray())
+    return if (quantity != null) {
+        AppNoticeText.Quantity(resId = message.resId, quantity = quantity, args = message.args).asString()
+    } else {
+        AppNoticeText.Resource(resId = message.resId, args = message.args).asString()
     }
 }
 
