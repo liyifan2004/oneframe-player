@@ -40,5 +40,6 @@ W5 已处理并删除的条目：L4-01（首页合并改接可逆方法并删除
 
 | 编号 | 遗留 | 现状 | 归属 |
 |---|---|---|---|
-| L0-01 | 仪器测试偶发失败、模拟器偶发 `device offline` | W5 在 `medium_phone` API 36 上实跑全量仪器测试全绿，未复现；未取得复现条件 | W5 持续观察 |
-| L0-02 | 单元测试偶发 `UncaughtExceptionsBeforeTest` | W5 实跑全量单元测试全绿，未复现；未取得复现条件 | W5 持续观察 |
+| L0-01 | 仪器测试偶发失败、模拟器偶发 `device offline` | W5 在 `medium_phone` API 36 上实跑 127 例全绿，PR #19 的 API 34 模拟器三轮全绿；main 的失败 run 多为仪器测试编译失败与模拟器问题，未取得稳定复现条件 | W5 持续观察 |
+| L0-02 | 单元测试偶发 `UncaughtExceptionsBeforeTest` | 根因是跨测试残留协程：使用 `MainDispatcherRule(UnconfinedTestDispatcher())` 的视图模型测试（收藏、历史、目录）取消 `viewModelScope` 后，`stateIn` 协程从后台线程恢复到已被下一测试替换的 `Dispatchers.Main` 时抛 `UnsupportedOperationException`，由下一个进入 `TestScope` 的测试承受。main 最近 60 次 run 出现 3 次（`AppIconStyleApplyCoordinatorTest`、`SearchViewModelTest`）；PR #19 出现 1 次（`AppNoticeHostTest`），同一提交重跑即全绿；本地整包 3 次、notice 包 10 次、新增测试与 notice 同 JVM 10 次均未复现 | 见 L0-03 |
+| L0-03 | L0-02 的根治：测试夹具协程卫生 | 建议：取消 `viewModelScope` 前先停 UI collector 并等待取消完成；此类测试改用 `StandardTestDispatcher` + `runTest`；仿 `SharedSessionTestHygieneTest` 加扫描门禁禁止「未等待取消完成就 `viewModelStore.clear()` / `viewModelScope.cancel()`」 | 另开工作流 |
