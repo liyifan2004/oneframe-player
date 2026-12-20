@@ -1,15 +1,14 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、Compose ui.input.InputMode 与主源码 ui.components.shouldScaleFocusedItem、ui.theme.AppFocusDefaults、MotionDuration、MotionEasing
-[OUTPUT]: 导出 TvFocusScalePolicyTest（TV/键盘焦点缩放准入纯规则：电视或键盘输入且非触摸探索启用、触屏不缩放，TvFocusScale 位于 1.04–1.06× 区间；FocusScale 使用 graphicsLayer + animateFloatAsState + Motion token，目录页面（FolderMediaItems/FolderMediaGridTile）、共享按钮、首页轨道与页签骨架不再接入 tvFocusScale，共享 MediaListRow 保留共享 Modifier 接线源码门禁）
-[POS]: test/ui/theme 的 TV 卡片焦点缩放纯规则与源码门禁。锁定缩放实现仅改绘制不改测量、只在 TV/键盘输入启用，并锁定目录页面与首页/导航取消接入。
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui.theme.AppFocusDefaults、ui/theme、ui/components、ui/folder、ui/navigation、ui/home 源码
+[OUTPUT]: 导出 TvFocusScalePolicyTest（TV/键盘焦点不缩放源码门禁：全仓主源码不得出现 tvFocusScale / TvFocusScale / shouldScaleFocusedItem / rememberShouldScaleFocusedItem、FocusScale.kt 已删除、AppFocusIndication 无 1.05× 缩放常量且 ui/theme 不再引入焦点缩放动画、AppFocusDefaults 只保留 3dp 外圈 / 2dp 内圈 / 16% 底色焦点环、共享媒体行与按钮/目录卡/首页轨道/页签骨架均不接入焦点缩放且保留共享焦点环与 AppClickableSurface，3 个用例）
+[POS]: test/ui/theme 的 TV 与键盘焦点视觉门禁。锁定 TV 与键盘只用 3dp focusRing 不缩放，防止旧 1.05× 焦点放大及其缩放准入辅助回流；共享 MediaListRow 与各页面卡片保留共享焦点环与按压覆盖层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.theme
 
-import androidx.compose.ui.input.InputMode
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import com.liyifan.oneframe.ui.components.shouldScaleFocusedItem
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,118 +18,95 @@ class TvFocusScalePolicyTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun codeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
-        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-        .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    private fun sourceOf(relativePath: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
+        .readText(Charsets.UTF_8)
+
+    private fun codeOf(relativePath: String): String = KotlinSourceScanner.maskNonCode(sourceOf(relativePath))
 
     @Test
-    fun focus_scale_only_enabled_for_tv_or_keyboard_without_touch_exploration() {
-        assertFalse(
-            "触屏手机不缩放",
-            shouldScaleFocusedItem(InputMode.Touch, isTelevision = false),
-        )
+    fun focus_scale_symbols_are_removed_from_main_sources() {
+        val forbidden = Regex("""\b(?:tvFocusScale|TvFocusScale|shouldScaleFocusedItem|rememberShouldScaleFocusedItem)\b""")
+        val violations = KotlinSourceScanner.kotlinSources(mainJavaDir).flatMap { file ->
+            val path = KotlinSourceScanner.relativePath(file, mainJavaDir)
+            KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+                .lineSequence()
+                .mapIndexedNotNull { index, line ->
+                    if (forbidden.containsMatchIn(line)) "$path:${index + 1}: ${line.trim()}" else null
+                }
+                .toList()
+        }
         assertTrue(
-            "键盘输入启用缩放",
-            shouldScaleFocusedItem(InputMode.Keyboard, isTelevision = false),
-        )
-        assertTrue(
-            "TV 设备启用缩放",
-            shouldScaleFocusedItem(InputMode.Touch, isTelevision = true),
-        )
-        assertFalse(
-            "键盘输入叠加触摸探索时保持不缩放",
-            shouldScaleFocusedItem(
-                inputMode = InputMode.Keyboard,
-                isTelevision = false,
-                touchExplorationEnabled = true,
-            ),
+            "全仓主源码不得出现 tvFocusScale / TvFocusScale / 焦点缩放准入辅助：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
         )
         assertFalse(
-            "TV 叠加触摸探索时保持不缩放",
-            shouldScaleFocusedItem(
-                inputMode = InputMode.Touch,
-                isTelevision = true,
-                touchExplorationEnabled = true,
-            ),
+            "FocusScale.kt 焦点缩放实现必须已删除",
+            File(mainJavaDir, "com/liyifan/oneframe/ui/theme/FocusScale.kt").isFile,
         )
+        val indication = codeOf("ui/theme/AppFocusIndication.kt")
         assertTrue(
-            "缩放倍率必须落在 1.04–1.06× 区间",
-            AppFocusDefaults.TvFocusScale in 1.04f..1.06f,
+            "AppFocusIndication 不得保留焦点缩放倍率常量（1.05f）或绘制期缩放",
+            !indication.contains("TvFocusScale") &&
+                !indication.contains("1.05f") &&
+                !indication.contains("scaleX") &&
+                !indication.contains("scaleY"),
         )
     }
 
     @Test
-    fun focus_scale_modifier_uses_graphics_layer_and_motion_tokens() {
-        val focusScale = codeOf("ui/theme/FocusScale.kt")
+    fun tv_focus_keeps_only_three_dp_focus_ring_without_scale() {
+        val indication = codeOf("ui/theme/AppFocusIndication.kt")
         assertTrue(
-            "焦点缩放必须读取实际焦点态与输入模式准入纯规则",
-            focusScale.contains("collectIsFocusedAsState()") &&
-                focusScale.contains("rememberShouldScaleFocusedItem()"),
+            "TV/键盘焦点只保留 3dp accent 外圈 + 2dp onAccent 内圈 + 16% accent 焦点底色",
+            indication.contains("val TvStrokeWidth: Dp = 3.dp") &&
+                indication.contains("val TvInnerStrokeWidth: Dp = 2.dp") &&
+                indication.contains("const val TvFocusWashAlpha: Float = 0.16f") &&
+                indication.contains("fun ContentDrawScope.drawFocusRing(") &&
+                indication.contains("if (enhanced) {"),
         )
         assertTrue(
-            "焦点缩放必须经 graphicsLayer 仅改绘制阶段且不触发测量",
-            focusScale.contains("this.graphicsLayer {") &&
-                focusScale.contains("scaleX = scale.value") &&
-                focusScale.contains("scaleY = scale.value") &&
-                !focusScale.contains("Modifier.layout") &&
-                !focusScale.contains("Modifier.scale("),
+            "ui/theme 不得再引入焦点缩放动画（animateFloatAsState / graphicsLayer 缩放）",
+            KotlinSourceScanner.kotlinSources(mainJavaDir)
+                .filter { KotlinSourceScanner.relativePath(it, mainJavaDir).startsWith("ui/theme/") }
+                .none { file ->
+                    val code = KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+                    val hasGraphicsLayerScale = code.contains("graphicsLayer {") &&
+                        (code.contains("scaleX =") || code.contains("scaleY ="))
+                    code.contains("animateFloatAsState(") || hasGraphicsLayerScale
+                },
         )
-        assertTrue(
-            "焦点缩放动画必须使用 MotionDuration / MotionEasing token",
-            focusScale.contains("animateFloatAsState(") &&
-                focusScale.contains("durationMillis = MotionDuration.Fast") &&
-                focusScale.contains("easing = MotionEasing.Standard") &&
-                focusScale.contains("AppFocusDefaults.TvFocusScale") &&
-                focusScale.contains("else 1f"),
-        )
-        val inputFocus = codeOf("ui/components/InputDeviceFocus.kt")
-        assertTrue(
-            "输入设备辅助必须导出 shouldScaleFocusedItem 与 rememberShouldScaleFocusedItem",
-            inputFocus.contains("internal fun shouldScaleFocusedItem(") &&
-                inputFocus.contains("fun rememberShouldScaleFocusedItem(): Boolean") &&
-                inputFocus.contains("inputMode == InputMode.Keyboard"),
-        )
+        assertEquals("TV 焦点描边宽度 3dp", 3f, AppFocusDefaults.TvStrokeWidth.value, 0.0001f)
+        assertEquals("TV 焦点内圈 2dp", 2f, AppFocusDefaults.TvInnerStrokeWidth.value, 0.0001f)
+        assertEquals("TV 焦点底色 16%", 0.16f, AppFocusDefaults.TvFocusWashAlpha, 0.0001f)
     }
 
     @Test
-    fun main_focusable_cards_buttons_rows_and_navigation_apply_focus_scale() {
-        val ownedWithoutTvScale = listOf(
+    fun main_focusable_cards_buttons_rows_and_navigation_do_not_scale_focus() {
+        val noScalePaths = listOf(
             "ui/components/AppClickableSurface.kt" to "文件夹卡/设置入口行共享表面",
             "ui/components/AppFocusIconButton.kt" to "图标按钮与播放控制主按钮",
             "ui/components/AppButtons.kt" to "主次按钮",
             "ui/components/AppTextButton.kt" to "文本按钮",
-        )
-        ownedWithoutTvScale.forEach { (path, role) ->
-            val code = codeOf(path)
-            assertTrue(
-                "$path（$role）按 v3.1 取消 TV 焦点放大，不再接入 tvFocusScale",
-                !code.contains("tvFocusScale"),
-            )
-        }
-        listOf(
+            "ui/components/MediaListRow.kt" to "六页共享媒体列表行",
             "ui/folder/FolderMediaItems.kt" to "目录子文件夹行与媒体列表行",
             "ui/folder/FolderMediaGridTile.kt" to "媒体网格卡",
-        ).forEach { (path, role) ->
+            "ui/navigation/RootTabShell.kt" to "页签底栏与侧栏导航项",
+            "ui/home/HomeRails.kt" to "首页最近与收藏卡片",
+        )
+        noScalePaths.forEach { (path, role) ->
+            val code = codeOf(path)
             assertTrue(
-                "$path（$role）按 v3.3 取消 TV 焦点放大，不再接入 tvFocusScale",
-                !codeOf(path).contains("tvFocusScale"),
+                "$path（$role）按设计规范取消 TV/键盘焦点放大，不得接入焦点缩放",
+                !code.contains("tvFocusScale") && !code.contains("TvFocusScale"),
             )
         }
         val sharedMediaRow = codeOf("ui/components/MediaListRow.kt")
         assertTrue(
-            "共享媒体列表行保留共享 Modifier.tvFocusScale(interactionSource) 接线",
-            sharedMediaRow.contains("tvFocusScale") &&
-                sharedMediaRow.contains(".tvFocusScale(interactionSource)"),
+            "共享媒体列表行保留共享形状焦点环与 Role.Button 语义",
+            sharedMediaRow.contains("rememberAppFocusIndicationForShape(") &&
+                sharedMediaRow.contains("Role.Button"),
         )
-        listOf(
-            "ui/navigation/RootTabShell.kt" to "页签底栏与侧栏导航项",
-            "ui/home/HomeRails.kt" to "首页最近与收藏卡片",
-        ).forEach { (path, role) ->
-            assertTrue(
-                "$path（$role）按 v3.3 取消 TV 焦点放大，不再接入 tvFocusScale",
-                !codeOf(path).contains("tvFocusScale"),
-            )
-        }
         val homeComponents = codeOf("ui/home/HomeComponents.kt")
         assertTrue(
             "首页文件夹卡继续经 AppClickableSurface 复用按压反馈与焦点环",

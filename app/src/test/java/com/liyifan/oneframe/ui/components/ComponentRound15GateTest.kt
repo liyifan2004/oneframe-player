@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源码（重点 ui/components、ui/theme、ui/navigation 与根文件）
-[OUTPUT]: 导出 ComponentRound15GateTest（ui 源码仅允许 collectAsStateWithLifecycle 生命周期感知收集、AppTopBar 操作区经 8dp 间距 Row 包裹且垂直居中不叠加尾部内边距、所属 ui 包与根文件 tween 调用必须显式传入 easing、Color.kt 顶层导出 AppColors.errorContainerColor 与不透明 thumbnailPlaceholderIcon，4 个用例）
-[POS]: test/ui/components 的第十五轮组件与主题源码门禁。防止导出状态脱离生命周期收集、顶栏多图标按钮紧贴、tween 漏传缓动曲线，以及错误容器与缩略图占位图标回退低对比派生色。
+[OUTPUT]: 导出 ComponentRound15GateTest（ui 源码仅允许 collectAsStateWithLifecycle 生命周期感知收集、AppTopBar 操作区经 8dp 间距 Row 包裹且垂直居中不叠加尾部内边距、所属 ui 包与根文件禁止 tween( 与 legacy 动效符号（MotionDuration / MotionEasing / MotionSpring / SpringSpec( 构造 / CubicBezierEasing(，legacy 符号扫描豁免 ui/theme/Motion.kt）、Color.kt 顶层导出 AppColors.errorContainerColor 与不透明 thumbnailPlaceholderIcon，4 个用例）
+[POS]: test/ui/components 的第十五轮组件与主题源码门禁。防止导出状态脱离生命周期收集、顶栏多图标按钮紧贴、tween 与 legacy 动效 token 回流，以及错误容器与缩略图占位图标回退低对比派生色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -81,33 +81,71 @@ class ComponentRound15GateTest {
         )
     }
 
-    @Test
-    fun owned_ui_tween_calls_specify_motion_easing() {
-        val ownedPaths = listOf(
-            "ui/theme/",
-            "ui/components/",
-            "ui/navigation/",
-        )
-        var scannedCalls = 0
-        val violations = KotlinSourceScanner.kotlinSources(mainJavaDir).flatMap { file ->
-            val path = relativePath(file)
-            val owned = path == "MainActivity.kt" ||
-                path == "AppContainer.kt" ||
-                ownedPaths.any { prefix -> path.startsWith(prefix) }
-            if (!owned) return@flatMap emptyList()
-            val source = file.readText(Charsets.UTF_8)
-            KotlinSourceScanner.callBlocks(source, "tween").mapNotNull { block ->
-                scannedCalls += 1
-                if (KotlinSourceScanner.hasTopLevelNamedArgument(block.text, "easing")) {
-                    null
-                } else {
-                    "$path:${KotlinSourceScanner.lineOf(source, block.start)}"
-                }
-            }
+    private val ownedMotionScopePrefixes = listOf(
+        "ui/theme/",
+        "ui/components/",
+        "ui/navigation/",
+    )
+
+    private val tweenPattern = Regex("""\btween\s*\(""")
+    private val springSpecConstructorPattern = Regex("""\bSpringSpec\s*\(""")
+    private val legacyMotionSymbolPatterns = listOf(
+        "MotionDuration" to Regex("""\bMotionDuration\b"""),
+        "MotionEasing" to Regex("""\bMotionEasing\b"""),
+        "MotionSpring" to Regex("""\bMotionSpring\b"""),
+        "CubicBezierEasing(" to Regex("""\bCubicBezierEasing\s*\("""),
+    )
+
+    // ui/theme/Motion.kt 是动效 token 定义文件，legacy 对象（MotionDuration / MotionEasing / MotionSpring）
+    // 与 CubicBezierEasing 保留到集成步统一删除，故只豁免此文件的 legacy 符号扫描；
+    // tween( 与 SpringSpec( 构造仍全范围扫描。集成步删除 legacy 对象后即可移除该豁免。
+    private val legacySymbolExemptPaths = setOf("ui/theme/Motion.kt")
+
+    private fun ownedMotionScanFiles(): List<File> = KotlinSourceScanner.kotlinSources(mainJavaDir).filter { file ->
+        val path = relativePath(file)
+        path == "MainActivity.kt" ||
+            path == "AppContainer.kt" ||
+            ownedMotionScopePrefixes.any { prefix -> path.startsWith(prefix) }
+    }
+
+    private fun legacyMotionViolations(file: File): List<String> {
+        val path = relativePath(file)
+        val patterns = buildList {
+            add("tween(" to tweenPattern)
+            add("SpringSpec(" to springSpecConstructorPattern)
+            if (path !in legacySymbolExemptPaths) addAll(legacyMotionSymbolPatterns)
         }
-        assertTrue("所属 ui 源码应至少存在一个 tween 调用供门禁扫描", scannedCalls > 0)
+        return KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+            .lineSequence()
+            .mapIndexedNotNull { index, line ->
+                val matched = patterns.firstOrNull { (_, pattern) -> pattern.containsMatchIn(line) }?.first
+                if (matched == null) null else "$path:${index + 1} [$matched] ${line.trim()}"
+            }
+            .toList()
+    }
+
+    @Test
+    fun owned_ui_sources_forbid_tween_and_legacy_motion_symbols() {
+        val ownedFiles = ownedMotionScanFiles()
+        val scannedPaths = ownedFiles.map(::relativePath).toSet()
+        listOf(
+            "MainActivity.kt",
+            "AppContainer.kt",
+            "ui/theme/Motion.kt",
+            "ui/theme/Theme.kt",
+            "ui/components/AppBottomSheet.kt",
+            "ui/navigation/PageTransitions.kt",
+        ).forEach { expected ->
+            assertTrue("门禁扫描范围缺少 $expected", expected in scannedPaths)
+        }
+        assertFalse(
+            "MotionDuration 标识符边界不得误伤 Compose 的 MotionDurationScale",
+            Regex("""\bMotionDuration\b""").containsMatchIn("MotionDurationScale"),
+        )
+        val violations = ownedFiles.flatMap(::legacyMotionViolations)
         assertTrue(
-            "tween 调用必须显式传入 MotionEasing 的 easing 参数：\n${violations.joinToString("\n")}",
+            "所属 ui 与根文件禁止 tween( 与 legacy 动效符号（MotionDuration / MotionEasing / MotionSpring / " +
+                "SpringSpec( 构造 / CubicBezierEasing(，Motion.kt 仅豁免 legacy 符号）：\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }

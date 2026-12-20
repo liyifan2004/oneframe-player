@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation 的 IndicationNodeFactory、InteractionSource、FocusInteraction、PressInteraction，runtime（Composable、getValue、remember、rememberUpdatedState），ui 的 Modifier.Node、DrawModifierNode、invalidateDraw、几何与绘图（CornerRadius、Offset、Size、Color、ContentDrawScope、Stroke、RectangleShape）及 Dp；依赖 material3.Shapes、MaterialTheme、ui.graphics.Shape；依赖同包 AppComponentTokens、appColors 与 ui.components.rememberTelevisionOrKeyboardInput
-[OUTPUT]: 导出 AppFocusDefaults 常量（含 TV 描边、焦点底色与 TV 缩放倍率 TvFocusScale、cornerRadiusFor(shape, shapes) 形状半径推导，RectangleShape 推导 0dp）、AppFocusIndication（IndicationNodeFactory，颜色与 TV 增强经快照读取的动态提供者，手机双色 2dp 内描边 / TV 与键盘输入 3dp 外圈 + 2dp 内圈 + 焦点底色，含按压覆盖层）、rememberAppFocusIndication 与 rememberAppFocusIndicationForShape 组合函数
+[OUTPUT]: 导出 AppFocusDefaults 常量（含 TV 描边、焦点底色与 cornerRadiusFor(shape, shapes) 形状半径推导，RectangleShape 推导 0dp）、AppFocusIndication（IndicationNodeFactory，颜色与 TV 增强经快照读取的动态提供者，手机双色 2dp 内描边 / TV 与键盘输入 3dp 外圈 + 2dp 内圈 + 焦点底色，含按压覆盖层）、rememberAppFocusIndication 与 rememberAppFocusIndicationForShape 组合函数
 [POS]: ui/theme 的 TV 与键盘焦点视觉及全局唯一按压反馈唯一实现。drawPressOverlay 默认 true；OneFrameTheme 把 drawPressOverlay = true 的实例注入 LocalIndication，供 clickable/combinedClickable/selectable/toggleable 与共享交互组件（AppClickableSurface/AppButtons/AppTextButton/AppFocusIconButton/ChoiceChip/FilterChip/MediaListRow/AppDropdownMenuItem/RootTabShell 页签项）全局统一绘制焦点环与按压覆盖层且不叠加 Material3 ripple；drawPressOverlay = false 仅用于只需焦点环的滑块与可聚焦状态控件经 Modifier.indication 叠加焦点环；按形状圆角对齐的组件经 rememberAppFocusIndicationForShape 以 MaterialTheme.shapes 推导焦点环半径。焦点环实例跨主题动画与输入模式切换保持稳定，节点在绘制期读取最新 accent/onAccent 与 TV 增强标记并仅触发重绘，不重建节点、不丢已聚焦状态。触屏手机维持边界内侧 accent 2dp + onAccent 2dp 双色内描边；TV/键盘输入下 enhancedForTv = true 时外扩视觉强度：3dp accent 外圈 + 2dp onAccent 内圈 + 16% accent 焦点底色。按压覆盖层叠加 16% accent 与 12% onAccent 圆角矩形。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -50,9 +50,6 @@ object AppFocusDefaults {
 
     /** TV/键盘输入焦点底色（accent 半透明覆盖，增强远距离可见性）。 */
     const val TvFocusWashAlpha: Float = 0.16f
-
-    /** TV/键盘输入焦点缩放倍率（1.04–1.06× 区间内的 1.05×，仅改变绘制不改布局占位）。 */
-    const val TvFocusScale: Float = 1.05f
 
     const val PressAccentAlpha: Float = 0.16f
     const val PressOnAccentAlpha: Float = 0.12f
