@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、ComponentActivity、performKeyInput、pressKey、assertIsFocused/assertIsNotFocused、SemanticsMatcher、hasText/hasClickAction、onRoot、performClick）、InstrumentationRegistry、UiDevice、Before、CompositionLocalProvider、LocalInputModeManager/InputModeManager/InputMode.Keyboard、ui.input.key.Key、OneFrameTheme、ui.components（AppPrimaryButton、AppTextButton、AppAlertDialog、AlertDialogInitialFocus、rememberInitialScreenFocusRequester）
 [OUTPUT]: 导出 TvFocusTest（首焦点落在首个操作、D-pad 上下方向键在列表间移动焦点、D-pad 中心键激活聚焦按钮、二级弹窗打开后聚焦确认按钮且关闭归还触发按钮焦点，4 个 TV/遥控器焦点仪器测试；每个用例前先唤醒屏幕、解除锁屏并收起通知栏，等待焦点失败时附带设备取证）
-[POS]: androidTest 的 TV 焦点与遥控器按键套件。经 ComponentActivity 宿主与 Keyboard 输入模式提供确定性键盘/TV 语义，验证共享初始焦点辅助、方向遍历、按键激活与 AppAlertDialog 焦点归还；用例显式建立窗口焦点前提，不依赖模拟器 ambient 状态；等待焦点失败时附带焦点窗口、顶层 Activity 与 logcat 尾部取证。
+[POS]: androidTest 的 TV 焦点与遥控器按键套件。经 ComponentActivity 宿主与 Keyboard 输入模式提供确定性键盘/TV 语义，验证共享初始焦点辅助、方向遍历、按键激活与 AppAlertDialog 焦点归还；用例显式建立窗口焦点前提（唤醒、解除锁屏、收起通知栏、关闭其他应用的无响应对话框），不依赖模拟器 ambient 状态；等待焦点失败时附带焦点窗口、顶层 Activity 与 logcat 尾部取证。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -65,8 +65,25 @@ class TvFocusTest {
         device.wakeUp()
         device.executeShellCommand("wm dismiss-keyguard")
         device.executeShellCommand("cmd statusbar collapse")
+        dismissSystemAnrDialogs(device)
         device.waitForIdle()
     }
+
+    /**
+     * 模拟器桌面过载无响应时，系统弹出的「Application Not Responding」对话框（android 包）会持有窗口焦点，
+     * 被测 Activity 虽在前台却拿不到焦点。结束无响应的那个应用即可关闭对话框；被测应用自身无响应时不处理。
+     */
+    private fun dismissSystemAnrDialogs(device: UiDevice) {
+        repeat(MAX_ANR_DIALOG_DISMISSALS) {
+            val anrPackage = currentAnrDialogPackage(device) ?: return
+            device.executeShellCommand("am force-stop $anrPackage")
+            device.waitForIdle()
+        }
+    }
+
+    private fun currentAnrDialogPackage(device: UiDevice): String? = device.executeShellCommand("dumpsys window").lineSequence()
+        .mapNotNull { line -> ANR_DIALOG_WINDOW_REGEX.find(line)?.groupValues?.get(1) }
+        .firstOrNull { it != InstrumentationRegistry.getInstrumentation().targetContext.packageName }
 
     @Test
     fun initial_focus_lands_on_first_action() {
@@ -253,6 +270,9 @@ class TvFocusTest {
     private fun hasNode(matcher: SemanticsMatcher): Boolean = composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 
     private companion object {
+        const val MAX_ANR_DIALOG_DISMISSALS = 3
+        val ANR_DIALOG_WINDOW_REGEX = Regex("""mCurrentFocus=Window\{.*Application Not Responding: ([A-Za-z0-9_.]+)\}""")
+
         val keyboardInputModeManager: InputModeManager = object : InputModeManager {
             override val inputMode: InputMode = InputMode.Keyboard
             override fun requestInputMode(inputMode: InputMode): Boolean = true

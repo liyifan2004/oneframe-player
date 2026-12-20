@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、AndroidJUnit4、ApplicationProvider、InstrumentationRegistry、PackageManager、AppWidgetManager、Intent/Uri/ComponentName、android.content.pm.ServiceInfo、PlaybackService、PlaybackMediaButtonReceiver、ScreenRecordingService、PlaybackTileService、ContinueWatchingWidgetProvider、ShortcutActions、MainActivity 与 androidx.test.uiautomator（UiDevice、By、Until）
 [OUTPUT]: 导出 SystemComponentsInstrumentedTest（静态快捷方式/深链/分享意图可解析到 MainActivity、MediaSession 播放服务与录屏服务清单声明及前台服务类型、挂件接收器非导出且忽略无令牌切换广播、UiAutomator 先唤醒屏幕、解除锁屏并收起通知栏再启动 oneframe 目录深链使 MainActivity 进入前台，失败时附带焦点窗口与 logcat 尾部取证，4 个系统集成交互仪器测试）
-[POS]: androidTest/system 的系统清单与组件集成测试。验证 Manifest intent-filter、服务导出与前台类型、挂件广播信任边界，以及经系统启动器打开深链宿主的端到端行为；深链用例显式建立设备可交互前提，失败信息带屏幕与前台包名、焦点窗口、顶层 Activity 与 logcat 尾部取证。
+[POS]: androidTest/system 的系统清单与组件集成测试。验证 Manifest intent-filter、服务导出与前台类型、挂件广播信任边界，以及经系统启动器打开深链宿主的端到端行为；深链用例显式建立设备可交互前提（唤醒、解除锁屏、收起通知栏、关闭其他应用的无响应对话框），失败信息带屏幕与前台包名、焦点窗口、顶层 Activity 与 logcat 尾部取证。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -224,6 +224,28 @@ class SystemComponentsInstrumentedTest {
         device.wakeUp()
         device.executeShellCommand("wm dismiss-keyguard")
         device.executeShellCommand("cmd statusbar collapse")
+        dismissSystemAnrDialogs(device)
         device.waitForIdle()
+    }
+
+    /**
+     * 模拟器桌面过载无响应时，系统弹出的「Application Not Responding」对话框（android 包）会持有窗口焦点，
+     * 被测 Activity 虽在前台却拿不到焦点。结束无响应的那个应用即可关闭对话框；被测应用自身无响应时不处理。
+     */
+    private fun dismissSystemAnrDialogs(device: UiDevice) {
+        repeat(MAX_ANR_DIALOG_DISMISSALS) {
+            val anrPackage = currentAnrDialogPackage(device) ?: return
+            device.executeShellCommand("am force-stop $anrPackage")
+            device.waitForIdle()
+        }
+    }
+
+    private fun currentAnrDialogPackage(device: UiDevice): String? = device.executeShellCommand("dumpsys window").lineSequence()
+        .mapNotNull { line -> ANR_DIALOG_WINDOW_REGEX.find(line)?.groupValues?.get(1) }
+        .firstOrNull { it != packageName }
+
+    private companion object {
+        const val MAX_ANR_DIALOG_DISMISSALS = 3
+        val ANR_DIALOG_WINDOW_REGEX = Regex("""mCurrentFocus=Window\{.*Application Not Responding: ([A-Za-z0-9_.]+)\}""")
     }
 }
