@@ -110,20 +110,23 @@ val AmoledBlackPalette: AppColors = appDesignPalette(AppThemeMode.BLACK, AppAcce
 val AppTransparent: Color = Color.Transparent
 
 /**
- * 无缩略图时的生成封面配色。每组为「底色 + 斜切第二色」，全部取暖调与自然色，不含蓝色系。
- * 封面是内容的替身，不是界面骨架，所以允许双色；同一名称始终得到同一组颜色。
+ * 无缩略图时的生成封面配色。每组为「底色 + 斜切第二色」，全部为中性灰阶极弱渐变，
+ * 不使用强调色或任何高饱和色；同一名称始终得到同一组颜色。
  */
 object PlaceholderCoverTokens {
-    // 封面配色是内容色而不是魔法数字：一组组颜色字面量在这里集中定义，界面只按名称取用。
+    // 封面配色是组件层 token：一组组中性灰字面量在这里集中定义，界面只按名称取用。
     @Suppress("MagicNumber")
     val palettes: List<Pair<Color, Color>> = listOf(
-        Color(0xFFB4502F) to Color(0xFF7E2F1C),
-        Color(0xFFC2903A) to Color(0xFF87581E),
-        Color(0xFF3F7A5A) to Color(0xFF1F4A35),
-        Color(0xFFC96F45) to Color(0xFF8A3E22),
-        Color(0xFF9A4B6C) to Color(0xFF5B2239),
-        Color(0xFF7C8442) to Color(0xFF4B5325),
+        Color(0xFF4A4845) to Color(0xFF353331),
+        Color(0xFF403E3B) to Color(0xFF2C2A28),
+        Color(0xFF54514D) to Color(0xFF3B3936),
+        Color(0xFF3A3835) to Color(0xFF272624),
+        Color(0xFF4F4C48) to Color(0xFF383633),
+        Color(0xFF44423F) to Color(0xFF2E2D2B),
     )
+
+    /** 生成封面上的弱化图标色：中性半透明白，避免抢占内容注意力。 */
+    val iconTint: Color = Color.White.copy(alpha = 0.52f)
 }
 
 object MediaOverlayTokens {
@@ -199,6 +202,9 @@ object MediaOverlayTokens {
     /** 媒体暗遮罩上的主按钮底色与内容色：全主题固定白底 + 深墨内容，边界与文字 ≥4.5:1。 */
     val OverlayPrimaryBackground = Color.White
     val OverlayPrimaryContent = PlayIconInk
+
+    /** 媒体暗遮罩上次操作按钮的 1dp 发丝描边：中性半透明白，不引入强调色。 */
+    val OverlayHairline = Color.White.copy(alpha = 0.40f)
 
     /**
      * 首页继续观看 Hero 的四段黑遮罩色标（位置 0..1 → alpha），取自 scrimStrong 与 scrimDense。

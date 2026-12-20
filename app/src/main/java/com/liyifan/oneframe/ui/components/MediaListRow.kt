@@ -292,7 +292,7 @@ private fun MediaListRowMain(
                             query = highlightQuery,
                             style = AppTextStyles.item,
                             color = palette.textPrimary,
-                            highlightColor = palette.accentSoft,
+                            highlightColor = palette.surfaceSunken,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),

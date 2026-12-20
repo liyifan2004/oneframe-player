@@ -367,9 +367,10 @@ class UpdateBannerLayoutGateTest {
     fun update_error_ui_uses_neutral_tokens_and_clears_transient_errors_on_leave() {
         val update = codeOf("ui/update/UpdatePrompt.kt")
         val bannerTint = Regex(
-            """tint = if \(kind == UpdateGlobalBannerKind\.ERROR\) \{\s*appColors\.(\w+)""",
+            """Icon\([^)]*tint = appColors\.(\w+)""",
+            RegexOption.DOT_MATCHES_ALL,
         ).find(update)?.groupValues?.get(1)
-        assertEquals("横幅错误图标必须使用中性 textSecondary，不得使用红色 error", "textSecondary", bannerTint)
+        assertEquals("横幅图标统一使用中性 textSecondary，不得使用红色 error 或强调色", "textSecondary", bannerTint)
         val statusColor = Regex(
             """color = if \(state\.hasError\) \{\s*appColors\.(\w+)""",
         ).find(update)?.groupValues?.get(1)
