@@ -86,6 +86,7 @@ internal fun TagsSearchField(
                         onClearQuery()
                         runCatching { focusRequester.requestFocus() }
                     },
+                    tooltip = stringResource(R.string.tags_clear_search),
                 ) {
                     Icon(
                         imageVector = AppIcons.Close,
@@ -183,6 +184,7 @@ internal fun TagRow(
                 onClick = { onEdit(editFocusRequester) },
                 enabled = enabled,
                 modifier = Modifier.focusRequester(editFocusRequester),
+                tooltip = stringResource(R.string.tags_edit_content_description_format, tag.name),
             ) {
                 Icon(
                     imageVector = AppIcons.Edit,
@@ -197,6 +199,7 @@ internal fun TagRow(
                 onClick = { onDelete(deleteFocusRequester) },
                 enabled = enabled,
                 modifier = Modifier.focusRequester(deleteFocusRequester),
+                tooltip = stringResource(R.string.tags_delete_content_description_format, tag.name),
             ) {
                 Icon(
                     imageVector = AppIcons.DeleteOutline,

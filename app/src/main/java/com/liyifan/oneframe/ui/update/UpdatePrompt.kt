@@ -781,6 +781,7 @@ private fun UpdateStatusBanner(
                 AppFocusIconButton(
                     onClick = onDismiss,
                     modifier = Modifier.size(AppComponentTokens.IconButtonSize),
+                    tooltip = stringResource(R.string.update_banner_dismiss),
                 ) {
                     Icon(
                         imageVector = AppIcons.Close,
