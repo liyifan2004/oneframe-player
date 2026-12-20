@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 R.plurals 的移除摘要资源、data.undo（UndoRepository、UndoTable）、同包 MediaItemDao、MediaResumeLedger、UndoSummaryStrings、MediaRemovalSideEffects、MediaUndoSupport、UndoCaptureSupport、PlaybackProgressResult 与 MediaRemovalResult
 [OUTPUT]: 导出 internal 类 MediaRemovalUndoDelegate（removeMediaByIdsReversible、cleanupExpiredRemovedAssociations）
-[POS]: data 层目录批量可逆移除的撤销委托。注入撤销仓库时于单次 perform 事务内分块捕获 media_tags 与 media_items 前像、写恢复账本并删行，提交后由 MediaRepository 包装层经 MediaRemovalSideEffects 清缩略图并记录移除 URI；外挂字幕/歌词关联原地保留；空列表或无匹配条目短路，写库失败整体回滚并向上抛出。
+[POS]: data 层目录批量可逆移除的撤销委托。进入不可回滚点前先经 MediaRemovalSideEffects.recordRemoved 记录已加载条目的移除 URI（失败回滚时仍在库中的 URI 由清理分支无害修剪），注入撤销仓库时于单次 perform 事务内分块捕获 media_tags 与 media_items 前像、写恢复账本并删行，提交后由 MediaRepository 包装层经 MediaRemovalSideEffects.applyRemoved 清缩略图并刷新记账；外挂字幕/歌词关联原地保留；空列表或无匹配条目短路，写库失败整体回滚并向上抛出。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,8 +19,8 @@ internal class MediaRemovalUndoDelegate(
     private val sideEffects: MediaRemovalSideEffects,
 ) {
     /**
-     * 目录页批量可逆移除：单事务捕获 media_tags 与 media_items 前像、写恢复账本并删行，
-     * 提交后清理缩略图并记录移除 URI；空列表或无匹配条目短路不写日志；写库失败整体回滚并向上抛出。
+     * 目录页批量可逆移除：事务提交前先记录待移除 URI 的移除时间，再在单事务内捕获 media_tags 与 media_items 前像、
+     * 写恢复账本并删行，提交后由包装层清理缩略图并刷新记账；空列表或无匹配条目短路不写日志；写库失败整体回滚并向上抛出。
      */
     suspend fun removeMediaByIdsReversible(
         ids: Collection<Long>,
@@ -28,17 +28,22 @@ internal class MediaRemovalUndoDelegate(
     ): MediaRemovalResult {
         val uniqueIds = ids.distinct()
         if (uniqueIds.isEmpty()) return MediaRemovalResult(requestedCount = 0, removedCount = 0)
-        val undo = undoRepository
-        if (undo == null) return removeMediaByIdsReversibleDirect(uniqueIds, nowMs)
         val initialItems = loadUndoMediaItems(mediaItemDao, uniqueIds)
         if (initialItems.isEmpty()) return MediaRemovalResult(requestedCount = uniqueIds.size, removedCount = 0)
-        val summary = removalSummaryText(
-            strings = requireUndoSummaryStrings(summaryStrings),
-            foundCount = initialItems.size,
-            missingCount = uniqueIds.size - initialItems.size,
-        )
+        val undo = undoRepository
+        val summary = if (undo == null) {
+            null
+        } else {
+            removalSummaryText(
+                strings = requireUndoSummaryStrings(summaryStrings),
+                foundCount = initialItems.size,
+                missingCount = uniqueIds.size - initialItems.size,
+            )
+        }
+        sideEffects.recordRemoved(initialItems.map { item -> item.uri }.distinct(), nowMs)
+        if (undo == null) return removeMediaByIdsReversibleDirect(uniqueIds, initialItems, nowMs)
         return try {
-            removeItemsInUndoTransaction(undo, uniqueIds, nowMs, summary)
+            removeItemsInUndoTransaction(undo, uniqueIds, nowMs, checkNotNull(summary))
         } catch (aborted: RemovalUndoAbort) {
             aborted.result
         }
@@ -79,10 +84,9 @@ internal class MediaRemovalUndoDelegate(
 
     private suspend fun removeMediaByIdsReversibleDirect(
         uniqueIds: List<Long>,
+        items: List<MediaItemEntity>,
         nowMs: Long,
     ): MediaRemovalResult {
-        val items = loadUndoMediaItems(mediaItemDao, uniqueIds)
-        if (items.isEmpty()) return MediaRemovalResult(requestedCount = uniqueIds.size, removedCount = 0)
         resumeLedger.persistResumeStates(items, nowMs)
         var removedCount = 0
         for (chunk in items.map { it.id }.chunked(MEDIA_UNDO_ITEM_QUERY_CHUNK_SIZE)) {

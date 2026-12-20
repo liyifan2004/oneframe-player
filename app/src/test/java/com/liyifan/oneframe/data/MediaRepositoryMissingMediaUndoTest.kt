@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、test/testing.KotlinSourceScanner、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、runBlocking）、主源码 data（MediaLibraryDatabase、MediaAssociationSnapshotCodec、MediaAssociationSnapshotEntry、MediaRepository、ImportedFolderEntity、MediaItemEntity、MediaResumeStateEntity、MediaTagCrossRef、TagEntity、MediaAccessPermissionPolicy 无关的 MediaItemDao、SubtitleAssociationStore、LyricsAssociationStore、SubtitleAssociationAccess、LyricsAssociationAccess）与 data.undo（UndoRepository、UndoResult、UndoSnapshotKind）及 domain（MediaTagPair、MediaType、SubtitleAssociation）
-[OUTPUT]: 导出 MediaRepositoryMissingMediaUndoTest（失效媒体清理一次捕获并撤销恢复媒体行/标签关联/恢复账本前像与新增行/外挂字幕与歌词关联及自动匹配关闭标记、两次清理各自独立撤销且重复撤销幂等（含自定义 action 写入撤销日志）、删除注入失败事务回滚且无撤销记录、删库后 undo_log 写入失败回滚且外挂关联保持完整、无条目时不写撤销记录、关联快照编解码往返与非法载荷拒绝、外挂关联清理先于缩略图删除顺序门禁、外部清理失败不影响已提交结果与撤销记录，8 个用例）
+[OUTPUT]: 导出 MediaRepositoryMissingMediaUndoTest（失效媒体清理一次捕获并撤销恢复媒体行/标签关联/恢复账本前像与新增行/外挂字幕与歌词关联及自动匹配关闭标记、两次清理各自独立撤销且重复撤销幂等（含自定义 action 写入撤销日志）、删除注入失败事务回滚且无撤销记录、删库后 undo_log 写入失败回滚且外挂关联保持完整、无条目时不写撤销记录、关联快照编解码往返与非法载荷拒绝、外挂关联清理先于缩略图删除顺序门禁、可逆移除 applyRemoved 先记账后删缩略图顺序门禁、外部清理失败不影响已提交结果与撤销记录，9 个用例）
 [POS]: test/data 的失效媒体清理可逆性 Robolectric 单测。用真实内存 Room、真实 UndoRepository 与真实外挂关联存根验证 MediaRepository.removeMediaByIdsUndoable 的捕获、恢复与失败回滚语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -343,6 +343,25 @@ class MediaRepositoryMissingMediaUndoTest {
                 thumbnailIndex >= 0 &&
                 subtitleIndex < thumbnailIndex &&
                 lyricsIndex < thumbnailIndex,
+        )
+    }
+
+    @Test
+    fun apply_removed_records_ledger_before_slow_thumbnail_cache() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val source = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "data/MediaRemovalSideEffects.kt" }
+            .readText(Charsets.UTF_8)
+        val start = source.indexOf("suspend fun applyRemoved(")
+        val end = source.indexOf("\n    }", start)
+        assertTrue("找不到 applyRemoved 实现块", start >= 0 && end > start)
+        val block = source.substring(start, end)
+        val recordIndex = block.indexOf("recordRemoved(mediaUris, nowMs)")
+        val thumbnailIndex = block.indexOf("thumbnailStore?.remove(mediaUris)")
+        assertTrue(
+            "applyRemoved 必须先记录移除 URI 账本再删除缩略图，避免记账前进程被杀导致过期关联永不清理",
+            recordIndex >= 0 && thumbnailIndex >= 0 && recordIndex < thumbnailIndex,
         )
     }
 

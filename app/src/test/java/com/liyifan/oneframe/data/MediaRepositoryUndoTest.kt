@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、androidx.sqlite.db.SimpleSQLiteQuery、kotlinx.coroutines（runBlocking、Dispatchers、CoroutineScope、SupervisorJob）、test/testing（makeMediaItem）、主源码 data（MediaRepository、MediaLibraryDatabase、ImportedFolderEntity、MediaItemEntity、MediaItemDao、MediaResumeStateDao、TagDao、SubtitleAssociationAccess、LyricsAssociationAccess、RemovedMediaAssociationAccess、UndoSummaryStrings、AndroidUndoSummaryStrings）、data.undo（UndoRepository、UndoResult）与 domain.SubtitleAssociation
-[OUTPUT]: 导出 MediaRepositoryUndoTest（可逆方法合并到父级新父级与复用父级撤销恢复并生成含媒体数与目标名的摘要、批量可逆移除撤销与外挂关联保留及过期清理、可逆重置进度/已看/未看/隐藏撤销恢复、合并与移除中途失败整体回滚且无撤销记录、无变化短路不写撤销日志、旧公开方法直写不产生撤销记录、无运行中导入时 cancelImportFolders 返回 false、AndroidUndoSummaryStrings 资源解析）
+[OUTPUT]: 导出 MediaRepositoryUndoTest（可逆方法合并到父级新父级与复用父级撤销恢复并生成含媒体数与目标名的摘要、批量可逆移除撤销与外挂关联保留及过期清理、可逆移除提交前记账使包装层副作用缺失仍能清理过期关联、可逆重置进度/已看/未看/隐藏撤销恢复、合并与移除中途失败整体回滚且无撤销记录且账本记录可无害修剪、无变化短路不写撤销日志、旧公开方法直写不产生撤销记录、无运行中导入时 cancelImportFolders 返回 false、AndroidUndoSummaryStrings 资源解析）
 [POS]: test/data 的 MediaRepository 撤销语义 Robolectric 内存 Room 集成测试。用真实 Room 事务、DAO 与 UndoRepository 验证 D1–D3 数据层可逆操作（…Reversible）的前像捕获、跨表恢复、软删除与失败原子性，并锁定旧公开方法不写撤销日志。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -436,8 +436,59 @@ class MediaRepositoryUndoTest {
         assertEquals(1, database.tagDao().getCrossRefsForMedia(listOf(item.id)).size)
         assertNull(database.mediaResumeStateDao().getByPathKey("Movies/one.mp4"))
         assertNull("失败移除不得写入撤销记录", undoRepository.pendingRecovery())
-        assertTrue("失败移除不得记录软删除账本", removedStore.readRemovedAt().isEmpty())
+        assertEquals(
+            "事务提交前已记录待移除 URI 的账本，失败回滚时由清理分支无害修剪",
+            mapOf(item.uri to currentTime),
+            removedStore.readRemovedAt(),
+        )
+        repository.cleanupExpiredRemovedAssociations(currentTime + UndoRepository.UNDO_TTL_MILLIS + 1L)
+        assertTrue("仍在媒体库中的 URI 账本记录必须被修剪", removedStore.readRemovedAt().isEmpty())
         assertEquals("失败移除不得删除字幕关联", subtitle("one"), subtitleStore.get(item.uri))
+    }
+
+    @Test
+    fun removal_ledger_is_recorded_before_commit_so_missing_side_effects_still_clean_expired_associations() = runBlocking {
+        val folderId = insertFolder("Movies", "Movies")
+        val item = insertItem(folderId, "content://test/crash", "crash.mp4", "crash.mp4", "")
+        subtitleStore.put(item.uri, subtitle("crash"))
+        lyricsStore.put(item.uri, "content://lyrics/crash.lrc")
+        val sideEffects = MediaRemovalSideEffects(
+            thumbnailStore = null,
+            subtitleAssociationStore = subtitleStore,
+            lyricsAssociationStore = lyricsStore,
+            removedMediaAssociationStore = removedStore,
+            associationDispatcher = Dispatchers.Unconfined,
+        )
+        val delegate = MediaRemovalUndoDelegate(
+            mediaItemDao = database.mediaItemDao(),
+            resumeLedger = MediaResumeLedger(
+                folderDao = database.importedFolderDao(),
+                mediaItemDao = database.mediaItemDao(),
+                tagDao = database.tagDao(),
+                resumeStateDao = database.mediaResumeStateDao(),
+            ),
+            undoRepository = undoRepository,
+            summaryStrings = summaryStrings,
+            sideEffects = sideEffects,
+        )
+
+        val result = delegate.removeMediaByIdsReversible(listOf(item.id), nowMs = currentTime)
+
+        assertEquals(1, result.removedCount)
+        assertNull(database.mediaItemDao().getById(item.id))
+        assertEquals(
+            "事务提交前必须先记录移除 URI 账本，即使包装层副作用未执行",
+            mapOf(item.uri to currentTime),
+            removedStore.readRemovedAt(),
+        )
+        assertEquals("字幕关联原地保留", subtitle("crash"), subtitleStore.get(item.uri))
+        assertEquals("content://lyrics/crash.lrc", lyricsStore.get(item.uri))
+
+        repository.cleanupExpiredRemovedAssociations(currentTime + UndoRepository.UNDO_TTL_MILLIS)
+
+        assertNull("超过撤销窗口后过期字幕关联被清理", subtitleStore.get(item.uri))
+        assertNull("超过撤销窗口后过期歌词关联被清理", lyricsStore.get(item.uri))
+        assertTrue(removedStore.readRemovedAt().isEmpty())
     }
 
     @Test
