@@ -1,13 +1,14 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/update/UpdatePrompt.kt 与 strings_update 中英资源
-[OUTPUT]: 导出 UpdateRound12AccessibilityTest（更新就绪弹窗正文限高可滚动并避让 IME、横幅与设置卡进度条补充上下文 contentDescription 与进度 stateDescription、资源键中英完整，2 个用例）
-[POS]: test/ui/update 的第十二轮无障碍与大字布局回归门禁。锁定 200% 字号与软键盘下按钮可达，TalkBack 朗读下载进度上下文而非仅百分比。
+[OUTPUT]: 导出 UpdateRound12AccessibilityTest（更新就绪弹层经 AppBottomSheet 内容区滚动且不自行限高/嵌套滚动/imePadding、忽略与移动数据确认改用 AppConfirmSheet 且关闭经 rememberFocusReturnOnDismiss 归还焦点、保留标题 heading 与正文 polite liveRegion、横幅与设置卡进度条补充上下文 contentDescription 与进度 stateDescription、资源键中英完整，2 个用例）
+[POS]: test/ui/update 的第十二轮无障碍与大字布局回归门禁。锁定弹层滚动与焦点归还统一由共享组件承担、TalkBack 朗读下载进度上下文而非仅百分比。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.update
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -31,16 +32,37 @@ class UpdateRound12AccessibilityTest {
     }
 
     @Test
-    fun ready_prompt_body_is_bounded_and_scrollable_with_ime_padding() {
+    fun ready_prompt_uses_bottom_sheet_scroll_without_nested_bounds() {
         val code = codeOf("ui/update/UpdatePrompt.kt")
         assertTrue(
-            "更新就绪弹窗正文必须限高并可滚动",
-            code.contains("heightIn(max = AppLayout.dialogMaxHeight)") &&
-                code.contains("verticalScroll(rememberScrollState())"),
+            "更新就绪弹层必须由 AppBottomSheet 承载并声明 paneTitle",
+            code.contains("AppBottomSheet(") &&
+                code.contains("paneTitle = promptTitle"),
+        )
+        assertFalse(
+            "更新弹层不得再使用居中 AppAlertDialog",
+            code.contains("AppAlertDialog("),
         )
         assertTrue(
-            "更新弹窗正文须预留 IME 内边距避免软键盘遮挡按钮",
-            Regex("""imePadding\(\)""").findAll(code).count() >= 2,
+            "忽略确认与移动数据确认必须改用 AppConfirmSheet",
+            Regex("""AppConfirmSheet\(""").findAll(code).count() >= 2 &&
+                code.contains("AppConfirmSheetTexts("),
+        )
+        assertFalse(
+            "弹层正文不得自行限高、嵌套滚动或叠加 imePadding，滚动与最大 90% 高度由 AppBottomSheet 内容区统一承担",
+            code.contains("AppLayout.dialogMaxHeight") ||
+                code.contains("verticalScroll(") ||
+                code.contains("imePadding("),
+        )
+        val host = code.substring(code.indexOf("fun UpdatePromptHost("), code.indexOf("fun UpdateStatusBannerHost("))
+        assertTrue(
+            "更新就绪弹层保留标题 heading 与正文 polite liveRegion 语义",
+            host.contains("heading()") && host.contains("liveRegion = LiveRegionMode.Polite"),
+        )
+        assertTrue(
+            "忽略确认与四处移动数据确认关闭后焦点归还统一经 rememberFocusReturnOnDismiss",
+            Regex("""rememberFocusReturnOnDismiss\(""").findAll(code).count() >= 5 &&
+                !code.contains("returnFocusRequester"),
         )
     }
 
