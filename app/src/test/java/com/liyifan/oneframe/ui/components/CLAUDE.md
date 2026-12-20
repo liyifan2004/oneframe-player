@@ -4,6 +4,7 @@ parent: ../CLAUDE.md
 members:
   AppButtonTest.kt: AppButton Robolectric + Compose UI 测试（四变体点击与触觉档映射、禁用/加载不触发点击与触觉、状态描述语义、internal 内容色纯规则 token 断言），经 CompositionLocalProvider 注入记录用 AppHapticsController
   AppConfirmSheetTest.kt: AppConfirmSheet Robolectric + Compose UI 测试（默认焦点在取消按钮、取消点击触发 onDismiss 与 TAP 触觉、破坏确认按钮触发 onConfirm 与 DESTRUCTIVE 触觉、确认中禁用确认并保留加载态、标题 heading 与正文 body 且正文 polite liveRegion、弹层根按 texts.title 声明 paneTitle、确认按钮可选 stateDescription、确认中取消禁用且遮罩/下滑/取消不触发关闭，8 个用例）
+  AppAlertDialogTest.kt: AppAlertDialog 滑动关闭 Robolectric + Compose UI 行为测试（上滑/左滑/右滑超过 48dp 阈值在退出动画结束后回调、MotionDurationScale 为 0 时同步回调、未过阈值回弹后仍可再滑关闭、下滑不关闭、可滚动正文拖动只滚动不关闭、SelectionContainer 内子组件消费的文本选择/光标拖拽不关闭、按钮点击与遮罩点击照旧、两个关闭属性都为 false 时滑动不关闭、忙碌守卫拒绝关闭只回调一次且归位后可再次滑动，11 个用例）
   AppBottomSheetTest.kt: AppBottomSheet Robolectric + Compose UI 行为测试（拖柄下滑超阈值关闭、内容在顶部时下滑关闭、内容未到顶部时只滚动不关闭、内容滚回顶部后继续下滑关闭、未过阈值回弹不关闭、点遮罩关闭、退出动画结束后才回调 onDismissRequest、拖拽发起退出动画同样先播后回调、dismissEnabled=false 忽略拖拽与遮罩、系统动效缩放为 0 时同步复位并回调、退出位移从拖拽偏移开始且单调不减，11 个用例）
   AppControlsTest.kt: AppSwitch 与 AppCheckbox Robolectric + Compose UI 测试（开关切换、三态语义、Role、SELECT 触觉、禁用不触发与颜色解析纯规则 token 断言）
   AppIconButtonTest.kt: AppIconButton Robolectric + Compose UI 测试（hint 必填源码断言、hint 同时作 contentDescription 与 Role.Button、点击触发 TAP 触觉、长按 400ms 显示 AppHintBubble、禁用不点击不触觉）
