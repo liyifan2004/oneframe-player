@@ -9,4 +9,5 @@ members:
   FakePlayerBackend.kt: 基于 java.lang.reflect.Proxy 的 Player 替身（记录调用方法名、维护 listener 列表、可配置 availableCommands/currentMediaItem/durationMs，未识别方法按返回类型给零值），供队列适配器与后台播放结束协调器纯 JVM 单测使用
   KotlinSourceScanner.kt: 门禁测试共用词法扫描器（resolveMainJavaDir/kotlinSources/relativePath、保留行号注释剥离 stripComments、注释与字符串遮蔽 maskNonCode、跳过声明的 callBlocks 与 trailingLambdaBlocks、contentDescription 非空与 semantics 块判定、顶层命名参数检测、playerScreenLayoutSource 聚合播放页拆分后的布局源码）
   KotlinSourceScannerTest.kt: 扫描器正反例自测（行注释/嵌套块注释/字符串保留、遮蔽长度与括号、字符串内括号与尾随 lambda 调用块、空描述/null/空白字符串判定、semantics 块与顶层命名参数）
+  HintGateAnalyzer.kt: 图标说明门禁分析器（具名图标组件 hint/tooltip/clearHint 与 AppTooltip label 收集、R.string 与字面量非空校验、局部 val 与函数参数调用方追踪、clickable 承载无文字图标入口及包装组件调用扫描，含 values* 字符串资源解析）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

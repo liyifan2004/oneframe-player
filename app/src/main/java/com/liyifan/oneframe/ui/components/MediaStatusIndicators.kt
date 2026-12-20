@@ -1,15 +1,19 @@
 /*
-[INPUT]: 依赖 Compose foundation（border、background、clickable、clip、布局 FlowRow/Box/Row/Spacer/padding/size/width/widthIn）、Material3（Icon、MaterialTheme、Text、minimumInteractiveComponentSize）、语义（Role、contentDescription、semantics）、runtime.Composable、ui.res.stringResource、R.string 的 media_* 与 components_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（tabular、AppComponentTokens、AppIconSize、AppIcons、AppRadii、AppTextStyles、Spacing、appDesignPalette）与同包 HapticTier、LocalAppHaptics
+[INPUT]: 依赖 Compose foundation（ExperimentalFoundationApi、LocalIndication、border、background、combinedClickable、hoverable、interaction.MutableInteractionSource、clip、布局 FlowRow/Box/Row/Spacer/padding/size/width/widthIn）、Material3（Icon、MaterialTheme、Text、minimumInteractiveComponentSize）、语义（Role、contentDescription、semantics）、runtime（Composable、remember）、ui.res.stringResource、R.string 的 media_* 与 components_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（tabular、AppComponentTokens、AppIconSize、AppIcons、AppRadii、AppTextStyles、Spacing、appDesignPalette）与同包 HapticTier、LocalAppHaptics、HintBubblePopup、ProvideHintLongPressTimeout、rememberHintVisibilityState
 [OUTPUT]: 导出 WatchStatusBadge（micro 等宽单行徽标：已完看 Check + accentSoft/onAccentSoft，播放中仅文本 + surfaceSunken/textPrimary，不借 PlayArrow）、MediaTagChips（accentSoft/onAccentSoft 标签芯片、Sell 标签图标与最多 2 个标签 +N、FlowRow 窄列自动换行、点击 tap 触觉）、watchStatusLabel 可组合函数与 internal resolveWatchStatusBadgeStatus 纯规则（均接受可选 lastPlayedAt 委托 MediaWatchStatusPolicy）
-[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「播放中 N%/已播完」等宽数字徽标与最多 2 个自定义标签：未看为默认态由 resolveWatchStatusBadgeStatus 返回 null 不渲染徽标以降低视觉噪音；已完看使用 accentSoft 容器 + onAccentSoft 文字与 Check 图标；播放中为 surfaceSunken + textPrimary 纯文本，不再借 PlayArrow 表达状态；非交互状态徽标仅用底色 + 图标不描边；可点击标签与添加入口保留 borderControl 1dp 描边标识可操作性；徽标文字统一 micro 字阶单行 Ellipsis；标签行经 FlowRow 在窄列换行不裁切；可点击标签的 onClickLabel 说明「编辑标签：{标签名}」，已有标签时添加入口使用 AppIcons.Add 图标且可访问名称为「添加标签」，外层热区 ≥48dp 且相邻可点控件间距 8dp。
+[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「播放中 N%/已播完」等宽数字徽标与最多 2 个自定义标签：未看为默认态由 resolveWatchStatusBadgeStatus 返回 null 不渲染徽标以降低视觉噪音；已完看使用 accentSoft 容器 + onAccentSoft 文字与 Check 图标；播放中为 surfaceSunken + textPrimary 纯文本，不再借 PlayArrow 表达状态；非交互状态徽标仅用底色 + 图标不描边；可点击标签与添加入口保留 borderControl 1dp 描边标识可操作性；徽标文字统一 micro 字阶单行 Ellipsis；标签行经 FlowRow 在窄列换行不裁切；可点击标签的 onClickLabel 说明「编辑标签：{标签名}」，已有标签时添加入口使用 AppIcons.Add 图标且可访问名称为「添加标签」，外层热区 ≥48dp 且相邻可点控件间距 8dp；无文字添加入口经 TagChipHitTarget 的 hint 走 rememberHintVisibilityState + ProvideHintLongPressTimeout + hoverable + combinedClickable(onLongClick) + HintBubblePopup 长按 400ms 或悬停 500ms 显示说明气泡。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -25,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -206,7 +211,7 @@ fun MediaTagChips(
                 }
             }
         } else if (onEditTags != null) {
-            TagChipHitTarget(onClick = onEditTags, descriptionText = addTagLabel) {
+            TagChipHitTarget(onClick = onEditTags, descriptionText = addTagLabel, hint = addTagLabel) {
                 val shape = AppRadii.pill
                 Box(
                     modifier = Modifier
@@ -234,11 +239,13 @@ fun MediaTagChips(
  * 小胶囊标签的可点击热区槽：视觉内容保持原尺寸居中，外层保证至少 48dp 触控热区，点击触发 tap 触觉。
  * 不可点击时直接渲染视觉内容，不改变非交互标签的布局密度。
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TagChipHitTarget(
     onClick: (() -> Unit)?,
     onClickLabel: String? = null,
     descriptionText: String? = null,
+    hint: String? = null,
     content: @Composable () -> Unit,
 ) {
     if (onClick == null) {
@@ -246,27 +253,44 @@ private fun TagChipHitTarget(
         return
     }
     val haptics = LocalAppHaptics.current
-    Box(
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .then(
-                if (descriptionText != null) {
-                    Modifier.semantics { this.contentDescription = descriptionText }
-                } else {
-                    Modifier
-                },
-            )
-            .clickable(
-                role = Role.Button,
-                onClickLabel = onClickLabel,
-                onClick = {
-                    haptics.perform(HapticTier.TAP)
-                    onClick()
-                },
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
+    val interactionSource = remember { MutableInteractionSource() }
+    val indication = LocalIndication.current
+    val hintState = rememberHintVisibilityState(interactionSource, !hint.isNullOrBlank())
+    val onLongClick: (() -> Unit)? = if (hint.isNullOrBlank()) {
+        null
+    } else {
+        { hintState.show() }
+    }
+    ProvideHintLongPressTimeout {
+        Box(
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .then(
+                    if (descriptionText != null) {
+                        Modifier.semantics { this.contentDescription = descriptionText }
+                    } else {
+                        Modifier
+                    },
+                )
+                .hoverable(interactionSource)
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = indication,
+                    role = Role.Button,
+                    onClickLabel = onClickLabel,
+                    onLongClick = onLongClick,
+                    onClick = {
+                        haptics.perform(HapticTier.TAP)
+                        onClick()
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+            if (hintState.visible && !hint.isNullOrBlank()) {
+                HintBubblePopup(text = hint)
+            }
+        }
     }
 }
 
