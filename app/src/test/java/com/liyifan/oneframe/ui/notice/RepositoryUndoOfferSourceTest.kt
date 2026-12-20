@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、first、flow、toList）；依赖主源码 data（ImportedFolderEntity、MediaItemEntity、MediaLibraryDatabase、MediaType）与 data.undo（UndoRepository、UndoResult、UndoTable）与同包 AppNotice、AppNoticeBus、AppNoticeTone、RepositoryUndoOfferSource、UndoOfferUi、mapUndoOffers 与 util（AppLog、AppLogLevel、AppLogWriter）
-[OUTPUT]: 导出 RepositoryUndoOfferSourceTest（记录与待恢复映射为 UndoOfferUi、多条待恢复按新到旧与上限映射、撤销成功后不投递提示、撤销失败时投递 danger 提示、合并后父文件夹新增内容导致的撤销失败投递专用提示、仓库抛非 SQLite 异常时单条与多条待恢复记 warning 返回 null/空列表、offers 上游抛异常时记 warning 正常结束，8 个用例）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、first、flow、toList）；依赖主源码 data（ImportedFolderEntity、MediaItemEntity、MediaLibraryDatabase、MediaTagRepository、MediaType）与 data.undo（UndoRepository、UndoResult、UndoTable）与同包 AppNotice、AppNoticeBus、AppNoticeTone、RepositoryUndoOfferSource、UndoOfferUi、mapUndoOffers 与 util（AppLog、AppLogLevel、AppLogWriter）
+[OUTPUT]: 导出 RepositoryUndoOfferSourceTest（记录与待恢复映射为 UndoOfferUi、多条待恢复按新到旧与上限映射、撤销成功后不投递提示、撤销失败时投递 danger 提示、合并后父文件夹新增内容导致的撤销失败投递专用提示、标签撤销同名冲突失败投递专用提示、仓库抛非 SQLite 异常时单条与多条待恢复记 warning 返回 null/空列表、offers 上游抛异常时记 warning 正常结束，9 个用例）
 [POS]: test/ui/notice 的撤销接线测试。锁定提示宿主消费的撤销来源与真实撤销仓库字段一致，且失败与数据库异常均不静默、不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -17,6 +17,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaLibraryDatabase
+import com.liyifan.oneframe.data.MediaTagRepository
 import com.liyifan.oneframe.data.TagEntity
 import com.liyifan.oneframe.data.undo.UndoRepository
 import com.liyifan.oneframe.data.undo.UndoTable
@@ -125,6 +126,29 @@ class RepositoryUndoOfferSourceTest {
         assertEquals("undo-failed-$logId", notice?.id)
         assertEquals(
             R.string.notice_undo_failed_folder_not_empty,
+            (notice?.text as? AppNoticeText.Resource)?.resId,
+        )
+    }
+
+    @Test
+    fun failed_undo_from_tag_name_conflict_posts_specific_notice() = runBlocking {
+        val tagId = database.tagDao().insertTag(TagEntity(name = "动作", createdAt = 1L))
+        repository.perform(summary = SUMMARY, action = MediaTagRepository.ACTION_DELETE_TAG) {
+            captureDeleted(UndoTable.TAGS, "id = ?", listOf(tagId))
+            database.tagDao().deleteTag(tagId)
+        }
+        repository.registerUndoPrecondition(MediaTagRepository.ACTION_DELETE_TAG) {
+            MediaTagRepository.FAILURE_REASON_TAG_NAME_TAKEN
+        }
+        val logId = requireNotNull(repository.pendingRecovery()).id
+
+        source.undo(logId)
+
+        val notice = AppNoticeBus.controller.current.value
+        assertEquals(AppNoticeTone.DANGER, notice?.tone)
+        assertEquals("undo-failed-$logId", notice?.id)
+        assertEquals(
+            R.string.notice_undo_failed_tag_name_taken,
             (notice?.text as? AppNoticeText.Resource)?.resId,
         )
     }

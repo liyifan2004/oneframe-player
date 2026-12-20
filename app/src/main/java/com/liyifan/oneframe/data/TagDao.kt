@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room Dao、Insert、OnConflictStrategy、Query、Transaction 注解与协程 Flow；依赖 domain.TagSummary、domain.MediaTagPair 与 domain.TagMergeStats
-[OUTPUT]: 导出 MediaTagName（媒体 id 与标签名行）、TagDao 接口（标签摘要观察与快照查询、全部媒体标签对观察、全部媒体标签名查询、按名/按 id 查询、批量按名查询、单条与批量 IGNORE 插入标签、重命名、删除、关联查询、关联 IGNORE 批量插入、按媒体集合与标签集合删除关联、事务合并标签 mergeTag）
-[POS]: data 层的标签与媒体标签关联访问边界。仅被 MediaRepository 使用；摘要查询 LEFT JOIN media_tags 统计每个标签的媒体数；全部关联对 Flow 供目录页响应式标签筛选；全部媒体标签名查询 JOIN tags 供媒体库备份导出；getByNames/insertTags 支撑备份导入的批量按名复用与新建（IGNORE 处理唯一名冲突）；关联插入采用 IGNORE 去重；删除标签与删除媒体由外键级联清理关联；mergeTag 在同一事务内校验来源与目标存在、统计来源媒体数、用 INSERT OR IGNORE 复制来源关联到目标后删除来源标签。
+[OUTPUT]: 导出 MediaTagName（媒体 id 与标签名行）、TagDao 接口（标签摘要观察与快照查询、全部媒体标签对观察、全部媒体标签名查询、按名/按 id 查询、批量按名查询、单条与批量 IGNORE 插入标签、重命名、删除、关联查询、关联 IGNORE 批量插入、按媒体集合与标签集合删除关联、查询拥有来源标签但缺少目标标签的媒体 id getMediaIdsOnlyInSourceTag、事务合并标签 mergeTag）
+[POS]: data 层的标签与媒体标签关联访问边界。仅被 MediaRepository 使用；摘要查询 LEFT JOIN media_tags 统计每个标签的媒体数；全部关联对 Flow 供目录页响应式标签筛选；全部媒体标签名查询 JOIN tags 供媒体库备份导出；getByNames/insertTags 支撑备份导入的批量按名复用与新建（IGNORE 处理唯一名冲突）；关联插入采用 IGNORE 去重；删除标签与删除媒体由外键级联清理关联；getMediaIdsOnlyInSourceTag 供可逆合并只登记合并真正新增的目标关联；mergeTag 在同一事务内校验来源与目标存在、统计来源媒体数、用 INSERT OR IGNORE 复制来源关联到目标后删除来源标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -98,6 +98,15 @@ interface TagDao {
             "WHERE sourceRef.tagId = :sourceId AND targetRef.tagId = :targetId",
     )
     suspend fun countSharedMedia(sourceId: Long, targetId: Long): Int
+
+    /** 查询拥有来源标签但尚未拥有目标标签的媒体 id，供可逆合并只登记真正新增的目标关联。 */
+    @Query(
+        "SELECT sourceRef.mediaId FROM media_tags AS sourceRef " +
+            "WHERE sourceRef.tagId = :sourceId AND NOT EXISTS (" +
+            "SELECT 1 FROM media_tags AS targetRef " +
+            "WHERE targetRef.mediaId = sourceRef.mediaId AND targetRef.tagId = :targetId)",
+    )
+    suspend fun getMediaIdsOnlyInSourceTag(sourceId: Long, targetId: Long): List<Long>
 
     /** 将来源标签的全部媒体关联复制到目标标签，已存在的主键冲突由 IGNORE 跳过。 */
     @Query(

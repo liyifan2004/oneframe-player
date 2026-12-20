@@ -8,14 +8,14 @@ members:
   about/CLAUDE.md: 关于页单元测试子包（LazyColumn 稳定 contentType 源码门禁）
   components/CLAUDE.md: 通用组件单元测试子包（新设计契约组件 AppButton/AppConfirmSheet/AppControls/AppIconButton/AppTextField/EmptyState/FoundationComponentsUi/MediaListRow/SectionHeader 交互与 token 测试、共享排序/播放队列菜单与撤销 Snackbar 收敛门禁、M3U 导出控制器纯逻辑、TV 组件准入纯规则与第一阶段源码门禁）
   favorites/CLAUDE.md: 收藏页单元测试子包（可见收藏展平、播放顺序、行紧凑规则与 FavoritesViewModel 单测）
-  hidden/CLAUDE.md: 隐藏媒体单元测试子包（隐藏媒体行紧凑规则单测）
+  hidden/CLAUDE.md: 隐藏媒体单元测试子包（隐藏页可逆恢复与全局提示源码门禁、HiddenMediaViewModel 单测、隐藏媒体行紧凑规则单测）
   folder/CLAUDE.md: 目录页单元测试子包（可逆操作直连数据层与全局提示通道、多选底栏行为、目录浏览纯规则与源码门禁、FolderViewModel 单测）
   history/CLAUDE.md: 播放历史单元测试子包（单条移除撤销快照与提示文案、HistoryViewModel 单测）
   importflow/CLAUDE.md: 导入页单元测试子包（文件夹行无障碍状态描述映射、ImportUiState 派生状态单测）
   settings/CLAUDE.md: 设置页单元测试子包（缩略图缓存大小格式化）
   search/CLAUDE.md: 搜索页单元测试子包（SearchViewModel 防抖/筛选/回滚/历史单测）
   screenshots/CLAUDE.md: Roborazzi golden 截图回归子包（浅深 Zinc 主题首页/目录网格/设置概览/音频播放页 + 搜索页/视频控制层/音轨字幕弹层/目录空态/首页错误态/首页 RTL，72 张 golden 校验）
-  tags/CLAUDE.md: 标签页单元测试子包（TagsViewModel 校验/防重/合并单测）
+  tags/CLAUDE.md: 标签页单元测试子包（TagsViewModel 成功不发页面消息与失败消息、合并校验、页面全局提示与无删除确认弹窗源码门禁）
   update/CLAUDE.md: 更新错误映射单元测试子包（结构化错误详情解析与资源映射、更新提示决策矩阵）
   a11y/CLAUDE.md: 无障碍源码门禁子包（Icon contentDescription、图标按钮可访问名称与焦点环包装扫描）
   theme/CLAUDE.md: ui/theme 契约测试子包（4 模式 × 3 强调色新色板对比度、色板工厂与旧主题映射、legacy 别名、字阶、形状、动效与资源一致性断言）
