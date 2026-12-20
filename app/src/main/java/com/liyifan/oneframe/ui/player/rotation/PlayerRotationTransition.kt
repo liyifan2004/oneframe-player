@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation.core（Animatable、SpringSpec、VectorConverter）、Compose ui（Modifier、ModifierNodeElement、LayoutModifierNode、MeasureScope、Constraints、IntSize、IntOffset、clipToBounds、invalidateMeasurement）、ui.theme.Motion 与 kotlinx.coroutines（Job、launch）
-[OUTPUT]: 导出 Modifier.playerRotationTransition(enabled, onTransitionFinished)，以及内部节点 PlayerRotationTransitionNode 与 ROTATION_SPRING
-[POS]: ui/player/rotation 的旋转连续过渡基础件。容器竖 ↔ 横翻转且 enabled 时以旧尺寸为首帧、以临界阻尼弹簧连续过渡到新尺寸；过渡期按动画尺寸固定约束测量子内容、居中放置并外层裁剪。首次布局、非翻转尺寸变化与 enabled=false 立即到位，每次落定回调 onTransitionFinished 一次。不接入播放页布局，由调用方挂载到根容器。
+[OUTPUT]: 导出 Modifier.playerRotationTransition(enabled, onTransitionStarted, onTransitionFinished)，以及内部节点 PlayerRotationTransitionNode 与 ROTATION_SPRING
+[POS]: ui/player/rotation 的旋转连续过渡基础件。容器竖 ↔ 横翻转且 enabled 时以旧尺寸为首帧、以 Motion.rotation（阻尼比 1.0 / 刚度 250 / 1px 阈值）连续过渡到新尺寸；过渡期按动画尺寸固定约束测量子内容、居中放置并外层裁剪。首次布局、非翻转尺寸变化与 enabled=false 立即到位；每次翻转过渡开始回调 onTransitionStarted 一次，每次落定回调 onTransitionFinished 一次。由播放页布局挂载到根容器。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,18 +27,7 @@ import kotlinx.coroutines.launch
 
 private const val HASH_SEED = 31
 
-/**
- * 旋转过渡刚度：沿用 Motion.medium 的临界阻尼（dampingRatio = 1.0，无回弹、无过冲），
- * 但 Motion.medium 的 420 刚度在 120px 位移、1px 阈值下实测约 344ms 收敛偏快；
- * 改用 250 刚度后 120px 位移约 430ms、1320px 大位移约 570ms，均落在 400–600ms 目标区间。
- */
-private const val ROTATION_STIFFNESS = 250f
-
-internal val ROTATION_SPRING: SpringSpec<IntSize> = SpringSpec(
-    dampingRatio = Motion.medium.dampingRatio,
-    stiffness = ROTATION_STIFFNESS,
-    visibilityThreshold = IntSize(1, 1),
-)
+internal val ROTATION_SPRING: SpringSpec<IntSize> = Motion.rotation
 
 /** 容器竖 ↔ 横翻转：宽高大小关系互换（正方形按竖屏处理）。 */
 internal fun isOrientationFlip(previous: IntSize, next: IntSize): Boolean = (previous.width > previous.height) != (next.width > next.height)
@@ -47,37 +36,53 @@ internal fun isOrientationFlip(previous: IntSize, next: IntSize): Boolean = (pre
  * 旋转连续过渡 Modifier。
  *
  * @param enabled 为 true 时翻转按弹性过渡；为 false 时翻转立即到位。
+ * @param onTransitionStarted 每次翻转开始弹簧过渡时同步回调一次（反向翻转重新开始也算一次）。
  * @param onTransitionFinished 每次布局落定回调一次：首次布局、非翻转尺寸变化、立即到位与过渡结束。
  */
 fun Modifier.playerRotationTransition(
     enabled: Boolean,
+    onTransitionStarted: () -> Unit = {},
     onTransitionFinished: () -> Unit = {},
 ): Modifier = this
     .clipToBounds()
-    .then(PlayerRotationTransitionElement(enabled = enabled, onTransitionFinished = onTransitionFinished))
+    .then(
+        PlayerRotationTransitionElement(
+            enabled = enabled,
+            onTransitionStarted = onTransitionStarted,
+            onTransitionFinished = onTransitionFinished,
+        ),
+    )
 
 private class PlayerRotationTransitionElement(
     private val enabled: Boolean,
+    private val onTransitionStarted: () -> Unit,
     private val onTransitionFinished: () -> Unit,
 ) : ModifierNodeElement<PlayerRotationTransitionNode>() {
     override fun create(): PlayerRotationTransitionNode = PlayerRotationTransitionNode(
         enabled = enabled,
+        onTransitionStarted = onTransitionStarted,
         onTransitionFinished = onTransitionFinished,
     )
 
     override fun update(node: PlayerRotationTransitionNode) {
-        node.update(enabled = enabled, onTransitionFinished = onTransitionFinished)
+        node.update(
+            enabled = enabled,
+            onTransitionStarted = onTransitionStarted,
+            onTransitionFinished = onTransitionFinished,
+        )
     }
 
     override fun equals(other: Any?): Boolean = other is PlayerRotationTransitionElement &&
         other.enabled == enabled &&
+        other.onTransitionStarted === onTransitionStarted &&
         other.onTransitionFinished === onTransitionFinished
 
-    override fun hashCode(): Int = HASH_SEED * enabled.hashCode() + onTransitionFinished.hashCode()
+    override fun hashCode(): Int = HASH_SEED * (enabled.hashCode() + onTransitionStarted.hashCode() + onTransitionFinished.hashCode())
 }
 
 internal class PlayerRotationTransitionNode(
     private var enabled: Boolean,
+    private var onTransitionStarted: () -> Unit,
     private var onTransitionFinished: () -> Unit,
 ) : Modifier.Node(),
     LayoutModifierNode {
@@ -89,9 +94,14 @@ internal class PlayerRotationTransitionNode(
     private var isTransitioning: Boolean = false
     private var hasLaidOut: Boolean = false
 
-    fun update(enabled: Boolean, onTransitionFinished: () -> Unit) {
+    fun update(
+        enabled: Boolean,
+        onTransitionStarted: () -> Unit,
+        onTransitionFinished: () -> Unit,
+    ) {
         val wasEnabled = this.enabled
         this.enabled = enabled
+        this.onTransitionStarted = onTransitionStarted
         this.onTransitionFinished = onTransitionFinished
         if (wasEnabled && !enabled) {
             snapToCurrentContainer()
@@ -169,6 +179,7 @@ internal class PlayerRotationTransitionNode(
         transitionFrom = fromSize
         resetAnimatable(fromSize)
         isTransitioning = true
+        onTransitionStarted()
         animationJob = coroutineScope.launch {
             val running = animatable
             running.animateTo(toSize, ROTATION_SPRING)

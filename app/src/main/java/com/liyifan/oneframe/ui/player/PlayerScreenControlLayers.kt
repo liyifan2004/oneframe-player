@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility/fadeIn/fadeOut/scaleIn/scaleOut/tween）、foundation（background/layout/onSizeChanged）、runtime（Composable/State）、ui（Alignment/Modifier/Color/ImageBitmap/Density/IntOffset/dp）、Media3 Player、domain（SleepTimerPolicy/SleepTimerState）、ui.theme（AppPlayerLayout/MediaOverlayTokens/MotionDuration/MotionEasing/Spacing）与同包 PlayerCenterControls、PlayerBottomControlsLive、PlayerSheet、portraitCenterControlsBottomPaddingDp、overlayScrimBrush、PlayerFoldPosture、TabletopCenterControlsPlacement、SubtitleSafeAreaController
+[INPUT]: 依赖 Compose animation（AnimatedVisibility/fadeIn/fadeOut/scaleIn/scaleOut/tween）、foundation（background/layout/onSizeChanged）、runtime（Composable/State）、ui（Alignment/Modifier/Color/ImageBitmap/Density/IntOffset/dp/graphicsLayer）、Media3 Player、domain（SleepTimerPolicy/SleepTimerState）、ui.theme（AppPlayerLayout/MediaOverlayTokens/Motion/MotionDuration/MotionEasing/Spacing）与同包 PlayerCenterControls、PlayerBottomControlsLive、PlayerSheet、LocalPlayerBottomChromeState、portraitCenterControlsBottomPaddingDp、overlayScrimBrush、PlayerFoldPosture、TabletopCenterControlsPlacement、SubtitleSafeAreaController
 [OUTPUT]: 导出 internal BottomControlsHeightHolder、playerCenterControlsContent、playerBottomControlsContent、PlayerVideoCenterControlsLayer、PlayerVideoBottomControlsLayer
-[POS]: ui/player 的控制层装配：音频与视频共用的中心控制组和底栏内容建造器（音量与倍速经 provider lambda 下沉读取，底栏透传音轨字幕与播放队列入口）、视频中心控制组与底部控制栏显隐动画、底栏遮罩与实测高度回写。
+[POS]: ui/player 的控制层装配：音频与视频共用的中心控制组和底栏内容建造器（音量与倍速经 provider lambda 下沉读取，底栏透传音轨字幕定时音量倍速锁定与播放队列入口）、视频中心控制组与底部控制栏显隐动画、底栏遮罩按 LocalPlayerBottomChromeState 展开分数联动透明度（常驻收起时无背景遮罩）与实测高度回写。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -39,6 +40,7 @@ import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -239,13 +241,13 @@ internal fun BoxScope.PlayerVideoBottomControlsLayer(
     AnimatedVisibility(
         visible = visible,
         modifier = Modifier.align(Alignment.BottomCenter).then(controlsGestureModifier),
-        enter = fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)),
-        exit = fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)),
+        enter = fadeIn(Motion.short),
+        exit = fadeOut(Motion.micro),
     ) {
+        val chromeState = LocalPlayerBottomChromeState.current
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(overlayScrimBrush(MediaOverlayTokens.BottomBarScrimStops))
                 .windowInsetsPadding(
                     WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal),
                 )
@@ -264,6 +266,12 @@ internal fun BoxScope.PlayerVideoBottomControlsLayer(
                     }
                 },
         ) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = chromeState?.expansion?.value ?: 1f }
+                    .background(overlayScrimBrush(MediaOverlayTokens.BottomBarScrimStops)),
+            )
             content()
         }
     }

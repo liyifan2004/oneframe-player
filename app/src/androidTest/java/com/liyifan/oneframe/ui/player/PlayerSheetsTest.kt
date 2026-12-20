@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、语义断言与点击、onAllNodesWithContentDescription 集合断言）、OneFrameTheme、同包 SpeedSheetContent/VolumeSheetContent/SleepTimerSheetContent/QueueSheetContent、domain.SleepTimerOption/RepeatMode、data.MediaItemEntity/MediaType、InstrumentationRegistry、R.string.player_* 字符串资源与 JUnit4 断言
-[OUTPUT]: 导出 PlayerSheetsTest（倍速弹层预设/步进/恢复/关闭、音量弹层预设与软件增益提示/关闭、定时弹层选中与关闭定时、播放队列弹层条目/当前项/循环模式/选择/视频逐帧步进按钮/移除按钮可见性与独立点击回调/撤销移除按钮显示与点击回调、顶栏两行元数据仅显示标题与完整相对路径且不单列文件名/目录行仪器测试；断言文案经 targetContext 从字符串资源读取）
+[OUTPUT]: 导出 PlayerSheetsTest（倍速弹层预设/步进/恢复/关闭、音量弹层预设与软件增益提示/关闭、定时弹层选中与关闭定时、播放队列弹层条目/当前项/循环模式/选择/视频逐帧步进按钮/移除按钮可见性与独立点击回调/撤销移除按钮显示与点击回调、顶栏两行元数据大字为去扩展名文件名且小字为完整相对路径（不重复文件名/目录行）仪器测试；断言文案经 targetContext 从字符串资源读取）
 [POS]: androidTest 的播放器弹层交互测试。直接挂载弹层内容组件，验证选项点击回调与状态驱动的界面反馈；断言文本与无障碍描述均从 R.string 动态读取以兼容中英文区域。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -502,8 +502,9 @@ class PlayerSheetsTest {
                 )
             }
         }
-        composeRule.onNodeWithText("第 1 集").assertIsDisplayed()
+        composeRule.onNodeWithText("01").assertIsDisplayed()
         composeRule.onNodeWithText("动画/第一季/01.mp4").assertIsDisplayed()
+        composeRule.onNodeWithText("第 1 集").assertDoesNotExist()
         composeRule.onNodeWithText("01.mp4").assertDoesNotExist()
         composeRule.onNodeWithText("动画/第一季").assertDoesNotExist()
     }

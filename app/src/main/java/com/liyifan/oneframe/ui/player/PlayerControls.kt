@@ -1,17 +1,15 @@
 /*
-[INPUT]: 依赖 Compose BoxWithConstraints/布局/语义/焦点/图形、Media3 无关的 PlayerHud 之外控制状态、domain.AbRepeatPolicy/AbRepeatState/VolumeGainPolicy、ui.components（AppFocusIconButton、PlayerSeekBar）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、Spacing、MediaOverlayTokens、appColors、playerAudioSeekBarColors、overlayAccent、rememberAppFocusIndicationForShape、tabular）、同包 PlayerLockEntryButton、PlayerHaptics、formatPlaybackTime、formatPlaybackSpeed、bottomBarUsableWidthDp、shouldStackBottomControls、formatPlaybackDurationLabel、playerUtilityButtonDescription、seekIconScaleX 与 R.string.player_* 资源
-[OUTPUT]: 导出 PlayerBottomControls、internal PlayerBottomControlsLive；文件内私有可组合 PlayerIconUtilityButton、PlayerVolumeUtilityButton、PlayerSpeedUtilityButton、BottomTimerLabelRow、LivePlayerSeekBar、AbRepeatMarkerOverlay、LivePlaybackTimeTexts 与 PlayerUtilityButton
-[POS]: ui/player 的底栏控制层组件。PlayerBottomControlsLive 以 provider lambda 延迟读取位置/缓冲/时长/定时/音量/倍速并在叶子组件重组，经 BoxWithConstraints 实测宽度并由 shouldStackBottomControls 在大字号或窄宽时拆行；底栏叠加进度条、A-B 标记与区间高亮、定时与 A-B 状态行，工具区包含音轨与字幕、播放队列、定时三个 AppFocusIconButton 图标入口（PlayerIconUtilityButton）及音量/倍速/锁定工具按钮，锁定按钮仅在视频深色遮罩（darkOverlay）且非电视时显示、音频页不显示；视频深色遮罩进度条使用固定白填充，音频页使用 playerAudioSeekBarColors；时间文本时长未知时经资源分隔符显示「当前时间 · 时长未知」。
+[INPUT]: 依赖 Compose BoxWithConstraints/布局/语义/焦点/图形、runtime（derivedStateOf/getValue）、domain.AbRepeatPolicy/AbRepeatState/VolumeGainPolicy、ui.components（AppFocusIconButton、AppTooltip、rememberAppWindowSize、rememberTelevisionDevice/Overscan）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、Spacing、MediaOverlayTokens、appColors、playerAudioSeekBarColors、overlayAccent、rememberAppFocusIndicationForShape、tabular）、同包 PlayerBottomChromeState/LocalPlayerBottomChromeState/AlwaysExpandedChromeExpansion/PlayerUnifiedSeekBar/PlayerUtilityButtonRow/playerChromeSectionCollapse/playerChromeExpansionPaddings、PlayerLockEntryButton、PlayerHaptics、formatPlaybackTime、formatPlaybackSpeed、bottomBarUsableWidthDp、shouldStackBottomControls、formatPlaybackDurationLabel、playerUtilityButtonDescription 与 R.string.player_* 资源
+[OUTPUT]: 导出 PlayerBottomControls、internal PlayerBottomControlsLive；文件内私有可组合 PlayerIconUtilityButton、PlayerVolumeUtilityButton、PlayerSpeedUtilityButton、BottomTimerLabelRow、LivePlaybackTimeTexts 与 PlayerUtilityButton
+[POS]: ui/player 的底栏控制层组件。PlayerBottomControlsLive 以 provider lambda 延迟读取位置/缓冲/时长/定时/音量/倍速并在叶子组件重组，经 BoxWithConstraints 实测宽度并由 shouldStackBottomControls 在大字号或窄宽时拆行；经 LocalPlayerBottomChromeState 读取展开分数，唯一进度条 PlayerUnifiedSeekBar 承载常驻细条与完整进度条的同一元素展开收回，定时状态行与时间/工具行用 playerChromeSectionCollapse 同步收放高度与透明度；工具行经 PlayerUtilityButtonRow 横向滚动并居中，顺序为音轨与字幕、定时、音量、倍速、锁定（仅视频深色遮罩且非电视）与播放队列，任何宽度不压缩 48dp 热区；视频深色遮罩进度条使用固定白填充，音频页使用 playerAudioSeekBarColors；时间文本时长未知时经资源分隔符显示「当前时间 · 时长未知」。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -36,27 +36,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppTooltip
-import com.liyifan.oneframe.ui.components.PlayerSeekBar
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
@@ -66,7 +61,6 @@ import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.LocalAppColors
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
@@ -196,15 +190,6 @@ internal fun PlayerBottomControlsLive(
             upFocusRequester = upFocusRequester,
             onClick = onTracksClick,
         )
-        Spacer(Modifier.width(AppSpacing.controlGap))
-        PlayerIconUtilityButton(
-            icon = AppIcons.QueueMusic,
-            contentDescription = stringResource(R.string.player_playback_queue),
-            tint = iconTint,
-            upFocusRequester = upFocusRequester,
-            onClick = onQueueClick,
-        )
-        Spacer(Modifier.width(AppSpacing.controlGap))
         PlayerIconUtilityButton(
             icon = AppIcons.Timer,
             contentDescription = stringResource(R.string.player_sleep_timer_title),
@@ -212,7 +197,6 @@ internal fun PlayerBottomControlsLive(
             upFocusRequester = upFocusRequester,
             onClick = onTimerClick,
         )
-        Spacer(Modifier.width(AppSpacing.controlGap))
         PlayerVolumeUtilityButton(
             volumeLevel = volumeLevel,
             darkOverlay = darkOverlay,
@@ -221,7 +205,6 @@ internal fun PlayerBottomControlsLive(
             triggerModifier = volumeTriggerModifier,
             onClick = onVolumeClick,
         )
-        Spacer(Modifier.width(AppSpacing.controlGap))
         PlayerSpeedUtilityButton(
             speed = speed,
             darkOverlay = darkOverlay,
@@ -231,13 +214,19 @@ internal fun PlayerBottomControlsLive(
             onClick = onSpeedClick,
         )
         if (!televisionUi && darkOverlay) {
-            Spacer(Modifier.width(AppSpacing.controlGap))
             PlayerLockEntryButton(
-                tint = if (darkOverlay) MediaOverlayTokens.overlayText else appColors.textSecondary,
+                tint = MediaOverlayTokens.overlayText,
                 focusUpRequester = upFocusRequester,
                 onClick = onLockClick,
             )
         }
+        PlayerIconUtilityButton(
+            icon = AppIcons.QueueMusic,
+            contentDescription = stringResource(R.string.player_playback_queue),
+            tint = iconTint,
+            upFocusRequester = upFocusRequester,
+            onClick = onQueueClick,
+        )
     }
     val fallbackWindowWidthDp = rememberAppWindowSize().widthDp
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -248,28 +237,46 @@ internal fun PlayerBottomControlsLive(
             fontScale = fontScale,
             availableWidthDp = usableWidthDp,
         )
+        val chromeState = LocalPlayerBottomChromeState.current
+        val expansion = chromeState?.expansion ?: AlwaysExpandedChromeExpansion
+        val expanded = chromeState?.expanded ?: true
+        val expansionVisible by remember(expansion) { derivedStateOf { expansion.value > 0f } }
+        val showChromeControls = expanded || expansionVisible
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = horizontalPadding)
-                .padding(top = Spacing.s4, bottom = AppSpacing.inlineGap + tvOverscanVertical),
+                .padding(horizontal = tvOverscanHorizontal)
+                .playerChromeExpansionPaddings(
+                    expansion = expansion,
+                    horizontal = AppSpacing.screenHorizontal,
+                    top = Spacing.s4,
+                    bottom = AppSpacing.inlineGap,
+                )
+                .padding(bottom = tvOverscanVertical),
         ) {
-            BottomTimerLabelRow(
-                timerLabel = timerLabel,
-                onTimerClick = onTimerClick,
-                overlayAccent = overlayAccent,
-                primaryText = primaryText,
-                abLoopActive = abLoopActive,
-                onAbClick = onAbClick,
-                timerTriggerModifier = timerTriggerModifier,
-                abTriggerModifier = abTriggerModifier,
-                stackControls = stackControls,
-            )
+            PlayerChromeCollapsibleSection(
+                visible = showChromeControls,
+                expansion = expansion,
+            ) {
+                BottomTimerLabelRow(
+                    timerLabel = timerLabel,
+                    onTimerClick = onTimerClick,
+                    overlayAccent = overlayAccent,
+                    primaryText = primaryText,
+                    abLoopActive = abLoopActive,
+                    onAbClick = onAbClick,
+                    timerTriggerModifier = timerTriggerModifier,
+                    abTriggerModifier = abTriggerModifier,
+                    stackControls = stackControls,
+                )
+            }
             CompositionLocalProvider(
                 LocalHapticFeedback provides seekBarHaptic,
                 LocalAppColors provides seekBarColors,
             ) {
-                LivePlayerSeekBar(
+                PlayerUnifiedSeekBar(
+                    expanded = expanded,
+                    expansion = expansion,
                     positionMs = positionMs,
                     bufferedPositionMs = bufferedPositionMs,
                     durationMs = durationMs,
@@ -287,41 +294,49 @@ internal fun PlayerBottomControlsLive(
                     markerColor = overlayAccent,
                 )
             }
-            if (stackControls) {
-                LivePlaybackTimeTexts(
-                    positionMs = positionMs,
-                    durationMs = durationMs,
-                    primaryText = primaryText,
-                    secondaryText = secondaryText,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(Spacing.s4))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = utilityButtons,
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    LivePlaybackTimeTexts(
-                        positionMs = positionMs,
-                        durationMs = durationMs,
-                        primaryText = primaryText,
-                        secondaryText = secondaryText,
-                        modifier = Modifier.weight(1f),
-                    )
-                    utilityButtons()
+            PlayerChromeCollapsibleSection(
+                visible = showChromeControls,
+                expansion = expansion,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (stackControls) {
+                        LivePlaybackTimeTexts(
+                            positionMs = positionMs,
+                            durationMs = durationMs,
+                            primaryText = primaryText,
+                            secondaryText = secondaryText,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(Spacing.s4))
+                        PlayerUtilityButtonRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            content = utilityButtons,
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            LivePlaybackTimeTexts(
+                                positionMs = positionMs,
+                                durationMs = durationMs,
+                                primaryText = primaryText,
+                                secondaryText = secondaryText,
+                            )
+                            Spacer(Modifier.width(Spacing.s8))
+                            PlayerUtilityButtonRow(
+                                modifier = Modifier.weight(1f, fill = false),
+                                content = utilityButtons,
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-/** 底栏纯图标工具按钮：音轨与字幕、播放队列、定时。 */
+/** 底栏纯图标工具按钮：音轨与字幕、定时、播放队列。 */
 @Composable
 private fun PlayerIconUtilityButton(
     icon: ImageVector,
@@ -517,94 +532,6 @@ private fun BottomTimerLabelRow(
             }
             abBadge(Modifier)
         }
-    }
-}
-
-@Composable
-private fun LivePlayerSeekBar(
-    positionMs: () -> Long,
-    bufferedPositionMs: () -> Long,
-    durationMs: () -> Long,
-    isScrubbing: Boolean,
-    onScrubStart: (Float) -> Unit,
-    onScrub: (Float) -> Unit,
-    onScrubEnd: () -> Unit,
-    onScrubCancel: () -> Unit,
-    darkOverlay: Boolean,
-    onAccessibilitySeek: ((fraction: Float) -> Unit)?,
-    scrubPreview: ImageBitmap?,
-    keyboardSeekStepMs: Long,
-    abRepeatState: AbRepeatState,
-    abRepeatEnabled: Boolean,
-    markerColor: Color,
-) {
-    val totalDurationMs = durationMs()
-    Box(modifier = Modifier.fillMaxWidth()) {
-        PlayerSeekBar(
-            positionMs = positionMs(),
-            bufferedPositionMs = bufferedPositionMs(),
-            durationMs = totalDurationMs,
-            isScrubbing = isScrubbing,
-            onScrubStart = onScrubStart,
-            onScrub = onScrub,
-            onScrubEnd = onScrubEnd,
-            darkBackground = darkOverlay,
-            onScrubCancel = onScrubCancel,
-            onAccessibilitySeek = onAccessibilitySeek,
-            scrubPreview = scrubPreview,
-            keyboardSeekStepMs = keyboardSeekStepMs,
-        )
-        if (abRepeatEnabled && totalDurationMs > 0L && AbRepeatPolicy.isActive(abRepeatState)) {
-            AbRepeatMarkerOverlay(
-                state = abRepeatState,
-                durationMs = totalDurationMs,
-                markerColor = markerColor,
-                modifier = Modifier.matchParentSize(),
-            )
-        }
-    }
-}
-
-@Composable
-private fun AbRepeatMarkerOverlay(
-    state: AbRepeatState,
-    durationMs: Long,
-    markerColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val density = LocalDensity.current
-    Canvas(modifier = modifier) {
-        val width = size.width
-        if (width <= 0f || durationMs <= 0L) return@Canvas
-        val aMs = state.aMs ?: return@Canvas
-        val bMs = state.bMs ?: return@Canvas
-        val aFraction = (aMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-        val bFraction = (bMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-        fun xFor(fraction: Float): Float = if (isRtl) width * (1f - fraction) else width * fraction
-        val xA = xFor(aFraction)
-        val xB = xFor(bFraction)
-        val left = minOf(xA, xB)
-        val right = maxOf(xA, xB)
-        val centerY = with(density) { AppPlayerLayout.seekBarCenterY.toPx() }
-        val trackHalf = with(density) { AppPlayerLayout.abTrackHalfHeight.toPx() }
-        val markerHalf = with(density) { AppPlayerLayout.abMarkerHalfSize.toPx() }
-        val markerHalfWidth = with(density) { AppPlayerLayout.abMarkerHalfWidth.toPx() }
-        drawRect(
-            color = MediaOverlayTokens.abLoopHighlight(markerColor),
-            topLeft = Offset(left, centerY - trackHalf),
-            size = Size((right - left).coerceAtLeast(0f), trackHalf * 2f),
-        )
-        drawRect(
-            color = markerColor,
-            topLeft = Offset(xA - markerHalfWidth, centerY - markerHalf),
-            size = Size(markerHalfWidth * 2f, markerHalf * 2f),
-        )
-        drawRect(
-            color = markerColor,
-            topLeft = Offset(xB - markerHalfWidth, centerY - markerHalf),
-            size = Size(markerHalfWidth * 2f, markerHalf * 2f),
-        )
     }
 }
 

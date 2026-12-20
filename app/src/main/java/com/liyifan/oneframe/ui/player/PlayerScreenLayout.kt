@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility/fadeIn/fadeOut/tween）、foundation（background/focusable/layout）、Material3 SnackbarHostState、runtime（Composable/State/remember）、ui（Alignment/Modifier/Color/LocalContext/LocalDensity/LocalLayoutDirection/HapticFeedback）、ui.focus（focusRequester/onFocusChanged）、ui.input.pointer、ui.semantics（clearAndSetSemantics/invisibleToUser/paneTitle/semantics）、Media3 Player、data（AppSettingsRepository/MediaItemEntity）、domain（LrcLine/ResolvedSubtitleStyle/ScreenLayoutPolicy/SleepTimerState）、ui.components（AppSnackbarHost/appTopSafeInsets/rememberAppWindowSize/rememberTelevisionDevice/rememberTelevisionOrKeyboardInput/rememberTelevisionOverscanVertical）、ui.theme（AppPlayerLayout/MediaOverlayTokens/MotionDuration/MotionEasing/Spacing/appColors）与同包组件（PlayerPlaybackPolicies、PlayerKeyboardShortcuts、PlayerFoldLayout、PlayerGestureHost、PlayerOverlays、PlayerVideoSurfaceLayer、PlayerPersistentChrome、PlayerOverlayLayers、PlayerScreenControlLayers、PlayerScreenAudioLayer、PlayerScreenFocusEffects、PlayerScreenFeedbackEffects、PlayerScreenKeyEventModifier、PlayerScreenTabletopControls、PlayerScreenErrorState、PlayerScreenChromeLabels）
+[INPUT]: 依赖 Compose animation（AnimatedVisibility/animateFloatAsState/fadeIn/fadeOut/tween）、foundation（background/focusable/layout）、Material3 SnackbarHostState、runtime（Composable/CompositionLocalProvider/State/getValue/remember）、lifecycle.compose.collectAsStateWithLifecycle、ui（Alignment/Modifier/Color/LocalContext/LocalDensity/LocalLayoutDirection/HapticFeedback）、ui.focus（focusRequester/onFocusChanged）、ui.input.pointer、ui.semantics（clearAndSetSemantics/invisibleToUser/paneTitle/semantics）、Media3 Player、data（AppSettingsRepository/MediaItemEntity）、domain（LrcLine/ResolvedSubtitleStyle/RotationTransition/ScreenLayoutPolicy/SleepTimerState）、ui.components（AppSnackbarHost/appTopSafeInsets/rememberAppWindowSize/rememberTelevisionDevice/rememberTelevisionOrKeyboardInput/rememberTelevisionOverscanVertical）、ui.theme（AppPlayerLayout/MediaOverlayTokens/Motion/MotionDuration/MotionEasing/Spacing/appColors）与同包组件（PlayerPlaybackPolicies、PlayerKeyboardShortcuts、PlayerFoldLayout、PlayerGestureHost、PlayerOverlays、PlayerVideoSurfaceLayer、PlayerPersistentChrome、PlayerOverlayLayers、PlayerScreenControlLayers、PlayerScreenAudioLayer、PlayerScreenFocusEffects、PlayerScreenFeedbackEffects、PlayerScreenKeyEventModifier、PlayerScreenTabletopControls、PlayerScreenErrorState、PlayerScreenChromeLabels、PlayerBottomChrome、rotation.playerRotationTransition）
 [OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（入参保持不变）与 internal GestureHintItem/gestureHintItems 纯规则
-[POS]: ui/player 的播放页编排层。读取窗口尺寸与折叠姿态，维护派生显隐状态与 tabletop 放置状态，装配焦点/弹层回归、手势提示、Snackbar 分流、错误移除状态与键盘事件副作用，并组装视频表面、手势层、音频层、控制层、常驻标题与浮层宿主；副作用与视觉实现下沉到同包各层文件。
+[POS]: ui/player 的播放页编排层。读取窗口尺寸、折叠姿态与 rotationTransition 设置，维护派生显隐状态、底部控制层展开动画状态与 tabletop 放置状态，装配焦点/弹层回归、手势提示、Snackbar 分流、错误移除状态与键盘事件副作用，并组装视频表面、手势层、音频层、控制层、常驻标题与浮层宿主；根容器挂载 playerRotationTransition 把翻转过渡开始/结束写入 PlayerScreenState，开启常驻进度条时底部控制层常驻并按 controlsShown 驱动同一进度条展开收回；副作用与视觉实现下沉到同包各层文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,7 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +44,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
@@ -48,6 +52,7 @@ import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.LrcLine
 import com.liyifan.oneframe.domain.ResolvedSubtitleStyle
+import com.liyifan.oneframe.domain.RotationTransition
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
@@ -56,8 +61,10 @@ import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
+import com.liyifan.oneframe.ui.player.rotation.playerRotationTransition
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -149,6 +156,8 @@ internal fun PlayerScreenLayout(
         !ui.isEnded &&
         ui.playbackErrorCategory == null &&
         !isInPip
+    val settings by settingsRepository.settings.collectAsStateWithLifecycle()
+    val rotationTransitionEnabled = settings.rotationTransition == RotationTransition.SMOOTH
     val canRevealControlsByKey = chromeAvailable
     val anySheetVisible = ui.speedSheetVisible ||
         ui.volumeSheetVisible ||
@@ -171,6 +180,16 @@ internal fun PlayerScreenLayout(
     val tabletopCenterControlsCompact = tabletopState.tabletopCenterControlsCompact
     val artworkSizeDp = ScreenLayoutPolicy.audioArtworkSizeDp(windowSize.widthDp, windowSize.heightDp)
     val controlsShown = chromeAvailable && (!isVideo || ui.controlsVisible)
+    val persistentBottomChrome = isVideo && persistentChrome && chromeAvailable
+    val bottomChromeExpanded = if (persistentBottomChrome) controlsShown else true
+    val bottomChromeExpansion = animateFloatAsState(
+        targetValue = if (bottomChromeExpanded) 1f else 0f,
+        animationSpec = Motion.medium,
+        label = "player-bottom-chrome-expansion",
+    )
+    val bottomChromeState = remember(bottomChromeExpansion, bottomChromeExpanded) {
+        PlayerBottomChromeState(expansion = bottomChromeExpansion, expanded = bottomChromeExpanded)
+    }
     // 返回手势进度只在绘制阶段读取，不触发整页重组。
     val controlsGestureModifier = Modifier.graphicsLayer { alpha = 1f - backHideControlsProgress().coerceIn(0f, 1f) }
     val terminalOverlayActive = !ui.isControlsLocked && (ui.playbackErrorCategory != null || ui.isEnded)
@@ -289,6 +308,11 @@ internal fun PlayerScreenLayout(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
+            .playerRotationTransition(
+                enabled = rotationTransitionEnabled,
+                onTransitionStarted = { ui.beginRotationTransition() },
+                onTransitionFinished = { ui.finishRotationTransition() },
+            )
             .background(if (isVideo) Color.Black else appColors.background)
             .semantics { paneTitle = paneTitleText }
             .then(keyEventModifier)
@@ -479,17 +503,19 @@ internal fun PlayerScreenLayout(
                     )
                 }
 
-                PlayerVideoBottomControlsLayer(
-                    visible = controlsShown,
-                    controlsGestureModifier = controlsGestureModifier,
-                    foldPosture = foldPosture,
-                    screenDensity = screenDensity,
-                    subtitleSafeArea = subtitleSafeArea,
-                    bottomControlsHeight = bottomControlsHeight,
-                    tabletopControlsPlacement = tabletopControlsPlacement,
-                    onTabletopPlacement = tabletopState.onTabletopPlacement,
-                ) {
-                    bottomControlsContent(controlsFocusModifier, true)
+                CompositionLocalProvider(LocalPlayerBottomChromeState provides bottomChromeState) {
+                    PlayerVideoBottomControlsLayer(
+                        visible = controlsShown || persistentBottomChrome,
+                        controlsGestureModifier = controlsGestureModifier,
+                        foldPosture = foldPosture,
+                        screenDensity = screenDensity,
+                        subtitleSafeArea = subtitleSafeArea,
+                        bottomControlsHeight = bottomControlsHeight,
+                        tabletopControlsPlacement = tabletopControlsPlacement,
+                        onTabletopPlacement = tabletopState.onTabletopPlacement,
+                    ) {
+                        bottomControlsContent(controlsFocusModifier, true)
+                    }
                 }
             }
 

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose 布局/背景/焦点/图标与文本、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、MediaOverlayTokens、domain.MediaType、data.MediaItemEntity、同包 canApplyPlayerOrientation 与 R.string.player_* 资源
-[OUTPUT]: 导出 TopBarOverlay 与 MediaItemEntity.displayDirectory；文件内私有可组合 TopBarActionParams、TopBarActionButtons、TopBarBackButton、TopBarTitleBlock 与 overlayScrimBrush
-[POS]: ui/player 的顶栏控制层组件。TopBarOverlay 统一横竖屏标题布局与返回/全屏/画中画/设置操作行，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏、多窗口或电视；返回与操作按钮统一 48dp 触达、24dp 图标且操作行间距取 AppSpacing.controlGap；TopBarTitleBlock 以标题 titleMedium 单行省略与路径 bodySmall 单行省略呈现两行标题；遮罩经 overlayScrimBrush 由 MediaOverlayTokens.scrimColors 构造。
+[INPUT]: 依赖 Compose 布局/背景/焦点/图标与文本、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、MediaOverlayTokens、AppTextStyles、AppSpacing、domain.MediaType、data.MediaItemEntity、同包 canApplyPlayerOrientation 与 R.string.player_* 资源
+[OUTPUT]: 导出 TopBarOverlay、MediaItemEntity.displayDirectory、PlayerTitleHeader 与 playerTitleText/playerPathText/externalMediaDirectory 纯规则；文件内私有可组合 TopBarActionParams、TopBarActionButtons、TopBarBackButton、TopBarTitleBlock 与 overlayScrimBrush
+[POS]: ui/player 的顶栏控制层组件。TopBarOverlay 统一横竖屏标题布局与返回/全屏/画中画/设置操作行，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏、多窗口或电视；返回与操作按钮统一 48dp 触达、24dp 图标且操作行间距取 AppSpacing.controlGap；PlayerTitleHeader 为顶栏与常驻标题共用标题组件：主行取文件名去扩展名用 AppTextStyles.display 单行省略并声明 heading，副行取完整相对路径用 AppTextStyles.caption 单行省略，根目录文件与文件名相等时不重复显示副行，外部媒体（relativePath 为空）回退 URI 所在目录；遮罩经 overlayScrimBrush 由 MediaOverlayTokens.scrimColors 构造。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -54,9 +53,9 @@ import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
@@ -65,6 +64,68 @@ import com.liyifan.oneframe.ui.theme.appColors
 
 /** 媒体相对路径的所在目录部分；根目录文件返回空字符串。 */
 fun MediaItemEntity.displayDirectory(): String = relativePath.substringBeforeLast('/', missingDelimiterValue = "")
+
+/** 播放页标题主行：文件名去掉扩展名，文件名空时回退原标题，去扩展名为空时回退原名。 */
+internal fun playerTitleText(item: MediaItemEntity): String {
+    val raw = item.fileName.ifBlank { item.title }
+    return raw.substringBeforeLast('.').ifBlank { raw }
+}
+
+/** 播放页标题副行：完整相对路径；与文件名相同（导入根目录文件）时不重复显示，外部媒体回退 URI 所在目录。 */
+internal fun playerPathText(item: MediaItemEntity): String {
+    val relative = item.relativePath
+    if (relative.isNotBlank()) {
+        return if (relative == item.fileName) "" else relative
+    }
+    return externalMediaDirectory(item.uri)
+}
+
+/** 从外部媒体 URI 推导所在目录：去掉查询与片段后截取最后一个斜杠之前；无有效目录返回空字符串。 */
+internal fun externalMediaDirectory(uri: String): String {
+    val trimmed = uri.trim()
+    if (trimmed.isEmpty()) return ""
+    val withoutQuery = trimmed.substringBefore('?').substringBefore('#')
+    val lastSlash = withoutQuery.lastIndexOf('/')
+    if (lastSlash <= 0) return ""
+    val schemeSeparator = withoutQuery.indexOf("://")
+    if (schemeSeparator >= 0 && lastSlash <= schemeSeparator + 2) return ""
+    return withoutQuery.substring(0, lastSlash)
+}
+
+/** 顶栏与常驻标题共用的两行标题组件：大字文件名去扩展名，小字完整相对路径（不重复文件名）。 */
+@Composable
+internal fun PlayerTitleHeader(
+    item: MediaItemEntity,
+    foreground: Color,
+    secondaryForeground: Color,
+    modifier: Modifier = Modifier,
+) {
+    val title = playerTitleText(item)
+    val path = playerPathText(item)
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = title,
+            style = AppTextStyles.display,
+            color = foreground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (path.isNotEmpty()) {
+            Spacer(Modifier.height(AppSpacing.tightGap))
+            Text(
+                text = path,
+                style = AppTextStyles.caption,
+                color = secondaryForeground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
 
 /** 将 MediaOverlayTokens 的 alpha 色标转换为黑色遮罩 Brush。 */
 internal fun overlayScrimBrush(stops: List<Pair<Float, Float>>): Brush = Brush.verticalGradient(
@@ -88,10 +149,8 @@ fun TopBarOverlay(
     settingsTriggerModifier: Modifier = Modifier,
     downFocusRequester: FocusRequester? = null,
 ) {
-    val titleText = item.title.ifBlank { item.fileName }
-    val relativePath = item.relativePath.ifBlank { item.displayDirectory() }
     val foreground = if (withScrim) MediaOverlayTokens.OverlayTextPrimary else appColors.textPrimary
-    val secondaryForeground = if (withScrim) MediaOverlayTokens.overlayText else appColors.textTertiary
+    val secondaryForeground = if (withScrim) MediaOverlayTokens.overlayText else appColors.textSecondary
     val actionTint = if (withScrim) MediaOverlayTokens.overlayText else appColors.textSecondary
     val scrimModifier = if (withScrim) {
         Modifier.background(overlayScrimBrush(MediaOverlayTokens.TopBarScrimStops))
@@ -170,8 +229,7 @@ fun TopBarOverlay(
                 TopBarActionButtons(actionParams)
             }
             TopBarTitleBlock(
-                titleText = titleText,
-                relativePath = relativePath,
+                item = item,
                 foreground = foreground,
                 secondaryForeground = secondaryForeground,
                 modifier = Modifier.fillMaxWidth(),
@@ -190,8 +248,7 @@ fun TopBarOverlay(
             )
             if (showTitle) {
                 TopBarTitleBlock(
-                    titleText = titleText,
-                    relativePath = relativePath,
+                    item = item,
                     foreground = foreground,
                     secondaryForeground = secondaryForeground,
                     modifier = Modifier.weight(1f),
@@ -321,35 +378,17 @@ private fun TopBarBackButton(
 
 @Composable
 private fun TopBarTitleBlock(
-    titleText: String,
-    relativePath: String,
+    item: MediaItemEntity,
     foreground: Color,
     secondaryForeground: Color,
     modifier: Modifier,
 ) {
-    Column(
+    PlayerTitleHeader(
+        item = item,
+        foreground = foreground,
+        secondaryForeground = secondaryForeground,
         modifier = modifier
             .heightIn(min = AppSize.TouchTarget)
             .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text = titleText,
-            style = MaterialTheme.typography.titleMedium,
-            color = foreground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { heading() },
-        )
-        if (relativePath.isNotEmpty()) {
-            Spacer(Modifier.height(AppPlayerLayout.titleLineGap))
-            Text(
-                text = relativePath,
-                style = MaterialTheme.typography.bodySmall,
-                color = secondaryForeground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+    )
 }

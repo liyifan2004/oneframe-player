@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、ui.formatPlaybackSpeed 与测试源码同包纯规则；读取 ui/player、ui/MediaFormat.kt 与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerRound22StructureTest（顶栏相邻图标按钮 8dp 间距、播放器设置画面比例下拉选择器选中态 accent 与「已选中」语义、底栏倍速取整一致性、无痕徽标纳入顶栏焦点观察容器、底栏按可用宽度拆行、RTL 步进按钮/手势 HUD/seekTo HUD 快进快退镜像的纯规则与结构门禁）
+[OUTPUT]: 导出 PlayerRound22StructureTest（顶栏相邻图标按钮 8dp 间距与底栏工具行 Arrangement.spacedBy 间距、播放器设置画面比例下拉选择器选中态 accent 与「已选中」语义、底栏倍速取整一致性、无痕徽标纳入顶栏焦点观察容器、底栏按可用宽度拆行并经受控展开内边距布局、RTL 步进按钮/手势 HUD/seekTo HUD 快进快退镜像的纯规则与结构门禁）
 [POS]: test/ui/player 的第二十二轮验收结构门禁。经词法遮蔽锁定间距、选择器选中语义、焦点容器、宽度判决与 RTL 镜像接线，纯规则验证倍速格式化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -56,12 +56,13 @@ class PlayerRound22StructureTest {
         val controls = source("ui/player/PlayerControls.kt")
         val utilityButtons = controls.substringAfter("val utilityButtons")
             .substringBefore("BoxWithConstraints(")
-        assertEquals(
-            "底栏工具按钮行保持五处 AppSpacing.controlGap 间距",
-            5,
-            Regex("Spacer\\(Modifier.width\\(AppSpacing.controlGap\\)\\)")
-                .findAll(utilityButtons)
-                .count(),
+        val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
+        assertTrue(
+            "底栏工具按钮行经 PlayerUtilityButtonRow 以 Arrangement.spacedBy(AppSpacing.controlGap) 统一间距",
+            utilityButtons.contains("PlayerIconUtilityButton(") &&
+                !utilityButtons.contains("Spacer(") &&
+                bottomChrome.contains("Arrangement.spacedBy(") &&
+                bottomChrome.contains("AppSpacing.controlGap"),
         )
     }
 
@@ -167,7 +168,8 @@ class PlayerRound22StructureTest {
             live.contains("BoxWithConstraints(modifier = modifier.fillMaxWidth())") &&
                 live.contains("bottomBarUsableWidthDp(layoutWidthDp, horizontalPadding.value)") &&
                 live.contains("availableWidthDp = usableWidthDp") &&
-                live.contains(".padding(horizontal = horizontalPadding)"),
+                live.contains("playerChromeExpansionPaddings(") &&
+                live.contains("horizontal = AppSpacing.screenHorizontal"),
         )
         assertTrue(
             "窄宽拆行时将时间行与工具按钮行上下分排",

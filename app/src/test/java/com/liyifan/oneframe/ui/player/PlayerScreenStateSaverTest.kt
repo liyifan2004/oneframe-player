@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、domain（AppSettings、EqualizerPreset）与主源码同包 PlayerScreenState、PlayerSheet、savePlayerScreenState、restorePlayerScreenState
-[OUTPUT]: 导出 PlayerScreenStateSaverTest（定时播完停止标志与 activeSheet 随 savePlayerScreenState 保存并经 restorePlayerScreenState 恢复、pendingSheet 先关旧再开、旧版缺字段回退 false 与常规 UI 状态往返）
+[OUTPUT]: 导出 PlayerScreenStateSaverTest（定时播完停止标志、activeSheet 与旋转过渡进行中标志随 savePlayerScreenState 保存并经 restorePlayerScreenState 恢复、pendingSheet 先关旧再开、旧版缺字段回退 false 与常规 UI 状态往返）
 [POS]: test/ui/player 的播放页状态 saver 纯规则单元测试，锁定定时播完停止后旋转恢复仍禁止播放下一个的结束页状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -68,6 +68,26 @@ class PlayerScreenStateSaverTest {
         assertTrue(restored.equalizerEnabled)
         assertEquals(EqualizerPreset.CUSTOM, restored.equalizerPreset)
         assertEquals(listOf(-2, 0, 3, 1, -1), restored.equalizerValues)
+    }
+
+    @Test
+    fun rotationTransitionInProgressRoundTripsAndDefaultsFalse() {
+        val state = createState()
+        state.beginRotationTransition()
+        assertTrue(state.rotationTransitionInProgress)
+        val saved = savePlayerScreenState(state)
+        assertEquals(true, saved.getOrNull(14))
+
+        val restored = createState()
+        restorePlayerScreenState(restored, saved, AppSettings())
+        assertTrue(restored.rotationTransitionInProgress)
+
+        restored.finishRotationTransition()
+        assertFalse(restored.rotationTransitionInProgress)
+
+        val legacy = createState()
+        restorePlayerScreenState(legacy, saved.take(14), AppSettings())
+        assertFalse("旧版缺少旋转过渡字段时回退 false", legacy.rotationTransitionInProgress)
     }
 
     @Test

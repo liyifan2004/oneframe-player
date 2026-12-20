@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/player 下播放器相关文件与中英 strings_player.xml；依赖主源码纯规则 planEqualizerBandUpdate/shouldPersistEqualizerBandCommit
-[OUTPUT]: 导出 PlayerEleventhRoundStructureTest（均衡器松手落盘、旋转不复位控制层/轨道/AB、播放页偏好 IO 读取、弹层反馈 HUD 浮层与弹层同窗口 Snackbar、外挂入口按媒体类型显隐、共享分区标题、遮罩 token（无痕徽标取 scrim）与交互时序常量、步进按钮动态播报、48dp 触达与目录最小宽、详情语义与错误页按钮、弹层先关旧再开与焦点恢复、弹层切换焦点记录与标签弹层纳入 modalVisible 阻塞退焦等结构门禁）
+[OUTPUT]: 导出 PlayerEleventhRoundStructureTest（均衡器松手落盘、旋转不复位控制层/轨道/AB、播放页偏好 IO 读取、弹层反馈 HUD 浮层与弹层同窗口 Snackbar、外挂入口按媒体类型显隐、共享分区标题、遮罩 token（无痕徽标取 scrim、锁定捕获层不遮屏且入口取 scrimStrong/overlayText）与交互时序常量、步进按钮动态播报、48dp 触达与目录最小宽、详情语义与错误页按钮、弹层先关旧再开与焦点恢复、弹层切换焦点记录与标签弹层纳入 modalVisible 阻塞退焦等结构门禁）
 [POS]: test/ui/player 的第十一轮复验结构门禁。经词法遮蔽与纯函数断言锁定本轮修复的接线与行为，防止回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -235,11 +235,12 @@ class PlayerEleventhRoundStructureTest {
         )
         val lock = source("ui/player/PlayerLockOverlay.kt")
         assertFalse("锁定浮层不得硬编码 0.82 alpha", lock.contains("alpha = 0.82f"))
+        assertFalse("锁定浮层不得使用全屏 scrimDense 覆盖画面", lock.contains("MediaOverlayTokens.scrimDense"))
         assertTrue(
-            "锁定浮层使用 MediaOverlayTokens.scrimDense/scrimStrong/scrim 三档遮罩 token",
-            lock.contains("MediaOverlayTokens.scrimDense") &&
-                lock.contains("MediaOverlayTokens.scrimStrong") &&
-                lock.contains("MediaOverlayTokens.scrim"),
+            "锁定浮层仅以 scrimStrong 圆底与 overlayText 描边承托边缘解锁入口",
+            lock.contains("MediaOverlayTokens.scrimStrong") &&
+                lock.contains("MediaOverlayTokens.overlayText") &&
+                lock.contains("MediaOverlayTokens.OverlayTextPrimary"),
         )
         val effects = source("ui/player/PlayerScreenEffects.kt")
         assertTrue(

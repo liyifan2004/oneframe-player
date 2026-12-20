@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 playback 与 ui/player 关键文件及 ui/components/AppWindowInsets.kt、ChoiceChip.kt
-[OUTPUT]: 导出 PlayerSeventhRoundStructureTest（字幕轨过滤与移除配置、定时播完 HUD 顺序、切集解锁、打开目录先停播、设置实时续播回退、音频隐藏画面比例、底部控制层与常驻进度条 displayCutout 避让、底栏大字号拆行与单行文本、HUD/长按提示合并语义 liveRegion、播放器弹层不自叠 navigationBarsPadding 的结构门禁）
+[OUTPUT]: 导出 PlayerSeventhRoundStructureTest（字幕轨过滤与移除配置、定时播完 HUD 顺序、切集解锁、打开目录先停播、设置实时续播回退、音频隐藏画面比例、底部控制层 displayCutout 避让与唯一 PlayerUnifiedSeekBar 收敛、底栏大字号拆行与单行文本、HUD/长按提示合并语义 liveRegion、播放器弹层不自叠 navigationBarsPadding 的结构门禁）
 [POS]: test/ui/player 的第七轮复验结构门禁。经词法遮蔽验证播放器与播放层关键接线，防止回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -165,13 +165,14 @@ class PlayerSeventhRoundStructureTest {
                 layout.contains(cutoutPadding) &&
                 layout.contains(".navigationBarsPadding()"),
         )
+        val controls = source("ui/player/PlayerControls.kt")
         assertTrue(
-            "常驻进度条必须叠加 displayCutout 横向避让并保留 navigationBarsPadding",
-            layout.contains("PersistentProgressBar") &&
-                layout.substringAfter("private fun BoxScope.PersistentProgressBar").contains(cutoutPadding) &&
-                layout.substringAfter("private fun BoxScope.PersistentProgressBar")
-                    .substringBefore("fun GestureHintBanner")
-                    .contains(".navigationBarsPadding()"),
+            "常驻细条与完整进度条收敛为底部控制层唯一 PlayerUnifiedSeekBar，不再保留独立 PersistentProgressBar",
+            layout.contains(cutoutPadding) &&
+                layout.contains(".navigationBarsPadding()") &&
+                controls.contains("PlayerUnifiedSeekBar(") &&
+                !source("ui/player/PlayerPersistentChrome.kt").contains("PersistentProgressBar") &&
+                !source("ui/player/PlayerControls.kt").contains("LivePlayerSeekBar"),
         )
     }
 

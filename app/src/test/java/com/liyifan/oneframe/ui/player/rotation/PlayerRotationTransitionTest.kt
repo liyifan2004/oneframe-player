@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config）、Compose UI Test（createComposeRule、mainClock、waitForIdle）、Compose foundation/layout/runtime/ui（Box、requiredSize、fillMaxSize、mutableStateOf、LocalDensity、onGloballyPositioned、positionInParent）、主源码 ui.player.rotation.playerRotationTransition 与 test.testing.DebugVariantComposeUiRule
-[OUTPUT]: 导出 PlayerRotationTransitionTest（首次布局尺寸与单次回调、翻转首帧旧尺寸并弹性过渡到新尺寸与居中、过渡结束单次回调与收敛时长、enabled=false 立即到位、非翻转尺寸变化不动画、过渡中关闭立即到位，6 个用例）
+[OUTPUT]: 导出 PlayerRotationTransitionTest（首次布局尺寸与单次回调、翻转首帧旧尺寸并弹性过渡到新尺寸与居中、过渡结束单次回调与收敛时长、过渡开始回调仅随动画翻转触发、enabled=false 立即到位、非翻转尺寸变化不动画、过渡中关闭立即到位，7 个用例）
 [POS]: ui/player/rotation 的 Robolectric + Compose 行为测试。经主时钟逐帧断言子内容布局尺寸与父容器内偏移，验证旋转连续过渡基础件。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -41,6 +41,7 @@ class PlayerRotationTransitionTest {
 
     private val containerSize = mutableStateOf(IntSize(200, 320))
     private val transitionEnabled = mutableStateOf(true)
+    private var startedCount = 0
     private var finishedCount = 0
     private var childSize = IntSize.Zero
     private var childPosition = IntOffset.Zero
@@ -67,6 +68,7 @@ class PlayerRotationTransitionTest {
                         .fillMaxSize()
                         .playerRotationTransition(
                             enabled = enabled,
+                            onTransitionStarted = { startedCount++ },
                             onTransitionFinished = { finishedCount++ },
                         ),
                 ) {
@@ -157,6 +159,39 @@ class PlayerRotationTransitionTest {
         } finally {
             composeRule.mainClock.autoAdvance = true
         }
+    }
+
+    @Test
+    fun onTransitionStarted_onlyNotifiesWhenAnimatedFlipBegins() {
+        setTransitionContent()
+        composeRule.waitForIdle()
+        assertEquals("首次布局不得回调过渡开始", 0, startedCount)
+
+        composeRule.mainClock.autoAdvance = false
+        try {
+            val landscape = IntSize(320, 200)
+            applyContainerSize(landscape)
+            composeRule.mainClock.advanceTimeByFrame()
+            assertEquals("翻转开始必须回调一次过渡开始", 1, startedCount)
+            composeRule.mainClock.advanceTimeBy(120L)
+            assertEquals("过渡进行中不得重复回调开始", 1, startedCount)
+            var elapsedMs = 120L
+            while (finishedCount == 1 && elapsedMs < 2_000L) {
+                val before = composeRule.mainClock.currentTime
+                composeRule.mainClock.advanceTimeByFrame()
+                elapsedMs += composeRule.mainClock.currentTime - before
+            }
+            assertEquals("过渡结束不得改变开始回调次数", 1, startedCount)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+
+        transitionEnabled.value = false
+        Snapshot.sendApplyNotifications()
+        applyContainerSize(IntSize(200, 320))
+        composeRule.waitForIdle()
+        assertEquals("enabled=false 翻转立即到位不得回调过渡开始", 1, startedCount)
+        assertEquals("enabled=false 翻转立即到位必须落定回调", 3, finishedCount)
     }
 
     @Test

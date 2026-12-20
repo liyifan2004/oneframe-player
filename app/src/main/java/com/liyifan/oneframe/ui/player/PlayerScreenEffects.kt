@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.os.Build、android.provider.Settings、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/SideEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、ui.components.rememberAppWindowSize、Lifecycle/State/LifecycleOwner/LifecycleEventObserver/LocalLifecycleOwner/repeatOnLifecycle、Media3 Player/PlaybackException、playback（PlaybackEngine、PlaybackService）、ui.theme.appColors、R.string.player_* 资源、kotlinx.coroutines delay/isActive、com.liyifan.oneframe.shouldUseDarkScrimForLightNavigationBar、同包 PlayerNotificationPermissionEffect、isCompactDeviceConfiguration 与 PlayerBrightnessPersistence
 [OUTPUT]: 导出 NotificationPermissionEffect、ScreenProgressObserverLifecycleEffect、PlaybackServiceSyncGate、PlaybackServiceSyncEffect、KeepScreenOnAndBrightnessEffect、PlayerChromeState、PlayerScreenState.toChromeState(isVideo)、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackSnapshot、PlaybackProgressEffect、PlayerPlaybackLifecycleEffect、shouldStopPlaybackOnDispose、PlayerResizeModes、applyWindowBrightness 与 resolveSystemBrightness
-[POS]: ui/player 的播放操作与生命周期副作用集合。ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期登记进度观察者；PlaybackServiceSyncEffect 经 PlaybackServiceSyncGate 在 ON_START、回前台与 playWhenReady 变真且服务未运行时幂等重建前台服务；KeepScreenOnAndBrightnessEffect 在 IO 读取已存亮度或系统亮度并离页恢复；PlayerChromeState 与 toChromeState 在效果子组合内构建 chrome 快照；PlayerSystemBarsEffect/RestoreSystemBarsEffect 控制沉浸式系统栏与浅色图标并复用深色 scrim 判定；AutoHideControlsEffect/HudAutoHideEffect 按 InteractionTiming 自动隐藏控件与 HUD；PlaybackProgressEffect 周期快照并节流落盘；PlayerPlaybackLifecycleEffect 监听错误与离页清理；shouldStopPlaybackOnDispose 仅在用户退出或 Activity finishing 时停止；轨道状态与轨道选择副作用位于 PlayerTrackEffects.kt。
+[POS]: ui/player 的播放操作与生命周期副作用集合。ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期登记进度观察者；PlaybackServiceSyncEffect 经 PlaybackServiceSyncGate 在 ON_START、回前台与 playWhenReady 变真且服务未运行时幂等重建前台服务；KeepScreenOnAndBrightnessEffect 在 IO 读取已存亮度或系统亮度并离页恢复；PlayerChromeState 与 toChromeState 在效果子组合内构建 chrome 快照；PlayerSystemBarsEffect/RestoreSystemBarsEffect 控制沉浸式系统栏与浅色图标并复用深色 scrim 判定，其中 PlayerSystemBarsEffect 在 PlayerScreenState.rotationTransitionInProgress 为真时跳过切换、待旋转过渡结束回调清除后统一应用；AutoHideControlsEffect/HudAutoHideEffect 按 InteractionTiming 自动隐藏控件与 HUD；PlaybackProgressEffect 周期快照并节流落盘；PlayerPlaybackLifecycleEffect 监听错误与离页清理；shouldStopPlaybackOnDispose 仅在用户退出或 Activity finishing 时停止；轨道状态与轨道选择副作用位于 PlayerTrackEffects.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -337,6 +337,7 @@ internal fun PlayerSystemBarsEffect(
     modalVisible: Boolean = false,
 ) {
     val chrome = ui.toChromeState(isVideo)
+    val rotationTransitionInProgress = ui.rotationTransitionInProgress
     val paletteIsLight = appColors.isLight
     val configuration = LocalConfiguration.current
     val windowSize = rememberAppWindowSize()
@@ -347,6 +348,7 @@ internal fun PlayerSystemBarsEffect(
             heightDp = windowSize.heightDp,
         )
     SideEffect {
+        if (rotationTransitionInProgress) return@SideEffect
         val window = activity?.window
         if (window != null && !isInPip) {
             val controller = WindowCompat.getInsetsController(window, view)
