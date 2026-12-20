@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、javax.xml.parsers.DocumentBuilderFactory 与 test/testing.KotlinSourceScanner；读取 ui/about/AboutScreen.kt、res/raw 许可证全文、values/strings.xml 与 values-en/strings.xml
-[OUTPUT]: 导出 AboutLicenseAndFocusGateTest（Apache 2.0 与 Lucide ISC 全文资源存在且内容完整、开源组件清单与中英字符串覆盖实际依赖且页脚不再宣称仓库查看、许可行与 GitHub 链接统一使用可聚焦组件与可见焦点环并带可读许可证弹窗、许可行 ChevronRight 按 RTL 镜像、GitHub 打开为主操作且复制为等宽中性次操作及打开浏览器经应用内主动启动守卫且 suppressPause = false 源码门禁，共 3 个用例）
-[POS]: test/ui/about 的关于页开源许可与链接焦点回归门禁。锁定许可证全文随包分发、组件清单完整、每个链接/许可能达 D-pad 焦点且许可详情弹窗可读可滚，许可行尾箭头 RTL 镜像，GitHub 浏览器打开叠加 FLAG_ACTIVITY_NO_USER_ACTION、仅抑制自动画中画且不抑制后台播放暂停。
+[OUTPUT]: 导出 AboutLicenseAndFocusGateTest（Apache 2.0 与 Lucide ISC 全文资源存在且内容完整、开源组件清单与中英字符串覆盖实际依赖且页脚不再宣称仓库查看、许可行与 GitHub 链接统一使用可聚焦组件并带可读许可证底部弹层、许可行 ChevronRight 按 RTL 镜像、GitHub 打开为主操作且复制为等宽中性次操作及打开浏览器经应用内主动启动守卫且 suppressPause = false、许可详情必须经 AppBottomSheet 且不得用 AppAlertDialog 并保留 SelectionContainer 与 rememberFocusReturnOnDismiss 焦点归还、复制按钮与打开失败提示经全局 AppNotice/AppNoticeAction 投递且无 Snackbar 宿主源码门禁，共 3 个用例）
+[POS]: test/ui/about 的关于页开源许可与链接焦点回归门禁。锁定许可证全文随包分发、组件清单完整、每个链接/许可能达 D-pad 焦点且许可详情底部弹层可读可选可滚、许可行尾箭头 RTL 镜像、GitHub 浏览器打开叠加 FLAG_ACTIVITY_NO_USER_ACTION、仅抑制自动画中画且不抑制后台播放暂停、关于页提示全部走全局提示通道。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -149,13 +149,21 @@ class AboutLicenseAndFocusGateTest {
             Regex("""runCatching\s*\{\s*val intent = Intent""").containsMatchIn(openUriBlock),
         )
         assertTrue(
-            "许可详情必须经 AppAlertDialog 展示并可滚动与选中复制全文，关闭归还行焦点",
+            "许可详情必须经 AppBottomSheet 展示、保留 SelectionContainer 且不自带滚动限高，关闭经 rememberFocusReturnOnDismiss 归还行焦点",
             code.contains("private fun LicenseTextDialog(") &&
-                code.contains("AppAlertDialog(") &&
-                code.contains("AppLayout.dialogMaxHeight") &&
-                code.contains("verticalScroll(rememberScrollState())") &&
+                code.contains("AppBottomSheet(") &&
+                !code.contains("AppAlertDialog(") &&
+                !code.contains("AppLayout.dialogMaxHeight") &&
+                !code.contains("verticalScroll(rememberScrollState())") &&
+                code.contains("paneTitle = title") &&
+                code.contains("AppTextStyles.heading") &&
                 code.contains("SelectionContainer") &&
-                source.contains("returnFocusRequester = licenseFocusRequesters.getOrNull(index)") &&
+                code.contains("AppButton(") &&
+                code.contains("AppButtonVariant.Secondary") &&
+                code.contains("rememberFocusReturnOnDismiss(") &&
+                code.contains("visible = selectedLicenseIndex != null") &&
+                code.contains("restoreRequester = licenseReturnRequester") &&
+                code.contains("licenseReturnRequester = licenseFocusRequesters[index]") &&
                 code.contains("AppLog.w(") &&
                 code.contains("R.string.about_license_load_failed"),
         )
@@ -174,9 +182,18 @@ class AboutLicenseAndFocusGateTest {
                 !copyButtons.single().text.contains("destructive"),
         )
         assertTrue(
-            "复制按钮必须写剪贴板并保留 Snackbar 提示",
+            "复制按钮必须写剪贴板并经全局 AppNotice 投递已复制提示，打开失败附 AppNoticeAction 一键复制，页面不得再自建 Snackbar 宿主",
             code.contains("clipboardManager.setText(AnnotatedString(REPOSITORY_URL))") &&
-                copyButtons.single().text.contains("showSnackbar(copiedMessage)"),
+                copyButtons.single().text.contains("AppNotice") &&
+                copyButtons.single().text.contains("R.string.about_github_repo_copied") &&
+                code.contains("LocalAppNoticeController.current") &&
+                code.contains("AppNotice.resource(") &&
+                code.contains("AppNoticeAction(label = copyRepoLabel)") &&
+                code.contains("AppNoticeTone.DANGER") &&
+                code.contains("R.string.about_open_github_failed") &&
+                !code.contains("showSnackbar(") &&
+                !code.contains("SnackbarHostState") &&
+                !code.contains("AppSnackbarHost"),
         )
         assertFalse(
             "GitHub 链接区不得继续用 AppTextButton 承载复制主入口",
