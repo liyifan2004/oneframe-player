@@ -286,6 +286,7 @@ private fun CustomStepButton(
             .background(if (enabled) appColors.surfaceElevated else appColors.surfaceHigh)
             .semantics { this.stateDescription = stateDescription },
         focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
+        tooltip = contentDescription,
     ) {
         Icon(
             imageVector = icon,

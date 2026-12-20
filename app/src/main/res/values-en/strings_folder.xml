@@ -237,8 +237,8 @@
     </plurals>
     <string name="folder_restore_failed">Failed to restore items. Try again.</string>
     <plurals name="folder_undo_merge_success_format">
-        <item quantity="one">Merged %1$d subfolder into parent</item>
-        <item quantity="other">Merged %1$d subfolders into parent</item>
+        <item quantity="one">Merged %1$d subfolder and %2$d media into “%3$s”</item>
+        <item quantity="other">Merged %1$d subfolders and %2$d media into “%3$s”</item>
     </plurals>
     <plurals name="folder_favorite_success_format">
         <item quantity="one">Added %1$d item to favorites</item>

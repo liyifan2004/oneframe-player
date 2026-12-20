@@ -12,6 +12,7 @@ members:
   ThemePreviewTokensTest.kt: 主题迷你样张尺寸单测（AppThemePreviewTokens.previewHeight 覆盖上下内边距与双行内容所需高度，且高于 48dp 触控基线）
   FocusStabilityAndOverlayTokensTest.kt: 焦点环跨主题/输入模式稳定性与新增播放器遮罩 token 纯 JVM 测试（rememberUpdatedState 动态颜色、节点绘制期读取、新增次级文字与遮罩 alpha 及白字对比度 ≥4.5:1，2 个用例）
   MediaOverlayTokensGateTest.kt: MediaOverlayTokens 孤立 token 与对比度源码门禁（Color.kt 声明的每个 token 在 Color.kt 外至少被引用一次、AbLoopHighlight 35% 纯白属性、次级文字/强调文字/次级图标与全部深色遮罩 alpha 顺序及最坏合成底对比度 ≥4.5:1 或 ≥3:1，2 个用例）
+  ThemeHapticsTest.kt: 应用级触觉开关注入 Robolectric + Compose UI 测试（OneFrameTheme 关闭触觉时 W0 新组件点击不触发 View 触觉且 LocalHapticsEnabled=false、开启时经 View.performHapticFeedback 发出 CLOCK_TICK、运行时切换开关即时生效，3 个用例）
   ThemeHighContrastPolicyTest.kt: 高对比度主题读取测试（Secure/Global 开关纯规则、Theme 首帧安全默认 false、组合期经 Dispatchers.IO 读取后写回状态、ContentObserver 回调仅调度后台刷新不主线程查 Settings，2 个用例）
   ThemeTransitionPolicyTest.kt: 主题切换过渡测试（shouldAnimateThemeColors 浅深同侧才动画、跨明暗含高对比调色板立即 snap 纯规则；Theme 以非快照 PreviousTargetColorsHolder 保存上一目标色并在 SideEffect 更新、组合期不以 mutableStateOf 持有或读取快照值，保留 updateTransition 与 MotionDuration.Comfortable，2 个用例）
   PlayerLayoutTokensTest.kt: 播放器布局 token 纯 JVM 单测（横屏音频页 landscapeLyricsReserve 72dp、landscapeArtworkChromeReserve 64dp、landscapeArtworkMinSize 72dp 数值与关系断言，1 个用例）

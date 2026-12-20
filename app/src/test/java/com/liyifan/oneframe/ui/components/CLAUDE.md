@@ -11,6 +11,7 @@ members:
   EmptyStateTest.kt: EmptyState Robolectric + Compose UI 语义与 token 测试（空态图标 32dp 与容器 token 56dp、标题 AppTextStyles.heading 带 heading 语义、说明 AppTextStyles.caption、错误图标 danger 与警告图标 warning 纯规则映射，5 个用例）
   FoundationComponentsUiTest.kt: 设计基座交互测试（AppTopBar 自绘标题与 56dp 高度、AppButtons 主/次/禁用高度 44dp 与 PRIMARY/TAP 触觉、ChoiceChip 选中态与 SELECT 触觉、AppAlertDialog 自绘标题 heading 与确认动作、AppTooltip 长按 400ms 显示气泡、松手后 1.5 秒内仍可见且超过后淡出消失），以语义节点与 token 值断言新组件行为，不依赖截图
   MediaListRowTest.kt: MediaListRow Robolectric + Compose UI 语义、字阶与触觉测试（标题使用 AppTextStyles.item 15/500、副信息槽默认承接 AppTextStyles.caption 13/400、整行点击触发 tap 档触觉并回调 onClick，3 个用例）
+  SelectionActionBarLayoutTest.kt: SelectionActionBar 数量文本 Robolectric + Compose UI 布局测试（行数上限 2 且溢出省略、2.0× 字号 360dp 窄屏带四个操作按钮时「已选 12 项」两行完整不截断，2 个用例）
   SectionHeaderTest.kt: SectionHeader Robolectric + Compose UI 语义与字阶测试（标题严格使用 AppTextStyles.heading 并带 heading 语义、计数使用 AppTextStyles.caption 与等宽数字特性、两者字号不同锁定层级，2 个用例）
   SharedControlsConvergenceGateTest.kt: 共享菜单与撤销 Snackbar 收敛门禁（DS-30：AppSortMenu/AppPlayQueueMenu 结构、搜索/收藏/目录复用共享组件且禁止页面私有 SortMenu/PlayQueueMenu 或残留私有文件、共享排序资源中英键；CP-100：AppUndoSnackbar 基座契约与消息模型纯行为、历史/收藏/目录/搜索/首页经全局提示通道投递消息且可逆操作经 UndoRepository 或数据层可逆方法执行、页面禁止自建 Snackbar 宿主与旧可撤销 Snackbar 与 Toast，3 个用例）
   ComponentRound22GateTest.kt: 第二十二轮验收修复源码门禁（AppTextButton 内容外层经 ProvideTextStyle 默认提供 MaterialTheme.typography.labelLarge 并保留禁用内容色/显式 colors 覆盖/48dp 触达/焦点环/Role.Button/无 ripple，appSheetWindowInsets 底部 safeDrawing 排除 WindowInsets.ime 后叠加 TV 过扫描且不混入顶部/横向 safeDrawing，2 个用例）

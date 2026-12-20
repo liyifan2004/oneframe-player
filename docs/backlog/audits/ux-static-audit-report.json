@@ -2,29 +2,29 @@
   "schema": 1,
   "source": "scripts/ux-static-audit.py",
   "metrics": {
-    "ui_kotlin_files": 220,
-    "ui_lines_of_code": 69162,
-    "empty_state_calls": 32,
+    "ui_kotlin_files": 316,
+    "ui_lines_of_code": 79458,
+    "empty_state_calls": 33,
     "empty_state_actions_without_primary_button": 0,
     "empty_state_forwarded_actions": 1,
     "raw_snackbar_host_calls": 0,
     "raw_snackbar_component_calls": 0,
-    "snackbar_host_uses": 17,
-    "show_snackbar_calls": 30,
+    "snackbar_host_uses": 8,
+    "show_snackbar_calls": 12,
     "hardcoded_separator_literals": 0,
     "hardcoded_visible_copy_literals": 0,
-    "long_string_resources_over_120_chars": 36,
+    "long_string_resources_over_120_chars": 35,
     "sub_48dp_literal_sizes": 0,
     "bare_icon_button_calls": 0,
     "clickable_calls_without_role": 0,
-    "horizontal_scroll_usages": 1,
+    "horizontal_scroll_usages": 2,
     "disallowed_horizontal_scroll": 0,
     "lazy_row_usages": 2,
     "live_region_declarations": 58,
-    "heading_declarations": 66,
+    "heading_declarations": 50,
     "bare_dp_literals_outside_theme": 0,
     "allowlisted_separator_files": 3,
-    "allowlisted_horizontal_scroll_files": 1,
+    "allowlisted_horizontal_scroll_files": 2,
     "allowlisted_raw_snackbar_files": 1
   },
   "findings": {
@@ -40,13 +40,8 @@
   },
   "long_string_resources": [
     {
-      "name": "settings_reset_dialog_message",
-      "length": 366,
-      "file": "app/src/main/res/values-en/strings_settings.xml"
-    },
-    {
       "name": "settings_help_system_body",
-      "length": 364,
+      "length": 360,
       "file": "app/src/main/res/values-en/strings_settings.xml"
     },
     {
@@ -66,7 +61,7 @@
     },
     {
       "name": "settings_help_playback_body",
-      "length": 260,
+      "length": 256,
       "file": "app/src/main/res/values-en/strings_settings.xml"
     },
     {
@@ -91,6 +86,11 @@
     },
     {
       "name": "settings_help_backup_cleanup_body",
+      "length": 222,
+      "file": "app/src/main/res/values-en/strings_settings.xml"
+    },
+    {
+      "name": "settings_search_keywords_library",
       "length": 222,
       "file": "app/src/main/res/values-en/strings_settings.xml"
     },
@@ -130,6 +130,11 @@
       "file": "app/src/main/res/values-en/strings_update.xml"
     },
     {
+      "name": "settings_search_keywords_playback",
+      "length": 183,
+      "file": "app/src/main/res/values-en/strings_settings.xml"
+    },
+    {
       "name": "settings_backup_settings_subtitle",
       "length": 182,
       "file": "app/src/main/res/values-en/strings_settings.xml"
@@ -143,6 +148,11 @@
       "name": "about_privacy_network_usage",
       "length": 179,
       "file": "app/src/main/res/values-en/strings.xml"
+    },
+    {
+      "name": "settings_cache_clear_confirm_message",
+      "length": 179,
+      "file": "app/src/main/res/values-en/strings_settings.xml"
     },
     {
       "name": "settings_library_backup_export_too_large",
@@ -160,11 +170,6 @@
       "file": "app/src/main/res/values-en/strings_folder.xml"
     },
     {
-      "name": "settings_missing_media_dialog_message",
-      "length": 161,
-      "file": "app/src/main/res/values-en/strings_settings.xml"
-    },
-    {
       "name": "settings_notification_subtitle",
       "length": 155,
       "file": "app/src/main/res/values-en/strings_settings.xml"
@@ -180,19 +185,9 @@
       "file": "app/src/main/res/values-en/strings_home.xml"
     },
     {
-      "name": "settings_search_keywords_advanced",
-      "length": 145,
-      "file": "app/src/main/res/values-en/strings_settings.xml"
-    },
-    {
       "name": "update_settings_install_permission_hint",
       "length": 145,
       "file": "app/src/main/res/values-en/strings_update.xml"
-    },
-    {
-      "name": "settings_gestures_subtitle",
-      "length": 144,
-      "file": "app/src/main/res/values-en/strings_settings.xml"
     },
     {
       "name": "settings_library_backup_confirm_warning",
@@ -223,11 +218,12 @@
   "allowlists": {
     "separator_literals": {
       "player/PlayerExternalSubtitle.kt": "兼容旧版持久化标签「中文 · 文件名」的分隔符解析，不拼装新界面文案",
-      "player/PlayerScreenEffects.kt": "轨道标签内部拼接分隔符（语言名 + 文件名/轨道描述），显示文案由资源与轨道策略约束",
+      "player/PlayerTrackEffects.kt": "轨道标签内部拼接分隔符（语言名 + 文件名/轨道描述），显示文案由资源与轨道策略约束",
       "about/AboutScreen.kt": "开源许可列表项目符号「•」，非文案拼接分隔符"
     },
     "horizontal_scroll": {
-      "components/BreadcrumbBar.kt": "面包屑路径超长时单行横向滚动并随焦点自动滚动，属于设计允许的边界例外"
+      "components/BreadcrumbBar.kt": "面包屑路径超长时单行横向滚动并随焦点自动滚动，属于设计允许的边界例外",
+      "player/PlayerBottomChrome.kt": "底栏工具行宽度不足时横向滚动且首屏保留锁定、音轨字幕、定时、音量、倍速五个必显入口，播放队列置于末尾滚动可达，每个按钮保持 48dp 热区不压缩"
     },
     "raw_snackbar_host": {
       "components/AppSnackbarHost.kt": "AppSnackbarHost 唯一允许直接调用 Material3 SnackbarHost/Snackbar 的主题化宿主实现"

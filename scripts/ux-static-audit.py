@@ -236,6 +236,67 @@ def balanced_block(masked: str, open_index: int) -> tuple[str, int]:
     return masked[open_index:], len(masked)
 
 
+def call_arguments(call_block: str) -> list[str]:
+    """拆出单层调用括号内的顶层实参，忽略嵌套圆括号、花括号与方括号。"""
+    inner = call_block.strip()
+    if inner.startswith("("):
+        inner = inner[1:]
+    if inner.endswith(")"):
+        inner = inner[:-1]
+    arguments: list[str] = []
+    depth = 0
+    start = 0
+    for index, char in enumerate(inner):
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        elif char == "," and depth == 0:
+            arguments.append(inner[start:index].strip())
+            start = index + 1
+    tail = inner[start:].strip()
+    if tail:
+        arguments.append(tail)
+    return arguments
+
+
+def is_primary_app_button(call_block: str) -> bool:
+    """判断 AppButton(...) 调用是否为 Primary 变体。
+
+    AppButton 的 variant 默认值为 AppButtonVariant.Primary；显式传入非 Primary
+    变体或按位置传入非 Primary 变体均判定为否。参数块来自 mask_non_code 输出，
+    字符串与注释已被替换为空白。
+    """
+    positional_index = 0
+    saw_named = False
+    for argument in call_arguments(call_block):
+        if not argument:
+            continue
+        named = re.match(r"^([A-Za-z_]\w*)\s*=(?!=)", argument)
+        if named:
+            saw_named = True
+            if named.group(1) == "variant":
+                value = argument.split("=", 1)[1].strip()
+                return re.fullmatch(r"(?:[A-Za-z_]\w*\.)*AppButtonVariant\.Primary", value) is not None
+            continue
+        if not saw_named:
+            positional_index += 1
+            if positional_index == 4:
+                return re.fullmatch(r"(?:[A-Za-z_]\w*\.)*AppButtonVariant\.Primary", argument) is not None
+    return True
+
+
+def has_primary_action_button(block: str) -> bool:
+    """空态 action 块内是否包含主操作按钮：旧 AppPrimaryButton 或 Primary 变体 AppButton。"""
+    if re.search(r"\bAppPrimaryButton\s*\(", block):
+        return True
+    for match in re.finditer(r"\bAppButton\s*\(", block):
+        call_block, _ = balanced_block(block, match.end() - 1)
+        if is_primary_app_button(call_block):
+            return True
+    return False
+
+
 def line_of(source: str, offset: int) -> int:
     return source.count("\n", 0, offset) + 1
 
@@ -316,7 +377,7 @@ def scan_ui() -> dict:
                 continue
             value_start = action_match.group(1)
             if value_start == "{":
-                if not re.search(r"\bAppPrimaryButton\s*\(", block):
+                if not has_primary_action_button(block):
                     line_number = line_of(masked, match.start())
                     metrics["empty_state_actions_without_primary_button"] += 1
                     findings["empty_state_actions_without_primary_button"].append(
@@ -601,7 +662,7 @@ def render_markdown(result: dict, budget_status: dict | None) -> str:
         f"| `ui_kotlin_files` | {metrics['ui_kotlin_files']} | UI Kotlin 文件数 |",
         f"| `ui_lines_of_code` | {metrics['ui_lines_of_code']} | UI Kotlin 代码行数（含注释） |",
         f"| `empty_state_calls` | {metrics['empty_state_calls']} | `EmptyState(` 调用点数量 |",
-        f"| `empty_state_actions_without_primary_button` | {metrics['empty_state_actions_without_primary_button']} | `action = {{ ... }}` 内未使用 `AppPrimaryButton` 的空态数 |",
+        f"| `empty_state_actions_without_primary_button` | {metrics['empty_state_actions_without_primary_button']} | `action = {{ ... }}` 内未使用主操作按钮（`AppButton` 省略 variant 或 `AppButtonVariant.Primary`，或旧 `AppPrimaryButton`）的空态数 |",
         f"| `empty_state_forwarded_actions` | {metrics['empty_state_forwarded_actions']} | 包装器转发 `action = action` 的空态数 |",
         f"| `raw_snackbar_host_calls` | {metrics['raw_snackbar_host_calls']} | 统一宿主外直接使用 Material3 `SnackbarHost(` 次数 |",
         f"| `raw_snackbar_component_calls` | {metrics['raw_snackbar_component_calls']} | 统一宿主外直接使用 Material3 `Snackbar(` 次数 |",

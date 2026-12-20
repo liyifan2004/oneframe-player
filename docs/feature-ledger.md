@@ -27,9 +27,9 @@
 | 首页最近播放横向轨道 | UI 精修阶段 | 🧪 | 模拟器验证 | 历史清空入口 |
 | 已导入文件夹封面拼图网格 | UI 精修阶段 | 🧪 | 模拟器验证 | 文件变更后缩略图刷新 |
 | 移除导入文件夹（不删原文件） | 首轮补充 | ✅ | 模拟器验证 | — |
-| 目录页移除/隐藏/重置进度/标记已看未看直接执行与全局撤销提示 | 2026-12 整体重设计（W4 导入与文件夹） | ✅ | `MediaRepositoryUndoTest`（14）、`FolderViewModelTest`（16）、`FolderRemovalUndoTest`（2）、`SharedControlsConvergenceGateTest`（3） | — |
-| 文件夹合并到父级数据层可逆方法 | 2026-12 整体重设计（W4 导入与文件夹） | 🧪 | `MediaRepositoryUndoTest`（14，合并与撤销回滚用例） | 首页合并入口接入 `mergeGroupIntoParentReversible` 与撤销提示 |
-| 外挂字幕/歌词关联软删除与 24 小时后清理 | 2026-12 整体重设计（W4 导入与文件夹） | ✅ | `MediaRepositoryUndoTest`（14，关联保留与 24 小时过期清理）、`RemovedMediaAssociationStoreTest`（6） | — |
+| 目录页移除/隐藏/重置进度/标记已看未看直接执行与全局撤销提示 | 2026-12 整体重设计（W4 导入与文件夹） | ✅ | `MediaRepositoryUndoTest`（16）、`FolderViewModelTest`（16）、`FolderRemovalUndoTest`（2）、`SharedControlsConvergenceGateTest`（3） | — |
+| 文件夹合并到父级并可撤销（首页入口已接可逆方法，撤销摘要含文件夹数、媒体数与目标名） | 2026-12 整体重设计（W4 导入与文件夹，W5 接线） | ✅ | `MediaRepositoryUndoTest`（16，合并与撤销回滚用例）、`UndoPreconditionTest`（3，合并后新增内容时拒绝撤销并整体回滚） | — |
+| 外挂字幕/歌词关联软删除与 24 小时后清理 | 2026-12 整体重设计（W4 导入与文件夹） | ✅ | `MediaRepositoryUndoTest`（16，关联保留与 24 小时过期清理）、`RemovedMediaAssociationStoreTest`（6） | — |
 | 目录页面包屑相对路径与任意层级跳转 | 补充需求 4 | ✅ | `RelativeFolderTreeTest`（4）；模拟器验证 | — |
 | 目录页子文件夹卡片与递归计数 | 补充需求 4/5 | ✅ | `RelativeFolderTreeTest` | — |
 | 目录页网格/列表双视图切换 | UI 精修阶段 | 🧪 | 模拟器验证 | 按目录记忆视图偏好 |
@@ -52,7 +52,7 @@
 | 播放速度预设（0.25x–4x 滑杆 + ±0.05x 微调 + 恢复 1x，内联于播放设置面板） | 补充需求 2 + 播放交互决策 v2 | 🧪 | `PlaybackSpeedPolicyTest`；`PlayerSheetsTest` 播放设置面板结构；模拟器验证 | 补充滑杆 Compose 手势测试 |
 | 倍速保持音高开关（默认开启，切换立即生效） | 播放交互决策 v2 | 🧪 | `PlaybackSpeedPolicyTest`、`PlaybackEngineAssemblyGateTest`；播放设置面板开关 | 真机不同机型音质对比 |
 | 长按临时倍速：倍率恒等于「长按倍速」设定值（默认 2.0×，档位 1.5× / 2.0× / 3.0×），横滑 48dp 一档 0.5× 调速（0.5×–4.0×）、下划圆环约 0.5 秒锁定、上划取消，松手未锁定回原速，不写入持久状态 | 播放交互决策 v2 | 🧪 | `ui/player/gesture/PlayerGestureSpeedTest`、`PlayerGestureSpeedLockTest`、`PlayerGestureMathTest`、`PlayerGestureHudTest`、`PlayerSpeedGuideOverlayTest`、`PlayerSpeedLockRingTest`；待真机实测 | 真机手感与锁定圆环时长调优 |
-| 三区双击：左区快退 5 秒、右区快进 10 秒、中区播放 / 暂停；同区 1.2 秒内连点累加步长并显示累计位移 HUD；暂停状态同样按步长执行（不做逐帧） | 原补充需求 + 播放交互决策 v2 | 🧪 | `ui/player/gesture/PlayerGestureTapTest`、`PlayerGestureAccumulationTest`、`PlayerGestureZoneTest`、`PlayerGestureHudTest`、`PlayerControlMathTest`；待真机实测 | 补充横屏三区双击自动化测试 |
+| 三区双击：左区快退 5 秒、右区快进 10 秒、中区播放 / 暂停；同区 1.2 秒内连点累加步长并显示累计位移 HUD；暂停状态同样按步长执行（不做逐帧） | 原补充需求 + 播放交互决策 v2 | 🧪 | `ui/player/gesture/PlayerGestureTapTest`、`PlayerGestureAccumulationTest`、`PlayerGestureZoneTest`、`PlayerGestureHudTest`、`PlayerControlMathTest`、`PlayerGestureLayerLandscapeTest`（5，横屏三区双击与序列窗口）；待真机实测 | — |
 | 双击步长可配置（5/10/15/30 秒，播放设置面板；左区后退固定 5 秒） | 本轮需求 1「自由人性化」 + 播放交互决策 v2 | ✅ | `SettingsCodecTest`（4）；`PlayerSettingsGestureSection` 内联分段；模拟器验证 | 真机手感调优 |
 | 倍速作用域：仅当前音视频 / 全局记住（播放设置面板内联分段） | 本轮需求 1「倍速是否只应用到当前音视频」 + 播放交互决策 v2 | ✅ | `SpeedScopePolicyTest`（2）、`SettingsCodecTest`；模拟器验证 1.5x 跨集/重进保持 | 补充「切换时立即生效」UI 测试 |
 
@@ -61,7 +61,7 @@
 | 功能 | 需求来源 | 状态 | 测试覆盖 | 待办 |
 |---|---|---|---|---|
 | 单击显隐控制层 + 自动隐藏（左 / 右区延迟 200ms 判定，中区不延迟） | UI 精修阶段 + 播放交互决策 v2 | 🧪 | `ui/player/gesture/PlayerGestureTapTest`；模拟器验证 | — |
-| 单击后长按逐秒位移（左区后退 / 右区前进）：600ms 序列窗口、250ms 长按阈值、0.5 秒起步后 0.5→0.3→0.2→0.15→0.12→0.10 秒封顶；进入时暂停播放、松手恢复 | 播放交互决策 v2 | 🧪 | `ui/player/gesture/PlayerGestureStepSeekTest`、`StepSeekPlaybackControllerTest`、`PlayerGestureSwitchAndResetTest`；待真机实测 | 真机长按手感调优 |
+| 单击后长按逐秒位移（左区后退 / 右区前进）：600ms 序列窗口、250ms 长按阈值、0.5 秒起步后 0.5→0.3→0.2→0.15→0.12→0.10 秒封顶；进入时暂停播放、松手恢复 | 播放交互决策 v2 | 🧪 | `ui/player/gesture/PlayerGestureStepSeekTest`、`StepSeekPlaybackControllerTest`、`PlayerGestureSwitchAndResetTest`、`PlayerGestureHostStepSeekTest`（7，宿主接线与四条退出路径恢复播放）；待真机实测 | 真机长按手感调优 |
 | 手势开关组（横向滑动调进度 / 双击快进快退 / 单击后长按逐秒位移 / 长按临时倍速）位于播放设置；关闭时对应手势不触发且不留残余状态 | 播放交互决策 v2 | 🧪 | `PlayerGestureSwitchAndResetTest`、`PlayerSettingsGestureSection`；播放设置面板内联 | — |
 | 手势引导与提示：进入临时倍速态中部偏上显示「左右划动调速 · 向下划动锁定」；前 5 次完整引导（首次约 3 秒，之后约 2 秒），之后只显示倍速胶囊；下划锁定圆环与「继续下划」提示；播放设置提供「重置手势引导」 | 播放交互决策 v2 | 🧪 | `PlayerSpeedGuideOverlayTest`、`PlayerSpeedLockRingTest`、`PlayerGestureHudTest`、`PlayerGestureHostRulesTest` | 真机动画与停留时长体验验证 |
 | 横向滑动预览/跳转进度（受手势开关组控制） | 原需求手势 + 本轮交互优化 | ✅ | `PlayerControlMathTest`；模拟器验证（01:32 预览） | 拖动起止点吸附关键帧 |
@@ -95,7 +95,8 @@
 | 横竖屏检测与自适应网格列数 | 本轮需求 1「横竖屏适配与优化」 | ✅ | `ScreenLayoutPolicyTest`（3）；模拟器横屏首页/目录验证 | 平板/折叠屏比例细调 |
 | 播放器横屏视频控制层与弹层限宽 | 本轮需求 1 | 🧪 | 模拟器横屏播放与播完弹层验证 | 横屏底部弹层分栏布局 |
 | 音频竖屏居中 / 横屏左侧封面信息栏 | 本轮需求 1 | 🧪 | 模拟器横屏音频验证（封面左置、控制居中） | 超宽屏歌词占位（无歌词功能） |
-| 播放页旋转不重建与连续过渡：`MainActivity` 声明 `configChanges="orientation|screenSize|screenLayout|keyboardHidden"`，播放器实例与播放状态跨配置保留；画面与控件约 400–600ms 连续过渡（旋转过渡：即时 / 平滑），系统栏切换延后到过渡结束，不做倒计时 | 播放交互决策 v2 | 🧪 | `ui/player/rotation/MainActivityRotationConfigTest`、`PlayerRotationTransitionTest`、`PlayerGestureHostRulesTest`；待真机旋转与折叠屏回归 | 真机旋转、折叠与多窗口体验验证 |
+| 播放页旋转不重建与连续过渡：`MainActivity` 声明 `configChanges="orientation|screenSize|screenLayout|keyboardHidden"`，播放器实例与播放状态跨配置保留；画面与控件约 400–600ms 连续过渡（旋转过渡：即时 / 平滑），系统栏切换延后到过渡结束，不做倒计时 | 播放交互决策 v2 | 🧪 | `ui/player/rotation/MainActivityRotationConfigTest`、`PlayerRotationTransitionTest`、`PlayerGestureHostRulesTest`、`PlayerRotationSurfaceContinuityTest`（1，容器竖横翻转时 PlayerView 实例与播放位置连续）；待真机旋转与折叠屏回归 | 真机旋转、折叠与多窗口体验验证 |
+| 320dp 窄屏底栏工具行：每按钮保持 ≥48dp 热区，前五个入口首屏可见，播放队列左滑可达；实测溢出量默认 53dp、1.3× 字号 65dp、英文 53dp | 播放交互决策 v2 + W5 验收 | 🧪 | `PlayerUtilityButtonRowWidthTest`（3，溢出阈值 56/72/56dp）；待真机滚动手感 | 真机 320dp 与大字号滚动手感 |
 
 ## 7. 测试、文档与设计系统
 

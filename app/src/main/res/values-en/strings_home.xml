@@ -106,10 +106,6 @@
     <string name="home_merge_to_parent_format">Merge into “%1$s” (library grouping only)</string>
     <string name="home_merge_short">Merge</string>
     <string name="home_folder_action_expand_subfolders">Split into subfolders</string>
-        <plurals name="home_merge_success_format">
-            <item quantity="one">Merged %1$d folder and %2$d media into “%3$s”</item>
-            <item quantity="other">Merged %1$d folders and %2$d media into “%3$s”</item>
-        </plurals>
     <plurals name="home_expand_success_format">
         <item quantity="one">Split “%1$s” into %2$d folder</item>
         <item quantity="other">Split “%1$s” into %2$d folders</item>

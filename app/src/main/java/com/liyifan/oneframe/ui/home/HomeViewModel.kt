@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Application、android.content（ComponentCallbacks、Context、ContentResolver）、android.content.res.Configuration、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data（MediaRepository、FolderRenameResult、RemovedFolderSnapshot、ImportedFolderEntity、MediaItemEntity、MediaStoreScanResult、MediaStoreScanner）与 data.undo（UndoRepository、UndoTable）；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.components（AppUiMessage、AppUiUndoAction、UiActionResult、launchUiAction、runUiAction、resolveText）；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败、util.withAppLocale 按当前应用语言读取根目录与未命名文件夹名
 [OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目与含隐藏媒体的 mediaCount）、ContinueCardState、HomeUndoAction（RESTORE_FOLDER）、HomeMessage（资源 ID、参数、可撤销标记、撤销动作、可空复数 quantity、直出文本、去设置标记与可撤销文件夹目标 undoFolderId）与 HomeMessage.toUiMessage() 统一消息薄映射、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoRemovedFolder(folderId)；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、rescanRequiresMissingPermission 与 HomeMessage.resolveText（经共享模型解析）；构造支持注入根目录名与未命名文件夹回退名提供者（工厂提供经 withAppLocale() 按当前语言实时读取的 lambda）与可撤销仓库，语言切换由 notifyAppLanguageChanged() 与注册到 Application 的 ComponentCallbacks 触发重订阅刷新
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部可见媒体条目、收藏条目与隐藏媒体条目并在后台计算汇总（FolderSummary.mediaCount 统计含隐藏条目的全部条目数）、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；HomeMessage 经 toUiMessage 映射到共享 AppUiMessage 并保留直出文本、复数参数与撤销动作；全部一次性写库动作经共享 launchUiAction/runUiAction 统一取消重抛、AppLog 失败记录、忙碌/在途在 finally 释放与消息映射；deleteFolder 成功后按 folderId 保存返回的 RemovedFolderSnapshot 到撤销快照表并以携带 undoFolderId 的可撤销消息提供恢复入口（失败写失败消息并去重），undoRemovedFolder(folderId) 按 id 取出对应快照经 repository.restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联，失败记录 AppLog 并提示撤销失败；clearRecentlyPlayed 对重复请求去重，在 UndoRepository.perform 单事务内按已播放媒体 id 以 captureUpdated 捕获整行前像并调用 repository.clearRecentlyPlayed 清空 lastPlayedAt，撤销提示由全局提示宿主经撤销仓库记录展示，无撤销仓库时回退直接清空并写成功消息，失败写入 home_clear_recently_played_failed 提示并记录 AppLog；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消，终态消息与扫描状态清理经 launchUiAction finally 按代际一致提交；merge/expand 结果经资源化 HomeMessage 反馈；暴露后台导入任务状态与终态消费入口供首页监听，重扫缺少权限消息携带「去设置」操作标记。
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部可见媒体条目、收藏条目与隐藏媒体条目并在后台计算汇总（FolderSummary.mediaCount 统计含隐藏条目的全部条目数）、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；HomeMessage 经 toUiMessage 映射到共享 AppUiMessage 并保留直出文本、复数参数与撤销动作；全部一次性写库动作经共享 launchUiAction/runUiAction 统一取消重抛、AppLog 失败记录、忙碌/在途在 finally 释放与消息映射；deleteFolder 成功后按 folderId 保存返回的 RemovedFolderSnapshot 到撤销快照表并以携带 undoFolderId 的可撤销消息提供恢复入口（失败写失败消息并去重），undoRemovedFolder(folderId) 按 id 取出对应快照经 repository.restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联，失败记录 AppLog 并提示撤销失败；clearRecentlyPlayed 对重复请求去重，在 UndoRepository.perform 单事务内按已播放媒体 id 以 captureUpdated 捕获整行前像并调用 repository.clearRecentlyPlayed 清空 lastPlayedAt，撤销提示由全局提示宿主经撤销仓库记录展示，无撤销仓库时回退直接清空并写成功消息，失败写入 home_clear_recently_played_failed 提示并记录 AppLog；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消，终态消息与扫描状态清理经 launchUiAction finally 按代际一致提交；merge 走 mergeGroupIntoParentReversible，成功反馈交给撤销基座仅页面提示失败与无可整理内容，expand 结果经资源化 HomeMessage 反馈；暴露后台导入任务状态与终态消费入口供首页监听，重扫缺少权限消息携带「去设置」操作标记。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -383,7 +383,7 @@ class HomeViewModel(
         }
     }
 
-    /** 把同一父级下的已导入文件夹合并归入父级文件夹。 */
+    /** 把同一父级下的已导入文件夹可逆合并归入父级文件夹；成功反馈由撤销基座经全局提示发出，页面仅提示失败与无可整理内容。 */
     fun mergeFoldersIntoParent(parentSourcePath: String) {
         if (folderOperationJob?.isActive == true) return
         folderOperationJob = viewModelScope.launchUiAction(
@@ -395,29 +395,15 @@ class HomeViewModel(
                 }
             },
         ) {
-            val result = repository.mergeGroupIntoParent(parentSourcePath)
+            val result = repository.mergeGroupIntoParentReversible(parentSourcePath)
             val message = when {
                 !result.success -> HomeMessage(R.string.home_folder_operation_failed)
                 result.foldersChanged == 0 -> HomeMessage(R.string.home_folder_operation_empty)
-                else -> HomeMessage(
-                    R.plurals.home_merge_success_format,
-                    listOf(
-                        result.foldersChanged,
-                        result.itemsMoved,
-                        if (MediaFolderTree.normalizePath(parentSourcePath).isEmpty()) {
-                            rootFolderName
-                        } else {
-                            result.targetName
-                                ?: ImportedFolderOrganizationPolicy.mergeTargetName(
-                                    parentSourcePath,
-                                    rootFolderName,
-                                )
-                        },
-                    ),
-                    quantity = result.foldersChanged,
-                )
+                else -> null
             }
-            _rescanState.update { it.copy(message = message) }
+            if (message != null) {
+                _rescanState.update { it.copy(message = message) }
+            }
         }
     }
 

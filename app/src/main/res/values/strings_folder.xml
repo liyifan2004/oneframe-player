@@ -237,8 +237,8 @@
     </plurals>
     <string name="folder_restore_failed">恢复失败，请重试</string>
     <plurals name="folder_undo_merge_success_format">
-        <item quantity="one">已将 %1$d 个子文件夹合并到父级</item>
-        <item quantity="other">已将 %1$d 个子文件夹合并到父级</item>
+        <item quantity="one">已将 %1$d 个子文件夹、%2$d 个媒体合并到「%3$s」</item>
+        <item quantity="other">已将 %1$d 个子文件夹、%2$d 个媒体合并到「%3$s」</item>
     </plurals>
     <plurals name="folder_favorite_success_format">
         <item quantity="one">已收藏 %1$d 项</item>

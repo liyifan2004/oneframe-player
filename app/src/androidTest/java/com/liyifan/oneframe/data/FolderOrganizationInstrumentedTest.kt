@@ -66,7 +66,7 @@ class FolderOrganizationInstrumentedTest {
         insertItem(a, "content://m/a1", "a1.mp4", "Season1/a1.mp4")
         insertItem(b, "content://m/b1", "b1.mp4", "b1.mp4")
 
-        val result = repository.mergeGroupIntoParent("Movies")
+        val result = repository.mergeGroupIntoParentReversible("Movies")
         assertTrue(result.success)
         assertEquals(2, result.foldersChanged)
         assertEquals(2, result.itemsMoved)

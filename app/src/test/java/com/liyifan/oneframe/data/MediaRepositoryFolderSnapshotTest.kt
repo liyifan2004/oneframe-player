@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking）、util.AppLog/AppLogWriter、testing（FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、FakeMediaResumeStateDao、makeMediaItem）、主源码 data（MediaRepository、ImportedFolderEntity、MediaItemEntity、MediaTagCrossRef、SubtitleAssociationAccess、LyricsAssociationAccess、MediaAssociationSnapshot）与 domain.SubtitleAssociation
-[OUTPUT]: 导出 MediaRepositoryFolderSnapshotTest（deleteFolder 快照目录/条目/标签/外挂关联并清理与写入恢复账本、缺失目录仍清理残留条目、restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联且可重复恢复、路径冲突失败不写入且记录 AppLog，5 个用例）
+[OUTPUT]: 导出 MediaRepositoryFolderSnapshotTest（deleteFolder 快照目录/条目/标签/外挂关联并清理与写入恢复账本、缺失目录仍清理残留条目、提交后外部清理失败不阻止已提交删除且快照可恢复、恢复账本写入失败整体回滚目录条目与账本、restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联且可重复恢复、路径冲突失败不写入且记录 AppLog，7 个用例）
 [POS]: test/data 的文件夹移除撤销快照单测。用内存 Fake DAO 与假外挂关联存储驱动真实 MediaRepository，锁定删除前快照完整性、移除清理与事务恢复语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -29,6 +29,7 @@ import org.junit.Test
 class MediaRepositoryFolderSnapshotTest {
     private class FakeSubtitleStore(
         initial: Map<String, SubtitleAssociation> = emptyMap(),
+        private val removeFailure: Exception? = null,
     ) : SubtitleAssociationAccess {
         val associations: MutableMap<String, SubtitleAssociation> = initial.toMutableMap()
         val removedUris: MutableList<Collection<String>> = mutableListOf()
@@ -41,6 +42,7 @@ class MediaRepositoryFolderSnapshotTest {
         }
 
         override fun removeAll(mediaUris: Collection<String>) {
+            removeFailure?.let { throw it }
             removedUris.add(mediaUris.toList())
             mediaUris.forEach { uri -> associations.remove(uri) }
         }
@@ -189,6 +191,61 @@ class MediaRepositoryFolderSnapshotTest {
         assertNull(snapshot)
         assertTrue(mediaDao.currentItems().isEmpty())
         assertTrue(subtitleStore.associations.isEmpty())
+    }
+
+    @Test
+    fun deleteFolder_cleanup_failure_after_commit_keeps_deletion_and_snapshot_restorable() = runBlocking {
+        val mediaDao = FakeMediaItemDao(
+            listOf(makeMediaItem(id = 1L, folderId = 1L, uri = "content://media/1", relativePath = "ep1.mp4")),
+        )
+        val folderDao = FakeImportedFolderDao(
+            initial = listOf(ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 100L)),
+            mediaDao = mediaDao,
+        )
+        val subtitleStore = FakeSubtitleStore(
+            initial = mapOf("content://media/1" to subtitle),
+            removeFailure = IllegalStateException("removeAll boom"),
+        )
+        val repository = repository(folderDao, mediaDao, subtitleStore = subtitleStore)
+        val logged = mutableListOf<String>()
+        AppLog.installWriterForTest(AppLogWriter { _, _, message, _ -> logged += message })
+        val snapshot = try {
+            repository.deleteFolder(1L)
+        } finally {
+            AppLog.installWriterForTest(null)
+        }
+
+        assertNotNull("外部清理失败不得阻止已提交删除返回快照", snapshot)
+        assertTrue(folderDao.currentFolders().isEmpty())
+        assertTrue(mediaDao.currentItems().isEmpty())
+        assertTrue(logged.any { it.contains("清理已移除文件夹的外部状态失败") })
+
+        assertTrue(repository.restoreRemovedFolder(snapshot!!))
+        assertEquals(listOf(1L), folderDao.currentFolders().map { it.id })
+        assertEquals(listOf(1L), mediaDao.currentItems().map { it.id })
+        assertEquals(subtitle, subtitleStore.associations["content://media/1"])
+    }
+
+    @Test
+    fun deleteFolder_rolls_back_folder_items_and_ledger_when_resume_ledger_write_fails() = runBlocking {
+        val mediaDao = FakeMediaItemDao(
+            listOf(makeMediaItem(id = 1L, folderId = 1L, uri = "content://media/1", relativePath = "ep1.mp4")),
+        )
+        val folderDao = FakeImportedFolderDao(
+            initial = listOf(ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 100L)),
+            mediaDao = mediaDao,
+        )
+        val resumeDao = FakeMediaResumeStateDao().apply {
+            upsertFailure = IllegalStateException("ledger boom")
+        }
+        val repository = repository(folderDao, mediaDao, resumeStateDao = resumeDao)
+
+        val failure = runCatching { repository.deleteFolder(1L) }
+
+        assertTrue(failure.isFailure)
+        assertEquals(listOf(1L), folderDao.currentFolders().map { it.id })
+        assertEquals(listOf(1L), mediaDao.currentItems().map { it.id })
+        assertNull(resumeDao.stateFor("Movies/ep1.mp4"))
     }
 
     @Test

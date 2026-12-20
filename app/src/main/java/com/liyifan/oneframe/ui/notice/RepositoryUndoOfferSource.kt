@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 data.undo（UndoRepository、UndoResult）与同包 AppNotice、AppNoticeBus、AppNoticeTone、UndoOffer、UndoOfferSource、UndoOfferUi、util.AppLog；依赖 R.string.notice_undo_failed 与 kotlinx.coroutines（CancellationException、Flow、catch、map）
+[INPUT]: 依赖 data.undo（UndoRepository、UndoResult）与同包 AppNotice、AppNoticeBus、AppNoticeTone、UndoOffer、UndoOfferSource、UndoOfferUi、util.AppLog；依赖 R.string.notice_undo_failed、R.string.notice_undo_failed_folder_not_empty 与 kotlinx.coroutines（CancellationException、Flow、catch、map）
 [OUTPUT]: 导出 RepositoryUndoOfferSource（把撤销仓库的记录映射为提示宿主可消费的 UndoOfferSource，含多条待恢复 pendingRecoveries 与单条 pendingRecovery）与 internal mapUndoOffers 流映射入口
-[POS]: ui/notice 与 data/undo 之间唯一的接线。MainActivity 用它把 container.undoRepository 交给 AppNoticeHost；撤销失败时经 AppNoticeBus 投递一条 danger 提示；读取单条与多条待恢复记录经 runCatching 兜底异常（取消仍重抛），offers 流异常经 Flow.catch 兜底，两者均用 AppLog 记录 warning 后降级，不崩溃也不静默
+[POS]: ui/notice 与 data/undo 之间唯一的接线。MainActivity 用它把 container.undoRepository 交给 AppNoticeHost；撤销返回 NotFound/Expired/一般 Failed 时经 AppNoticeBus 投递 notice_undo_failed danger 提示，Failed 原因码为 FAILURE_REASON_IMPORTED_FOLDER_NOT_EMPTY 时投递 notice_undo_failed_folder_not_empty danger 提示；读取单条与多条待恢复记录经 runCatching 兜底异常（取消仍重抛），offers 流异常经 Flow.catch 兜底，两者均用 AppLog 记录 warning 后降级，不崩溃也不静默
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -49,16 +49,26 @@ class RepositoryUndoOfferSource(
     }
 
     override suspend fun undo(id: Long) {
-        when (repository.undo(id)) {
+        when (val result = repository.undo(id)) {
             UndoResult.Restored, UndoResult.AlreadyRestored -> Unit
-            UndoResult.NotFound, UndoResult.Expired, is UndoResult.Failed -> AppNoticeBus.post(
-                AppNotice.resource(
-                    id = "$UNDO_FAILED_NOTICE_ID_PREFIX$id",
-                    resId = R.string.notice_undo_failed,
-                    tone = AppNoticeTone.DANGER,
-                ),
-            )
+            UndoResult.NotFound, UndoResult.Expired -> postUndoFailed(id, R.string.notice_undo_failed)
+            is UndoResult.Failed -> postUndoFailed(id, undoFailedNoticeResource(result.reason))
         }
+    }
+
+    private fun postUndoFailed(id: Long, resId: Int) {
+        AppNoticeBus.post(
+            AppNotice.resource(
+                id = "$UNDO_FAILED_NOTICE_ID_PREFIX$id",
+                resId = resId,
+                tone = AppNoticeTone.DANGER,
+            ),
+        )
+    }
+
+    private fun undoFailedNoticeResource(reason: String): Int = when (reason) {
+        UndoRepository.FAILURE_REASON_IMPORTED_FOLDER_NOT_EMPTY -> R.string.notice_undo_failed_folder_not_empty
+        else -> R.string.notice_undo_failed
     }
 
     private companion object {

@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、first、flow、toList）；依赖主源码 data（MediaLibraryDatabase）与 data.undo（UndoRepository、UndoResult、UndoTable）与同包 AppNotice、AppNoticeBus、AppNoticeTone、RepositoryUndoOfferSource、UndoOfferUi、mapUndoOffers 与 util（AppLog、AppLogLevel、AppLogWriter）
-[OUTPUT]: 导出 RepositoryUndoOfferSourceTest（记录与待恢复映射为 UndoOfferUi、多条待恢复按新到旧与上限映射、撤销成功后不投递提示、撤销失败时投递 danger 提示、仓库抛非 SQLite 异常时单条与多条待恢复记 warning 返回 null/空列表、offers 上游抛异常时记 warning 正常结束，7 个用例）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、first、flow、toList）；依赖主源码 data（ImportedFolderEntity、MediaItemEntity、MediaLibraryDatabase、MediaType）与 data.undo（UndoRepository、UndoResult、UndoTable）与同包 AppNotice、AppNoticeBus、AppNoticeTone、RepositoryUndoOfferSource、UndoOfferUi、mapUndoOffers 与 util（AppLog、AppLogLevel、AppLogWriter）
+[OUTPUT]: 导出 RepositoryUndoOfferSourceTest（记录与待恢复映射为 UndoOfferUi、多条待恢复按新到旧与上限映射、撤销成功后不投递提示、撤销失败时投递 danger 提示、合并后父文件夹新增内容导致的撤销失败投递专用提示、仓库抛非 SQLite 异常时单条与多条待恢复记 warning 返回 null/空列表、offers 上游抛异常时记 warning 正常结束，8 个用例）
 [POS]: test/ui/notice 的撤销接线测试。锁定提示宿主消费的撤销来源与真实撤销仓库字段一致，且失败与数据库异常均不静默、不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -14,10 +14,13 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.ImportedFolderEntity
+import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaLibraryDatabase
 import com.liyifan.oneframe.data.TagEntity
 import com.liyifan.oneframe.data.undo.UndoRepository
 import com.liyifan.oneframe.data.undo.UndoTable
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.AppLogLevel
 import com.liyifan.oneframe.util.AppLogWriter
@@ -86,6 +89,44 @@ class RepositoryUndoOfferSourceTest {
         assertEquals(AppNoticeTone.DANGER, notice?.tone)
         assertEquals("undo-failed-$missingId", notice?.id)
         assertEquals(R.string.notice_undo_failed, (notice?.text as? AppNoticeText.Resource)?.resId)
+    }
+
+    @Test
+    fun failed_undo_from_non_empty_merged_folder_posts_specific_notice() = runBlocking {
+        var parentId = 0L
+        repository.perform(summary = SUMMARY, action = "merge_folder") {
+            parentId = database.importedFolderDao().insert(
+                ImportedFolderEntity(name = "A", sourcePath = "A", importedAt = 1L),
+            )
+            noteInserted(UndoTable.IMPORTED_FOLDERS, parentId)
+        }
+        val logId = requireNotNull(repository.pendingRecovery()).id
+        database.mediaItemDao().insertAll(
+            listOf(
+                MediaItemEntity(
+                    folderId = parentId,
+                    uri = "content://test/new",
+                    title = "合并后新增",
+                    fileName = "合并后新增.mp4",
+                    mediaType = MediaType.VIDEO,
+                    durationMs = 60_000L,
+                    sizeBytes = 1_024L,
+                    relativePath = "合并后新增.mp4",
+                    parentPath = "",
+                    addedAt = 100L,
+                ),
+            ),
+        )
+
+        source.undo(logId)
+
+        val notice = AppNoticeBus.controller.current.value
+        assertEquals(AppNoticeTone.DANGER, notice?.tone)
+        assertEquals("undo-failed-$logId", notice?.id)
+        assertEquals(
+            R.string.notice_undo_failed_folder_not_empty,
+            (notice?.text as? AppNoticeText.Resource)?.resId,
+        )
     }
 
     @Test

@@ -634,6 +634,7 @@ private fun HiddenMediaSearchField(
                         requestInputFocus()
                         if (!televisionOrKeyboardInput) keyboardController?.show()
                     },
+                    tooltip = stringResource(R.string.hidden_search_clear),
                 ) {
                     Icon(
                         imageVector = AppIcons.Close,

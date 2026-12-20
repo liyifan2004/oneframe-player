@@ -208,6 +208,7 @@ internal fun SettingsOverviewSearchField(
                         requestInputFocus()
                         if (!televisionOrKeyboardInput) keyboardController?.show()
                     },
+                    tooltip = stringResource(R.string.settings_search_clear),
                 ) {
                     Icon(
                         imageVector = AppIcons.Close,

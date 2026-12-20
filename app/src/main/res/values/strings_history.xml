@@ -58,6 +58,7 @@
     <string name="history_progress_watched">看到 %1$s</string>
     <string name="history_progress_finished">已播完</string>
     <string name="history_progress_played">已播放</string>
+    <string name="history_row_meta_format">%1$s · %2$s</string>
     <string name="history_play_action">播放</string>
     <string name="history_favorite_add">收藏</string>
     <string name="history_favorite_remove">取消收藏</string>
