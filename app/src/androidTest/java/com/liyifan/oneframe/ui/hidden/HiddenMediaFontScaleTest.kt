@@ -20,7 +20,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.ThumbnailStore
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
@@ -54,7 +56,7 @@ class HiddenMediaFontScaleTest {
         val scale = mutableStateOf(1.5f)
         composeRule.setContent {
             CompositionLocalProvider(LocalThumbnailStore provides thumbnailStore) {
-                OneFrameTheme(themeId = AppThemeId.NIGHT_BERRY, fontScale = scale.value) {
+                OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.BERRY), fontScale = scale.value) {
                     HiddenMediaScreen(
                         items = listOf(item),
                         snackbarHostState = remember { SnackbarHostState() },

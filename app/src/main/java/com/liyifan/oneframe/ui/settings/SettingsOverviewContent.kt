@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局与垂直滚动、Material3（Text、HorizontalDivider）、runtime（Composable、remember）、ui（tooling.preview.Preview、focus.FocusRequester）、ui.res（stringResource、pluralStringResource）、ui.semantics（heading、LiveRegionMode、liveRegion、semantics）与 R.string/R.plurals 的 settings_* 资源；依赖 domain（AppSettings、AppThemeId、FontScalePolicy、ScreenLayoutPolicy、StartupThemePolicy、SubtitleStylePolicy）、BuildConfig 与同包（SettingsPage、settingsOverviewGroups、filterSettingsOverviewGroups、SettingsOverviewSearchEntry、overviewGroupTitleRes、overviewSearchKeywordsRes、SettingsOverviewSearchField、SettingsCard、SettingsEntryRow、SettingsLabelMappings 标签资源映射）；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）与 ui.theme（AppIcons、AppLayout、AppSettingsLayout、AppSpacing、AppTextStyles、OneFrameTheme、Spacing、appDesignPalette、tabular）
-[OUTPUT]: 导出 SettingsOverviewCategory、buildSettingsOverviewCategories（SettingsScreen 与多形态预览共用的概览摘要与分类入口唯一构建源）与 SettingsOverviewPreviewContent（设置概览页搜索框、三组卡片与七个入口的忠实预览，支持 searchQuery 展示过滤与无匹配空态，文件尾导出正常/1.4 倍大字号/搜索无结果 3 个页面级 @Preview）；buildSettingsOverviewCategories 与 SettingsOverviewPreviewContent 另接收 versionName（默认 BuildConfig.VERSION_NAME，供截图测试固定版本号）
-[POS]: ui/settings 的设置概览内容层。按 settings_summary_* 与 settings_library_summary_format 资源生成七个入口摘要（手势入口只显示触觉反馈开关，单行不截断的短文案），经 settingsOverviewGroups 分组渲染 heading 17/600 textPrimary 组标题、无内边距 SettingsCard 与 SettingsEntryRow，并复用 SettingsOverviewPage 的 SettingsOverviewSearchField 搜索框，SettingsScreen 与 FormFactorPreviews 共享同一摘要生成与分组真相，不持有设置状态；背景取 appDesignPalette.bg，系统明暗取 themeId.isDark；页面级 @Preview 经 OneFrameTheme 包装复用真实分组、搜索过滤与空态。
+[INPUT]: 依赖 Compose foundation 布局与垂直滚动、Material3（Text、HorizontalDivider）、runtime（Composable、remember）、ui（tooling.preview.Preview、focus.FocusRequester）、ui.res（stringResource、pluralStringResource）、ui.semantics（heading、LiveRegionMode、liveRegion、semantics）与 R.string/R.plurals 的 settings_* 资源；依赖 domain（AppAppearance、AppSettings、AppThemeMode、FontScalePolicy、ScreenLayoutPolicy、SubtitleStylePolicy）、BuildConfig 与同包（SettingsPage、settingsOverviewGroups、filterSettingsOverviewGroups、SettingsOverviewSearchEntry、overviewGroupTitleRes、overviewSearchKeywordsRes、SettingsOverviewSearchField、SettingsCard、SettingsEntryRow、settingsPageLeadingIcon、appearanceModeLabelRes、appearanceAccentLabelRes、SettingsLabelMappings 标签资源映射）；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）与 ui.theme（AppIcons、AppLayout、AppSettingsLayout、AppSpacing、AppTextStyles、OneFrameTheme、Spacing、appDesignPalette、tabular）
+[OUTPUT]: 导出 SettingsOverviewCategory、buildSettingsOverviewCategories（SettingsScreen 与多形态预览共用的概览摘要与分类入口唯一构建源）与 SettingsOverviewPreviewContent（设置概览页搜索框、三组卡片与七个入口的忠实预览，支持 appearance、searchQuery 展示过滤与无匹配空态，文件尾导出正常/1.4 倍大字号/搜索无结果 3 个页面级 @Preview）；buildSettingsOverviewCategories 与 SettingsOverviewPreviewContent 另接收 versionName（默认 BuildConfig.VERSION_NAME，供截图测试固定版本号）
+[POS]: ui/settings 的设置概览内容层。按 settings_summary_* 与 settings_library_summary_format 资源生成七个入口摘要（外观摘要由当前 AppAppearance 的模式与强调色名称组装，手势入口只显示触觉反馈开关），经 settingsOverviewGroups 分组渲染 heading 17/600 textPrimary 组标题、无内边距 SettingsCard 与带语义前置图标的 SettingsEntryRow，并复用 SettingsOverviewPage 的 SettingsOverviewSearchField 搜索框，SettingsScreen 与 FormFactorPreviews 共享同一摘要生成与分组真相，不持有设置状态；背景取 appDesignPalette.bg，系统明暗由 AppAppearance 模式推导；页面级 @Preview 经 OneFrameTheme(appearance) 包装复用真实分组、搜索过滤与空态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,11 +37,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.AppSettings
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.FontScalePolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.domain.StartupThemePolicy
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
@@ -75,18 +75,15 @@ internal fun buildSettingsOverviewCategories(
 ): List<SettingsOverviewCategory> {
     val onText = stringResource(R.string.settings_summary_on)
     val offText = stringResource(R.string.settings_summary_off)
-    val effectiveTheme = StartupThemePolicy.resolve(
-        storedThemeKey = settings.themeId.storageKey,
-        followSystemTheme = settings.followSystemTheme,
-        systemDark = systemDark,
-    )
+    val appearance = settings.appearance
     val fontScaleLabel = stringResource(fontScaleLabelRes(FontScalePolicy.resolve(settings.fontScale)))
-    val appearanceSummary = if (settings.followSystemTheme) {
+    val appearanceSummary = if (appearance.mode == AppThemeMode.SYSTEM) {
         stringResource(R.string.settings_summary_follow_system_format, fontScaleLabel)
     } else {
         stringResource(
-            R.string.settings_category_summary_format,
-            stringResource(themeTitleRes(effectiveTheme)),
+            R.string.settings_appearance_summary_format,
+            stringResource(appearanceModeLabelRes(appearance.mode)),
+            stringResource(appearanceAccentLabelRes(appearance.accent)),
             fontScaleLabel,
         )
     }
@@ -178,13 +175,14 @@ internal fun buildSettingsOverviewCategories(
 /** 设置概览页的多形态预览：复用真实摘要生成、三组分组、搜索框与行项布局。 */
 @Composable
 internal fun SettingsOverviewPreviewContent(
-    themeId: AppThemeId,
+    appearance: AppAppearance = AppAppearance(),
     tagCount: Int = 4,
     hiddenCount: Int = 2,
     searchQuery: String = "",
     versionName: String = BuildConfig.VERSION_NAME,
 ) {
-    val settings = remember(themeId) { AppSettings(themeId = themeId) }
+    val settings = remember(appearance) { AppSettings(appearance = appearance) }
+    val systemDark = appearance.mode == AppThemeMode.DARK || appearance.mode == AppThemeMode.BLACK
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -199,7 +197,7 @@ internal fun SettingsOverviewPreviewContent(
         }
         val categories = buildSettingsOverviewCategories(
             settings = settings,
-            systemDark = themeId.isDark,
+            systemDark = systemDark,
             includeUpdates = true,
             tagCount = tagCount,
             hiddenCount = hiddenCount,
@@ -304,6 +302,7 @@ internal fun SettingsOverviewPreviewContent(
                                         trailingCount = null,
                                         onClick = {},
                                         horizontalPadding = AppSettingsLayout.menuRowPaddingHorizontal,
+                                        leadingIcon = settingsPageLeadingIcon(category.page),
                                         modifier = Modifier.heightIn(min = AppSettingsLayout.menuRowMinHeight),
                                     )
                                 }
@@ -319,25 +318,27 @@ internal fun SettingsOverviewPreviewContent(
 @Preview(showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun SettingsOverviewScreenPreview() {
-    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
-        SettingsOverviewPreviewContent(themeId = AppThemeId.ZINC_LIGHT)
+    OneFrameTheme(appearance = AppAppearance()) {
+        SettingsOverviewPreviewContent(appearance = AppAppearance())
     }
 }
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 720, fontScale = 1.4f)
 @Composable
 private fun SettingsOverviewLargeFontPreview() {
-    OneFrameTheme(themeId = AppThemeId.ZINC_DARK, fontScale = 1.4f) {
-        SettingsOverviewPreviewContent(themeId = AppThemeId.ZINC_DARK)
+    val appearance = AppAppearance(mode = AppThemeMode.DARK)
+    OneFrameTheme(appearance = appearance, fontScale = 1.4f) {
+        SettingsOverviewPreviewContent(appearance = appearance)
     }
 }
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun SettingsOverviewSearchEmptyPreview() {
-    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+    val appearance = AppAppearance()
+    OneFrameTheme(appearance = appearance) {
         SettingsOverviewPreviewContent(
-            themeId = AppThemeId.ZINC_LIGHT,
+            appearance = appearance,
             searchQuery = "不存在的设置项",
         )
     }

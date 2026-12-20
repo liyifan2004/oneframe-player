@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（layout、lazy、verticalScroll、background/clip）、animation（AnimatedContent、AnimatedVisibility、togetherWith）、Material3（Scaffold、Text）、activity-result、activity.compose（AppNavigationBackHandler）、ui.focus、semantics、lifecycle-runtime-compose、android.content.pm.PackageManager；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportProgress/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths/importNoticeId/importNoticeTone；依赖 ui.findActivity、ui.theme（appDesignPalette、AppTextStyles、Motion、OneFrameTheme、AppRadii、AppSpacing、Spacing、AppIcons、AppLayout、AppSize）、ui.player（markAppInitiatedExternalIntent/launchAppInitiatedExternalActivity）、util.AppLog、ui.notice（LocalAppNoticeController、AppNotice、AppNoticeAction）、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppIconButton、AppIconButtonOptions、AppBottomSheet、AppStatusBanner、AppStatusBannerOptions、AppStatusBannerTone、AppLinearProgress、AppSpinner、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、rememberInitialScreenFocusRequester、initialFocusGroup、requestFocusBestEffort、moveFocusOrClear）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary、ScreenLayoutPolicy、MediaScanProgress、MediaScanStage
 [OUTPUT]: 导出 ImportRoute 与纯规则 importBackAction/ImportBackAction、PermissionRequestOutcome 与 permissionRequestOutcome、PermissionSnapshot 与 encodePermissionSnapshot/decodePermissionSnapshot；文件内私有 AppInitiatedRequestMultiplePermissionsContract、PermissionContent、ImportContent、SelectedFoldersSheetContent、importErrorMessageText 与 scanProgressText；导入结果格式化委托同包 ImportMessages
-[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与空态入口，系统返回经 AppNavigationBackHandler 与 importBackAction 优先关闭搜索；全部瞬时结果与权限无变化提示经 LocalAppNoticeController 投递全局提示通道；权限永久拒绝与扫描/导入失败使用 AppStatusBanner 语义档（Error），权限软拒绝与受限访问使用 Warning 档；已选文件夹清单使用可下滑关闭的 AppBottomSheet，逐行展示相对根路径并可移除；底栏仅在已选时出现（Motion.Enter/Exit），单行展示摘要并提供管理入口、主按钮或导入进度 + 取消；无目录树导入等待态展示进度与取消；扫描中顶栏显示带扫描描述的 AppSpinner，空态与扫描失败时由空态主操作或失败条重试提供刷新；搜索输入使用 W0 AppSearchField 并保留一次性自动聚焦接线；顶栏图标按钮统一使用 AppIconButton 并带必填说明；权限页、加载态、空态与列表 contentPadding 消费 safeDrawing 内边距且全屏状态可滚动；文件尾经 OneFrameTheme 组合真实 PermissionContent 与 ImportContent，附权限引导/加载/扫描失败/无媒体/导入进行中/无目录树导入进行中/已选清单弹层页面级 @Preview。
+[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与空态入口，系统返回经 AppNavigationBackHandler 与 importBackAction 优先关闭搜索；全部瞬时结果与权限无变化提示经 LocalAppNoticeController 投递全局提示通道；权限永久拒绝与扫描/导入失败使用 AppStatusBanner 语义档（Error），权限软拒绝与受限访问使用 Warning 档；已选文件夹清单使用可下滑关闭的 AppBottomSheet，逐行展示相对根路径并可移除；底栏仅在已选时出现（Motion.Enter/Exit），单行展示摘要并提供管理入口、主按钮或导入进度 + 取消；无目录树导入等待态展示进度与取消；扫描中顶栏显示带扫描描述的 AppSpinner，空态与扫描失败时由空态主操作或失败条重试提供刷新；搜索输入使用 W0 AppSearchField 并保留一次性自动聚焦接线；顶栏图标按钮统一使用 AppIconButton 并带必填说明；权限页、加载态、空态与列表 contentPadding 消费 safeDrawing 内边距且全屏状态可滚动；文件尾经 OneFrameTheme 组合真实 PermissionContent 与 ImportContent，附权限引导/加载/扫描失败/无媒体/导入进行中/无目录树导入进行中/已选清单弹层页面级 @Preview。 页面级预览经 OneFrameTheme(appearance = AppAppearance()) 组合主题。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -88,7 +88,7 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.FolderTreeSearchPolicy
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
 import com.liyifan.oneframe.domain.ImportSummary
@@ -1427,7 +1427,7 @@ private fun ImportContentPreview(
     uiState: ImportUiState,
     fontScale: Float = 1f,
 ) {
-    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, fontScale = fontScale) {
+    OneFrameTheme(appearance = AppAppearance(), fontScale = fontScale) {
         ImportContent(
             uiState = uiState,
             limitedAccess = false,
@@ -1456,7 +1456,7 @@ private fun ImportContentPreview(
 @Preview(showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun ImportScreenPermissionPreview() {
-    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+    OneFrameTheme(appearance = AppAppearance()) {
         PermissionContent(
             permanentlyDenied = false,
             deniedOnce = false,
@@ -1541,7 +1541,7 @@ private fun ImportScreenImportingWithoutTreePreview() {
 @Preview(showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun ImportScreenSelectedFoldersSheetPreview() {
-    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+    OneFrameTheme(appearance = AppAppearance()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()

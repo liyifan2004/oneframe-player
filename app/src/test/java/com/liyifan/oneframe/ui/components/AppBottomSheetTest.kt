@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithTag、onNodeWithText、assertExists、getUnclippedBoundsInRoot、performScrollTo、performTouchInput、swipe、swipeWithVelocity、click、waitUntil）、Compose runtime、Compose ui.MotionDurationScale、foundation layout（Column、Spacer、height）、Material3.Text、unit（dp、Offset）、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、AppComponentTokens、主源码 AppBottomSheet（AppBottomSheetState、bottomSheetTranslationY、测试标签常量）与 kotlinx.coroutines、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithTag、onNodeWithText、assertExists、getUnclippedBoundsInRoot、performScrollTo、performTouchInput、swipe、swipeWithVelocity、click、waitUntil）、Compose runtime、Compose ui.MotionDurationScale、foundation layout（Column、Spacer、height）、Material3.Text、unit（dp、Offset）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、AppComponentTokens、主源码 AppBottomSheet（AppBottomSheetState、bottomSheetTranslationY、测试标签常量）与 kotlinx.coroutines、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 AppBottomSheetTest（拖柄下滑超过阈值关闭、内容在顶部时下滑关闭、内容未到顶部时只滚动不关闭、内容滚动回顶后继续下滑关闭、未过阈值回弹不关闭、点遮罩关闭、退出动画结束后才回调 onDismissRequest、拖拽发起退出动画同样先播后回调、dismissEnabled=false 忽略拖拽与遮罩、系统动效缩放为 0 时同步复位并回调、退出位移从拖拽偏移开始且单调不减，11 个用例）
 [POS]: ui/components 的 AppBottomSheet Robolectric + Compose UI 行为测试。锁定拖柄与内容顶部继续下滑关闭、可滚动内容先滚动到顶再交棒弹层拖拽、遮罩关闭与退出动画先播后回调的顺序、禁用关闭保护、无动画同步回调与退出位移纯规则，不依赖截图。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -25,11 +25,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
-import com.liyifan.oneframe.ui.theme.AppAccentId
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppDesignSelection
-import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +61,7 @@ class AppBottomSheetTest {
         waitForIdle: Boolean = true,
     ) {
         composeRule.setContent {
-            OneFrameTheme(selection = AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.AMBER)) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 AppBottomSheet(onDismissRequest = onDismiss, dismissEnabled = dismissEnabled) {
                     if (scrollable) {
                         Column(modifier = Modifier.height(1_600.dp)) {

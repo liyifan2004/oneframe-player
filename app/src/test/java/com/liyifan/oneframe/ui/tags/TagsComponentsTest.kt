@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、@Config、@GraphicsMode）、Android Application 与 ApplicationProvider、Compose runtime Composable、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、performClick、performTouchInput、down/up/center、assertExists、assertDoesNotExist、assertHasClickAction、SemanticsNodeInteraction）、FocusRequester、OneFrameTheme、AppThemeId、TagSummary、R.string 标签字符串资源、testing.DebugVariantComposeUiRule 与 JUnit RuleChain、ui/tags 主源码的 TagsSearchField 与 TagRow
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、@Config、@GraphicsMode）、Android Application 与 ApplicationProvider、Compose runtime Composable、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、performClick、performTouchInput、down/up/center、assertExists、assertDoesNotExist、assertHasClickAction、SemanticsNodeInteraction）、FocusRequester、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、TagSummary、R.string 标签字符串资源、testing.DebugVariantComposeUiRule 与 JUnit RuleChain、ui/tags 主源码的 TagsSearchField 与 TagRow
 [OUTPUT]: 导出 TagsComponentsTest（TagsSearchField 清除按钮说明与 tooltip 等于 tags_clear_search 并回调清除、TagRow 编辑与删除按钮说明与 tooltip 等于带标签名格式化资源并回调触发 requester、标签名与复数媒体数渲染、禁用态不触发回调，6 个用例）
 [POS]: test/ui/tags 的 TagsComponents 展示组件 Robolectric + Compose UI 行为测试。验证搜索框清除按钮与标签行编辑/删除按钮的无障碍说明、长按 tooltip 文案与点击回调，覆盖 TagsComponents 中 AppFocusIconButton tooltip 接线。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -23,7 +23,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.up
 import androidx.test.core.app.ApplicationProvider
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
@@ -51,7 +53,7 @@ class TagsComponentsTest {
 
     private fun setThemedContent(content: @Composable () -> Unit) {
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 content()
             }
         }

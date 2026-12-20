@@ -20,7 +20,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.test.core.app.ApplicationProvider
 import com.liyifan.oneframe.data.ThumbnailStore
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppTextStyles
@@ -50,7 +52,7 @@ class MediaListRowTest {
     private fun setRowContent() {
         val store = ThumbnailStore(ApplicationProvider.getApplicationContext())
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 CompositionLocalProvider(
                     LocalAppHaptics provides AppHapticsController { tier -> hapticTiers += tier },
                     LocalThumbnailStore provides store,

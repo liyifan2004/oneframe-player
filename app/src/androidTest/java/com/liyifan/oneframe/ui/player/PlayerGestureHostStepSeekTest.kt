@@ -34,6 +34,7 @@ import com.liyifan.oneframe.data.LyricsAssociationStore
 import com.liyifan.oneframe.data.MediaLibraryDatabase
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.SubtitleAssociationStore
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.playback.PlaybackEngine
 import com.liyifan.oneframe.ui.player.gesture.PlayerGestureUiState
@@ -280,7 +281,7 @@ class PlayerGestureHostStepSeekTest {
         }
         hostVisible = mutableStateOf(true)
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (hostVisible.value) {
                         PlayerGestureHost(

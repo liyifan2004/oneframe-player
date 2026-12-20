@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.database.ContentObserver、android.os.Handler、android.os.Looper、android.provider.Settings、androidx.compose.animation.animateColorAsState、androidx.compose.animation.core.AnimationSpec、androidx.compose.animation.core.snap、androidx.compose.animation.core.tween、androidx.compose.material3.MaterialTheme、androidx.compose.foundation.isSystemInDarkTheme、androidx.compose.foundation.LocalIndication、androidx.compose.runtime（Composable、CompositionLocalProvider、DisposableEffect、SideEffect、getValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、setValue）、androidx.compose.ui.graphics.Color、androidx.compose.ui.platform（LocalContext、LocalDensity）、androidx.compose.ui.unit.Density、kotlinx.coroutines（Dispatchers、Job、launch、withContext）；依赖同包 AppThemeMode、AppAccentId、appDesignPalette、withHighContrast、AppDesignPalette、toLegacyAppColors、AppColors、LocalAppDesignPalette、LocalAppColors、toColorScheme、AppTypography、AppShapes、AppFocusIndication、MotionDuration、MotionEasing、computeCombinedFontScale；依赖 domain.AppThemeId；依赖 ui.components（rememberTelevisionDevice、rememberTelevisionOrKeyboardInput、LocalAppHaptics、LocalHapticsEnabled、rememberAppHaptics）；依赖同包 toDesignSelection
-[OUTPUT]: 导出 OneFrameTheme(themeId, followSystemTheme, fontScale, selection, content) 可组合函数、internal isHighTextContrastEnabled(secureValue, globalValue) 与 internal shouldAnimateThemeColors(previous, target) 纯规则
-[POS]: ui/theme 的唯一主题入口。selection 为空时由 themeId.toDesignSelection(followSystemTheme, systemDark) 推导四档模式 × 三强调色，非空时覆盖推导结果；经 appDesignPalette 生成新语义色板并注入 LocalAppDesignPalette 与 LocalAppHaptics，同时由新色板映射出兼容 AppColors 注入 LocalAppColors；从根部读取 LocalHapticsEnabled 应用触觉开关并重注入同值、绑定 rememberAppHaptics 执行器，关闭时全部新组件触觉静音。同明暗侧切换时 AppColors 与 AppDesignPalette 全部字段逐字段经 animateColorAsState 与 MotionDuration.Comfortable + MotionEasing.Standard 过渡（覆盖 scrim、focusRing、onDanger、dangerSoft、accentSoft 等新字段），跨明暗切换时立即 snap 与 MainActivity 系统栏同步；上一目标色经 remember 的普通持有器保存并在 SideEffect 更新，不在组合期读写快照状态；高对比度文字开关沿用后台 IO 读取与 ContentObserver 刷新，同时增强新语义色板与兼容 AppColors；LocalIndication 注入 drawPressOverlay = true 的 AppFocusIndication 作为全局唯一按压反馈覆盖层与焦点环；LocalDensity 按 computeCombinedFontScale 缩放字体倍率。
+[INPUT]: 依赖 android.content.Context、android.database.ContentObserver、android.os.Handler、android.os.Looper、android.provider.Settings、androidx.compose.animation.animateColorAsState、androidx.compose.animation.core.AnimationSpec、androidx.compose.animation.core.snap、androidx.compose.animation.core.tween、androidx.compose.foundation.LocalIndication、androidx.compose.foundation.isSystemInDarkTheme、androidx.compose.material3.MaterialTheme、androidx.compose.runtime（Composable、CompositionLocalProvider、DisposableEffect、SideEffect、getValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、setValue）、androidx.compose.ui.graphics.Color、androidx.compose.ui.platform（LocalContext、LocalDensity）、androidx.compose.ui.unit.Density、kotlinx.coroutines（Dispatchers、Job、launch、withContext）；依赖 domain.AppAppearance、domain.AppThemeMode；依赖同包 appDesignPalette、withHighContrast、AppDesignPalette、toLegacyAppColors、AppColors、LocalAppDesignPalette、LocalAppColors、toColorScheme、AppTypography、AppShapes、AppFocusIndication、MotionDuration、MotionEasing、computeCombinedFontScale；依赖 ui.components（rememberTelevisionDevice、rememberTelevisionOrKeyboardInput、LocalAppHaptics、LocalHapticsEnabled、rememberAppHaptics）
+[OUTPUT]: 导出 OneFrameTheme(appearance, fontScale = 1f, content) 可组合函数、internal isHighTextContrastEnabled(secureValue, globalValue) 与 internal shouldAnimateThemeColors(previous, target) 纯规则
+[POS]: ui/theme 的唯一主题入口。接收 AppAppearance（四档模式 × 三强调色）与系统明暗 isSystemInDarkTheme()，经 AppThemeMode.resolve 解析 SYSTEM 后由 appDesignPalette 生成新语义色板并注入 LocalAppDesignPalette 与 LocalAppHaptics，同时由新色板映射出兼容 AppColors 注入 LocalAppColors；从根部读取 LocalHapticsEnabled 应用触觉开关并重注入同值、绑定 rememberAppHaptics 执行器，关闭时全部新组件触觉静音。同明暗侧切换时 AppColors 与 AppDesignPalette 全部字段逐字段经 animateColorAsState 与 MotionDuration.Comfortable + MotionEasing.Standard 过渡（覆盖 accentId/resolvedMode 外的全部颜色字段），跨明暗切换时立即 snap 与 MainActivity 系统栏同步；上一目标色经 remember 的普通持有器保存并在 SideEffect 更新，不在组合期读写快照状态；高对比度文字开关沿用后台 IO 读取与 ContentObserver 刷新，同时增强新语义色板与兼容 AppColors；LocalIndication 注入 drawPressOverlay = true 的 AppFocusIndication 作为全局唯一按压反馈覆盖层与焦点环；LocalDensity 按 computeCombinedFontScale 缩放字体倍率。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,7 +33,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.ui.components.LocalAppHaptics
 import com.liyifan.oneframe.ui.components.LocalHapticsEnabled
 import com.liyifan.oneframe.ui.components.rememberAppHaptics
@@ -179,6 +180,8 @@ private fun animatedDesignPalette(
         onAccent = animatedColor(target.onAccent, spec, "designOnAccent"),
         accentSoft = animatedColor(target.accentSoft, spec, "designAccentSoft"),
         onAccentSoft = animatedColor(target.onAccentSoft, spec, "designOnAccentSoft"),
+        accentId = target.accentId,
+        resolvedMode = target.resolvedMode,
     )
 }
 
@@ -190,18 +193,12 @@ private data class ThemeColorState(
 
 @Composable
 private fun rememberThemeColors(
-    themeId: AppThemeId,
-    followSystemTheme: Boolean,
+    appearance: AppAppearance,
     systemDark: Boolean,
-    mode: AppThemeMode?,
-    accent: AppAccentId?,
 ): ThemeColorState {
     val highTextContrast = rememberHighTextContrast()
-    val derivedSelection = remember(themeId, followSystemTheme, systemDark) {
-        themeId.toDesignSelection(followSystemTheme = followSystemTheme, systemDark = systemDark)
-    }
-    val selectedMode = (mode ?: derivedSelection.mode).resolve(systemDark)
-    val selectedAccent = accent ?: derivedSelection.accent
+    val selectedMode = appearance.mode.resolve(systemDark)
+    val selectedAccent = appearance.accent
     val targetDesignPalette = remember(selectedMode, selectedAccent, highTextContrast) {
         appDesignPalette(mode = selectedMode, accent = selectedAccent).withHighContrast(highTextContrast)
     }
@@ -224,19 +221,14 @@ private fun rememberThemeColors(
 
 @Composable
 fun OneFrameTheme(
-    themeId: AppThemeId = AppThemeId.ZINC_LIGHT,
-    followSystemTheme: Boolean = false,
+    appearance: AppAppearance,
     fontScale: Float = 1f,
-    selection: AppDesignSelection? = null,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
     val themeColors = rememberThemeColors(
-        themeId = themeId,
-        followSystemTheme = followSystemTheme,
+        appearance = appearance,
         systemDark = systemDark,
-        mode = selection?.mode,
-        accent = selection?.accent,
     )
     val targetColors = themeColors.targetColors
     val baseDensity = LocalDensity.current

@@ -1,31 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 桌面小组件选择器静态预览图（API 30 及以下回退；API 31+ 优先使用 previewLayout）。 -->
+<!-- 桌面小组件选择器静态预览图（API 30 及以下回退；API 31+ 优先使用 previewLayout），取 LIGHT 模式中性色 + 默认琥珀强调色。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="320dp"
     android:height="180dp"
     android:viewportWidth="320"
     android:viewportHeight="180">
     <path
-        android:fillColor="#FFF4F4F5"
-        android:strokeColor="#FFE4E4E7"
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FFE2DFDA"
         android:strokeWidth="2"
         android:pathData="M24,1 H296 A23,23 0 0 1 319,24 V156 A23,23 0 0 1 296,179 H24 A23,23 0 0 1 1,156 V24 A23,23 0 0 1 24,1 Z" />
     <path
-        android:fillColor="#FF18181B"
+        android:fillColor="#FF1C1B19"
         android:pathData="M32,30 H184 A6,6 0 0 1 190,36 A6,6 0 0 1 184,42 H32 A6,6 0 0 1 26,36 A6,6 0 0 1 32,30 Z" />
     <path
-        android:fillColor="#FF3F3F46"
+        android:fillColor="#FF57534E"
         android:pathData="M32,54 H140 A5,5 0 0 1 145,59 A5,5 0 0 1 140,64 H32 A5,5 0 0 1 27,59 A5,5 0 0 1 32,54 Z" />
     <path
-        android:fillColor="#FFE4E4E7"
+        android:fillColor="#FFE2DFDA"
         android:pathData="M32,122 H288 A5,5 0 0 1 293,127 A5,5 0 0 1 288,132 H32 A5,5 0 0 1 27,127 A5,5 0 0 1 32,122 Z" />
     <path
-        android:fillColor="#FF18181B"
+        android:fillColor="#FFC2410C"
         android:pathData="M32,122 H104 A5,5 0 0 1 109,127 A5,5 0 0 1 104,132 H32 A5,5 0 0 1 27,127 A5,5 0 0 1 32,122 Z" />
     <path
-        android:fillColor="#FFF4F4F5"
+        android:fillColor="#FFF1EFEC"
         android:pathData="M254,30 A24,24 0 1 1 206,30 A24,24 0 1 1 254,30 Z" />
     <path
-        android:fillColor="#FF18181B"
+        android:fillColor="#FFC2410C"
         android:pathData="M224,18 L241,30 L224,42 Z" />
 </vector>

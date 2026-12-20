@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithTag、assert、isHeading、assertIsFocused、assertIsNotEnabled、performClick、performTouchInput、click）、Compose semantics（SemanticsActions、SemanticsProperties、getOrNull）、Compose text（TextLayoutResult、TextStyle）、Compose geometry.Offset、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、AppTextStyles、LocalAppHaptics、AppHapticsController、HapticTier 与主源码 AppConfirmSheet/AppConfirmSheetTexts/AppConfirmSheetOptions/APP_BOTTOM_SHEET_SCRIM_TEST_TAG、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithTag、assert、isHeading、assertIsFocused、assertIsNotEnabled、performClick、performTouchInput、click）、Compose semantics（SemanticsActions、SemanticsProperties、getOrNull）、Compose text（TextLayoutResult、TextStyle）、Compose geometry.Offset、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、AppTextStyles、LocalAppHaptics、AppHapticsController、HapticTier 与主源码 AppConfirmSheet/AppConfirmSheetTexts/AppConfirmSheetOptions/APP_BOTTOM_SHEET_SCRIM_TEST_TAG、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 AppConfirmSheetTest（默认焦点在取消按钮、取消点击触发 onDismiss 与 TAP 触觉、破坏确认按钮触发 onConfirm 与 DESTRUCTIVE 触觉、确认中禁用确认并保留加载态、标题 heading 与正文 body 且正文 polite liveRegion、弹层根按 texts.title 声明 paneTitle、确认按钮可选 stateDescription、确认中取消按钮禁用且遮罩与取消不触发关闭，8 个用例）
 [POS]: ui/components 的新 AppConfirmSheet Robolectric + Compose UI 测试。验证弹层默认安全焦点、确认/取消回调、触觉档、字阶与语义播报、组件统一 paneTitle、动态状态描述与进行中不可取消规则，不依赖截图。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -29,12 +29,12 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
-import com.liyifan.oneframe.ui.theme.AppAccentId
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppDesignSelection
 import com.liyifan.oneframe.ui.theme.AppTextStyles
-import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -69,7 +69,7 @@ class AppConfirmSheetTest {
 
     private fun setThemedContent(content: @Composable () -> Unit) {
         composeRule.setContent {
-            OneFrameTheme(selection = AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.AMBER)) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 CompositionLocalProvider(LocalAppHaptics provides recorder) {
                     content()
                 }

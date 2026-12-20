@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、android.content.Context、android.provider.Settings、R.string.player_speed_guide_text、Compose runtime mutableStateOf、Compose UI Test（createComposeRule、onNodeWithText、assertExists、assertDoesNotExist）、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、主源码 PlayerSpeedGuideOverlay、shouldAnimateSpeedGuideArrows、SPEED_GUIDE_FIRST_TIME_MS、SPEED_GUIDE_REPEAT_MS 与 testing.DebugVariantComposeUiRule、JUnit RuleChain
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、android.content.Context、android.provider.Settings、R.string.player_speed_guide_text、Compose runtime mutableStateOf、Compose UI Test（createComposeRule、onNodeWithText、assertExists、assertDoesNotExist）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、主源码 PlayerSpeedGuideOverlay、shouldAnimateSpeedGuideArrows、SPEED_GUIDE_FIRST_TIME_MS、SPEED_GUIDE_REPEAT_MS 与 testing.DebugVariantComposeUiRule、JUnit RuleChain
 [OUTPUT]: 导出 PlayerSpeedGuideOverlayTest（不可见时不渲染、可见后显示资源引导文案并在约 2 秒后隐藏、firstTime 首次引导停留约 3 秒长于常规 2 秒、系统动画时长缩放为 0 时禁用箭头微动画，4 个用例）
 [POS]: test/ui/player 的临时倍速引导浮层 Robolectric + Compose UI 测试，用虚拟时钟锁定首次与常规停留时长差异与文案可见性，并验证系统移除动画时箭头微动画关闭，不依赖截图。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -18,10 +18,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
-import com.liyifan.oneframe.ui.theme.AppAccentId
-import com.liyifan.oneframe.ui.theme.AppDesignSelection
-import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -48,7 +48,7 @@ class PlayerSpeedGuideOverlayTest {
     private fun setGuide(firstTime: Boolean): MutableState<Boolean> {
         val visible = mutableStateOf(false)
         composeRule.setContent {
-            OneFrameTheme(selection = AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER)) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)) {
                 PlayerSpeedGuideOverlay(
                     visible = visible.value,
                     firstTime = firstTime,

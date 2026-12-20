@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose 预览注解与布局（Preview、Column、Row、Box、background、indication、interaction（FocusInteraction、MutableInteractionSource）、shape.CircleShape、clip、padding、size、height、fillMaxWidth、fillMaxSize、Arrangement），Material3（BottomSheetDefaults、Icon、MaterialTheme、Surface、Text），runtime（CompositionLocalProvider、LaunchedEffect、remember），依赖同包 OneFrameTheme、appColors、LocalAppColors、withHighContrast、AppFocusIndication、AppLayout、AppPlayerLayout、AppSpacing、Spacing、MediaOverlayTokens、AppIconSize、AppIcons 与 domain.AppThemeId；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppCardContainer、ChoiceChip、SectionHeader、AppStatusMessage、AppMessageSeverity、EmptyState、DurationBadge、WatchStatusBadge、PlaybackProgressBar、PlayerSeekBar、SkeletonPlaceholder）
-[OUTPUT]: 导出九套主题、1.4 倍/2.0 倍大字号、组件状态（加载/危险按钮/卡片/芯片）、RTL、确认对话框、播放器进度条拖动气泡、底部弹层样张、播放器控制层焦点态（触屏与 TV/键盘焦点环）与高对比度文字预览（共 18 个 @Preview），供 Android Studio 与 android preview render 无设备出图
-[POS]: ui/theme 的 Compose 视觉预览样本。只组合已有组件与令牌，不含业务状态，不改动真实页面；组件状态、确认对话框、底部弹层样张、播放器焦点态与高对比度预览用于评审加载、危险操作、错误输入、弹层布局、焦点环与高对比模式。
+[INPUT]: 依赖 Compose 预览注解与布局（Preview、Column、Row、Box、background、indication、interaction（FocusInteraction、MutableInteractionSource）、shape.CircleShape、clip、padding、size、height、fillMaxWidth、fillMaxSize、Arrangement），Material3（BottomSheetDefaults、Icon、MaterialTheme、Surface、Text），runtime（CompositionLocalProvider、LaunchedEffect、remember），依赖同包 OneFrameTheme、appColors、LocalAppColors、LocalAppDesignPalette、withHighContrast、AppFocusIndication、AppLayout、AppPlayerLayout、AppSpacing、Spacing、MediaOverlayTokens、AppIconSize、AppIcons 与 domain（AppAccentId、AppAppearance、AppThemeMode）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppCardContainer、ChoiceChip、SectionHeader、AppStatusMessage、AppMessageSeverity、EmptyState、DurationBadge、WatchStatusBadge、PlaybackProgressBar、PlayerSeekBar、SkeletonPlaceholder）
+[OUTPUT]: 导出系统/浅色/深色/纯黑四档模式 × 琥珀/墨绿/莓红三强调色共 12 个主题预览、1.4 倍/2.0 倍大字号、组件状态（加载/危险按钮/卡片/芯片）、RTL、确认对话框、播放器进度条拖动气泡、底部弹层样张、播放器控制层焦点态（触屏与 TV/键盘焦点环）与高对比度文字预览（共 21 个 @Preview），供 Android Studio 与 android preview render 无设备出图
+[POS]: ui/theme 的 Compose 视觉预览样本。全部经 OneFrameTheme(appearance) 组合 AppAppearance，覆盖 4 模式 × 3 强调色与组件状态、确认对话框、底部弹层样张、播放器焦点态和高对比度预览；只组合已有组件与令牌，不含业务状态，不改动真实页面。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -38,7 +38,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppCardContainer
@@ -61,10 +63,10 @@ import com.liyifan.oneframe.ui.theme.AppSize
 
 @Composable
 private fun DesignSystemPreviewContent(
-    themeId: AppThemeId,
+    appearance: AppAppearance,
     fontScale: Float = 1f,
 ) {
-    OneFrameTheme(themeId = themeId, followSystemTheme = false, fontScale = fontScale) {
+    OneFrameTheme(appearance = appearance, fontScale = fontScale) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -81,7 +83,7 @@ private fun DesignSystemPreviewContent(
                     .padding(horizontal = AppLayout.screenHorizontal),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.blockGap),
             ) {
-                SectionHeader(title = "外观", meta = themeId.title)
+                SectionHeader(title = "外观", meta = "${appearance.mode.storageKey} / ${appearance.accent.storageKey}")
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                     ChoiceChip(text = "全部", selected = true, onClick = {})
                     ChoiceChip(text = "视频", selected = false, onClick = {})
@@ -163,75 +165,123 @@ private fun DesignSystemPreviewContent(
     }
 }
 
-@Preview(name = "Zinc Light", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
+@Preview(name = "System Amber", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
 @Composable
-fun DesignSystemPreviewZincLight() {
-    DesignSystemPreviewContent(AppThemeId.ZINC_LIGHT)
+fun DesignSystemPreviewSystemAmber() {
+    DesignSystemPreviewContent(
+        AppAppearance(mode = AppThemeMode.SYSTEM, accent = AppAccentId.AMBER),
+    )
 }
 
-@Preview(name = "Zinc Dark", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
+@Preview(name = "System Moss", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
 @Composable
-fun DesignSystemPreviewZincDark() {
-    DesignSystemPreviewContent(AppThemeId.ZINC_DARK)
+fun DesignSystemPreviewSystemMoss() {
+    DesignSystemPreviewContent(
+        AppAppearance(mode = AppThemeMode.SYSTEM, accent = AppAccentId.MOSS),
+    )
 }
 
-@Preview(name = "Paper Cinnabar", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
+@Preview(name = "System Berry", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
 @Composable
-fun DesignSystemPreviewPaperCinnabar() {
-    DesignSystemPreviewContent(AppThemeId.PAPER_CINNABAR)
+fun DesignSystemPreviewSystemBerry() {
+    DesignSystemPreviewContent(
+        AppAppearance(mode = AppThemeMode.SYSTEM, accent = AppAccentId.BERRY),
+    )
 }
 
-@Preview(name = "Ink Gilt", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
+@Preview(name = "Light Amber", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
 @Composable
-fun DesignSystemPreviewInkGilt() {
-    DesignSystemPreviewContent(AppThemeId.INK_GILT)
+fun DesignSystemPreviewLightAmber() {
+    DesignSystemPreviewContent(
+        AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER),
+    )
 }
 
-@Preview(name = "Pine Persimmon", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
+@Preview(name = "Light Moss", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
 @Composable
-fun DesignSystemPreviewPinePersimmon() {
-    DesignSystemPreviewContent(AppThemeId.PINE_PERSIMMON)
+fun DesignSystemPreviewLightMoss() {
+    DesignSystemPreviewContent(
+        AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.MOSS),
+    )
 }
 
-@Preview(name = "Moon Bamboo", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
+@Preview(name = "Light Berry", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
 @Composable
-fun DesignSystemPreviewMoonBamboo() {
-    DesignSystemPreviewContent(AppThemeId.MOON_BAMBOO)
+fun DesignSystemPreviewLightBerry() {
+    DesignSystemPreviewContent(
+        AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.BERRY),
+    )
 }
 
-@Preview(name = "Rose Plum", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
+@Preview(name = "Dark Amber", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
 @Composable
-fun DesignSystemPreviewRosePlum() {
-    DesignSystemPreviewContent(AppThemeId.ROSE_PLUM)
+fun DesignSystemPreviewDarkAmber() {
+    DesignSystemPreviewContent(
+        AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER),
+    )
 }
 
-@Preview(name = "Night Berry", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
+@Preview(name = "Dark Moss", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
 @Composable
-fun DesignSystemPreviewNightBerry() {
-    DesignSystemPreviewContent(AppThemeId.NIGHT_BERRY)
+fun DesignSystemPreviewDarkMoss() {
+    DesignSystemPreviewContent(
+        AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.MOSS),
+    )
 }
 
-@Preview(name = "Amoled Black", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
+@Preview(name = "Dark Berry", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
 @Composable
-fun DesignSystemPreviewAmoledBlack() {
-    DesignSystemPreviewContent(AppThemeId.AMOLED_BLACK)
+fun DesignSystemPreviewDarkBerry() {
+    DesignSystemPreviewContent(
+        AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.BERRY),
+    )
 }
 
-@Preview(name = "Zinc Light Large Text", group = "font-scale", widthDp = 360, heightDp = 900, showBackground = true, fontScale = 1.4f)
+@Preview(name = "Black Amber", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
 @Composable
-fun DesignSystemPreviewZincLightLargeText() {
-    DesignSystemPreviewContent(AppThemeId.ZINC_LIGHT, fontScale = 1.4f)
+fun DesignSystemPreviewBlackAmber() {
+    DesignSystemPreviewContent(
+        AppAppearance(mode = AppThemeMode.BLACK, accent = AppAccentId.AMBER),
+    )
 }
 
-@Preview(name = "Zinc Light Two X Text", group = "font-scale", widthDp = 360, heightDp = 900, showBackground = true, fontScale = 2.0f)
+@Preview(name = "Black Moss", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
 @Composable
-fun DesignSystemPreviewZincLightTwoXText() {
-    DesignSystemPreviewContent(AppThemeId.ZINC_LIGHT, fontScale = 2.0f)
+fun DesignSystemPreviewBlackMoss() {
+    DesignSystemPreviewContent(
+        AppAppearance(mode = AppThemeMode.BLACK, accent = AppAccentId.MOSS),
+    )
+}
+
+@Preview(name = "Black Berry", group = "themes", widthDp = 360, heightDp = 900, showBackground = true)
+@Composable
+fun DesignSystemPreviewBlackBerry() {
+    DesignSystemPreviewContent(
+        AppAppearance(mode = AppThemeMode.BLACK, accent = AppAccentId.BERRY),
+    )
+}
+
+@Preview(name = "Light Amber Large Text", group = "font-scale", widthDp = 360, heightDp = 900, showBackground = true, fontScale = 1.4f)
+@Composable
+fun DesignSystemPreviewLightAmberLargeText() {
+    DesignSystemPreviewContent(
+        AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER),
+        fontScale = 1.4f,
+    )
+}
+
+@Preview(name = "Dark Moss Two X Text", group = "font-scale", widthDp = 360, heightDp = 900, showBackground = true, fontScale = 2.0f)
+@Composable
+fun DesignSystemPreviewDarkMossTwoXText() {
+    DesignSystemPreviewContent(
+        AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.MOSS),
+        fontScale = 2.0f,
+    )
 }
 
 @Composable
-private fun ComponentStatePreviewContent(themeId: AppThemeId) {
-    OneFrameTheme(themeId = themeId, followSystemTheme = false, fontScale = 1f) {
+private fun ComponentStatePreviewContent(appearance: AppAppearance) {
+    OneFrameTheme(appearance = appearance, fontScale = 1f) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -293,19 +343,19 @@ private fun ComponentStatePreviewContent(themeId: AppThemeId) {
 @Preview(name = "Component States", group = "components", widthDp = 360, heightDp = 640, showBackground = true)
 @Composable
 fun DesignSystemPreviewComponentStates() {
-    ComponentStatePreviewContent(AppThemeId.ZINC_DARK)
+    ComponentStatePreviewContent(AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER))
 }
 
 @Preview(name = "Component States RTL", group = "components", widthDp = 360, heightDp = 640, showBackground = true, locale = "ar")
 @Composable
 fun DesignSystemPreviewComponentStatesRtl() {
-    ComponentStatePreviewContent(AppThemeId.PAPER_CINNABAR)
+    ComponentStatePreviewContent(AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.BERRY))
 }
 
 @Preview(name = "Confirm Dialog", group = "overlays", widthDp = 360, heightDp = 640, showBackground = true)
 @Composable
 fun DesignSystemPreviewConfirmDialog() {
-    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, followSystemTheme = false, fontScale = 1f) {
+    OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER), fontScale = 1f) {
         AppAlertDialog(
             onDismissRequest = {},
             title = {
@@ -340,7 +390,7 @@ fun DesignSystemPreviewConfirmDialog() {
 @Preview(name = "Player Seek Bar Scrub", group = "overlays", widthDp = 360, heightDp = 260, showBackground = true)
 @Composable
 fun DesignSystemPreviewPlayerSeekBar() {
-    OneFrameTheme(themeId = AppThemeId.ZINC_DARK, followSystemTheme = false, fontScale = 1f) {
+    OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER), fontScale = 1f) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -372,8 +422,8 @@ fun DesignSystemPreviewPlayerSeekBar() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SheetPreviewContent(themeId: AppThemeId) {
-    OneFrameTheme(themeId = themeId, followSystemTheme = false, fontScale = 1f) {
+private fun SheetPreviewContent(appearance: AppAppearance) {
+    OneFrameTheme(appearance = appearance, fontScale = 1f) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -428,7 +478,7 @@ private fun SheetPreviewContent(themeId: AppThemeId) {
 @Preview(name = "Modal Bottom Sheet", group = "overlays", widthDp = 360, heightDp = 640, showBackground = true)
 @Composable
 fun DesignSystemPreviewModalBottomSheet() {
-    SheetPreviewContent(AppThemeId.ZINC_LIGHT)
+    SheetPreviewContent(AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER))
 }
 
 @Composable
@@ -471,8 +521,8 @@ private fun FocusedPlayerControl(
 }
 
 @Composable
-private fun PlayerFocusPreviewContent(themeId: AppThemeId) {
-    OneFrameTheme(themeId = themeId, followSystemTheme = false, fontScale = 1f) {
+private fun PlayerFocusPreviewContent(appearance: AppAppearance) {
+    OneFrameTheme(appearance = appearance, fontScale = 1f) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -524,14 +574,18 @@ private fun PlayerFocusPreviewContent(themeId: AppThemeId) {
 @Preview(name = "Player Controls Focus", group = "overlays", widthDp = 360, heightDp = 260, showBackground = true)
 @Composable
 fun DesignSystemPreviewPlayerControlsFocus() {
-    PlayerFocusPreviewContent(AppThemeId.ZINC_DARK)
+    PlayerFocusPreviewContent(AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER))
 }
 
 @Composable
 private fun HighContrastPreviewContent() {
-    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, followSystemTheme = false, fontScale = 1f) {
+    OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER), fontScale = 1f) {
+        val highContrastPalette = appDesignPalette.withHighContrast(enabled = true)
         val highContrastColors = appColors.withHighContrast(enabled = true)
-        CompositionLocalProvider(LocalAppColors provides highContrastColors) {
+        CompositionLocalProvider(
+            LocalAppDesignPalette provides highContrastPalette,
+            LocalAppColors provides highContrastColors,
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()

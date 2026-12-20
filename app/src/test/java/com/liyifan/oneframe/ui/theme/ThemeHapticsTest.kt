@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、@Config、@GraphicsMode）、android.app.Application、android.content.Context、android.view（HapticFeedbackConstants、View）、androidx.test.core.app.ApplicationProvider、Compose runtime（CompositionLocalProvider、MutableState、mutableStateOf）、Compose ui.platform.LocalView、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、performClick）、OneFrameTheme、AppIcons、AppDesignSelection、AppThemeMode、AppAccentId、ui.components（AppButton、AppButtonVariant、AppIconButton、LocalHapticsEnabled）、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、@Config、@GraphicsMode）、android.app.Application、android.content.Context、android.view（HapticFeedbackConstants、View）、androidx.test.core.app.ApplicationProvider、Compose runtime（CompositionLocalProvider、MutableState、mutableStateOf）、Compose ui.platform.LocalView、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、performClick）、OneFrameTheme、AppIcons、AppAppearance、AppThemeMode、AppAccentId、ui.components（AppButton、AppButtonVariant、AppIconButton、LocalHapticsEnabled）、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 ThemeHapticsTest（关闭触觉时新组件点击不触发 View 触觉且 LocalHapticsEnabled=false、开启时新组件经 View.performHapticFeedback 发出 CLOCK_TICK、运行时切换开关即时生效，3 个用例）
 [POS]: test/ui/theme 的应用级触觉开关注入测试。以记录型 View 验证 OneFrameTheme 经 LocalHapticsEnabled 与 LocalAppHaptics 门控 W0 新组件触觉，不依赖系统振动服务。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -20,6 +20,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.components.AppButton
 import com.liyifan.oneframe.ui.components.AppButtonVariant
@@ -65,7 +68,7 @@ class ThemeHapticsTest {
                 LocalHapticsEnabled provides hapticsEnabled.value,
             ) {
                 OneFrameTheme(
-                    selection = AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.AMBER),
+                    appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER),
                 ) {
                     onLocalEnabled(LocalHapticsEnabled.current)
                     AppIconButton(icon = AppIcons.Close, hint = "关闭", onClick = {})

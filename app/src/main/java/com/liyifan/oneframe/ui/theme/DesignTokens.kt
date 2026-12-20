@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color 与 domain.AppThemeId
-[OUTPUT]: 导出 AppThemeMode（SYSTEM/LIGHT/DARK/BLACK 与 resolve(systemDark)）、AppAccentId（AMBER/MOSS/BERRY）、AppDesignSelection（mode + accent）、AppDesignPalette（18 个语义颜色 token）、纯函数 appDesignPalette(mode, accent, systemDark) 与 AppDesignPalette.withHighContrast(enabled)、AppThemeId.toDesignSelection(followSystemTheme, systemDark)、LocalAppDesignPalette 与 appDesignPalette 的 CompositionLocal 访问器
-[POS]: ui/theme 的新设计契约层与颜色语义唯一真相源。四档模式 × 三强调色经纯函数工厂确定生成，不依赖 Composable；色板工厂同时服务 Compose 主题与 widget 非 Compose 取色。DARK 表面抬到石墨灰，BLACK 保持纯黑底，两者 bg / surface / surfaceSunken 对应层对比 1.21 / 1.26 / 1.36；三强调色在同一模式内明度对齐（DARK 约 0.32–0.33，LIGHT 约 0.13–0.15）。accentSoft 由 accent 以浅色 14% / 深色与纯黑 20% 叠 surface 合成，dangerSoft 由 danger 以 12% 叠 surface 合成，不手写结果色值；SYSTEM 仅解析为 LIGHT 或 DARK，永不进入 BLACK。旧九套主题经 toDesignSelection 映射到新模式与强调色，AMOLED_BLACK 始终映射 BLACK + AMBER。
+[INPUT]: 依赖 androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color 与 domain.AppThemeMode、domain.AppAccentId
+[OUTPUT]: 导出 AppDesignPalette（18 个语义颜色 token + accentId + resolvedMode）、纯函数 appDesignPalette(mode, accent, systemDark) 与 AppDesignPalette.withHighContrast(enabled)、派生扩展 AppDesignPalette.controlTrack（borderHairline 与 textTertiary 按 4:6 混色）与 AppAccentId.deepColor（该强调色的浅色模式取值）、internal mixColors、LocalAppDesignPalette 与 appDesignPalette 的 CompositionLocal 访问器
+[POS]: ui/theme 的设计契约层与颜色语义唯一真相源。四档模式 × 三强调色经纯函数工厂确定生成，不依赖 Composable；色板工厂同时服务 Compose 主题与 widget 非 Compose 取色。DARK 表面抬到石墨灰，BLACK 保持纯黑底，两者 bg / surface / surfaceSunken 保持层级；三强调色在同一模式内明度对齐（LIGHT 相对亮度约 0.13–0.16，DARK 约 0.32–0.33）。accentSoft 由 accent 以浅色 14% / 深色与纯黑 20% 叠 surface 合成，dangerSoft 由 danger 以 12% 叠 surface 合成，不手写结果色值；SYSTEM 仅解析为 LIGHT 或 DARK，永不进入 BLACK。AppThemeMode 与 AppAccentId 由 domain 定义；旧九套主题迁移由 domain.AppAppearancePolicy 负责。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,37 +12,10 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppThemeMode
 
-/** 主题模式：跟随系统、浅色、深色、纯黑。SYSTEM 只解析为 LIGHT 或 DARK，永不进入 BLACK。 */
-enum class AppThemeMode {
-    SYSTEM,
-    LIGHT,
-    DARK,
-    BLACK,
-    ;
-
-    /** 将模式按系统明暗解析为具体模式：SYSTEM → LIGHT 或 DARK，其余原样返回。 */
-    fun resolve(systemDark: Boolean): AppThemeMode = when (this) {
-        SYSTEM -> if (systemDark) DARK else LIGHT
-        LIGHT, DARK, BLACK -> this
-    }
-}
-
-/** 强调色：琥珀（默认）、墨绿、莓红。 */
-enum class AppAccentId {
-    AMBER,
-    MOSS,
-    BERRY,
-}
-
-/** 主题选择：模式与强调色的组合。 */
-data class AppDesignSelection(
-    val mode: AppThemeMode,
-    val accent: AppAccentId,
-)
-
-/** 语义颜色 token（18 个固定名字），全部由 4 档模式 × 3 强调色工厂生成。 */
+/** 语义颜色 token（18 个固定名字 + 已解析外观元数据），全部由 4 档模式 × 3 强调色工厂生成。 */
 data class AppDesignPalette(
     val bg: Color,
     val surface: Color,
@@ -62,6 +35,8 @@ data class AppDesignPalette(
     val onAccent: Color,
     val accentSoft: Color,
     val onAccentSoft: Color,
+    val accentId: AppAccentId,
+    val resolvedMode: AppThemeMode,
 )
 
 private object ColorPrimitives {
@@ -100,9 +75,11 @@ private object ColorPrimitives {
     const val WARNING_LIGHT: Long = 0xFFA15C07
     const val WARNING_DARK: Long = 0xFFE5A93B
 
-    // 三个强调色在同一模式内明度对齐：LIGHT 约 0.13–0.15，DARK/BLACK 约 0.32–0.33。
-    const val AMBER_LIGHT_ACCENT: Long = 0xFFC2410C
-    const val AMBER_LIGHT_ON_ACCENT_SOFT: Long = 0xFF9A3412
+    // 三个强调色在同一模式内明度对齐：LIGHT 相对亮度约 0.13–0.16，DARK/BLACK 约 0.32–0.33。
+    // 琥珀浅色取 #B05008：与 danger #B42318 的 ΔE76 由 13.9 提升到 23.2，对 surfaceSunken 4.58:1、
+    // 对 surface 5.25:1，且相对亮度 0.150 与墨绿 0.149 对齐（#B45309 对 surfaceSunken 仅 4.38:1）。
+    const val AMBER_LIGHT_ACCENT: Long = 0xFFB05008
+    const val AMBER_LIGHT_ON_ACCENT_SOFT: Long = 0xFF7C2D12
     const val AMBER_DARK_ACCENT: Long = 0xFFF07A2E
     const val AMBER_DARK_ON_ACCENT_SOFT: Long = 0xFFFDBA74
 
@@ -266,8 +243,35 @@ fun appDesignPalette(
         onAccent = accentTokens.onAccent,
         accentSoft = accentTokens.accent.withAlpha(softAlpha).compositeOver(base.surface),
         onAccentSoft = accentTokens.onAccentSoft,
+        accentId = accent,
+        resolvedMode = resolvedMode,
     )
 }
+
+/** 以 overlayRatio 将 overlay 混入 base，alpha 固定为 1；用于派生色与同色系封面档位。 */
+internal fun mixColors(base: Color, overlay: Color, overlayRatio: Float): Color {
+    val ratio = overlayRatio.coerceIn(0f, 1f)
+    return Color(
+        red = base.red + (overlay.red - base.red) * ratio,
+        green = base.green + (overlay.green - base.green) * ratio,
+        blue = base.blue + (overlay.blue - base.blue) * ratio,
+        alpha = 1f,
+    )
+}
+
+/** 控件轨道色：发丝描边色与三级文字色按 4:6 混色，用于关闭态开关与未激活进度轨道。 */
+val AppDesignPalette.controlTrack: Color
+    get() = mixColors(base = borderHairline, overlay = textTertiary, overlayRatio = CONTROL_TRACK_TEXT_RATIO)
+
+private const val CONTROL_TRACK_TEXT_RATIO: Float = 0.4f
+
+/** 强调色的深色形态：取该强调色的浅色模式取值，确保白色图标在任何模式下对比度达标。 */
+val AppAccentId.deepColor: Color
+    get() = when (this) {
+        AppAccentId.AMBER -> Color(ColorPrimitives.AMBER_LIGHT_ACCENT)
+        AppAccentId.MOSS -> Color(ColorPrimitives.MOSS_LIGHT_ACCENT)
+        AppAccentId.BERRY -> Color(ColorPrimitives.BERRY_LIGHT_ACCENT)
+    }
 
 /** 系统高对比度文字：次级与三级文字并入主文字，发丝描边与控件描边并入主文字。 */
 fun AppDesignPalette.withHighContrast(enabled: Boolean): AppDesignPalette = if (!enabled) {
@@ -279,31 +283,6 @@ fun AppDesignPalette.withHighContrast(enabled: Boolean): AppDesignPalette = if (
         borderHairline = textPrimary,
         borderControl = textPrimary,
     )
-}
-
-/**
- * 旧九套 AppThemeId 到新设计选择的确定性映射。
- * followSystemTheme = true 时先用旧浅深配对解析生效主题再查表；AMOLED_BLACK 始终保持 BLACK + AMBER。
- */
-fun AppThemeId.toDesignSelection(
-    followSystemTheme: Boolean = false,
-    systemDark: Boolean = false,
-): AppDesignSelection {
-    if (this == AppThemeId.AMOLED_BLACK) {
-        return AppDesignSelection(AppThemeMode.BLACK, AppAccentId.AMBER)
-    }
-    val effective = if (followSystemTheme) resolveThemeId(systemDark) else this
-    return when (effective) {
-        AppThemeId.ZINC_LIGHT -> AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.AMBER)
-        AppThemeId.ZINC_DARK -> AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER)
-        AppThemeId.PAPER_CINNABAR -> AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.BERRY)
-        AppThemeId.INK_GILT -> AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER)
-        AppThemeId.PINE_PERSIMMON -> AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER)
-        AppThemeId.MOON_BAMBOO -> AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.MOSS)
-        AppThemeId.ROSE_PLUM -> AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.BERRY)
-        AppThemeId.NIGHT_BERRY -> AppDesignSelection(AppThemeMode.DARK, AppAccentId.BERRY)
-        AppThemeId.AMOLED_BLACK -> AppDesignSelection(AppThemeMode.BLACK, AppAccentId.AMBER)
-    }
 }
 
 val LocalAppDesignPalette = staticCompositionLocalOf {

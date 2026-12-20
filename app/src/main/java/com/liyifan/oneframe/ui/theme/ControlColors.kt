@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（SwitchDefaults/SwitchColors、CheckboxDefaults/CheckboxColors、RadioButtonDefaults/RadioButtonColors、SliderDefaults/SliderColors）、runtime Composable 与 ui.graphics.Color；依赖同包 appColors、AppColors、MediaOverlayTokens
 [OUTPUT]: 导出 @Composable appSwitchColors() 统一开关配色、appCheckboxColors()、appRadioButtonColors()、appSliderColors() 表单控件配色、MediaPrimaryButtonColors 数据类与 AppColors.mediaPrimaryButtonColors(onMediaOverlay) token 解析函数
-[POS]: ui/theme 的控件配色唯一入口。Switch 关闭轨道边框用 textTertiary、开启轨道与边框用 accent、滑块分别用 textTertiary 与 onAccent；Checkbox 选中/未选/勾选标记用 accent/textSecondary/onAccent；RadioButton 选中/未选用 accent/textSecondary；Slider 滑块与激活轨道用 accent、未激活轨道用高对比 inactiveTrack（对 surface/background/surfaceElevated ≥3:1，与 accent 以亮度/彩度区分，双色进度组件另用 inactiveTrackSeparator 分隔）。mediaPrimaryButtonColors 区分媒体覆盖层（overlayText 88% 白底 + PlayIconInk 图标）与主题表面（accent 底 + onAccent 图标）。
+[POS]: ui/theme 的控件配色唯一入口。Switch 关闭轨道用 inactiveTrack（现映射 controlTrack：borderHairline 与 textTertiary 4:6 混色，对表面约 2–3:1，目标是看得见而非 3:1 门禁）、关闭边框用 textTertiary、开启轨道与边框用 accent、滑块分别用 textTertiary 与 onAccent；Checkbox 选中/未选/勾选标记用 accent/textSecondary/onAccent；RadioButton 选中/未选用 accent/textSecondary；Slider 滑块与激活轨道用 accent、未激活轨道用 inactiveTrack（同映射 controlTrack，与 accent 以亮度/彩度区分，双色进度组件另用 inactiveTrackSeparator 分隔）。mediaPrimaryButtonColors 区分媒体覆盖层（overlayText 88% 白底 + PlayIconInk 图标）与主题表面（accent 底 + onAccent 图标）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,7 +24,7 @@ fun appSwitchColors(): SwitchColors = SwitchDefaults.colors(
     checkedTrackColor = appColors.accent,
     checkedBorderColor = appColors.accent,
     uncheckedThumbColor = appColors.textTertiary,
-    uncheckedTrackColor = appColors.surfaceHigh,
+    uncheckedTrackColor = appColors.inactiveTrack,
     uncheckedBorderColor = appColors.textTertiary,
 )
 

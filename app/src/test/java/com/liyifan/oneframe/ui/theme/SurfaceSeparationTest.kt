@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Compose ui.graphics.Color 与 ui.theme（AppThemeMode、AppAccentId、appDesignPalette）
+[INPUT]: 依赖 JUnit 4、Compose ui.graphics.Color、domain（AppThemeMode、AppAccentId）与 ui.theme（appDesignPalette）
 [OUTPUT]: 导出 SurfaceSeparationTest（遍历 3 已解析模式 × 3 强调色断言 bg / surface / surfaceSunken 三层表面互不相同且明度有序：浅色 surface > bg > surfaceSunken，深色与纯黑 surfaceSunken > surface > bg；模式两两 bg 与 surface 对比 ≥1.15，DARK 与 BLACK 另比 surfaceSunken ≥1.15）
 [POS]: ui/theme 新色板表面层级门禁。替代旧九套主题 surface 与 background 明度差门禁，锁定三层表面在全部 9 组合下有清晰层级且不塌缩为同色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -8,6 +8,8 @@
 package com.liyifan.oneframe.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppThemeMode
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

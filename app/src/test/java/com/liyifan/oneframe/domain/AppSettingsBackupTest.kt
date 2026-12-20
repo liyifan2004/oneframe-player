@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppLanguage、AppThemeId、SpeedApplyScope、RotationTransition、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppLanguage、AppAppearance、AppThemeMode、AppAccentId、SpeedApplyScope、RotationTransition、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption
 [OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/播完自动下一集/播放手势三个开关/逐秒位移开关/全屏旋转过渡/倍速保持音高/临时倍速引导计数/触觉反馈/字幕大小与背景/字幕位置/字幕文字颜色/字体大小/均衡器开关预设增益/播放器屏幕方向字段、应用语言字段（可选/缺省 SYSTEM/非法回退/类型错误）、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符、超长文件与 BackupDecodeError/fieldName 分类测试、字段特征校验拒绝任意 v1/v2 JSON 与媒体库备份）
 [POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则；播放手势三个字段与 hapticsEnabled 缺失回落 true、autoPlayNext 缺失回落 true 且类型错误报字段类型错误；逐秒位移开关与倍速保持音高缺失回落 true，旋转过渡缺失或非法回退 SMOOTH，引导计数缺失/非整数/越界/负数回退 0，字段类型不符报字段类型错误；均衡器字段缺失回落关闭/FLAT/全 0，非法值回退默认；屏幕方向字段缺失或非法回退 AUTO，字段类型不符报类型错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -31,8 +31,7 @@ class AppSettingsBackupTest {
     @Test
     fun encode_then_decode_round_trips_all_non_default_settings() {
         val original = AppSettings(
-            themeId = AppThemeId.NIGHT_BERRY,
-            followSystemTheme = true,
+            appearance = AppAppearance(mode = AppThemeMode.SYSTEM, accent = AppAccentId.BERRY),
             speedScope = SpeedApplyScope.CURRENT_MEDIA,
             rememberedSpeed = 1.75f,
             doubleTapSeekStepMs = 30_000L,
@@ -66,6 +65,8 @@ class AppSettingsBackupTest {
         )
         val encoded = AppSettingsBackup.encode(original)
         assertTrue(encoded.contains("\"version\":2"))
+        assertTrue(encoded.contains("\"themeMode\":\"system\""))
+        assertTrue(encoded.contains("\"accent\":\"berry\""))
         assertTrue(encoded.contains("\"preferredAudioLanguage\":\"ja\""))
         assertTrue(encoded.contains("\"preferredSubtitleLanguage\":\"en\""))
         assertTrue(encoded.contains("\"resumeRewindSeconds\":5"))
@@ -303,8 +304,10 @@ class AppSettingsBackupTest {
             }
         """.trimIndent()
         val settings = decodeSuccess(legacy)
-        assertEquals(AppThemeId.NIGHT_BERRY, settings.themeId)
-        assertTrue(settings.followSystemTheme)
+        assertEquals(
+            AppAppearance(mode = AppThemeMode.SYSTEM, accent = AppAccentId.BERRY),
+            settings.appearance,
+        )
         assertEquals(SpeedApplyScope.CURRENT_MEDIA, settings.speedScope)
         assertEquals(1.25f, settings.rememberedSpeed, 0.0001f)
         assertEquals(15_000L, settings.doubleTapSeekStepMs)
@@ -599,12 +602,53 @@ class AppSettingsBackupTest {
     }
 
     @Test
-    fun round_trip_covers_all_eight_themes_and_default_settings() {
-        AppThemeId.entries.forEach { theme ->
-            val settings = AppSettings(themeId = theme)
-            assertEquals(settings, decodeSuccess(AppSettingsBackup.encode(settings)))
+    fun round_trip_covers_all_twelve_appearances_and_default_settings() {
+        AppThemeMode.entries.forEach { mode ->
+            AppAccentId.entries.forEach { accent ->
+                val settings = AppSettings(appearance = AppAppearance(mode = mode, accent = accent))
+                assertEquals(settings, decodeSuccess(AppSettingsBackup.encode(settings)))
+            }
         }
         assertEquals(AppSettings(), decodeSuccess(AppSettingsBackup.encode(AppSettings())))
+    }
+
+    @Test
+    fun appearance_new_keys_parse_fall_back_and_override_legacy_keys() {
+        AppThemeMode.entries.forEach { mode ->
+            AppAccentId.entries.forEach { accent ->
+                val settings = decodeSuccess(
+                    """{"version":2,"themeMode":"${mode.storageKey}","accent":"${accent.storageKey}"}""",
+                )
+                assertEquals(AppAppearance(mode = mode, accent = accent), settings.appearance)
+            }
+        }
+        assertEquals(
+            "非法新键回落默认 LIGHT + AMBER",
+            AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER),
+            decodeSuccess("""{"version":2,"themeMode":"bogus","accent":"purple"}""").appearance,
+        )
+        assertEquals(
+            "缺失 accent 时只解析 themeMode",
+            AppAppearance(AppThemeMode.BLACK, AppAccentId.AMBER),
+            decodeSuccess("""{"version":2,"themeMode":"black"}""").appearance,
+        )
+        assertEquals(
+            "缺失 themeMode 时只解析 accent",
+            AppAppearance(AppThemeMode.LIGHT, AppAccentId.MOSS),
+            decodeSuccess("""{"version":2,"accent":"moss"}""").appearance,
+        )
+        assertEquals(
+            "新键存在时优先于旧键",
+            AppAppearance(AppThemeMode.DARK, AppAccentId.MOSS),
+            decodeSuccess(
+                """{"version":2,"themeId":"night_berry","followSystemTheme":true,"themeMode":"dark","accent":"moss"}""",
+            ).appearance,
+        )
+        listOf("themeMode", "accent").forEach { field ->
+            val failure = decodeFailure("""{"version":2,"$field":1}""")
+            assertEquals(BackupDecodeError.FIELD_TYPE_ERROR, failure.errorKind)
+            assertEquals(field, failure.fieldName)
+        }
     }
 
     @Test
@@ -619,8 +663,10 @@ class AppSettingsBackupTest {
             }
         """.trimIndent()
         val settings = decodeSuccess(raw)
-        assertEquals(AppThemeId.MOON_BAMBOO, settings.themeId)
-        assertTrue(settings.followSystemTheme)
+        assertEquals(
+            AppAppearance(mode = AppThemeMode.SYSTEM, accent = AppAccentId.MOSS),
+            settings.appearance,
+        )
         assertEquals(AppSettings().speedScope, settings.speedScope)
     }
 
@@ -686,10 +732,10 @@ class AppSettingsBackupTest {
     }
 
     @Test
-    fun legacy_and_unknown_theme_keys_fall_back_to_zinc_light() {
+    fun legacy_and_unknown_theme_keys_fall_back_to_light_and_amber() {
         listOf("aurora", "obsidian", "amber_dusk", "jade_mist", "unknown", "").forEach { key ->
             val settings = decodeSuccess("""{"version":1,"themeId":"$key"}""")
-            assertEquals(AppThemeId.ZINC_LIGHT, settings.themeId)
+            assertEquals(AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER), settings.appearance)
         }
     }
 
@@ -733,9 +779,9 @@ class AppSettingsBackupTest {
     @Test
     fun string_escapes_are_parsed_before_theme_lookup() {
         val settings = decodeSuccess("""{"version":1,"themeId":"zinc_light"}""")
-        assertEquals(AppThemeId.ZINC_LIGHT, settings.themeId)
+        assertEquals(AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER), settings.appearance)
         val legacy = decodeSuccess("""{"version":1,"themeId":"paper/cinnabar"}""")
-        assertEquals(AppThemeId.ZINC_LIGHT, legacy.themeId)
+        assertEquals(AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER), legacy.appearance)
     }
 
     @Test

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.SettingsCodec、AppLanguage、AppLanguagePolicy、AppThemeId、SpeedApplyScope、RotationTransition、AppSettings、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor
-[OUTPUT]: 导出 SettingsCodecTest（九套主题存储键、旧主题键回落默认、跟随系统深浅、倍速作用域、双击步长、长按倍速选项、播放手势三个开关键默认 true 与解析、逐秒位移开关/全屏旋转过渡/倍速保持音高/临时倍速引导计数键默认值与解析回退、触觉反馈键默认 true 与解析、播完自动下一集键默认 true 与解析、字幕文字颜色键解析与未知值回退白色、字幕位置键解析与未知值回退标准、字体大小四档解析回退、播放器屏幕方向键解析回退、应用语言键编解码与回退、均衡器开关/预设键/5 段增益编解码与回退测试及数值设置解析测试）
-[POS]: domain 层设置编解码规则的单元测试。锁定九套新主题键、旧主题键与未知值回落锌白石墨、follow_system_theme 默认关闭、手势三个开关默认开启且解析布尔、haptics_enabled 默认开启且解析布尔、auto_play_next 默认开启且解析布尔、长按倍速仅接受 1.5/2/3x、非法步长回退 10 秒、font_scale 仅接受 0.9/1.0/1.15/1.3 与非法值回退 1.0f、player_orientation 键解析 auto/landscape/portrait 忽略大小写且非法回退 AUTO、均衡器默认关闭/FLAT/全 0、预设键小写枚举名往返、增益逗号编码夹取与非法输入回退全 0 及速度夹取。
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.SettingsCodec、AppLanguage、AppLanguagePolicy、AppAppearance、AppAppearancePolicy、AppThemeMode、AppAccentId、SpeedApplyScope、RotationTransition、AppSettings、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor
+[OUTPUT]: 导出 SettingsCodecTest（外观默认 LIGHT + AMBER 与新键解析、旧主题键回退默认、倍速作用域、双击步长、长按倍速选项、播放手势三个开关键默认 true 与解析、逐秒位移开关/全屏旋转过渡/倍速保持音高/临时倍速引导计数键默认值与解析回退、触觉反馈键默认 true 与解析、播完自动下一集键默认 true 与解析、字幕文字颜色键解析与未知值回退白色、字幕位置键解析与未知值回退标准、字体大小四档解析回退、播放器屏幕方向键解析回退、应用语言键编解码与回退、均衡器开关/预设键/5 段增益编解码与回退测试及数值设置解析测试）
+[POS]: domain 层设置编解码规则的单元测试。锁定外观默认 LIGHT + AMBER、模式与强调色存储键解析、旧主题键迁移回退、手势三个开关默认开启且解析布尔、haptics_enabled 默认开启且解析布尔、auto_play_next 默认开启且解析布尔、长按倍速仅接受 1.5/2/3x、非法步长回退 10 秒、font_scale 仅接受 0.9/1.0/1.15/1.3 与非法值回退 1.0f、player_orientation 键解析 auto/landscape/portrait 忽略大小写且非法回退 AUTO、均衡器默认关闭/FLAT/全 0、预设键小写枚举名往返、增益逗号编码夹取与非法输入回退全 0 及速度夹取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,23 +14,48 @@ import org.junit.Test
 
 class SettingsCodecTest {
     @Test
-    fun theme_id_parses_all_eight_keys_and_falls_back_to_zinc_light() {
-        assertEquals(AppThemeId.ZINC_LIGHT, SettingsCodec.parseThemeId("zinc_light"))
-        assertEquals(AppThemeId.ZINC_DARK, SettingsCodec.parseThemeId("zinc_dark"))
-        assertEquals(AppThemeId.PAPER_CINNABAR, SettingsCodec.parseThemeId("paper_cinnabar"))
-        assertEquals(AppThemeId.INK_GILT, SettingsCodec.parseThemeId("ink_gilt"))
-        assertEquals(AppThemeId.PINE_PERSIMMON, SettingsCodec.parseThemeId("pine_persimmon"))
-        assertEquals(AppThemeId.MOON_BAMBOO, SettingsCodec.parseThemeId("moon_bamboo"))
-        assertEquals(AppThemeId.ROSE_PLUM, SettingsCodec.parseThemeId("rose_plum"))
-        assertEquals(AppThemeId.NIGHT_BERRY, SettingsCodec.parseThemeId("night_berry"))
-        assertEquals(9, AppThemeId.entries.size)
+    fun appearance_defaults_to_light_and_amber_and_parses_mode_and_accent_keys() {
+        assertEquals(AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER), AppSettings().appearance)
+        assertEquals(AppAppearancePolicy.DEFAULT_APPEARANCE, AppSettings().appearance)
+        assertEquals(AppThemeMode.SYSTEM, AppAppearancePolicy.parseMode("system"))
+        assertEquals(AppThemeMode.LIGHT, AppAppearancePolicy.parseMode("light"))
+        assertEquals(AppThemeMode.DARK, AppAppearancePolicy.parseMode("dark"))
+        assertEquals(AppThemeMode.BLACK, AppAppearancePolicy.parseMode("black"))
+        assertEquals(AppAccentId.AMBER, AppAppearancePolicy.parseAccent("amber"))
+        assertEquals(AppAccentId.MOSS, AppAppearancePolicy.parseAccent("moss"))
+        assertEquals(AppAccentId.BERRY, AppAppearancePolicy.parseAccent("berry"))
+        assertEquals(4, AppThemeMode.entries.size)
+        assertEquals(3, AppAccentId.entries.size)
     }
 
     @Test
-    fun legacy_and_unknown_theme_keys_fall_back_to_zinc_light() {
+    fun legacy_and_unknown_theme_keys_fall_back_to_light_and_amber() {
         listOf("aurora", "obsidian", "amber_dusk", "jade_mist", "unknown", null).forEach { key ->
-            assertEquals(AppThemeId.ZINC_LIGHT, SettingsCodec.parseThemeId(key))
+            assertEquals(
+                AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER),
+                AppAppearancePolicy.migrateLegacy(key, followSystemTheme = false),
+            )
+            assertEquals(
+                AppAppearance(AppThemeMode.SYSTEM, AppAccentId.AMBER),
+                AppAppearancePolicy.migrateLegacy(key, followSystemTheme = true),
+            )
         }
+        assertEquals(AppThemeMode.LIGHT, AppAppearancePolicy.parseMode("bogus"))
+        assertEquals(AppAccentId.AMBER, AppAppearancePolicy.parseAccent("bogus"))
+    }
+
+    @Test
+    fun appearance_storage_keys_round_trip_through_policy() {
+        AppThemeMode.entries.forEach { mode ->
+            assertEquals(mode, AppAppearancePolicy.parseMode(mode.storageKey))
+        }
+        AppAccentId.entries.forEach { accent ->
+            assertEquals(accent, AppAppearancePolicy.parseAccent(accent.storageKey))
+        }
+        assertEquals("theme_mode", AppAppearancePolicy.KEY_THEME_MODE)
+        assertEquals("accent", AppAppearancePolicy.KEY_ACCENT)
+        assertEquals("theme_id", AppAppearancePolicy.KEY_LEGACY_THEME_ID)
+        assertEquals("follow_system_theme", AppAppearancePolicy.KEY_LEGACY_FOLLOW_SYSTEM_THEME)
     }
 
     @Test
@@ -63,11 +88,23 @@ class SettingsCodecTest {
     }
 
     @Test
-    fun follow_system_theme_parses_boolean_and_defaults_to_false() {
-        assertFalse(SettingsCodec.parseFollowSystemTheme(null))
-        assertFalse(SettingsCodec.parseFollowSystemTheme(false))
-        assertTrue(SettingsCodec.parseFollowSystemTheme(true))
-        assertFalse(AppSettings().followSystemTheme)
+    fun appearance_mode_and_accent_change_independently() {
+        val base = AppAppearance()
+        assertEquals(
+            "切换模式不改变强调色",
+            AppAppearance(AppThemeMode.DARK, AppAccentId.AMBER),
+            base.copy(mode = AppThemeMode.DARK),
+        )
+        assertEquals(
+            "切换强调色不改变模式",
+            AppAppearance(AppThemeMode.LIGHT, AppAccentId.MOSS),
+            base.copy(accent = AppAccentId.MOSS),
+        )
+        assertEquals(
+            "默认外观为浅色 + 琥珀",
+            AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER),
+            base,
+        )
     }
 
     @Test
@@ -344,7 +381,7 @@ class SettingsCodecTest {
         assertEquals(1f, SettingsCodec.sanitizeSpeed(Float.NaN), 0.0001f)
         assertEquals(4f, SettingsCodec.sanitizeSpeed(8f), 0.0001f)
         assertEquals(0.25f, SettingsCodec.sanitizeSpeed(0.1f), 0.0001f)
-        assertEquals(AppThemeId.ZINC_LIGHT, AppSettings().themeId)
+        assertEquals(AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER), AppSettings().appearance)
         assertEquals(10_000L, AppSettings().doubleTapSeekStepMs)
         assertEquals(2f, AppSettings().longPressSpeed, 0.0001f)
     }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettings、AppSettingsBackup、AppLanguage、AppThemeId、SpeedApplyScope、RotationTransition、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption、EqualizerPreset、FontScalePolicy、VolumeGainPolicy、SettingsCodec、AudioEqualizerPolicy
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettings、AppSettingsBackup、AppLanguage、AppAppearance、AppAppearancePolicy、AppThemeMode、AppAccentId、SpeedApplyScope、RotationTransition、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption、EqualizerPreset、FontScalePolicy、VolumeGainPolicy、SettingsCodec、AudioEqualizerPolicy
 [OUTPUT]: 导出 AppSettingsDefaultsTest（AppSettings() 全部字段默认值断言、默认对象备份编码可解码 round-trip、默认值常量一致性与 resetToDefaults 目标状态校验）
-[POS]: domain 层设置默认值的纯 JVM 单元测试，锁定恢复默认设置后的目标状态：主题 ZINC_LIGHT、字体 1.0、播放手势三个开关开启、逐秒位移开关开启、旋转过渡 SMOOTH、倍速保持音高开启、临时倍速引导计数 0、触觉反馈开启、播完自动下一集开启、屏幕方向 AUTO、应用语言 SYSTEM、应用图标 BLACK_FRAME、字幕位置 STANDARD、均衡器关闭等。
+[POS]: domain 层设置默认值的纯 JVM 单元测试，锁定恢复默认设置后的目标状态：外观默认 LIGHT + AMBER、字体 1.0、播放手势三个开关开启、逐秒位移开关开启、旋转过渡 SMOOTH、倍速保持音高开启、临时倍速引导计数 0、触觉反馈开启、播完自动下一集开启、屏幕方向 AUTO、应用语言 SYSTEM、应用图标 BLACK_FRAME、字幕位置 STANDARD、均衡器关闭等。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,8 +16,8 @@ class AppSettingsDefaultsTest {
     @Test
     fun app_settings_defaults_match_expected_reset_target_state() {
         val defaults = AppSettings()
-        assertEquals(AppThemeId.ZINC_LIGHT, defaults.themeId)
-        assertFalse(defaults.followSystemTheme)
+        assertEquals(AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER), defaults.appearance)
+        assertEquals(AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER), AppAppearancePolicy.DEFAULT_APPEARANCE)
         assertEquals(SpeedApplyScope.REMEMBER_GLOBALLY, defaults.speedScope)
         assertEquals(1f, defaults.rememberedSpeed, 0f)
         assertEquals(10_000L, defaults.doubleTapSeekStepMs)
@@ -63,7 +63,8 @@ class AppSettingsDefaultsTest {
             is AppSettingsBackup.DecodeResult.Failure -> throw AssertionError("解码失败：${result.message}")
         }
         assertEquals(defaults, decoded)
-        assertTrue(encoded.contains("\"themeId\":\"zinc_light\""))
+        assertTrue(encoded.contains("\"themeMode\":\"light\""))
+        assertTrue(encoded.contains("\"accent\":\"amber\""))
         assertTrue(encoded.contains("\"fontScale\":1.0"))
         assertTrue(encoded.contains("\"playerOrientation\":\"auto\""))
         assertTrue(encoded.contains("\"equalizerEnabled\":false"))
@@ -82,7 +83,12 @@ class AppSettingsDefaultsTest {
 
     @Test
     fun cleared_preferences_parse_back_to_default_settings() {
-        assertEquals(AppThemeId.ZINC_LIGHT, SettingsCodec.parseThemeId(null))
+        assertEquals(AppThemeMode.LIGHT, AppAppearancePolicy.parseMode(null))
+        assertEquals(AppAccentId.AMBER, AppAppearancePolicy.parseAccent(null))
+        assertEquals(
+            AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER),
+            AppAppearancePolicy.migrateLegacy(null, followSystemTheme = false),
+        )
         assertEquals(FontScalePolicy.DEFAULT_SCALE, SettingsCodec.parseFontScale(null), 0f)
         assertEquals(PlayerOrientationOption.AUTO, SettingsCodec.parsePlayerOrientationKey(null))
         assertEquals(EqualizerPreset.FLAT, SettingsCodec.parseEqualizerPresetKey(null))

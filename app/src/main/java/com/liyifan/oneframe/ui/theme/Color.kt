@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.compose.material3（ColorScheme、darkColorScheme、lightColorScheme）、androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color、domain.AppThemeId 与同包 DesignTokens（AppDesignPalette、AppThemeMode、AppAccentId、appDesignPalette、toDesignSelection）
-[OUTPUT]: 导出兼容层 AppColors（19 个 legacy 字段 + isLight，逐字段重指向 AppDesignPalette 语义 token，全部标注 legacy，W1–W4 迁移后删除）、九套旧主题名保留的兼容调色板 val（ZincLight/ZincDark/PaperCinnabar/InkGilt/PinePersimmon/MoonBamboo/RosePlum/NightBerry/AmoledBlack，内部调用工厂生成）、AppThemeId.toPalette()、LocalAppColors/appColors、派生扩展 widgetProgressTrack（挂件进度底轨，textTertiary 以 75% 叠 surface）、controlBorder/inactiveTrackSeparator/playerAudioSeekBarColors/thumbnailPlaceholderIcon/hiddenLabelSlotColor/themePreviewPrimaryLine/themePreviewSecondaryLine/errorContainerColor/scrim/overlayAccent/overlayWarning/withHighContrast、toColorScheme、AppTransparent、PlaceholderCoverTokens 与 MediaOverlayTokens
-[POS]: ui/theme 的旧颜色兼容边界。唯一配色真相源已迁移至 DesignTokens.appDesignPalette；本文件只做旧名字到新语义 token 的重指向与 Material3 ColorScheme 桥接，派生色仍在 Color.kt 统一构造（界面禁止就地 copy(alpha)）。MediaOverlayTokens 与 PlaceholderCoverTokens 作为媒体覆盖层与生成封面的组件层 token 保持不变。
+[INPUT]: 依赖 androidx.compose.material3（ColorScheme、darkColorScheme、lightColorScheme）、androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color、domain.AppAccentId、domain.AppThemeMode 与同包 DesignTokens（AppDesignPalette、appDesignPalette、withHighContrast、controlTrack、deepColor、mixColors）
+[OUTPUT]: 导出兼容层 AppColors（19 个 legacy 字段 + isLight，逐字段重指向 AppDesignPalette 语义 token，全部标注 legacy，W1–W4 迁移后删除）、LocalAppColors/appColors、派生扩展 widgetProgressTrack（挂件进度底轨，textTertiary 以 75% 叠 surface）、controlBorder/inactiveTrackSeparator/playerAudioSeekBarColors/thumbnailPlaceholderIcon/hiddenLabelSlotColor/themePreviewPrimaryLine/themePreviewSecondaryLine/errorContainerColor/scrim/overlayAccent/overlayWarning/withHighContrast、toColorScheme、AppTransparent、PlaceholderCoverTokens（forSeed 同色系 4 档双色封面）与 MediaOverlayTokens
+[POS]: ui/theme 的旧颜色兼容边界。唯一配色真相源已迁移至 DesignTokens.appDesignPalette；本文件只做旧名字到新语义 token 的重指向与 Material3 ColorScheme 桥接，派生色仍在 Color.kt 统一构造（界面禁止就地 copy(alpha)）。legacy inactiveTrack 重指向 controlTrack，surfaceHigh 重指向 surfaceSunken；LocalAppColors 默认值由工厂 LIGHT + AMBER 生成。PlaceholderCoverTokens 以主题强调色 deepColor 与暖墨按 4 档混色派生同色系封面，白图标对最浅档 ≥5.7:1。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,7 +17,8 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppThemeMode
 import kotlin.math.pow
 
 /** 桌面挂件进度底轨的不透明度：textTertiary 以此比例叠 surface。 */
@@ -59,10 +60,10 @@ internal fun AppDesignPalette.toLegacyAppColors(isLight: Boolean): AppColors = A
     background = bg,
     surface = surface,
     surfaceElevated = surfaceSunken,
-    surfaceHigh = mixColors(surfaceSunken, borderControl, LEGACY_SURFACE_HIGH_MIX_RATIO),
+    surfaceHigh = surfaceSunken,
     outline = borderControl,
     borderSubtle = borderHairline,
-    inactiveTrack = borderControl,
+    inactiveTrack = controlTrack,
     audioProgressTrack = surfaceSunken,
     audioProgressBuffered = borderControl,
     audioProgressFill = accent,
@@ -77,53 +78,32 @@ internal fun AppDesignPalette.toLegacyAppColors(isLight: Boolean): AppColors = A
     textTertiary = textTertiary,
 )
 
-private const val LEGACY_SURFACE_HIGH_MIX_RATIO = 0.5f
-
-/** 兼容旧名字：锌白石墨，内部指向 LIGHT + AMBER 新色板。 */
-val ZincLightPalette: AppColors = appDesignPalette(AppThemeMode.LIGHT, AppAccentId.AMBER).toLegacyAppColors(isLight = true)
-
-/** 兼容旧名字：锌夜石墨，内部指向 DARK + AMBER 新色板。 */
-val ZincDarkPalette: AppColors = appDesignPalette(AppThemeMode.DARK, AppAccentId.AMBER).toLegacyAppColors(isLight = false)
-
-/** 兼容旧名字：宣纸朱砂，内部指向 LIGHT + BERRY 新色板。 */
-val PaperCinnabarPalette: AppColors = appDesignPalette(AppThemeMode.LIGHT, AppAccentId.BERRY).toLegacyAppColors(isLight = true)
-
-/** 兼容旧名字：墨夜鎏金，内部指向 DARK + AMBER 新色板。 */
-val InkGiltPalette: AppColors = appDesignPalette(AppThemeMode.DARK, AppAccentId.AMBER).toLegacyAppColors(isLight = false)
-
-/** 兼容旧名字：松烟柿渋，内部指向 DARK + AMBER 新色板。 */
-val PinePersimmonPalette: AppColors = appDesignPalette(AppThemeMode.DARK, AppAccentId.AMBER).toLegacyAppColors(isLight = false)
-
-/** 兼容旧名字：月白竹青，内部指向 LIGHT + MOSS 新色板。 */
-val MoonBambooPalette: AppColors = appDesignPalette(AppThemeMode.LIGHT, AppAccentId.MOSS).toLegacyAppColors(isLight = true)
-
-/** 兼容旧名字：藕粉梅子，内部指向 LIGHT + BERRY 新色板。 */
-val RosePlumPalette: AppColors = appDesignPalette(AppThemeMode.LIGHT, AppAccentId.BERRY).toLegacyAppColors(isLight = true)
-
-/** 兼容旧名字：夜莓酒红，内部指向 DARK + BERRY 新色板。 */
-val NightBerryPalette: AppColors = appDesignPalette(AppThemeMode.DARK, AppAccentId.BERRY).toLegacyAppColors(isLight = false)
-
-/** 兼容旧名字：纯黑 OLED，内部指向 BLACK + AMBER 新色板。 */
-val AmoledBlackPalette: AppColors = appDesignPalette(AppThemeMode.BLACK, AppAccentId.AMBER).toLegacyAppColors(isLight = false)
-
 /** 全透明色令牌。界面需要透明底色时引用它，避免在主题之外直接写 Color.Transparent。 */
 val AppTransparent: Color = Color.Transparent
 
 /**
- * 无缩略图时的生成封面配色。每组为「底色 + 斜切第二色」，全部取暖调与自然色，不含蓝色系。
- * 封面是内容的替身，不是界面骨架，所以允许双色；同一名称始终得到同一组颜色。
+ * 无缩略图时的生成封面配色：以主题强调色 deepColor 与暖墨按 4 档比例混出的同色系「底色 + 斜切第二色」。
+ * 覆盖层白图标对最浅档对比度 ≥5.7:1；同一强调色与名称始终得到同一组颜色。
  */
 object PlaceholderCoverTokens {
-    // 封面配色是内容色而不是魔法数字：一组组颜色字面量在这里集中定义，界面只按名称取用。
-    @Suppress("MagicNumber")
-    val palettes: List<Pair<Color, Color>> = listOf(
-        Color(0xFFB4502F) to Color(0xFF7E2F1C),
-        Color(0xFFC2903A) to Color(0xFF87581E),
-        Color(0xFF3F7A5A) to Color(0xFF1F4A35),
-        Color(0xFFC96F45) to Color(0xFF8A3E22),
-        Color(0xFF9A4B6C) to Color(0xFF5B2239),
-        Color(0xFF7C8442) to Color(0xFF4B5325),
-    )
+    private const val TIER_LIGHTEST: Float = 0.10f
+    private const val TIER_LIGHT: Float = 0.28f
+    private const val TIER_MEDIUM: Float = 0.46f
+    private const val TIER_DARK: Float = 0.62f
+    private val tintTiers: List<Float> = listOf(TIER_LIGHTEST, TIER_LIGHT, TIER_MEDIUM, TIER_DARK)
+    private const val SECOND_TIER_DELTA: Float = 0.16f
+    private const val MAX_SECOND_TIER: Float = 0.80f
+    private const val PLACEHOLDER_INK: Long = 0xFF1C1B19
+
+    /** 按 seed 的稳定哈希在 4 档中选一档，返回同色系底色与更深一档的第二色。 */
+    fun forSeed(accentId: AppAccentId, seed: String): Pair<Color, Color> {
+        val tierIndex = (seed.hashCode() and Int.MAX_VALUE) % tintTiers.size
+        val baseTier = tintTiers[tierIndex]
+        val secondTier = (baseTier + SECOND_TIER_DELTA).coerceAtMost(MAX_SECOND_TIER)
+        val deep = accentId.deepColor
+        val ink = Color(PLACEHOLDER_INK)
+        return mixColors(deep, ink, baseTier) to mixColors(deep, ink, secondTier)
+    }
 }
 
 object MediaOverlayTokens {
@@ -176,7 +156,7 @@ object MediaOverlayTokens {
 
     /**
      * 播放器 HUD 进度条底轨：44% 白，叠在 scrimStrong 78% 黑 HUD 胶囊底 + 最坏纯白帧合成底（#383838）上
-     * 对比约 3.65:1；与 HudFill 纯白对比约 3.21:1，九套主题通用。
+     * 对比约 3.65:1；与 HudFill 纯白对比约 3.21:1，三档模式通用。
      */
     val HudTrack = Color.White.copy(alpha = 0.44f)
 
@@ -422,14 +402,9 @@ fun AppColors.overlayWarning(darkBackground: Boolean): Color = if (!darkBackgrou
     ensureOverlayContrast(if (isLight) Color.White else warning, OverlayTextMinimumContrast)
 }
 
-/** 旧 AppThemeId → 兼容 AppColors：经 toDesignSelection 查表后由新色板工厂生成。 */
-fun AppThemeId.toPalette(): AppColors {
-    val selection = toDesignSelection(followSystemTheme = false, systemDark = false)
-    return appDesignPalette(selection.mode, selection.accent)
-        .toLegacyAppColors(isLight = selection.mode == AppThemeMode.LIGHT)
+val LocalAppColors = staticCompositionLocalOf {
+    appDesignPalette(AppThemeMode.LIGHT, AppAccentId.AMBER).toLegacyAppColors(isLight = true)
 }
-
-val LocalAppColors = staticCompositionLocalOf { ZincLightPalette }
 
 val appColors: AppColors
     @Composable
@@ -460,16 +435,6 @@ private fun inversePrimaryFor(inverseSurface: Color, accent: Color): Color {
 
 private const val SecondaryContainerAccentRatio = 0.22f
 private const val TertiaryContainerWarningRatio = 0.18f
-
-private fun mixColors(base: Color, overlay: Color, overlayRatio: Float): Color {
-    val ratio = overlayRatio.coerceIn(0f, 1f)
-    return Color(
-        red = base.red + (overlay.red - base.red) * ratio,
-        green = base.green + (overlay.green - base.green) * ratio,
-        blue = base.blue + (overlay.blue - base.blue) * ratio,
-        alpha = 1f,
-    )
-}
 
 fun AppColors.toColorScheme(): ColorScheme {
     val base = if (isLight) lightColorScheme() else darkColorScheme()

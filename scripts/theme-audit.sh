@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 生成九套主题四屏巡检截图到 build/theme-audit/；传入 --compare 时与 docs/design-assets/theme-screens 基线做像素差异对比。
+# 生成 12 套外观（3 已解析模式 × 3 强调色）四屏 + 6 张字号共 54 张巡检截图到 build/theme-audit/；传入 --compare 时与 docs/design-assets/theme-screens 基线做像素差异对比。
 # 依赖：已连接模拟器/设备；对比模式额外需要 ImageMagick 的 magick 或 compare 命令。
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -7,6 +7,7 @@ export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 ADB="$ANDROID_HOME/platform-tools/adb"
 OUT_DIR="build/theme-audit"
+EXPECTED_BASELINE_COUNT=54
 BASELINE_DIR="docs/design-assets/theme-screens"
 REMOTE_DIR="/sdcard/Android/data/com.liyifan.oneframe/files/theme-audit"
 COMPARE=0
@@ -20,7 +21,7 @@ find "$OUT_DIR" -maxdepth 1 -type f -name '*.jpg' -delete
   com.liyifan.oneframe.ui.theme.ThemeAuditScreenshotTest \
   com.liyifan.oneframe.test/androidx.test.runner.AndroidJUnitRunner
 "$ADB" pull "$REMOTE_DIR/." "$OUT_DIR/" >/dev/null
-echo "已输出全部主题四屏与字号巡检截图到 $OUT_DIR/"
+echo "已输出 12 套外观四屏（mode_accent）与 6 张字号巡检截图到 $OUT_DIR/"
 
 if [ "$COMPARE" = "1" ]; then
   if command -v magick >/dev/null 2>&1; then
@@ -35,8 +36,8 @@ if [ "$COMPARE" = "1" ]; then
   FAILED=0
   BASELINE_COUNT="$(find "$BASELINE_DIR" -type f -name '*.jpg' | wc -l | tr -d ' ')"
   GENERATED_COUNT="$(find "$OUT_DIR" -maxdepth 1 -type f -name '*.jpg' | wc -l | tr -d ' ')"
-  if [ "$BASELINE_COUNT" -lt 42 ]; then
-    echo "基线截图数量异常：$BASELINE_DIR 仅 $BASELINE_COUNT 张，至少需要 42 张" >&2
+  if [ "$BASELINE_COUNT" -lt "$EXPECTED_BASELINE_COUNT" ]; then
+    echo "基线截图数量异常：$BASELINE_DIR 仅 $BASELINE_COUNT 张，至少需要 $EXPECTED_BASELINE_COUNT 张（12 套外观 × 4 屏 + 6 张字号）" >&2
     exit 1
   fi
   if [ "$GENERATED_COUNT" -eq 0 ]; then

@@ -2,7 +2,7 @@
 <!--
 [INPUT]: 依赖 values/widget_colors.xml 的 widget_progress_neutral_track 与 widget_progress_neutral_fill
 [OUTPUT]: 桌面挂件进度条自绘轨道 drawable（layer-list：background 底轨 + progress 水平裁剪填充）
-[POS]: widget 资源层的 API 26–30 高对比默认进度条。中灰底轨对所有九套主题表面 ≥3:1，纯白填充对底轨 ≥3:1，不随系统明暗切换；API 31+ 由 ContinueWatchingWidgetProvider 运行时 tint 为主题配色覆盖。
+[POS]: widget 资源层的 API 26–30 高对比默认进度条。中灰底轨对三档模式表面 ≥3:1，纯白填充对底轨 ≥3:1，不随系统明暗切换；API 31+ 由 ContinueWatchingWidgetProvider 运行时 tint 为主题配色覆盖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">

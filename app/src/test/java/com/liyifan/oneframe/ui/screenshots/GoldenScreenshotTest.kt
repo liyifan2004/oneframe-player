@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppThemeId、ThumbnailStore、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao）、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
-[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色 Zinc 主题下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层、搜索页、目录空态、首页错误态与首页 RTL，共 72 张 golden 截图）
-[POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（深色主题带 _dark）、宽度与字体倍率。
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、ThumbnailStore、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao）、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
+[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 12 组合 × 首页/目录网格/设置外观页/音频播放页共 48 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层、搜索页、目录空态、首页错误态与首页 RTL，共 120 张 golden 截图）
+[POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（浅色默认无标记、深色带 _dark，12 组合矩阵带 mode_accent）、宽度与字体倍率。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,10 +11,12 @@ import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
@@ -39,13 +42,16 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaTagCrossRef
 import com.liyifan.oneframe.data.TagEntity
 import com.liyifan.oneframe.data.ThumbnailStore
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.TrackChoice
@@ -53,6 +59,7 @@ import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.makeMediaItem
+import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.folder.FolderGridContent
 import com.liyifan.oneframe.ui.folder.FolderScreen
@@ -75,11 +82,17 @@ import com.liyifan.oneframe.ui.search.SearchRoute
 import com.liyifan.oneframe.ui.search.SearchSession
 import com.liyifan.oneframe.ui.search.SearchSessionStore
 import com.liyifan.oneframe.ui.search.SearchViewModel
+import com.liyifan.oneframe.ui.settings.AccentColorSection
+import com.liyifan.oneframe.ui.settings.AppearanceModeSection
+import com.liyifan.oneframe.ui.settings.AppearancePreviewCard
+import com.liyifan.oneframe.ui.settings.SettingsCard
 import com.liyifan.oneframe.ui.settings.SettingsOverviewPreviewContent
+import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -143,6 +156,67 @@ class GoldenScreenshotTest {
         captureScreenMatrix(widthDp = 840)
     }
 
+    @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-xhdpi")
+    fun capture_appearance_matrix_at_width_400dp() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val thumbnailStore = ThumbnailStore(context)
+        val homeState = sampleHomeState()
+        val folderState = sampleFolderState()
+        val audioItem = sampleAudioItem()
+        var currentScreen by mutableStateOf(GoldenScreen.HOME)
+        var currentAppearance by mutableStateOf(AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER))
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(LocalThumbnailStore provides thumbnailStore) {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(density = baseDensity.density, fontScale = 1f),
+                ) {
+                    OneFrameTheme(appearance = currentAppearance, fontScale = 1f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(appColors.background),
+                        ) {
+                            key(currentScreen, currentAppearance) {
+                                when (currentScreen) {
+                                    GoldenScreen.HOME -> HomeSample(homeState)
+                                    GoldenScreen.FOLDER -> FolderSample(folderState)
+                                    GoldenScreen.SETTINGS_APPEARANCE -> AppearanceSettingsSample(currentAppearance)
+                                    GoldenScreen.AUDIO -> AudioPlayerSample(audioItem)
+                                    else -> error("外观矩阵仅覆盖首页、目录网格、设置外观页与音频播放页")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val screens = listOf(
+            GoldenScreen.HOME,
+            GoldenScreen.FOLDER,
+            GoldenScreen.SETTINGS_APPEARANCE,
+            GoldenScreen.AUDIO,
+        )
+        listOf(AppThemeMode.LIGHT, AppThemeMode.DARK, AppThemeMode.BLACK).forEach { mode ->
+            AppAccentId.entries.forEach { accent ->
+                val appearance = AppAppearance(mode = mode, accent = accent)
+                val modeAccent = "${mode.storageKey}_${accent.storageKey}"
+                screens.forEach { screen ->
+                    composeRule.runOnUiThread {
+                        currentScreen = screen
+                        currentAppearance = appearance
+                    }
+                    composeRule.waitForIdle()
+                    composeRule.onRoot().captureRoboImage(
+                        filePath = "${screen.filePrefix}_${modeAccent}_w400dp.png",
+                        roborazziOptions = roborazziOptions,
+                    )
+                }
+            }
+        }
+    }
+
     private fun captureScreenMatrix(widthDp: Int) {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val thumbnailStore = ThumbnailStore(context)
@@ -153,7 +227,7 @@ class GoldenScreenshotTest {
         val videoItem = sampleVideoItem()
         val searchViewModel = createSearchViewModel()
         var currentScreen by mutableStateOf(GoldenScreen.HOME)
-        var currentTheme by mutableStateOf(AppThemeId.ZINC_LIGHT)
+        var currentAppearance by mutableStateOf(AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER))
         var currentFontScale by mutableFloatStateOf(1f)
 
         composeRule.setContent {
@@ -166,8 +240,7 @@ class GoldenScreenshotTest {
                     ),
                 ) {
                     OneFrameTheme(
-                        themeId = currentTheme,
-                        followSystemTheme = false,
+                        appearance = currentAppearance,
                         fontScale = 1f,
                     ) {
                         val layoutDirection = if (currentScreen == GoldenScreen.HOME_RTL) {
@@ -181,14 +254,15 @@ class GoldenScreenshotTest {
                                     .fillMaxSize()
                                     .background(appColors.background),
                             ) {
-                                key(currentScreen, currentTheme, currentFontScale) {
+                                key(currentScreen, currentAppearance, currentFontScale) {
                                     when (currentScreen) {
                                         GoldenScreen.HOME -> HomeSample(homeState)
                                         GoldenScreen.FOLDER -> FolderSample(folderState)
                                         GoldenScreen.SETTINGS -> SettingsOverviewPreviewContent(
-                                            themeId = currentTheme,
+                                            appearance = currentAppearance,
                                             versionName = "0.0.0",
                                         )
+                                        GoldenScreen.SETTINGS_APPEARANCE -> AppearanceSettingsSample(currentAppearance)
                                         GoldenScreen.AUDIO -> AudioPlayerSample(audioItem)
                                         GoldenScreen.TRACK_SELECTION_NO_EXTERNAL -> TrackSelectionSample(
                                             linkedExternalSubtitle = false,
@@ -210,10 +284,10 @@ class GoldenScreenshotTest {
             }
         }
 
-        fun capture(screen: GoldenScreen, theme: AppThemeId, fontScale: Float, fileName: String) {
+        fun capture(screen: GoldenScreen, appearance: AppAppearance, fontScale: Float, fileName: String) {
             composeRule.runOnUiThread {
                 currentScreen = screen
-                currentTheme = theme
+                currentAppearance = appearance
                 currentFontScale = fontScale
             }
             composeRule.waitForIdle()
@@ -223,38 +297,26 @@ class GoldenScreenshotTest {
             )
         }
 
+        val lightAppearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)
+        val darkAppearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)
         BASE_SCREENS.forEach { screen ->
             FONT_SCALES.forEach { (fontLabel, fontScale) ->
                 capture(
                     screen = screen,
-                    theme = AppThemeId.ZINC_LIGHT,
+                    appearance = lightAppearance,
                     fontScale = fontScale,
                     fileName = "${screen.filePrefix}_w${widthDp}dp_font$fontLabel.png",
                 )
                 capture(
                     screen = screen,
-                    theme = AppThemeId.ZINC_DARK,
+                    appearance = darkAppearance,
                     fontScale = fontScale,
                     fileName = "${screen.filePrefix}_dark_w${widthDp}dp_font$fontLabel.png",
                 )
-                if (widthDp == 400 && fontLabel == "1.0") {
-                    capture(
-                        screen = screen,
-                        theme = AppThemeId.PAPER_CINNABAR,
-                        fontScale = fontScale,
-                        fileName = "${screen.filePrefix}_paper_w400dp_font1.0.png",
-                    )
-                    capture(
-                        screen = screen,
-                        theme = AppThemeId.INK_GILT,
-                        fontScale = fontScale,
-                        fileName = "${screen.filePrefix}_ink_w400dp_font1.0.png",
-                    )
-                }
                 if (widthDp == 400 && screen == GoldenScreen.HOME) {
                     capture(
                         screen = GoldenScreen.HOME_RTL,
-                        theme = AppThemeId.ZINC_LIGHT,
+                        appearance = lightAppearance,
                         fontScale = fontScale,
                         fileName = "home_rtl_w400dp_font$fontLabel.png",
                     )
@@ -265,13 +327,13 @@ class GoldenScreenshotTest {
         FONT_SCALES.forEach { (fontLabel, fontScale) ->
             capture(
                 screen = GoldenScreen.SEARCH,
-                theme = AppThemeId.ZINC_LIGHT,
+                appearance = lightAppearance,
                 fontScale = fontScale,
                 fileName = "search_w${widthDp}dp_font$fontLabel.png",
             )
             capture(
                 screen = GoldenScreen.VIDEO_CONTROLS,
-                theme = AppThemeId.ZINC_DARK,
+                appearance = darkAppearance,
                 fontScale = fontScale,
                 fileName = "player_video_controls_w${widthDp}dp_font$fontLabel.png",
             )
@@ -281,13 +343,13 @@ class GoldenScreenshotTest {
             TRACK_FONT_SCALES.forEach { (fontLabel, fontScale) ->
                 capture(
                     screen = GoldenScreen.TRACK_SELECTION_NO_EXTERNAL,
-                    theme = AppThemeId.ZINC_LIGHT,
+                    appearance = lightAppearance,
                     fontScale = fontScale,
                     fileName = "track_selection_no_external_w400dp_font$fontLabel.png",
                 )
                 capture(
                     screen = GoldenScreen.TRACK_SELECTION_LINKED,
-                    theme = AppThemeId.ZINC_LIGHT,
+                    appearance = lightAppearance,
                     fontScale = fontScale,
                     fileName = "track_selection_linked_subtitle_w400dp_font$fontLabel.png",
                 )
@@ -295,16 +357,64 @@ class GoldenScreenshotTest {
             FONT_SCALES.forEach { (fontLabel, fontScale) ->
                 capture(
                     screen = GoldenScreen.FOLDER_EMPTY,
-                    theme = AppThemeId.ZINC_LIGHT,
+                    appearance = lightAppearance,
                     fontScale = fontScale,
                     fileName = "folder_empty_w400dp_font$fontLabel.png",
                 )
                 capture(
                     screen = GoldenScreen.HOME_ERROR,
-                    theme = AppThemeId.ZINC_LIGHT,
+                    appearance = lightAppearance,
                     fontScale = fontScale,
                     fileName = "home_error_w400dp_font$fontLabel.png",
                 )
+            }
+        }
+    }
+
+    @Composable
+    private fun AppearanceSettingsSample(appearance: AppAppearance) {
+        val systemDark = appearance.mode == AppThemeMode.DARK || appearance.mode == AppThemeMode.BLACK
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(appDesignPalette.bg),
+        ) {
+            AppTopBar(
+                title = stringResource(R.string.settings_section_appearance),
+                onBack = {},
+            )
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    start = AppLayout.screenHorizontal,
+                    end = AppLayout.screenHorizontal,
+                    top = AppLayout.topBarDividerGap,
+                    bottom = AppLayout.screenBottom,
+                ),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(AppSpacing.blockGap),
+            ) {
+                item(key = "appearance-preview") {
+                    SettingsCard {
+                        AppearancePreviewCard(appearance = appearance, systemDark = systemDark)
+                    }
+                }
+                item(key = "appearance-mode") {
+                    SettingsCard {
+                        AppearanceModeSection(selectedMode = appearance.mode, onModeSelect = {})
+                    }
+                }
+                item(key = "appearance-accent") {
+                    SettingsCard {
+                        AccentColorSection(
+                            selectedAccent = appearance.accent,
+                            mode = appearance.mode,
+                            systemDark = systemDark,
+                            onAccentSelect = {},
+                        )
+                    }
+                }
             }
         }
     }
@@ -878,6 +988,7 @@ class GoldenScreenshotTest {
         HOME("home"),
         FOLDER("folder_grid"),
         SETTINGS("settings_overview"),
+        SETTINGS_APPEARANCE("settings_appearance"),
         AUDIO("player_audio"),
         TRACK_SELECTION_NO_EXTERNAL("track_selection_no_external"),
         TRACK_SELECTION_LINKED("track_selection_linked_subtitle"),

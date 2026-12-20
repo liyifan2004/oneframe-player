@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、domain.AppThemeId 与主源码 ui.theme.shouldAnimateThemeColors、AppThemeId.toPalette；读取 ui/theme/Theme.kt
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、domain（AppThemeMode、AppAccentId）与主源码 ui.theme（shouldAnimateThemeColors、appDesignPalette、toLegacyAppColors）；读取 ui/theme/Theme.kt
 [OUTPUT]: 导出 ThemeTransitionPolicyTest（浅深同侧主题切换才启用颜色动画、跨明暗切换立即 snap 的纯规则测试；Theme 逐字段经 animateColorAsState 过渡并保留非快照持有器与 SideEffect 更新、不写快照状态回写触发二次重组的源码门禁，2 个用例）
 [POS]: test/ui/theme 的主题切换过渡门禁。锁定跨明暗切换立即 snap，并防止上一目标色以快照状态在组合期读取、SideEffect 写回导致整棵主题子树二次重组。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,7 +7,8 @@
 
 package com.liyifan.oneframe.ui.theme
 
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,10 +26,14 @@ class ThemeTransitionPolicyTest {
 
     @Test
     fun same_side_themes_animate_but_light_dark_switch_snaps() {
-        val zincLight = AppThemeId.ZINC_LIGHT.toPalette()
-        val paperLight = AppThemeId.PAPER_CINNABAR.toPalette()
-        val zincDark = AppThemeId.ZINC_DARK.toPalette()
-        val inkDark = AppThemeId.INK_GILT.toPalette()
+        val zincLight = appDesignPalette(AppThemeMode.LIGHT, AppAccentId.AMBER)
+            .toLegacyAppColors(isLight = true)
+        val paperLight = appDesignPalette(AppThemeMode.LIGHT, AppAccentId.BERRY)
+            .toLegacyAppColors(isLight = true)
+        val zincDark = appDesignPalette(AppThemeMode.DARK, AppAccentId.AMBER)
+            .toLegacyAppColors(isLight = false)
+        val inkDark = appDesignPalette(AppThemeMode.DARK, AppAccentId.BERRY)
+            .toLegacyAppColors(isLight = false)
 
         assertTrue(shouldAnimateThemeColors(zincLight, paperLight))
         assertTrue(shouldAnimateThemeColors(paperLight, zincLight))

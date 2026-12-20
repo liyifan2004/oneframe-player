@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、assertIsNotEnabled、keyIsDefined 等）、ui.test.junit4、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、appDesignPalette、LocalAppHaptics、AppHapticsController、HapticTier 与主源码 AppButton 系列、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、assertIsNotEnabled、keyIsDefined 等）、ui.test.junit4、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、appDesignPalette、LocalAppHaptics、AppHapticsController、HapticTier 与主源码 AppButton 系列、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 AppButtonTest（四变体点击与触觉档映射、禁用/加载不触发点击与触觉、状态描述语义、internal 内容色纯规则 token 断言）
 [POS]: ui/components 的新 AppButton Robolectric + Compose UI 测试。经 CompositionLocalProvider 注入记录用 AppHapticsController 断言触觉档，使用语义节点与 token 值断言而非截图。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -18,10 +18,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
-import com.liyifan.oneframe.ui.theme.AppAccentId
-import com.liyifan.oneframe.ui.theme.AppDesignSelection
-import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import org.junit.Assert.assertEquals
@@ -49,7 +49,7 @@ class AppButtonTest {
 
     private fun setThemedContent(content: @Composable () -> Unit) {
         composeRule.setContent {
-            OneFrameTheme(selection = AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.AMBER)) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 CompositionLocalProvider(LocalAppHaptics provides recorder) {
                     content()
                 }

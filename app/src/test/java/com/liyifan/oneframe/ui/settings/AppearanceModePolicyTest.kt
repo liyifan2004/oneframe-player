@@ -1,18 +1,19 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.settings（AppearanceMode、appearanceModeFor、appearanceModeTargetThemeId、appearanceModeForPreviewCard）与 domain.AppThemeId；读取 SettingsThemeSection.kt 与 SettingsAppearancePage.kt
-[OUTPUT]: 导出 AppearanceModePolicyTest（跟随系统与固定浅深模式映射、浅色/深色目标主题为 Zinc Light/Dark、外观页三段等宽选择位于九套主题网格上方且主题卡直接选择主题并关闭跟随、资源源码门禁，3 个用例）
-[POS]: test/ui/settings 的外观明暗模式纯 JVM 测试与源码门禁。锁定跟随系统/浅色/深色三段选择与 followSystemTheme/themeId 的映射及任意主题明暗兼容，并锁定主题网格直接选择主题且明暗模式位于其上方。
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖 domain（AppAppearance、AppThemeMode、AppAccentId）与主源码 ui.settings（appearanceModeTestTag、appearanceAccentTestTag、appearanceModeLabelRes、appearanceAccentLabelRes）；读取 SettingsThemeSection.kt、SettingsAppearancePage.kt、SettingsLabelMappings.kt、SettingsScreen.kt 与中英 strings_settings.xml
+[OUTPUT]: 导出 AppearanceModePolicyTest（四档模式与三强调色 testTag 契约、模式与强调色区块源码门禁、外观页模式与强调色互不联动且各自经 onAppearanceChange 落库、标签映射与中英资源齐备，4 个用例）
+[POS]: test/ui/settings 的外观模式与强调色选择纯规则与源码门禁。锁定四选一模式与三选一强调色独立选择、不联动并走 repository::setAppearance 落库，替代旧九套主题网格。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
 
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import com.liyifan.oneframe.ui.theme.toPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -34,125 +35,102 @@ class AppearanceModePolicyTest {
     }
 
     @Test
-    fun follow_system_flag_maps_to_system_mode_regardless_of_theme() {
-        assertEquals(AppearanceMode.SYSTEM, appearanceModeFor(AppThemeId.ZINC_LIGHT, true))
-        assertEquals(AppearanceMode.SYSTEM, appearanceModeFor(AppThemeId.ZINC_DARK, true))
-        assertEquals(AppearanceMode.SYSTEM, appearanceModeFor(AppThemeId.INK_GILT, true))
+    fun mode_and_accent_test_tags_and_enums_match_contract() {
+        assertEquals(4, AppThemeMode.entries.size)
+        assertEquals(3, AppAccentId.entries.size)
+        assertEquals("appearance_mode_system", appearanceModeTestTag(AppThemeMode.SYSTEM))
+        assertEquals("appearance_mode_light", appearanceModeTestTag(AppThemeMode.LIGHT))
+        assertEquals("appearance_mode_dark", appearanceModeTestTag(AppThemeMode.DARK))
+        assertEquals("appearance_mode_black", appearanceModeTestTag(AppThemeMode.BLACK))
+        assertEquals("appearance_accent_amber", appearanceAccentTestTag(AppAccentId.AMBER))
+        assertEquals("appearance_accent_moss", appearanceAccentTestTag(AppAccentId.MOSS))
+        assertEquals("appearance_accent_berry", appearanceAccentTestTag(AppAccentId.BERRY))
+        assertEquals("四档模式 testTag 必须互异", 4, AppThemeMode.entries.map { appearanceModeTestTag(it) }.toSet().size)
+        assertEquals("三强调色 testTag 必须互异", 3, AppAccentId.entries.map { appearanceAccentTestTag(it) }.toSet().size)
+        assertEquals(AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER), AppAppearance())
     }
 
     @Test
-    fun explicit_themes_map_by_lightness_and_modes_keep_theme_family() {
-        assertEquals(AppearanceMode.LIGHT, appearanceModeFor(AppThemeId.ZINC_LIGHT, false))
-        assertEquals(AppearanceMode.DARK, appearanceModeFor(AppThemeId.ZINC_DARK, false))
-        assertEquals(AppearanceMode.LIGHT, appearanceModeFor(AppThemeId.PAPER_CINNABAR, false))
-        assertEquals(AppearanceMode.DARK, appearanceModeFor(AppThemeId.INK_GILT, false))
-        assertEquals(AppearanceMode.LIGHT, appearanceModeFor(AppThemeId.MOON_BAMBOO, false))
-        assertEquals(AppearanceMode.DARK, appearanceModeFor(AppThemeId.AMOLED_BLACK, false))
-        assertNull(appearanceModeTargetThemeId(AppearanceMode.SYSTEM, AppThemeId.ZINC_LIGHT))
-        assertEquals(
-            AppThemeId.PAPER_CINNABAR,
-            appearanceModeTargetThemeId(AppearanceMode.LIGHT, AppThemeId.INK_GILT),
-        )
-        assertEquals(
-            AppThemeId.INK_GILT,
-            appearanceModeTargetThemeId(AppearanceMode.DARK, AppThemeId.PAPER_CINNABAR),
-        )
-        assertEquals(
-            AppThemeId.PINE_PERSIMMON,
-            appearanceModeTargetThemeId(AppearanceMode.DARK, AppThemeId.MOON_BAMBOO),
-        )
-        assertEquals(
-            AppThemeId.ZINC_LIGHT,
-            appearanceModeTargetThemeId(AppearanceMode.LIGHT, AppThemeId.AMOLED_BLACK),
-        )
+    fun mode_and_accent_are_independent_value_selections() {
+        val base = AppAppearance(AppThemeMode.SYSTEM, AppAccentId.AMBER)
+        val modeChanged = base.copy(mode = AppThemeMode.BLACK)
+        assertEquals("切换模式不改变强调色", AppAccentId.AMBER, modeChanged.accent)
+        assertEquals(AppThemeMode.BLACK, modeChanged.mode)
+        val accentChanged = base.copy(accent = AppAccentId.BERRY)
+        assertEquals("切换强调色不改变模式", AppThemeMode.SYSTEM, accentChanged.mode)
+        assertEquals(AppAccentId.BERRY, accentChanged.accent)
+        assertNotEquals(modeChanged, accentChanged)
+        assertEquals(base, base.copy(mode = base.mode))
+        assertEquals(base, base.copy(accent = base.accent))
     }
 
     @Test
-    fun every_theme_maps_to_light_or_dark_by_palette_and_follow_system_wins() {
-        AppThemeId.entries.forEach { theme ->
-            val expected = if (theme.toPalette().isLight) AppearanceMode.LIGHT else AppearanceMode.DARK
-            assertEquals("$theme 显式选择时按调色板明暗映射", expected, appearanceModeFor(theme, followSystemTheme = false))
-            assertEquals("$theme 跟随系统时统一映射 SYSTEM", AppearanceMode.SYSTEM, appearanceModeFor(theme, followSystemTheme = true))
-        }
-        assertEquals(4, AppThemeId.entries.count { it.toPalette().isLight })
-        assertEquals(5, AppThemeId.entries.count { !it.toPalette().isLight })
-    }
-
-    @Test
-    fun appearance_mode_section_renders_three_equal_width_chips_above_theme_grid() {
+    fun appearance_sections_render_four_modes_and_three_accents_without_theme_grid() {
         val themeSection = source("ui/settings/SettingsThemeSection.kt")
         assertTrue(
-            "外观主题控件必须导出三段模式与映射纯规则",
-            themeSection.contains("internal enum class AppearanceMode") &&
-                themeSection.contains("AppearanceMode.SYSTEM") &&
-                themeSection.contains("AppearanceMode.LIGHT") &&
-                themeSection.contains("AppearanceMode.DARK"),
-        )
-        assertTrue(
-            "三段选择使用现有 ChoiceChip tonal 风格等宽三枚与 selectableGroup 语义",
+            "模式区块必须遍历 AppThemeMode.entries 并挂 testTag 与 RadioButton 语义",
             themeSection.contains("internal fun AppearanceModeSection(") &&
-                themeSection.contains("ChoiceChip(") &&
-                !themeSection.contains("expand =") &&
-                themeSection.contains(".weight(1f)") &&
+                themeSection.contains("AppThemeMode.entries.forEach") &&
+                themeSection.contains(".testTag(appearanceModeTestTag(mode))") &&
+                themeSection.contains("role = Role.RadioButton") &&
                 themeSection.contains("selectableGroup()") &&
-                themeSection.contains("R.string.settings_option_content_description_format"),
+                themeSection.contains("R.string.appearance_mode_title"),
         )
         assertTrue(
-            "三段选择读取 appearance_mode_* 资源",
-            themeSection.contains("R.string.appearance_mode_title") &&
-                themeSection.contains("R.string.appearance_mode_subtitle") &&
-                themeSection.contains("R.string.appearance_mode_system") &&
-                themeSection.contains("R.string.appearance_mode_light") &&
-                themeSection.contains("R.string.appearance_mode_dark"),
-        )
-        val screen = source("ui/settings/SettingsAppearancePage.kt")
-        val appearanceBlock = screen
-        assertTrue(
-            "找不到外观页区块",
-            appearanceBlock.contains("internal fun LazyListScope.settingsAppearanceItems("),
-        )
-        assertTrue(
-            "外观页顶部先渲染主题模式卡再渲染主题网格",
-            appearanceBlock.contains("item(key = \"appearance-mode-card\"") &&
-                appearanceBlock.contains("AppearanceModeSection(") &&
-                appearanceBlock.contains("appearanceModeFor(") &&
-                appearanceBlock.contains("item(key = \"theme-grid\"") &&
-                appearanceBlock.indexOf("appearance-mode-card") < appearanceBlock.indexOf("theme-grid"),
-        )
-        assertTrue(
-            "浅色/深色选择在关闭跟随后写入当前主题的配对主题",
-            screen.contains("appearanceModeTargetThemeId(mode, settings.themeId)") &&
-                screen.contains("wasFollowing || settings.themeId != targetTheme"),
-        )
-        assertTrue(
-            "主题预览卡位于统一 SettingsCard 内，点击主题卡直接选择该主题并在跟随系统时先关闭跟随",
-            appearanceBlock.contains("SettingsCard {") &&
-                appearanceBlock.contains("ThemeGrid(") &&
-                appearanceBlock.contains("actions.onFollowSystemThemeChange(false)") &&
-                appearanceBlock.contains("actions.onThemeSelect(chosen)"),
-        )
-        assertTrue(
-            "ThemeGrid 标题采用 SettingLabel 层级并按当前明暗显示主题说明",
-            themeSection.contains("SettingLabel(") &&
-                themeSection.contains("R.string.settings_theme_section_subtitle_light") &&
-                themeSection.contains("R.string.settings_theme_section_subtitle_dark") &&
-                themeSection.contains("selectableCardBorder("),
-        )
-        assertTrue(
-            "主题卡以 Role.RadioButton 可选状态呈现当前主题",
-            themeSection.contains("role = Role.RadioButton") &&
-                themeSection.contains("selected = theme == effectiveTheme"),
+            "强调色区块必须遍历 AppAccentId.entries 三张等宽色卡并挂 testTag 与 RadioButton 语义",
+            themeSection.contains("internal fun AccentColorSection(") &&
+                themeSection.contains("AppAccentId.entries.forEach") &&
+                themeSection.contains(".testTag(appearanceAccentTestTag(accent))") &&
+                themeSection.contains("R.string.appearance_accent_title") &&
+                themeSection.contains("weight(1f)"),
         )
         assertFalse(
-            "外观页不再保留旧主题判断与预览卡模式映射",
-            themeSection.contains("isLegacyAppearanceTheme") ||
-                themeSection.contains("appearanceModeForPreviewCard"),
+            "主题区块不得再引用旧九套主题枚举或主题网格",
+            themeSection.contains("AppThemeId") ||
+                themeSection.contains("appearanceThemeGridThemes") ||
+                themeSection.contains("ThemeGrid(") ||
+                themeSection.contains("themePickerColumns"),
+        )
+        val page = source("ui/settings/SettingsAppearancePage.kt")
+        assertTrue(
+            "外观页按预览、模式四选一、强调色三选一顺序声明，模式与强调色各自 copy 单字段写入",
+            page.contains("settingsAppearanceItems(") &&
+                page.contains("AppearanceModeSection(") &&
+                page.contains("AccentColorSection(") &&
+                page.contains("appearance.copy(mode = mode)") &&
+                page.contains("appearance.copy(accent = accent)") &&
+                page.contains("actions.onAppearanceChange(") &&
+                page.indexOf("appearance-preview") < page.indexOf("appearance-mode") &&
+                page.indexOf("appearance-mode") < page.indexOf("appearance-accent") &&
+                page.indexOf("appearance-accent") < page.indexOf("font-scale"),
         )
         assertFalse(
-            "外观页不再保留旧跟随系统开关行",
-            appearanceBlock.contains("settings_follow_system_title") ||
-                appearanceBlock.contains("follow-system-theme"),
+            "外观页不得保留旧跟随系统开关与主题卡回调",
+            page.contains("onFollowSystemThemeChange") ||
+                page.contains("onThemeSelect") ||
+                page.contains("AppThemeId"),
         )
+        val screen = source("ui/settings/SettingsScreen.kt")
+        assertTrue(
+            "外观写入统一经 repository::setAppearance 落库",
+            screen.contains("onAppearanceChange = repository::setAppearance"),
+        )
+    }
+
+    @Test
+    fun appearance_labels_and_resources_exist_in_both_locales() {
+        val mappings = source("ui/settings/SettingsLabelMappings.kt")
+        listOf(
+            "AppThemeMode.SYSTEM -> R.string.appearance_mode_system",
+            "AppThemeMode.LIGHT -> R.string.appearance_mode_light",
+            "AppThemeMode.DARK -> R.string.appearance_mode_dark",
+            "AppThemeMode.BLACK -> R.string.appearance_mode_black",
+            "AppAccentId.AMBER -> R.string.appearance_accent_amber",
+            "AppAccentId.MOSS -> R.string.appearance_accent_moss",
+            "AppAccentId.BERRY -> R.string.appearance_accent_berry",
+        ).forEach { mapping ->
+            assertTrue("标签映射缺少 $mapping", mappings.contains(mapping))
+        }
         val zh = resource("values/strings_settings.xml")
         val en = resource("values-en/strings_settings.xml")
         listOf(
@@ -161,21 +139,17 @@ class AppearanceModePolicyTest {
             "appearance_mode_system",
             "appearance_mode_light",
             "appearance_mode_dark",
+            "appearance_mode_black",
+            "appearance_accent_title",
+            "appearance_accent_subtitle",
+            "appearance_accent_amber",
+            "appearance_accent_moss",
+            "appearance_accent_berry",
         ).forEach { name ->
             assertTrue("中文字符串缺少 $name", zh.contains("<string name=\"$name\">"))
             assertTrue("英文字符串缺少 $name", en.contains("<string name=\"$name\">"))
         }
-        assertTrue(zh.contains("<string name=\"appearance_mode_system\">跟随系统</string>"))
-        assertTrue(zh.contains("<string name=\"appearance_mode_light\">浅色</string>"))
-        assertTrue(zh.contains("<string name=\"appearance_mode_dark\">深色</string>"))
-        val zhSettings = resource("values/strings_settings.xml")
-        val enSettings = resource("values-en/strings_settings.xml")
-        assertTrue(
-            "主题区与预览说明资源在中英资源中存在",
-            zhSettings.contains("<string name=\"settings_theme_section_subtitle_light\">") &&
-                zhSettings.contains("<string name=\"settings_theme_section_subtitle_dark\">") &&
-                enSettings.contains("<string name=\"settings_theme_section_subtitle_light\">") &&
-                enSettings.contains("<string name=\"settings_theme_section_subtitle_dark\">"),
-        )
+        assertTrue(zh.contains("<string name=\"appearance_mode_black\">纯黑</string>"))
+        assertTrue(en.contains("<string name=\"appearance_mode_black\">Black</string>"))
     }
 }

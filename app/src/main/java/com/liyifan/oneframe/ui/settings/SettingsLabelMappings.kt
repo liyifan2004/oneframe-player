@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.annotation.StringRes、R.string 的 settings_* 字符串资源与 domain（AppLanguage、AppThemeId、FontScaleOption、PlayerOrientationOption、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）
-[OUTPUT]: 导出 themeTitleRes、themeDescriptionRes、fontScaleLabelRes、subtitleSizeLabelRes、subtitlePositionLabelRes、subtitleBackgroundLabelRes、subtitleBackgroundSummaryRes、subtitleColorLabelRes、playerOrientationLabelRes、appLanguageLabelRes 与 preferredLanguageLabelRes 资源映射函数
-[POS]: ui/settings 的标签资源映射层。把主题、字体倍率、字幕大小/位置/背景/颜色、播放器方向、应用语言与首选语言枚举（跟随默认与 zh/en/ja/ko/fr/de/es/ru/pt/it）映射为 settings_* 字符串资源 id，供 SettingsScreen 与 SettingsComponents 共同调用；subtitleBackgroundSummaryRes 提供带标签的字幕概览摘要用背景文案，不持有状态、无 Compose 依赖。
+[INPUT]: 依赖 androidx.annotation.StringRes、R.string 的 settings_* 字符串资源与 domain（AppAccentId、AppLanguage、AppThemeMode、FontScaleOption、PlayerOrientationOption、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）
+[OUTPUT]: 导出 appearanceModeLabelRes、appearanceAccentLabelRes、fontScaleLabelRes、subtitleSizeLabelRes、subtitlePositionLabelRes、subtitleBackgroundLabelRes、subtitleBackgroundSummaryRes、subtitleColorLabelRes、playerOrientationLabelRes、appLanguageLabelRes 与 preferredLanguageLabelRes 资源映射函数
+[POS]: ui/settings 的标签资源映射层。把四档主题模式、三档强调色、字体倍率、字幕大小/位置/背景/颜色、播放器方向、应用语言与首选语言枚举（跟随默认与 zh/en/ja/ko/fr/de/es/ru/pt/it）映射为 settings_* 字符串资源 id，供 SettingsScreen、SettingsComponents 与 SettingsThemeSection 共同调用；subtitleBackgroundSummaryRes 提供带标签的字幕概览摘要用背景文案，不持有状态、无 Compose 依赖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,8 +9,9 @@ package com.liyifan.oneframe.ui.settings
 
 import androidx.annotation.StringRes
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppLanguage
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.FontScaleOption
 import com.liyifan.oneframe.domain.PlayerOrientationOption
 import com.liyifan.oneframe.domain.SubtitleBackground
@@ -19,29 +20,18 @@ import com.liyifan.oneframe.domain.SubtitleSize
 import com.liyifan.oneframe.domain.SubtitleTextColor
 
 @StringRes
-internal fun themeTitleRes(theme: AppThemeId): Int = when (theme) {
-    AppThemeId.ZINC_LIGHT -> R.string.settings_theme_zinc_light_title
-    AppThemeId.ZINC_DARK -> R.string.settings_theme_zinc_dark_title
-    AppThemeId.PAPER_CINNABAR -> R.string.settings_theme_paper_cinnabar_title
-    AppThemeId.INK_GILT -> R.string.settings_theme_ink_gilt_title
-    AppThemeId.PINE_PERSIMMON -> R.string.settings_theme_pine_persimmon_title
-    AppThemeId.MOON_BAMBOO -> R.string.settings_theme_moon_bamboo_title
-    AppThemeId.ROSE_PLUM -> R.string.settings_theme_rose_plum_title
-    AppThemeId.NIGHT_BERRY -> R.string.settings_theme_night_berry_title
-    AppThemeId.AMOLED_BLACK -> R.string.settings_theme_amoled_black_title
+internal fun appearanceModeLabelRes(mode: AppThemeMode): Int = when (mode) {
+    AppThemeMode.SYSTEM -> R.string.appearance_mode_system
+    AppThemeMode.LIGHT -> R.string.appearance_mode_light
+    AppThemeMode.DARK -> R.string.appearance_mode_dark
+    AppThemeMode.BLACK -> R.string.appearance_mode_black
 }
 
 @StringRes
-internal fun themeDescriptionRes(theme: AppThemeId): Int = when (theme) {
-    AppThemeId.ZINC_LIGHT -> R.string.settings_theme_zinc_light_description
-    AppThemeId.ZINC_DARK -> R.string.settings_theme_zinc_dark_description
-    AppThemeId.PAPER_CINNABAR -> R.string.settings_theme_paper_cinnabar_description
-    AppThemeId.INK_GILT -> R.string.settings_theme_ink_gilt_description
-    AppThemeId.PINE_PERSIMMON -> R.string.settings_theme_pine_persimmon_description
-    AppThemeId.MOON_BAMBOO -> R.string.settings_theme_moon_bamboo_description
-    AppThemeId.ROSE_PLUM -> R.string.settings_theme_rose_plum_description
-    AppThemeId.NIGHT_BERRY -> R.string.settings_theme_night_berry_description
-    AppThemeId.AMOLED_BLACK -> R.string.settings_theme_amoled_black_description
+internal fun appearanceAccentLabelRes(accent: AppAccentId): Int = when (accent) {
+    AppAccentId.AMBER -> R.string.appearance_accent_amber
+    AppAccentId.MOSS -> R.string.appearance_accent_moss
+    AppAccentId.BERRY -> R.string.appearance_accent_berry
 }
 
 @StringRes

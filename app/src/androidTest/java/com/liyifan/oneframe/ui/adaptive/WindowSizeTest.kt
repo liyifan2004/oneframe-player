@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、ComponentActivity、DeviceConfigurationOverride 的 ForcedSize/FontScale/DarkMode、testTag/onNodeWithTag、getUnclippedBoundsInRoot、assertIsDisplayed/assertHeightIsAtLeast、hasText/hasClickAction）、CompositionLocalProvider、LocalDensity、SideEffect、OneFrameTheme、appColors、AppThemeId、AppTopBar、AppPrimaryButton、AppSecondaryButton、AudioPlayerLayout、LocalThumbnailStore、ThumbnailStore、MediaItemEntity、MediaType 与 DpSize/dp
+[INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、ComponentActivity、DeviceConfigurationOverride 的 ForcedSize/FontScale/DarkMode、testTag/onNodeWithTag、getUnclippedBoundsInRoot、assertIsDisplayed/assertHeightIsAtLeast、hasText/hasClickAction）、CompositionLocalProvider、LocalDensity、SideEffect、OneFrameTheme、appColors、AppAppearance、AppThemeMode、AppAccentId、AppTopBar、AppPrimaryButton、AppSecondaryButton、AudioPlayerLayout、LocalThumbnailStore、ThumbnailStore、MediaItemEntity、MediaType 与 DpSize/dp
 [OUTPUT]: 导出 WindowSizeTest（320×568dp + 2.0× 字号下顶栏与主次按钮可见且触控高度达标、891×411dp 横屏下 AudioPlayerLayout 控制组位于标题右侧、1280×800dp 展开尺寸下顶栏与操作区完整显示、DarkMode 覆盖使跟随系统主题切换为深色，4 个窗口尺寸与配置覆盖仪器测试）
 [POS]: androidTest 的窗口尺寸、字体倍率与系统深浅覆盖测试。经 DeviceConfigurationOverride 强制配置子树尺寸/字号/深浅，验证紧凑竖屏、横屏与宽屏布局关键元素可达且不裁切。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -35,7 +35,9 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.ThumbnailStore
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
@@ -65,7 +67,7 @@ class WindowSizeTest {
                 DeviceConfigurationOverride.ForcedSize(DpSize(320.dp, 568.dp)),
             ) {
                 DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2.0f)) {
-                    OneFrameTheme {
+                    OneFrameTheme(appearance = AppAppearance()) {
                         val density = LocalDensity.current
                         SideEffect { observedFontScale = density.fontScale }
                         Column(
@@ -122,7 +124,7 @@ class WindowSizeTest {
                 DeviceConfigurationOverride.ForcedSize(DpSize(891.dp, 411.dp)),
             ) {
                 CompositionLocalProvider(LocalThumbnailStore provides thumbnailStore) {
-                    OneFrameTheme {
+                    OneFrameTheme(appearance = AppAppearance()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -168,7 +170,7 @@ class WindowSizeTest {
                 DeviceConfigurationOverride.ForcedSize(DpSize(1280.dp, 800.dp)),
             ) {
                 DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(1.3f)) {
-                    OneFrameTheme {
+                    OneFrameTheme(appearance = AppAppearance()) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -207,7 +209,7 @@ class WindowSizeTest {
         var resolvedIsLight = true
         composeRule.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.DarkMode(true)) {
-                OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, followSystemTheme = true) {
+                OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.SYSTEM, accent = AppAccentId.AMBER)) {
                     val colors = appColors
                     SideEffect { resolvedIsLight = colors.isLight }
                     Box(modifier = Modifier.fillMaxSize())
