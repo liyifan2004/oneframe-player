@@ -144,10 +144,23 @@ class SettingsSheetAndNoticeGateTest {
         listOf(
             "settings_cache_clear_confirm_title",
             "settings_cache_clear_confirm_message",
+            "settings_cache_clear_confirm_scope",
+            "settings_cache_clear_confirm_consequence",
+            "settings_cache_clear_confirm_duration",
+            "settings_cache_clear_confirm_not_affected",
             "settings_cache_clear_confirm_action",
         ).forEach { key ->
             assertTrue("中文缺少 $key", Regex("""<string name="$key">[^<]+</string>""").containsMatchIn(zh))
             assertTrue("英文缺少 $key", Regex("""<string name="$key">[^<]+</string>""").containsMatchIn(en))
+        }
+        val cacheSection = rawSource("ui/settings/SettingsCacheSection.kt")
+        listOf(
+            "settings_cache_clear_confirm_scope",
+            "settings_cache_clear_confirm_consequence",
+            "settings_cache_clear_confirm_duration",
+            "settings_cache_clear_confirm_not_affected",
+        ).forEach { key ->
+            assertTrue("确认弹层正文必须包含 $key", cacheSection.contains("R.string.$key"))
         }
     }
 }

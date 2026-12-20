@@ -266,7 +266,11 @@
     </plurals>
     <string name="settings_cache_cleared">缓存已清空</string>
     <string name="settings_cache_clear_confirm_title">清除缓存？</string>
-    <string name="settings_cache_clear_confirm_message">将删除全部缩略图与进度预览缓存，下次浏览时需要重新生成；不会删除媒体文件与播放进度。此操作无法撤销。</string>
+    <string name="settings_cache_clear_confirm_message">%1$s\n%2$s\n%3$s\n%4$s</string>
+    <string name="settings_cache_clear_confirm_scope">将删除全部缩略图与进度预览缓存。</string>
+    <string name="settings_cache_clear_confirm_consequence">之后首次浏览列表、拖动进度条时需要重新生成，列表加载会变慢。</string>
+    <string name="settings_cache_clear_confirm_duration">预计耗时几秒到几分钟，取决于媒体数量。</string>
+    <string name="settings_cache_clear_confirm_not_affected">不会删除原始媒体文件与播放记录。此操作无法撤销。</string>
     <string name="settings_cache_clear_confirm_action">确认清除</string>
 
     <string name="settings_about_entry_title">关于一格</string>
