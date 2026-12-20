@@ -1,13 +1,16 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.hidden（HiddenMediaUndoStore、HiddenMediaUndoSnapshot、resolveHiddenUndoResult、HiddenUndoResult、HiddenMediaMessage）；读取 HiddenMediaScreen.kt、HiddenMediaViewModel.kt 与中英 strings_hidden.xml
-[OUTPUT]: 导出 HiddenMediaUndoTest（撤销快照槽记录去重/覆盖/清空与空快照忽略、撤销结果判定矩阵、撤销消息默认不可撤销标记的纯规则用例，以及取消隐藏撤销 Snackbar、undoUnhide 重新隐藏与空态纯来源说明文案源码门禁，共 3 个用例）
-[POS]: test/ui/hidden 的隐藏媒体撤销与空态文案纯 JVM 测试。锁定恢复快照只保留最近一次、撤销完整成功才清空，并检查消息机制、Snackbar 动作与中英资源接线（空态说明只列来源，不指引空列表时不存在的恢复入口）。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.hidden（HiddenMediaUndoStore、HiddenMediaUndoSnapshot、resolveHiddenUndoResult、HiddenUndoResult、HiddenMediaMessage、hiddenMediaNotice、hiddenMediaNoticeTone）、ui.notice（AppNoticeText、AppNoticeTone）与 R 资源；读取 HiddenMediaScreen.kt、HiddenMediaViewModel.kt 与中英 strings_hidden.xml
+[OUTPUT]: 导出 HiddenMediaUndoTest（撤销快照槽记录去重/覆盖/清空与空快照忽略、撤销结果判定矩阵、撤销消息默认不可撤销标记的纯规则用例、消息到全局提示的映射用例，以及取消隐藏撤销经全局提示通道投递、undoUnhide 重新隐藏与空态纯来源说明文案源码门禁，共 4 个用例）
+[POS]: test/ui/hidden 的隐藏媒体撤销与空态文案纯 JVM 测试。锁定恢复快照只保留最近一次、撤销完整成功才清空，并检查隐藏消息经全局提示通道投递、唯一 id、失败危险语气、撤销动作与中英资源接线（空态说明只列来源，不指引空列表时不存在的恢复入口）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.hidden
 
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.testing.KotlinSourceScanner
+import com.liyifan.oneframe.ui.notice.AppNoticeText
+import com.liyifan.oneframe.ui.notice.AppNoticeTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -42,6 +45,63 @@ class HiddenMediaUndoTest {
             if (element.getAttribute("name") == name) return element.textContent.trim()
         }
         error("$relativePath 缺少 $name")
+    }
+
+    @Test
+    fun hidden_messages_map_to_notices_with_unique_ids_danger_failures_and_undo_action() {
+        var undone = 0
+        val failed = hiddenMediaNotice(
+            message = HiddenMediaMessage(R.string.hidden_unhide_failed),
+            id = "hidden-message-1",
+            text = "取消隐藏失败，请重试",
+            undoLabel = "撤销",
+            onUndo = { undone += 1 },
+        )
+        assertEquals("hidden-message-1", failed.id)
+        assertEquals(AppNoticeText.Plain("取消隐藏失败，请重试"), failed.text)
+        assertEquals(AppNoticeTone.DANGER, failed.tone)
+        assertNull("失败消息不提供撤销动作", failed.action)
+
+        val undoable = hiddenMediaNotice(
+            message = HiddenMediaMessage(
+                resId = R.string.hidden_unhide_success,
+                args = listOf("片"),
+                undoable = true,
+            ),
+            id = "hidden-message-2",
+            text = "已恢复显示「片」",
+            undoLabel = "撤销",
+            onUndo = { undone += 1 },
+        )
+        assertEquals("hidden-message-2", undoable.id)
+        assertEquals(AppNoticeTone.NEUTRAL, undoable.tone)
+        assertEquals("撤销", undoable.action?.label)
+        undoable.action?.onAction?.invoke()
+        assertEquals("撤销动作必须回调传入的 undoUnhide", 1, undone)
+
+        listOf(
+            R.string.hidden_unhide_failed,
+            R.string.hidden_unhide_all_failed,
+            R.string.hidden_undo_failed,
+            R.plurals.hidden_unhide_all_partial_format,
+        ).forEach { resId ->
+            assertEquals(
+                "失败与部分失败消息必须使用危险语气：$resId",
+                AppNoticeTone.DANGER,
+                hiddenMediaNoticeTone(HiddenMediaMessage(resId)),
+            )
+        }
+        listOf(
+            R.string.hidden_unhide_success,
+            R.plurals.hidden_unhide_all_success,
+            R.plurals.hidden_undo_success,
+        ).forEach { resId ->
+            assertEquals(
+                "成功消息使用中性语气：$resId",
+                AppNoticeTone.NEUTRAL,
+                hiddenMediaNoticeTone(HiddenMediaMessage(resId)),
+            )
+        }
     }
 
     @Test
@@ -102,14 +162,7 @@ class HiddenMediaUndoTest {
                 viewModelCode.contains("R.plurals.hidden_undo_success") &&
                 viewModelCode.contains("R.string.hidden_undo_failed"),
         )
-        assertTrue(
-            "隐藏页必须复用消息通道的 undoable 标记展示带「撤销」动作的 Snackbar",
-            screenCode.contains("actionLabel = undoLabel") &&
-                screenCode.contains("SnackbarDuration.Long") &&
-                screenCode.contains("SnackbarResult.ActionPerformed") &&
-                screenCode.contains("viewModel.undoUnhide()") &&
-                screenCode.contains("R.string.hidden_undo"),
-        )
+        assertHiddenScreenDeliversNotices(screen = screen, screenCode = screenCode)
 
         val zhDescription = stringResource("values/strings_hidden.xml", "hidden_empty_description")
         val enDescription = stringResource("values-en/strings_hidden.xml", "hidden_empty_description")
@@ -129,5 +182,28 @@ class HiddenMediaUndoTest {
         assertTrue(stringResource("values-en/strings_hidden.xml", "hidden_undo") == "Undo")
         assertTrue(resourceFile("values/strings_hidden.xml").readText().contains("<plurals name=\"hidden_undo_success\">"))
         assertTrue(resourceFile("values-en/strings_hidden.xml").readText().contains("<plurals name=\"hidden_undo_success\">"))
+    }
+
+    private fun assertHiddenScreenDeliversNotices(screen: String, screenCode: String) {
+        assertTrue(
+            "隐藏页必须经全局提示通道投递带「撤销」动作的提示，撤销动作调用 undoUnhide",
+            screenCode.contains("LocalAppNoticeController.current") &&
+                screenCode.contains("noticeController.post(") &&
+                screenCode.contains("hiddenMediaNotice(") &&
+                screenCode.contains("onUndo = { viewModel.undoUnhide() }") &&
+                screenCode.contains("R.string.hidden_undo") &&
+                screenCode.contains("AppNoticeAction(label = undoLabel, onAction = onUndo)"),
+        )
+        assertTrue(
+            "隐藏页每次消息必须投递进程内唯一 id 防止同 id 去重吞掉提示",
+            screen.contains("id = \"hidden-message-\${hiddenNoticeSequence.incrementAndGet()}\"") &&
+                screenCode.contains("private val hiddenNoticeSequence = AtomicLong(0L)"),
+        )
+        assertFalse(
+            "隐藏页不得保留自建 Snackbar 宿主、SnackbarHostState 或 showSnackbar",
+            screenCode.contains("SnackbarHostState") ||
+                screenCode.contains("AppSnackbarHost") ||
+                screenCode.contains("showSnackbar("),
+        )
     }
 }
