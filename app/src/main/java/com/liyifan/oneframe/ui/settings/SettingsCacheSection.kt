@@ -157,13 +157,7 @@ internal fun ThumbnailCacheSection(
             AppConfirmSheet(
                 texts = AppConfirmSheetTexts(
                     title = stringResource(R.string.settings_cache_clear_confirm_title),
-                    message = stringResource(
-                        R.string.settings_cache_clear_confirm_message,
-                        stringResource(R.string.settings_cache_clear_confirm_scope),
-                        stringResource(R.string.settings_cache_clear_confirm_consequence),
-                        stringResource(R.string.settings_cache_clear_confirm_duration),
-                        stringResource(R.string.settings_cache_clear_confirm_not_affected),
-                    ),
+                    message = cacheClearConfirmMessage(),
                     confirmText = stringResource(R.string.settings_cache_clear_confirm_action),
                     dismissText = stringResource(R.string.settings_cancel),
                 ),
@@ -179,6 +173,16 @@ internal fun ThumbnailCacheSection(
         }
     }
 }
+
+/** 清除缓存确认正文：按 2026-12-20 拍板拼成影响范围、重新生成后果、预计耗时、不受影响内容与无法撤销四段。 */
+@Composable
+private fun cacheClearConfirmMessage(): String = stringResource(
+    R.string.settings_cache_clear_confirm_message,
+    stringResource(R.string.settings_cache_clear_confirm_scope),
+    stringResource(R.string.settings_cache_clear_confirm_consequence),
+    stringResource(R.string.settings_cache_clear_confirm_duration),
+    stringResource(R.string.settings_cache_clear_confirm_not_affected),
+)
 
 @Composable
 private fun cacheUsageSummary(state: ThumbnailCacheUiState): String {
