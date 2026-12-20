@@ -33,6 +33,11 @@ class RemovedMediaAssociationStoreTest {
 
         override fun putFloat(key: String, value: Float): PreferenceEditor = this
 
+        override fun putStringSet(key: String, value: Set<String>): PreferenceEditor {
+            mutations += { values -> values[key] = value }
+            return this
+        }
+
         override fun remove(key: String): PreferenceEditor {
             mutations += { values -> values.remove(key) }
             return this
@@ -81,6 +86,8 @@ class RemovedMediaAssociationStoreTest {
         override fun getFloat(key: String, defaultValue: Float): Float = defaultValue
 
         override fun contains(key: String): Boolean = values.containsKey(key)
+
+        override fun all(): Map<String, Any?> = values.toMap()
 
         override fun edit(): PreferenceEditor {
             editError?.let { throw it }

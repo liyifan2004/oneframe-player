@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation 布局、runtime（Composable、DisposableEffect、LaunchedEffect、getValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、lifecycle-runtime-compose（collectAsStateWithLifecycle）、lifecycle-viewmodel-compose（viewModel、viewModelFactory、initializer）；依赖 data.AppSettingsRepository、ui.findActivity、ui.theme（AppSpacing、appColors）与同包 SettingsResetViewModel、SettingsResetState、shouldClearSettingsEventsOnDispose、SettingLabel
-[OUTPUT]: 导出 SettingsResetUiState、SettingsResetControls、rememberSettingsResetControls、SettingsResetSection 与 SettingsResetConfirmDialog 可组合函数
-[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 将确认弹窗与重置任务委托给 SettingsResetViewModel（viewModelScope + IO 执行 AppSettingsRepository.resetToDefaults，旋转或重置应用语言触发 Activity 重建后 confirming/resetting 与一次性结果事件保留），页面经 Lifecycle 收集状态并在 LaunchedEffect 中展示 Snackbar 后按事件 id 消费，离开页面非配置变更时清空事件；SettingsResetSection 直接复用 AppSecondaryButton(destructive = true) 渲染错误色危险按钮（全宽、默认最小高度 48dp 随大字号撑高、禁用态由组件统一 textTertiary 与中性描边，无嵌套卡片 Surface，保留 triggerModifier 与进行中 stateDescription），SettingsResetConfirmDialog 提供标题 heading 语义、不可撤销警告与错误色确认按钮，进行中禁用防重复。
+[INPUT]: 依赖 ui.components（AppButton、AppButtonOptions、AppButtonVariant）、foundation 布局（Column、Spacer、fillMaxWidth、height）、runtime（Composable、DisposableEffect、LaunchedEffect、getValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_reset_* 字符串资源、semantics（semantics、stateDescription）、lifecycle-runtime-compose（collectAsStateWithLifecycle）、lifecycle-viewmodel-compose（viewModel、viewModelFactory、initializer）；依赖 data.AppSettingsRepository、data.undo.UndoRepository、OneFrameApplication、ui.findActivity、ui.notice.AppNoticeBus、ui.theme.AppSpacing 与同包 SettingsResetViewModel、SettingsResetState、SettingsOperationEvent、settingsOperationNotice、shouldClearSettingsEventsOnDispose、SettingLabel
+[OUTPUT]: 导出 SettingsResetUiState、SettingsResetControls、rememberSettingsResetControls 与 SettingsResetSection 可组合函数
+[POS]: ui/settings 的恢复默认设置交互层。点击按钮直接执行可撤销重置：rememberSettingsResetControls 经 viewModelFactory 注入 AppSettingsRepository 与从 OneFrameApplication 容器取用的 UndoRepository，将重置任务委托给 SettingsResetViewModel（viewModelScope + IO，旋转或切换应用语言触发 Activity 重建后 resetting 与失败结果事件保留）；成功由 RepositoryUndoOfferSource 投递 6 秒带撤销提示，失败事件在 LaunchedEffect 中经 AppNoticeBus 投递 settingsOperationNotice（DANGER 语气）后按事件 id 消费，离开页面非配置变更时清空事件；SettingsResetSection 复用 AppButton(variant = AppButtonVariant.Destructive) 全宽渲染危险按钮，进行中禁用防重复并保留 stateDescription。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,53 +11,42 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.liyifan.oneframe.OneFrameApplication
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppSecondaryButton
-import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.components.AppButton
+import com.liyifan.oneframe.ui.components.AppButtonOptions
+import com.liyifan.oneframe.ui.components.AppButtonVariant
 import com.liyifan.oneframe.ui.findActivity
+import com.liyifan.oneframe.ui.notice.AppNoticeBus
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.appColors
 
 internal data class SettingsResetUiState(
-    val confirming: Boolean = false,
     val resetting: Boolean = false,
 )
 
 internal class SettingsResetControls(
     val state: SettingsResetUiState,
-    val onRequestReset: () -> Unit,
-    val onConfirmReset: () -> Unit,
-    val onDismissDialog: () -> Unit,
+    val onReset: () -> Unit,
 )
 
 @Composable
 internal fun rememberSettingsResetControls(
     repository: AppSettingsRepository,
-    snackbarHostState: SnackbarHostState,
 ): SettingsResetControls {
     val context = LocalContext.current
     val appContext = context.applicationContext
@@ -69,6 +58,9 @@ internal fun rememberSettingsResetControls(
                     SettingsResetViewModel(
                         context = appContext,
                         repository = repository,
+                        undoRepositoryProvider = {
+                            (appContext as? OneFrameApplication)?.container?.undoRepository
+                        },
                     )
                 }
             }
@@ -86,27 +78,22 @@ internal fun rememberSettingsResetControls(
     val nextResultEvent = resetState.events.firstOrNull()
     LaunchedEffect(nextResultEvent?.id) {
         val event = resetViewModel.state.value.events.firstOrNull() ?: return@LaunchedEffect
-        snackbarHostState.currentSnackbarData?.dismiss()
-        snackbarHostState.showSnackbar(event.message)
+        AppNoticeBus.post(settingsOperationNotice("settings-reset", event))
         resetViewModel.consumeEvent(event.id)
     }
     val state = SettingsResetUiState(
-        confirming = resetState.confirming,
         resetting = resetState.resetting,
     )
     return SettingsResetControls(
         state = state,
-        onRequestReset = resetViewModel::requestReset,
-        onConfirmReset = resetViewModel::confirmReset,
-        onDismissDialog = resetViewModel::dismissDialog,
+        onReset = resetViewModel::reset,
     )
 }
 
 @Composable
 internal fun SettingsResetSection(
     state: SettingsResetUiState,
-    onRequestReset: () -> Unit,
-    triggerModifier: Modifier = Modifier,
+    onReset: () -> Unit,
 ) {
     Column {
         SettingLabel(
@@ -115,81 +102,21 @@ internal fun SettingsResetSection(
         )
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         val resettingDescription = stringResource(R.string.settings_reset_in_progress_description)
-        val resetEnabled = !state.resetting && !state.confirming
-        AppSecondaryButton(
+        val resetEnabled = !state.resetting
+        AppButton(
             text = if (state.resetting) {
                 stringResource(R.string.settings_reset_in_progress)
             } else {
                 stringResource(R.string.settings_reset_button)
             },
-            onClick = onRequestReset,
-            enabled = resetEnabled,
-            destructive = true,
+            onClick = onReset,
+            variant = AppButtonVariant.Destructive,
+            options = AppButtonOptions(enabled = resetEnabled),
             modifier = Modifier
                 .fillMaxWidth()
-                .then(triggerModifier)
                 .semantics {
                     if (state.resetting) stateDescription = resettingDescription
                 },
         )
     }
-}
-
-@Composable
-internal fun SettingsResetConfirmDialog(
-    resetting: Boolean,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    returnFocusRequester: FocusRequester? = null,
-) {
-    val resettingDescription = stringResource(R.string.settings_reset_in_progress_description)
-    AppAlertDialog(
-        onDismissRequest = { if (!resetting) onDismiss() },
-        initialFocus = AlertDialogInitialFocus.DISMISS,
-        returnFocusRequester = returnFocusRequester,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = appColors.surfaceElevated,
-        titleContentColor = appColors.textPrimary,
-        textContentColor = appColors.textSecondary,
-        title = {
-            Text(
-                text = stringResource(R.string.settings_reset_dialog_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.settings_reset_dialog_message),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        },
-        confirmButton = {
-            AppTextButton(
-                onClick = onConfirm,
-                enabled = !resetting,
-                modifier = Modifier.semantics {
-                    if (resetting) stateDescription = resettingDescription
-                },
-            ) {
-                Text(
-                    text = if (resetting) {
-                        stringResource(R.string.settings_reset_in_progress)
-                    } else {
-                        stringResource(R.string.settings_reset_confirm)
-                    },
-                    color = if (resetting) appColors.textTertiary else appColors.error,
-                )
-            }
-        },
-        dismissButton = {
-            AppTextButton(onClick = onDismiss, enabled = !resetting) {
-                Text(
-                    text = stringResource(R.string.settings_cancel),
-                    color = if (resetting) appColors.textTertiary else appColors.textSecondary,
-                )
-            }
-        },
-    )
 }

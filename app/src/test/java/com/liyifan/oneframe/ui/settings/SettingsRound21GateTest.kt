@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing（KotlinSourceScanner、FakeImportedFolderDao、FakeMediaItemDao）、data（ImportedFolderDao、ImportedFolderEntity、MediaRepository）、kotlinx.coroutines（runBlocking、Dispatchers、flow.first/onStart）与 strings_settings 中英资源；读取 ui/settings 下 SettingsScreen.kt、SettingsOverviewPage.kt、SettingsAboutPage.kt、SettingsComponents.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsLibraryStatsSection.kt、SubtitlePreviewSection.kt、SettingsThemeSection.kt、data/MediaRepository.kt 与 docs/design-system.md
-[OUTPUT]: 导出 SettingsRound21GateTest（备份导出/导入进行中按钮文案/加载/stateDescription/liveRegion 与中英资源、概览首块顶留白收敛 8dp、字幕预览标题 titleMedium 与 SettingLabel 对齐、统计视频/音频值占位符资源化、observeLibraryStats 经 flowOn(Dispatchers.Default) 后台聚合源码与运行线程断言、设计规范 v3.1 与实现同构门禁（覆盖层/语义 token/字阶/描边/动效/主题卡），共 6 个用例）
+[OUTPUT]: 导出 SettingsRound21GateTest（备份导出/导入进行中按钮文案/加载/stateDescription/liveRegion 与中英资源、概览首块顶留白收敛 8dp、字幕预览标题 AppTextStyles.item 与 SettingLabel 对齐、统计视频/音频值占位符资源化、observeLibraryStats 经 flowOn(Dispatchers.Default) 后台聚合源码与运行线程断言、设计规范 v3.1 与实现同构门禁（覆盖层/语义 token/字阶/描边/动效/主题卡），共 6 个用例）
 [POS]: test/ui/settings 的第二十一轮验收回归门禁。锁定设置备份进行中反馈、顶部留白一致性、标题层级、统计文案资源化、媒体库统计后台调度与设计规范同构，防止本轮验收问题复发。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -145,16 +145,17 @@ class SettingsRound21GateTest {
     }
 
     @Test
-    fun subtitle_preview_title_uses_title_medium_matching_setting_label() {
+    fun subtitle_preview_title_uses_item_style_matching_setting_label() {
         val preview = rawSource("ui/settings/SubtitlePreviewSection.kt")
         val titleStart = preview.indexOf("settings_subtitle_preview_title")
         val previewBox = preview.indexOf("Box(", titleStart)
         assertTrue("找不到字幕预览标题块", titleStart >= 0 && previewBox > titleStart)
         val titleBlock = preview.substring(titleStart, previewBox)
         assertTrue(
-            "字幕预览标题使用 titleMedium 与 SettingLabel/SectionHeader 一致并保留 heading 语义",
-            titleBlock.contains("MaterialTheme.typography.titleMedium") &&
+            "字幕预览标题使用 item 与条目标题层级一致并保留 heading 语义",
+            titleBlock.contains("AppTextStyles.item") &&
                 titleBlock.contains("heading()") &&
+                !titleBlock.contains("titleMedium") &&
                 !titleBlock.contains("titleSmall"),
         )
         val components = rawSource("ui/settings/SettingsComponents.kt")
@@ -163,9 +164,10 @@ class SettingsRound21GateTest {
         assertTrue("找不到 SettingLabel 实现", labelStart >= 0 && labelEnd > labelStart)
         val labelBlock = components.substring(labelStart, labelEnd)
         assertTrue(
-            "SettingLabel 标题保持 titleMedium 与 heading 语义",
-            labelBlock.contains("MaterialTheme.typography.titleMedium") &&
-                labelBlock.contains("heading()"),
+            "SettingLabel 标题保持 item 与 heading 语义",
+            labelBlock.contains("AppTextStyles.item") &&
+                labelBlock.contains("heading()") &&
+                !labelBlock.contains("titleMedium"),
         )
     }
 
@@ -299,8 +301,8 @@ class SettingsRound21GateTest {
         )
         val themeSection = rawSource("ui/settings/SettingsThemeSection.kt")
         assertTrue(
-            "SettingsThemeSection 注释与代码一致使用 controlBorder 描边",
-            themeSection.contains("ThemeCard 使用 shapes.medium、controlBorder 描边") &&
+            "SettingsThemeSection 注释与代码一致使用 borderControl 描边",
+            themeSection.contains("ThemeCard 使用 shapes.medium、borderControl 描边") &&
                 !themeSection.contains("ThemeCard 使用 shapes.medium、borderSubtle 描边"),
         )
     }

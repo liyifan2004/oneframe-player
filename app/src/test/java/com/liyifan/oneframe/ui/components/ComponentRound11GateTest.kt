@@ -255,9 +255,10 @@ class ComponentRound11GateTest {
                 settings.contains("Modifier.weight(1f).fillMaxHeight()"),
         )
         assertTrue(
-            "应用图标样式卡禁用态必须切换 borderSubtle 描边与 textTertiary 标签色",
-            settings.contains("BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle)") &&
-                settings.contains("val labelColor = if (enabled) appColors.textPrimary else appColors.textTertiary"),
+            "应用图标样式卡禁用态必须切换 borderHairline 描边与 textTertiary 标签色且不再引用 legacy appColors",
+            settings.contains("BorderStroke(AppComponentTokens.CardBorderWidth, appDesignPalette.borderHairline)") &&
+                settings.contains("val labelColor = if (enabled) appDesignPalette.textPrimary else appDesignPalette.textTertiary") &&
+                !settings.contains("appColors."),
         )
     }
 }

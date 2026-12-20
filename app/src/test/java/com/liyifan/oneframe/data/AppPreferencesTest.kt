@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、主源码 data.AppPreferences/PreferenceFile/PreferenceEditor、data.LyricsAssociationStore/SubtitleAssociationStore/AuthorizedSubtitleTreeStore、domain.SubtitleAssociation 与 util.AppLog
-[OUTPUT]: 导出 AppPreferencesTest（惰性获取只触发一次、apply 异步与 commit 同步语义、类型读写与默认回退、remove/removeAll/clear、IO 读写 helper、异常记录 AppLog 与安全降级、歌词/字幕关联存储与授权目录树存储经注入假偏好后端可替换）
+[OUTPUT]: 导出 AppPreferencesTest（惰性获取只触发一次、apply 异步与 commit 同步语义、类型读写与默认回退、remove/removeAll/clear、readAll/replaceAll/putStringSet 与失败安全降级、IO 读写 helper、异常记录 AppLog 与安全降级、歌词/字幕关联存储与授权目录树存储经注入假偏好后端可替换，9 个用例）
 [POS]: test/data 的 SharedPreferences 统一封装纯 JVM 单测。通过内存假后端验证延迟获取、提交语义、异常日志与领域 store 的可替换测试能力。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -48,6 +48,11 @@ class AppPreferencesTest {
             return this
         }
 
+        override fun putStringSet(key: String, value: Set<String>): PreferenceEditor {
+            mutations += { values -> values[key] = value }
+            return this
+        }
+
         override fun remove(key: String): PreferenceEditor {
             mutations += { values -> values.remove(key) }
             return this
@@ -67,8 +72,9 @@ class AppPreferencesTest {
         override fun commit(): Boolean {
             file.commitCount++
             file.commitError?.let { throw it }
+            if (!commitResult || file.failCommit) return false
             commitMutations()
-            return commitResult
+            return true
         }
 
         private fun commitMutations() {
@@ -85,6 +91,7 @@ class AppPreferencesTest {
         var editError: Exception? = null
         var applyError: Exception? = null
         var commitError: Exception? = null
+        var failCommit: Boolean = false
         var lastEditor: FakeEditor? = null
 
         private fun <T> throwingAware(block: () -> T): T {
@@ -103,6 +110,8 @@ class AppPreferencesTest {
         override fun getFloat(key: String, defaultValue: Float): Float = throwingAware { values[key] as? Float ?: defaultValue }
 
         override fun contains(key: String): Boolean = throwingAware { values.containsKey(key) }
+
+        override fun all(): Map<String, Any?> = throwingAware { values.toMap() }
 
         override fun edit(): PreferenceEditor {
             editError?.let { throw it }
@@ -338,5 +347,66 @@ class AppPreferencesTest {
         assertTrue(store.removeTree(movies))
         assertTrue(store.trees.value.isEmpty())
         assertTrue(store.listTrees().isEmpty())
+    }
+
+    @Test
+    fun read_all_and_replace_all_roundtrip_all_types_with_commit_and_apply_modes() {
+        val file = FakePreferenceFile()
+        val prefs = preferences(file)
+        file.values["stale"] = "old"
+        file.values["set"] = setOf("x")
+        val before = requireNotNull(prefs.readAll("读取全部失败"))
+        assertEquals("old", before["stale"])
+        assertEquals(setOf("x"), before["set"])
+
+        val replacement = linkedMapOf<String, Any?>(
+            "string" to "value",
+            "boolean" to true,
+            "int" to 7,
+            "long" to 9L,
+            "float" to 1.5f,
+            "set" to setOf("a", "b"),
+        )
+        assertTrue(prefs.replaceAll(replacement, "写回失败"))
+        assertEquals(1, file.commitCount)
+        assertEquals(replacement, file.values.toMap())
+
+        assertTrue(prefs.replaceAll(mapOf("async" to "yes"), "异步写回失败", synchronous = false))
+        assertEquals(1, file.applyCount)
+        assertEquals(1, file.commitCount)
+        assertEquals("yes", file.values["async"])
+        assertTrue(prefs.edit("写入集合失败").putStringSet("extraSet", setOf("c")).commit())
+        assertEquals(setOf("c"), file.values["extraSet"])
+    }
+
+    @Test
+    fun read_all_and_replace_all_failures_are_logged_safe_and_do_not_clear_values() {
+        val logged = mutableListOf<String>()
+        AppLog.installWriterForTest(AppLogWriter { _, _, message, _ -> logged += message })
+        try {
+            val file = FakePreferenceFile()
+            val prefs = preferences(file)
+            file.values["keep"] = "value"
+            file.readError = IllegalStateException("read boom")
+            assertNull(prefs.readAll("读取全部失败"))
+            assertTrue(logged.any { it.contains("读取全部失败") })
+
+            file.readError = null
+            logged.clear()
+            assertFalse(prefs.replaceAll(mapOf("bad" to Any()), "不支持类型失败"))
+            assertFalse(prefs.replaceAll(mapOf("badSet" to setOf(1)), "非字符串集合失败"))
+            assertTrue(logged.any { it.contains("不支持类型失败") })
+            assertTrue(logged.any { it.contains("非字符串集合失败") })
+            assertEquals("value", file.values["keep"])
+            assertEquals(0, file.commitCount)
+
+            logged.clear()
+            file.failCommit = true
+            assertFalse(prefs.replaceAll(mapOf("keep" to "next"), "同步提交失败"))
+            assertTrue(logged.any { it.contains("同步提交失败") })
+            assertEquals("value", file.values["keep"])
+        } finally {
+            AppLog.installWriterForTest(null)
+        }
     }
 }

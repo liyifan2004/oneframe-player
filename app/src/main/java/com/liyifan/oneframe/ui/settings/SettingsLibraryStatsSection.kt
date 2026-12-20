@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、foundation（布局）、runtime（Composable、getValue、remember）、ui.text.style.TextOverflow、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 settings_* 资源、semantics（mergeDescendants、semantics）、lifecycle-runtime-compose（collectAsStateWithLifecycle）；依赖 kotlinx.coroutines.flow（Flow、flowOf、map）；依赖 data（MediaRepository）、domain（FolderStats、LibraryStats）、ui.theme（AppSpacing、appColors、tabular）与同包 SettingLabel、formatCacheSize
-[OUTPUT]: 导出 LibraryStatsUiState、rememberLibraryStatsState 与 LibraryStatsSection 可组合函数
-[POS]: ui/settings 的只读媒体库统计区块。rememberLibraryStatsState 直接观察 MediaRepository.observeLibraryStats() 的 SQL 聚合流（COUNT/SUM/GROUP BY），不加载全量媒体条目到内存；LibraryStatsSection 经复数资源与占位符格式资源渲染四项总览（媒体总数用 settings_stats_count_format、已导入文件夹数用专用 settings_stats_folders_count_format 仅输出数值单位「N 个 / N」避免与标签重复，视频/音频数量经 settings_stats_video_audio_value_format 占位符而非硬编码分隔符拼接）、最多前 3 个文件夹排行与加载/空态（占位文案带单一 polite liveRegion），统计项直接以文本列排版（数值与文件夹名均允许两行避免大字号省略号截断）而不在 SettingsCard 内嵌套第二层 Surface；LocalMediaRepository 为 null 时返回 null，由 SettingsLibraryPage 隐藏卡片。
+[INPUT]: 依赖 Compose foundation 布局（Arrangement、Column、Row、Spacer、fillMaxWidth、height、padding）、Material3.Text、runtime（Composable、getValue、remember）、ui.platform.LocalDensity、ui.text.style.TextOverflow、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 settings_* 资源、semantics（mergeDescendants、semantics）、lifecycle-runtime-compose.collectAsStateWithLifecycle；依赖 kotlinx.coroutines.flow（Flow、flowOf、map）；依赖 data.MediaRepository、domain（FolderStats、FontScaleOption、LibraryStats）、ui.theme（AppSpacing、AppTextStyles、Spacing、appDesignPalette、tabular）与同包 SettingsGroupHeading、formatCacheSize
+[OUTPUT]: 导出 LibraryStatsUiState、rememberLibraryStatsState、libraryStatsColumns 纯规则（常规 2 列、字体倍率 ≥1.3× 降 1 列）、LIBRARY_STATS_COLUMNS_DEFAULT/LIBRARY_STATS_COLUMNS_LARGE_FONT 常量与 LibraryStatsSection 可组合函数
+[POS]: ui/settings 的只读媒体库统计区块。rememberLibraryStatsState 直接观察 MediaRepository.observeLibraryStats() 的 SQL 聚合流（COUNT/SUM/GROUP BY），不加载全量媒体条目到内存；LibraryStatsSection 以 SettingsGroupHeading 呈现统计分区标题（heading 17/600 textPrimary）与 caption 说明，四项总览按 libraryStatsColumns 分列排布并用 AppTextStyles.display 等宽大数字 textPrimary，统计卡标签与排行小标题用 caption textSecondary，文件夹名用 item 两行省略，占位与空态说明用 body textSecondary 带单一 polite liveRegion；LocalMediaRepository 为 null 时返回 null，由 SettingsLibraryPage 隐藏卡片。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -30,10 +30,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.FolderStats
+import com.liyifan.oneframe.domain.FontScaleOption
 import com.liyifan.oneframe.domain.LibraryStats
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -42,6 +44,21 @@ import kotlinx.coroutines.flow.map
 internal data class LibraryStatsUiState(
     val loading: Boolean = true,
     val stats: LibraryStats? = null,
+)
+
+internal const val LIBRARY_STATS_COLUMNS_DEFAULT: Int = 2
+internal const val LIBRARY_STATS_COLUMNS_LARGE_FONT: Int = 1
+
+/** 统计卡列数：常规两列；字体倍率 ≥1.3× 降为单列，避免 28sp 大数字被挤压截断。 */
+internal fun libraryStatsColumns(fontScale: Float): Int = if (fontScale >= FontScaleOption.XLARGE.scale) {
+    LIBRARY_STATS_COLUMNS_LARGE_FONT
+} else {
+    LIBRARY_STATS_COLUMNS_DEFAULT
+}
+
+private data class StatTileSpec(
+    val label: String,
+    val value: String,
 )
 
 /** 观察 SQL 聚合统计流；未注入媒体库仓库时返回 null 表示隐藏卡片。 */
@@ -58,9 +75,12 @@ internal fun rememberLibraryStatsState(mediaRepository: MediaRepository?): Libra
 @Composable
 internal fun LibraryStatsSection(state: LibraryStatsUiState) {
     Column {
-        SettingLabel(
-            title = stringResource(R.string.settings_stats_title),
-            subtitle = stringResource(R.string.settings_stats_subtitle),
+        SettingsGroupHeading(title = stringResource(R.string.settings_stats_title))
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = stringResource(R.string.settings_stats_subtitle),
+            style = AppTextStyles.caption,
+            color = appDesignPalette.textSecondary,
         )
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         val stats = state.stats
@@ -75,43 +95,7 @@ internal fun LibraryStatsSection(state: LibraryStatsUiState) {
 @Composable
 private fun LibraryStatsContent(stats: LibraryStats) {
     Column {
-        Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
-            StatTile(
-                label = stringResource(R.string.settings_stats_total_label),
-                value = pluralStringResource(
-                    R.plurals.settings_stats_count_format,
-                    stats.totalCount,
-                    stats.totalCount,
-                ),
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                label = stringResource(R.string.settings_stats_used_label),
-                value = formatCacheSize(stats.totalSizeBytes),
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(AppSpacing.controlGap))
-        Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
-            StatTile(
-                label = stringResource(R.string.settings_stats_video_audio_label),
-                value = stringResource(
-                    R.string.settings_stats_video_audio_value_format,
-                    stats.videoCount,
-                    stats.audioCount,
-                ),
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                label = stringResource(R.string.settings_stats_imported_folders_label),
-                value = pluralStringResource(
-                    R.plurals.settings_stats_folders_count_format,
-                    stats.folderCount,
-                    stats.folderCount,
-                ),
-                modifier = Modifier.weight(1f),
-            )
-        }
+        LibraryStatsGrid(stats = stats)
         if (stats.totalCount == 0) {
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             Text(
@@ -122,12 +106,63 @@ private fun LibraryStatsContent(stats: LibraryStats) {
                         R.string.settings_stats_empty_no_media
                     },
                 ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = appColors.textSecondary,
+                style = AppTextStyles.body,
+                color = appDesignPalette.textSecondary,
             )
         } else if (stats.folderCount > 0) {
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             FolderRanking(stats = stats)
+        }
+    }
+}
+
+@Composable
+private fun LibraryStatsGrid(stats: LibraryStats) {
+    val columns = libraryStatsColumns(LocalDensity.current.fontScale)
+    val tiles = listOf(
+        StatTileSpec(
+            label = stringResource(R.string.settings_stats_total_label),
+            value = pluralStringResource(
+                R.plurals.settings_stats_count_format,
+                stats.totalCount,
+                stats.totalCount,
+            ),
+        ),
+        StatTileSpec(
+            label = stringResource(R.string.settings_stats_used_label),
+            value = formatCacheSize(stats.totalSizeBytes),
+        ),
+        StatTileSpec(
+            label = stringResource(R.string.settings_stats_video_audio_label),
+            value = stringResource(
+                R.string.settings_stats_video_audio_value_format,
+                stats.videoCount,
+                stats.audioCount,
+            ),
+        ),
+        StatTileSpec(
+            label = stringResource(R.string.settings_stats_imported_folders_label),
+            value = pluralStringResource(
+                R.plurals.settings_stats_folders_count_format,
+                stats.folderCount,
+                stats.folderCount,
+            ),
+        ),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+        tiles.chunked(columns).forEach { rowTiles ->
+            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+                rowTiles.forEach { tile ->
+                    StatTile(
+                        label = tile.label,
+                        value = tile.value,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                repeat(columns - rowTiles.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
         }
     }
 }
@@ -138,8 +173,8 @@ private fun FolderRanking(stats: LibraryStats) {
     val hiddenCount = (stats.folderCount - topFolders.size).coerceAtLeast(0)
     Text(
         text = stringResource(R.string.settings_stats_top_folders_label),
-        style = MaterialTheme.typography.labelLarge,
-        color = appColors.textSecondary,
+        style = AppTextStyles.caption,
+        color = appDesignPalette.textSecondary,
     )
     Spacer(Modifier.height(AppSpacing.controlGap))
     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
@@ -155,8 +190,8 @@ private fun FolderRanking(stats: LibraryStats) {
                 hiddenCount,
                 hiddenCount,
             ),
-            style = MaterialTheme.typography.bodySmall.tabular(),
-            color = appColors.textTertiary,
+            style = AppTextStyles.caption.tabular(),
+            color = appDesignPalette.textSecondary,
         )
     }
 }
@@ -175,8 +210,8 @@ private fun FolderStatsRow(folder: FolderStats) {
     ) {
         Text(
             text = folderName,
-            style = MaterialTheme.typography.bodyMedium,
-            color = appColors.textPrimary,
+            style = AppTextStyles.item,
+            color = appDesignPalette.textPrimary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -188,8 +223,8 @@ private fun FolderStatsRow(folder: FolderStats) {
                 folder.itemCount,
                 formatCacheSize(folder.totalSizeBytes),
             ),
-            style = MaterialTheme.typography.bodySmall.tabular(),
-            color = appColors.textTertiary,
+            style = AppTextStyles.caption.tabular(),
+            color = appDesignPalette.textSecondary,
         )
     }
 }
@@ -207,14 +242,14 @@ private fun StatTile(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = appColors.textTertiary,
+            style = AppTextStyles.caption,
+            color = appDesignPalette.textSecondary,
         )
         Spacer(Modifier.height(AppSpacing.tightGap))
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium.tabular(),
-            color = appColors.textPrimary,
+            style = AppTextStyles.display.tabular(),
+            color = appDesignPalette.textPrimary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -225,8 +260,8 @@ private fun StatTile(
 private fun StatsPlaceholder(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = appColors.textSecondary,
+        style = AppTextStyles.body,
+        color = appDesignPalette.textSecondary,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }

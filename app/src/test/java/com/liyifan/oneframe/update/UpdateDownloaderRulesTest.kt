@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 update.UpdateDownloader 的纯函数 shouldReportProgress 与 parseContentRangeTotal
-[OUTPUT]: 导出 UpdateDownloaderRulesTest（进度回调时间/字节阈值边界与从上次上报值累计、Content-Range 总长与起始偏移解析正常/异常边界、206 续传起点匹配判定）
+[INPUT]: 依赖 JUnit 4；依赖主源码 update.UpdateDownloader 的纯函数 shouldReportProgress/parseContentRangeTotal/parseContentRangeStart、UpdateResumeRules.classifyResponse 与 UpdateResumeDecision
+[OUTPUT]: 导出 UpdateDownloaderRulesTest（进度回调时间/字节阈值边界与从上次上报值累计、Content-Range 总长与起始偏移解析正常/异常边界、UpdateResumeRules.classifyResponse 的 206 续传起点匹配判定）
 [POS]: update 层下载器纯规则边界单元测试。UpdateDownloader.download 依赖 Android Context/HttpURLConnection/包管理签名校验，JVM 单测仅覆盖其可独立验证的纯解析与节流规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -80,14 +80,19 @@ class UpdateDownloaderRulesTest {
         assertNull(UpdateDownloader.parseContentRangeStart("bytes 100-/1000"))
         assertNull(UpdateDownloader.parseContentRangeStart("bytes 100-99/1000"))
         assertNull(UpdateDownloader.parseContentRangeStart("bytes abc-99/1000"))
-        assertTrue(UpdateDownloader.isPartialContentRangeValid("bytes 100-999/1000", requestedOffset = 100L))
-        assertFalse(
-            "续传响应起点与请求偏移不一致时必须重新全量下载",
-            UpdateDownloader.isPartialContentRangeValid("bytes 50-999/1000", requestedOffset = 100L),
+        assertEquals(
+            UpdateResumeDecision.Append,
+            UpdateResumeRules.classifyResponse(206, "bytes 100-999/1000", localBytes = 100L),
         )
-        assertFalse(
+        assertEquals(
+            "续传响应起点与请求偏移不一致时必须重新全量下载",
+            UpdateResumeDecision.RestartFromScratch,
+            UpdateResumeRules.classifyResponse(206, "bytes 50-999/1000", localBytes = 100L),
+        )
+        assertEquals(
             "缺少 Content-Range 时不得按续传追加",
-            UpdateDownloader.isPartialContentRangeValid(null, requestedOffset = 100L),
+            UpdateResumeDecision.RestartFromScratch,
+            UpdateResumeRules.classifyResponse(206, null, localBytes = 100L),
         )
     }
 }

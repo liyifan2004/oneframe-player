@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui/navigation（PendingExternalMedia、ExternalMediaLimitNotice、resolveExternalMediaLimitNotice）；读取 ui/navigation/ExternalMediaResolver.kt、MainActivity.kt 与字符串资源
-[OUTPUT]: 导出 ExternalMediaLimitNoticeTest（外部媒体忽略数与截断数汇总纯规则、负数防御、超限截断中英复数资源存在且合并提示只弹一次 Toast 源码门禁，4 个用例）
-[POS]: test/ui/navigation 的外部分享/打开超限提示测试。锁定格式忽略与 200 条上限截断合并为单个 Toast，避免用户只看到旧 ignored 提示而不知文件被静默截断。
+[OUTPUT]: 导出 ExternalMediaLimitNoticeTest（外部媒体忽略数与截断数汇总纯规则、负数防御、通用 MIME 判定纯规则、超限截断中英复数资源存在且解析器经 AppNoticeBus 投递 AppNotice.plural 全局提示源码门禁，5 个用例）
+[POS]: test/ui/navigation 的外部分享/打开超限提示测试。锁定格式忽略数与 200 条上限截断数以 danger 语气的 AppNotice.plural 经全局提示通道投递且不再使用 Toast，避免用户只看到旧 ignored 提示而不知文件被静默截断。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -61,18 +61,38 @@ class ExternalMediaLimitNoticeTest {
     }
 
     @Test
-    fun resolver_shows_one_combined_toast_for_ignored_and_dropped() {
-        val resolver = KotlinSourceScanner.maskNonCode(sourceOf("ui/navigation/ExternalMediaResolver.kt"))
+    fun generic_mime_types_are_detected_case_insensitively() {
+        assertTrue(isGenericMimeType(""))
+        assertTrue(isGenericMimeType("application/octet-stream"))
+        assertTrue(isGenericMimeType("APPLICATION/OCTET-STREAM; charset=binary"))
+        assertTrue(isGenericMimeType("*/*"))
+        assertFalse(isGenericMimeType("video/mp4"))
+        assertFalse(isGenericMimeType("audio/mpeg; codecs=mp3"))
+    }
+
+    @Test
+    fun resolver_posts_notice_plural_for_ignored_and_dropped() {
+        val rawResolver = sourceOf("ui/navigation/ExternalMediaResolver.kt")
+        val resolver = KotlinSourceScanner.maskNonCode(rawResolver)
         assertTrue(
-            "截断数必须经新 plurals 资源进入提示",
+            "截断数与忽略数必须经新 plurals 资源进入 AppNotice.plural 全局提示",
             resolver.contains("R.plurals.external_media_dropped_over_limit_format") &&
-                resolver.contains("R.plurals.external_media_ignored_format"),
+                resolver.contains("R.plurals.external_media_ignored_format") &&
+                Regex("""AppNotice\.plural\(""").findAll(resolver).count() == 2,
         )
         assertTrue(
-            "忽略与截断提示必须合并到 limitMessages 后只弹一次 Toast",
-            resolver.contains("val limitMessages = buildList {") &&
-                resolver.contains("limitMessages.joinToString(") &&
-                Regex("""Toast\.makeText\(context, limitMessages\.joinToString""").findAll(resolver).count() == 1,
+            "忽略与截断提示必须经 AppNoticeBus.post 投递并标记 danger 语气",
+            Regex("""AppNoticeBus\.post\(""").findAll(resolver).count() >= 2 &&
+                resolver.contains("AppNoticeTone.DANGER"),
+        )
+        assertFalse(
+            "导航层不得继续使用 Toast",
+            resolver.contains("Toast.makeText(") || resolver.contains("android.widget.Toast"),
+        )
+        assertTrue(
+            "忽略与截断提示 id 必须带上各自数量，避免连续分享被队列同 id 去重吞掉",
+            rawResolver.contains("id = \"\$EXTERNAL_MEDIA_IGNORED_NOTICE_ID_PREFIX\${limitNotice.ignoredCount}\"") &&
+                rawResolver.contains("id = \"\$EXTERNAL_MEDIA_DROPPED_NOTICE_ID_PREFIX\${limitNotice.droppedCount}\""),
         )
         assertTrue(
             "MainActivity 必须把 selectIncomingUris 的 droppedCount 传入 PendingExternalMedia",

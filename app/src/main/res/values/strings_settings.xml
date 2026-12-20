@@ -217,7 +217,7 @@
     <string name="settings_missing_media_scanning_description">正在检查失效媒体</string>
     <string name="settings_missing_media_removing_description">正在移除失效条目</string>
     <string name="settings_missing_media_removing">正在移除…</string>
-    <string name="settings_missing_media_remove_confirm">移除失效条目</string>
+    <string name="settings_missing_media_remove_action">清理失效条目</string>
     <string name="settings_missing_media_permission">无法检查，请确认已授予媒体权限</string>
     <string name="settings_missing_media_unsupported">当前版本不支持检查失效媒体</string>
     <string name="settings_missing_media_scan_failed">检查失败，请重试</string>
@@ -229,14 +229,13 @@
         <item quantity="one">发现 %1$d 个失效媒体</item>
         <item quantity="other">发现 %1$d 个失效媒体</item>
     </plurals>
+    <plurals name="settings_missing_media_found_with_unknown_format">
+        <item quantity="one">发现 %1$d 个失效媒体，另有 %2$d 项无法判断</item>
+        <item quantity="other">发现 %1$d 个失效媒体，另有 %2$d 项无法判断</item>
+    </plurals>
     <plurals name="settings_missing_media_unknown_none_format">
         <item quantity="one">未发现失效媒体，另有 %1$d 项无法判断</item>
         <item quantity="other">未发现失效媒体，另有 %1$d 项无法判断</item>
-    </plurals>
-    <string name="settings_missing_media_dialog_message">这些条目的原始文件已无法访问。仅从应用媒体库移除记录，不会删除设备上的任何文件。</string>
-    <plurals name="settings_missing_media_dialog_message_with_unknown_format">
-        <item quantity="one">%1$s 另有 %2$d 项无法判断，将保留在媒体库中。</item>
-        <item quantity="other">%1$s 另有 %2$d 项无法判断，将保留在媒体库中。</item>
     </plurals>
     <plurals name="settings_missing_media_removed_format">
         <item quantity="one">已清理 %1$d 个失效条目</item>
@@ -269,6 +268,9 @@
         <item quantity="other">已清除 %1$d 个缓存文件</item>
     </plurals>
     <string name="settings_cache_cleared">缓存已清空</string>
+    <string name="settings_cache_clear_confirm_title">清除缓存？</string>
+    <string name="settings_cache_clear_confirm_message">将删除全部缩略图与进度预览缓存，下次浏览时需要重新生成；不会删除媒体文件与播放进度。此操作无法撤销。</string>
+    <string name="settings_cache_clear_confirm_action">确认清除</string>
 
     <string name="settings_about_entry_title">关于一格</string>
     <string name="settings_about_entry_subtitle">版本信息、隐私说明与开源许可</string>
@@ -337,9 +339,6 @@
     <string name="settings_reset_button">恢复默认设置</string>
     <string name="settings_reset_in_progress">正在恢复…</string>
     <string name="settings_reset_in_progress_description">正在恢复默认设置</string>
-    <string name="settings_reset_dialog_title">恢复默认设置？</string>
-    <string name="settings_reset_dialog_message">将重置全部设置：外观与图标、播放、手势与触控、字幕、媒体库与高级开关、仅离线模式。\n\n以下内容不受影响：媒体库、播放进度、收藏、标签、缩略图缓存、搜索历史、网络媒体记录、导入浏览记录与文件夹排序偏好。此操作不可撤销。</string>
-    <string name="settings_reset_confirm">恢复默认</string>
     <string name="settings_reset_success">已恢复默认设置</string>
     <string name="settings_reset_failure">恢复默认设置失败，请重试</string>
 

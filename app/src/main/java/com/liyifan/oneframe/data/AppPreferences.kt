@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context/SharedPreferences、util.AppLog 与 kotlinx.coroutines（CancellationException、Dispatchers、withContext）
-[OUTPUT]: 导出 AppPreferences（惰性同步获取偏好文件、按类型读取默认值、安全编辑器 edit 支持 apply/commit、getString/readString/putString/putBoolean/putLong/putInt/putFloat/contains/remove/removeAll/clear，统一捕获异常记录 AppLog 并返回安全回退；readOnIo/editOnIo 在 Dispatchers.IO 上执行读写并保留 apply/commit 语义），以及内部 PreferenceFile/PreferenceEditor 抽象与可注入 provider 构造供测试替换
+[OUTPUT]: 导出 AppPreferences（惰性同步获取偏好文件、按类型读取默认值、安全编辑器 edit 支持 apply/commit 与 putStringSet、getString/readString/putString/putBoolean/putLong/putInt/putFloat/putStringSet/contains/remove/removeAll/clear、readAll 读取全部键失败返回 null、replaceAll 清空后逐键类型校验写回，统一捕获异常记录 AppLog 并返回安全回退；readOnIo/editOnIo 在 Dispatchers.IO 上执行读写并保留 apply/commit 语义），以及内部 PreferenceFile/PreferenceEditor 抽象与可注入 provider 构造供测试替换
 [POS]: data 层的 SharedPreferences 统一封装与共享小工具。构造期不触盘，SharedPreferences 经 lazy(LazyThreadSafetyMode.SYNCHRONIZED) 在首次实际读写时获取；apply 异步落盘、commit 同步返回结果的语义原样暴露，线程选择仍由调用方按既有约定决定（同步写通常由 IO 线程调用），readOnIo/editOnIo 提供显式下沉 Dispatchers.IO 的读写入口；LyricsAssociationStore、SubtitleAssociationStore、AppSettingsRepository 与桌面挂件令牌读写经它处理偏好命名空间，store 只保留键编码与业务规则校验。测试可通过注入 PreferenceFile 假实现替换文件后端。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -22,6 +22,7 @@ internal interface PreferenceFile {
     fun getInt(key: String, defaultValue: Int): Int
     fun getFloat(key: String, defaultValue: Float): Float
     fun contains(key: String): Boolean
+    fun all(): Map<String, Any?>
     fun edit(): PreferenceEditor
 }
 
@@ -32,6 +33,7 @@ internal interface PreferenceEditor {
     fun putLong(key: String, value: Long): PreferenceEditor
     fun putInt(key: String, value: Int): PreferenceEditor
     fun putFloat(key: String, value: Float): PreferenceEditor
+    fun putStringSet(key: String, value: Set<String>): PreferenceEditor
     fun remove(key: String): PreferenceEditor
     fun clear(): PreferenceEditor
     fun apply()
@@ -52,6 +54,8 @@ private class SharedPreferencesFile(
     override fun getFloat(key: String, defaultValue: Float): Float = preferences.getFloat(key, defaultValue)
 
     override fun contains(key: String): Boolean = preferences.contains(key)
+
+    override fun all(): Map<String, Any?> = preferences.all.entries.associate { it.key to it.value }
 
     override fun edit(): PreferenceEditor = SharedPreferencesEditor(preferences.edit())
 }
@@ -81,6 +85,11 @@ private class SharedPreferencesEditor(
 
     override fun putFloat(key: String, value: Float): PreferenceEditor {
         editor.putFloat(key, value)
+        return this
+    }
+
+    override fun putStringSet(key: String, value: Set<String>): PreferenceEditor {
+        editor.putStringSet(key, value)
         return this
     }
 
@@ -128,6 +137,8 @@ internal class AppPreferencesEditor(
     fun putInt(key: String, value: Int): AppPreferencesEditor = applyOperation { it.putInt(key, value) }
 
     fun putFloat(key: String, value: Float): AppPreferencesEditor = applyOperation { it.putFloat(key, value) }
+
+    fun putStringSet(key: String, value: Set<String>): AppPreferencesEditor = applyOperation { it.putStringSet(key, value) }
 
     fun remove(key: String): AppPreferencesEditor = applyOperation { it.remove(key) }
 
@@ -250,6 +261,39 @@ internal class AppPreferences internal constructor(
         return if (synchronous) editor.commit() else editor.apply()
     }
 
+    /** 读取全部键值；异常时记录 failureMessage 并返回 null，调用方不得将失败当作空偏好。 */
+    fun readAll(failureMessage: String): Map<String, Any?>? = runCatching { file.all() }.getOrElse { error ->
+        AppLog.w(tag, failureMessage, error)
+        null
+    }
+
+    /** 清空偏好后按类型写回全部键；逐键校验失败不落盘，异常或提交失败记录 failureMessage 并返回 false。 */
+    fun replaceAll(
+        values: Map<String, Any?>,
+        failureMessage: String,
+        synchronous: Boolean = true,
+    ): Boolean {
+        val outcome = runCatching {
+            val editor = file.edit().clear()
+            values.forEach { (key, value) -> putPreferenceValue(editor, key, value) }
+            if (synchronous) {
+                editor.commit()
+            } else {
+                editor.apply()
+                true
+            }
+        }.getOrElse { error ->
+            AppLog.w(tag, failureMessage, error)
+            null
+        }
+        if (outcome == null) return false
+        if (!outcome) {
+            AppLog.w(tag, failureMessage)
+            return false
+        }
+        return true
+    }
+
     /** 批量删除键；空集合直接返回 true，异常时记录 failureMessage 并返回 false。 */
     fun removeAll(keys: Collection<String>, failureMessage: String): Boolean {
         if (keys.isEmpty()) return true
@@ -259,6 +303,22 @@ internal class AppPreferences internal constructor(
         }
         return editor.apply()
     }
+
+    private fun putPreferenceValue(editor: PreferenceEditor, key: String, value: Any?) {
+        when (value) {
+            is String -> editor.putString(key, value)
+            is Boolean -> editor.putBoolean(key, value)
+            is Int -> editor.putInt(key, value)
+            is Long -> editor.putLong(key, value)
+            is Float -> editor.putFloat(key, value)
+            is Set<*> -> editor.putStringSet(key, requireStringSet(value))
+            else -> throw IllegalArgumentException("unsupported preference value type")
+        }
+    }
+
+    private fun requireStringSet(value: Set<*>): Set<String> = value.map { element ->
+        element as? String ?: throw IllegalArgumentException("string set contains non-string value")
+    }.toSet()
 
     /** 在 Dispatchers.IO 上读取偏好，取消重抛，其余异常记录 failureMessage 并回退 fallback。 */
     suspend fun <T> readOnIo(

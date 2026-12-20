@@ -56,6 +56,11 @@ class AppSettingsRepositoryTest {
             return this
         }
 
+        override fun putStringSet(key: String, value: Set<String>): PreferenceEditor {
+            mutations += { values -> values[key] = value }
+            return this
+        }
+
         override fun remove(key: String): PreferenceEditor {
             mutations += { values -> values.remove(key) }
             return this
@@ -112,6 +117,8 @@ class AppSettingsRepositoryTest {
         override fun getFloat(key: String, defaultValue: Float): Float = throwingAware { values[key] as? Float ?: defaultValue }
 
         override fun contains(key: String): Boolean = throwingAware { values.containsKey(key) }
+
+        override fun all(): Map<String, Any?> = throwingAware { values.toMap() }
 
         override fun edit(): PreferenceEditor {
             editError?.let { throw it }

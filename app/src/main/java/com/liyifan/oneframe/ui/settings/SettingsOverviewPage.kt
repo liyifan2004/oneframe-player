@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation LazyListScope 与布局（Column、Spacer、height、heightIn、PaddingValues、padding）、foundation text（KeyboardActions、KeyboardOptions）、Material3（HorizontalDivider、Icon、MaterialTheme、Text）、runtime（Composable、rememberCoroutineScope）、ui.focus（FocusRequester、focusRequester）、ui.platform（LocalFocusManager、LocalSoftwareKeyboardController）、ui.res（pluralStringResource、stringResource）、ui.semantics（LiveRegionMode、heading、liveRegion、semantics）、ui.text.input.ImeAction、kotlinx.coroutines.launch 与 R.string/R.plurals 的 settings_* 资源；依赖同包 SettingsOverviewCategory、SettingsOverviewSearchEntry、settingsOverviewGroups、filterSettingsOverviewGroups、overviewGroupTitleRes、SettingsCard、SettingsEntryRow、SettingsPage 与 ui.components（AppFocusIconButton、AppOutlinedTextField、AppPrimaryButton、EmptyState、moveFocusOrClear、rememberTelevisionOrKeyboardInput、requestFocusBestEffort）与 ui.theme（AppIconSize、AppIcons、AppSettingsLayout、AppSpacing、Spacing、appColors、tabular）
+[INPUT]: 依赖 Compose foundation LazyListScope 与布局（Column、Spacer、height、heightIn、PaddingValues、padding）、foundation text（KeyboardActions、KeyboardOptions）、Material3（HorizontalDivider、Icon、MaterialTheme、Text）、runtime（Composable、rememberCoroutineScope）、ui.focus（FocusRequester、focusRequester）、ui.platform（LocalFocusManager、LocalSoftwareKeyboardController）、ui.res（pluralStringResource、stringResource）、ui.semantics（LiveRegionMode、heading、liveRegion、semantics）、ui.text.input.ImeAction、kotlinx.coroutines.launch 与 R.string/R.plurals 的 settings_* 资源；依赖同包 SettingsOverviewCategory、SettingsOverviewSearchEntry、settingsOverviewGroups、filterSettingsOverviewGroups、overviewGroupTitleRes、SettingsCard、SettingsEntryRow、SettingsPage 与 ui.components（AppFocusIconButton、AppOutlinedTextField、AppPrimaryButton、EmptyState、moveFocusOrClear、rememberTelevisionOrKeyboardInput、requestFocusBestEffort）与 ui.theme（AppIconSize、AppIcons、AppSettingsLayout、AppSpacing、AppTextStyles、Spacing、appDesignPalette、tabular）
 [OUTPUT]: 导出 SettingsOverviewPageState 数据类、LazyListScope.settingsOverviewItems 概览页列表渲染函数与 SettingsOverviewSearchField 搜索框可组合函数
-[POS]: ui/settings 的设置概览页渲染层。接收 SettingsScreen 汇总的概览状态（分类入口、搜索入口、搜索词与回调、焦点与导航）并声明搜索框、结果数、空态与分组卡片 Lazy item；概览分组与摘要真相仍由 SettingsOverview.kt 与 SettingsOverviewContent.kt 持有，本文件不持有设置状态。
+[POS]: ui/settings 的设置概览页渲染层。接收 SettingsScreen 汇总的概览状态（分类入口、搜索入口、搜索词与回调、焦点与导航）并声明搜索框、结果数、空态与分组卡片 Lazy item；分组标题用 AppTextStyles.heading textPrimary 并带 heading 语义，结果数用 AppTextStyles.caption 等宽数字 textSecondary，搜索输入文字用 AppTextStyles.body，行内分割线取 appDesignPalette.borderHairline；概览分组与摘要真相仍由 SettingsOverview.kt 与 SettingsOverviewContent.kt 持有，本文件不持有设置状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,8 +48,9 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSettingsLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.launch
 
@@ -96,8 +97,8 @@ internal fun LazyListScope.settingsOverviewItems(overview: SettingsOverviewPageS
                     resultCount,
                     resultCount,
                 ),
-                style = MaterialTheme.typography.labelSmall.tabular(),
-                color = appColors.textTertiary,
+                style = AppTextStyles.caption.tabular(),
+                color = appDesignPalette.textSecondary,
                 modifier = Modifier
                     .padding(top = Spacing.s8)
                     .semantics { liveRegion = LiveRegionMode.Polite },
@@ -138,15 +139,15 @@ internal fun LazyListScope.settingsOverviewItems(overview: SettingsOverviewPageS
             ) {
                 Text(
                     text = stringResource(overviewGroupTitleRes(groupSpec.group)),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = appColors.textTertiary,
+                    style = AppTextStyles.heading,
+                    color = appDesignPalette.textPrimary,
                     modifier = Modifier.semantics { heading() },
                 )
                 Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
                 SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
                     groupSpec.pages.forEachIndexed { index, page ->
                         if (index > 0) {
-                            HorizontalDivider(color = appColors.borderSubtle)
+                            HorizontalDivider(color = appDesignPalette.borderHairline)
                         }
                         val category = categories.getValue(page)
                         SettingsEntryRow(
@@ -211,7 +212,7 @@ internal fun SettingsOverviewSearchField(
                     Icon(
                         imageVector = AppIcons.Close,
                         contentDescription = stringResource(R.string.settings_search_clear),
-                        tint = appColors.textSecondary,
+                        tint = appDesignPalette.textSecondary,
                         modifier = Modifier.size(AppIconSize.s20),
                     )
                 }
@@ -219,7 +220,7 @@ internal fun SettingsOverviewSearchField(
         },
         singleLine = true,
         shape = MaterialTheme.shapes.small,
-        textStyle = MaterialTheme.typography.bodyMedium,
+        textStyle = AppTextStyles.body,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(
             onSearch = {
