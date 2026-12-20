@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 ImportedFolderDao、MediaItemDao、ImportedFolderEntity、FolderRenameResult、FolderOrganizationFailure/Result、UndoSummaryStrings、UndoCaptureSupport；依赖 data.undo（UndoRepository、UndoScope、UndoTable）、domain（MediaFolderTree、ImportedFolderOrganizationPolicy、FolderAliasPolicy）、R.plurals.folder_undo_merge_success_format、util.AppLog 与 kotlinx.coroutines.CancellationException
 [OUTPUT]: 导出 internal 类 MediaFolderOrganizationDelegate（mergeGroupIntoParent、mergeGroupIntoParentReversible、expandFolderIntoChildren、renameFolder）
-[POS]: data 层文件夹整理与重命名委托。直写合并只写库不写撤销日志；可逆合并在注入撤销仓库时于单次 perform 事务内完成并捕获子文件夹、迁移条目与新建父级下的标签关联前像，未注入时回落直写，两条路径共用私有 mergeIntoParent 写核。按第一层子目录拆分父文件夹并迁移条目路径、仅更新文件夹显示名称；不触碰原始文件与媒体进度，数据库异常记录 AppLog 并映射为稳定失败原因。
+[POS]: data 层文件夹整理与重命名委托。直写合并只写库不写撤销日志、仅作为未注入撤销仓库时的回落；可逆合并在注入撤销仓库时以事务外预读的子文件夹条目数与目标名生成含数量的撤销摘要，于单次 perform 事务内完成并捕获子文件夹、迁移条目与新建父级下的标签关联前像，两条路径共用私有 mergeIntoParent 写核。按第一层子目录拆分父文件夹并迁移条目路径、仅更新文件夹显示名称；不触碰原始文件与媒体进度，数据库异常记录 AppLog 并映射为稳定失败原因。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -69,12 +69,19 @@ internal class MediaFolderOrganizationDelegate(
         summaryStrings: UndoSummaryStrings,
     ): FolderOrganizationResult {
         return try {
-            val initialChildren = findChildren(folderDao.getAll(), parentPath)
+            val allFolders = folderDao.getAll()
+            val initialChildren = findChildren(allFolders, parentPath)
             if (initialChildren.isEmpty()) return FolderOrganizationResult()
+            val itemsMoved = initialChildren.sumOf { child -> mediaItemDao.getByFolder(child.id).size }
+            val targetName = allFolders.firstOrNull { folder ->
+                MediaFolderTree.normalizePath(folder.sourcePath) == parentPath
+            }?.name ?: ImportedFolderOrganizationPolicy.mergeTargetName(parentPath)
             val summary = summaryStrings.plural(
                 R.plurals.folder_undo_merge_success_format,
                 initialChildren.size,
                 initialChildren.size,
+                itemsMoved,
+                targetName,
             )
             undoRepository.perform(
                 summary = summary,
