@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppThemeId、ThumbnailStore、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao）、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
 [OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色 Zinc 主题下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层、搜索页、目录空态、首页错误态与首页 RTL，共 72 张 golden 截图）
-[POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（深色主题带 _dark）、宽度与字体倍率。
+[POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（深色主题带 _dark）、宽度与字体倍率；播放页夹具传入已导入文件夹名以覆盖含文件夹名的路径行与根目录音频路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -151,6 +151,8 @@ class GoldenScreenshotTest {
         val folderEmptyState = sampleFolderEmptyState()
         val audioItem = sampleAudioItem()
         val videoItem = sampleVideoItem()
+        val audioFolderName = "音乐现场"
+        val videoFolderName = "电影收藏"
         val searchViewModel = createSearchViewModel()
         var currentScreen by mutableStateOf(GoldenScreen.HOME)
         var currentTheme by mutableStateOf(AppThemeId.ZINC_LIGHT)
@@ -189,14 +191,14 @@ class GoldenScreenshotTest {
                                             themeId = currentTheme,
                                             versionName = "0.0.0",
                                         )
-                                        GoldenScreen.AUDIO -> AudioPlayerSample(audioItem)
+                                        GoldenScreen.AUDIO -> AudioPlayerSample(audioItem, audioFolderName)
                                         GoldenScreen.TRACK_SELECTION_NO_EXTERNAL -> TrackSelectionSample(
                                             linkedExternalSubtitle = false,
                                         )
                                         GoldenScreen.TRACK_SELECTION_LINKED -> TrackSelectionSample(
                                             linkedExternalSubtitle = true,
                                         )
-                                        GoldenScreen.VIDEO_CONTROLS -> VideoPlayerControlsSample(videoItem)
+                                        GoldenScreen.VIDEO_CONTROLS -> VideoPlayerControlsSample(videoItem, videoFolderName)
                                         GoldenScreen.SEARCH -> SearchSample(searchViewModel)
                                         GoldenScreen.FOLDER_EMPTY -> FolderEmptySample(folderEmptyState)
                                         GoldenScreen.HOME_ERROR -> HomeSample(HomeUiState.Error)
@@ -356,20 +358,21 @@ class GoldenScreenshotTest {
     }
 
     @Composable
-    private fun AudioPlayerSample(item: MediaItemEntity) {
+    private fun AudioPlayerSample(item: MediaItemEntity, folderName: String) {
         val applicationContext = LocalContext.current.applicationContext
         // 播放布局经 LocalContext.findActivity 决定是否订阅 WindowInfoTracker 折叠姿态流；
         // 截图回归不需要 Activity 级窗口信息流，提供应用上下文避免 Robolectric 拆除后残留异步收集。
         CompositionLocalProvider(LocalContext provides applicationContext) {
-            AudioPlayerSampleContent(item)
+            AudioPlayerSampleContent(item, folderName)
         }
     }
 
     @Composable
-    private fun AudioPlayerSampleContent(item: MediaItemEntity) {
+    private fun AudioPlayerSampleContent(item: MediaItemEntity, folderName: String) {
         Box(modifier = Modifier.fillMaxSize()) {
             AudioPlayerLayout(
                 item = item,
+                folderName = folderName,
                 artworkSizeDp = 196,
                 isLandscape = false,
                 controlsShown = true,
@@ -411,6 +414,7 @@ class GoldenScreenshotTest {
             Box(modifier = Modifier.align(Alignment.TopCenter)) {
                 TopBarOverlay(
                     item = item,
+                    folderName = folderName,
                     withScrim = false,
                     showTitle = true,
                     onBack = {},
@@ -478,7 +482,7 @@ class GoldenScreenshotTest {
     }
 
     @Composable
-    private fun VideoPlayerControlsSample(item: MediaItemEntity) {
+    private fun VideoPlayerControlsSample(item: MediaItemEntity, folderName: String) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -491,7 +495,7 @@ class GoldenScreenshotTest {
             )
             Box(modifier = Modifier.align(Alignment.TopCenter)) {
                 TopBarOverlay(
-                    item = item,
+                    item = item, folderName = folderName,
                     onBack = {},
                     withScrim = true,
                     showTitle = true,
@@ -845,7 +849,7 @@ class GoldenScreenshotTest {
 
     private fun sampleAudioItem(): MediaItemEntity = makeMediaItem(
         id = 2L,
-        folderId = 1L,
+        folderId = 2L,
         title = "夜间配乐",
         fileName = "夜间配乐.mp3",
         mediaType = MediaType.AUDIO,

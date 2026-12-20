@@ -6,7 +6,7 @@ members:
   UserFacingStrings.kt: 领域层用户文案注入点（DomainStringKey/DomainPluralKey 资源键与 resourceName、UserFacingStrings 接口、UserFacingText.install/resetForTest/string/plural；未注入返回键名占位，由 data.AndroidUserFacingStrings 注入当前语言资源实现与测试注入中文资源）
   AbRepeatPolicy.kt: A-B 循环点校验、循环触发与显示格式化纯规则
   AppIconStyle.kt: 桌面图标样式枚举与解析
-  AppSettings.kt: 应用设置模型、主题枚举（含 isDark 明暗标记与浅深配对解析）、应用语言枚举 AppLanguage/AppLanguagePolicy（system/zh/en，默认 SYSTEM）与存储键编解码，首选音轨/字幕语言支持跟随默认与 zh/en/ja/ko/fr/de/es/ru/pt/it 并接受语言别名与区域变体归一；AppThemeId.title/description、FontScaleOption.label 与 PlayerOrientationOption.label 经 UserFacingText 读取资源
+  AppSettings.kt: 应用设置模型（persistentPlayerChrome 默认开启，缺失解析回退 true，显式 false 保持关闭）、主题枚举（含 isDark 明暗标记与浅深配对解析）、应用语言枚举 AppLanguage/AppLanguagePolicy（system/zh/en，默认 SYSTEM）与存储键编解码，首选音轨/字幕语言支持跟随默认与 zh/en/ja/ko/fr/de/es/ru/pt/it 并接受语言别名与区域变体归一；AppThemeId.title/description、FontScaleOption.label 与 PlayerOrientationOption.label 经 UserFacingText 读取资源
   AppSettingsBackup.kt: 设置备份 JSON 编解码与校验（先拒绝含媒体库 items 的文件，再校验版本 v1/v2 与至少一个已识别设置字段，否则返回 NOT_SETTINGS_BACKUP 且不覆盖现有设置；appLanguage 字段可选，缺失/非法回落 SYSTEM，类型错误触发 FIELD_TYPE_ERROR；Failure.message 经 UserFacingText 读取 settings_backup_detail_* 资源）
   AppVersion.kt: 版本标签规范化与语义版本比较
   AudioEqualizerPolicy.kt: 均衡器预设表、频段映射与自定义 5 段增益规则；presetLabel 经 UserFacingText 读取 player_eq_preset_* 资源

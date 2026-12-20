@@ -142,6 +142,7 @@ class AppSettingsRepositoryTest {
         val repository = repository(file, synced)
 
         assertEquals(AppSettings(), repository.snapshot())
+        assertTrue(repository.snapshot().persistentPlayerChrome)
         assertEquals(listOf(AppLanguage.SYSTEM), synced)
     }
 
@@ -241,10 +242,12 @@ class AppSettingsRepositoryTest {
         file.values[SettingsCodec.KEY_APP_LANGUAGE] = "klingon"
         file.values[SettingsCodec.KEY_ROTATION_TRANSITION] = "fade"
         file.values[SettingsCodec.KEY_SPEED_GESTURE_GUIDE_COUNT] = -1
+        file.values[SettingsCodec.KEY_PERSISTENT_PLAYER_CHROME] = false
 
         val settings = repository(file).snapshot()
 
         assertEquals(RotationTransition.SMOOTH, settings.rotationTransition)
+        assertFalse(settings.persistentPlayerChrome)
         assertEquals(0, settings.speedGestureGuideCount)
         assertEquals(AppIconStyle.BLACK_FRAME, settings.appIconStyle)
         assertEquals(SubtitleSize.STANDARD, settings.subtitleSize)
@@ -287,7 +290,7 @@ class AppSettingsRepositoryTest {
         repository.setIncognitoPlayback(true)
         repository.setAutoPipEnabled(true)
         repository.setAutoPlayNext(false)
-        repository.setPersistentPlayerChrome(true)
+        repository.setPersistentPlayerChrome(false)
         repository.setAbRepeatEnabled(true)
         repository.setAppIconStyle(AppIconStyle.DEFAULT)
         repository.setSubtitleSize(SubtitleSize.LARGE)
@@ -328,7 +331,7 @@ class AppSettingsRepositoryTest {
         assertTrue(settings.incognitoPlayback)
         assertTrue(settings.autoPipEnabled)
         assertFalse(settings.autoPlayNext)
-        assertTrue(settings.persistentPlayerChrome)
+        assertFalse(settings.persistentPlayerChrome)
         assertTrue(settings.abRepeatEnabled)
         assertEquals(AppIconStyle.DEFAULT, settings.appIconStyle)
         assertEquals(SubtitleSize.LARGE, settings.subtitleSize)
@@ -394,7 +397,7 @@ class AppSettingsRepositoryTest {
                 incognitoPlayback = true,
                 autoPipEnabled = true,
                 autoPlayNext = false,
-                persistentPlayerChrome = true,
+                persistentPlayerChrome = false,
                 abRepeatEnabled = true,
                 appIconStyle = AppIconStyle.INVERTED,
                 subtitleSize = SubtitleSize.XLARGE,
@@ -433,7 +436,7 @@ class AppSettingsRepositoryTest {
         assertTrue(applied.incognitoPlayback)
         assertTrue(applied.autoPipEnabled)
         assertFalse(applied.autoPlayNext)
-        assertTrue(applied.persistentPlayerChrome)
+        assertFalse(applied.persistentPlayerChrome)
         assertTrue(applied.abRepeatEnabled)
         assertEquals(AppIconStyle.INVERTED, applied.appIconStyle)
         assertEquals(SubtitleSize.XLARGE, applied.subtitleSize)
