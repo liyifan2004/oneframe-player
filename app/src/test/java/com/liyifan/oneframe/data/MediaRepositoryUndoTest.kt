@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、androidx.sqlite.db.SimpleSQLiteQuery、kotlinx.coroutines（runBlocking、Dispatchers、CoroutineScope、SupervisorJob）、test/testing（makeMediaItem）、主源码 data（MediaRepository、MediaLibraryDatabase、ImportedFolderEntity、MediaItemEntity、MediaItemDao、MediaResumeStateDao、TagDao、SubtitleAssociationAccess、LyricsAssociationAccess、RemovedMediaAssociationAccess、UndoSummaryStrings、AndroidUndoSummaryStrings）、data.undo（UndoRepository、UndoResult）与 domain.SubtitleAssociation
-[OUTPUT]: 导出 MediaRepositoryUndoTest（可逆方法合并到父级新父级与复用父级撤销恢复并生成含媒体数与目标名的摘要、批量可逆移除撤销与外挂关联保留及过期清理、可逆移除提交前记账使包装层副作用缺失仍能清理过期关联、可逆重置进度/已看/未看/隐藏撤销恢复、合并与移除中途失败整体回滚且无撤销记录且账本记录可无害修剪、无变化短路不写撤销日志、旧公开方法直写不产生撤销记录、无运行中导入时 cancelImportFolders 返回 false、AndroidUndoSummaryStrings 资源解析）
+[OUTPUT]: 导出 MediaRepositoryUndoTest（可逆方法合并到父级新父级与复用父级撤销恢复并生成含媒体数与目标名的摘要、批量可逆移除撤销与外挂关联保留及过期清理、可逆移除提交前记账使包装层副作用缺失仍能清理过期关联、可逆重置进度/已看/未看/隐藏撤销恢复、合并与移除中途失败整体回滚且无撤销记录且账本记录可无害修剪、删除文件夹事务失败回滚账本条目与目录、无变化短路不写撤销日志、旧公开方法直写不产生撤销记录、无运行中导入时 cancelImportFolders 返回 false、AndroidUndoSummaryStrings 资源解析）
 [POS]: test/data 的 MediaRepository 撤销语义 Robolectric 内存 Room 集成测试。用真实 Room 事务、DAO 与 UndoRepository 验证 D1–D3 数据层可逆操作（…Reversible）的前像捕获、跨表恢复、软删除与失败原子性，并锁定旧公开方法不写撤销日志。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -492,6 +492,26 @@ class MediaRepositoryUndoTest {
     }
 
     @Test
+    fun delete_folder_rolls_back_ledger_items_and_folder_when_transaction_fails() = runBlocking {
+        val folderId = insertFolder("Movies", "Movies")
+        val item = insertItem(folderId, "content://test/delete", "one.mp4", "one.mp4", "")
+        val failingRepository = createRepository(
+            mediaItemDao = database.mediaItemDao(),
+            folderDao = FailingFolderDeleteDao(database.importedFolderDao()),
+        )
+
+        val failure = runCatching { failingRepository.deleteFolder(folderId) }
+
+        assertTrue(failure.isFailure)
+        assertEquals(folderId, database.importedFolderDao().getById(folderId)?.id)
+        assertEquals(item, database.mediaItemDao().getById(item.id))
+        assertNull(
+            "同一 Room 事务回滚后恢复账本不得残留",
+            database.mediaResumeStateDao().getByPathKey("Movies/one.mp4"),
+        )
+    }
+
+    @Test
     fun no_change_operations_short_circuit_without_undo_logs() = runBlocking {
         val folderId = insertFolder("Movies", "Movies")
         val unwatched = insertItem(folderId, "content://test/1", "one.mp4", "one.mp4", "")
@@ -704,6 +724,14 @@ class MediaRepositoryUndoTest {
         private val delegate: MediaItemDao,
     ) : MediaItemDao by delegate {
         override suspend fun deleteByIds(ids: List<Long>): Int = error("delete boom")
+    }
+
+    private class FailingFolderDeleteDao(
+        private val delegate: ImportedFolderDao,
+    ) : ImportedFolderDao by delegate {
+        override suspend fun deleteFolderRow(folderId: Long) {
+            error("delete folder boom")
+        }
     }
 
     private companion object {
