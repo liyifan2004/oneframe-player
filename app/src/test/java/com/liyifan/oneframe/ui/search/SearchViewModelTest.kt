@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（launch、cancelAndJoin）与 kotlinx-coroutines-test（runTest、TestScope、TestDispatcher、advanceTimeBy、advanceUntilIdle、runCurrent）、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore/SearchSession/SearchSessionStore/SearchUndoScope/SearchUndoTransaction/SearchUndoSummaryFormatter/SearchUndoDependencies、data（MediaRepository、MediaTagCrossRef、TagEntity、undo.UndoTable）、domain（MediaSearchFilter、MediaSortField、MediaType）与 testing 的 MainDispatcherRule/cancelAndJoinScope/cancelViewModelScopeAndJoin/Fake 存储
-[OUTPUT]: 导出 SearchViewModelTest（离开搜索清理查询/筛选/会话并忽略晚到旧会话、200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚与成功反馈、隐藏结果经撤销事务捕获前像并移除、库观察检测隐藏条目恢复后重新查询、查询变化、搜索历史位置重插撤销与清空整表会话内撤销及失效规则、会话恢复与清空、可见结果播放队列顺序、持久化读盘经 ioDispatcher 且 Store 经 AppPreferences 惰性加载源码门禁）
+[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（launch、cancelAndJoin、withContext、withTimeout、flow.first）与 kotlinx-coroutines-test（runTest、TestScope、TestDispatcher、advanceTimeBy、advanceUntilIdle、runCurrent）、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore/SearchSession/SearchSessionStore/SearchUndoScope/SearchUndoTransaction/SearchUndoSummaryFormatter/SearchUndoDependencies、data（MediaRepository、MediaTagCrossRef、TagEntity、undo.UndoTable）、domain（MediaSearchFilter、MediaSortField、MediaType）与 testing 的 MainDispatcherRule/cancelAndJoinScope/cancelViewModelScopeAndJoin/Fake 存储
+[OUTPUT]: 导出 SearchViewModelTest（离开搜索清理查询/筛选/会话并忽略晚到旧会话、200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签（选择标签前先等标签摘要加载）、搜索失败、乐观收藏回滚与成功反馈、隐藏结果经撤销事务捕获前像并移除、库观察检测隐藏条目恢复后重新查询、查询变化、搜索历史位置重插撤销与清空整表会话内撤销及失效规则、会话恢复与清空、可见结果播放队列顺序、持久化读盘经 ioDispatcher 且 Store 经 AppPreferences 惰性加载源码门禁）
 [POS]: ui/search ViewModel 的 JVM 单元测试。主调度器为 MainDispatcherRule 默认 StandardTestDispatcher，测试体经 runSearchTest 在 runTest(mainDispatcherRule.testDispatcher) 中运行并注入共享 testScheduler 的 UnconfinedTestDispatcher 驱动异步会话加载与假撤销事务；UI collector 挂在 backgroundScope；每个用例收尾先取消 backgroundScope 并等待，再对注册的全部 SearchViewModel 调用 cancelViewModelScopeAndJoin 等待取消完成。锁定离开搜索清理会话、防抖期间 Loading 状态、显式历史写入、内存重排、写库回滚与反馈、隐藏撤销事务捕获与全局撤销后的结果恢复、搜索历史会话内撤销关键路径；真实 Room 撤销恢复另由 SearchUndoIntegrationTest 覆盖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -26,8 +26,10 @@ import com.liyifan.oneframe.testing.cancelAndJoinScope
 import com.liyifan.oneframe.testing.cancelViewModelScopeAndJoin
 import com.liyifan.oneframe.testing.makeMediaItem
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -36,6 +38,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -72,6 +76,11 @@ class SearchViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val createdViewModels = mutableListOf<SearchViewModel>()
+
+    /** 标签摘要由真实 Room 查询在后台线程推送，虚拟时间推不出结果；用真实时间等到目标标签出现。 */
+    private suspend fun SearchViewModel.awaitTagLoaded(tagId: Long) = withContext(Dispatchers.Default) {
+        withTimeout(5_000L) { uiState.first { state -> state.tags.any { tag -> tag.id == tagId } } }
+    }
 
     private fun runSearchTest(block: suspend TestScope.() -> Unit) = runTest(mainDispatcherRule.testDispatcher) {
         try {
@@ -352,6 +361,7 @@ class SearchViewModelTest {
         advanceUntilIdle()
         assertEquals(3, (viewModel.uiState.value.phase as SearchPhase.Results).items.size)
 
+        viewModel.awaitTagLoaded(5L)
         viewModel.setTagFilter(5L)
         advanceUntilIdle()
         assertEquals(listOf(1L, 3L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())

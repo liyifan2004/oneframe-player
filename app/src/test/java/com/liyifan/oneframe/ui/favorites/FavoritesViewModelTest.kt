@@ -293,6 +293,7 @@ class FavoritesViewModelTest : FavoritesViewModelTestSupport() {
             assertNull("同值排序方向不写持久化", handle.get<String>("favorites_sort_direction"))
             assertEquals(listOf(1L, 2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
 
+            viewModel.awaitReady { state -> state.tags.any { tag -> tag.id == 5L } }
             viewModel.setTagFilter(5L)
             val tagged = viewModel.awaitReady { it.selectedTagId == 5L }
             assertTrue("选中有效标签后启用标签筛选", tagged.tagFilterActive)
