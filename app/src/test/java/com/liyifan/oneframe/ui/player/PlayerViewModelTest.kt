@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 PlayerViewModel/PlayerExternalMediaProvenance/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest/playerMediaAssociationKey/shouldRestoreMediaAssociation、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
+[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（CompletableDeferred/CoroutineScope/SupervisorJob/withTimeout/flow.first）、kotlinx.coroutines.test（TestScope/UnconfinedTestDispatcher/runTest）、同包 PlayerViewModel/PlayerExternalMediaProvenance/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest/playerMediaAssociationKey/shouldRestoreMediaAssociation、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储/ViewModelTestTeardown（cancelViewModelScopeAndJoin、cancelAndJoinScope）
 [OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误（本地文件与网络直链区分）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、后台睡眠定时停止标志写入与重播/重试/切集清除、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除、同一媒体在途移除去重与重复调用等待同一结果、ViewModel mediaRemovalState 进行中/成功/失败状态与旋转恢复、失败后恢复重试与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话与队列命令处理器直至会话结束或前台恢复、配置重建保留共享会话与队列处理器、显式用户退出释放共享会话）
-[POS]: ui/player ViewModel 的 JVM 单元测试，使用内存 Fake DAO（含阻塞 delete 的在途移除去重替身）与静态交接单例驱动真实 MediaRepository 与 viewModelScope，不依赖 ExoPlayer/Android 运行时。
+[POS]: ui/player ViewModel 的 JVM 单元测试，使用内存 Fake DAO（含阻塞 delete 的在途移除去重替身）与静态交接单例驱动真实 MediaRepository 与 viewModelScope，不依赖 ExoPlayer/Android 运行时。测试体在 MainDispatcherRule 默认 StandardTestDispatcher 上经 runTest 运行，仓库外部作用域与恢复调度器注入 UnconfinedTestDispatcher(testScheduler)；收尾先取消并等待每个视图模型的 viewModelScope，再取消并等待外部作用域。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,16 +22,18 @@ import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.MainDispatcherRule
+import com.liyifan.oneframe.testing.cancelAndJoinScope
+import com.liyifan.oneframe.testing.cancelViewModelScopeAndJoin
 import com.liyifan.oneframe.testing.makeMediaItem
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -48,7 +50,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayerViewModelTest {
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule(UnconfinedTestDispatcher())
+    val mainDispatcherRule = MainDispatcherRule()
 
     @Before
     fun clearHandoffsBefore() {
@@ -131,8 +133,8 @@ class PlayerViewModelTest {
         mediaId: Long,
         items: List<MediaItemEntity> = baseItems(),
         resumeRewindMs: Long = 0L,
-        block: suspend (Fixture) -> Unit,
-    ) = runBlocking {
+        block: suspend TestScope.(Fixture) -> Unit,
+    ) = runTest(mainDispatcherRule.testDispatcher) {
         val mediaDao = FakeMediaItemDao(initial = items)
         val folderDao = FakeImportedFolderDao(
             initial = listOf(
@@ -140,12 +142,13 @@ class PlayerViewModelTest {
             ),
             mediaDao = mediaDao,
         )
-        val externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val externalScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
         val repository = MediaRepository(
             folderDao = folderDao,
             mediaItemDao = mediaDao,
             externalScope = externalScope,
             tagDao = FakeTagDao(),
+            associationDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
         val viewModel = PlayerViewModel(
             repository = repository,
@@ -155,14 +158,41 @@ class PlayerViewModelTest {
         try {
             block(Fixture(viewModel, mediaDao, repository))
         } finally {
-            externalScope.cancel()
+            viewModel.cancelViewModelScopeAndJoin()
+            externalScope.cancelAndJoinScope()
             PlaybackQueueHandoff.clear()
             ExternalMediaHandoff.clear()
             PlayerExternalMediaProvenance.clearForTest()
         }
     }
 
-    private suspend fun PlayerViewModel.awaitLoaded(): PlayerUiState = withTimeout(5_000L) { uiState.first { !it.isLoading } }
+    private suspend fun PlayerViewModel.awaitLoaded(): PlayerUiState = uiState.first { !it.isLoading }
+
+    private suspend fun PlayerViewModel.useAndCancel(block: suspend (PlayerViewModel) -> Unit) {
+        try {
+            block(this)
+        } finally {
+            cancelViewModelScopeAndJoin()
+        }
+    }
+
+    private fun newStoreViewModel(
+        repository: MediaRepository,
+        store: ViewModelStore,
+        tracked: MutableList<PlayerViewModel>,
+    ): PlayerViewModel {
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = PlayerViewModel(repository = repository, mediaId = 1L) as T
+        }
+        return ViewModelProvider(store, factory)[PlayerViewModel::class.java].also { tracked += it }
+    }
+
+    private fun acquireTestSleepTimer(owner: Any, restoreDispatcher: CoroutineDispatcher): PlayerSleepTimerCoordinator = PlaybackSessionHolder.acquireSleepTimer(
+        owner = owner,
+        storage = NoOpSleepTimerStorage,
+        restoreDispatcher = restoreDispatcher,
+    )
 
     @Test
     fun fallback_loads_natural_sorted_sibling_queue_and_switches_with_repeat_modes() = withPlayer(
@@ -209,26 +239,29 @@ class PlayerViewModelTest {
         resumeRewindMs = 5_000L,
     ) { fixture ->
         PlaybackQueueHandoff.set(listOf(3L, 999L, 1L, 2L), initialMediaId = 1L)
-        val first = PlayerViewModel(fixture.repository, mediaId = 1L, resumeRewindMs = 5_000L)
-        val loaded = first.awaitLoaded()
-        assertEquals(listOf(3L, 1L, 2L), loaded.siblings.map { item -> item.id })
-        assertEquals(1, loaded.currentIndex)
-        assertEquals(1L, loaded.item?.id)
-        assertEquals(15_000L, loaded.startPositionMs)
+        PlayerViewModel(fixture.repository, mediaId = 1L, resumeRewindMs = 5_000L).useAndCancel { first ->
+            val loaded = first.awaitLoaded()
+            assertEquals(listOf(3L, 1L, 2L), loaded.siblings.map { item -> item.id })
+            assertEquals(1, loaded.currentIndex)
+            assertEquals(1L, loaded.item?.id)
+            assertEquals(15_000L, loaded.startPositionMs)
 
-        first.playNext()
-        assertEquals(2L, first.uiState.value.item?.id)
+            first.playNext()
+            assertEquals(2L, first.uiState.value.item?.id)
 
-        val second = PlayerViewModel(fixture.repository, mediaId = 1L, resumeRewindMs = 5_000L)
-        val fallback = second.awaitLoaded()
-        assertEquals(listOf(1L, 2L, 3L), fallback.siblings.map { item -> item.id })
-        assertEquals(0, fallback.currentIndex)
+            PlayerViewModel(fixture.repository, mediaId = 1L, resumeRewindMs = 5_000L).useAndCancel { second ->
+                val fallback = second.awaitLoaded()
+                assertEquals(listOf(1L, 2L, 3L), fallback.siblings.map { item -> item.id })
+                assertEquals(0, fallback.currentIndex)
+            }
 
-        PlaybackQueueHandoff.set(listOf(99L, 100L))
-        val third = PlayerViewModel(fixture.repository, mediaId = 1L, resumeRewindMs = 5_000L)
-        val thirdState = third.awaitLoaded()
-        assertEquals(listOf(1L, 2L, 3L), thirdState.siblings.map { item -> item.id })
-        assertEquals(0, thirdState.currentIndex)
+            PlaybackQueueHandoff.set(listOf(99L, 100L))
+            PlayerViewModel(fixture.repository, mediaId = 1L, resumeRewindMs = 5_000L).useAndCancel { third ->
+                val thirdState = third.awaitLoaded()
+                assertEquals(listOf(1L, 2L, 3L), thirdState.siblings.map { item -> item.id })
+                assertEquals(0, thirdState.currentIndex)
+            }
+        }
     }
 
     @Test
@@ -244,79 +277,82 @@ class PlayerViewModelTest {
                 ),
             )
             PlaybackQueueHandoff.set(listOf(1L))
-            val viewModel = PlayerViewModel(fixture.repository, mediaId = EXTERNAL_MEDIA_ID)
-            val state = viewModel.awaitLoaded()
-            assertEquals(listOf(-1L, -2L), state.siblings.map { item -> item.id })
-            assertEquals(1, state.currentIndex)
-            assertEquals("B", state.item?.title)
-            assertEquals(-1L, state.item?.folderId)
-            assertEquals("https://example.com/b.mp3", state.item?.uri)
-            assertEquals(0L, state.startPositionMs)
-            assertNull(state.loadError)
-            assertNull(PlaybackQueueHandoff.consume())
+            PlayerViewModel(fixture.repository, mediaId = EXTERNAL_MEDIA_ID).useAndCancel { viewModel ->
+                val state = viewModel.awaitLoaded()
+                assertEquals(listOf(-1L, -2L), state.siblings.map { item -> item.id })
+                assertEquals(1, state.currentIndex)
+                assertEquals("B", state.item?.title)
+                assertEquals(-1L, state.item?.folderId)
+                assertEquals("https://example.com/b.mp3", state.item?.uri)
+                assertEquals(0L, state.startPositionMs)
+                assertNull(state.loadError)
+                assertNull(PlaybackQueueHandoff.consume())
 
-            viewModel.recordPositionForItem(externalMediaItemId(0), 5_000L, 60_000L)
-            assertEquals(5_000L, viewModel.sessionResumePositionMs(externalMediaItemId(0)))
-            assertEquals(20_000L, fixture.mediaDao.currentItems().first { item -> item.id == 1L }.positionMs)
+                viewModel.recordPositionForItem(externalMediaItemId(0), 5_000L, 60_000L)
+                assertEquals(5_000L, viewModel.sessionResumePositionMs(externalMediaItemId(0)))
+                assertEquals(20_000L, fixture.mediaDao.currentItems().first { item -> item.id == 1L }.positionMs)
 
-            viewModel.playNext()
-            assertEquals(1, viewModel.uiState.value.currentIndex)
-            viewModel.setRepeatMode(RepeatMode.ALL)
-            viewModel.playNext()
-            assertEquals(0, viewModel.uiState.value.currentIndex)
-            assertEquals("A", viewModel.uiState.value.item?.title)
+                viewModel.playNext()
+                assertEquals(1, viewModel.uiState.value.currentIndex)
+                viewModel.setRepeatMode(RepeatMode.ALL)
+                viewModel.playNext()
+                assertEquals(0, viewModel.uiState.value.currentIndex)
+                assertEquals("A", viewModel.uiState.value.item?.title)
 
-            val beforeReplay = viewModel.uiState.value.playRequestId
-            viewModel.replayCurrent()
-            assertEquals(beforeReplay + 1, viewModel.uiState.value.playRequestId)
-            assertEquals(0L, viewModel.uiState.value.startPositionMs)
+                val beforeReplay = viewModel.uiState.value.playRequestId
+                viewModel.replayCurrent()
+                assertEquals(beforeReplay + 1, viewModel.uiState.value.playRequestId)
+                assertEquals(0L, viewModel.uiState.value.startPositionMs)
+            }
         }
 
         withPlayer(mediaId = EXTERNAL_MEDIA_ID) { fixture ->
             ExternalMediaHandoff.clear()
-            val viewModel = PlayerViewModel(fixture.repository, mediaId = EXTERNAL_MEDIA_ID)
-            val state = viewModel.awaitLoaded()
-            assertEquals(PlayerLoadError.EXTERNAL_MEDIA_MISSING, state.loadError)
-            assertNull(state.item)
-            assertTrue(state.siblings.isEmpty())
+            PlayerViewModel(fixture.repository, mediaId = EXTERNAL_MEDIA_ID).useAndCancel { viewModel ->
+                val state = viewModel.awaitLoaded()
+                assertEquals(PlayerLoadError.EXTERNAL_MEDIA_MISSING, state.loadError)
+                assertNull(state.item)
+                assertTrue(state.siblings.isEmpty())
+            }
         }
     }
 
     @Test
-    fun missing_local_external_file_reports_local_missing_and_network_reports_link_missing() {
+    fun missing_local_external_file_reports_local_missing_and_network_reports_link_missing() = runTest(mainDispatcherRule.testDispatcher) {
         PlayerExternalMediaProvenance.remember("content://media/external/video/9")
-        runBlocking {
-            val mediaDao = FakeMediaItemDao(initial = baseItems())
-            val folderDao = FakeImportedFolderDao(
-                initial = listOf(
-                    ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 1L),
-                ),
-                mediaDao = mediaDao,
-            )
-            val externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-            val repository = MediaRepository(
-                folderDao = folderDao,
-                mediaItemDao = mediaDao,
-                externalScope = externalScope,
-                tagDao = FakeTagDao(),
-            )
-            try {
-                val localMissing = PlayerViewModel(repository, mediaId = EXTERNAL_MEDIA_ID)
+        val mediaDao = FakeMediaItemDao(initial = baseItems())
+        val folderDao = FakeImportedFolderDao(
+            initial = listOf(
+                ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 1L),
+            ),
+            mediaDao = mediaDao,
+        )
+        val externalScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
+        val repository = MediaRepository(
+            folderDao = folderDao,
+            mediaItemDao = mediaDao,
+            externalScope = externalScope,
+            tagDao = FakeTagDao(),
+            associationDispatcher = UnconfinedTestDispatcher(testScheduler),
+        )
+        try {
+            PlayerViewModel(repository, mediaId = EXTERNAL_MEDIA_ID).useAndCancel { localMissing ->
                 assertEquals(
                     PlayerLoadError.EXTERNAL_LOCAL_MEDIA_MISSING,
                     localMissing.awaitLoaded().loadError,
                 )
 
                 PlayerExternalMediaProvenance.remember("https://example.com/lost.mp4")
-                val networkMissing = PlayerViewModel(repository, mediaId = EXTERNAL_MEDIA_ID)
-                assertEquals(
-                    PlayerLoadError.EXTERNAL_MEDIA_MISSING,
-                    networkMissing.awaitLoaded().loadError,
-                )
-            } finally {
-                externalScope.cancel()
-                PlayerExternalMediaProvenance.clearForTest()
+                PlayerViewModel(repository, mediaId = EXTERNAL_MEDIA_ID).useAndCancel { networkMissing ->
+                    assertEquals(
+                        PlayerLoadError.EXTERNAL_MEDIA_MISSING,
+                        networkMissing.awaitLoaded().loadError,
+                    )
+                }
             }
+        } finally {
+            externalScope.cancelAndJoinScope()
+            PlayerExternalMediaProvenance.clearForTest()
         }
     }
 
@@ -562,20 +598,21 @@ class PlayerViewModelTest {
                     startIndex = 0,
                 ),
             )
-            val viewModel = PlayerViewModel(fixture.repository, mediaId = EXTERNAL_MEDIA_ID)
-            val before = viewModel.awaitLoaded()
-            val beforeKey = playerMediaAssociationKey(before.item!!.id, before.item!!.uri)
+            PlayerViewModel(fixture.repository, mediaId = EXTERNAL_MEDIA_ID).useAndCancel { viewModel ->
+                val before = viewModel.awaitLoaded()
+                val beforeKey = playerMediaAssociationKey(before.item!!.id, before.item!!.uri)
 
-            viewModel.loadExternalUrl(newUri, "New", MediaType.AUDIO)
-            val after = viewModel.uiState.value
-            assertEquals(EXTERNAL_MEDIA_ID, after.item?.id)
-            assertEquals(newUri, after.item?.uri)
-            assertEquals("New", after.item?.title)
-            assertEquals(MediaType.AUDIO, after.item?.mediaType)
-            assertEquals(before.playRequestId + 1, after.playRequestId)
-            assertEquals(listOf(newUri), after.siblings.map { it.uri })
-            assertTrue(shouldRestoreMediaAssociation(beforeKey, after.item!!.id, after.item!!.uri))
-            assertFalse(shouldRestoreMediaAssociation(beforeKey, before.item!!.id, before.item!!.uri))
+                viewModel.loadExternalUrl(newUri, "New", MediaType.AUDIO)
+                val after = viewModel.uiState.value
+                assertEquals(EXTERNAL_MEDIA_ID, after.item?.id)
+                assertEquals(newUri, after.item?.uri)
+                assertEquals("New", after.item?.title)
+                assertEquals(MediaType.AUDIO, after.item?.mediaType)
+                assertEquals(before.playRequestId + 1, after.playRequestId)
+                assertEquals(listOf(newUri), after.siblings.map { it.uri })
+                assertTrue(shouldRestoreMediaAssociation(beforeKey, after.item!!.id, after.item!!.uri))
+                assertFalse(shouldRestoreMediaAssociation(beforeKey, before.item!!.id, before.item!!.uri))
+            }
         }
     }
 
@@ -595,31 +632,17 @@ class PlayerViewModelTest {
         mediaId = 1L,
     ) { fixture ->
         PlaybackSessionHolder.resetForTest()
+        val viewModels = mutableListOf<PlayerViewModel>()
+        val restoreDispatcher = UnconfinedTestDispatcher(testScheduler)
         try {
-            fun newStoreViewModel(store: ViewModelStore): PlayerViewModel {
-                val factory = object : ViewModelProvider.Factory {
-                    @Suppress("UNCHECKED_CAST")
-                    override fun <T : ViewModel> create(modelClass: Class<T>): T = PlayerViewModel(repository = fixture.repository, mediaId = 1L) as T
-                }
-                return ViewModelProvider(store, factory)[PlayerViewModel::class.java]
-            }
-            fun acquireSleepTimer(owner: Any) = PlaybackSessionHolder.acquireSleepTimer(
-                owner = owner,
-                storage = NoOpSleepTimerStorage,
-                restoreDispatcher = Dispatchers.Unconfined,
-            )
-
             val reclaimStore = ViewModelStore()
-            val reclaimViewModel = newStoreViewModel(reclaimStore)
+            val reclaimViewModel = newStoreViewModel(fixture.repository, reclaimStore, viewModels)
             reclaimViewModel.awaitLoaded()
             val sharedCoordinator = reclaimViewModel.sleepTimer
-            reclaimViewModel.recordHostActivityDestroyState(
-                isChangingConfigurations = false,
-                isFinishing = false,
-            )
+            reclaimViewModel.recordHostActivityDestroyState(isChangingConfigurations = false, isFinishing = false)
             reclaimStore.clear()
             val probeOwner = Any()
-            val probedCoordinator = acquireSleepTimer(probeOwner)
+            val probedCoordinator = acquireTestSleepTimer(probeOwner, restoreDispatcher)
             assertSame(
                 "系统回收后台 Activity 未 finish，共享睡眠定时协调器必须保留",
                 sharedCoordinator,
@@ -628,16 +651,13 @@ class PlayerViewModelTest {
             PlaybackSessionHolder.releaseSleepTimer(probeOwner, keepSession = true)
 
             val finishStore = ViewModelStore()
-            val finishViewModel = newStoreViewModel(finishStore)
+            val finishViewModel = newStoreViewModel(fixture.repository, finishStore, viewModels)
             finishViewModel.awaitLoaded()
             val finishingCoordinator = finishViewModel.sleepTimer
-            finishViewModel.recordHostActivityDestroyState(
-                isChangingConfigurations = false,
-                isFinishing = true,
-            )
+            finishViewModel.recordHostActivityDestroyState(isChangingConfigurations = false, isFinishing = true)
             finishStore.clear()
             val afterFinishOwner = Any()
-            val afterFinishCoordinator = acquireSleepTimer(afterFinishOwner)
+            val afterFinishCoordinator = acquireTestSleepTimer(afterFinishOwner, restoreDispatcher)
             assertNotSame(
                 "Activity 真正 finish 时必须释放共享睡眠定时会话",
                 finishingCoordinator,
@@ -646,13 +666,13 @@ class PlayerViewModelTest {
             PlaybackSessionHolder.releaseSleepTimer(afterFinishOwner)
 
             val exitStore = ViewModelStore()
-            val exitViewModel = newStoreViewModel(exitStore)
+            val exitViewModel = newStoreViewModel(fixture.repository, exitStore, viewModels)
             exitViewModel.awaitLoaded()
             val exitCoordinator = exitViewModel.sleepTimer
             exitViewModel.markUserExit()
             exitStore.clear()
             val afterExitOwner = Any()
-            val afterExitCoordinator = acquireSleepTimer(afterExitOwner)
+            val afterExitCoordinator = acquireTestSleepTimer(afterExitOwner, restoreDispatcher)
             assertNotSame(
                 "错误页返回或系统返回显式登记用户退出后，onCleared 必须清理共享睡眠定时会话",
                 exitCoordinator,
@@ -660,6 +680,7 @@ class PlayerViewModelTest {
             )
             PlaybackSessionHolder.releaseSleepTimer(afterExitOwner)
         } finally {
+            viewModels.asReversed().forEach { it.cancelViewModelScopeAndJoin() }
             PlaybackSessionHolder.resetForTest()
         }
     }
@@ -668,17 +689,10 @@ class PlayerViewModelTest {
     fun kept_background_session_retains_queue_commands_until_session_end_or_foreground_restore() = withPlayer(mediaId = 1L) { fixture ->
         PlaybackQueueCommands.clearForTest()
         PlaybackSessionHolder.resetForTest()
+        val viewModels = mutableListOf<PlayerViewModel>()
         try {
-            fun newStoreViewModel(store: ViewModelStore): PlayerViewModel {
-                val factory = object : ViewModelProvider.Factory {
-                    @Suppress("UNCHECKED_CAST")
-                    override fun <T : ViewModel> create(modelClass: Class<T>): T = PlayerViewModel(repository = fixture.repository, mediaId = 1L) as T
-                }
-                return ViewModelProvider(store, factory)[PlayerViewModel::class.java]
-            }
-
             val reclaimStore = ViewModelStore()
-            val reclaimed = newStoreViewModel(reclaimStore)
+            val reclaimed = newStoreViewModel(fixture.repository, reclaimStore, viewModels)
             reclaimed.awaitLoaded()
             assertTrue(PlaybackQueueCommands.canGoNext())
             reclaimed.recordHostActivityDestroyState(
@@ -700,7 +714,7 @@ class PlayerViewModelTest {
             )
 
             val secondStore = ViewModelStore()
-            val second = newStoreViewModel(secondStore)
+            val second = newStoreViewModel(fixture.repository, secondStore, viewModels)
             second.awaitLoaded()
             assertTrue(PlaybackQueueCommands.canGoNext())
             second.recordHostActivityDestroyState(
@@ -711,7 +725,7 @@ class PlayerViewModelTest {
             assertTrue(PlaybackQueueCommands.canGoNext())
 
             val foregroundStore = ViewModelStore()
-            val foreground = newStoreViewModel(foregroundStore)
+            val foreground = newStoreViewModel(fixture.repository, foregroundStore, viewModels)
             foreground.awaitLoaded()
             assertTrue(
                 "恢复前台的新 ViewModel 注册处理器并注销保留旧处理器，队列命令仍可用",
@@ -727,13 +741,14 @@ class PlayerViewModelTest {
                 PlaybackQueueCommands.canGoNext(),
             )
         } finally {
+            viewModels.asReversed().forEach { it.cancelViewModelScopeAndJoin() }
             PlaybackQueueCommands.clearForTest()
             PlaybackSessionHolder.resetForTest()
         }
     }
 
     @Test
-    fun remove_current_media_from_library_dedupes_inflight_same_media_and_releases_after_completion() = runBlocking {
+    fun remove_current_media_from_library_dedupes_inflight_same_media_and_releases_after_completion() = runTest(mainDispatcherRule.testDispatcher) {
         val mediaDao = FakeMediaItemDao(initial = baseItems())
         val blockingDao = object : MediaItemDao by mediaDao {
             val deleteStarted = CompletableDeferred<Unit>()
@@ -752,12 +767,13 @@ class PlayerViewModelTest {
             ),
             mediaDao = mediaDao,
         )
-        val externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val externalScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
         val repository = MediaRepository(
             folderDao = folderDao,
             mediaItemDao = blockingDao,
             externalScope = externalScope,
             tagDao = FakeTagDao(),
+            associationDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
         val viewModel = PlayerViewModel(repository = repository, mediaId = 1L)
         try {
@@ -792,7 +808,8 @@ class PlayerViewModelTest {
             assertNull(viewModel.mediaRemovalState.value.removedMediaId)
         } finally {
             blockingDao.releaseDelete.complete(Unit)
-            externalScope.cancel()
+            viewModel.cancelViewModelScopeAndJoin()
+            externalScope.cancelAndJoinScope()
         }
     }
 
@@ -846,13 +863,10 @@ class PlayerViewModelTest {
     fun configuration_change_keeps_shared_session_and_queue_handler() = withPlayer(mediaId = 1L) { fixture ->
         PlaybackQueueCommands.clearForTest()
         PlaybackSessionHolder.resetForTest()
+        val viewModels = mutableListOf<PlayerViewModel>()
         try {
             val store = ViewModelStore()
-            val factory = object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = PlayerViewModel(repository = fixture.repository, mediaId = 1L) as T
-            }
-            val viewModel = ViewModelProvider(store, factory)[PlayerViewModel::class.java]
+            val viewModel = newStoreViewModel(fixture.repository, store, viewModels)
             viewModel.awaitLoaded()
             val coordinator = viewModel.sleepTimer
             viewModel.recordHostActivityDestroyState(
@@ -865,7 +879,7 @@ class PlayerViewModelTest {
             val probed = PlaybackSessionHolder.acquireSleepTimer(
                 owner = probeOwner,
                 storage = NoOpSleepTimerStorage,
-                restoreDispatcher = Dispatchers.Unconfined,
+                restoreDispatcher = UnconfinedTestDispatcher(testScheduler),
             )
             assertSame(
                 "配置重建（即使 isFinishing=true）必须保留共享睡眠定时会话",
@@ -878,6 +892,7 @@ class PlayerViewModelTest {
             )
             PlaybackSessionHolder.releaseSleepTimer(probeOwner)
         } finally {
+            viewModels.asReversed().forEach { it.cancelViewModelScopeAndJoin() }
             PlaybackQueueCommands.clearForTest()
             PlaybackSessionHolder.resetForTest()
         }
