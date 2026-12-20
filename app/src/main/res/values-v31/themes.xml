@@ -10,74 +10,27 @@
         <item name="android:windowLightNavigationBar">true</item>
     </style>
 
-    <style name="Theme.OneFrame.ZincLight" parent="Theme.OneFrame">
-        <item name="android:windowBackground">@color/startup_zinc_light</item>
-        <item name="android:windowSplashScreenBackground">@color/startup_zinc_light</item>
+    <style name="Theme.OneFrame.Light" parent="Theme.OneFrame">
+        <item name="android:windowBackground">@color/startup_light</item>
+        <item name="android:windowSplashScreenBackground">@color/startup_light</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:colorEdgeEffect">@color/theme_accent_zinc_light</item>
+        <item name="android:colorEdgeEffect">@color/theme_accent_light</item>
     </style>
 
-    <style name="Theme.OneFrame.ZincDark" parent="Theme.OneFrame">
-        <item name="android:windowBackground">@color/startup_zinc_dark</item>
-        <item name="android:windowSplashScreenBackground">@color/startup_zinc_dark</item>
+    <style name="Theme.OneFrame.Dark" parent="Theme.OneFrame">
+        <item name="android:windowBackground">@color/startup_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/startup_dark</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:colorEdgeEffect">@color/theme_accent_zinc_dark</item>
+        <item name="android:colorEdgeEffect">@color/theme_accent_dark</item>
     </style>
 
-    <style name="Theme.OneFrame.PaperCinnabar" parent="Theme.OneFrame">
-        <item name="android:windowBackground">@color/startup_paper_cinnabar</item>
-        <item name="android:windowSplashScreenBackground">@color/startup_paper_cinnabar</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:colorEdgeEffect">@color/theme_accent_paper_cinnabar</item>
-    </style>
-
-    <style name="Theme.OneFrame.InkGilt" parent="Theme.OneFrame">
-        <item name="android:windowBackground">@color/startup_ink_gilt</item>
-        <item name="android:windowSplashScreenBackground">@color/startup_ink_gilt</item>
+    <style name="Theme.OneFrame.Black" parent="Theme.OneFrame">
+        <item name="android:windowBackground">@color/startup_black</item>
+        <item name="android:windowSplashScreenBackground">@color/startup_black</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:colorEdgeEffect">@color/theme_accent_ink_gilt</item>
-    </style>
-
-    <style name="Theme.OneFrame.PinePersimmon" parent="Theme.OneFrame">
-        <item name="android:windowBackground">@color/startup_pine_persimmon</item>
-        <item name="android:windowSplashScreenBackground">@color/startup_pine_persimmon</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:colorEdgeEffect">@color/theme_accent_pine_persimmon</item>
-    </style>
-
-    <style name="Theme.OneFrame.MoonBamboo" parent="Theme.OneFrame">
-        <item name="android:windowBackground">@color/startup_moon_bamboo</item>
-        <item name="android:windowSplashScreenBackground">@color/startup_moon_bamboo</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:colorEdgeEffect">@color/theme_accent_moon_bamboo</item>
-    </style>
-
-    <style name="Theme.OneFrame.RosePlum" parent="Theme.OneFrame">
-        <item name="android:windowBackground">@color/startup_rose_plum</item>
-        <item name="android:windowSplashScreenBackground">@color/startup_rose_plum</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:colorEdgeEffect">@color/theme_accent_rose_plum</item>
-    </style>
-
-    <style name="Theme.OneFrame.NightBerry" parent="Theme.OneFrame">
-        <item name="android:windowBackground">@color/startup_night_berry</item>
-        <item name="android:windowSplashScreenBackground">@color/startup_night_berry</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:colorEdgeEffect">@color/theme_accent_night_berry</item>
-    </style>
-    <style name="Theme.OneFrame.AmoledBlack" parent="Theme.OneFrame">
-        <item name="android:windowBackground">@color/startup_amoled_black</item>
-        <item name="android:windowSplashScreenBackground">@color/startup_amoled_black</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:colorEdgeEffect">@color/theme_accent_amoled_black</item>
+        <item name="android:colorEdgeEffect">@color/theme_accent_black</item>
     </style>
 </resources>

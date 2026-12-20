@@ -37,6 +37,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.up
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -63,7 +64,7 @@ class FoundationComponentsUiTest {
 
     private fun setThemedContent(content: @Composable () -> Unit) {
         composeRule.setContent {
-            OneFrameTheme {
+            OneFrameTheme(appearance = AppAppearance()) {
                 CompositionLocalProvider(LocalAppHaptics provides recordingController) {
                     content()
                 }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、focusable、interaction.MutableInteractionSource、selection.toggleable、布局、FlowRow、IntrinsicSize、fillMaxHeight、selectable/selectableGroup）与 ui.draw.drawWithContent、ui.geometry（CornerRadius、Offset、Size）、ui.graphics（Color、Outline、Shape、drawscope.DrawScope、drawscope.Stroke）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Text）、图标 AppIcons（Check、ChevronRight）与 Dp、LocalDensity、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.focus（FocusDirection、FocusRequester、focusProperties、focusRequester、onFocusChanged）、LocalFocusManager、runtime（LaunchedEffect、remember、rememberUpdatedState、withFrameNanos）、语义（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、heading、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string 的 settings_* 与 components_loading 字符串资源；依赖 domain（AppIconStyle、AppThemeId、FontScaleOption、FontScalePolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppButton、AppButtonOptions、AppButtonVariant、AppCardContainer、AppClickableSurface、AppSpinner、AppSpinnerDefaults、AppSwitch、ChoiceChip、HapticTier、LocalAppHaptics、appFocusRingForShape、rememberTelevisionOrKeyboardInput）与 ui.theme（AppAccentId、AppSpacing、AppIconSize、AppComponentTokens、AppTextStyles、AppThemeMode、AppTransparent、Motion、Spacing、appDesignPalette、tabular、rememberAppFocusIndicationForShape）；焦点控件复用 ui.components 的 AppFocusIconButton
-[OUTPUT]: 导出 SettingsEntryRow（概览行与二级页入口行共用唯一实现，支持 modifier 与 horizontalPadding）、SettingsCard、SettingLabel（item 标题 + heading 语义 + caption 常显说明）、SettingsGroupHeading（卡片内一级分组标题：heading 17/600 textPrimary + heading 语义）、SwitchRow（行级 toggleable 整行开关 + AppSwitch 仅视觉与指针点击）、LanguagePreferenceSection、FontScaleSection、AppIconStyleSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件与 internal 纯规则 settingsSummaryMaxLines（字体倍率 ≥1.3× 两行、常规单行）、appIconStyleGridColumns（字体倍率 ≥1.3× 降为单列）
-[POS]: ui/settings 的设置页控件层。字阶统一走 AppTextStyles：分组标题 heading 17/600、条目标题与子项标题 item 15/500、说明文字 caption 13/400 textSecondary、统计与计数等宽数字用 tabular()。SettingsEntryRow 经透明 AppClickableSurface（shapes.medium 焦点环、无外框）提供概览行与二级页入口行唯一实现，统一 AppSettingsLayout.menuRowMinHeight 56dp 最小高度、item 标题最多两行省略、caption textSecondary 摘要按 settingsSummaryMaxLines 单行/两行省略、caption 等宽计数 textSecondary 与 RTL 镜像 Chevron（AppIconSize.s20、textSecondary）；SettingsCard 经 AppCardContainer 无描边无投影静态容器承载，默认内边距 horizontal Spacing.s16 与 vertical Spacing.s12；BackupSection 自带横向 Spacing.s16 内边距，进行中状态行用 body textSecondary，结果经全局 AppNoticeBus 投递；selectableCardBorder 用 appDesignPalette.accent/borderControl 并以 Motion.microSpring 弹簧过渡、在下沉绘制阶段读取动画 State；设置卡网格按 appIconStyleGridColumns 决定排布（常规三列等高、字体倍率 ≥1.3× 单列横向卡），卡片标签用 item，选中态在右上角叠加 appDesignPalette.accent/onAccent Check 徽标，禁用外观使用 appDesignPalette.borderHairline 描边与 textTertiary 标签色并保留可聚焦焦点节点；切换应用图标状态行用 body textSecondary 与 polite liveRegion；SettingLabel 标题使用 item 并带 heading 语义，SettingsGroupHeading 使用 heading 17/600 textPrimary 区分界面语言与媒体轨道语言分组，AppLanguageSection 只渲染一条 caption textSecondary 说明与选项芯片；SwitchRow 以行级 toggleable(value, role = Role.Switch, onValueChange) 包裹 padding 形成整行热区与唯一开关语义节点并触发 SELECT 触觉；AppSwitch 仍接收指针点击，但经 clearAndSetSemantics 清空语义且 focusProperties { canFocus = false } 不参与焦点停靠，标题 item、说明 caption textSecondary，不使用 Material3 Switch；本文件不持有设置页状态，所有状态经参数与回调传入。
+[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、focusable、interaction.MutableInteractionSource、selection.toggleable、布局、FlowRow、IntrinsicSize、fillMaxHeight、selectable/selectableGroup）与 ui.draw.drawWithContent、ui.geometry（CornerRadius、Offset、Size）、ui.graphics（Color、Outline、Shape、drawscope.DrawScope、drawscope.Stroke）、ui.graphics.vector.ImageVector、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Text）、图标 AppIcons（Check、ChevronRight、Download、Info、Library、PlayArrow、Subtitles）与 Dp、LocalDensity、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.focus（FocusDirection、FocusRequester、focusProperties、focusRequester、onFocusChanged）、LocalFocusManager、runtime（LaunchedEffect、remember、rememberUpdatedState、withFrameNanos）、语义（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、heading、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string 的 settings_* 与 components_loading 字符串资源；依赖 domain（AppAccentId、AppIconStyle、AppThemeMode、FontScaleOption、FontScalePolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppButton、AppButtonOptions、AppButtonVariant、AppCardContainer、AppClickableSurface、AppSpinner、AppSpinnerDefaults、AppSwitch、ChoiceChip、HapticTier、LocalAppHaptics、appFocusRingForShape、rememberTelevisionOrKeyboardInput）与 ui.theme（AppRadii、AppSpacing、AppIconSize、AppComponentTokens、AppTextStyles、AppTransparent、Motion、Spacing、appDesignPalette、tabular、rememberAppFocusIndicationForShape）；焦点控件复用 ui.components 的 AppFocusIconButton
+[OUTPUT]: 导出 SettingsEntryRowContent（标题、说明、右侧计数与可选前置图标聚合数据类）、SettingsEntryRow（概览行与二级页入口行共用唯一实现，接收 SettingsEntryRowContent 与 modifier、horizontalPadding，可选 leadingIcon 强调色圆形图标）、settingsPageLeadingIcon（设置入口到语义图标映射，无明确语义返回 null）、SettingsCard、SettingLabel（item 标题 + heading 语义 + caption 常显说明）、SettingsGroupHeading（卡片内一级分组标题：heading 17/600 textPrimary + heading 语义）、SwitchRow（行级 toggleable 整行开关 + AppSwitch 仅视觉与指针点击）、LanguagePreferenceSection、FontScaleSection、AppIconStyleSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件与 internal 纯规则 settingsSummaryMaxLines（字体倍率 ≥1.3× 两行、常规单行）、appIconStyleGridColumns（字体倍率 ≥1.3× 降为单列）
+[POS]: ui/settings 的设置页控件层。字阶统一走 AppTextStyles：分组标题 heading 17/600、条目标题与子项标题 item 15/500、说明文字 caption 13/400 textSecondary、统计与计数等宽数字用 tabular()。SettingsEntryRow 经透明 AppClickableSurface（shapes.medium 焦点环、无外框）提供概览行与二级页入口行唯一实现，统一 AppSettingsLayout.menuRowMinHeight 56dp 最小高度、item 标题最多两行省略、caption textSecondary 摘要按 settingsSummaryMaxLines 单行/两行省略、caption 等宽计数 textSecondary 与 RTL 镜像 Chevron（AppIconSize.s20、textSecondary），概览行经 SettingsEntryRowContent.leadingIcon 传入 32dp 圆形 accentSoft 底 + AppIconSize.control accent 图标作纯视觉前导，前置图标与右侧计数拆为私有 EntryRowLeadingIcon、EntryRowTrailingCount 辅助组合函数；SettingsCard 经 AppCardContainer 无描边无投影静态容器承载，默认内边距 horizontal Spacing.s16 与 vertical Spacing.s12；BackupSection 自带横向 Spacing.s16 内边距，进行中状态行用 body textSecondary，结果经全局 AppNoticeBus 投递；selectableCardBorder 用 appDesignPalette.accent/borderControl 并以 Motion.microSpring 弹簧过渡、在下沉绘制阶段读取动画 State；设置卡网格按 appIconStyleGridColumns 决定排布（常规三列等高、字体倍率 ≥1.3× 单列横向卡），卡片标签用 item，选中态在右上角叠加 appDesignPalette.accent/onAccent Check 徽标，禁用外观使用 appDesignPalette.borderHairline 描边与 textTertiary 标签色并保留可聚焦焦点节点；切换应用图标状态行用 body textSecondary 与 polite liveRegion；SettingLabel 标题使用 item 并带 heading 语义，SettingsGroupHeading 使用 heading 17/600 textPrimary 区分界面语言与媒体轨道语言分组，AppLanguageSection 只渲染一条 caption textSecondary 说明与选项芯片；SwitchRow 以行级 toggleable(value, role = Role.Switch, onValueChange) 包裹 padding 形成整行热区与唯一开关语义节点并触发 SELECT 触觉；AppSwitch 仍接收指针点击，但经 clearAndSetSemantics 清空语义且 focusProperties { canFocus = false } 不参与焦点停靠，标题 item、说明 caption textSecondary，不使用 Material3 Switch；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -87,9 +88,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppIconStyle
 import com.liyifan.oneframe.domain.AppLanguage
 import com.liyifan.oneframe.domain.AppLanguagePolicy
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.FontScaleOption
 import com.liyifan.oneframe.domain.FontScalePolicy
 import com.liyifan.oneframe.domain.SettingsCodec
@@ -106,15 +109,14 @@ import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.LocalAppHaptics
 import com.liyifan.oneframe.ui.components.appFocusRingForShape
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
-import com.liyifan.oneframe.ui.theme.AppAccentId
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSettingsLayout
 import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppTextStyles
-import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.AppTransparent
 import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -135,16 +137,37 @@ internal fun settingsSummaryMaxLines(fontScale: Float): Int = if (fontScale >= F
 /** 应用图标样式网格列数：字体倍率 ≥ FontScaleOption.XLARGE.scale（1.3×）降为单列，避免大字号标签截断。 */
 internal fun appIconStyleGridColumns(fontScale: Float): Int = if (fontScale >= FontScaleOption.XLARGE.scale) 1 else AppIconStyle.entries.size
 
-/** 设置页概览行与二级页入口行共用唯一实现：可选前置图标、标题/说明、右侧计数、RTL 镜像箭头与 56dp 最小高度。 */
+/** 设置入口图标按语义选取；外观与手势在 AppIcons 中没有含义唯一的图标，返回 null 不硬凑。 */
+internal fun settingsPageLeadingIcon(page: SettingsPage): ImageVector? = when (page) {
+    SettingsPage.APPEARANCE -> AppIcons.Palette
+    SettingsPage.GESTURES -> AppIcons.Hand
+    SettingsPage.PLAYBACK -> AppIcons.PlayArrow
+    SettingsPage.SUBTITLES -> AppIcons.Subtitles
+    SettingsPage.LIBRARY -> AppIcons.Library
+    SettingsPage.UPDATES -> AppIcons.Download
+    SettingsPage.ABOUT -> AppIcons.Info
+    SettingsPage.OVERVIEW -> null
+}
+
+/** 设置入口行前置图标容器直径（32dp）：与空态图标档同尺寸，纯装饰不承载点击。 */
+private val EntryRowLeadingIconContainerSize: Dp = AppIconSize.empty
+
+/** 入口行内容：标题、说明、右侧计数与可选前置图标聚合为单一数据类。 */
+internal data class SettingsEntryRowContent(
+    val title: String,
+    val subtitle: String,
+    val trailingCount: String? = null,
+    val leadingIcon: ImageVector? = null,
+)
+
+/** 设置页概览行与二级页入口行共用唯一实现：可选前置强调色圆形图标、标题/说明、右侧计数、RTL 镜像箭头与 56dp 最小高度。 */
 @Composable
 internal fun SettingsEntryRow(
-    title: String,
-    subtitle: String,
-    trailingCount: String?,
+    content: SettingsEntryRowContent,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     verticalPadding: Dp = Spacing.s12,
     horizontalPadding: Dp = AppSettingsLayout.entryRowPaddingHorizontal,
-    modifier: Modifier = Modifier,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val summaryMaxLines = settingsSummaryMaxLines(LocalDensity.current.fontScale)
@@ -163,9 +186,12 @@ internal fun SettingsEntryRow(
                 .padding(horizontal = horizontalPadding, vertical = verticalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (content.leadingIcon != null) {
+                EntryRowLeadingIcon(content.leadingIcon)
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = title,
+                    text = content.title,
                     style = AppTextStyles.item,
                     color = appDesignPalette.textPrimary,
                     maxLines = 2,
@@ -173,22 +199,15 @@ internal fun SettingsEntryRow(
                 )
                 Spacer(Modifier.height(AppSpacing.tightGap))
                 Text(
-                    text = subtitle,
+                    text = content.subtitle,
                     style = AppTextStyles.caption,
                     color = appDesignPalette.textSecondary,
                     maxLines = summaryMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (trailingCount != null) {
-                Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
-                Text(
-                    text = trailingCount,
-                    style = AppTextStyles.caption.tabular(),
-                    color = appDesignPalette.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            if (content.trailingCount != null) {
+                EntryRowTrailingCount(content.trailingCount)
             }
             Spacer(Modifier.width(Spacing.s4))
             Icon(
@@ -204,16 +223,49 @@ internal fun SettingsEntryRow(
 }
 
 @Composable
+private fun EntryRowLeadingIcon(leadingIcon: ImageVector) {
+    Box(
+        modifier = Modifier
+            .size(EntryRowLeadingIconContainerSize)
+            .clip(AppRadii.pill)
+            .background(appDesignPalette.accentSoft),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = leadingIcon,
+            contentDescription = null,
+            tint = appDesignPalette.accent,
+            modifier = Modifier.size(AppIconSize.control),
+        )
+    }
+    Spacer(Modifier.width(AppSpacing.inlineGap))
+}
+
+@Composable
+private fun EntryRowTrailingCount(trailingCount: String) {
+    Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
+    Text(
+        text = trailingCount,
+        style = AppTextStyles.caption.tabular(),
+        color = appDesignPalette.textSecondary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
 internal fun TagsEntryRow(
     tagCount: Int?,
     onClick: () -> Unit,
 ) {
     SettingsEntryRow(
-        title = stringResource(R.string.settings_tags_entry_title),
-        subtitle = stringResource(R.string.settings_tags_entry_subtitle),
-        trailingCount = tagCount?.let {
-            pluralStringResource(R.plurals.settings_tags_count_format, it, it)
-        },
+        content = SettingsEntryRowContent(
+            title = stringResource(R.string.settings_tags_entry_title),
+            subtitle = stringResource(R.string.settings_tags_entry_subtitle),
+            trailingCount = tagCount?.let {
+                pluralStringResource(R.plurals.settings_tags_count_format, it, it)
+            },
+        ),
         onClick = onClick,
     )
 }
@@ -224,11 +276,13 @@ internal fun HiddenMediaEntryRow(
     onClick: () -> Unit,
 ) {
     SettingsEntryRow(
-        title = stringResource(R.string.settings_hidden_entry_title),
-        subtitle = stringResource(R.string.settings_hidden_entry_subtitle),
-        trailingCount = hiddenCount?.let {
-            pluralStringResource(R.plurals.settings_hidden_count_format, it, it)
-        },
+        content = SettingsEntryRowContent(
+            title = stringResource(R.string.settings_hidden_entry_title),
+            subtitle = stringResource(R.string.settings_hidden_entry_subtitle),
+            trailingCount = hiddenCount?.let {
+                pluralStringResource(R.plurals.settings_hidden_count_format, it, it)
+            },
+        ),
         onClick = onClick,
     )
 }
@@ -236,9 +290,10 @@ internal fun HiddenMediaEntryRow(
 @Composable
 internal fun AboutEntryRow(onClick: () -> Unit) {
     SettingsEntryRow(
-        title = stringResource(R.string.settings_about_entry_title),
-        subtitle = stringResource(R.string.settings_about_entry_subtitle),
-        trailingCount = null,
+        content = SettingsEntryRowContent(
+            title = stringResource(R.string.settings_about_entry_title),
+            subtitle = stringResource(R.string.settings_about_entry_subtitle),
+        ),
         onClick = onClick,
         verticalPadding = AppSettingsLayout.entryRowPaddingVertical,
     )

@@ -28,14 +28,14 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.player.gesture.PlayerGestureUiState
-import com.liyifan.oneframe.ui.theme.AppAccentId
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppDesignSelection
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,7 +75,7 @@ class PlayerSpeedLockRingTest {
     private fun setFeedbackStack(initial: PlayerGestureUiState): MutableState<PlayerGestureUiState> {
         val state = mutableStateOf(initial)
         composeRule.setContent {
-            OneFrameTheme(selection = AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER)) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     val gesture = state.value
                     PlayerGestureFeedbackStack(
@@ -306,7 +306,7 @@ class PlayerSpeedLockRingTest {
         val guideVisible = mutableStateOf(false)
         val lockInProgress = mutableStateOf(false)
         composeRule.setContent {
-            OneFrameTheme(selection = AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER)) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     PlayerGestureFeedbackStack(
                         state = PlayerGestureFeedbackState(

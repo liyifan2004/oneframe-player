@@ -66,24 +66,6 @@ object AndroidUserFacingStrings {
 
 @StringRes
 private fun stringResourceId(key: DomainStringKey): Int = when (key) {
-    DomainStringKey.THEME_ZINC_LIGHT_TITLE -> R.string.settings_theme_zinc_light_title
-    DomainStringKey.THEME_ZINC_LIGHT_DESCRIPTION -> R.string.settings_theme_zinc_light_description
-    DomainStringKey.THEME_ZINC_DARK_TITLE -> R.string.settings_theme_zinc_dark_title
-    DomainStringKey.THEME_ZINC_DARK_DESCRIPTION -> R.string.settings_theme_zinc_dark_description
-    DomainStringKey.THEME_PAPER_CINNABAR_TITLE -> R.string.settings_theme_paper_cinnabar_title
-    DomainStringKey.THEME_PAPER_CINNABAR_DESCRIPTION -> R.string.settings_theme_paper_cinnabar_description
-    DomainStringKey.THEME_INK_GILT_TITLE -> R.string.settings_theme_ink_gilt_title
-    DomainStringKey.THEME_INK_GILT_DESCRIPTION -> R.string.settings_theme_ink_gilt_description
-    DomainStringKey.THEME_PINE_PERSIMMON_TITLE -> R.string.settings_theme_pine_persimmon_title
-    DomainStringKey.THEME_PINE_PERSIMMON_DESCRIPTION -> R.string.settings_theme_pine_persimmon_description
-    DomainStringKey.THEME_MOON_BAMBOO_TITLE -> R.string.settings_theme_moon_bamboo_title
-    DomainStringKey.THEME_MOON_BAMBOO_DESCRIPTION -> R.string.settings_theme_moon_bamboo_description
-    DomainStringKey.THEME_ROSE_PLUM_TITLE -> R.string.settings_theme_rose_plum_title
-    DomainStringKey.THEME_ROSE_PLUM_DESCRIPTION -> R.string.settings_theme_rose_plum_description
-    DomainStringKey.THEME_NIGHT_BERRY_TITLE -> R.string.settings_theme_night_berry_title
-    DomainStringKey.THEME_NIGHT_BERRY_DESCRIPTION -> R.string.settings_theme_night_berry_description
-    DomainStringKey.THEME_AMOLED_BLACK_TITLE -> R.string.settings_theme_amoled_black_title
-    DomainStringKey.THEME_AMOLED_BLACK_DESCRIPTION -> R.string.settings_theme_amoled_black_description
     DomainStringKey.FONT_SIZE_SMALL -> R.string.settings_font_size_small
     DomainStringKey.FONT_SIZE_STANDARD -> R.string.settings_font_size_standard
     DomainStringKey.FONT_SIZE_LARGE -> R.string.settings_font_size_large

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、@Config、@GraphicsMode）、android.app.Application、Compose foundation（Box、requiredWidth）、Compose runtime.CompositionLocalProvider、Compose ui.platform.LocalDensity、Compose unit.Density、Compose UI Test（createComposeRule、onNodeWithText、fetchSemanticsNode）、Compose semantics（SemanticsActions、getOrNull）、Compose text（TextLayoutResult、TextOverflow）、Compose unit.dp、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、AppIcons、主源码 SelectionActionBar、SelectionActionBarButton 与 SELECTION_ACTION_BAR_COUNT_MAX_LINES、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、@Config、@GraphicsMode）、android.app.Application、Compose foundation（Box、requiredWidth）、Compose runtime.CompositionLocalProvider、Compose ui.platform.LocalDensity、Compose unit.Density、Compose UI Test（createComposeRule、onNodeWithText、fetchSemanticsNode）、Compose semantics（SemanticsActions、getOrNull）、Compose text（TextLayoutResult、TextOverflow）、Compose unit.dp、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、AppIcons、主源码 SelectionActionBar、SelectionActionBarButton 与 SELECTION_ACTION_BAR_COUNT_MAX_LINES、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 SelectionActionBarLayoutTest（数量文本行数上限 2 且溢出省略、2.0× 字号 360dp 窄屏带四个操作按钮时「已选 12 项」两行完整不截断，2 个用例）
 [POS]: test/ui/components 的 SelectionActionBar 数量文本布局测试。以真实 Compose 排版结果断言行数上限与窄屏大字号可读性，不依赖源码字符串或截图。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -21,11 +21,11 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
-import com.liyifan.oneframe.ui.theme.AppAccentId
-import com.liyifan.oneframe.ui.theme.AppDesignSelection
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,7 +55,7 @@ class SelectionActionBarLayoutTest {
                 LocalDensity provides Density(density = baseDensity.density, fontScale = systemFontScale),
             ) {
                 OneFrameTheme(
-                    selection = AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.AMBER),
+                    appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER),
                 ) {
                     Box(modifier = Modifier.requiredWidth(widthDp.dp)) {
                         SelectionActionBar(countText = countText) {

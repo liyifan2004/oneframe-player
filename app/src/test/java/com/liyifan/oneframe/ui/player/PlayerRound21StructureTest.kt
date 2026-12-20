@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 MainActivity.buildStartupContentState 与 domain.AppThemeId；读取 ui/player、MainActivity.kt 与中英 strings_player.xml
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 MainActivity.buildStartupContentState 与 domain（AppAppearance、AppThemeMode、AppAccentId）；读取 ui/player、MainActivity.kt 与中英 strings_player.xml
 [OUTPUT]: 导出 PlayerRound21StructureTest（移除当前媒体弹窗进行中状态、防重复提交与可逆移除路径门禁、播放器文案分隔符模板化、录屏弹窗焦点归还可见主播放键、配置重建首帧主题读取内存设置与启动状态纯规则）
 [POS]: test/ui/player 的第二十一轮验收结构门禁。经词法遮蔽锁定移除弹窗进度态、可见焦点归还、分隔符资源化与启动主题缓存刷新。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -8,7 +8,9 @@
 package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.buildStartupContentState
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -207,24 +209,40 @@ class PlayerRound21StructureTest {
     @Test
     fun startup_content_state_resolves_theme_and_font_scale_from_live_settings() {
         val lightState = buildStartupContentState(
-            themeId = AppThemeId.PAPER_CINNABAR,
-            followSystemTheme = true,
+            appearance = AppAppearance(mode = AppThemeMode.SYSTEM, accent = AppAccentId.BERRY),
             fontScale = 1.25f,
             systemDark = true,
         )
-        assertEquals(AppThemeId.INK_GILT, lightState.resolvedThemeId)
+        assertEquals(
+            AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.BERRY),
+            lightState.resolvedAppearance,
+        )
         assertEquals(1.25f, lightState.fontScale)
-        assertEquals(AppThemeId.PAPER_CINNABAR, lightState.themeId)
-        assertTrue(lightState.followSystemTheme)
+        assertEquals(
+            AppAppearance(mode = AppThemeMode.SYSTEM, accent = AppAccentId.BERRY),
+            lightState.appearance,
+        )
 
         val darkState = buildStartupContentState(
-            themeId = AppThemeId.PAPER_CINNABAR,
-            followSystemTheme = false,
+            appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER),
             fontScale = 0.85f,
             systemDark = true,
         )
-        assertEquals(AppThemeId.PAPER_CINNABAR, darkState.resolvedThemeId)
+        assertEquals(
+            AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER),
+            darkState.resolvedAppearance,
+        )
         assertEquals(0.85f, darkState.fontScale)
+
+        val blackState = buildStartupContentState(
+            appearance = AppAppearance(mode = AppThemeMode.BLACK, accent = AppAccentId.MOSS),
+            fontScale = 1f,
+            systemDark = false,
+        )
+        assertEquals(
+            AppAppearance(mode = AppThemeMode.BLACK, accent = AppAccentId.MOSS),
+            blackState.resolvedAppearance,
+        )
 
         val main = source("MainActivity.kt")
         val cachedStartupBlock = main.substringAfter("val cachedStartup = if (savedInstanceState != null)")
@@ -233,14 +251,15 @@ class PlayerRound21StructureTest {
             "配置重建时用内存 settingsRepository.settings.value 构造 StartupContentState，避免复用过期启动缓存",
             cachedStartupBlock.contains("container.settingsRepository.settings.value") &&
                 cachedStartupBlock.contains("buildStartupContentState(") &&
-                cachedStartupBlock.contains("themeId = settings.themeId") &&
+                cachedStartupBlock.contains("appearance = settings.appearance") &&
                 cachedStartupBlock.contains("fontScale = settings.fontScale"),
         )
         val coldStartIoBlock = main.substringAfter("val loadedState = try {")
             .substringBefore("repositoryWarmUp.await()")
         assertTrue(
             "冷启动异步预读与配置重建共用启动状态构造规则",
-            coldStartIoBlock.contains("buildStartupContentState("),
+            coldStartIoBlock.contains("buildStartupContentState(") &&
+                coldStartIoBlock.contains("appearance = settings.appearance"),
         )
     }
 }

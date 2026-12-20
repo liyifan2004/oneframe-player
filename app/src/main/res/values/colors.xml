@@ -1,25 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="app_background">#FFF4F4F5</color>
-    <color name="ic_launcher_background">#FFF4F4F5</color>
-    <color name="ic_launcher_background_inverted">#FF09090B</color>
+    <color name="app_background">#FFFBFBFA</color>
+    <color name="ic_launcher_background">#FFFBFBFA</color>
+    <color name="ic_launcher_background_inverted">#FF1B1A18</color>
     <color name="ic_launcher_background_black_frame">#FF000000</color>
-    <color name="startup_zinc_light">#FFF4F4F5</color>
-    <color name="startup_zinc_dark">#FF050506</color>
-    <color name="startup_paper_cinnabar">#FFF2EDE2</color>
-    <color name="startup_ink_gilt">#FF0B0A08</color>
-    <color name="startup_pine_persimmon">#FF0B0F0C</color>
-    <color name="startup_moon_bamboo">#FFF1F2EC</color>
-    <color name="startup_rose_plum">#FFF6F1F2</color>
-    <color name="startup_night_berry">#FF0C090A</color>
-    <color name="theme_accent_zinc_light">#18181B</color>
-    <color name="theme_accent_zinc_dark">#FAFAFA</color>
-    <color name="theme_accent_paper_cinnabar">#A43320</color>
-    <color name="theme_accent_ink_gilt">#D8A25B</color>
-    <color name="theme_accent_pine_persimmon">#E98C60</color>
-    <color name="theme_accent_moon_bamboo">#2F6B53</color>
-    <color name="theme_accent_rose_plum">#8E3B5B</color>
-    <color name="theme_accent_night_berry">#E08A9C</color>
-    <color name="startup_amoled_black">#FF000000</color>
-    <color name="theme_accent_amoled_black">#FFFAFAFA</color>
+    <color name="startup_light">#FFFBFBFA</color>
+    <color name="startup_dark">#FF1B1A18</color>
+    <color name="startup_black">#FF000000</color>
+    <color name="theme_accent_light">#B05008</color>
+    <color name="theme_accent_dark">#F07A2E</color>
+    <color name="theme_accent_black">#F07A2E</color>
 </resources>

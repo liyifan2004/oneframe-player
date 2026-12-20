@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、android.content.Context、R.string.player_locked_speed_pill_hint、Compose runtime mutableStateOf、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithContentDescription、assert、assertExists、assertDoesNotExist、assertHasClickAction、performClick、SemanticsMatcher）、Compose ui SemanticsProperties、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、主源码 PlayerSeekAccumulationHud、PlayerTemporarySpeedHud、PlayerLockedSpeedPill、formatSeekAccumulation、formatSpeedMultiplier 与 testing.DebugVariantComposeUiRule、JUnit RuleChain
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、android.content.Context、R.string.player_locked_speed_pill_hint、Compose runtime mutableStateOf、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithContentDescription、assert、assertExists、assertDoesNotExist、assertHasClickAction、performClick、SemanticsMatcher）、Compose ui SemanticsProperties、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、主源码 PlayerSeekAccumulationHud、PlayerTemporarySpeedHud、PlayerLockedSpeedPill、formatSeekAccumulation、formatSpeedMultiplier 与 testing.DebugVariantComposeUiRule、JUnit RuleChain
 [OUTPUT]: 导出 PlayerGestureHudTest（位移 HUD 负号 U+2212 与正号格式、不可见时不显示；位移 HUD 不声明 liveRegion；临时倍速 HUD 一位小数格式；锁定倍速胶囊 speed 为 null 时不显示、非空时显示等宽胶囊并点击触发取消回调；提示文案经字符串资源读取；纯格式化函数断言，7 个用例）
 [POS]: test/ui/player 的手势 HUD 纯展示组件 Robolectric + Compose UI 测试。锁定位移、临时倍速与锁定倍速胶囊的文案格式、可见性与点击回调，不依赖截图。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -22,10 +22,10 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
-import com.liyifan.oneframe.ui.theme.AppAccentId
-import com.liyifan.oneframe.ui.theme.AppDesignSelection
-import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -55,7 +55,7 @@ class PlayerGestureHudTest {
     ): MutableState<Pair<Boolean, Long>> {
         val state = mutableStateOf(visible to accumulatedMs)
         composeRule.setContent {
-            OneFrameTheme(selection = AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER)) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)) {
                 val (currentVisible, currentAccumulatedMs) = state.value
                 PlayerSeekAccumulationHud(
                     visible = currentVisible,
@@ -108,7 +108,7 @@ class PlayerGestureHudTest {
     fun temporary_speed_hud_shows_one_decimal_and_hides_when_invisible() {
         val state = mutableStateOf(true to 2f)
         composeRule.setContent {
-            OneFrameTheme(selection = AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER)) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)) {
                 val (visible, speed) = state.value
                 PlayerTemporarySpeedHud(visible = visible, speed = speed)
             }
@@ -126,7 +126,7 @@ class PlayerGestureHudTest {
     @Test
     fun locked_speed_pill_is_hidden_when_speed_is_null() {
         composeRule.setContent {
-            OneFrameTheme(selection = AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER)) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)) {
                 PlayerLockedSpeedPill(speed = null, onRelease = {})
             }
         }
@@ -139,7 +139,7 @@ class PlayerGestureHudTest {
     fun locked_speed_pill_shows_speed_and_invokes_release_on_click() {
         var releaseCount = 0
         composeRule.setContent {
-            OneFrameTheme(selection = AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER)) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)) {
                 PlayerLockedSpeedPill(speed = 1.5f, onRelease = { releaseCount += 1 })
             }
         }

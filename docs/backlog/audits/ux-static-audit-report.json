@@ -3,7 +3,7 @@
   "source": "scripts/ux-static-audit.py",
   "metrics": {
     "ui_kotlin_files": 316,
-    "ui_lines_of_code": 79458,
+    "ui_lines_of_code": 79484,
     "empty_state_calls": 33,
     "empty_state_actions_without_primary_button": 0,
     "empty_state_forwarded_actions": 1,

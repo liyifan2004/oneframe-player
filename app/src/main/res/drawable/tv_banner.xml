@@ -4,24 +4,24 @@
     android:height="180dp"
     android:viewportWidth="320"
     android:viewportHeight="180">
-    <!-- 近黑暖底 -->
+    <!-- 深色中性底 -->
     <path
-        android:fillColor="#FF0B0A08"
+        android:fillColor="#FF1B1A18"
         android:pathData="M0,0 H320 V180 H0 Z" />
     <!-- 圆角外框：一格画幅 -->
     <path
-        android:fillColor="#FFF4EEE2"
+        android:fillColor="#FFF2F0EC"
         android:pathData="M138,48 H182 A20,20 0 0 1 202,68 V112 A20,20 0 0 1 182,132 H138 A20,20 0 0 1 118,112 V68 A20,20 0 0 1 138,48 Z" />
     <!-- 内凹留白 -->
     <path
-        android:fillColor="#FF0B0A08"
+        android:fillColor="#FF1B1A18"
         android:pathData="M148,66 H172 A12,12 0 0 1 184,78 V102 A12,12 0 0 1 172,114 H148 A12,12 0 0 1 136,102 V78 A12,12 0 0 1 148,66 Z" />
-    <!-- 中心单格 -->
+    <!-- 中心单格：默认琥珀强调色 -->
     <path
-        android:fillColor="#FFF4EEE2"
+        android:fillColor="#FFF07A2E"
         android:pathData="M156,82 H164 A4,4 0 0 1 168,86 V94 A4,4 0 0 1 164,98 H156 A4,4 0 0 1 152,94 V86 A4,4 0 0 1 156,82 Z" />
     <!-- 底部细线 -->
     <path
-        android:fillColor="#FF9D927F"
+        android:fillColor="#FF9A958D"
         android:pathData="M126,146 H194 A2,2 0 0 1 196,148 A2,2 0 0 1 194,150 H126 A2,2 0 0 1 124,148 A2,2 0 0 1 126,146 Z" />
 </vector>

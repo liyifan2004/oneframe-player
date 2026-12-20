@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、Context、Configuration、Locale、androidx.test.core.app.ApplicationProvider、Compose runtime（Composable、CompositionLocalProvider、LocalContext/LocalConfiguration/LocalResources）、Compose foundation（Box、width、fillMaxWidth）、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNode、getUnclippedBoundsInRoot、assertIsDisplayed、assertIsNotDisplayed、performTouchInput、swipeLeft、SemanticsMatcher）、Compose ui SemanticsProperties、OneFrameTheme、AppDesignSelection/AppThemeMode/AppAccentId、AppSpacing.controlGap、ui.player.PlayerBottomControlsLive 与测试规则 DebugVariantComposeUiRule、VolumeGainPolicy.percentLabel、formatPlaybackSpeed、playerUtilityButtonDescription、R.string.player_* 资源与 JUnit RuleChain
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、Context、Configuration、Locale、androidx.test.core.app.ApplicationProvider、Compose runtime（Composable、CompositionLocalProvider、LocalContext/LocalConfiguration/LocalResources）、Compose foundation（Box、width、fillMaxWidth）、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNode、getUnclippedBoundsInRoot、assertIsDisplayed、assertIsNotDisplayed、performTouchInput、swipeLeft、SemanticsMatcher）、Compose ui SemanticsProperties、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、AppSpacing.controlGap、ui.player.PlayerBottomControlsLive 与测试规则 DebugVariantComposeUiRule、VolumeGainPolicy.percentLabel、formatPlaybackSpeed、playerUtilityButtonDescription、R.string.player_* 资源与 JUnit RuleChain
 [OUTPUT]: 导出 PlayerUtilityButtonRowWidthTest（320dp 窄屏默认中文/1.3× 字号/英文 locale 三组下六个工具按钮热区 ≥48dp、五个必显入口初始可见、播放队列按钮初始不可见且左滑后可见、实测溢出量不超阈值 3 个用例）
 [POS]: test/ui/player 的 320dp 窄屏底栏工具行 Robolectric + Compose 渲染测试。经真实 PlayerBottomControlsLive 渲染 PlayerUtilityButtonRow 与六个生产按钮，按 getUnclippedBoundsInRoot 测量各按钮宽度与横向滚动视口宽度计算溢出量。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -33,13 +33,13 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.formatPlaybackSpeed
-import com.liyifan.oneframe.ui.theme.AppAccentId
-import com.liyifan.oneframe.ui.theme.AppDesignSelection
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -115,7 +115,7 @@ class PlayerUtilityButtonRowWidthTest {
             val localeContext = remember(context, locale) { localizedContext(locale) }
             val controls: @Composable () -> Unit = {
                 OneFrameTheme(
-                    selection = AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER),
+                    appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER),
                     fontScale = fontScale,
                 ) {
                     Box(modifier = Modifier.width(CONTAINER_WIDTH_DP.dp)) {

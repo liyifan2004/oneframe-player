@@ -1,16 +1,19 @@
 /*
 [INPUT]: 依赖 JUnit 4、主源码 data.AppSettingsRepository/AppPreferences/PreferenceFile/PreferenceEditor/AppSettingsRepository 键常量、domain（AppSettings、SettingsCodec、各枚举与 Policy）与 util.AppLog/AppLogWriter
-[OUTPUT]: 导出 AppSettingsRepositoryTest（空后端默认值、非法存储值读取回退、全部 setter 写库与 StateFlow 更新（含逐秒位移开关、全屏旋转过渡、倍速保持音高、临时倍速引导计数与 resetSpeedGestureGuide 归零）、applyBackup 清洗与语言同步、resetToDefaults 清空与失败保留、读写异常记录 AppLog 并安全降级，7 个用例）
+[OUTPUT]: 导出 AppSettingsRepositoryTest（空后端默认值、非法存储值读取回退、全部 setter 写库与 StateFlow 更新（含逐秒位移开关、全屏旋转过渡、倍速保持音高、临时倍速引导计数与 resetSpeedGestureGuide 归零）、applyBackup 清洗与语言同步、resetToDefaults 清空与失败保留、读写异常记录 AppLog 并安全降级，8 个用例）
 [POS]: test/data 的设置仓库纯 JVM 单测。经 AppPreferences 可注入内存假后端与语言同步观察器驱动真实 AppSettingsRepository，锁定设置解析回退、逐秒位移/旋转过渡/倍速保持音高/引导计数持久化、备份清洗、恢复默认、语言小文件同步调用时机与异常降级。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.data
 
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppAppearancePolicy
 import com.liyifan.oneframe.domain.AppIconStyle
 import com.liyifan.oneframe.domain.AppLanguage
 import com.liyifan.oneframe.domain.AppSettings
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.PlayerOrientationOption
 import com.liyifan.oneframe.domain.RotationTransition
@@ -149,8 +152,8 @@ class AppSettingsRepositoryTest {
     @Test
     fun invalid_persisted_values_fall_back_and_valid_values_are_restored() {
         val file = FakePreferenceFile()
-        file.values[SettingsCodec.KEY_THEME] = "legacy_unknown"
-        file.values[SettingsCodec.KEY_FOLLOW_SYSTEM_THEME] = true
+        file.values[AppAppearancePolicy.KEY_THEME_MODE] = "legacy_unknown"
+        file.values[AppAppearancePolicy.KEY_ACCENT] = "legacy_unknown"
         file.values[AppSettingsRepository.KEY_SPEED_SCOPE] = "bogus"
         file.values[AppSettingsRepository.KEY_REMEMBERED_SPEED] = 99f
         file.values[AppSettingsRepository.KEY_DOUBLE_TAP_STEP] = 12_000L
@@ -188,8 +191,7 @@ class AppSettingsRepositoryTest {
 
         val settings = repository(file, synced).snapshot()
 
-        assertEquals(AppThemeId.ZINC_LIGHT, settings.themeId)
-        assertTrue(settings.followSystemTheme)
+        assertEquals(AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER), settings.appearance)
         assertEquals(SpeedApplyScope.REMEMBER_GLOBALLY, settings.speedScope)
         assertEquals(4f, settings.rememberedSpeed, 0.0001f)
         assertEquals(10_000L, settings.doubleTapSeekStepMs)
@@ -266,8 +268,7 @@ class AppSettingsRepositoryTest {
         val synced = mutableListOf<AppLanguage>()
         val repository = repository(file, synced)
 
-        repository.setTheme(AppThemeId.NIGHT_BERRY)
-        repository.setFollowSystemTheme(true)
+        repository.setAppearance(AppAppearance(AppThemeMode.SYSTEM, AppAccentId.BERRY))
         repository.setSpeedScope(SpeedApplyScope.CURRENT_MEDIA)
         repository.setRememberedSpeed(1.75f)
         repository.setDoubleTapStepMs(30_000L)
@@ -307,8 +308,7 @@ class AppSettingsRepositoryTest {
         repository.setAppLanguage(AppLanguage.ENGLISH)
 
         val settings = repository.snapshot()
-        assertEquals(AppThemeId.NIGHT_BERRY, settings.themeId)
-        assertTrue(settings.followSystemTheme)
+        assertEquals(AppAppearance(AppThemeMode.SYSTEM, AppAccentId.BERRY), settings.appearance)
         assertEquals(SpeedApplyScope.CURRENT_MEDIA, settings.speedScope)
         assertEquals(1.75f, settings.rememberedSpeed, 0.0001f)
         assertEquals(30_000L, settings.doubleTapSeekStepMs)
@@ -345,7 +345,8 @@ class AppSettingsRepositoryTest {
         assertEquals(PlayerOrientationOption.PORTRAIT, settings.playerOrientation)
         assertEquals(AppLanguage.ENGLISH, settings.appLanguage)
         assertEquals(listOf(AppLanguage.SYSTEM, AppLanguage.ENGLISH), synced)
-        assertEquals("night_berry", file.values[SettingsCodec.KEY_THEME])
+        assertEquals("system", file.values[AppAppearancePolicy.KEY_THEME_MODE])
+        assertEquals("berry", file.values[AppAppearancePolicy.KEY_ACCENT])
         assertEquals("current_media", file.values[AppSettingsRepository.KEY_SPEED_SCOPE])
         assertEquals("en", file.values[SettingsCodec.KEY_APP_LANGUAGE])
         assertEquals("0,4,-1,2,3", file.values[SettingsCodec.KEY_EQUALIZER_BANDS])
@@ -368,6 +369,25 @@ class AppSettingsRepositoryTest {
     }
 
     @Test
+    fun legacy_theme_keys_migrate_to_new_appearance_keys_on_read() {
+        val file = FakePreferenceFile()
+        file.values[AppAppearancePolicy.KEY_LEGACY_THEME_ID] = "night_berry"
+        file.values[AppAppearancePolicy.KEY_LEGACY_FOLLOW_SYSTEM_THEME] = true
+
+        val repository = repository(file)
+
+        assertEquals(
+            AppAppearance(AppThemeMode.SYSTEM, AppAccentId.BERRY),
+            repository.snapshot().appearance,
+        )
+        assertEquals("system", file.values[AppAppearancePolicy.KEY_THEME_MODE])
+        assertEquals("berry", file.values[AppAppearancePolicy.KEY_ACCENT])
+        assertEquals("night_berry", file.values[AppAppearancePolicy.KEY_LEGACY_THEME_ID])
+        assertEquals(true, file.values[AppAppearancePolicy.KEY_LEGACY_FOLLOW_SYSTEM_THEME])
+        assertEquals("旧键迁移后读取新键不再覆盖", repository.snapshot().appearance, repository(file).snapshot().appearance)
+    }
+
+    @Test
     fun applyBackup_sanitizes_persists_and_syncs_changed_language_only() {
         val file = FakePreferenceFile()
         val synced = mutableListOf<AppLanguage>()
@@ -375,8 +395,7 @@ class AppSettingsRepositoryTest {
 
         repository.applyBackup(
             AppSettings(
-                themeId = AppThemeId.INK_GILT,
-                followSystemTheme = true,
+                appearance = AppAppearance(AppThemeMode.SYSTEM, AppAccentId.AMBER),
                 speedScope = SpeedApplyScope.CURRENT_MEDIA,
                 rememberedSpeed = 99f,
                 doubleTapSeekStepMs = 12_000L,
@@ -414,8 +433,7 @@ class AppSettingsRepositoryTest {
         )
 
         val applied = repository.snapshot()
-        assertEquals(AppThemeId.INK_GILT, applied.themeId)
-        assertTrue(applied.followSystemTheme)
+        assertEquals(AppAppearance(AppThemeMode.SYSTEM, AppAccentId.AMBER), applied.appearance)
         assertEquals(SpeedApplyScope.CURRENT_MEDIA, applied.speedScope)
         assertEquals(4f, applied.rememberedSpeed, 0.0001f)
         assertEquals(10_000L, applied.doubleTapSeekStepMs)
@@ -452,14 +470,20 @@ class AppSettingsRepositoryTest {
         assertEquals(listOf(AppLanguage.SYSTEM, AppLanguage.CHINESE), synced)
         assertEquals("en", file.values[AppSettingsRepository.KEY_PREFERRED_SUBTITLE_LANGUAGE])
         assertEquals("zh", file.values[SettingsCodec.KEY_APP_LANGUAGE])
-        assertEquals("ink_gilt", file.values[SettingsCodec.KEY_THEME])
+        assertEquals("system", file.values[AppAppearancePolicy.KEY_THEME_MODE])
+        assertEquals("amber", file.values[AppAppearancePolicy.KEY_ACCENT])
         assertEquals(false, file.values[SettingsCodec.KEY_GESTURE_STEP_SEEK_ENABLED])
         assertEquals("instant", file.values[SettingsCodec.KEY_ROTATION_TRANSITION])
         assertEquals(false, file.values[SettingsCodec.KEY_SPEED_PRESERVE_PITCH])
         assertEquals(4, file.values[SettingsCodec.KEY_SPEED_GESTURE_GUIDE_COUNT])
 
-        repository.applyBackup(AppSettings(themeId = AppThemeId.ZINC_DARK, appLanguage = AppLanguage.CHINESE))
-        assertEquals(AppThemeId.ZINC_DARK, repository.snapshot().themeId)
+        repository.applyBackup(
+            AppSettings(
+                appearance = AppAppearance(AppThemeMode.DARK, AppAccentId.MOSS),
+                appLanguage = AppLanguage.CHINESE,
+            ),
+        )
+        assertEquals(AppAppearance(AppThemeMode.DARK, AppAccentId.MOSS), repository.snapshot().appearance)
         assertEquals(listOf(AppLanguage.SYSTEM, AppLanguage.CHINESE), synced)
     }
 
@@ -468,7 +492,7 @@ class AppSettingsRepositoryTest {
         val file = FakePreferenceFile()
         val synced = mutableListOf<AppLanguage>()
         val repository = repository(file, synced)
-        repository.setTheme(AppThemeId.NIGHT_BERRY)
+        repository.setAppearance(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY))
         repository.setAppLanguage(AppLanguage.ENGLISH)
         assertTrue(file.values.isNotEmpty())
 
@@ -479,10 +503,10 @@ class AppSettingsRepositoryTest {
         assertEquals(1, file.commitCount)
         assertEquals(listOf(AppLanguage.SYSTEM, AppLanguage.ENGLISH, AppLanguage.SYSTEM), synced)
 
-        repository.setTheme(AppThemeId.ROSE_PLUM)
+        repository.setAppearance(AppAppearance(AppThemeMode.LIGHT, AppAccentId.BERRY))
         file.commitResult = false
         assertFalse(repository.resetToDefaults())
-        assertEquals(AppThemeId.ROSE_PLUM, repository.snapshot().themeId)
+        assertEquals(AppAppearance(AppThemeMode.LIGHT, AppAccentId.BERRY), repository.snapshot().appearance)
         assertEquals(listOf(AppLanguage.SYSTEM, AppLanguage.ENGLISH, AppLanguage.SYSTEM), synced)
     }
 
@@ -497,20 +521,26 @@ class AppSettingsRepositoryTest {
             val repository = repository(file, synced)
             assertEquals(AppSettings(), repository.snapshot())
             assertEquals(listOf(AppLanguage.SYSTEM), synced)
-            assertTrue(logged.any { it.contains("读取偏好失败 key=theme_id") })
+            assertTrue(logged.any { it.contains("读取偏好失败 key=theme_mode") })
 
             logged.clear()
             file.readError = null
             file.applyError = IllegalStateException("apply boom")
-            repository.setTheme(AppThemeId.INK_GILT)
-            assertEquals(AppThemeId.INK_GILT, repository.snapshot().themeId)
+            repository.setAppearance(AppAppearance(AppThemeMode.DARK, AppAccentId.AMBER))
+            assertEquals(
+                AppAppearance(AppThemeMode.DARK, AppAccentId.AMBER),
+                repository.snapshot().appearance,
+            )
             assertTrue(logged.any { it.contains("保存应用设置失败") })
 
             logged.clear()
             file.applyError = null
             file.commitError = IllegalStateException("commit boom")
             assertFalse(repository.resetToDefaults())
-            assertEquals(AppThemeId.INK_GILT, repository.snapshot().themeId)
+            assertEquals(
+                AppAppearance(AppThemeMode.DARK, AppAccentId.AMBER),
+                repository.snapshot().appearance,
+            )
             assertTrue(logged.any { it.contains("清空应用设置失败") })
         } finally {
             AppLog.installWriterForTest(null)

@@ -34,6 +34,7 @@ import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.MediaLibraryDatabase
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.ThumbnailStore
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlannedImportFolder
@@ -159,7 +160,7 @@ class AppPlayerFlowTest {
                 LocalPlaybackEngine provides dependencies.playbackEngine,
                 LocalAppSettingsRepository provides dependencies.settingsRepository,
             ) {
-                OneFrameTheme {
+                OneFrameTheme(appearance = AppAppearance()) {
                     AppNavHost(dependencies = dependencies)
                 }
             }
@@ -240,7 +241,7 @@ class AppPlayerFlowTest {
                 LocalPlaybackEngine provides dependencies.playbackEngine,
                 LocalAppSettingsRepository provides dependencies.settingsRepository,
             ) {
-                OneFrameTheme(fontScale = 2.0f) {
+                OneFrameTheme(appearance = AppAppearance(), fontScale = 2.0f) {
                     AppNavHost(dependencies = dependencies)
                 }
             }

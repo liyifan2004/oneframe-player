@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsComponents.kt、SettingsThemeSection.kt 及本包负责的全部 ui/update、ui/about、update 源码
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsComponents.kt、SettingsThemeSection.kt、AppearancePreviewParts.kt 及本包负责的全部 ui/update、ui/about、update 源码
 [OUTPUT]: 导出 SettingsRound15GateTest（图标卡与主题卡选中描边动画 State 下沉绘制阶段读取、主题卡直接呈现选中态与勾选源码门禁、本包全部 tween 动画显式引用 MotionEasing 源码门禁，2 个用例）
 [POS]: test/ui/settings 的第十五轮重组与动效回归门禁。锁定可选卡片切换选中时不在组合阶段读取动画 State、主题卡复用共享选中描边与勾选，且本包 tween 统一带缓动。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -55,12 +55,13 @@ class SettingsRound15GateTest {
             iconSection.contains("selectableCardBorder(selected = selected, shape = shape)"),
         )
         val themeCode = codeOf("ui/settings/SettingsThemeSection.kt")
+        val previewPartsCode = codeOf("ui/settings/AppearancePreviewParts.kt")
         assertTrue(
             "主题卡复用共享选中描边与形状焦点环并以 RadioButton 语义呈现选中态",
             themeCode.contains("selectableCardBorder(selected = selected, shape = shape)") &&
                 themeCode.contains("role = Role.RadioButton") &&
                 themeCode.contains("rememberAppFocusIndicationForShape(shape)") &&
-                themeCode.contains("AppIcons.Check"),
+                previewPartsCode.contains("AppIcons.Check"),
         )
     }
 

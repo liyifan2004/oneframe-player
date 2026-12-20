@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color 与 domain.AppThemeId
-[OUTPUT]: 导出 AppThemeMode（SYSTEM/LIGHT/DARK/BLACK 与 resolve(systemDark)）、AppAccentId（AMBER/MOSS/BERRY）、AppDesignSelection（mode + accent）、AppDesignPalette（18 个语义颜色 token）、纯函数 appDesignPalette(mode, accent, systemDark) 与 AppDesignPalette.withHighContrast(enabled)、AppThemeId.toDesignSelection(followSystemTheme, systemDark)、LocalAppDesignPalette 与 appDesignPalette 的 CompositionLocal 访问器
-[POS]: ui/theme 的新设计契约层与颜色语义唯一真相源。四档模式 × 三强调色经纯函数工厂确定生成，不依赖 Composable；色板工厂同时服务 Compose 主题与 widget 非 Compose 取色。accentSoft/dangerSoft 由对应前景色叠 surface 合成（浅色 12%、深色与纯黑 16%），不手写结果色值；SYSTEM 仅解析为 LIGHT 或 DARK，永不进入 BLACK。旧九套主题经 toDesignSelection 映射到新模式与强调色，AMOLED_BLACK 始终映射 BLACK + AMBER。
+[INPUT]: 依赖 androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color、domain.AppThemeMode、domain.AppAccentId 与同包 AppDesignPalette
+[OUTPUT]: 导出纯函数 appDesignPalette(mode, accent, systemDark) 与 AppDesignPalette.withHighContrast(enabled)、派生扩展 AppDesignPalette.controlTrack（borderHairline 与 textTertiary 按 4:6 混色）与 AppAccentId.deepColor（该强调色的浅色模式取值）、internal mixColors、LocalAppDesignPalette 与 appDesignPalette 的 CompositionLocal 访问器
+[POS]: ui/theme 的设计契约层与颜色语义唯一真相源（色板值类型 AppDesignPalette 定义在同包 AppDesignPalette.kt）。四档模式 × 三强调色经纯函数工厂确定生成，不依赖 Composable；色板工厂同时服务 Compose 主题与 widget 非 Compose 取色。DARK 表面抬到石墨灰，BLACK 保持纯黑底，两者 bg / surface / surfaceSunken 保持层级；三强调色在同一模式内明度对齐（LIGHT 相对亮度约 0.13–0.16，DARK 约 0.32–0.33）。accentSoft 由 accent 以浅色 14% / 深色与纯黑 20% 叠 surface 合成，dangerSoft 由 danger 以 12% 叠 surface 合成，不手写结果色值；SYSTEM 仅解析为 LIGHT 或 DARK，永不进入 BLACK。AppThemeMode 与 AppAccentId 由 domain 定义；旧九套主题迁移由 domain.AppAppearancePolicy 负责。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,57 +12,8 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import com.liyifan.oneframe.domain.AppThemeId
-
-/** 主题模式：跟随系统、浅色、深色、纯黑。SYSTEM 只解析为 LIGHT 或 DARK，永不进入 BLACK。 */
-enum class AppThemeMode {
-    SYSTEM,
-    LIGHT,
-    DARK,
-    BLACK,
-    ;
-
-    /** 将模式按系统明暗解析为具体模式：SYSTEM → LIGHT 或 DARK，其余原样返回。 */
-    fun resolve(systemDark: Boolean): AppThemeMode = when (this) {
-        SYSTEM -> if (systemDark) DARK else LIGHT
-        LIGHT, DARK, BLACK -> this
-    }
-}
-
-/** 强调色：琥珀（默认）、墨绿、莓红。 */
-enum class AppAccentId {
-    AMBER,
-    MOSS,
-    BERRY,
-}
-
-/** 主题选择：模式与强调色的组合。 */
-data class AppDesignSelection(
-    val mode: AppThemeMode,
-    val accent: AppAccentId,
-)
-
-/** 语义颜色 token（18 个固定名字），全部由 4 档模式 × 3 强调色工厂生成。 */
-data class AppDesignPalette(
-    val bg: Color,
-    val surface: Color,
-    val surfaceSunken: Color,
-    val borderHairline: Color,
-    val borderControl: Color,
-    val textPrimary: Color,
-    val textSecondary: Color,
-    val textTertiary: Color,
-    val scrim: Color,
-    val danger: Color,
-    val onDanger: Color,
-    val dangerSoft: Color,
-    val warning: Color,
-    val focusRing: Color,
-    val accent: Color,
-    val onAccent: Color,
-    val accentSoft: Color,
-    val onAccentSoft: Color,
-)
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppThemeMode
 
 private object ColorPrimitives {
     const val WARM_INK: Long = 0xFF1C1B19
@@ -71,47 +22,60 @@ private object ColorPrimitives {
 
     const val LIGHT_BG: Long = 0xFFFBFBFA
     const val LIGHT_SURFACE: Long = 0xFFFFFFFF
-    const val LIGHT_SURFACE_SUNKEN: Long = 0xFFF4F3F1
-    const val LIGHT_BORDER_HAIRLINE: Long = 0xFFE7E5E2
+    const val LIGHT_SURFACE_SUNKEN: Long = 0xFFF1EFEC
+    const val LIGHT_BORDER_HAIRLINE: Long = 0xFFE2DFDA
     const val LIGHT_TEXT_PRIMARY: Long = 0xFF1C1B19
     const val LIGHT_TEXT_SECONDARY: Long = 0xFF57534E
-    const val LIGHT_TEXT_TERTIARY: Long = 0xFF706C66
+    const val LIGHT_TEXT_TERTIARY: Long = 0xFF6B665F
 
-    const val DARK_BG: Long = 0xFF0E0E0D
-    const val DARK_SURFACE: Long = 0xFF171716
-    const val DARK_SURFACE_SUNKEN: Long = 0xFF1F1E1D
-    const val DARK_BORDER_HAIRLINE: Long = 0xFF2A2927
+    // DARK 表面抬到石墨灰，与纯黑模式拉开；三层文字色分别满足 7:1 / 4.5:1 / 4.5:1。
+    const val DARK_BG: Long = 0xFF1B1A18
+    const val DARK_SURFACE: Long = 0xFF252321
+    const val DARK_SURFACE_SUNKEN: Long = 0xFF302E2B
+    const val DARK_BORDER_HAIRLINE: Long = 0xFF423F3B
     const val DARK_TEXT_PRIMARY: Long = 0xFFF2F0EC
-    const val DARK_TEXT_SECONDARY: Long = 0xFFA8A49D
-    const val DARK_TEXT_TERTIARY: Long = 0xFF8C8881
+    const val DARK_TEXT_SECONDARY: Long = 0xFFB0ACA4
+    const val DARK_TEXT_TERTIARY: Long = 0xFF9A958D
 
+    // BLACK 保持纯黑页面底，表面按纯黑层级微抬，文字与状态色同 DARK。
     const val BLACK_BG: Long = 0xFF000000
     const val BLACK_SURFACE: Long = 0xFF0A0A0A
     const val BLACK_SURFACE_SUNKEN: Long = 0xFF141414
-    const val BLACK_BORDER_HAIRLINE: Long = 0xFF1E1E1E
+    const val BLACK_BORDER_HAIRLINE: Long = 0xFF242424
     const val BLACK_TEXT_PRIMARY: Long = 0xFFF2F0EC
-    const val BLACK_TEXT_SECONDARY: Long = 0xFFA8A49D
-    const val BLACK_TEXT_TERTIARY: Long = 0xFF8C8881
+    const val BLACK_TEXT_SECONDARY: Long = 0xFFB0ACA4
+    const val BLACK_TEXT_TERTIARY: Long = 0xFF9A958D
 
     const val DANGER_LIGHT: Long = 0xFFB42318
     const val DANGER_DARK: Long = 0xFFF97066
     const val WARNING_LIGHT: Long = 0xFFA15C07
     const val WARNING_DARK: Long = 0xFFE5A93B
 
-    const val AMBER_LIGHT_ACCENT: Long = 0xFFC2410C
-    const val AMBER_LIGHT_ON_ACCENT_SOFT: Long = 0xFF9A3412
-    const val AMBER_DARK_ACCENT: Long = 0xFFEA580C
+    // 三个强调色在同一模式内明度对齐：LIGHT 相对亮度约 0.13–0.16，DARK/BLACK 约 0.32–0.33。
+    // 琥珀浅色取 #B05008：与 danger #B42318 的 ΔE76 由 13.9 提升到 23.2，对 surfaceSunken 4.58:1、
+    // 对 surface 5.25:1，且相对亮度 0.150 与墨绿 0.149 对齐（#B45309 对 surfaceSunken 仅 4.38:1）。
+    const val AMBER_LIGHT_ACCENT: Long = 0xFFB05008
+    const val AMBER_LIGHT_ON_ACCENT_SOFT: Long = 0xFF7C2D12
+    const val AMBER_DARK_ACCENT: Long = 0xFFF07A2E
     const val AMBER_DARK_ON_ACCENT_SOFT: Long = 0xFFFDBA74
 
-    const val MOSS_LIGHT_ACCENT: Long = 0xFF3F6212
-    const val MOSS_DARK_ACCENT: Long = 0xFF8FB05A
+    // 墨绿浅色 accent 取 #4A780E：对 surfaceSunken 达 4.59:1，满足非文本文字色 4.5:1 门禁。
+    const val MOSS_LIGHT_ACCENT: Long = 0xFF4A780E
+    const val MOSS_LIGHT_ON_ACCENT_SOFT: Long = 0xFF3F6212
+    const val MOSS_DARK_ACCENT: Long = 0xFF7DAA3A
+    const val MOSS_DARK_ON_ACCENT_SOFT: Long = 0xFFB9DB86
 
-    const val BERRY_LIGHT_ACCENT: Long = 0xFFBE185D
-    const val BERRY_DARK_ACCENT: Long = 0xFFE879A6
+    const val BERRY_LIGHT_ACCENT: Long = 0xFFC41E62
+    const val BERRY_LIGHT_ON_ACCENT_SOFT: Long = 0xFF9D174D
+    const val BERRY_DARK_ACCENT: Long = 0xFFEE6FA0
+    const val BERRY_DARK_ON_ACCENT_SOFT: Long = 0xFFF9B4CC
 }
 
-private const val SOFT_LIGHT_ALPHA = 0.12f
-private const val SOFT_DARK_ALPHA = 0.16f
+private const val SOFT_LIGHT_ALPHA = 0.14f
+private const val SOFT_DARK_ALPHA = 0.20f
+
+// dangerSoft 深色 16% 在抬亮后的 surface #252321 上对 danger 仅 4.39:1，三模式统一 12%。
+private const val DANGER_SOFT_ALPHA = 0.12f
 private const val SCRIM_LIGHT_ALPHA = 0.40f
 private const val SCRIM_DARK_ALPHA = 0.60f
 private const val SCRIM_BLACK_ALPHA = 0.70f
@@ -188,36 +152,29 @@ private fun modeTokens(mode: AppThemeMode): ModeTokens = when (mode) {
     )
 }
 
-private fun accentTokens(isLight: Boolean, accent: AppAccentId): AccentTokens = when (accent) {
-    AppAccentId.AMBER -> if (isLight) {
-        AccentTokens(
-            accent = Color(ColorPrimitives.AMBER_LIGHT_ACCENT),
-            onAccent = Color(ColorPrimitives.PURE_WHITE),
-            onAccentSoft = Color(ColorPrimitives.AMBER_LIGHT_ON_ACCENT_SOFT),
-        )
-    } else {
-        AccentTokens(
-            accent = Color(ColorPrimitives.AMBER_DARK_ACCENT),
-            onAccent = Color(ColorPrimitives.WARM_INK),
-            onAccentSoft = Color(ColorPrimitives.AMBER_DARK_ON_ACCENT_SOFT),
-        )
+private fun accentTokens(isLight: Boolean, accent: AppAccentId): AccentTokens {
+    val (accentColor, onAccentSoft) = when (accent) {
+        AppAccentId.AMBER -> if (isLight) {
+            ColorPrimitives.AMBER_LIGHT_ACCENT to ColorPrimitives.AMBER_LIGHT_ON_ACCENT_SOFT
+        } else {
+            ColorPrimitives.AMBER_DARK_ACCENT to ColorPrimitives.AMBER_DARK_ON_ACCENT_SOFT
+        }
+        AppAccentId.MOSS -> if (isLight) {
+            ColorPrimitives.MOSS_LIGHT_ACCENT to ColorPrimitives.MOSS_LIGHT_ON_ACCENT_SOFT
+        } else {
+            ColorPrimitives.MOSS_DARK_ACCENT to ColorPrimitives.MOSS_DARK_ON_ACCENT_SOFT
+        }
+        AppAccentId.BERRY -> if (isLight) {
+            ColorPrimitives.BERRY_LIGHT_ACCENT to ColorPrimitives.BERRY_LIGHT_ON_ACCENT_SOFT
+        } else {
+            ColorPrimitives.BERRY_DARK_ACCENT to ColorPrimitives.BERRY_DARK_ON_ACCENT_SOFT
+        }
     }
-    AppAccentId.MOSS -> {
-        val color = Color(if (isLight) ColorPrimitives.MOSS_LIGHT_ACCENT else ColorPrimitives.MOSS_DARK_ACCENT)
-        AccentTokens(
-            accent = color,
-            onAccent = Color(if (isLight) ColorPrimitives.PURE_WHITE else ColorPrimitives.WARM_INK),
-            onAccentSoft = color,
-        )
-    }
-    AppAccentId.BERRY -> {
-        val color = Color(if (isLight) ColorPrimitives.BERRY_LIGHT_ACCENT else ColorPrimitives.BERRY_DARK_ACCENT)
-        AccentTokens(
-            accent = color,
-            onAccent = Color(if (isLight) ColorPrimitives.PURE_WHITE else ColorPrimitives.WARM_INK),
-            onAccentSoft = color,
-        )
-    }
+    return AccentTokens(
+        accent = Color(accentColor),
+        onAccent = Color(if (isLight) ColorPrimitives.PURE_WHITE else ColorPrimitives.WARM_INK),
+        onAccentSoft = Color(onAccentSoft),
+    )
 }
 
 private fun scrimFor(mode: AppThemeMode): Color = when (mode) {
@@ -255,15 +212,42 @@ fun appDesignPalette(
         scrim = scrimFor(resolvedMode),
         danger = base.danger,
         onDanger = base.onDanger,
-        dangerSoft = base.danger.withAlpha(softAlpha).compositeOver(base.surface),
+        dangerSoft = base.danger.withAlpha(DANGER_SOFT_ALPHA).compositeOver(base.surface),
         warning = base.warning,
         focusRing = accentTokens.accent,
         accent = accentTokens.accent,
         onAccent = accentTokens.onAccent,
         accentSoft = accentTokens.accent.withAlpha(softAlpha).compositeOver(base.surface),
         onAccentSoft = accentTokens.onAccentSoft,
+        accentId = accent,
+        resolvedMode = resolvedMode,
     )
 }
+
+/** 以 overlayRatio 将 overlay 混入 base，alpha 固定为 1；用于派生色与同色系封面档位。 */
+internal fun mixColors(base: Color, overlay: Color, overlayRatio: Float): Color {
+    val ratio = overlayRatio.coerceIn(0f, 1f)
+    return Color(
+        red = base.red + (overlay.red - base.red) * ratio,
+        green = base.green + (overlay.green - base.green) * ratio,
+        blue = base.blue + (overlay.blue - base.blue) * ratio,
+        alpha = 1f,
+    )
+}
+
+/** 控件轨道色：发丝描边色与三级文字色按 4:6 混色，用于关闭态开关与未激活进度轨道。 */
+val AppDesignPalette.controlTrack: Color
+    get() = mixColors(base = borderHairline, overlay = textTertiary, overlayRatio = CONTROL_TRACK_TEXT_RATIO)
+
+private const val CONTROL_TRACK_TEXT_RATIO: Float = 0.4f
+
+/** 强调色的深色形态：取该强调色的浅色模式取值，确保白色图标在任何模式下对比度达标。 */
+val AppAccentId.deepColor: Color
+    get() = when (this) {
+        AppAccentId.AMBER -> Color(ColorPrimitives.AMBER_LIGHT_ACCENT)
+        AppAccentId.MOSS -> Color(ColorPrimitives.MOSS_LIGHT_ACCENT)
+        AppAccentId.BERRY -> Color(ColorPrimitives.BERRY_LIGHT_ACCENT)
+    }
 
 /** 系统高对比度文字：次级与三级文字并入主文字，发丝描边与控件描边并入主文字。 */
 fun AppDesignPalette.withHighContrast(enabled: Boolean): AppDesignPalette = if (!enabled) {
@@ -275,31 +259,6 @@ fun AppDesignPalette.withHighContrast(enabled: Boolean): AppDesignPalette = if (
         borderHairline = textPrimary,
         borderControl = textPrimary,
     )
-}
-
-/**
- * 旧九套 AppThemeId 到新设计选择的确定性映射。
- * followSystemTheme = true 时先用旧浅深配对解析生效主题再查表；AMOLED_BLACK 始终保持 BLACK + AMBER。
- */
-fun AppThemeId.toDesignSelection(
-    followSystemTheme: Boolean = false,
-    systemDark: Boolean = false,
-): AppDesignSelection {
-    if (this == AppThemeId.AMOLED_BLACK) {
-        return AppDesignSelection(AppThemeMode.BLACK, AppAccentId.AMBER)
-    }
-    val effective = if (followSystemTheme) resolveThemeId(systemDark) else this
-    return when (effective) {
-        AppThemeId.ZINC_LIGHT -> AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.AMBER)
-        AppThemeId.ZINC_DARK -> AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER)
-        AppThemeId.PAPER_CINNABAR -> AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.BERRY)
-        AppThemeId.INK_GILT -> AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER)
-        AppThemeId.PINE_PERSIMMON -> AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER)
-        AppThemeId.MOON_BAMBOO -> AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.MOSS)
-        AppThemeId.ROSE_PLUM -> AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.BERRY)
-        AppThemeId.NIGHT_BERRY -> AppDesignSelection(AppThemeMode.DARK, AppAccentId.BERRY)
-        AppThemeId.AMOLED_BLACK -> AppDesignSelection(AppThemeMode.BLACK, AppAccentId.AMBER)
-    }
 }
 
 val LocalAppDesignPalette = staticCompositionLocalOf {

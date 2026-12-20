@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、LaunchedEffect、isSystemInDarkTheme、lifecycle-runtime-compose、repeatOnLifecycle、lifecycleScope、ui.player.BackgroundPlaybackNotificationPromptEffect、android.content.Intent、PackageManager、android.graphics.drawable.Icon、android.net.Uri、android.os（Build、Bundle）、Toast、android.app（PendingIntent、PictureInPictureParams、RemoteAction）、android.util.Rational、androidx.core.splashscreen.SplashScreen、Media3 Player、data.PlaybackStateSnapshotStore、util.AppLog、util.withAppLocale、kotlinx.coroutines（CancellationException、CompletableDeferred、CoroutineScope、Dispatchers、SupervisorJob、flow MutableStateFlow/map/distinctUntilChanged/combine/collect、launch、withContext）、java.util.concurrent.atomic.AtomicBoolean、同包 AppContainer、domain（AutoPipPolicy、ExternalFilePolicy、DeepLinkPolicy、DynamicShortcutEntry、DynamicShortcutPolicy、AppThemeId、StartupThemePolicy）、playback（LocalPlaybackEngineProvider、PlaybackService、PipPlaybackToggle、resolvePipPlaybackToggle）、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、ui.components.LocalHapticsEnabled、ui.notice（AppNoticeHost、RepositoryUndoOfferSource）、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost、UpdateStatusBannerHost）、ui.theme（OneFrameTheme、toPalette）、update.ACTION_INSTALL_READY_UPDATE、widget.ContinueWatchingWidgetProvider
-[OUTPUT]: 导出 MainActivity（单 Activity 宿主）与 internal 纯规则/策略 shouldHandleRestoredIncomingIntent(incomingFingerprint, handledFingerprint)、shouldUseDarkScrimForLightNavigationBar(isLightTheme, sdkInt)、buildStartupContentState(themeId, followSystemTheme, fontScale, systemDark) 与 StartupContentState、boundPendingExternalMediaForState（保留非负 droppedCount）、restorePendingExternalMediaFromState（droppedCount 缺省 0）、boundPendingDeepLinkForState、restorePendingDeepLinkFromState、intentFingerprintForState 及保存上限常量
-[POS]: 应用唯一 Activity，attachBaseContext 经 withAppLocale 按当前应用语言（AppLanguageStore 缓存与轻量小文件）包装资源 Locale（显式语言优先于系统每应用语言）；Manifest 声明 android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"，旋转与窗口尺寸变化不重建 Activity 而由系统回调 onConfigurationChanged 驱动 Compose 重排；其余配置变化（语言、深浅模式等）仍走系统标准重建。以 Compose 承载全部界面，经 ThemeConfig 派生流只订阅主题/跟随系统/字体倍率，避免无关设置变更驱动根重组，另以独立派生流收集设置中的 hapticsEnabled 并在根部经 LocalHapticsEnabled 注入应用级触觉开关；注入缩略图/惰性播放引擎提供者（LocalPlaybackEngineProvider，冷启动不构造 ExoPlayer）/设置仓库/媒体库仓库/更新管理器 CompositionLocal，并经 LocalNavigationEventDispatcherOwner 提供 Activity 自身的导航事件分发器；onCreate 仅安装 SplashScreen 并设置 keepOnScreenCondition，在进程级 IO 作用域异步预热 container.repository（避免组合期首次构造 Room 与读取 SharedPreferences），在 IO 协程经 settingsRepository 异步预读设置与 StartupThemePolicy 解析启动主题（不阻塞 super.onCreate 主线程），冷启动等待预热与设置解析完成、配置重建时以内存 settingsRepository.settings.value 经 buildStartupContentState 构造首帧 StartupContentState（失败回退启动缓存）并仅在 isRepositoryWarmedUp 为 false 时异步等待预热完成后，在主线程先校验 isDestroyed 再应用对应启动主题样式、系统栏明暗与窗口底色并释放 Splash，PiP 参数与主题内容等预读完成后再访问设置仓库；启动与主题明暗变化时经 applyEdgeToEdgeAppearance 同步系统栏明暗，浅色主题在 API 26 导航栏不支持深色图标时改用 60% 黑半透明 scrim 深色样式（白图标在浅底可见），API 27+ 保持透明浅色样式，并在 API 29+ 关闭导航栏对比遮罩，窗口底色随背景色更新；通过 UpdateLifecycleEffect 单次触发前台检查与权限返回续装，收集 PipModeState.isInPip 并始终挂载 BackgroundPlaybackNotificationPromptEffect 消费挂件/磁贴后台播放置位的通知权限引导、仅在非 PiP 时渲染 UpdateStatusBannerHost/UpdatePromptHost（退出 PiP 恢复）；入口 Intent 解析 ACTION_INSTALL_READY_UPDATE 时消费一次性动作并调用 updateManager.startInstall 复用前台安装与权限引导流程；解析静态快捷方式、oneframe:// 深链与 ACTION_VIEW/SEND/SEND_MULTIPLE 外部媒体（ExternalFilePolicy.selectIncomingUris 过滤并截断至上限、记录溢出日志并把 droppedCount 写入 PendingExternalMedia 供解析层提示），对 content:// URI 在进程级 IO 作用域异步尝试 takePersistableUriPermission 持久授权；以载荷指纹区分已消费旧载荷与新 Intent：onSaveInstanceState/restorePendingPayloads 保留未消费载荷、请求序号与最近处理的 Intent 指纹，写入 Bundle 前经策略限长限额（外部媒体 URI 数量 ≤200、单条 ≤4096 字符、总字符 ≤48000 且 MIME ≤256、droppedCount 非负且随 Bundle 保存恢复（缺省 0）；深链 raw ≤4096；超长指纹经 SHA-256 摘要收敛；超限载荷整体丢弃并记录 AppLog），带 savedInstanceState 重建时安全过滤并限额恢复旧载荷、仅处理指纹不同或未记录的新外部 Intent；PiP 状态写入 PipModeState，API 31+ 以 setAutoEnterEnabled/setSeamlessResizeEnabled 与播放/暂停/±10 秒 RemoteAction（经 PlaybackService 认证命令 Intent 到 PlaybackService）更新参数，播放/暂停图标与标题按 resolvePipPlaybackToggle(playWhenReady, playbackState, hasMedia) 判定（缓冲/准备中显示暂停，结束态显示播放），API 26–30 才在 onUserLeaveHint 经 AutoPipPolicy（排除配置重建，并读取 PipModeState 应用内主动启动外部 Activity 抑制标记跳过误触发）回退自动进入并失败 Toast 提示，onResume 清除该抑制标记，视频宽高比、onIsPlayingChanged/onPlayWhenReadyChanged/onPlaybackStateChanged 播放状态与应用内主动启动外部 Activity 抑制标记（PipModeState.appInitiatedActivityLaunchMarked）变化时同步刷新 PiP 参数（抑制期间关闭 setAutoEnterEnabled，返回 onResume 清除后恢复）；PiP 路径仅在播放器已观测、播放服务运行、视频活跃或处于 PiP 时惰性访问应用级播放器并挂载监听，冷启动未观测播放直接返回；onStop/onResume 异步刷新桌面继续观看小组件，onResume 与 onStop 取消旧协程后经 getRecentHistory(HISTORY_FETCH_LIMIT) 有界读取并在 IO 映射最近历史刷新最多 3 个动态快捷方式（失败记录 AppLog 且不误清），onDestroy 仅移除已挂载的播放器监听。
+[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、LaunchedEffect、isSystemInDarkTheme、lifecycle-runtime-compose、repeatOnLifecycle、lifecycleScope、ui.player.BackgroundPlaybackNotificationPromptEffect、android.content.Intent、PackageManager、android.graphics.drawable.Icon、android.net.Uri、android.os（Build、Bundle）、Toast、android.app（PendingIntent、PictureInPictureParams、RemoteAction）、android.util.Rational、androidx.core.splashscreen.SplashScreen、Media3 Player、data.PlaybackStateSnapshotStore、util.AppLog、util.withAppLocale、kotlinx.coroutines（CancellationException、CompletableDeferred、CoroutineScope、Dispatchers、SupervisorJob、flow MutableStateFlow/map/distinctUntilChanged/combine/collect、launch、withContext）、java.util.concurrent.atomic.AtomicBoolean、同包 AppContainer、domain（AppAppearance、AppThemeMode、AutoPipPolicy、ExternalFilePolicy、DeepLinkPolicy、DynamicShortcutEntry、DynamicShortcutPolicy、StartupThemePolicy）、playback（LocalPlaybackEngineProvider、PlaybackService、PipPlaybackToggle、resolvePipPlaybackToggle）、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、ui.components.LocalHapticsEnabled、ui.notice（AppNoticeHost、RepositoryUndoOfferSource）、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost、UpdateStatusBannerHost）、ui.theme（OneFrameTheme、appDesignPalette）、update.ACTION_INSTALL_READY_UPDATE、widget.ContinueWatchingWidgetProvider
+[OUTPUT]: 导出 MainActivity（单 Activity 宿主）与 internal 纯规则/策略 shouldHandleRestoredIncomingIntent(incomingFingerprint, handledFingerprint)、shouldUseDarkScrimForLightNavigationBar(isLightTheme, sdkInt)、buildStartupContentState(appearance, fontScale, systemDark) 与 StartupContentState（appearance、fontScale、resolvedAppearance）、boundPendingExternalMediaForState（保留非负 droppedCount）、restorePendingExternalMediaFromState（droppedCount 缺省 0）、boundPendingDeepLinkForState、restorePendingDeepLinkFromState、intentFingerprintForState 及保存上限常量
+[POS]: 应用唯一 Activity，attachBaseContext 经 withAppLocale 按当前应用语言（AppLanguageStore 缓存与轻量小文件）包装资源 Locale（显式语言优先于系统每应用语言）；Manifest 声明 android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"，旋转与窗口尺寸变化不重建 Activity 而由系统回调 onConfigurationChanged 驱动 Compose 重排；其余配置变化（语言、深浅模式等）仍走系统标准重建。以 Compose 承载全部界面，经 ThemeConfig 派生流只订阅外观（AppAppearance）与字体倍率，避免无关设置变更驱动根重组，另以独立派生流收集设置中的 hapticsEnabled 并在根部经 LocalHapticsEnabled 注入应用级触觉开关；注入缩略图/惰性播放引擎提供者（LocalPlaybackEngineProvider，冷启动不构造 ExoPlayer）/设置仓库/媒体库仓库/更新管理器 CompositionLocal，并经 LocalNavigationEventDispatcherOwner 提供 Activity 自身的导航事件分发器；onCreate 仅安装 SplashScreen 并设置 keepOnScreenCondition，在进程级 IO 作用域异步预热 container.repository（避免组合期首次构造 Room 与读取 SharedPreferences），在 IO 协程经 settingsRepository 异步预读设置与 StartupThemePolicy.resolve 解析启动期生效外观（不阻塞 super.onCreate 主线程），冷启动等待预热与设置解析完成、配置重建时以内存 settingsRepository.settings.value 经 buildStartupContentState 构造首帧 StartupContentState（失败回退启动缓存）并仅在 isRepositoryWarmedUp 为 false 时异步等待预热完成后，在主线程先校验 isDestroyed 再按 resolvedAppearance 经 appDesignPalette 取色应用对应启动主题样式、系统栏明暗与窗口底色并释放 Splash，PiP 参数与主题内容等预读完成后再访问设置仓库；启动与主题明暗变化时经 applyEdgeToEdgeAppearance 按已解析模式是否为 LIGHT 同步系统栏明暗，浅色主题在 API 26 导航栏不支持深色图标时改用 60% 黑半透明 scrim 深色样式（白图标在浅底可见），API 27+ 保持透明浅色样式，并在 API 29+ 关闭导航栏对比遮罩，窗口底色随 bg 更新；组合期经 StartupThemePolicy.resolve 解析 SYSTEM 外观并用 appDesignPalette 取色，向 OneFrameTheme 传原始 appearance 与 fontScale；通过 UpdateLifecycleEffect 单次触发前台检查与权限返回续装，收集 PipModeState.isInPip 并始终挂载 BackgroundPlaybackNotificationPromptEffect 消费挂件/磁贴后台播放置位的通知权限引导、仅在非 PiP 时渲染 UpdateStatusBannerHost/UpdatePromptHost（退出 PiP 恢复）；入口 Intent 解析 ACTION_INSTALL_READY_UPDATE 时消费一次性动作并调用 updateManager.startInstall 复用前台安装与权限引导流程；解析静态快捷方式、oneframe:// 深链与 ACTION_VIEW/SEND/SEND_MULTIPLE 外部媒体（ExternalFilePolicy.selectIncomingUris 过滤并截断至上限、记录溢出日志并把 droppedCount 写入 PendingExternalMedia 供解析层提示），对 content:// URI 在进程级 IO 作用域异步尝试 takePersistableUriPermission 持久授权；以载荷指纹区分已消费旧载荷与新 Intent：onSaveInstanceState/restorePendingPayloads 保留未消费载荷、请求序号与最近处理的 Intent 指纹，写入 Bundle 前经策略限长限额（外部媒体 URI 数量 ≤200、单条 ≤4096 字符、总字符 ≤48000 且 MIME ≤256、droppedCount 非负且随 Bundle 保存恢复（缺省 0）；深链 raw ≤4096；超长指纹经 SHA-256 摘要收敛；超限载荷整体丢弃并记录 AppLog），带 savedInstanceState 重建时安全过滤并限额恢复旧载荷、仅处理指纹不同或未记录的新外部 Intent；PiP 状态写入 PipModeState，API 31+ 以 setAutoEnterEnabled/setSeamlessResizeEnabled 与播放/暂停/±10 秒 RemoteAction（经 PlaybackService 认证命令 Intent 到 PlaybackService）更新参数，播放/暂停图标与标题按 resolvePipPlaybackToggle(playWhenReady, playbackState, hasMedia) 判定（缓冲/准备中显示暂停，结束态显示播放），API 26–30 才在 onUserLeaveHint 经 AutoPipPolicy（排除配置重建，并读取 PipModeState 应用内主动启动外部 Activity 抑制标记跳过误触发）回退自动进入并失败 Toast 提示，onResume 清除该抑制标记，视频宽高比、onIsPlayingChanged/onPlayWhenReadyChanged/onPlaybackStateChanged 播放状态与应用内主动启动外部 Activity 抑制标记（PipModeState.appInitiatedActivityLaunchMarked）变化时同步刷新 PiP 参数（抑制期间关闭 setAutoEnterEnabled，返回 onResume 清除后恢复）；PiP 路径仅在播放器已观测、播放服务运行、视频活跃或处于 PiP 时惰性访问应用级播放器并挂载监听，冷启动未观测播放直接返回；onStop/onResume 异步刷新桌面继续观看小组件，onResume 与 onStop 取消旧协程后经 getRecentHistory(HISTORY_FETCH_LIMIT) 有界读取并在 IO 映射最近历史刷新最多 3 个动态快捷方式（失败记录 AppLog 且不误清），onDestroy 仅移除已挂载的播放器监听。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,7 +45,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.liyifan.oneframe.data.PlaybackStateSnapshotStore
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.AutoPipPolicy
 import com.liyifan.oneframe.domain.DeepLinkPolicy
 import com.liyifan.oneframe.domain.DynamicShortcutEntry
@@ -71,7 +72,7 @@ import com.liyifan.oneframe.ui.player.PipModeState
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.settings.LocalMediaRepository
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
-import com.liyifan.oneframe.ui.theme.toPalette
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.update.UpdateLifecycleEffect
 import com.liyifan.oneframe.ui.update.UpdatePromptHost
@@ -97,33 +98,25 @@ import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 
 private data class ThemeConfig(
-    val themeId: AppThemeId,
-    val followSystemTheme: Boolean,
+    val appearance: AppAppearance,
     val fontScale: Float,
 )
 
 internal data class StartupContentState(
-    val themeId: AppThemeId,
-    val followSystemTheme: Boolean,
+    val appearance: AppAppearance,
     val fontScale: Float,
-    val resolvedThemeId: AppThemeId,
+    val resolvedAppearance: AppAppearance,
 )
 
-/** 由主题设置字段与系统深浅模式构造启动主题状态；供冷启动预读与配置重建内存读取共用。 */
+/** 由外观设置字段与系统深浅模式构造启动主题状态；供冷启动预读与配置重建内存读取共用。 */
 internal fun buildStartupContentState(
-    themeId: AppThemeId,
-    followSystemTheme: Boolean,
+    appearance: AppAppearance,
     fontScale: Float,
     systemDark: Boolean,
 ): StartupContentState = StartupContentState(
-    themeId = themeId,
-    followSystemTheme = followSystemTheme,
+    appearance = appearance,
     fontScale = fontScale,
-    resolvedThemeId = StartupThemePolicy.resolve(
-        storedThemeKey = themeId.storageKey,
-        followSystemTheme = followSystemTheme,
-        systemDark = systemDark,
-    ),
+    resolvedAppearance = StartupThemePolicy.resolve(appearance, systemDark),
 )
 
 /**
@@ -769,18 +762,13 @@ class MainActivity : ComponentActivity() {
     }
 
     /** 安装 SplashScreen 前按系统深浅设置默认启动样式（仅读配置无磁盘 I/O），待异步预读后再切换为持久主题。 */
-    private fun defaultStartupThemeStyle(systemDark: Boolean): Int = if (systemDark) R.style.Theme_OneFrame_Splash_ZincDark else R.style.Theme_OneFrame_Splash_ZincLight
+    private fun defaultStartupThemeStyle(systemDark: Boolean): Int = if (systemDark) R.style.Theme_OneFrame_Splash_Dark else R.style.Theme_OneFrame_Splash_Light
 
-    private fun AppThemeId.startupThemeStyle(): Int = when (this) {
-        AppThemeId.ZINC_LIGHT -> R.style.Theme_OneFrame_Splash_ZincLight
-        AppThemeId.ZINC_DARK -> R.style.Theme_OneFrame_Splash_ZincDark
-        AppThemeId.PAPER_CINNABAR -> R.style.Theme_OneFrame_Splash_PaperCinnabar
-        AppThemeId.INK_GILT -> R.style.Theme_OneFrame_Splash_InkGilt
-        AppThemeId.PINE_PERSIMMON -> R.style.Theme_OneFrame_Splash_PinePersimmon
-        AppThemeId.MOON_BAMBOO -> R.style.Theme_OneFrame_Splash_MoonBamboo
-        AppThemeId.ROSE_PLUM -> R.style.Theme_OneFrame_Splash_RosePlum
-        AppThemeId.NIGHT_BERRY -> R.style.Theme_OneFrame_Splash_NightBerry
-        AppThemeId.AMOLED_BLACK -> R.style.Theme_OneFrame_Splash_AmoledBlack
+    /** 已解析外观到启动窗口样式的映射：按已解析模式选取 Light / Dark / Black 三档 Splash 样式。 */
+    private fun AppAppearance.startupThemeStyle(): Int = when (mode) {
+        AppThemeMode.LIGHT, AppThemeMode.SYSTEM -> R.style.Theme_OneFrame_Splash_Light
+        AppThemeMode.DARK -> R.style.Theme_OneFrame_Splash_Dark
+        AppThemeMode.BLACK -> R.style.Theme_OneFrame_Splash_Black
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -825,8 +813,7 @@ class MainActivity : ComponentActivity() {
             runCatching {
                 val settings = container.settingsRepository.settings.value
                 buildStartupContentState(
-                    themeId = settings.themeId,
-                    followSystemTheme = settings.followSystemTheme,
+                    appearance = settings.appearance,
                     fontScale = settings.fontScale,
                     systemDark = startupSystemDark,
                 )
@@ -835,9 +822,8 @@ class MainActivity : ComponentActivity() {
             }.getOrElse {
                 cachedStartupContent?.let { cached ->
                     cached.copy(
-                        resolvedThemeId = StartupThemePolicy.resolve(
-                            storedThemeKey = cached.themeId.storageKey,
-                            followSystemTheme = cached.followSystemTheme,
+                        resolvedAppearance = StartupThemePolicy.resolve(
+                            appearance = cached.appearance,
                             systemDark = startupSystemDark,
                         ),
                     )
@@ -847,10 +833,11 @@ class MainActivity : ComponentActivity() {
             null
         }
         fun applyLoadedStartupContent(loaded: StartupContentState) {
-            val palette = loaded.resolvedThemeId.toPalette()
-            setTheme(loaded.resolvedThemeId.startupThemeStyle())
-            applyEdgeToEdgeAppearance(palette.isLight)
-            window.setBackgroundDrawable(ColorDrawable(palette.background.toArgb()))
+            val resolved = loaded.resolvedAppearance
+            val palette = appDesignPalette(resolved.mode, resolved.accent)
+            setTheme(resolved.startupThemeStyle())
+            applyEdgeToEdgeAppearance(resolved.mode == AppThemeMode.LIGHT)
+            window.setBackgroundDrawable(ColorDrawable(palette.bg.toArgb()))
             startupPrefsLoaded = true
             cachedStartupContent = loaded
             startupContent.value = loaded
@@ -874,8 +861,7 @@ class MainActivity : ComponentActivity() {
                     val loadedState = try {
                         val settings = container.settingsRepository.settings.value
                         buildStartupContentState(
-                            themeId = settings.themeId,
-                            followSystemTheme = settings.followSystemTheme,
+                            appearance = settings.appearance,
                             fontScale = settings.fontScale,
                             systemDark = startupSystemDark,
                         )
@@ -884,10 +870,9 @@ class MainActivity : ComponentActivity() {
                     } catch (error: Exception) {
                         AppLog.w(TAG, "异步预读启动主题失败，回退默认主题", error)
                         StartupContentState(
-                            themeId = AppThemeId.ZINC_LIGHT,
-                            followSystemTheme = false,
+                            appearance = AppAppearance(),
                             fontScale = 1f,
-                            resolvedThemeId = AppThemeId.ZINC_LIGHT,
+                            resolvedAppearance = StartupThemePolicy.resolve(AppAppearance(), startupSystemDark),
                         )
                     }
                     repositoryWarmUp.await()
@@ -920,8 +905,7 @@ class MainActivity : ComponentActivity() {
                     container.settingsRepository.settings
                         .map { settings ->
                             ThemeConfig(
-                                themeId = settings.themeId,
-                                followSystemTheme = settings.followSystemTheme,
+                                appearance = settings.appearance,
                                 fontScale = settings.fontScale,
                             )
                         }
@@ -929,8 +913,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val themeConfig by themeConfigFlow.collectAsStateWithLifecycle(
                     initialValue = ThemeConfig(
-                        themeId = startup.themeId,
-                        followSystemTheme = startup.followSystemTheme,
+                        appearance = startup.appearance,
                         fontScale = startup.fontScale,
                     ),
                 )
@@ -941,20 +924,21 @@ class MainActivity : ComponentActivity() {
                 val deepLink by pendingDeepLink.collectAsStateWithLifecycle()
                 val isInPip by PipModeState.isInPip.collectAsStateWithLifecycle()
                 val systemDark = isSystemInDarkTheme()
-                val effectiveThemeId = if (themeConfig.followSystemTheme) {
-                    themeConfig.themeId.resolveThemeId(systemDark)
-                } else {
-                    themeConfig.themeId
+                val effectiveAppearance = remember(themeConfig.appearance, systemDark) {
+                    StartupThemePolicy.resolve(themeConfig.appearance, systemDark)
                 }
-                val palette = remember(effectiveThemeId) { effectiveThemeId.toPalette() }
+                val palette = remember(effectiveAppearance) {
+                    appDesignPalette(effectiveAppearance.mode, effectiveAppearance.accent)
+                }
+                val isLightTheme = effectiveAppearance.mode == AppThemeMode.LIGHT
                 val playbackEngineProvider = remember(container) {
                     { container.playbackEngine }
                 }
-                LaunchedEffect(palette.isLight) {
-                    applyEdgeToEdgeAppearance(palette.isLight)
+                LaunchedEffect(isLightTheme) {
+                    applyEdgeToEdgeAppearance(isLightTheme)
                 }
-                LaunchedEffect(palette.background) {
-                    window.setBackgroundDrawable(ColorDrawable(palette.background.toArgb()))
+                LaunchedEffect(palette.bg) {
+                    window.setBackgroundDrawable(ColorDrawable(palette.bg.toArgb()))
                 }
                 CompositionLocalProvider(
                     LocalThumbnailStore provides container.thumbnailStore,
@@ -966,12 +950,11 @@ class MainActivity : ComponentActivity() {
                 ) {
                     CompositionLocalProvider(LocalHapticsEnabled provides hapticsEnabled) {
                         OneFrameTheme(
-                            themeId = themeConfig.themeId,
-                            followSystemTheme = themeConfig.followSystemTheme,
+                            appearance = themeConfig.appearance,
                             fontScale = themeConfig.fontScale,
                         ) {
                             UpdateLifecycleEffect(container.updateManager)
-                            Box(modifier = Modifier.fillMaxSize().background(palette.background)) {
+                            Box(modifier = Modifier.fillMaxSize().background(palette.bg)) {
                                 AppNavHost(
                                     dependencies = container,
                                     pendingShortcut = shortcut,

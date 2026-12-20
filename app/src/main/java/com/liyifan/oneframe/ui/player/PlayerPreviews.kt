@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、Box、fillMaxSize、matchParentSize、padding、safeDrawing 由页内组件消费）、runtime.Composable、ui（Alignment、Modifier、Color、tooling.preview.Preview）、ui.res.stringResource 与 R.string.player_* 资源；依赖 domain（AppThemeId、MediaType）、data.MediaItemEntity、同包 PlayerLoadingContent、PlayerErrorContent、TopBarOverlay、PlayerCenterControls、PlayerBottomControls 与 ui.theme（OneFrameTheme、AppSpacing、MediaOverlayTokens）
+[INPUT]: 依赖 Compose foundation（background、Box、fillMaxSize、matchParentSize、padding、safeDrawing 由页内组件消费）、runtime.Composable、ui（Alignment、Modifier、Color、tooling.preview.Preview）、ui.res.stringResource 与 R.string.player_* 资源；依赖 domain（AppAppearance、AppThemeMode、MediaType）、data.MediaItemEntity、同包 PlayerLoadingContent、PlayerErrorContent、TopBarOverlay、PlayerCenterControls、PlayerBottomControls 与 ui.theme（OneFrameTheme、AppSpacing、MediaOverlayTokens）
 [OUTPUT]: 导出 Player 页面级代表态 @Preview 组合（加载、可重试错误、大字号错误、视频播放控制层正常态共 4 个）
-[POS]: ui/player 的页面级预览样本。直接复用真实加载页 PlayerLoadingContent、错误页 PlayerErrorContent 与播放页顶栏/中心控制/底栏组件，只组合已有组件与设计 token，不持有播放引擎或 ViewModel 状态，供 Android Studio 与预览渲染无设备出图。
+[POS]: ui/player 的页面级预览样本。直接复用真实加载页 PlayerLoadingContent、错误页 PlayerErrorContent 与播放页顶栏/中心控制/底栏组件，经 OneFrameTheme(appearance) 组合设计 token，不持有播放引擎或 ViewModel 状态，供 Android Studio 与预览渲染无设备出图。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,7 +19,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
@@ -46,7 +47,7 @@ private fun previewPlayerItem(): MediaItemEntity = MediaItemEntity(
 @Preview(showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun PlayerLoadingPreview() {
-    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+    OneFrameTheme(appearance = AppAppearance()) {
         PlayerLoadingContent()
     }
 }
@@ -54,7 +55,7 @@ private fun PlayerLoadingPreview() {
 @Preview(showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun PlayerErrorRetryPreview() {
-    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+    OneFrameTheme(appearance = AppAppearance()) {
         PlayerErrorContent(
             message = stringResource(R.string.player_error_media_not_found),
             onBack = {},
@@ -66,7 +67,7 @@ private fun PlayerErrorRetryPreview() {
 @Preview(showBackground = true, widthDp = 360, heightDp = 720, fontScale = 1.4f)
 @Composable
 private fun PlayerErrorLargeTextPreview() {
-    OneFrameTheme(themeId = AppThemeId.ZINC_DARK, fontScale = 1.4f) {
+    OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.DARK), fontScale = 1.4f) {
         PlayerErrorContent(
             message = stringResource(R.string.player_error_external_missing),
             onBack = {},
@@ -78,7 +79,7 @@ private fun PlayerErrorLargeTextPreview() {
 @Preview(showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun PlayerVideoControlsPreview() {
-    OneFrameTheme(themeId = AppThemeId.ZINC_DARK) {
+    OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.DARK)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
