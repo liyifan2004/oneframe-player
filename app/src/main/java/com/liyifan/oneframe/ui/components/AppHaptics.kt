@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.os.Build、android.view.HapticFeedbackConstants、android.view.View、androidx.compose.runtime（Composable、remember、staticCompositionLocalOf）、androidx.compose.ui.hapticfeedback（HapticFeedback、HapticFeedbackType）与 androidx.compose.ui.platform.LocalView
-[OUTPUT]: 导出 HapticTier（TAP/SELECT/PRIMARY/DESTRUCTIVE）、AppHapticsController 函数式接口、LocalHapticsEnabled、LocalAppHaptics、rememberAppHaptics() 与 AppHaptics（四档语义触觉映射 CLOCK_TICK / CONTEXT_CLICK / CONFIRM / REJECT，API 26–29 对 CONFIRM/REJECT 回退 LONG_PRESS，经 View.performHapticFeedback 不带 FLAG_IGNORE_VIEW_SETTING 遵循系统触觉设置；legacy perform/light/confirm/warning 保留并委托新档位）
+[OUTPUT]: 导出 HapticTier（TAP/SELECT/PRIMARY/DESTRUCTIVE）、AppHapticsController 函数式接口、LocalHapticsEnabled、LocalAppHaptics、rememberAppHaptics(enabled = LocalHapticsEnabled.current) 与 AppHaptics（四档语义触觉映射 CLOCK_TICK / CONTEXT_CLICK / CONFIRM / REJECT，API 26–29 对 CONFIRM/REJECT 回退 LONG_PRESS，经 View.performHapticFeedback 不带 FLAG_IGNORE_VIEW_SETTING 遵循系统触觉设置；legacy perform/light/confirm/warning 保留并委托新档位）
 [POS]: ui/components 的触觉反馈语义封装。新档位统一经 View.performHapticFeedback 直接发 CLOCK_TICK/CONTEXT_CLICK/CONFIRM/REJECT 常量并遵循系统触觉设置；LocalHapticsEnabled 由根部提供应用触觉开关，LocalAppHaptics 提供绑定当前 View 的执行器并由 OneFrameTheme 注入；legacy 方法保留给播放器现有调用在 W1–W4 迁移。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -36,11 +36,10 @@ val LocalHapticsEnabled = staticCompositionLocalOf { true }
 /** 当前组合的触觉执行器，默认空实现。 */
 val LocalAppHaptics = staticCompositionLocalOf { AppHapticsController { } }
 
-/** 绑定当前 View 与 LocalHapticsEnabled 的触觉执行器，由主题根部提供。 */
+/** 绑定当前 View 与触觉开关的触觉执行器，由主题根部提供；默认读取 LocalHapticsEnabled。 */
 @Composable
-fun rememberAppHaptics(): AppHapticsController {
+fun rememberAppHaptics(enabled: Boolean = LocalHapticsEnabled.current): AppHapticsController {
     val view = LocalView.current
-    val enabled = LocalHapticsEnabled.current
     return remember(view, enabled) {
         AppHapticsController { tier ->
             if (enabled) AppHaptics.perform(view, tier)
