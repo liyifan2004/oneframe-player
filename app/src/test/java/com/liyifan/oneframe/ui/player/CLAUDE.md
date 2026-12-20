@@ -55,7 +55,7 @@ members:
   PlayerFifteenthRoundStructureTest.kt: 第十五轮复验结构门禁与纯规则（底栏高度非快照持有器布局期读取、PlaybackServiceSyncGate 决策只读成功提交失败重试、播放页与叠加层 tween 缓动 token、非破坏性关闭无痕/关闭定时使用 textPrimary/textSecondary 且仅破坏性确认用 error、错误视图使用中性表面 token 且不暴露 errorContainerColor/onErrorContainer，5 个用例）
   PlayerCapturePendingPublishTest.kt: 第十五轮截图 MediaStore 发布回归（shouldPublishCapturedMediaStoreEntry 仅在 update 影响行数 >0 时成功，resolver.update 返回值校验后成功、失败记录 AppLog 并删除占位条目的源码门禁，2 个用例）
   PlayerFifteenthRoundMediaActionsTest.kt: 第十五轮复验媒体动作结构门禁（file:// 分享/外部打开改 suspend 并在 IO 转换 MediaStore 且无 runBlocking、后台暂停经 consumeForPauseSuppression 消费短窗口抑制与跨包共享单例及 pauseSuppression 透传、playback 不反向依赖 ui 包，3 个用例）
-  PlayerUiRefinementTest.kt: 新版播放页视觉精修结构门禁（手势提示经顶栏 gestureHint 插槽排在标题下方且 FlowRow 逐项卡片、音频封面无描边 extraLarge 与标题层级及 tonal 占位徽章、视频顶栏两行单行元数据去重文件名、控制层 72dp 主播放键与 52dp 最小高度/自适应宽度步进按钮及 26dp 焦点圆角 token 及底栏等宽排版、终态/错误遮罩图标容器（错误态取中性表面）、弹层分区标题与间距统一，7 个用例）
+  PlayerUiRefinementTest.kt: 新版播放页视觉精修结构门禁（手势提示经顶栏 gestureHint 插槽排在标题下方且 FlowRow 逐项卡片、音频封面无描边 extraLarge 与标题层级及 tonal 占位徽章、视频顶栏两行单行元数据优先显示 文件夹名/相对路径且文件夹名缺失时退回相对路径并去重文件名、控制层 72dp 主播放键与 52dp 最小高度/自适应宽度步进按钮及 26dp 焦点圆角 token 及底栏等宽排版、终态/错误遮罩图标容器（错误态取中性表面）、弹层分区标题与间距统一，7 个用例）
   MediaInfoGridPolicyTest.kt: 媒体信息短字段两列网格纯规则与源码门禁（twoColumnMinWidth 与 1.3× 字体倍率退化边界、MediaInfoShortGrid 两列块与 weight、MediaInfoCell 合并语义与等宽数字、文件名/相对路径/画面/声音长行整行 MediaInfoRow，3 个用例）
   PlayerVisualPolishGateTest.kt: 播放页视觉复验门禁与纯规则（媒体工具 2 列等宽网格、功能成组不拆行与末行等宽占位、工具按钮改为无边框 surfaceElevated tonal AppTextButton 并保留 48dp/可访问名称/onClickLabel/stateDescription 且 320dp/200% 字号下自动换行、音量 >100% 中性色提示不使用 warning、竖屏音频内容居中与 256dp 封面上限，4 个用例）
   PlayerRound21StructureTest.kt: 第二十一轮验收结构门禁与纯规则（移除当前媒体弹窗 removing 状态/禁用按钮/失败恢复/ViewModel mediaRemovalState 派生与在途去重、移除当前媒体经可逆移除路径执行、播放器可见分隔符模板化、录屏弹窗焦点归还可见主播放键无 0dp 锚点、服务销毁仅在无活跃持有者时清理共享会话、配置重建内存设置构造启动状态与 buildStartupContentState 纯规则，5 个用例）
@@ -66,7 +66,7 @@ members:
   PlayerGestureFixRegressionTest.kt: 手势与播放页缺陷修复回归测试（离开位移相位单次播报、手势位移绕过旧 HUD 与位移 HUD 无 liveRegion 源码门禁、媒体条目变化重置引擎解除锁定、锁定期间保持音高沿用实际倍速、锁定完成相位圆环可见性、窗口尺寸变化重跑方向效果源码门禁，6 个用例）
   PlayerSpeedGuideOverlayTest.kt: 临时倍速引导浮层 Robolectric + Compose UI 测试（不可见不渲染、可见后显示资源文案并在约 2 秒后隐藏、firstTime 停留约 3 秒、系统动画时长缩放为 0 时禁用箭头微动画，4 个用例）
   PlayerSpeedLockRingTest.kt: 下划锁定圆环 Robolectric + Compose UI 测试（progress 为 0 或不可见时不存在、未锁定显示「继续下划」并暴露 progressBarRangeInfo、progress 变化更新语义、locked 填满并在 600ms 停留后淡出、圆环位于手指正下方并水平居中、PlayerGestureLockRingHost 锁定完成相位保留闭合展示与末帧手指位置，6 个用例）
-  PlayerTitleTextPolicyTest.kt: 播放页标题与副标题纯规则测试（文件名去扩展名、相对路径完整原值、根目录文件不重复显示文件名、无扩展名保留原名与外部媒体回退 URI 所在目录，4 个用例）
+  PlayerTitleTextPolicyTest.kt: 播放页标题与副标题纯规则测试（文件名去扩展名、已导入文件夹名加相对路径、根目录文件显示 A/c.mp4、文件夹名缺失或空白退回仅相对路径且根目录不重复显示文件名、无扩展名保留原名与外部媒体回退 URI 所在目录，5 个用例）
   StepSeekPlaybackControllerTest.kt: 逐秒位移播放控制器单元测试（播放中进入暂停并松手恢复、进入前已暂停保持暂停、缓冲中 playWhenReady 仍暂停并恢复、未进入或多调用幂等退出，4 个用例）
   gesture/CLAUDE.md: 手势引擎单元测试子包（事件驱动封装、区域/点击/累加/逐秒位移/倍速/锁定/拖动/开关重置与纯计算测试）
   rotation/CLAUDE.md: 旋转过渡单元测试子包（PlayerRotationTransition 行为测试与 MainActivity 旋转不重建配置验证）

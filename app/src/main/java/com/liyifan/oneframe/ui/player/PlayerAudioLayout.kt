@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、clickable、layout、rememberScrollState、verticalScroll）、material3（Icon、Text、MaterialTheme）、ui.platform.LocalDensity、ui.layout.onSizeChanged、ui.components（MediaThumbnail、LocalThumbnailStore、rememberTelevisionOverscanHorizontal/Vertical）、同包 rememberPlayerFoldPosture/PlayerFoldPosture/TabletopCenterControlsPlacement、ui.res.stringResource、ui.semantics.Role、data.MediaItemEntity、domain.LrcLine、同包 AudioLyricsView、resolvePortraitAudioContentBudget 与 ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、Spacing、appColors）、R.string.player_open_directory
-[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏自适应内容区布局、横屏左封面布局与折叠屏 tabletop 上下分区布局，通过插槽接收 centerControls(primaryOnly) 与底部控制栏及 tabletopControlsPlacement(实测底栏高度)，可选参数接收外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；私有 TabletopAudioLayout 在 HALF_OPENED 水平铰链（tabletop）时按 PlayerFoldPosture 顶部封面信息区与底部控制区上下分区并避开铰链带，顶部内容经 resolveTabletopAudioContentBudget 按字体倍率优先收缩歌词行数、封面与标题行数，仍不足时仅歌词块用 weight(1f) 按实测剩余高度垂直滚动且视口至少容纳一行当前歌词，连封面与一行歌词都放不下时退回整块上区垂直滚动（scrollWholeContent），绝不传 0dp 高度上限；下区把实测底栏高度交给 tabletopControlsPlacement 判定，空间不足时传 primaryOnly 紧凑主播放键，紧凑主播放键仍放不下时隐藏中心控制组；TabletopAudioContentBudget、tabletopLyricsMinViewportHeightDp 与 resolveTabletopAudioContentBudget 纯规则；私有 PortraitAudioLayout 外层 Column 水平居中，固定控制区在加权内容区之外，中心控制组包在 fillMaxWidth Box 内以 contentAlignment Center 居中并保留 contentHorizontal 加 TV 过扫描水平安全边距，按宽度与最大 256dp 请求封面尺寸后交剩余高度预算收缩封面与限制歌词行数，内容列在加权区垂直居中使顶部与控制组上方留白均衡；横屏左侧封面按 resolveLandscapeAudioContentBudget 计入标题/目录与字体倍率的剩余高度预算收缩封面并限制歌词行数，右侧中心控制组容器同样保留 contentHorizontal 加 TV 过扫描水平内边距；AudioArtwork 支持 titleMaxLines 限制标题行数且无可用缩略图时显示柔和 surfaceElevated 底与 accentContainer 圆形 tonal 徽章大音符图标，标题与目录行复用 playerTitleText/playerPathText 与顶栏规则一致（去扩展名文件名、完整相对路径且根目录文件去重），hasDirectory 同样按 playerPathText 判定；导出 portraitArtworkRequestDp、portraitArtworkMedallionSizeDp 与 LandscapeAudioContentBudget/resolveLandscapeAudioContentBudget 纯规则）
+[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏自适应内容区布局、横屏左封面布局与折叠屏 tabletop 上下分区布局，通过插槽接收 centerControls(primaryOnly) 与底部控制栏及 tabletopControlsPlacement(实测底栏高度)，可选参数接收 folderName（已导入文件夹名）、外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；私有 TabletopAudioLayout 在 HALF_OPENED 水平铰链（tabletop）时按 PlayerFoldPosture 顶部封面信息区与底部控制区上下分区并避开铰链带，顶部内容经 resolveTabletopAudioContentBudget 按字体倍率优先收缩歌词行数、封面与标题行数，仍不足时仅歌词块用 weight(1f) 按实测剩余高度垂直滚动且视口至少容纳一行当前歌词，连封面与一行歌词都放不下时退回整块上区垂直滚动（scrollWholeContent），绝不传 0dp 高度上限；下区把实测底栏高度交给 tabletopControlsPlacement 判定，空间不足时传 primaryOnly 紧凑主播放键，紧凑主播放键仍放不下时隐藏中心控制组；TabletopAudioContentBudget、tabletopLyricsMinViewportHeightDp 与 resolveTabletopAudioContentBudget 纯规则；私有 PortraitAudioLayout 外层 Column 水平居中，固定控制区在加权内容区之外，中心控制组包在 fillMaxWidth Box 内以 contentAlignment Center 居中并保留 contentHorizontal 加 TV 过扫描水平安全边距，按宽度与最大 256dp 请求封面尺寸后交剩余高度预算收缩封面与限制歌词行数，内容列在加权区垂直居中使顶部与控制组上方留白均衡；横屏左侧封面按 resolveLandscapeAudioContentBudget 计入标题/目录与字体倍率的剩余高度预算收缩封面并限制歌词行数，右侧中心控制组容器同样保留 contentHorizontal 加 TV 过扫描水平内边距；AudioArtwork 支持 titleMaxLines 限制标题行数且无可用缩略图时显示柔和 surfaceElevated 底与 accentContainer 圆形 tonal 徽章大音符图标，标题与目录行复用 playerTitleText/playerPathText(item, folderName) 与顶栏规则一致（去扩展名文件名、已导入文件夹名加相对路径且根目录文件同样显示，folderName 缺失时退回仅相对路径并去重），hasDirectory 同样按 playerPathText(item, folderName) 判定；导出 portraitArtworkRequestDp、portraitArtworkMedallionSizeDp 与 LandscapeAudioContentBudget/resolveLandscapeAudioContentBudget 纯规则）
 [POS]: ui/player 的音频页布局（读取 WindowLayoutInfo 折叠姿态，tabletop 半折态将封面信息与控制区分置上下并避让铰链，上区按标题/目录行/歌词实际高度收缩封面与标题行数并优先仅于歌词块内按实测剩余高度垂直滚动、仍不足整块上区滚动，下区复用与视频页一致的 tabletop placement/compact 判定并传 primaryOnly，其余姿态保持既有横竖屏布局；顶部使用 appTopSafeInsets，TV 叠加过扫描安全边距；封面使用 extraLarge 圆角无描边，标题竖屏 headlineSmall 横屏 titleLarge，目录行取 textSecondary 颜色，元数据间距紧凑）。PlayerScreen 在非视频媒体时调用它并传入与视频页共享的 tabletopControlsPlacement lambda；竖屏在加权 BoxWithConstraints 内容区按宽度减边距与 256dp 上限确定封面请求尺寸，再经 resolvePortraitAudioContentBudget 约束封面尺寸与歌词行数，内容列在加权区内垂直居中使封面/信息区与顶部、控制组之间留白均衡；中心控制组与底部控制栏固定在加权区之外，中心控制组经 fillMaxWidth Box(contentAlignment = Center) 与 AppPlayerLayout.contentHorizontal + tvOverscanHorizontal 水平内边距水平居中且保留窄屏 24dp 安全边距，保证小屏大字号下控制栏始终可达；横屏左侧展示封面与标题信息、右侧居中控制组（左右两侧均保留 contentHorizontal + tvOverscanHorizontal 水平内边距）、底部进度栏横跨全宽，左侧封面高度预算经 resolveLandscapeAudioContentBudget 计入两行标题、目录行 48dp 触达与字体倍率并优先收缩封面与歌词行数（最多两行），避免大字体与歌词溢出挤压控件；封面缩略图可用时复用 MediaThumbnail 淡入真实封面，不可用或仍在读取时以柔和 tonal 徽章占位避免大空方框；目录行在提供 onOpenDirectory 时是可点击的 48dp 宽高按钮（role=Button，onClickLabel 为打开所在文件夹），外部媒体传 null；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -278,6 +278,7 @@ internal fun portraitArtworkMedallionSizeDp(artworkSizeDp: Int): Int = (artworkS
 @Composable
 fun AudioPlayerLayout(
     item: MediaItemEntity,
+    folderName: String? = null,
     artworkSizeDp: Int,
     isLandscape: Boolean,
     controlsShown: Boolean,
@@ -293,11 +294,12 @@ fun AudioPlayerLayout(
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val hasDirectory = playerPathText(item).isNotEmpty()
+    val hasDirectory = playerPathText(item, folderName).isNotEmpty()
     val foldPosture = rememberPlayerFoldPosture()
     if (foldPosture.isTabletop) {
         TabletopAudioLayout(
             item = item,
+            folderName = folderName,
             artworkSizeDp = artworkSizeDp,
             fontScale = fontScale,
             controlsShown = controlsShown,
@@ -345,6 +347,7 @@ fun AudioPlayerLayout(
                     ) {
                         AudioArtwork(
                             item = item,
+                            folderName = folderName,
                             artworkSizeDp = contentBudget.artworkSizeDp,
                             isLandscape = true,
                             onOpenDirectory = onOpenDirectory,
@@ -381,6 +384,7 @@ fun AudioPlayerLayout(
     } else {
         PortraitAudioLayout(
             item = item,
+            folderName = folderName,
             artworkSizeDp = artworkSizeDp,
             fontScale = fontScale,
             controlsShown = controlsShown,
@@ -398,6 +402,7 @@ fun AudioPlayerLayout(
 @Composable
 private fun TabletopAudioLayout(
     item: MediaItemEntity,
+    folderName: String?,
     artworkSizeDp: Int,
     fontScale: Float,
     controlsShown: Boolean,
@@ -451,7 +456,7 @@ private fun TabletopAudioLayout(
                     fontScale = fontScale,
                     availableHeightDp = maxHeight.value,
                     hasLyrics = lyricsLines.isNotEmpty(),
-                    hasDirectory = playerPathText(item).isNotEmpty(),
+                    hasDirectory = playerPathText(item, folderName).isNotEmpty(),
                 )
                 val lyricsScrollState = rememberScrollState()
                 val wholeScrollState = rememberScrollState()
@@ -464,6 +469,7 @@ private fun TabletopAudioLayout(
                     ) {
                         AudioArtwork(
                             item = item,
+                            folderName = folderName,
                             artworkSizeDp = contentBudget.artworkSizeDp,
                             isLandscape = false,
                             onOpenDirectory = onOpenDirectory,
@@ -487,6 +493,7 @@ private fun TabletopAudioLayout(
                     ) {
                         AudioArtwork(
                             item = item,
+                            folderName = folderName,
                             artworkSizeDp = contentBudget.artworkSizeDp,
                             isLandscape = false,
                             onOpenDirectory = onOpenDirectory,
@@ -549,6 +556,7 @@ private fun TabletopAudioLayout(
 @Composable
 private fun PortraitAudioLayout(
     item: MediaItemEntity,
+    folderName: String?,
     artworkSizeDp: Int,
     fontScale: Float,
     controlsShown: Boolean,
@@ -593,6 +601,7 @@ private fun PortraitAudioLayout(
             ) {
                 AudioArtwork(
                     item = item,
+                    folderName = folderName,
                     artworkSizeDp = contentBudget.artworkSizeDp,
                     isLandscape = false,
                     onOpenDirectory = onOpenDirectory,
@@ -627,6 +636,7 @@ private fun PortraitAudioLayout(
 @Composable
 private fun AudioArtwork(
     item: MediaItemEntity,
+    folderName: String?,
     artworkSizeDp: Int,
     isLandscape: Boolean,
     onOpenDirectory: (() -> Unit)? = null,
@@ -634,7 +644,7 @@ private fun AudioArtwork(
     modifier: Modifier = Modifier,
 ) {
     val title = playerTitleText(item)
-    val directory = playerPathText(item)
+    val directory = playerPathText(item, folderName)
     val thumbnailStore = LocalThumbnailStore.current
     var hasThumbnail by remember(item.uri, item.mediaType) {
         mutableStateOf(thumbnailStore.peek(item.uri) != null)
