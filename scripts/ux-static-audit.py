@@ -46,9 +46,7 @@ ALLOWLISTS: dict[str, dict[str, str]] = {
         "components/BreadcrumbBar.kt": "面包屑路径超长时单行横向滚动并随焦点自动滚动，属于设计允许的边界例外",
         "player/PlayerBottomChrome.kt": "底栏工具行宽度不足时横向滚动且首屏保留锁定、音轨字幕、定时、音量、倍速五个必显入口，播放队列置于末尾滚动可达，每个按钮保持 48dp 热区不压缩",
     },
-    "raw_snackbar_host": {
-        "components/AppSnackbarHost.kt": "AppSnackbarHost 唯一允许直接调用 Material3 SnackbarHost/Snackbar 的主题化宿主实现",
-    },
+    "raw_snackbar_host": {},
 }
 
 

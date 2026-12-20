@@ -86,13 +86,60 @@ XML_COLOR_RE = re.compile(r"#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?\b")
 
 
 def mask_kotlin(source: str) -> str:
-    """遮蔽块注释、行注释与字符串内容，避免注释/文案里的示例被计数。"""
-    source = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), source, flags=re.S)
-    source = re.sub(r"//[^\n]*", "", source)
-    source = re.sub(r'"""[\s\S]*?"""', '""', source)
-    source = re.sub(r'"(?:\\.|[^"\\])*"', '""', source)
-    source = re.sub(r"'(?:\\.|[^'\\])*'", "''", source)
-    return source
+    """单趟词法遮蔽块注释、行注释与字符串内容，避免注释/文案示例被计数。
+
+    必须单趟从左到右扫描：若先按正则删注释再删字符串，字符串里的 // 或 /* 会被误当注释，
+    遮蔽掉同行或跨行后续真实代码，导致漏报。
+    """
+    out: list[str] = []
+    index = 0
+    length = len(source)
+    while index < length:
+        if source.startswith("//", index):
+            newline = source.find("\n", index)
+            index = length if newline == -1 else newline
+        elif source.startswith("/*", index):
+            depth = 1
+            cursor = index + 2
+            while cursor < length and depth > 0:
+                if source.startswith("/*", cursor):
+                    depth += 1
+                    cursor += 2
+                elif source.startswith("*/", cursor):
+                    depth -= 1
+                    cursor += 2
+                else:
+                    if source[cursor] == "\n":
+                        out.append("\n")
+                    cursor += 1
+            out.append(" ")
+            index = cursor
+        elif source.startswith('"""', index):
+            end = source.find('"""', index + 3)
+            end = length if end == -1 else end + 3
+            out.append('""')
+            out.extend("\n" for char in source[index:end] if char == "\n")
+            index = end
+        elif source[index] in ('"', "'"):
+            quote = source[index]
+            cursor = index + 1
+            while cursor < length:
+                char = source[cursor]
+                if char == "\\":
+                    cursor += 2
+                    continue
+                if char == quote:
+                    cursor += 1
+                    break
+                if char == "\n":
+                    break
+                cursor += 1
+            out.append('""' if quote == '"' else "''")
+            index = cursor
+        else:
+            out.append(source[index])
+            index += 1
+    return "".join(out)
 
 
 def count_source(text: str) -> dict[str, int]:

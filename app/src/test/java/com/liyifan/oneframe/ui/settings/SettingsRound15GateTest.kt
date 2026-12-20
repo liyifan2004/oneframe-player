@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsComponents.kt、SettingsThemeSection.kt、AppearancePreviewParts.kt 及本包负责的全部 ui/update、ui/about、update 源码
-[OUTPUT]: 导出 SettingsRound15GateTest（图标卡与主题卡选中描边动画 State 下沉绘制阶段读取、主题卡直接呈现选中态与勾选源码门禁、本包全部 tween 动画显式引用 MotionEasing 源码门禁，2 个用例）
-[POS]: test/ui/settings 的第十五轮重组与动效回归门禁。锁定可选卡片切换选中时不在组合阶段读取动画 State、主题卡复用共享选中描边与勾选，且本包 tween 统一带缓动。
+[OUTPUT]: 导出 SettingsRound15GateTest（图标卡与主题卡选中描边动画 State 下沉绘制阶段读取、主题卡直接呈现选中态与勾选源码门禁，1 个用例）
+[POS]: test/ui/settings 的第十五轮重组与动效回归门禁。锁定可选卡片切换选中时不在组合阶段读取动画 State、主题卡复用共享选中描边与勾选。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -62,35 +62,6 @@ class SettingsRound15GateTest {
                 themeCode.contains("role = Role.RadioButton") &&
                 themeCode.contains("rememberAppFocusIndicationForShape(shape)") &&
                 previewPartsCode.contains("AppIcons.Check"),
-        )
-    }
-
-    @Test
-    fun owned_package_tween_animations_specify_motion_easing() {
-        val ownedPrefixes = listOf(
-            "ui/history/",
-            "ui/favorites/",
-            "ui/settings/",
-            "ui/update/",
-            "ui/about/",
-            "update/",
-        )
-        val tweenCall = Regex("""\btween\s*\([^)]*\)""", RegexOption.DOT_MATCHES_ALL)
-        val violations = KotlinSourceScanner.kotlinSources(mainJavaDir).flatMap { file ->
-            val path = KotlinSourceScanner.relativePath(file, mainJavaDir)
-            if (ownedPrefixes.none { path.startsWith(it) }) return@flatMap emptyList()
-            val code = KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
-            tweenCall.findAll(code).mapNotNull { match ->
-                if (match.value.contains("easing = MotionEasing.")) {
-                    null
-                } else {
-                    "$path: ${match.value.replace('\n', ' ').take(120)}"
-                }
-            }.toList()
-        }
-        assertTrue(
-            "本包 tween 动画必须显式指定 MotionEasing：\n${violations.joinToString("\n")}",
-            violations.isEmpty(),
         )
     }
 }

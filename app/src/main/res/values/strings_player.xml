@@ -377,7 +377,6 @@
     <string name="player_notification_allow">允许</string>
     <string name="player_notification_later">暂不</string>
     <string name="player_notification_allow_state">将打开系统通知权限请求</string>
-    <string name="player_notification_later_state">关闭引导，仍可正常播放</string>
 
     <string name="player_player_settings">播放设置</string>
     <string name="player_exit_fullscreen">退出横屏</string>

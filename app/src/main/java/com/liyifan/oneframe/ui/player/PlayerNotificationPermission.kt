@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest/Build/PackageManager/Context/Intent/Uri/Settings、ContextCompat、Compose foundation.layout（ExperimentalLayoutApi、FlowRow、heightIn、Arrangement）、Material3（ButtonDefaults、MaterialTheme、Text）与 runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、activity.compose.rememberLauncherForActivityResult、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.focus.FocusRequester、semantics（LiveRegionMode、heading、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string.player_notification_* / player_recording_* 资源、ui.theme（AppSpacing、appColors、MotionDuration、AppComponentTokens）、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppTextButton）、recording（ScreenRecordingState、ScreenRecordingService、areRecordingNotificationsVisible）、data.AppPreferences（惰性偏好后端、安全编辑与异常记录）、util.AppLog、kotlinx.coroutines（CoroutineScope、SupervisorJob、sync.Mutex、withLock、launch）、java.util.concurrent.atomic.AtomicBoolean、同包 PipModeState、AppInitiatedRequestPermissionContract、markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity
-[OUTPUT]: 导出 POST_NOTIFICATIONS_MIN_SDK、shouldShowRationale、shouldAutoRequest、shouldRequestPermissionOnAllow、shouldMarkBackgroundPlaybackNotificationPrompt、BackgroundPlaybackNotificationPrompt（进程内原子标记 + 经 AppPreferences 持久化待引导标记）、BackgroundPlaybackPromptStore（可注入 AppPreferences）、NotificationPermissionStore、SharedPreferencesNotificationPermissionStore（可注入 AppPreferences）、PlayerNotificationPermissionEffect（含 playbackStarted 触发门槛）、BackgroundPlaybackNotificationPromptEffect（MainActivity 前台恢复消费进程内与持久化标记的后台引导宿主）与内部对话框
-[POS]: ui/player 的通知权限单次引导与录屏通知缺失兜底边界。纯规则只判断 Android 13+ 未授权且从未说明/询问时展示引导；挂件/磁贴后台播放前置位的 BackgroundPlaybackNotificationPrompt 在 Android 13+ 未授权时置位进程内原子标记并在 IO 协程经 AppPreferences 把待引导键 background_playback_prompt_pending 以 commit 异步持久化到 player_permission_prefs，MainActivity 的 BackgroundPlaybackNotificationPromptEffect 在非 PiP 前台恢复经 IO 协程 consumePersisted 读取并清除进程内与持久化标记，按通知权限仍缺失且未提示复用同一弹窗/权限请求守卫，用户响应或系统回调后 clear 清除持久化标记；NotificationPermissionRationaleClaim 进程级互斥保证主界面与播放页不同时展示；SharedPreferencesNotificationPermissionStore 经 AppPreferences 读写 player_permission_prefs 的已提示标记；PlayerNotificationPermissionEffect 在首帧后经 IO 协程异步读取提示标记、权限与录屏通知可见性（读取完成前不展示权限说明），仅在非 PiP 且用户已产生播放意图（playbackStarted）后展示说明弹窗，点「允许」才经 AppInitiatedRequestPermissionContract（叠加 FLAG_ACTIVITY_NO_USER_ACTION）与 launchAppInitiatedExternalActivity 启动系统权限请求并标记抑制自动画中画，暂不/关闭/系统回调均写入 prompted 标记；录屏进行中且系统不会展示录屏通知时优先弹出停止录制/打开通知设置/继续录制弹窗（按钮行改用 FlowRow 防 200% 字号溢出，横纵间距取 AppSpacing.controlGap 满足相邻可点控件 ≥8dp 并支持 returnFocusRequester），通知设置与详情设置 Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity(suppressPause = false) 启动，仅标记抑制自动画中画不抑制后台暂停，双回退均失败时清除。两个弹窗标题带 heading 语义且不叠加 liveRegion，仅正文做 polite 播报；弹窗按钮经 AppTextButton 与 ButtonDefaults.textButtonColors 规范配色（终止录屏 error、次要操作 textSecondary，禁用统一 textTertiary），文案继承主题字重。
+[INPUT]: 依赖 android.Manifest/Build/PackageManager/Context/Intent/Uri/Settings、ContextCompat、Compose foundation.layout（Arrangement、Column、Spacer、fillMaxWidth、height）、Material3.Text、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberCoroutineScope、setValue）、activity.compose.rememberLauncherForActivityResult、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、semantics（LiveRegionMode、heading、liveRegion、paneTitle、semantics）、ui.res.stringResource 与 R.string.player_notification_* / player_recording_* 资源、ui.theme（AppSpacing、AppTextStyles、appDesignPalette）、ui.components（AppBottomSheet、AppButton、AppButtonVariant、AppConfirmSheet、AppConfirmSheetOptions、AppConfirmSheetTexts）、recording（ScreenRecordingState、ScreenRecordingService、areRecordingNotificationsVisible）、data.AppPreferences（惰性偏好后端、安全编辑与异常记录）、util.AppLog、kotlinx.coroutines（CoroutineScope、SupervisorJob、sync.Mutex、withLock、launch）、java.util.concurrent.atomic.AtomicBoolean、同包 PipModeState、AppInitiatedRequestPermissionContract、markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity
+[OUTPUT]: 导出 POST_NOTIFICATIONS_MIN_SDK、shouldShowRationale、shouldAutoRequest、shouldRequestPermissionOnAllow、shouldMarkBackgroundPlaybackNotificationPrompt、BackgroundPlaybackNotificationPrompt（进程内原子标记 + 经 AppPreferences 持久化待引导标记）、BackgroundPlaybackPromptStore（可注入 AppPreferences）、NotificationPermissionStore、SharedPreferencesNotificationPermissionStore（可注入 AppPreferences）、PlayerNotificationPermissionEffect（含 playbackStarted 触发门槛）、BackgroundPlaybackNotificationPromptEffect（MainActivity 前台恢复消费进程内与持久化标记的后台引导宿主）与 internal PlayerNotificationPermissionDialog
+[POS]: ui/player 的通知权限单次引导与录屏通知缺失兜底边界。纯规则只判断 Android 13+ 未授权且从未说明/询问时展示引导；挂件/磁贴后台播放前置位的 BackgroundPlaybackNotificationPrompt 在 Android 13+ 未授权时置位进程内原子标记并在 IO 协程经 AppPreferences 把待引导键 background_playback_prompt_pending 以 commit 异步持久化到 player_permission_prefs，MainActivity 的 BackgroundPlaybackNotificationPromptEffect 在非 PiP 前台恢复经 IO 协程 consumePersisted 读取并清除进程内与持久化标记，按通知权限仍缺失且未提示复用同一弹窗/权限请求守卫，用户响应或系统回调后 clear 清除持久化标记；NotificationPermissionRationaleClaim 进程级互斥保证主界面与播放页不同时展示；SharedPreferencesNotificationPermissionStore 经 AppPreferences 读写 player_permission_prefs 的已提示标记；PlayerNotificationPermissionEffect 在首帧后经 IO 协程异步读取提示标记、权限与录屏通知可见性（读取完成前不展示权限说明），仅在非 PiP 且用户已产生播放意图（playbackStarted）后展示说明弹层，点「允许」才经 AppInitiatedRequestPermissionContract（叠加 FLAG_ACTIVITY_NO_USER_ACTION）与 launchAppInitiatedExternalActivity 启动系统权限请求并标记抑制自动画中画，暂不/关闭/系统回调均写入 prompted 标记；录屏进行中且系统不会展示录屏通知时优先弹出 RecordingNotificationMissingDialog（AppBottomSheet 自定义内容：paneTitle 与标题 heading、正文 polite liveRegion，停止录制 Destructive / 设置 Secondary / 继续录制 Ghost 全宽 AppButton 纵向 AppSpacing.controlGap 排布，下滑/返回/遮罩关闭等于继续录制）；PlayerNotificationPermissionDialog 改用非破坏性 AppConfirmSheet（confirmStateDescription 保留允许状态描述、默认焦点在取消、下滑关闭等于暂不）；两个弹层由组件提供标题与正文语义，notification 设置与详情设置 Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity(suppressPause = false) 启动，仅标记抑制自动画中画不抑制后台暂停，双回退均失败时清除。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,11 +16,10 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -30,14 +29,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,12 +47,16 @@ import com.liyifan.oneframe.data.AppPreferences
 import com.liyifan.oneframe.recording.ScreenRecordingService
 import com.liyifan.oneframe.recording.ScreenRecordingState
 import com.liyifan.oneframe.recording.areRecordingNotificationsVisible
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppTextButton
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.components.AppBottomSheet
+import com.liyifan.oneframe.ui.components.AppButton
+import com.liyifan.oneframe.ui.components.AppButtonVariant
+import com.liyifan.oneframe.ui.components.AppConfirmSheet
+import com.liyifan.oneframe.ui.components.AppConfirmSheetOptions
+import com.liyifan.oneframe.ui.components.AppConfirmSheetTexts
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -384,81 +389,68 @@ private fun openNotificationSettings(context: Context) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecordingNotificationMissingDialog(
     onStop: () -> Unit,
     onOpenSettings: () -> Unit,
     onKeepRecording: () -> Unit,
-    returnFocusRequester: FocusRequester? = null,
 ) {
-    AppAlertDialog(
+    val title = stringResource(R.string.player_recording_notification_missing_title)
+    val palette = appDesignPalette
+    val keepFocusRequester = remember { FocusRequester() }
+    val keyboardOrTelevision = rememberTelevisionOrKeyboardInput()
+    // TV / 键盘下把初始焦点放在非破坏性的「继续录制」，破坏性的「停止录制」不作默认焦点。
+    LaunchedEffect(keyboardOrTelevision) {
+        if (!keyboardOrTelevision) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { keepFocusRequester.requestFocus() }
+    }
+    AppBottomSheet(
         onDismissRequest = onKeepRecording,
-        initialFocus = AlertDialogInitialFocus.DISMISS,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = appColors.surfaceElevated,
-        titleContentColor = appColors.textPrimary,
-        textContentColor = appColors.textSecondary,
-        returnFocusRequester = returnFocusRequester,
-        title = {
+        modifier = Modifier.semantics { paneTitle = title },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = stringResource(R.string.player_recording_notification_missing_title),
-                style = MaterialTheme.typography.titleLarge,
+                text = title,
+                style = AppTextStyles.heading,
+                color = palette.textPrimary,
                 modifier = Modifier.semantics { heading() },
             )
-        },
-        text = {
+            Spacer(Modifier.height(AppSpacing.sheetTitleGap))
             Text(
                 text = stringResource(R.string.player_recording_notification_missing_message),
-                style = MaterialTheme.typography.bodyMedium,
+                style = AppTextStyles.body,
+                color = palette.textSecondary,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
-        },
-        confirmButton = {
-            AppTextButton(
-                onClick = onStop,
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = appColors.error,
-                    disabledContentColor = appColors.textTertiary,
-                ),
-                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
             ) {
-                Text(
+                AppButton(
                     text = stringResource(R.string.player_recording_notification_stop),
-                    style = MaterialTheme.typography.labelLarge,
+                    onClick = onStop,
+                    variant = AppButtonVariant.Destructive,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                AppButton(
+                    text = stringResource(R.string.player_recording_notification_settings),
+                    onClick = onOpenSettings,
+                    variant = AppButtonVariant.Secondary,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                AppButton(
+                    text = stringResource(R.string.player_recording_notification_keep),
+                    onClick = onKeepRecording,
+                    variant = AppButtonVariant.Ghost,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(keepFocusRequester),
                 )
             }
-        },
-        dismissButton = {
-            FlowRow(
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            ) {
-                AppTextButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-                ) {
-                    Text(
-                        text = stringResource(R.string.player_recording_notification_settings),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-                AppTextButton(
-                    onClick = onKeepRecording,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = appColors.textSecondary,
-                        disabledContentColor = appColors.textTertiary,
-                    ),
-                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-                ) {
-                    Text(
-                        text = stringResource(R.string.player_recording_notification_keep),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-        },
-    )
+        }
+    }
 }
 
 /**
@@ -546,61 +538,17 @@ private fun markPromptedForBackground(context: Context, store: NotificationPermi
 internal fun PlayerNotificationPermissionDialog(
     onAllow: () -> Unit,
     onLater: () -> Unit,
-    returnFocusRequester: FocusRequester? = null,
 ) {
     val allowStateDescription = stringResource(R.string.player_notification_allow_state)
-    val laterStateDescription = stringResource(R.string.player_notification_later_state)
-    AppAlertDialog(
-        onDismissRequest = onLater,
-        initialFocus = AlertDialogInitialFocus.CONFIRM,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = appColors.surfaceElevated,
-        titleContentColor = appColors.textPrimary,
-        textContentColor = appColors.textSecondary,
-        returnFocusRequester = returnFocusRequester,
-        title = {
-            Text(
-                text = stringResource(R.string.player_notification_rationale_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.player_notification_rationale_message),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        },
-        confirmButton = {
-            AppTextButton(
-                onClick = onAllow,
-                modifier = Modifier
-                    .heightIn(min = AppComponentTokens.TouchTarget)
-                    .semantics { stateDescription = allowStateDescription },
-            ) {
-                Text(
-                    text = stringResource(R.string.player_notification_allow),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        },
-        dismissButton = {
-            AppTextButton(
-                onClick = onLater,
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = appColors.textSecondary,
-                    disabledContentColor = appColors.textTertiary,
-                ),
-                modifier = Modifier
-                    .heightIn(min = AppComponentTokens.TouchTarget)
-                    .semantics { stateDescription = laterStateDescription },
-            ) {
-                Text(
-                    text = stringResource(R.string.player_notification_later),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        },
+    AppConfirmSheet(
+        texts = AppConfirmSheetTexts(
+            title = stringResource(R.string.player_notification_rationale_title),
+            message = stringResource(R.string.player_notification_rationale_message),
+            confirmText = stringResource(R.string.player_notification_allow),
+            dismissText = stringResource(R.string.player_notification_later),
+        ),
+        onConfirm = onAllow,
+        onDismiss = onLater,
+        options = AppConfirmSheetOptions(confirmStateDescription = allowStateDescription),
     )
 }

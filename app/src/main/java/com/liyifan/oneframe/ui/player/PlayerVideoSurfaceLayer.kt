@@ -1,14 +1,13 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility/fadeIn/fadeOut/tween）、foundation（background/layout/semantics）、runtime（Composable/DisposableEffect/SideEffect/getValue/mutableStateOf/remember/rememberUpdatedState/setValue）、ui（Alignment/Modifier/Dp/LocalDensity/graphicsLayer/AndroidView）、Media3（Player/CueGroup/UnstableApi/AspectRatioFrameLayout/CaptionStyleCompat/PlayerView/SubtitleView）、domain（ResolvedSubtitleStyle/SubtitleEdgeType）、ui.theme（AppComponentTokens/MediaOverlayTokens/MotionDuration/MotionEasing）与同包 SubtitleSafeAreaPolicy、subtitleViewFractionalTextSize
+[INPUT]: 依赖 Compose animation（AnimatedVisibility/fadeIn/fadeOut）、foundation（background/layout/semantics）、runtime（Composable/DisposableEffect/SideEffect/getValue/mutableStateOf/remember/rememberUpdatedState/setValue）、ui（Alignment/Modifier/Dp/LocalDensity/graphicsLayer/AndroidView）、Media3（Player/CueGroup/UnstableApi/AspectRatioFrameLayout/CaptionStyleCompat/PlayerView/SubtitleView）、domain（ResolvedSubtitleStyle/SubtitleEdgeType）、ui.theme（AppComponentTokens/MediaOverlayTokens/Motion）与同包 SubtitleSafeAreaPolicy、subtitleViewFractionalTextSize
 [OUTPUT]: 导出 internal VideoSurfaceLayer、VideoControlsScrim、VideoControlsRevealLayer、SubtitleCueSemanticsHost、SubtitleSafeAreaController、PlayerSurfaceHost 与私有 PlayerVideoSurface、SubtitleSemanticsNode
-[POS]: ui/player 的视频表面层：承载 PlayerView 生命周期与释放解绑、字幕样式与安全区比例、视频控制层遮罩和隐藏态唤出语义层；PlayerScreenLayout 传入窗口/折叠态尺寸并刷新底栏测量高度。
+[POS]: ui/player 的视频表面层：承载 PlayerView 生命周期与释放解绑、字幕样式与安全区比例、视频控制层遮罩（显隐经 Motion.Enter.spec 淡入与 Motion.Exit.spec 淡出）和隐藏态唤出语义层；PlayerScreenLayout 传入窗口/折叠态尺寸并刷新底栏测量高度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -50,8 +49,7 @@ import com.liyifan.oneframe.domain.ResolvedSubtitleStyle
 import com.liyifan.oneframe.domain.SubtitleEdgeType
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
-import com.liyifan.oneframe.ui.theme.MotionDuration
-import com.liyifan.oneframe.ui.theme.MotionEasing
+import com.liyifan.oneframe.ui.theme.Motion
 
 @Composable
 internal fun BoxScope.VideoControlsRevealLayer(
@@ -85,8 +83,8 @@ internal fun BoxScope.VideoControlsScrim(
     AnimatedVisibility(
         visible = visible,
         modifier = Modifier.matchParentSize(),
-        enter = fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)),
-        exit = fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)),
+        enter = fadeIn(animationSpec = Motion.Enter.spec),
+        exit = fadeOut(animationSpec = Motion.Exit.spec),
     ) {
         Box(
             modifier = Modifier

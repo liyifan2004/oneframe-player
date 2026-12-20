@@ -67,8 +67,8 @@ python3 scripts/ux-static-audit.py --check --write-report
 python3 scripts/ux-static-audit.py --check --budget path/to/budget.json
 ```
 
-- **扫描项**：`EmptyState(` 调用数及 `action = { ... }` 内必须使用 `AppPrimaryButton`；Material3 裸 `SnackbarHost(`/`Snackbar(`（统一宿主 `AppSnackbarHost`/`AppUndoSnackbarHost` 之外）；硬编码分隔符字面量与生产界面中文字面量；单资源 key 超过 120 字符的长文案；小于 48dp 的尺寸字面量；裸 `IconButton(`；`.clickable(` 缺 `role =`；`liveRegion`/`heading` 语义声明；`horizontalScroll(`（白名单外为 0）；`LazyRow(`；`ui/theme` 外裸 dp 字面量。
-- **白名单**：脚本内 `ALLOWLISTS` 逐条注明原因（面包屑横向滚动、挂件/旧标签分隔符、`AppSnackbarHost` 唯一 Material3 宿主实现、静态预览样张等），报告归档同步列出；新增命中不得增加，需修复或附原因入白名单。
+- **扫描项**：`EmptyState(` 调用数及 `action = { ... }` 内必须使用 `AppPrimaryButton`；Material3 裸 `SnackbarHost(`/`Snackbar(`（全局提示统一经 `AppNoticeHost`）；硬编码分隔符字面量与生产界面中文字面量；单资源 key 超过 120 字符的长文案；小于 48dp 的尺寸字面量；裸 `IconButton(`；`.clickable(` 缺 `role =`；`liveRegion`/`heading` 语义声明；`horizontalScroll(`（白名单外为 0）；`LazyRow(`；`ui/theme` 外裸 dp 字面量。
+- **白名单**：脚本内 `ALLOWLISTS` 逐条注明原因（面包屑横向滚动、挂件/旧标签分隔符、静态预览样张等），报告归档同步列出；新增命中不得增加，需修复或附原因入白名单。
 - **预算**：`ux-static-budget.json` 的 `ratchet.metrics` 设各指标 `min`/`max` 棘轮；`flow_budgets.journeys` 保存 6 条核心旅程的点击/字段/字符/页面预算，`--check` 会解析 `docs/flow-audit.md` 校验实际值、预算列与配置三方一致；纯 JVM 测试 `app/src/test/java/com/liyifan/oneframe/ui/ux/UxBudgetConfigTest.kt` 同步校验预算配置格式与 `docs/flow-audit.md` 对齐。
 - **边界**：设备端 `connectedDebugAndroidTest` 的真实点击计数 `UxMeter` 尚未实现（`AppPlayerFlowTest` 仍只做可见/文本断言）；当前 R1A-02 以静态指标 + flow 预算配置门禁收口。CI 工作流接入由后续工作流变更处理，本轮不修改 `.github/workflows`。
 

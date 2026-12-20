@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、Box、fillMaxSize、matchParentSize、padding、safeDrawing 由页内组件消费）、runtime.Composable、ui（Alignment、Modifier、Color、tooling.preview.Preview）、ui.res.stringResource 与 R.string.player_* 资源；依赖 domain（AppAppearance、AppThemeMode、MediaType）、data.MediaItemEntity、同包 PlayerLoadingContent、PlayerErrorContent、TopBarOverlay、PlayerCenterControls、PlayerBottomControls 与 ui.theme（OneFrameTheme、AppSpacing、MediaOverlayTokens）
+[INPUT]: 依赖 Compose foundation（background、Box、fillMaxSize、matchParentSize、padding、safeDrawing 由页内组件消费）、runtime.Composable、ui（Alignment、Modifier、Color、tooling.preview.Preview）、ui.res.stringResource 与 R.string.player_* 资源；依赖 domain（AppAppearance、AppThemeMode、MediaType）、data.MediaItemEntity、同包 PlayerLoadingContent、PlayerErrorContent、TopBarOverlay、PlayerCenterControls、PlayerBottomControls 与 ui.theme（OneFrameTheme、AppSpacing、AppTransparent、MediaOverlayTokens）
 [OUTPUT]: 导出 Player 页面级代表态 @Preview 组合（加载、可重试错误、大字号错误、视频播放控制层正常态共 4 个）
 [POS]: ui/player 的页面级预览样本。直接复用真实加载页 PlayerLoadingContent、错误页 PlayerErrorContent 与播放页顶栏/中心控制/底栏组件，经 OneFrameTheme(appearance) 组合设计 token，不持有播放引擎或 ViewModel 状态，供 Android Studio 与预览渲染无设备出图。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.liyifan.oneframe.R
@@ -23,6 +22,7 @@ import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTransparent
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 
@@ -112,7 +112,7 @@ private fun PlayerVideoControlsPreview() {
                 onTogglePlayPause = {},
                 onForward = {},
                 onNext = {},
-                controlBackground = Color.Transparent,
+                controlBackground = AppTransparent,
                 foreground = MediaOverlayTokens.OverlayTextPrimary,
                 transparentBackground = true,
                 modifier = Modifier

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.view（Gravity/WindowManager）、Compose animation（AnimatedVisibility/fadeIn/fadeOut/tween）、foundation.layout（Box/BoxScope/FlowRow/Row/Spacer/heightIn/padding/size/width/windowInsetsPadding）、material3（Icon/MaterialTheme/Surface/Text）、runtime（Composable/SideEffect/key）、ui（Alignment/Modifier/Dp/LocalDensity/LocalView）、ui.focus.FocusRequester、ui.res.stringResource、ui.semantics、ui.window（Dialog/DialogProperties/DialogWindowProvider）、data.MediaItemEntity、ui.components（AppClickableSurface/AppSpinner/appTopSafeInsets/rememberTelevisionOverscanHorizontal/rememberTelevisionOverscanVertical）、ui.theme（AppComponentTokens/AppIconSize/AppIcons/AppPlayerLayout/AppSpacing/MediaOverlayTokens/MotionDuration/MotionEasing/Spacing/appColors）、R.string.player_* 与同包 EndedOverlay、ErrorOverlay、RemoveCurrentMediaDialog、PlayerLockOverlay、PlayerTopBarOverlay、IncognitoBadgeHost、PlayerHudPill、shouldOfferRemoveFromLibrary、shouldShowRecordingIndicator、playbackErrorMessageRes
+[INPUT]: 依赖 android.view（Gravity/WindowManager）、Compose animation（AnimatedVisibility/fadeIn/fadeOut）、foundation.layout（Box/BoxScope/FlowRow/Row/Spacer/heightIn/padding/size/width/windowInsetsPadding）、material3（Icon/MaterialTheme/Surface/Text）、runtime（Composable/SideEffect/key）、ui（Alignment/Modifier/Dp/LocalDensity/LocalView）、ui.focus.FocusRequester、ui.res.stringResource、ui.semantics、ui.window（Dialog/DialogProperties/DialogWindowProvider）、data.MediaItemEntity、ui.components（AppClickableSurface/AppSpinner/appTopSafeInsets/rememberTelevisionOverscanHorizontal/rememberTelevisionOverscanVertical）、ui.theme（AppComponentTokens/AppIconSize/AppIcons/AppPlayerLayout/AppSpacing/MediaOverlayTokens/Motion/Spacing/appColors）、R.string.player_* 与同包 EndedOverlay、ErrorOverlay、RemoveCurrentMediaDialog、PlayerLockOverlay、PlayerTopBarOverlay、IncognitoBadgeHost、PlayerHudPill、shouldOfferRemoveFromLibrary、shouldShowRecordingIndicator、playbackErrorMessageRes
 [OUTPUT]: 导出 internal SheetFeedbackOverlay、PlayerTopBarHost、PlayerEndedOverlayHost、PlayerErrorOverlayHost、PlayerLockOverlayHost、PlayerRecordingIndicatorHost、BufferingOverlayHost、LiveAnnouncementNode、GestureHintBanner、RecordingIndicator 与私有 SheetHudDialog、BufferingOverlay
-[POS]: ui/player 的浮层宿主层：装配顶栏（可选 folderName 透传至 PlayerTopBarOverlay）与独立无痕徽标、弹层 HUD 反馈、缓冲指示、结束/错误/移除确认/锁定遮罩、录制指示与手势提示；PlayerScreenLayout 计算状态并接线焦点与回调。
+[POS]: ui/player 的浮层宿主层：装配顶栏（可选 folderName 透传至 PlayerTopBarOverlay）与独立无痕徽标、弹层 HUD 反馈、缓冲指示、结束/错误/移除确认/锁定遮罩、录制指示与手势提示，结束与错误遮罩显隐经 Motion.Enter.spec 淡入与 Motion.Exit.spec 淡出；PlayerScreenLayout 计算状态并接线焦点与回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,7 +10,6 @@ package com.liyifan.oneframe.ui.player
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
@@ -64,8 +63,7 @@ import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
-import com.liyifan.oneframe.ui.theme.MotionDuration
-import com.liyifan.oneframe.ui.theme.MotionEasing
+import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -196,8 +194,8 @@ internal fun PlayerEndedOverlayHost(
 ) {
     AnimatedVisibility(
         visible = !isInPip && !ui.isControlsLocked && ui.isEnded && ui.playbackErrorCategory == null,
-        enter = fadeIn(tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate)),
-        exit = fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)),
+        enter = fadeIn(animationSpec = Motion.Enter.spec),
+        exit = fadeOut(animationSpec = Motion.Exit.spec),
     ) {
         EndedOverlay(
             item = item,
@@ -230,8 +228,8 @@ internal fun PlayerErrorOverlayHost(
     ui.playbackErrorCategory?.let { category ->
         AnimatedVisibility(
             visible = !isInPip && !ui.isControlsLocked,
-            enter = fadeIn(tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate)),
-            exit = fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)),
+            enter = fadeIn(animationSpec = Motion.Enter.spec),
+            exit = fadeOut(animationSpec = Motion.Exit.spec),
         ) {
             ErrorOverlay(
                 message = stringResource(playbackErrorMessageRes(category)),

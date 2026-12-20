@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 domain（DoubleTapAction、EqualizerPreset、PlayerGesturePolicy）、ui.player（PlayerChromeState、PlayerScreenState、shouldStopPlaybackOnDispose、GestureHintItem、gestureHintItems）；读取 ui/player 源码与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerTwelfthRoundStructureTest（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度、常驻标题复用共用组件并保持 OverlayText 层级、ErrorOverlay 淡入与唤出层 contentDescription 结构门禁）
+[OUTPUT]: 导出 PlayerTwelfthRoundStructureTest（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度、常驻标题复用共用组件并保持 OverlayText 层级、ErrorOverlay 与 EndedOverlay 经 Motion.Enter/Exit 淡入淡出且不得含 tween、唤出层 contentDescription 结构门禁）
 [POS]: test/ui/player 的第十二轮复验结构门禁与纯规则。经纯函数断言与词法遮蔽源码扫描锁定本轮修复的接线，防止回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -333,22 +333,22 @@ class PlayerTwelfthRoundStructureTest {
         assertTrue("播放页仍挂载 ErrorOverlay", errorIndex >= 0)
         val wrapping = layout.substring((errorIndex - 700).coerceAtLeast(0), errorIndex)
         assertTrue(
-            "ErrorOverlay 包在 AnimatedVisibility 中使用 MotionDuration.Entrance 淡入",
+            "ErrorOverlay 包在 AnimatedVisibility 中使用 Motion.Enter.spec 淡入与 Motion.Exit.spec 淡出且不得含 tween",
             wrapping.contains("AnimatedVisibility(") &&
-                wrapping.contains(
-                    "fadeIn(tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate))",
-                ) &&
-                wrapping.contains(
-                    "fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate))",
-                ),
+                wrapping.contains("fadeIn(animationSpec = Motion.Enter.spec)") &&
+                wrapping.contains("fadeOut(animationSpec = Motion.Exit.spec)") &&
+                !wrapping.contains("tween("),
         )
         val endedIndex = layout.indexOf("EndedOverlay(")
         val endedWrapping = layout.substring((endedIndex - 400).coerceAtLeast(0), endedIndex)
         assertTrue(
             "ErrorOverlay 与 EndedOverlay 使用同一 Entry 动效 token",
-            endedWrapping.contains(
-                "fadeIn(tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate))",
-            ),
+            endedWrapping.contains("fadeIn(animationSpec = Motion.Enter.spec)") &&
+                !endedWrapping.contains("tween("),
+        )
+        assertFalse(
+            "播放页布局源码不得再出现 legacy tween 动效",
+            layout.contains("tween("),
         )
     }
 

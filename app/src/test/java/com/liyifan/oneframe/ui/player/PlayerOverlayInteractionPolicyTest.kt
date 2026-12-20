@@ -1,14 +1,14 @@
 /*
-[INPUT]: 依赖 JUnit 4 与主源码 ui.player（isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator、isPlayerRootFocusable、isPlayerGestureHintAllowed、shouldShowGestureHint、PlayerSnackbarDecision、decidePlayerSnackbar）
-[OUTPUT]: 导出 PlayerOverlayInteractionPolicyTest（终态/错误遮罩底层焦点入口关闭矩阵、手势提示真触屏与手势开关矩阵、截图/队列撤销 Snackbar 分流与去重矩阵）
-[POS]: test/ui/player 的播放页模态焦点、手势提示与 Snackbar 分流纯规则测试，无需 Android 运行时。
+[INPUT]: 依赖 JUnit 4 与主源码 ui.player（isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator、isPlayerRootFocusable、isPlayerGestureHintAllowed、shouldShowGestureHint、shouldPostQueueUndoNotice、shouldOfferCaptureShare、nextPlayerNoticeId）
+[OUTPUT]: 导出 PlayerOverlayInteractionPolicyTest（终态/错误遮罩底层焦点入口关闭矩阵、手势提示真触屏与手势开关矩阵、队列撤销提示去重、截图分享动作准入与唯一提示 id 矩阵）
+[POS]: test/ui/player 的播放页模态焦点、手势提示与全局提示投递纯规则测试，无需 Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -147,56 +147,26 @@ class PlayerOverlayInteractionPolicyTest {
     }
 
     @Test
-    fun captureSnackbarTakesPriorityAndQueueUndoShowsOncePerEvent() {
+    fun queueUndoNoticePostsOncePerEventAndCaptureShareRequiresUriAndHandler() {
         val firstUndo = Any()
         val secondUndo = Any()
-        assertEquals(
-            PlayerSnackbarDecision.SHOW_CAPTURE,
-            decidePlayerSnackbar(
-                hasPendingCapture = true,
-                pendingQueueUndoKey = firstUndo,
-                handledQueueUndoKey = null,
-            ),
-        )
-        assertEquals(
-            PlayerSnackbarDecision.SHOW_CAPTURE,
-            decidePlayerSnackbar(
-                hasPendingCapture = true,
-                pendingQueueUndoKey = firstUndo,
-                handledQueueUndoKey = secondUndo,
-            ),
-        )
-        assertEquals(
-            PlayerSnackbarDecision.SHOW_QUEUE_UNDO,
-            decidePlayerSnackbar(
-                hasPendingCapture = false,
-                pendingQueueUndoKey = firstUndo,
-                handledQueueUndoKey = null,
-            ),
-        )
-        assertEquals(
-            PlayerSnackbarDecision.NONE,
-            decidePlayerSnackbar(
-                hasPendingCapture = false,
-                pendingQueueUndoKey = firstUndo,
-                handledQueueUndoKey = firstUndo,
-            ),
-        )
-        assertEquals(
-            PlayerSnackbarDecision.SHOW_QUEUE_UNDO,
-            decidePlayerSnackbar(
-                hasPendingCapture = false,
-                pendingQueueUndoKey = secondUndo,
-                handledQueueUndoKey = firstUndo,
-            ),
-        )
-        assertEquals(
-            PlayerSnackbarDecision.NONE,
-            decidePlayerSnackbar(
-                hasPendingCapture = false,
-                pendingQueueUndoKey = null,
-                handledQueueUndoKey = firstUndo,
-            ),
-        )
+        assertTrue(shouldPostQueueUndoNotice(pendingQueueUndoKey = firstUndo, handledQueueUndoKey = null))
+        assertFalse(shouldPostQueueUndoNotice(pendingQueueUndoKey = firstUndo, handledQueueUndoKey = firstUndo))
+        assertTrue(shouldPostQueueUndoNotice(pendingQueueUndoKey = secondUndo, handledQueueUndoKey = firstUndo))
+        assertFalse(shouldPostQueueUndoNotice(pendingQueueUndoKey = null, handledQueueUndoKey = firstUndo))
+
+        assertTrue(shouldOfferCaptureShare(hasShareUri = true, hasShareHandler = true))
+        assertFalse(shouldOfferCaptureShare(hasShareUri = false, hasShareHandler = true))
+        assertFalse(shouldOfferCaptureShare(hasShareUri = true, hasShareHandler = false))
+
+        val firstCapture = nextPlayerNoticeId("player-capture")
+        val secondCapture = nextPlayerNoticeId("player-capture")
+        val queueUndo = nextPlayerNoticeId("player-queue-undo")
+        assertTrue(firstCapture.startsWith("player-capture-"))
+        assertTrue(secondCapture.startsWith("player-capture-"))
+        assertTrue(queueUndo.startsWith("player-queue-undo-"))
+        // 进程级序号：任意两次调用（含不同前缀）都不重复，跨 Activity 重建也不会回退。
+        assertNotEquals(firstCapture, secondCapture)
+        assertNotEquals(firstCapture, queueUndo)
     }
 }

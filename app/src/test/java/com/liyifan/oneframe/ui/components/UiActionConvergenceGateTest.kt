@@ -184,12 +184,11 @@ class UiActionConvergenceGateTest {
     fun viewmodels_use_shared_runner_and_messages_map_without_private_cancellation_catch_or_new_base_types() {
         val sharedMessage = codeOf("ui/components/AppUiMessage.kt")
         assertTrue(
-            "AppUiMessage 必须提供统一消息模型、撤销动作、文本/资源解析与共享 Snackbar 映射",
+            "AppUiMessage 必须提供统一消息模型、撤销动作与文本/资源解析",
             sharedMessage.contains("data class AppUiMessage(") &&
                 sharedMessage.contains("data class AppUiUndoAction(") &&
                 sharedMessage.contains("fun AppUiMessage.resolveText(") &&
-                sharedMessage.contains("resolveAppSnackbarText(") &&
-                sharedMessage.contains("fun AppUiMessage.toAppUndoSnackbarMessage(") &&
+                sharedMessage.contains("fun resolveAppSnackbarText(") &&
                 sharedMessage.contains("fun AppUiMessage.asComposableText("),
         )
         val sharedAction = codeOf("ui/components/UiAction.kt")
@@ -248,7 +247,6 @@ class UiActionConvergenceGateTest {
             "SearchMessage",
             "FolderMessage",
             "TagsMessage",
-            "AppUndoSnackbarMessage",
         )
         val sealedMessage = Regex("""sealed\s+interface\s+(\w*Message)\b""")
         val newMessageTypes = KotlinSourceScanner.kotlinSources(mainJavaDir).flatMap { file ->

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/player 的 PlayerScreen.kt、PlayerScreenLayout.kt、PlayerControls.kt、PlayerStateViews.kt 与中英 strings_player.xml；依赖同包纯规则 resolvePlayerMediaTitle、playerUtilityButtonDescription
-[OUTPUT]: 导出 PlayerEighthRoundStructureTest（播放页根 paneTitle 与切集正在播放播报、顶栏与常驻标题共用 PlayerTitleHeader 的媒体标题 heading、错误加载页单一 EmptyState liveRegion、底栏工具按钮可访问名称含标签与数值、PiP 隐藏终态/错误遮罩、主窗口 Snackbar 在 modalVisible 时隐藏的结构门禁与纯规则断言）
+[OUTPUT]: 导出 PlayerEighthRoundStructureTest（播放页根 paneTitle 与切集正在播放播报、顶栏与常驻标题共用 PlayerTitleHeader 的媒体标题 heading、错误加载页单一 EmptyState liveRegion、底栏工具按钮可访问名称含标签与数值、PiP 隐藏终态/错误遮罩且播放页不自建 Snackbar 宿主的结构门禁与纯规则断言）
 [POS]: test/ui/player 的第八轮复验结构门禁。经词法遮蔽验证播放页无障碍语义与 PiP 守卫接线，防止读屏无上下文、重复播报与 PiP 大号遮罩回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -134,7 +134,7 @@ class PlayerEighthRoundStructureTest {
     }
 
     @Test
-    fun pipHidesTerminalOverlayErrorOverlayAndSnackbar() {
+    fun pipHidesTerminalOverlayErrorOverlayAndPlayerDoesNotHostOwnSnackbar() {
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
             "PiP 下不得渲染 EndedOverlay",
@@ -144,9 +144,11 @@ class PlayerEighthRoundStructureTest {
             "PiP 下不得渲染 ErrorOverlay",
             layout.contains("visible = !isInPip && !ui.isControlsLocked"),
         )
-        assertTrue(
-            "PiP 下不得渲染 Snackbar",
-            Regex("""if \(!isInPip && !modalVisible\)\s*\{\s*AppSnackbarHost\(""").containsMatchIn(layout),
+        assertFalse(
+            "播放页不得自建 Snackbar 宿主，提示由根部全局 AppNoticeHost 统一呈现且不随 PiP 隐藏",
+            layout.contains("AppSnackbarHost") ||
+                layout.contains("SnackbarHostState") ||
+                layout.contains("if (!isInPip && !modalVisible)"),
         )
     }
 }

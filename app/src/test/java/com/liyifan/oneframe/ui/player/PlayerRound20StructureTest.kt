@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player（playerToolGridRowsByGroup）与 ui.theme.AppComponentTokens；读取 ui/player、playback/PlaybackService.kt 与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerRound20StructureTest（队列撤销 Snackbar 长时长、播完有下一集返回媒体库次级入口与 FlowRow、媒体工具功能成组排布与等宽网格、步进按钮可区分 contentDescription、弹层/标签弹层统一 modalVisible 抑制双 HUD/双 Snackbar 与系统栏/自动隐藏/字幕安全区/表面重建/焦点归还、后台睡眠定时停止标志同步、视频 PlayerView 释放解绑共享播放器、不可应用方向时恢复 UNSPECIFIED、PlaybackService 全路径 START_NOT_STICKY，9 个用例）
+[OUTPUT]: 导出 PlayerRound20StructureTest（队列撤销经全局提示带动作投递且 id 唯一、播完有下一集返回媒体库次级入口与 FlowRow、媒体工具功能成组排布与等宽网格、步进按钮可区分 contentDescription、弹层/标签弹层统一 modalVisible 抑制双 HUD 且不自建 Snackbar 与系统栏/自动隐藏/字幕安全区/表面重建/焦点归还、后台睡眠定时停止标志同步、视频 PlayerView 释放解绑共享播放器、不可应用方向时恢复 UNSPECIFIED、PlaybackService 全路径 START_NOT_STICKY，9 个用例）
 [POS]: test/ui/player 的第二十轮验收验收结构门禁。经词法遮蔽锁定播放页可访问性、布局分组、模态单宿主、生命周期清理与平台语义修复的源码接线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -40,14 +40,19 @@ class PlayerRound20StructureTest {
     }
 
     @Test
-    fun queueUndoSnackbarUsesLongDuration() {
+    fun queueUndoNoticeCarriesActionWithUniqueId() {
         val layout = source("ui/player/PlayerScreenLayout.kt")
-        val queueUndoEffect = layout.substringAfter("LaunchedEffect(queueUndo, captureResult)")
+        val layoutRaw = rawSource("ui/player/PlayerScreenLayout.kt")
+        val queueUndoEffect = layout.substringAfter("LaunchedEffect(queueUndo)")
             .substringBefore("val centerControlsContent")
         assertTrue(
-            "队列移除撤销 Snackbar 必须使用 Long 时长与其他页撤销一致",
-            queueUndoEffect.contains("SnackbarDuration.Long") &&
-                !queueUndoEffect.contains("SnackbarDuration.Short"),
+            "队列移除撤销经全局提示带撤销动作投递且 id 唯一，带动作提示由通道保护 6 秒",
+            queueUndoEffect.contains("AppNotice.plain(") &&
+                queueUndoEffect.contains("action = AppNoticeAction(label = undoActionLabel)") &&
+                queueUndoEffect.contains("nextPlayerNoticeId(") &&
+                layoutRaw.contains("nextPlayerNoticeId(\"player-queue-undo\"") &&
+                queueUndoEffect.contains("noticeController.post(") &&
+                !queueUndoEffect.contains("SnackbarDuration"),
         )
     }
 
@@ -178,14 +183,19 @@ class PlayerRound20StructureTest {
                 overlays.contains("AnimatedVisibility("),
         )
         assertTrue(
-            "modalVisible 统一驱动主窗口 Snackbar、字幕安全区、表面重建兜底与焦点归还",
-            layout.contains("if (!isInPip && !modalVisible)") &&
-                layout.contains("sheetVisible = modalVisible") &&
+            "modalVisible 统一驱动字幕安全区、表面重建兜底与焦点归还",
+            layout.contains("sheetVisible = modalVisible") &&
                 layout.contains("LaunchedEffect(isVideo, modalVisible, player)") &&
                 layout.contains("if (surfaceHost.hadVisibleSheet && !modalVisible)") &&
                 layout.contains("surfaceHost.hadVisibleSheet = modalVisible") &&
                 layout.contains("LaunchedEffect(item.id, modalVisible, ui.activeSheet, keyboardOrTelevisionInput)") &&
                 layout.contains("if (modalVisible) {"),
+        )
+        assertFalse(
+            "播放页不得再条件挂载自建 Snackbar 宿主，提示统一由根部全局宿主呈现",
+            layout.contains("if (!isInPip && !modalVisible)") ||
+                layout.contains("AppSnackbarHost(") ||
+                layout.contains("SnackbarHostState"),
         )
         val screen = source("ui/player/PlayerScreen.kt")
         assertTrue(

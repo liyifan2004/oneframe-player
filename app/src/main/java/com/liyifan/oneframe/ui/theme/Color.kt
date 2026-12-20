@@ -107,6 +107,9 @@ object PlaceholderCoverTokens {
 }
 
 object MediaOverlayTokens {
+    /** 视频播放画面底：全主题固定纯黑，避免非视频主题底色透出。 */
+    val VideoBackground = Color.Black
+
     /**
      * 媒体遮罩四档纯黑半透明色：弱化整幅画面用 scrimSoft，角标与浅层压暗用 scrim，
      * 锁定浮层、提示胶囊与终态遮罩用 scrimStrong，全屏锁定与加重遮罩用 scrimDense。

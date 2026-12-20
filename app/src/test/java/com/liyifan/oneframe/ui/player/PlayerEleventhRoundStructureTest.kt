@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/player 下播放器相关文件与中英 strings_player.xml；依赖主源码纯规则 planEqualizerBandUpdate/shouldPersistEqualizerBandCommit
-[OUTPUT]: 导出 PlayerEleventhRoundStructureTest（均衡器松手落盘、旋转不复位控制层/轨道/AB、播放页偏好 IO 读取、弹层反馈 HUD 浮层与弹层同窗口 Snackbar、外挂入口按媒体类型显隐、共享分区标题、遮罩 token（无痕徽标取 scrim、锁定捕获层不遮屏且入口取 scrimStrong/overlayText）与交互时序常量、步进按钮动态播报、48dp 触达与目录最小宽、详情语义与错误页按钮、弹层先关旧再开与焦点恢复、弹层切换焦点记录与标签弹层纳入 modalVisible 阻塞退焦等结构门禁）
+[OUTPUT]: 导出 PlayerEleventhRoundStructureTest（均衡器松手落盘、旋转不复位控制层/轨道/AB、播放页偏好 IO 读取、弹层反馈 HUD 浮层与弹层窗口默认参数全局 AppNoticeHost、播放器对话框弹层化与无 legacy 外观覆盖、外挂入口按媒体类型显隐、共享分区标题、遮罩 token（无痕徽标取 scrim、锁定捕获层不遮屏且入口取 scrimStrong/overlayText）与交互时序常量、步进按钮动态播报、48dp 触达与目录最小宽、详情语义与错误页按钮、弹层先关旧再开与焦点恢复、弹层切换焦点记录与标签弹层纳入 modalVisible 阻塞退焦等结构门禁）
 [POS]: test/ui/player 的第十一轮复验结构门禁。经词法遮蔽与纯函数断言锁定本轮修复的接线与行为，防止回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,6 +15,16 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+
+private fun assertSourceAll(label: String, source: String, vararg tokens: String) {
+    val missing = tokens.filterNot(source::contains)
+    assertTrue("$label：缺少 $missing", missing.isEmpty())
+}
+
+private fun assertSourceNone(label: String, source: String, vararg tokens: String) {
+    val found = tokens.filter(source::contains)
+    assertTrue("$label：不应出现 $found", found.isEmpty())
+}
 
 class PlayerEleventhRoundStructureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -128,7 +138,7 @@ class PlayerEleventhRoundStructureTest {
     }
 
     @Test
-    fun sheetFeedbackOverlayShowsHudAndSnackbarAboveOpenBottomSheet() {
+    fun sheetFeedbackOverlayShowsHudAboveOpenBottomSheetAndSheetUsesGlobalNoticeHost() {
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
             "布局必须装配弹层反馈浮层并传入弹层可见状态",
@@ -148,16 +158,19 @@ class PlayerEleventhRoundStructureTest {
             "弹层反馈不得再创建独立非聚焦 Snackbar 窗口",
             layout.contains("SheetSnackbarDialog") || overlay.contains("SheetSnackbarDialog("),
         )
-        assertTrue(
-            "主窗口 Snackbar 在弹层可见或 PiP 时隐藏，避免双窗口重复宿主",
-            layout.contains("if (!isInPip && !modalVisible)"),
+        assertFalse(
+            "主窗口不得再条件挂载自建 Snackbar 宿主，提示由根部与弹层窗口的全局 AppNoticeHost 呈现",
+            layout.contains("if (!isInPip && !modalVisible)") ||
+                layout.contains("AppSnackbarHost(") ||
+                layout.contains("SnackbarHostState"),
         )
         val sheets = source("ui/player/PlayerSheets.kt")
         assertTrue(
-            "弹层宿主在同一弹层窗口内渲染弹层 Snackbar 使 TV/键盘可聚焦操作",
-            sheets.contains("LocalPlayerSheetSnackbarHostState") &&
-                sheets.contains("AppSnackbarHost(") &&
-                sheets.contains("hostState = snackbarHostState"),
+            "弹层宿主在弹层窗口内挂载默认参数 AppNoticeHost 且不消费撤销来源",
+            sheets.contains("AppNoticeHost()") &&
+                !sheets.contains("LocalPlayerSheetSnackbarHostState") &&
+                !sheets.contains("AppSnackbarHost(") &&
+                !sheets.contains("UndoOfferSource"),
         )
     }
 
@@ -319,49 +332,8 @@ class PlayerEleventhRoundStructureTest {
 
     @Test
     fun mediaInfoDetailSemanticsAndErrorViewsAreAccessible() {
-        val stateViews = source("ui/player/PlayerStateViews.kt")
-        assertTrue(
-            "详情开关带展开/收起 stateDescription",
-            stateViews.contains("player_error_detail_expanded") &&
-                stateViews.contains("player_error_detail_collapsed") &&
-                stateViews.contains("stateDescription = detailStateDescription"),
-        )
-        val detailBlock = stateViews.substringAfter("R.string.player_error_detail_format")
-            .substringBefore("}")
-        assertTrue("技术详情文本声明 polite liveRegion", detailBlock.contains("liveRegion = LiveRegionMode.Polite"))
-        assertTrue("加载失败页图标改用 ErrorOutline", stateViews.contains("AppIcons.ErrorOutline"))
-        val errorContent = stateViews.substringAfter("fun PlayerErrorContent")
-        assertTrue(
-            "加载失败页主按钮与次按钮统一满宽",
-            countOccurrences(errorContent, ".fillMaxWidth()") >= 4 &&
-                !errorContent.contains("modifier = Modifier.then(primaryButtonFocus.modifier())"),
-        )
-        assertTrue(
-            "RemoveCurrentMediaDialog 标题带 heading 并支持 returnFocusRequester",
-            stateViews.contains("returnFocusRequester: FocusRequester? = null") &&
-                stateViews.contains("returnFocusRequester = returnFocusRequester") &&
-                stateViews.contains("text = dialogTitle,") &&
-                stateViews.contains("modifier = Modifier.semantics { heading() }"),
-        )
-        assertTrue(
-            "错误遮罩移除按钮可挂焦点请求器供弹窗关闭归还",
-            stateViews.contains("removeActionFocusRequester: FocusRequester? = null") &&
-                stateViews.contains("removeActionFocusRequester"),
-        )
-
-        val notification = source("ui/player/PlayerNotificationPermission.kt")
-        assertTrue(
-            "录屏通知按钮改用 FlowRow 并透传 returnFocusRequester 与标题 heading",
-            notification.contains("FlowRow(") &&
-                notification.contains("returnFocusRequester = returnFocusRequester") &&
-                notification.contains("modifier = Modifier.semantics { heading() }"),
-        )
-        val overlays = source("ui/player/PlayerOverlays.kt")
-        assertTrue(
-            "无痕确认弹窗标题带 heading 并经 returnFocusRequester 归还徽标焦点",
-            overlays.contains("returnFocusRequester = badgeFocusRequester") &&
-                overlays.contains("modifier = Modifier.semantics { heading() }"),
-        )
+        assertStateViewDialogContracts()
+        assertNotificationDialogContracts()
         val resDir = resolveResDir()
         val zh = File(resDir, "values/strings_player.xml").readText(Charsets.UTF_8)
         val en = File(resDir, "values-en/strings_player.xml").readText(Charsets.UTF_8)
@@ -369,6 +341,99 @@ class PlayerEleventhRoundStructureTest {
             assertTrue("中文缺少资源 $key", zh.contains("name=\"$key\""))
             assertTrue("英文缺少资源 $key", en.contains("name=\"$key\""))
         }
+    }
+
+    private fun assertStateViewDialogContracts() {
+        val stateViews = source("ui/player/PlayerStateViews.kt")
+        assertSourceAll(
+            "详情开关带展开/收起 stateDescription",
+            stateViews,
+            "player_error_detail_expanded",
+            "player_error_detail_collapsed",
+            "stateDescription = detailStateDescription",
+        )
+        val detailBlock = stateViews.substringAfter("R.string.player_error_detail_format")
+            .substringBefore("}")
+        assertTrue("技术详情文本声明 polite liveRegion", detailBlock.contains("liveRegion = LiveRegionMode.Polite"))
+        assertTrue("加载失败页图标改用 ErrorOutline", stateViews.contains("AppIcons.ErrorOutline"))
+        val errorContent = stateViews.substringAfter("fun PlayerErrorContent")
+        assertTrue("加载失败页主按钮与次按钮统一满宽", countOccurrences(errorContent, ".fillMaxWidth()") >= 4)
+        assertFalse(
+            "加载失败页主按钮不得使用旧焦点包装写法",
+            errorContent.contains("modifier = Modifier.then(primaryButtonFocus.modifier())"),
+        )
+        val removeDialog = stateViews.substringAfter("internal fun RemoveCurrentMediaDialog")
+            .substringBefore("fun PlayerErrorContent")
+        assertSourceAll(
+            "RemoveCurrentMediaDialog 保留 AppAlertDialog 并支持 returnFocusRequester",
+            removeDialog,
+            "AppAlertDialog(",
+            "returnFocusRequester = returnFocusRequester",
+            "text = dialogTitle",
+        )
+        assertSourceNone(
+            "RemoveCurrentMediaDialog 移除组件自身 legacy 外观覆盖",
+            removeDialog,
+            "MaterialTheme.shapes.extraLarge",
+            "appColors.surfaceElevated",
+            "titleContentColor",
+            "textContentColor",
+            "MaterialTheme.typography",
+        )
+        assertSourceAll(
+            "错误遮罩移除按钮可挂焦点请求器供弹窗关闭归还",
+            stateViews,
+            "removeActionFocusRequester: FocusRequester? = null",
+            "removeActionFocusRequester",
+        )
+    }
+
+    private fun assertNotificationDialogContracts() {
+        val notification = source("ui/player/PlayerNotificationPermission.kt")
+        val missingDialog = notification.substringAfter("private fun RecordingNotificationMissingDialog")
+            .substringBefore("fun BackgroundPlaybackNotificationPromptEffect")
+        assertSourceAll(
+            "录屏通知缺失弹窗改为 AppBottomSheet 自定义内容：paneTitle/heading/liveRegion 与破坏/次要/幽灵按钮",
+            missingDialog,
+            "AppBottomSheet(",
+            "paneTitle = title",
+            "Modifier.semantics { heading() }",
+            "Modifier.semantics { liveRegion = LiveRegionMode.Polite }",
+            "AppButtonVariant.Destructive",
+            "AppButtonVariant.Secondary",
+            "AppButtonVariant.Ghost",
+            "onDismissRequest = onKeepRecording",
+        )
+        assertFalse("通知权限文件不得继续使用 AppAlertDialog", notification.contains("AppAlertDialog("))
+        val rationaleDialog = notification.substringAfter("internal fun PlayerNotificationPermissionDialog")
+        assertSourceAll(
+            "通知权限说明改为 AppConfirmSheet 纯确认弹层并经 confirmStateDescription 保留允许状态描述",
+            rationaleDialog,
+            "AppConfirmSheet(",
+            "AppConfirmSheetTexts(",
+            "R.string.player_notification_rationale_title",
+            "R.string.player_notification_allow",
+            "R.string.player_notification_later",
+            "confirmStateDescription = allowStateDescription",
+            "onDismiss = onLater",
+        )
+        val overlays = source("ui/player/PlayerOverlays.kt")
+        assertSourceAll(
+            "无痕关闭确认改为 AppConfirmSheet 纯确认并经 rememberFocusReturnOnDismiss 归还徽标焦点",
+            overlays,
+            "AppConfirmSheet(",
+            "AppConfirmSheetTexts(",
+            "R.string.player_incognito_disable_title",
+            "rememberFocusReturnOnDismiss(",
+            "visible = confirmDisableIncognito",
+            "restoreRequester = badgeFocusRequester",
+        )
+        assertSourceNone(
+            "无痕确认不得继续使用 AppAlertDialog 或 returnFocusRequester",
+            overlays,
+            "AppAlertDialog(",
+            "returnFocusRequester = badgeFocusRequester",
+        )
     }
 
     @Test

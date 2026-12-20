@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll/imePadding/CircleShape/clip、Material3 Surface/Text/Icon、图标 Replay/SkipNext/Info、runtime（LaunchedEffect、remember、mutableStateOf、getValue、setValue、withFrameNanos）、ui.focus（FocusDirection、FocusManager、FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、paneTitle、semantics、stateDescription）、ui.res.stringResource、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppPrimaryButton、AppSecondaryButton、AppTextButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain（InteractionTiming、PlaybackErrorCategory、PlaybackErrorPolicy）、ui.theme、util.AppLog、kotlinx.coroutines.delay、R.string.player_* 资源与同包 SheetTextAction、playerErrorPrimaryAction
-[OUTPUT]: 导出 EndedOverlay（本地化完结 announcement）、ErrorOverlay（可选 onReenterExternalUrl 修改链接与 reenterUrlActionFocusRequester 触发焦点、onOpenDirectory 打开所在目录、onRemoveFromLibrary 从媒体库移除入口与 removeActionFocusRequester）、RemoveCurrentMediaDialog（移除当前媒体的确认弹窗，支持 returnFocusRequester 与 removing 进行中状态：禁用确认/取消并显示「正在移除…」与进行中状态描述，失败保留内联提示并恢复可操作）、PlayerErrorContent（可选 onRetry 重新加载、onReenterExternalUrl 重新输入网络链接与 reenterUrlFocusRequester 主操作触发焦点）组合函数、internal class FocusRequestTarget（接受可选 FocusRequester 的外部焦点请求器，含实际 FocusState.hasFocus 状态与 modifier()）与 internal suspend requestFocusWithRetry(target, tag, focusManager) / requestFocusWithRetry(focusRequester, isFocused, tag, focusManager): Boolean
-[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（遮罩底色取 MediaOverlayTokens.scrimStrong/scrimDense，仅 TV/键盘输入自动聚焦主按钮，触屏不请求焦点；可选 announcement 以 polite liveRegion 播报标题与原因，EndedOverlay 播报播放结束与可重播/下一集；可选圆形图标容器位于标题上方，终态与错误态均取 surfaceHigh/textSecondary 中性图标容器，加载失败页使用 EmptyState 默认中性图标样式）；主按钮焦点经 FocusRequestTarget 的 onFocusChanged 实际 FocusState.hasFocus 判定成功，requestFocusWithRetry 等待一帧、失败按 InteractionTiming.FocusRetryDelayMs（80ms）重试一次、仍失败记录 AppLog 并经 FocusManager.moveFocus(Next) 兜底，兜底失败 clearFocus；标题带 heading；错误弹层经 PlaybackErrorPolicy.isRetryable 与 playerErrorPrimaryAction 调整主次操作：不可重试类别隐藏重试并优先提供「打开所在目录」、其次「播放下一个」、最后「返回媒体库」，内部不可重试媒体额外提供「从媒体库移除」并弹出确认（移除按钮可挂 returnFocusRequester 供弹窗关闭归还）；网络/外部直链提供「修改链接」入口回调复用重新输入链接对话框（按钮可挂 reenterUrlActionFocusRequester 供弹窗关闭归还触发焦点），并可折叠展示技术详情（开关带展开/收起 stateDescription，详情文本 polite liveRegion）与播报标题原因；RemoveCurrentMediaDialog 标题带 heading、支持 returnFocusRequester 与 removing 进行中状态；ErrorOverlay announcement 经 player_error_announcement_format 资源模板拼接；媒体加载失败页根容器带 paneTitle 与 safeDrawing/imePadding 避让，内容区经 BoxWithConstraints + verticalScroll 在高度不足或大字号横屏时可滚动且用 heightIn(min = maxHeight) 保持居中，标题与原因由 EmptyState 内置的单一 mergeDescendants polite liveRegion 播报（不叠加额外 liveRegion 节点），图标使用 ErrorOutline 且主次按钮统一满宽，主操作由路由经 playerLoadErrorPrimaryAction 决定：可重试时主按钮为「重新加载」、外部媒体缺失时主按钮为「重新输入链接」、MEDIA_NOT_FOUND 等无主操作回调时主按钮为「返回媒体库」且主按钮挂载焦点请求器，TV/键盘输入自动聚焦该有效主操作。
+[OUTPUT]: 导出 EndedOverlay（本地化完结 announcement）、ErrorOverlay（可选 onReenterExternalUrl 修改链接与 reenterUrlActionFocusRequester 触发焦点、onOpenDirectory 打开所在目录、onRemoveFromLibrary 从媒体库移除入口与 removeActionFocusRequester）、RemoveCurrentMediaDialog（移除当前媒体的确认弹窗，保留 AppAlertDialog 并删除 legacy 外观覆盖，确认动作属可逆撤销路径；支持 returnFocusRequester 与 removing 进行中状态：禁用确认/取消并显示「正在移除…」与进行中状态描述，失败以 appDesignPalette.danger 内联显示并恢复可操作）、PlayerErrorContent（可选 onRetry 重新加载、onReenterExternalUrl 重新输入网络链接与 reenterUrlFocusRequester 主操作触发焦点）组合函数、internal class FocusRequestTarget（接受可选 FocusRequester 的外部焦点请求器，含实际 FocusState.hasFocus 状态与 modifier()）与 internal suspend requestFocusWithRetry(target, tag, focusManager) / requestFocusWithRetry(focusRequester, isFocused, tag, focusManager): Boolean
+[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（遮罩底色取 MediaOverlayTokens.scrimStrong/scrimDense，仅 TV/键盘输入自动聚焦主按钮，触屏不请求焦点；可选 announcement 以 polite liveRegion 播报标题与原因，EndedOverlay 播报播放结束与可重播/下一集；可选圆形图标容器位于标题上方，终态与错误态均取 surfaceHigh/textSecondary 中性图标容器，加载失败页使用 EmptyState 默认中性图标样式）；主按钮焦点经 FocusRequestTarget 的 onFocusChanged 实际 FocusState.hasFocus 判定成功，requestFocusWithRetry 等待一帧、失败按 InteractionTiming.FocusRetryDelayMs（80ms）重试一次、仍失败记录 AppLog 并经 FocusManager.moveFocus(Next) 兜底，兜底失败 clearFocus；标题带 heading；错误弹层经 PlaybackErrorPolicy.isRetryable 与 playerErrorPrimaryAction 调整主次操作：不可重试类别隐藏重试并优先提供「打开所在目录」、其次「播放下一个」、最后「返回媒体库」，内部不可重试媒体额外提供「从媒体库移除」并弹出确认（移除按钮可挂 returnFocusRequester 供弹窗关闭归还）；网络/外部直链提供「修改链接」入口回调复用重新输入链接对话框（按钮可挂 reenterUrlActionFocusRequester 供弹窗关闭归还触发焦点），并可折叠展示技术详情（开关带展开/收起 stateDescription，详情文本 polite liveRegion）与播报标题原因；RemoveCurrentMediaDialog 保留 AppAlertDialog（组件提供滑动关闭与标题 heading），默认聚焦取消、支持 returnFocusRequester、内联显示移除失败提示并删除 legacy 外观覆盖，removing 进行中禁用确认/取消并显示「正在移除…」与状态描述、失败以 appDesignPalette.danger 内联显示并恢复可操作，确认按钮用 appDesignPalette.danger 并可走可逆撤销路径；ErrorOverlay announcement 经 player_error_announcement_format 资源模板拼接；媒体加载失败页根容器带 paneTitle 与 safeDrawing/imePadding 避让，内容区经 BoxWithConstraints + verticalScroll 在高度不足或大字号横屏时可滚动且用 heightIn(min = maxHeight) 保持居中，标题与原因由 EmptyState 内置的单一 mergeDescendants polite liveRegion 播报（不叠加额外 liveRegion 节点），图标使用 ErrorOutline 且主次按钮统一满宽，主操作由路由经 playerLoadErrorPrimaryAction 决定：可重试时主按钮为「重新加载」、外部媒体缺失时主按钮为「重新输入链接」、MEDIA_NOT_FOUND 等无主操作回调时主按钮为「返回媒体库」且主按钮挂载焦点请求器，TV/键盘输入自动聚焦该有效主操作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -85,6 +85,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.delay
 
@@ -468,31 +469,21 @@ internal fun RemoveCurrentMediaDialog(
     AppAlertDialog(
         onDismissRequest = { if (!removing) onDismiss() },
         initialFocus = AlertDialogInitialFocus.DISMISS,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = appColors.surfaceElevated,
-        titleContentColor = appColors.textPrimary,
-        textContentColor = appColors.textSecondary,
         returnFocusRequester = returnFocusRequester,
         title = {
-            Text(
-                text = dialogTitle,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
+            Text(text = dialogTitle)
         },
         text = {
             Column {
                 Text(
                     text = dialogMessage,
-                    style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 if (!errorMessage.isNullOrBlank()) {
                     Spacer(Modifier.height(Spacing.s8))
                     Text(
                         text = errorMessage,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = appColors.error,
+                        color = appDesignPalette.danger,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
@@ -502,6 +493,10 @@ internal fun RemoveCurrentMediaDialog(
             AppTextButton(
                 onClick = { if (!removing) onConfirm() },
                 enabled = !removing,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = appDesignPalette.danger,
+                    disabledContentColor = appDesignPalette.textTertiary,
+                ),
                 modifier = Modifier.semantics {
                     stateDescription = if (removing) {
                         removingStateDescription
@@ -518,7 +513,6 @@ internal fun RemoveCurrentMediaDialog(
                             R.string.player_error_remove_confirm
                         },
                     ),
-                    color = if (removing) appColors.textTertiary else appColors.error,
                 )
             }
         },
@@ -526,15 +520,8 @@ internal fun RemoveCurrentMediaDialog(
             AppTextButton(
                 onClick = { if (!removing) onDismiss() },
                 enabled = !removing,
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = appColors.textSecondary,
-                    disabledContentColor = appColors.textTertiary,
-                ),
             ) {
-                Text(
-                    text = dismissLabel,
-                    color = if (removing) appColors.textTertiary else appColors.textSecondary,
-                )
+                Text(text = dismissLabel)
             }
         },
     )

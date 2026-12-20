@@ -1,14 +1,13 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/components 共享组件源码、ui/search、ui/favorites、ui/folder、ui/history 页面源码与 strings_components 中英资源
-[OUTPUT]: 导出 SharedControlsConvergenceGateTest（DS-30 共享排序/播放队列菜单与禁止页面私有副本门禁、CP-100 共享可撤销 Snackbar 基座契约与五页改用全局提示加持久化撤销门禁，3 个用例）
-[POS]: test/ui/components 的共享控件收敛源码门禁。锁定搜索、收藏、目录复用 AppSortMenu 与 AppPlayQueueMenu 且不再保留私有实现，锁定历史、收藏、目录、搜索、首页经全局提示通道投递消息、可逆操作经 UndoRepository 单事务执行，且页面不自建 Snackbar 宿主、不用旧可撤销 Snackbar 与 Toast。
+[OUTPUT]: 导出 SharedControlsConvergenceGateTest（DS-30 共享排序/播放队列菜单与禁止页面私有副本门禁、CP-100 已删除旧 Snackbar 宿主文件且六页经全局提示通道加持久化撤销门禁，3 个用例）
+[POS]: test/ui/components 的共享控件收敛源码门禁。锁定搜索、收藏、目录复用 AppSortMenu 与 AppPlayQueueMenu 且不再保留私有实现，锁定历史、收藏、目录、搜索、首页经全局提示通道投递消息、可逆操作经 UndoRepository 单事务执行，且页面不自建 Snackbar 宿主、旧 Snackbar 宿主文件已删除、不用旧可撤销 Snackbar 与 Toast。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -128,10 +127,7 @@ class SharedControlsConvergenceGateTest {
 
     @Test
     fun pages_use_global_notice_and_persistent_undo_without_private_snackbar() {
-        val shared = codeOf("ui/components/AppUndoSnackbar.kt")
-        assertSharedUndoSnackbarModelApi(shared)
-        assertSharedUndoSnackbarHostInteractions(shared)
-        assertUndoSnackbarMessageModel()
+        assertRetiredSnackbarHostFilesRemoved()
         assertFolderMessagesAvoidDirectSnackbarHost(codeOf("ui/folder/FolderMessages.kt"))
         assertPagesPostMessagesThroughGlobalNotice()
         assertPagesHaveNoPrivateSnackbarHost()
@@ -154,6 +150,25 @@ class SharedControlsConvergenceGateTest {
         assertTrue(
             "搜索隐藏结果必须经持久化撤销仓库执行",
             codeOf("ui/search/SearchViewModel.kt").contains("import com.liyifan.oneframe.data.undo.UndoRepository"),
+        )
+    }
+
+    private fun assertRetiredSnackbarHostFilesRemoved() {
+        val allPaths = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .map { KotlinSourceScanner.relativePath(it, mainJavaDir) }
+            .toSet()
+        listOf(
+            "ui/components/AppSnackbarHost.kt",
+            "ui/components/AppUndoSnackbar.kt",
+        ).forEach { retired ->
+            assertFalse(
+                "$retired 已无生产引用，必须删除",
+                retired in allPaths,
+            )
+        }
+        assertTrue(
+            "资源文案解析 resolveAppSnackbarText 保留在 AppUiMessage.kt 供各页消息复用",
+            codeOf("ui/components/AppUiMessage.kt").contains("fun resolveAppSnackbarText("),
         )
     }
 
@@ -199,29 +214,6 @@ class SharedControlsConvergenceGateTest {
         }
     }
 
-    private fun assertSharedUndoSnackbarModelApi(shared: String) {
-        assertTrue(
-            "AppUndoSnackbar 必须提供统一消息模型、宿主、展示工具与资源文案解析",
-            shared.contains("sealed interface AppUndoSnackbarMessage") &&
-                shared.contains("data class Info(") &&
-                shared.contains("data class Undoable(") &&
-                shared.contains("fun appSnackbarMessage(") &&
-                shared.contains("fun AppUndoSnackbarHost(") &&
-                shared.contains("suspend fun showAppUndoSnackbar(") &&
-                shared.contains("fun resolveAppSnackbarText("),
-        )
-    }
-
-    private fun assertSharedUndoSnackbarHostInteractions(shared: String) {
-        assertTrue(
-            "AppUndoSnackbar 必须提供统一消息模型、宿主、展示工具与资源文案解析",
-            shared.contains("snackbarHostState.currentSnackbarData?.dismiss()") &&
-                shared.contains("duration = SnackbarDuration.Long") &&
-                shared.contains("SnackbarResult.ActionPerformed") &&
-                shared.contains("AppSnackbarHost(hostState = hostState, modifier = modifier)"),
-        )
-    }
-
     private fun assertFolderMessagesAvoidDirectSnackbarHost(folderMessages: String) {
         assertFalse(
             "目录消息层不得再直接关闭或展示 SnackbarHostState",
@@ -230,21 +222,6 @@ class SharedControlsConvergenceGateTest {
                 folderMessages.contains("SnackbarDuration") ||
                 folderMessages.contains("SnackbarResult"),
         )
-    }
-
-    private fun assertUndoSnackbarMessageModel() {
-        val info = AppUndoSnackbarMessage.Info(text = "已恢复播放记录")
-        assertFalse("Info 消息不得声明可撤销", info.undoable)
-        var undone = false
-        val undoable = AppUndoSnackbarMessage.Undoable(
-            text = "已移除「标题」",
-            undoLabel = "撤销",
-            onUndo = { undone = true },
-        )
-        assertTrue("Undoable 消息必须声明可撤销", undoable.undoable)
-        assertEquals("撤销", undoable.undoLabel)
-        undoable.onUndo?.invoke()
-        assertTrue("Undoable 必须回调定向撤销动作", undone)
     }
 
     @Test

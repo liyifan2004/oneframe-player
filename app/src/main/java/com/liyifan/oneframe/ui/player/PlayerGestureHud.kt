@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn、fadeOut、slideInVertically、slideOutVertically、animate.core.SpringSpec）、foundation.layout（Arrangement、Box、Column、Row、fillMaxSize、height、offset、padding、width）、Material3（Surface、Text）、runtime（Composable、getValue、remember）、ui.res.stringResource、ui（Alignment、Modifier、platform.LocalDensity、semantics.LiveRegionMode/liveRegion/semantics）、ui.components.AppHudPill、ui.player.gesture.PlayerGestureUiState、R.string.player_locked_speed_pill_hint、ui.theme（AppComponentTokens、AppPlayerLayout、AppRadii、AppSize、AppSpacing、AppTextStyles、MediaOverlayTokens、Motion、Spacing、tabular）、kotlin.math.abs/roundToInt/roundToLong、java.util.Locale
+[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn、fadeOut、slideInVertically、slideOutVertically）、foundation.layout（Arrangement、Box、Column、Row、fillMaxSize、height、offset、padding、width）、Material3（Surface、Text）、runtime（Composable、getValue、remember）、ui.res.stringResource、ui（Alignment、Modifier、platform.LocalDensity、semantics.LiveRegionMode/liveRegion/semantics）、ui.components.AppHudPill、ui.player.gesture.PlayerGestureUiState、R.string.player_locked_speed_pill_hint、ui.theme（AppComponentTokens、AppPlayerLayout、AppRadii、AppSize、AppSpacing、AppTextStyles、MediaOverlayTokens、Motion、Spacing、tabular）、kotlin.math.abs/roundToInt/roundToLong、java.util.Locale
 [OUTPUT]: 导出 PlayerSeekAccumulationHud(visible, accumulatedMs, modifier)（「−3s」/「+7s」，负号 U+2212，等宽数字，不声明 liveRegion，仍居中上移 AppSize.PlayerHudVerticalOffset）、PlayerTemporarySpeedHud(visible, speed, modifier)（固定 72×48dp 倍速胶囊槽内「2.0×」一位小数等宽数字，仅透明度进出，保留 polite liveRegion）、PlayerLockedSpeedPill(speed, onRelease, modifier)（基于 W0 AppHudPill 的常驻胶囊，点击取消锁定倍速，提示文案取资源）、internal PlayerGestureFeedbackState 与 PlayerGestureFeedbackStack(state, modifier, speedCapsule, lockRing)（顶部固定锚点栈：24dp 槽 1 提示行 + 8dp 间距 + 48dp 槽 2，倍速胶囊槽居中、锁定圆环槽固定在胶囊右侧 8dp，尺寸恒定）、internal formatSeekAccumulation / formatSpeedMultiplier 与 internal resolveSeekEndAnnouncementSeconds（手势离开位移相位时返回带符号秒数，供结束时单次播报）
 [POS]: ui/player 的区域 + 序列手势 HUD 纯展示组件，无播放器依赖、无业务状态。位移累计 HUD 仅在视觉上合并语义不逐 tick 播报；临时倍速 HUD 与下划锁定圆环由 PlayerGestureFeedbackStack 收纳于同一顶部固定锚点栈，倍速胶囊槽 72dp 固定宽、圆环槽 48dp 固定宽，元素只做透明度进出，任何显隐都不推动其他元素；锁定倍速胶囊直接复用 AppHudPill 的触觉热区、提示气泡与语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -8,7 +8,6 @@
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -60,16 +59,6 @@ private const val SPEED_FORMAT_PATTERN: String = "%.1f\u00D7"
 
 /** 倍速胶囊槽固定宽度 72dp：与主播放键同档，槽宽恒定，数值变化与显隐不推动圆环槽。 */
 private val SpeedCapsuleSlotWidth: Dp = AppPlayerLayout.primaryButtonSize
-
-private val HudEnterSlideSpec: SpringSpec<IntOffset> = SpringSpec(
-    dampingRatio = Motion.Enter.spec.dampingRatio,
-    stiffness = Motion.Enter.spec.stiffness,
-)
-
-private val HudExitSlideSpec: SpringSpec<IntOffset> = SpringSpec(
-    dampingRatio = Motion.Exit.spec.dampingRatio,
-    stiffness = Motion.Exit.spec.stiffness,
-)
 
 internal fun formatSeekAccumulation(accumulatedMs: Long): String {
     val seconds = (abs(accumulatedMs).toDouble() / MILLIS_PER_SECOND).roundToLong()
@@ -250,9 +239,9 @@ private fun GestureStatusHud(
             visible = visible,
             modifier = Modifier.offset(y = (-AppSize.PlayerHudVerticalOffset)),
             enter = fadeIn(animationSpec = Motion.Enter.spec) +
-                slideInVertically(animationSpec = HudEnterSlideSpec) { enterOffsetPx },
+                slideInVertically(animationSpec = Motion.shortSpring<IntOffset>()) { enterOffsetPx },
             exit = fadeOut(animationSpec = Motion.Exit.spec) +
-                slideOutVertically(animationSpec = HudExitSlideSpec) { exitOffsetPx },
+                slideOutVertically(animationSpec = Motion.microSpring<IntOffset>()) { exitOffsetPx },
         ) {
             Surface(
                 color = MediaOverlayTokens.scrimStrong,

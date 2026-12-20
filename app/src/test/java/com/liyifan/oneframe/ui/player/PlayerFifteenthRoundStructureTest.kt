@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player.PlaybackServiceSyncGate；读取主源码 ui/player（PlayerScreenLayout、PlayerOverlays、PlayerScreenEffects、PlayerStateViews、PlayerNotificationPermission、PlayerScreenRecording）与 ui/theme/Motion.kt
-[OUTPUT]: 导出 PlayerFifteenthRoundStructureTest（底栏高度非快照持有器、前台服务同步成功提交与失败重试、动效 tween 缓动 token、弹窗按钮主题色与禁用色、错误视图中性表面 token 的结构门禁与纯规则断言）
-[POS]: test/ui/player 的第十五轮复验结构门禁与纯规则。锁定布局期快照回写、同步失败不重试、tween 缺缓动、内联按钮颜色绕过禁用色与错误视图暴露红色告警的回归。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player.PlaybackServiceSyncGate；读取主源码 ui/player（PlayerScreenLayout、PlayerOverlays、PlayerTopBarControls、PlayerRoute、PlayerGestureHud、PlayerSpeedGuideOverlay、PlayerScreenEffects、PlayerStateViews、PlayerNotificationPermission、PlayerScreenRecording）与 ui/theme/Motion.kt
+[OUTPUT]: 导出 PlayerFifteenthRoundStructureTest（底栏高度非快照持有器、前台服务同步成功提交与失败重试、播放器动效统一 Motion.Enter/Exit 与 short/microSpring 且禁止 legacy tween/缩放转场、播放器对话框改为 AppBottomSheet/AppConfirmSheet 且删除 legacy 外观覆盖与内联字重、错误视图中性表面 token 的结构门禁与纯规则断言）
+[POS]: test/ui/player 的第十五轮复验结构门禁与纯规则。锁定布局期快照回写、同步失败不重试、legacy 动效回归、对话框 legacy 外观与非破坏性确认误用破坏样式、错误视图暴露红色告警的回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,16 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+
+private fun assertSourceAll(label: String, source: String, vararg tokens: String) {
+    val missing = tokens.filterNot(source::contains)
+    assertTrue("$label：缺少 $missing", missing.isEmpty())
+}
+
+private fun assertSourceNone(label: String, source: String, vararg tokens: String) {
+    val found = tokens.filter(source::contains)
+    assertTrue("$label：不应出现 $found", found.isEmpty())
+}
 
 class PlayerFifteenthRoundStructureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -102,76 +112,159 @@ class PlayerFifteenthRoundStructureTest {
     }
 
     @Test
-    fun playerMotionTweensDeclareEasingTokens() {
-        val tweenPattern = Regex("""tween\(([^)]*)\)""")
-        listOf("ui/player/PlayerScreenLayout.kt", "ui/player/PlayerOverlays.kt").forEach { path ->
+    fun playerMotionUsesUnifiedMotionTokens() {
+        val forbidden = listOf("tween(", "MotionDuration", "MotionEasing", "MotionSpring", "SpringSpec(", "CubicBezierEasing(", "scaleIn(", "scaleOut(")
+        listOf(
+            "ui/player/PlayerScreenLayout.kt",
+            "ui/player/PlayerOverlays.kt",
+            "ui/player/PlayerTopBarControls.kt",
+            "ui/player/PlayerRoute.kt",
+            "ui/player/PlayerGestureHud.kt",
+            "ui/player/PlayerSpeedGuideOverlay.kt",
+        ).forEach { path ->
             val code = source(path)
-            val calls = tweenPattern.findAll(code).map { it.value }.toList()
-            assertTrue("$path 应包含 tween 动效", calls.isNotEmpty())
-            calls.forEach { call ->
-                assertTrue(
-                    "$path 的 tween 缺少 MotionEasing 缓动：$call",
-                    call.contains("easing = MotionEasing."),
+            forbidden.forEach { token ->
+                assertFalse(
+                    "$path 不得再使用 legacy 动效 $token（统一改引 Motion.Enter/Exit 与 short/microSpring）",
+                    code.contains(token),
                 )
             }
         }
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
-            "播放页进入与退出分别使用 EmphasizedDecelerate / EmphasizedAccelerate",
-            layout.contains("MotionEasing.EmphasizedDecelerate") &&
-                layout.contains("MotionEasing.EmphasizedAccelerate"),
+            "播放页控制层展开与旋转过渡统一引用 Motion.medium 且不得出现缩放转场",
+            layout.contains("animationSpec = Motion.medium") &&
+                !layout.contains("scaleIn(") &&
+                !layout.contains("scaleOut("),
+        )
+        val controlLayers = source("ui/player/PlayerScreenControlLayers.kt")
+        assertTrue(
+            "视频控制层显隐统一引用 Motion.short 与 Motion.micro",
+            controlLayers.contains("fadeIn(animationSpec = Motion.short)") &&
+                controlLayers.contains("fadeOut(animationSpec = Motion.micro)"),
         )
         val overlays = source("ui/player/PlayerOverlays.kt")
         assertTrue(
-            "叠加层进入与退出分别使用 EmphasizedDecelerate / EmphasizedAccelerate",
-            overlays.contains("MotionEasing.EmphasizedDecelerate") &&
-                overlays.contains("MotionEasing.EmphasizedAccelerate"),
+            "叠加层进入与退出分别使用 Motion.Enter.spec / Motion.Exit.spec 与 Motion.shortSpring / Motion.microSpring",
+            overlays.contains("Motion.Enter.spec") &&
+                overlays.contains("Motion.Exit.spec") &&
+                overlays.contains("Motion.shortSpring") &&
+                overlays.contains("Motion.microSpring"),
         )
         val motion = source("ui/theme/Motion.kt")
         assertTrue(
-            "MotionEasing 提供进入与退出缓动 token",
-            motion.contains("val EmphasizedDecelerate: Easing") &&
-                motion.contains("val EmphasizedAccelerate: Easing"),
+            "Motion 提供 Enter/Exit 进出预设与 short/micro 泛型弹簧工厂",
+            motion.contains("object Enter") &&
+                motion.contains("object Exit") &&
+                motion.contains("val spec: SpringSpec<Float> = short") &&
+                motion.contains("fun <T> microSpring(): SpringSpec<T>") &&
+                motion.contains("fun <T> shortSpring(): SpringSpec<T>"),
         )
     }
 
     @Test
-    fun dialogButtonsUseAppTextButtonThemeAndDisabledColors() {
-        val overlays = source("ui/player/PlayerOverlays.kt")
-        assertFalse("无痕关闭确认按钮不得使用内联 FontWeight", overlays.contains("FontWeight"))
-        assertFalse("无痕关闭确认按钮不得手写 Text fontWeight", overlays.contains("fontWeight ="))
-        assertTrue(
-            "无痕关闭确认与保留按钮经 ButtonDefaults 规范配色，非破坏性确认用 textPrimary 而非 error",
-            overlays.contains("ButtonDefaults.textButtonColors(") &&
-                overlays.contains("contentColor = appColors.textPrimary") &&
-                overlays.contains("contentColor = appColors.textSecondary") &&
-                overlays.contains("disabledContentColor = appColors.textTertiary") &&
-                !overlays.contains("contentColor = appColors.error"),
-        )
+    fun dialogSurfacesUseNewSheetsWithoutLegacyAppearanceOverrides() {
+        assertIncognitoConfirmUsesConfirmSheet()
         val timer = source("ui/player/BrightnessTimerSheets.kt")
         assertTrue(
             "关闭定时行属于非破坏性操作，使用 textPrimary 而非 error",
             timer.contains("isDismiss -> appColors.textPrimary") &&
                 !timer.contains("isDismiss -> appColors.error"),
         )
+        assertNotificationDialogsUseNewSheets()
+        assertRecordingDialogsUseConfirmSheet()
+    }
 
-        val notification = source("ui/player/PlayerNotificationPermission.kt")
-        assertFalse("通知与录屏通知弹窗按钮不得使用内联 FontWeight", notification.contains("FontWeight"))
-        assertFalse("通知弹窗按钮不得手写 Text fontWeight", notification.contains("fontWeight ="))
-        assertTrue(
-            "通知与录屏通知弹窗按钮经 ButtonDefaults 规范配色并配禁用色",
-            notification.contains("ButtonDefaults.textButtonColors(") &&
-                notification.contains("contentColor = appColors.error") &&
-                notification.contains("disabledContentColor = appColors.textTertiary"),
+    private fun assertIncognitoConfirmUsesConfirmSheet() {
+        val overlays = source("ui/player/PlayerOverlays.kt")
+        assertSourceNone("无痕关闭确认按钮不得使用内联字重", overlays, "FontWeight", "fontWeight =")
+        val incognitoConfirm = overlays.substringAfter("if (confirmDisableIncognito)")
+            .substringBefore("rememberFocusReturnOnDismiss(")
+        assertSourceAll(
+            "无痕关闭确认为非破坏性 AppConfirmSheet",
+            incognitoConfirm,
+            "AppConfirmSheet(",
+            "AppConfirmSheetTexts(",
+            "R.string.player_incognito_disable_confirm",
         )
+        assertSourceNone(
+            "无痕关闭确认不得覆盖 legacy 外观或误用破坏样式",
+            incognitoConfirm,
+            "destructive = true",
+            "AppAlertDialog(",
+            "ButtonDefaults",
+            "appColors.",
+            "titleContentColor",
+            "textContentColor",
+            "MaterialTheme.typography",
+        )
+        assertFalse("无痕确认不得继续使用 AppAlertDialog", overlays.contains("AppAlertDialog("))
+    }
 
+    private fun assertNotificationDialogsUseNewSheets() {
+        val notification = source("ui/player/PlayerNotificationPermission.kt")
+        assertSourceNone("通知与录屏通知弹窗不得使用内联字重", notification, "FontWeight", "fontWeight =")
+        val missingDialog = notification.substringAfter("private fun RecordingNotificationMissingDialog")
+            .substringBefore("fun BackgroundPlaybackNotificationPromptEffect")
+        assertSourceAll(
+            "录屏通知缺失弹窗改为 AppBottomSheet：paneTitle 与破坏/次要/幽灵 AppButton",
+            missingDialog,
+            "AppBottomSheet(",
+            "paneTitle = title",
+            "AppButtonVariant.Destructive",
+            "AppButtonVariant.Secondary",
+            "AppButtonVariant.Ghost",
+        )
+        assertSourceNone(
+            "录屏通知缺失弹窗不得覆盖 legacy 外观或使用旧文本按钮",
+            missingDialog,
+            "AppAlertDialog(",
+            "ButtonDefaults",
+            "AppTextButton(",
+            "titleContentColor",
+            "textContentColor",
+            "MaterialTheme.",
+        )
+        assertFalse("通知权限文件不得出现 legacy appColors", notification.contains("appColors."))
+        val rationaleDialog = notification.substringAfter("internal fun PlayerNotificationPermissionDialog")
+        assertSourceAll(
+            "通知权限说明改为非破坏性 AppConfirmSheet 且保留允许状态描述",
+            rationaleDialog,
+            "AppConfirmSheet(",
+            "AppConfirmSheetOptions(confirmStateDescription = allowStateDescription)",
+        )
+        assertSourceNone(
+            "通知权限说明弹层不得保留 legacy 外观或破坏样式",
+            rationaleDialog,
+            "destructive",
+            "AppAlertDialog(",
+            "AppTextButton(",
+            "ButtonDefaults",
+            "MaterialTheme.",
+            "appColors.",
+        )
+    }
+
+    private fun assertRecordingDialogsUseConfirmSheet() {
         val recording = source("ui/player/PlayerScreenRecording.kt")
-        assertFalse("录屏版本提示弹窗按钮不得使用内联 FontWeight", recording.contains("FontWeight"))
-        assertFalse("录屏版本提示弹窗按钮不得手写 Text fontWeight", recording.contains("fontWeight ="))
-        assertTrue(
-            "录屏版本提示弹窗取消按钮使用 ButtonDefaults 规范配色与禁用色",
-            recording.contains("ButtonDefaults.textButtonColors(") &&
-                recording.contains("disabledContentColor = appColors.textTertiary"),
+        assertSourceNone("录屏提示弹窗按钮不得使用内联字重", recording, "FontWeight", "fontWeight =")
+        assertSourceAll(
+            "录屏版本提示与拒绝提示改为非破坏性 AppConfirmSheet 并经调用点归还焦点",
+            recording,
+            "AppConfirmSheet(",
+            "AppConfirmSheetTexts(",
+            "rememberFocusReturnOnDismiss(",
+        )
+        assertSourceNone(
+            "录屏提示弹窗不得覆盖 legacy 外观与按钮配色",
+            recording,
+            "AppAlertDialog(",
+            "AppTextButton(",
+            "ButtonDefaults",
+            "MaterialTheme.",
+            "appColors.",
+            "titleContentColor",
+            "textContentColor",
         )
     }
 

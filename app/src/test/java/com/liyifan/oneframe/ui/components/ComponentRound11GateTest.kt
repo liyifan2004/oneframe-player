@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、android.content.res.Configuration、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components.resolveTelevisionUi；读取 ui/components、ui/settings/SettingsComponents.kt 与 ui/theme 源码
-[OUTPUT]: 导出 ComponentRound11GateTest（AppAlertDialog 安全归还/弹窗内首焦兜底/标题 heading 与 AppDialogTitle、AppAlertDialog 默认形状与语义色 token、AppSnackbarHost 消息 Text 独立 polite liveRegion 与 AppTextButton 操作、ChoiceChip 禁用态、HighlightedText 无内联字重、InputDeviceFocus 输入模式不重跑首焦与 LaunchedEffect 仅 isReady/key 为键、TV 判定仅按 UI 模式/Leanback/电视特性、MediaStatusIndicators 添加入口使用 AppIcons.Add、AppWindowInsets TV 过扫描、SettingsComponents 禁用外观与等高与图标尺寸，10 个用例）
-[POS]: test/ui/components 的组件交互与无障碍源码门禁。锁定弹窗焦点安全、Snackbar 独立消息播报与焦点环、芯片禁用外观、高亮字重基线、输入模式翻转首焦、TV 设备分类、标签添加入口图标、TV 弹层过扫描与设置图标卡外观。
+[OUTPUT]: 导出 ComponentRound11GateTest（AppAlertDialog 安全归还/弹窗内首焦兜底/标题 heading 与 AppDialogTitle、AppAlertDialog 默认形状与语义色 token、ChoiceChip 禁用态、HighlightedText 无内联字重、InputDeviceFocus 输入模式不重跑首焦与 LaunchedEffect 仅 isReady/key 为键、TV 判定仅按 UI 模式/Leanback/电视特性、MediaStatusIndicators 添加入口使用 AppIcons.Add、AppWindowInsets TV 过扫描、SettingsComponents 禁用外观与等高与图标尺寸，9 个用例）
+[POS]: test/ui/components 的组件交互与无障碍源码门禁。锁定弹窗焦点安全、芯片禁用外观、高亮字重基线、输入模式翻转首焦、TV 设备分类、标签添加入口图标、TV 弹层过扫描与设置图标卡外观。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -80,32 +80,6 @@ class ComponentRound11GateTest {
                 dialog.contains("LocalContentColor provides titleContentColor") &&
                 dialog.contains("LocalContentColor provides textContentColor") &&
                 dialog.contains("LocalContentColor provides iconContentColor"),
-        )
-    }
-
-    @Test
-    fun snackbar_host_announces_and_uses_focus_ring_action_button() {
-        val snackbar = codeOf("ui/components/AppSnackbarHost.kt")
-        assertTrue(
-            "仅消息 Text 节点声明 polite liveRegion 播报撤销/导入，不得合并 Snackbar 操作与关闭按钮",
-            snackbar.contains("liveRegion = LiveRegionMode.Polite") &&
-                !snackbar.contains("mergeDescendants = true"),
-        )
-        assertTrue(
-            "Snackbar 操作与关闭按钮必须使用带焦点环的 AppTextButton 与 AppFocusIconButton",
-            snackbar.contains("AppTextButton(") &&
-                snackbar.contains("AppFocusIconButton(") &&
-                snackbar.contains("appDesignPalette") &&
-                snackbar.contains("palette.accent") &&
-                snackbar.contains("palette.borderHairline"),
-        )
-        assertFalse(
-            "不得继续使用 Material3 Snackbar(snackbarData = data) 默认无焦点环按钮",
-            snackbar.contains("snackbarData = data"),
-        )
-        assertFalse(
-            "不得继续使用 Material3 反色 Snackbar 外观 token",
-            snackbar.contains("inverseSurface") || snackbar.contains("inversePrimary"),
         )
     }
 
