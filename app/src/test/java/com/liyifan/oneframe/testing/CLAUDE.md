@@ -11,4 +11,5 @@ members:
   ViewModelTestTeardown.kt: 视图模型测试收尾基础设施（CoroutineScope.cancelAndJoinScope() 与 ViewModel.cancelViewModelScopeAndJoin()：先取消再等待取消完成，避免残留协程在主调度器重置后污染后续测试）
   TestCoroutineHygieneGateTest.kt: 单元测试协程卫生门禁（禁止直接 viewModelScope.cancel()；含 viewModelStore.clear() 或构造视图模型的测试必须调用 cancelViewModelScopeAndJoin()；禁止用 Unconfined 调度器作 Main，4 个用例）
   KotlinSourceScannerTest.kt: 扫描器正反例自测（行注释/嵌套块注释/字符串保留、遮蔽长度与括号、字符串内括号与尾随 lambda 调用块、空描述/null/空白字符串判定、semantics 块与顶层命名参数）
+  HintGateAnalyzer.kt: 图标说明门禁分析器（具名图标组件 hint/tooltip/clearHint 与 AppTooltip label 收集、R.string 与字面量非空校验、局部 val 与函数参数调用方追踪、clickable 承载无文字图标入口及包装组件调用扫描，含 values* 字符串资源解析）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
