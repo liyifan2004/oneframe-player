@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.activity.compose.BackHandler、androidx.annotation.StringRes、androidx.compose.ui.platform.LocalContext/LocalResources/LocalView、Compose animation、foundation（layout、rememberScrollState、verticalScroll）、foundation.text（KeyboardOptions、KeyboardActions）、Material3 Text/MaterialTheme、runtime（Composable/CompositionLocalProvider/LaunchedEffect/SideEffect/getValue/mutableStateOf/remember/rememberSaveable/setValue/staticCompositionLocalOf/withFrameNanos）、ui.focus.FocusManager/FocusRequester/focusRequester、ui.platform.LocalFocusManager、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、semantics）、ui.text.input（KeyboardType、ImeAction）、domain（NetworkMediaPolicy、NetworkUrlError）、同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components（DelayedLoadingIndicator、AlertDialogInitialFocus、AppAlertDialog、AppOutlinedTextField、AppTextButton）、ui.theme（appColors、Spacing、AppComponentTokens）与 R.string（player_media_load_failed、player_error_*、player_network_*）
+[INPUT]: 依赖 androidx.activity.compose.BackHandler、androidx.annotation.StringRes、androidx.compose.ui.platform.LocalContext/LocalDensity/LocalResources/LocalView、Compose animation（AnimatedContent/fadeIn/fadeOut/slideInVertically/slideOutVertically/togetherWith）、foundation（layout、rememberScrollState、verticalScroll）、foundation.text（KeyboardOptions、KeyboardActions）、Material3 Text/MaterialTheme、runtime（Composable/CompositionLocalProvider/LaunchedEffect/SideEffect/getValue/mutableStateOf/remember/rememberSaveable/setValue/staticCompositionLocalOf/withFrameNanos）、ui.focus.FocusManager/FocusRequester/focusRequester、ui.platform.LocalFocusManager、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、semantics）、ui.text.input（KeyboardType、ImeAction）、ui.unit.IntOffset、domain（NetworkMediaPolicy、NetworkUrlError）、同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components（DelayedLoadingIndicator、AlertDialogInitialFocus、AppAlertDialog、AppOutlinedTextField、AppTextButton）、ui.theme（appColors、Spacing、AppComponentTokens、Motion）与 R.string（player_media_load_failed、player_error_*、player_network_*）
 [OUTPUT]: 导出 PlayerRoute 可组合函数（统一经 exitPlayer 告知 ViewModel 用户退出并处理非播放态系统返回）、internal 加载页 PlayerLoadingContent（供 PlayerRoute 与页面级预览共用）、internal LocalReenterExternalUrlTriggerFocusRequester 组合局部（播放页错误遮罩修改链接触发焦点请求器）、internal playerLoadErrorMessageRes 映射 PlayerLoadError 到字符串资源、internal resolveReenterUrlSubmit 与 ReenterUrlSubmitDecision 判定 IME 完成提交结果（文件内 private 密封 PlayerRouteStage 承载 Loading/Error(message)/Player(state)，private ReenterExternalUrlDialog、playerNetworkUrlErrorMessageRes 与 DialogFocusManagerHolder）
-[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading 复用 PlayerLoadingContent / Error(message) / Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；错误页主操作经 playerLoadErrorPrimaryAction 决定：MEDIA_NOT_FOUND 与 EXTERNAL_LOCAL_MEDIA_MISSING 主操作返回媒体库（不提供必然再次失败的重新加载或 HTTPS 重输链接），EXTERNAL_MEDIA_MISSING 主操作重新输入链接，其余错误透传 viewModel.retryLoad；外部媒体缺失页与播放页网络错误遮罩共用同一「修改链接/重新输入链接」对话框（内容可滚动并叠加 imePadding 适配软键盘；支持可选 initialUrl，播放页网络错误传入当前 state.item.uri 预填并用 rememberSaveable 跨旋转保留输入；确认按钮文字按 canConfirm 启用 accent、禁用 textTertiary；错误页与错误遮罩各自持有稳定 FocusRequester 挂在触发按钮并记录本次触发来源，弹窗经 returnFocusRequester 透传 AppAlertDialog 在关闭时归还焦点，无触发来源时为 null 不干预焦点），输入框校验错误时以 semantics(mergeDescendants = true) 声明 polite liveRegion 实时播报内联错误；LocalFocusManager.current 下沉到 AppAlertDialog 的 text 内容 lambda 并经 SideEffect 写入 DialogFocusManagerHolder，父组合初始聚焦失败兜底经 holder 取得弹窗窗口焦点管理器，IME Done 与 clearFocus 只操作弹窗窗口焦点树；IME Done 经 resolveReenterUrlSubmit 判定：合法时 clearFocus 并确认提交，非法或空白时保留焦点、显示错误提示并经 announceForAccessibility 播报错误且不提交；确认后经 NetworkMediaPolicy 校验 HTTPS 直链并调用 viewModel.loadExternalUrl 恢复播放。
+[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading 复用 PlayerLoadingContent / Error(message) / Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照，阶段切换经 Motion.Enter.spec 淡入 + Motion.shortSpring 竖向位移 8dp→0 与 Motion.Exit.spec 淡出 + Motion.microSpring 竖向位移 0→4dp；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；错误页主操作经 playerLoadErrorPrimaryAction 决定：MEDIA_NOT_FOUND 与 EXTERNAL_LOCAL_MEDIA_MISSING 主操作返回媒体库（不提供必然再次失败的重新加载或 HTTPS 重输链接），EXTERNAL_MEDIA_MISSING 主操作重新输入链接，其余错误透传 viewModel.retryLoad；外部媒体缺失页与播放页网络错误遮罩共用同一「修改链接/重新输入链接」对话框（内容可滚动并叠加 imePadding 适配软键盘；支持可选 initialUrl，播放页网络错误传入当前 state.item.uri 预填并用 rememberSaveable 跨旋转保留输入；确认按钮文字按 canConfirm 启用 accent、禁用 textTertiary；错误页与错误遮罩各自持有稳定 FocusRequester 挂在触发按钮并记录本次触发来源，弹窗经 returnFocusRequester 透传 AppAlertDialog 在关闭时归还焦点，无触发来源时为 null 不干预焦点），输入框校验错误时以 semantics(mergeDescendants = true) 声明 polite liveRegion 实时播报内联错误；LocalFocusManager.current 下沉到 AppAlertDialog 的 text 内容 lambda 并经 SideEffect 写入 DialogFocusManagerHolder，父组合初始聚焦失败兜底经 holder 取得弹窗窗口焦点管理器，IME Done 与 clearFocus 只操作弹窗窗口焦点树；IME Done 经 resolveReenterUrlSubmit 判定：合法时 clearFocus 并确认提交，非法或空白时保留焦点、显示错误提示并经 announceForAccessibility 播报错误且不提交；确认后经 NetworkMediaPolicy 校验 HTTPS 直链并调用 viewModel.loadExternalUrl 恢复播放。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,9 +10,10 @@ package com.liyifan.oneframe.ui.player
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
@@ -57,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.NetworkMediaPolicy
@@ -69,8 +72,7 @@ import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.MotionDuration
-import com.liyifan.oneframe.ui.theme.MotionEasing
+import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -98,6 +100,7 @@ fun PlayerRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val state = uiState
+    val density = LocalDensity.current
     var showReenterUrlDialog by rememberSaveable { mutableStateOf(false) }
     val errorPageReenterFocusRequester = remember { FocusRequester() }
     val overlayReenterFocusRequester = remember { FocusRequester() }
@@ -132,10 +135,16 @@ fun PlayerRoute(
         AnimatedContent(
             targetState = stage,
             transitionSpec = {
-                fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedDecelerate))
-                    .togetherWith(
-                        fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)),
-                    )
+                // 页面转场复用 Motion.Enter/Exit 的位移幅度（8dp / 4dp），退出快于进入。
+                val enterOffsetPx = with(density) { Motion.Enter.offsetY.roundToPx() }
+                val exitOffsetPx = with(density) { Motion.Exit.offsetY.roundToPx() }
+                (
+                    fadeIn(animationSpec = Motion.Enter.spec) +
+                        slideInVertically(animationSpec = Motion.shortSpring<IntOffset>()) { enterOffsetPx }
+                    ).togetherWith(
+                    fadeOut(animationSpec = Motion.Exit.spec) +
+                        slideOutVertically(animationSpec = Motion.microSpring<IntOffset>()) { exitOffsetPx },
+                )
             },
             contentKey = { target ->
                 when (target) {

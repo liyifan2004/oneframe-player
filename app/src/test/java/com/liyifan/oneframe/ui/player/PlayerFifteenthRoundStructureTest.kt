@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player.PlaybackServiceSyncGate；读取主源码 ui/player（PlayerScreenLayout、PlayerOverlays、PlayerScreenEffects、PlayerStateViews、PlayerNotificationPermission、PlayerScreenRecording）与 ui/theme/Motion.kt
-[OUTPUT]: 导出 PlayerFifteenthRoundStructureTest（底栏高度非快照持有器、前台服务同步成功提交与失败重试、动效 tween 缓动 token、弹窗按钮主题色与禁用色、错误视图中性表面 token 的结构门禁与纯规则断言）
-[POS]: test/ui/player 的第十五轮复验结构门禁与纯规则。锁定布局期快照回写、同步失败不重试、tween 缺缓动、内联按钮颜色绕过禁用色与错误视图暴露红色告警的回归。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player.PlaybackServiceSyncGate；读取主源码 ui/player（PlayerScreenLayout、PlayerOverlays、PlayerTopBarControls、PlayerRoute、PlayerGestureHud、PlayerSpeedGuideOverlay、PlayerScreenEffects、PlayerStateViews、PlayerNotificationPermission、PlayerScreenRecording）与 ui/theme/Motion.kt
+[OUTPUT]: 导出 PlayerFifteenthRoundStructureTest（底栏高度非快照持有器、前台服务同步成功提交与失败重试、播放器动效统一 Motion.Enter/Exit 与 short/microSpring 且禁止 legacy tween/缩放转场、弹窗按钮主题色与禁用色、错误视图中性表面 token 的结构门禁与纯规则断言）
+[POS]: test/ui/player 的第十五轮复验结构门禁与纯规则。锁定布局期快照回写、同步失败不重试、legacy 动效回归、内联按钮颜色绕过禁用色与错误视图暴露红色告警的回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -102,36 +102,48 @@ class PlayerFifteenthRoundStructureTest {
     }
 
     @Test
-    fun playerMotionTweensDeclareEasingTokens() {
-        val tweenPattern = Regex("""tween\(([^)]*)\)""")
-        listOf("ui/player/PlayerScreenLayout.kt", "ui/player/PlayerOverlays.kt").forEach { path ->
+    fun playerMotionUsesUnifiedMotionTokens() {
+        val forbidden = listOf("tween(", "MotionDuration", "MotionEasing", "scaleIn(", "scaleOut(")
+        listOf(
+            "ui/player/PlayerScreenLayout.kt",
+            "ui/player/PlayerOverlays.kt",
+            "ui/player/PlayerTopBarControls.kt",
+            "ui/player/PlayerRoute.kt",
+            "ui/player/PlayerGestureHud.kt",
+            "ui/player/PlayerSpeedGuideOverlay.kt",
+        ).forEach { path ->
             val code = source(path)
-            val calls = tweenPattern.findAll(code).map { it.value }.toList()
-            assertTrue("$path 应包含 tween 动效", calls.isNotEmpty())
-            calls.forEach { call ->
-                assertTrue(
-                    "$path 的 tween 缺少 MotionEasing 缓动：$call",
-                    call.contains("easing = MotionEasing."),
+            forbidden.forEach { token ->
+                assertFalse(
+                    "$path 不得再使用 legacy 动效 $token（统一改引 Motion.Enter/Exit 与 short/microSpring）",
+                    code.contains(token),
                 )
             }
         }
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
-            "播放页进入与退出分别使用 EmphasizedDecelerate / EmphasizedAccelerate",
-            layout.contains("MotionEasing.EmphasizedDecelerate") &&
-                layout.contains("MotionEasing.EmphasizedAccelerate"),
+            "播放页进入与退出分别使用 Motion.Enter.spec / Motion.Exit.spec 与 Motion.shortSpring / Motion.microSpring",
+            layout.contains("Motion.Enter.spec") &&
+                layout.contains("Motion.Exit.spec") &&
+                layout.contains("Motion.shortSpring") &&
+                layout.contains("Motion.microSpring"),
         )
         val overlays = source("ui/player/PlayerOverlays.kt")
         assertTrue(
-            "叠加层进入与退出分别使用 EmphasizedDecelerate / EmphasizedAccelerate",
-            overlays.contains("MotionEasing.EmphasizedDecelerate") &&
-                overlays.contains("MotionEasing.EmphasizedAccelerate"),
+            "叠加层进入与退出分别使用 Motion.Enter.spec / Motion.Exit.spec 与 Motion.shortSpring / Motion.microSpring",
+            overlays.contains("Motion.Enter.spec") &&
+                overlays.contains("Motion.Exit.spec") &&
+                overlays.contains("Motion.shortSpring") &&
+                overlays.contains("Motion.microSpring"),
         )
         val motion = source("ui/theme/Motion.kt")
         assertTrue(
-            "MotionEasing 提供进入与退出缓动 token",
-            motion.contains("val EmphasizedDecelerate: Easing") &&
-                motion.contains("val EmphasizedAccelerate: Easing"),
+            "Motion 提供 Enter/Exit 进出预设与 short/micro 泛型弹簧工厂",
+            motion.contains("object Enter") &&
+                motion.contains("object Exit") &&
+                motion.contains("val spec: SpringSpec<Float> = short") &&
+                motion.contains("fun <T> microSpring(): SpringSpec<T>") &&
+                motion.contains("fun <T> shortSpring(): SpringSpec<T>"),
         )
     }
 

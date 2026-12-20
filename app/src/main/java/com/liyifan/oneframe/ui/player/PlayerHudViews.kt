@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3/布局/语义、ui.theme（MediaOverlayTokens、AppIconSize、AppPlayerLayout、AppComponentTokens、Spacing、appColors、tabular、seekIconScaleX、MotionDuration）
+[INPUT]: 依赖 Compose Material3/布局/语义、ui.theme（MediaOverlayTokens、AppIconSize、AppPlayerLayout、AppComponentTokens、Spacing、appColors、tabular、seekIconScaleX）
 [OUTPUT]: 导出 PlayerHud、PlayerHudPill 与 internal formatBrightnessPercent
 [POS]: ui/player 的 HUD 与浮层提示组件。PlayerHudPill 使用 scrimStrong 底与 OverlayTextPrimary 文本，进度胶囊使用 HudProgressTrack/HudProgressFill，按 mirrorInRtl 与 RTL 布局镜像快进/快退图标并声明 mergeDescendants polite liveRegion；formatBrightnessPercent 将 0..1 亮度换算为整数百分比文本。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
