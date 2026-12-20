@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppLanguage、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption
-[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/播完自动下一集/播放手势三个开关/触觉反馈/字幕大小与背景/字幕位置/字幕文字颜色/字体大小/均衡器开关预设增益/播放器屏幕方向字段、应用语言字段（可选/缺省 SYSTEM/非法回退/类型错误）、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符、超长文件与 BackupDecodeError/fieldName 分类测试、字段特征校验拒绝任意 v1/v2 JSON 与媒体库备份）
-[POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则；播放手势三个字段与 hapticsEnabled 缺失回落 true、autoPlayNext 缺失回落 true 且类型错误报字段类型错误；均衡器字段缺失回落关闭/FLAT/全 0，非法值回退默认；屏幕方向字段缺失或非法回退 AUTO，字段类型不符报类型错误。
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppLanguage、AppThemeId、SpeedApplyScope、RotationTransition、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption
+[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/播完自动下一集/播放手势三个开关/逐秒位移开关/全屏旋转过渡/倍速保持音高/临时倍速引导计数/触觉反馈/字幕大小与背景/字幕位置/字幕文字颜色/字体大小/均衡器开关预设增益/播放器屏幕方向字段、应用语言字段（可选/缺省 SYSTEM/非法回退/类型错误）、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符、超长文件与 BackupDecodeError/fieldName 分类测试、字段特征校验拒绝任意 v1/v2 JSON 与媒体库备份）
+[POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则；播放手势三个字段与 hapticsEnabled 缺失回落 true、autoPlayNext 缺失回落 true 且类型错误报字段类型错误；逐秒位移开关与倍速保持音高缺失回落 true，旋转过渡缺失或非法回退 SMOOTH，引导计数缺失/非整数/越界/负数回退 0，字段类型不符报字段类型错误；均衡器字段缺失回落关闭/FLAT/全 0，非法值回退默认；屏幕方向字段缺失或非法回退 AUTO，字段类型不符报类型错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -90,6 +90,78 @@ class AppSettingsBackupTest {
         assertTrue(encoded.contains("\"hapticsEnabled\":false"))
         assertTrue(encoded.contains("\"appLanguage\":\"zh\""))
         assertEquals(original, decodeSuccess(encoded))
+    }
+
+    @Test
+    fun gesture_step_rotation_pitch_and_guide_count_round_trip_and_defaults() {
+        val original = AppSettings(
+            gestureStepSeekEnabled = false,
+            rotationTransition = RotationTransition.INSTANT,
+            speedPreservePitch = false,
+            speedGestureGuideCount = 3,
+        )
+        val encoded = AppSettingsBackup.encode(original)
+        assertTrue(encoded.contains("\"gestureStepSeekEnabled\":false"))
+        assertTrue(encoded.contains("\"rotationTransition\":\"instant\""))
+        assertTrue(encoded.contains("\"speedPreservePitch\":false"))
+        assertTrue(encoded.contains("\"speedGestureGuideCount\":3"))
+        assertEquals(original, decodeSuccess(encoded))
+
+        val defaults = decodeSuccess("""{"version":2,"themeId":"zinc_light"}""")
+        assertTrue(defaults.gestureStepSeekEnabled)
+        assertEquals(RotationTransition.SMOOTH, defaults.rotationTransition)
+        assertTrue(defaults.speedPreservePitch)
+        assertEquals(0, defaults.speedGestureGuideCount)
+        assertEquals(defaults, decodeSuccess("""{"version":1,"themeId":"zinc_light"}"""))
+
+        val parsed = decodeSuccess(
+            """
+                {
+                  "version": 2,
+                  "gestureStepSeekEnabled": false,
+                  "rotationTransition": "INSTANT",
+                  "speedPreservePitch": false,
+                  "speedGestureGuideCount": 4
+                }
+            """.trimIndent(),
+        )
+        assertFalse(parsed.gestureStepSeekEnabled)
+        assertEquals(RotationTransition.INSTANT, parsed.rotationTransition)
+        assertFalse(parsed.speedPreservePitch)
+        assertEquals(4, parsed.speedGestureGuideCount)
+
+        val onlyNewKey = decodeSuccess("""{"version":2,"rotationTransition":"smooth"}""")
+        assertEquals(RotationTransition.SMOOTH, onlyNewKey.rotationTransition)
+    }
+
+    @Test
+    fun gesture_step_rotation_pitch_and_guide_count_fall_back_and_reject_wrong_types() {
+        val fallback = decodeSuccess(
+            """{"version":2,"rotationTransition":"fade","speedGestureGuideCount":-3}""",
+        )
+        assertEquals(RotationTransition.SMOOTH, fallback.rotationTransition)
+        assertEquals(0, fallback.speedGestureGuideCount)
+
+        assertEquals(
+            0,
+            decodeSuccess("""{"version":2,"speedGestureGuideCount":2.5}""").speedGestureGuideCount,
+        )
+        assertEquals(
+            0,
+            decodeSuccess("""{"version":2,"speedGestureGuideCount":9999999999}""").speedGestureGuideCount,
+        )
+
+        listOf(
+            "\"gestureStepSeekEnabled\":\"no\"",
+            "\"rotationTransition\":1",
+            "\"speedPreservePitch\":1",
+            "\"speedGestureGuideCount\":\"3\"",
+        ).forEach { field ->
+            val name = field.substringAfter('"').substringBefore('"')
+            val failure = decodeFailure("""{"version":2,$field}""")
+            assertEquals(BackupDecodeError.FIELD_TYPE_ERROR, failure.errorKind)
+            assertEquals(name, failure.fieldName)
+        }
     }
 
     @Test

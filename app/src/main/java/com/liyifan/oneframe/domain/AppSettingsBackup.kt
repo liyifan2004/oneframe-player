@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖同包的 AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、VolumeGainPolicy、PlayerOrientationPolicy、AppLanguage、AppLanguagePolicy 与共享 BackupJson 解析/转义工具；仅使用 Kotlin 标准库（不依赖 Android org.json）；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
-[OUTPUT]: 导出 AppSettingsBackup（VERSION=2、兼容解码 v1/v2、MAX_BYTES=64KB、encode 生成含 autoPlayNext、subtitleTextColor、subtitlePosition 与 hapticsEnabled 的紧凑 JSON、decode 返回 DecodeResult.Success/Failure，Failure 携带本地化 message、BackupDecodeError 结构化错误类型与可选 fieldName/position，并校验设置字段特征与拒绝媒体库预留 items 结构）、BackupDecodeError 枚举（EMPTY、FILE_TOO_LARGE、INVALID_JSON、INVALID_JSON_ROOT、UNSUPPORTED_VERSION、NOT_SETTINGS_BACKUP、FIELD_TYPE_ERROR、FIELD_VALUE_INVALID、MISSING_ITEMS、ENTRY_NOT_OBJECT、ENTRY_MISSING_URI、ENTRY_EMPTY_URI、ENTRY_STRUCTURE_INVALID、UNKNOWN）
-[POS]: domain 层的设置备份纯编解码规则。设置页导出读取 AppSettingsRepository.snapshot 后调用 encode；导入读取文件文本后调用 decode，先拒绝含媒体库 items 数组的文件，再校验版本为 1 或 2 且至少含一个已识别的设置字段，校验字段类型后经 SettingsCodec 夹取/回退默认，未知字段忽略；v2 包含 preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、布尔 autoPlayNext、subtitleSize、subtitlePosition（low/standard/high）、subtitleBackground、subtitleTextColor、数值 fontScale、布尔 gestureHorizontalSeekEnabled、布尔 gestureDoubleTapSeekEnabled、布尔 gestureLongPressSpeedEnabled、布尔 equalizerEnabled、字符串 equalizerPreset（小写枚举名）、字符串 equalizerBands（逗号分隔 5 整数）、字符串 playerOrientation（auto/landscape/portrait）、布尔 hapticsEnabled 与字符串 appLanguage（system/zh/en），旧备份缺失字段回落默认（应用图标黑框白芯、自动画中画关闭、播完自动下一集开启、播放手势三个开关开启、触觉反馈开启、字幕大小 STANDARD、位置 STANDARD、背景 SEMI、文字颜色 WHITE、字体倍率 1.0f、均衡器关闭/FLAT/全 0、屏幕方向 AUTO、应用语言 SYSTEM），fontScale 非法数值、字幕位置非法字符串回退 STANDARD、均衡器非法值、屏幕方向非法值与应用语言非法值回退默认，字段类型不符触发类型失败。
+[INPUT]: 依赖同包的 AppSettings、AppThemeId、SpeedApplyScope、RotationTransition、SettingsCodec、PlaybackSpeedPolicy、VolumeGainPolicy、PlayerOrientationPolicy、AppLanguage、AppLanguagePolicy 与共享 BackupJson 解析/转义工具；仅使用 Kotlin 标准库（不依赖 Android org.json）；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 AppSettingsBackup（VERSION=2、兼容解码 v1/v2、MAX_BYTES=64KB、encode 生成含 autoPlayNext、subtitleTextColor、subtitlePosition、hapticsEnabled、gestureStepSeekEnabled、rotationTransition、speedPreservePitch 与 speedGestureGuideCount 的紧凑 JSON、decode 返回 DecodeResult.Success/Failure，Failure 携带本地化 message、BackupDecodeError 结构化错误类型与可选 fieldName/position，并校验设置字段特征与拒绝媒体库预留 items 结构）、BackupDecodeError 枚举（EMPTY、FILE_TOO_LARGE、INVALID_JSON、INVALID_JSON_ROOT、UNSUPPORTED_VERSION、NOT_SETTINGS_BACKUP、FIELD_TYPE_ERROR、FIELD_VALUE_INVALID、MISSING_ITEMS、ENTRY_NOT_OBJECT、ENTRY_MISSING_URI、ENTRY_EMPTY_URI、ENTRY_STRUCTURE_INVALID、UNKNOWN）
+[POS]: domain 层的设置备份纯编解码规则。设置页导出读取 AppSettingsRepository.snapshot 后调用 encode；导入读取文件文本后调用 decode，先拒绝含媒体库 items 数组的文件，再校验版本为 1 或 2 且至少含一个已识别的设置字段，校验字段类型后经 SettingsCodec 夹取/回退默认，未知字段忽略；v2 包含 preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、布尔 autoPlayNext、subtitleSize、subtitlePosition（low/standard/high）、subtitleBackground、subtitleTextColor、数值 fontScale、布尔 gestureHorizontalSeekEnabled、布尔 gestureDoubleTapSeekEnabled、布尔 gestureLongPressSpeedEnabled、布尔 gestureStepSeekEnabled、字符串 rotationTransition（instant/smooth）、布尔 speedPreservePitch、整数 speedGestureGuideCount（非整数或越界回落 0、负数回落 0）、布尔 equalizerEnabled、字符串 equalizerPreset（小写枚举名）、字符串 equalizerBands（逗号分隔 5 整数）、字符串 playerOrientation（auto/landscape/portrait）、布尔 hapticsEnabled 与字符串 appLanguage（system/zh/en），旧备份缺失字段回落默认（应用图标黑框白芯、自动画中画关闭、播完自动下一集开启、播放手势三个开关开启、逐秒位移开关开启、旋转过渡 SMOOTH、倍速保持音高开启、临时倍速引导计数 0、触觉反馈开启、字幕大小 STANDARD、位置 STANDARD、背景 SEMI、文字颜色 WHITE、字体倍率 1.0f、均衡器关闭/FLAT/全 0、屏幕方向 AUTO、应用语言 SYSTEM），fontScale 非法数值、字幕位置非法字符串回退 STANDARD、均衡器非法值、屏幕方向非法值、旋转过渡非法值与应用语言非法值回退默认，字段类型不符触发类型失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,6 +39,10 @@ object AppSettingsBackup {
         "gestureHorizontalSeekEnabled",
         "gestureDoubleTapSeekEnabled",
         "gestureLongPressSpeedEnabled",
+        "gestureStepSeekEnabled",
+        "rotationTransition",
+        "speedPreservePitch",
+        "speedGestureGuideCount",
         "hapticsEnabled",
         "keepScreenOnVideo",
         "backgroundPlayback",
@@ -87,6 +91,14 @@ object AppSettingsBackup {
         append(",\"gestureHorizontalSeekEnabled\":").append(settings.gestureHorizontalSeekEnabled)
         append(",\"gestureDoubleTapSeekEnabled\":").append(settings.gestureDoubleTapSeekEnabled)
         append(",\"gestureLongPressSpeedEnabled\":").append(settings.gestureLongPressSpeedEnabled)
+        append(",\"gestureStepSeekEnabled\":").append(settings.gestureStepSeekEnabled)
+        append(",\"rotationTransition\":").append(
+            BackupJson.quote(SettingsCodec.encodeRotationTransitionKey(settings.rotationTransition)),
+        )
+        append(",\"speedPreservePitch\":").append(settings.speedPreservePitch)
+        append(",\"speedGestureGuideCount\":").append(
+            SettingsCodec.parseSpeedGestureGuideCount(settings.speedGestureGuideCount),
+        )
         append(",\"keepScreenOnVideo\":").append(settings.keepScreenOnVideo)
         append(",\"backgroundPlayback\":").append(settings.backgroundPlayback)
         append(",\"longPressSpeed\":").append(formatFloat(settings.longPressSpeed, PlaybackSpeedPolicy.LONG_PRESS_SPEED))
@@ -213,6 +225,18 @@ object AppSettingsBackup {
         val gestureLongPressSpeedEnabled = SettingsCodec.parseGestureLongPressSpeedEnabled(
             root.optionalBoolean("gestureLongPressSpeedEnabled"),
         )
+        val gestureStepSeekEnabled = SettingsCodec.parseGestureStepSeekEnabled(
+            root.optionalBoolean("gestureStepSeekEnabled"),
+        )
+        val rotationTransition = SettingsCodec.parseRotationTransitionKey(
+            root.optionalString("rotationTransition"),
+        )
+        val speedPreservePitch = SettingsCodec.parseSpeedPreservePitch(
+            root.optionalBoolean("speedPreservePitch"),
+        )
+        val speedGestureGuideCount = SettingsCodec.parseSpeedGestureGuideCount(
+            root.optionalWholeInt("speedGestureGuideCount"),
+        )
         val hapticsEnabled = SettingsCodec.parseHapticsEnabled(
             root.optionalBoolean("hapticsEnabled"),
         )
@@ -309,6 +333,10 @@ object AppSettingsBackup {
                 gestureHorizontalSeekEnabled = gestureHorizontalSeekEnabled,
                 gestureDoubleTapSeekEnabled = gestureDoubleTapSeekEnabled,
                 gestureLongPressSpeedEnabled = gestureLongPressSpeedEnabled,
+                gestureStepSeekEnabled = gestureStepSeekEnabled,
+                rotationTransition = rotationTransition,
+                speedPreservePitch = speedPreservePitch,
+                speedGestureGuideCount = speedGestureGuideCount,
                 hapticsEnabled = hapticsEnabled,
                 keepScreenOnVideo = keepScreenOnVideo,
                 backgroundPlayback = backgroundPlayback,
@@ -364,6 +392,14 @@ object AppSettingsBackup {
         null -> null
         is BackupJsonNumber -> value.value
         else -> throw FieldTypeException(key)
+    }
+
+    /** 读取整数数值字段：缺失、非整数、非有限或超出 Int 范围返回 null。 */
+    private fun Map<String, BackupJsonValue>.optionalWholeInt(key: String): Int? {
+        val value = optionalNumber(key) ?: return null
+        if (!value.isFinite() || value != kotlin.math.floor(value)) return null
+        if (value < Int.MIN_VALUE.toDouble() || value > Int.MAX_VALUE.toDouble()) return null
+        return value.toInt()
     }
 }
 

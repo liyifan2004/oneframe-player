@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、主源码 data.AppSettingsRepository/AppPreferences/PreferenceFile/PreferenceEditor/AppSettingsRepository 键常量、domain（AppSettings、SettingsCodec、各枚举与 Policy）与 util.AppLog/AppLogWriter
-[OUTPUT]: 导出 AppSettingsRepositoryTest（空后端默认值、非法存储值读取回退、全部 setter 写库与 StateFlow 更新、applyBackup 清洗与语言同步、resetToDefaults 清空与失败保留、读写异常记录 AppLog 并安全降级，7 个用例）
-[POS]: test/data 的设置仓库纯 JVM 单测。经 AppPreferences 可注入内存假后端与语言同步观察器驱动真实 AppSettingsRepository，锁定设置解析回退、备份清洗、恢复默认、语言小文件同步调用时机与异常降级。
+[OUTPUT]: 导出 AppSettingsRepositoryTest（空后端默认值、非法存储值读取回退、全部 setter 写库与 StateFlow 更新（含逐秒位移开关、全屏旋转过渡、倍速保持音高、临时倍速引导计数与 resetSpeedGestureGuide 归零）、applyBackup 清洗与语言同步、resetToDefaults 清空与失败保留、读写异常记录 AppLog 并安全降级，7 个用例）
+[POS]: test/data 的设置仓库纯 JVM 单测。经 AppPreferences 可注入内存假后端与语言同步观察器驱动真实 AppSettingsRepository，锁定设置解析回退、逐秒位移/旋转过渡/倍速保持音高/引导计数持久化、备份清洗、恢复默认、语言小文件同步调用时机与异常降级。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,7 @@ import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.PlayerOrientationOption
+import com.liyifan.oneframe.domain.RotationTransition
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.domain.SubtitleBackground
@@ -146,6 +147,10 @@ class AppSettingsRepositoryTest {
         file.values[AppSettingsRepository.KEY_REMEMBERED_SPEED] = 99f
         file.values[AppSettingsRepository.KEY_DOUBLE_TAP_STEP] = 12_000L
         file.values[SettingsCodec.KEY_GESTURE_HORIZONTAL_SEEK_ENABLED] = false
+        file.values[SettingsCodec.KEY_GESTURE_STEP_SEEK_ENABLED] = false
+        file.values[SettingsCodec.KEY_ROTATION_TRANSITION] = "instant"
+        file.values[SettingsCodec.KEY_SPEED_PRESERVE_PITCH] = false
+        file.values[SettingsCodec.KEY_SPEED_GESTURE_GUIDE_COUNT] = 2
         file.values[SettingsCodec.KEY_HAPTICS_ENABLED] = false
         file.values[AppSettingsRepository.KEY_KEEP_SCREEN_ON] = false
         file.values[AppSettingsRepository.KEY_BACKGROUND_PLAYBACK] = false
@@ -181,6 +186,10 @@ class AppSettingsRepositoryTest {
         assertEquals(4f, settings.rememberedSpeed, 0.0001f)
         assertEquals(10_000L, settings.doubleTapSeekStepMs)
         assertFalse(settings.gestureHorizontalSeekEnabled)
+        assertFalse(settings.gestureStepSeekEnabled)
+        assertEquals(RotationTransition.INSTANT, settings.rotationTransition)
+        assertFalse(settings.speedPreservePitch)
+        assertEquals(2, settings.speedGestureGuideCount)
         assertTrue(settings.gestureDoubleTapSeekEnabled)
         assertTrue(settings.gestureLongPressSpeedEnabled)
         assertFalse(settings.hapticsEnabled)
@@ -223,9 +232,13 @@ class AppSettingsRepositoryTest {
         file.values[SettingsCodec.KEY_EQUALIZER_BANDS] = "1,2"
         file.values[SettingsCodec.KEY_PLAYER_ORIENTATION] = "sideways"
         file.values[SettingsCodec.KEY_APP_LANGUAGE] = "klingon"
+        file.values[SettingsCodec.KEY_ROTATION_TRANSITION] = "fade"
+        file.values[SettingsCodec.KEY_SPEED_GESTURE_GUIDE_COUNT] = -1
 
         val settings = repository(file).snapshot()
 
+        assertEquals(RotationTransition.SMOOTH, settings.rotationTransition)
+        assertEquals(0, settings.speedGestureGuideCount)
         assertEquals(AppIconStyle.BLACK_FRAME, settings.appIconStyle)
         assertEquals(SubtitleSize.STANDARD, settings.subtitleSize)
         assertEquals(SubtitlePosition.STANDARD, settings.subtitlePosition)
@@ -251,6 +264,10 @@ class AppSettingsRepositoryTest {
         repository.setGestureHorizontalSeekEnabled(false)
         repository.setGestureDoubleTapSeekEnabled(false)
         repository.setGestureLongPressSpeedEnabled(false)
+        repository.setGestureStepSeekEnabled(false)
+        repository.setRotationTransition(RotationTransition.INSTANT)
+        repository.setSpeedPreservePitch(false)
+        repository.setSpeedGestureGuideCount(3)
         repository.setHapticsEnabled(false)
         repository.setKeepScreenOnVideo(false)
         repository.setBackgroundPlayback(false)
@@ -288,6 +305,10 @@ class AppSettingsRepositoryTest {
         assertFalse(settings.gestureHorizontalSeekEnabled)
         assertFalse(settings.gestureDoubleTapSeekEnabled)
         assertFalse(settings.gestureLongPressSpeedEnabled)
+        assertFalse(settings.gestureStepSeekEnabled)
+        assertEquals(RotationTransition.INSTANT, settings.rotationTransition)
+        assertFalse(settings.speedPreservePitch)
+        assertEquals(3, settings.speedGestureGuideCount)
         assertFalse(settings.hapticsEnabled)
         assertFalse(settings.keepScreenOnVideo)
         assertFalse(settings.backgroundPlayback)
@@ -320,6 +341,17 @@ class AppSettingsRepositoryTest {
         assertEquals("0,4,-1,2,3", file.values[SettingsCodec.KEY_EQUALIZER_BANDS])
         assertEquals(1.15f, file.values[SettingsCodec.KEY_FONT_SCALE])
         assertEquals("portrait", file.values[SettingsCodec.KEY_PLAYER_ORIENTATION])
+        assertEquals(false, file.values[SettingsCodec.KEY_GESTURE_STEP_SEEK_ENABLED])
+        assertEquals("instant", file.values[SettingsCodec.KEY_ROTATION_TRANSITION])
+        assertEquals(false, file.values[SettingsCodec.KEY_SPEED_PRESERVE_PITCH])
+        assertEquals(3, file.values[SettingsCodec.KEY_SPEED_GESTURE_GUIDE_COUNT])
+
+        repository.setSpeedGestureGuideCount(-1)
+        assertEquals(0, repository.snapshot().speedGestureGuideCount)
+        repository.setSpeedGestureGuideCount(5)
+        repository.resetSpeedGestureGuide()
+        assertEquals(0, repository.snapshot().speedGestureGuideCount)
+        assertEquals(0, file.values[SettingsCodec.KEY_SPEED_GESTURE_GUIDE_COUNT])
 
         repository.setAppLanguage(AppLanguage.ENGLISH)
         assertEquals(listOf(AppLanguage.SYSTEM, AppLanguage.ENGLISH), synced)
@@ -339,6 +371,10 @@ class AppSettingsRepositoryTest {
                 rememberedSpeed = 99f,
                 doubleTapSeekStepMs = 12_000L,
                 gestureHorizontalSeekEnabled = false,
+                gestureStepSeekEnabled = false,
+                rotationTransition = RotationTransition.INSTANT,
+                speedPreservePitch = false,
+                speedGestureGuideCount = 4,
                 hapticsEnabled = false,
                 keepScreenOnVideo = false,
                 backgroundPlayback = false,
@@ -374,6 +410,10 @@ class AppSettingsRepositoryTest {
         assertEquals(4f, applied.rememberedSpeed, 0.0001f)
         assertEquals(10_000L, applied.doubleTapSeekStepMs)
         assertFalse(applied.gestureHorizontalSeekEnabled)
+        assertFalse(applied.gestureStepSeekEnabled)
+        assertEquals(RotationTransition.INSTANT, applied.rotationTransition)
+        assertFalse(applied.speedPreservePitch)
+        assertEquals(4, applied.speedGestureGuideCount)
         assertFalse(applied.hapticsEnabled)
         assertFalse(applied.keepScreenOnVideo)
         assertFalse(applied.backgroundPlayback)
@@ -403,6 +443,10 @@ class AppSettingsRepositoryTest {
         assertEquals("en", file.values[AppSettingsRepository.KEY_PREFERRED_SUBTITLE_LANGUAGE])
         assertEquals("zh", file.values[SettingsCodec.KEY_APP_LANGUAGE])
         assertEquals("ink_gilt", file.values[SettingsCodec.KEY_THEME])
+        assertEquals(false, file.values[SettingsCodec.KEY_GESTURE_STEP_SEEK_ENABLED])
+        assertEquals("instant", file.values[SettingsCodec.KEY_ROTATION_TRANSITION])
+        assertEquals(false, file.values[SettingsCodec.KEY_SPEED_PRESERVE_PITCH])
+        assertEquals(4, file.values[SettingsCodec.KEY_SPEED_GESTURE_GUIDE_COUNT])
 
         repository.applyBackup(AppSettings(themeId = AppThemeId.ZINC_DARK, appLanguage = AppLanguage.CHINESE))
         assertEquals(AppThemeId.ZINC_DARK, repository.snapshot().themeId)
