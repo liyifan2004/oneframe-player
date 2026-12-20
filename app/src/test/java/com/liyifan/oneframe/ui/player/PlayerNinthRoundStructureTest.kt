@@ -203,11 +203,11 @@ class PlayerNinthRoundStructureTest {
                 portrait.contains("baseArtworkSizeDp = artworkSizeDp"),
         )
         assertTrue(
-            "无封面时必须使用柔和 tonal 占位与居中徽章图标",
+            "无封面时必须使用中性占位与居中弱化徽章图标",
             portrait.contains("LocalThumbnailStore") &&
                 portrait.contains("AudioArtworkPlaceholder(") &&
                 portrait.contains("background(appColors.surfaceElevated)") &&
-                portrait.contains("background(appColors.accentContainer)") &&
+                portrait.contains("background(appDesignPalette.borderHairline)") &&
                 portrait.contains("AppIcons.MusicNote") &&
                 portrait.contains("portraitArtworkMedallionSizeDp("),
         )

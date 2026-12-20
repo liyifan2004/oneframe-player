@@ -105,12 +105,12 @@ fun VolumeSheetContent(
             if (boosted) {
                 Surface(
                     shape = CircleShape,
-                    color = appColors.accentContainer,
+                    color = appColors.surfaceHigh,
                 ) {
                     Text(
                         text = stringResource(R.string.player_volume_software_gain),
                         style = MaterialTheme.typography.labelSmall,
-                        color = appColors.onAccentContainer,
+                        color = appColors.textSecondary,
                         modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
                     )
                 }

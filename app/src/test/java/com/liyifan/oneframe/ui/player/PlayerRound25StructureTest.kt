@@ -373,10 +373,10 @@ class PlayerRound25StructureTest {
                 icons.contains("M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587"),
         )
         assertTrue(
-            "VolumeX 复用统一 24dp/2dp 圆角描边构造器",
+            "VolumeX 复用统一 24dp/1.5dp 圆角描边构造器",
             icons.contains("defaultWidth = 24.dp") &&
                 icons.contains("defaultHeight = 24.dp") &&
-                icons.contains("strokeLineWidth = 2f") &&
+                icons.contains("strokeLineWidth = 1.5f") &&
                 icons.contains("StrokeCap.Round") &&
                 icons.contains("StrokeJoin.Round"),
         )

@@ -35,6 +35,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
@@ -88,6 +89,9 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.update.UpdateStatusBanner
+import com.liyifan.oneframe.update.UpdateGlobalBannerKind
+import com.liyifan.oneframe.update.UpdateUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -163,6 +167,69 @@ class GoldenScreenshotTest {
     @Config(qualifiers = "zh-rCN-w840dp-h1000dp-xhdpi")
     fun capture_matrix_at_width_840dp() {
         captureScreenMatrix(widthDp = 840)
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-xhdpi")
+    fun capture_update_banner_states() {
+        var kind by mutableStateOf(UpdateGlobalBannerKind.DOWNLOADING)
+        var uiState by mutableStateOf(
+            UpdateUiState(
+                currentVersionName = "0.11.4",
+                availableVersionName = "0.11.5",
+                downloading = true,
+                downloadProgress = 0.23f,
+            ),
+        )
+        var theme by mutableStateOf(AppThemeId.ZINC_DARK)
+        composeRule.setContent {
+            OneFrameTheme(themeId = theme, followSystemTheme = false, fontScale = 1f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(appColors.background)
+                        .padding(horizontal = AppSpacing.screenHorizontal, vertical = 56.dp),
+                ) {
+                    UpdateStatusBanner(
+                        kind = kind,
+                        state = uiState,
+                        onRetry = {},
+                        onInstall = {},
+                        onDownloadOnMobile = {},
+                        onCancelAutoDownload = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+        fun captureBanner(name: String, newKind: UpdateGlobalBannerKind, state: UpdateUiState, newTheme: AppThemeId) {
+            composeRule.runOnUiThread {
+                kind = newKind
+                uiState = state
+                theme = newTheme
+            }
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(filePath = name, roborazziOptions = roborazziOptions)
+        }
+        val downloading = UpdateUiState(
+            currentVersionName = "0.11.4",
+            availableVersionName = "0.11.5",
+            downloading = true,
+            downloadProgress = 0.23f,
+        )
+        val waitingWifi = UpdateUiState(
+            currentVersionName = "0.11.4",
+            availableVersionName = "0.11.5",
+            waitingForWifi = true,
+        )
+        val ready = UpdateUiState(
+            currentVersionName = "0.11.4",
+            readyVersionName = "0.11.5",
+        )
+        captureBanner("update_banner_downloading_dark_w400dp.png", UpdateGlobalBannerKind.DOWNLOADING, downloading, AppThemeId.ZINC_DARK)
+        captureBanner("update_banner_downloading_light_w400dp.png", UpdateGlobalBannerKind.DOWNLOADING, downloading, AppThemeId.ZINC_LIGHT)
+        captureBanner("update_banner_waiting_wifi_dark_w400dp.png", UpdateGlobalBannerKind.WAITING_WIFI, waitingWifi, AppThemeId.ZINC_DARK)
+        captureBanner("update_banner_ready_dark_w400dp.png", UpdateGlobalBannerKind.READY_SUSPENDED, ready, AppThemeId.ZINC_DARK)
     }
 
     private fun captureScreenMatrix(widthDp: Int) {
