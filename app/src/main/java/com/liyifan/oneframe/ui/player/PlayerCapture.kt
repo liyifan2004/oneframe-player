@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.ContentValues/Context、android.graphics.Bitmap、android.os（Build、Environment、Handler、Looper）、android.provider.MediaStore、android.view（PixelCopy、SurfaceView）、androidx.annotation.RequiresApi、androidx.media3（UnstableApi、PlayerView）、R.string.player_capture_* 资源、kotlinx.coroutines（CancellationException、CoroutineScope、CoroutineStart、Dispatchers、isActive、launch、withContext）、java.io（File、IOException、OutputStream）、domain（CaptureImageFormat、MediaCapturePolicy）与 util.AppLog、util.withAppLocale
 [OUTPUT]: 导出 CaptureResult（Success(message, shareUri)/Failure）、PlayerCapture.captureFrame 与纯规则 shouldPublishCapturedMediaStoreEntry(updatedRows)
-[POS]: ui/player 的视频截图抓帧与落盘器。PlayerScreen 在用户点击「保存当前画面」时调用；主线程经 PixelCopy 从 PlayerView 的 SurfaceView 抓取当前帧（Bitmap 分配捕获 OutOfMemoryError 并返回友好失败），IO 线程按需等比缩放并立即回收原图、直接把 PNG 压缩流写入 MediaStore（API 29+）或 Pictures/OneFrame（API 26–28），不再经 ByteArrayOutputStream 复制整份编码结果；MediaStore 写入后经 resolver.update 置 IS_PENDING=0 并校验更新行数（shouldPublishCapturedMediaStoreEntry），更新失败时记录 AppLog、删除占位条目并返回失败，成功结果携带 shareUri 供播放页 Snackbar 一键分享；后台保存失败文案经 appContext.withAppLocale() 按当前应用语言读取；不全局持有 PlayerView。
+[POS]: ui/player 的视频截图抓帧与落盘器。PlayerScreen 在用户点击「保存当前画面」时调用；主线程经 PixelCopy 从 PlayerView 的 SurfaceView 抓取当前帧（Bitmap 分配捕获 OutOfMemoryError 并返回友好失败），IO 线程按需等比缩放并立即回收原图、直接把 PNG 压缩流写入 MediaStore（API 29+）或 Pictures/OneFrame（API 26–28），不再经 ByteArrayOutputStream 复制整份编码结果；MediaStore 写入后经 resolver.update 置 IS_PENDING=0 并校验更新行数（shouldPublishCapturedMediaStoreEntry），更新失败时记录 AppLog、删除占位条目并返回失败，成功结果携带 shareUri 供播放页全局提示一键分享；后台保存失败文案经 appContext.withAppLocale() 按当前应用语言读取；不全局持有 PlayerView。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

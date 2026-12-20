@@ -377,7 +377,6 @@
     <string name="player_notification_allow">Allow</string>
     <string name="player_notification_later">Later</string>
     <string name="player_notification_allow_state">Opens the system notification permission request</string>
-    <string name="player_notification_later_state">Dismisses the guide and keeps playback available</string>
 
     <string name="player_player_settings">Player settings</string>
     <string name="player_exit_fullscreen">Exit landscape</string>

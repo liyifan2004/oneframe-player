@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.view.accessibility.AccessibilityManager、Compose runtime（Composable/LaunchedEffect/getValue/mutableStateOf/remember/rememberUpdatedState/setValue）、Material3（SnackbarDuration/SnackbarHostState/SnackbarResult）、ui.platform.LocalContext、ui.res.stringResource、R.string.player_*、domain.InteractionTiming、kotlinx.coroutines（Dispatchers/delay/withContext）与同包 GestureHintItems/gestureHintItems/GestureHintBanner/isPlayerGestureHintAllowed/shouldShowGestureHint/decidePlayerSnackbar/PlayerSnackbarDecision/CaptureResult/QueueUndo/PlayerScreenState
-[OUTPUT]: 导出 internal PlayerGestureHintEffects 组合函数（返回手势提示插槽）与 PlayerScreenSnackbarEffects 组合函数
-[POS]: ui/player 的播放页反馈副作用层：读取并持久化首次手势提示偏好、驱动提示自动消失并产出提示插槽；分流截图与队列撤销 Snackbar（截图优先抢占、队列撤销去重并消费动作），由 PlayerScreenLayout 组合。
+[INPUT]: 依赖 android.content.Context、android.view.accessibility.AccessibilityManager、Compose runtime（Composable/LaunchedEffect/getValue/mutableStateOf/remember/rememberUpdatedState/setValue）、ui.platform.LocalContext、ui.res.stringResource、R.string.player_*、domain.InteractionTiming、ui.notice（AppNotice、AppNoticeAction、LocalAppNoticeController）、kotlinx.coroutines（Dispatchers/delay/withContext）与同包 GestureHintItems/gestureHintItems/GestureHintBanner/isPlayerGestureHintAllowed/shouldShowGestureHint/shouldPostQueueUndoNotice/nextPlayerNoticeId/shouldOfferCaptureShare/CaptureResult/QueueUndo/PlayerScreenState
+[OUTPUT]: 导出 internal PlayerGestureHintEffects 组合函数（返回手势提示插槽）与 PlayerScreenNoticeEffects 组合函数
+[POS]: ui/player 的播放页反馈副作用层：读取并持久化首次手势提示偏好、驱动提示自动消失并产出提示插槽；把截图结果与队列撤销事件经 LocalAppNoticeController 投递全局 AppNotice（唯一序号 id，分享/撤销动作回调不变，不再抢占顶掉当前提示），由 PlayerScreenLayout 组合。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,9 +9,6 @@ package com.liyifan.oneframe.ui.player
 
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,6 +20,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.InteractionTiming
+import com.liyifan.oneframe.ui.notice.AppNotice
+import com.liyifan.oneframe.ui.notice.AppNoticeAction
+import com.liyifan.oneframe.ui.notice.LocalAppNoticeController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -133,14 +133,15 @@ internal fun PlayerGestureHintEffects(
 }
 
 @Composable
-internal fun PlayerScreenSnackbarEffects(
-    snackbarHostState: SnackbarHostState,
+internal fun PlayerScreenNoticeEffects(
     captureResult: CaptureResult.Success?,
     queueUndo: QueueUndo?,
     onShareCapture: (() -> Unit)?,
     onDismissCaptureResult: () -> Unit,
     onUndoQueueRemove: (() -> Unit)?,
 ) {
+    val noticeController = LocalAppNoticeController.current
+    val noticeSequence = remember { LongArray(1) }
     val queueRemovedMessage = if (queueUndo != null) {
         stringResource(R.string.player_queue_removed_format, queueUndo.item.title)
     } else {
@@ -154,37 +155,39 @@ internal fun PlayerScreenSnackbarEffects(
     var handledQueueUndo by remember { mutableStateOf<QueueUndo?>(null) }
     LaunchedEffect(captureResult) {
         val capture = captureResult ?: return@LaunchedEffect
-        // 截图结果优先：抢占正在展示的队列撤销 Snackbar 并保证分享动作可被消费。
-        snackbarHostState.currentSnackbarData?.dismiss()
-        val shareable = capture.shareUri != null && currentOnShareCapture != null
-        val result = snackbarHostState.showSnackbar(
-            message = capture.message,
-            actionLabel = if (shareable) captureShareActionLabel else null,
-            duration = if (shareable) SnackbarDuration.Long else SnackbarDuration.Short,
-        )
-        if (shareable && result == SnackbarResult.ActionPerformed) {
-            currentOnShareCapture?.invoke()
+        val shareHandler = currentOnShareCapture
+        val action = if (
+            shouldOfferCaptureShare(
+                hasShareUri = capture.shareUri != null,
+                hasShareHandler = shareHandler != null,
+            )
+        ) {
+            AppNoticeAction(label = captureShareActionLabel) { shareHandler?.invoke() }
+        } else {
+            null
         }
+        noticeController.post(
+            AppNotice.plain(
+                id = nextPlayerNoticeId("player-capture", noticeSequence),
+                text = capture.message,
+                action = action,
+            ),
+        )
         currentOnDismissCaptureResult()
     }
-    LaunchedEffect(queueUndo, captureResult) {
+    LaunchedEffect(queueUndo) {
         val undo = queueUndo ?: return@LaunchedEffect
-        val decision = decidePlayerSnackbar(
-            hasPendingCapture = captureResult != null,
-            pendingQueueUndoKey = undo,
-            handledQueueUndoKey = handledQueueUndo,
-        )
-        if (decision != PlayerSnackbarDecision.SHOW_QUEUE_UNDO) return@LaunchedEffect
+        if (!shouldPostQueueUndoNotice(undo, handledQueueUndo)) return@LaunchedEffect
         val message = queueRemovedMessage ?: return@LaunchedEffect
         handledQueueUndo = undo
-        val result = snackbarHostState.showSnackbar(
-            message = message,
-            actionLabel = undoActionLabel,
-            duration = SnackbarDuration.Long,
+        val undoHandler = currentOnUndoQueueRemove
+        noticeController.post(
+            AppNotice.plain(
+                id = nextPlayerNoticeId("player-queue-undo", noticeSequence),
+                text = message,
+                action = AppNoticeAction(label = undoActionLabel) { undoHandler?.invoke() },
+            ),
         )
-        if (result == SnackbarResult.ActionPerformed) {
-            currentOnUndoQueueRemove?.invoke()
-        }
     }
 }
 
