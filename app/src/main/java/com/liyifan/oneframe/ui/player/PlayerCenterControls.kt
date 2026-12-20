@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose animation.core.animateFloatAsState、foundation（background、clickable、interaction.MutableInteractionSource/collectIsPressedAsState、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Text）、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color/graphicsLayer/vector.ImageVector、platform.LocalLayoutDirection、res.stringResource、semantics.Role/contentDescription/semantics、unit.Dp/LayoutDirection/dp）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、Motion、appColors、mediaPrimaryButtonColors、rememberAppFocusIndication、tabular、seekIconScaleX）、ui.components（AppTooltip、HapticTier、LocalAppHaptics、interactivePointerIcon）、PlayerPressRepeat.seekPressRepeat 与同包 resolvePlayerCenterControlsLayout、R.string.player_* 资源
-[OUTPUT]: 导出 PlayerCenterControls；文件内私有可组合 PlayerCircleButton（整体按压缩放 0.98 + 整体透明度 0.72，Motion.micro，无 ripple 无内层方形压感底，保留 contentDescription、AppTooltip 长按 400ms 说明、TV/键盘焦点环、interactivePointerIcon 与可注入触觉档位）、PlayerIconButton 与 SeekStepButton
+[INPUT]: 依赖 Compose animation.core.animateFloatAsState、foundation（ExperimentalFoundationApi、background、combinedClickable、hoverable、interaction.MutableInteractionSource/collectIsPressedAsState、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Text）、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color/graphicsLayer/vector.ImageVector、platform.LocalLayoutDirection、res.stringResource、semantics.Role/contentDescription/semantics、unit.Dp/LayoutDirection/dp）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、Motion、appColors、mediaPrimaryButtonColors、rememberAppFocusIndication、tabular、seekIconScaleX）、ui.components（AppTooltip、HapticTier、HintBubblePopup、LocalAppHaptics、ProvideHintLongPressTimeout、interactivePointerIcon、rememberHintVisibilityState）、PlayerPressRepeat.seekPressRepeat 与同包 resolvePlayerCenterControlsLayout、R.string.player_* 资源
+[OUTPUT]: 导出 PlayerCenterControls；文件内私有可组合 PlayerCircleButton（整体按压缩放 0.98 + 整体透明度 0.72，Motion.micro，无 ripple 无内层方形压感底，保留 contentDescription、长按 400ms 或悬停 500ms 的 HintBubblePopup 说明气泡、TV/键盘焦点环、interactivePointerIcon 与可注入触觉档位）、PlayerIconButton 与 SeekStepButton
 [POS]: ui/player 的中心播放控制组。PlayerCenterControls 经 BoxWithConstraints 与 resolvePlayerCenterControlsLayout 在可用宽度不足 304dp 时切换紧凑按钮与 4dp 间距，支持 primaryOnly 仅渲染紧凑主播放键；整个圆（72dp，紧凑 48dp）即主播放/暂停可点击节点，视频覆盖层主键为 scrimStrong 半透明深色圆盘 + OverlayTextPrimary 32dp 线性图标（不描边、不投影、无 88% 白圆），音频主题表面主键沿用 accent/onAccent；次级图标按钮共用 PlayerCircleButton 整体按压，步进按钮为 widthIn(min)/heightIn(min) 自适应胶囊并在 RTL 镜像图标。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,8 +8,10 @@
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -45,8 +47,11 @@ import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.AppTooltip
 import com.liyifan.oneframe.ui.components.HapticTier
+import com.liyifan.oneframe.ui.components.HintBubblePopup
 import com.liyifan.oneframe.ui.components.LocalAppHaptics
+import com.liyifan.oneframe.ui.components.ProvideHintLongPressTimeout
 import com.liyifan.oneframe.ui.components.interactivePointerIcon
+import com.liyifan.oneframe.ui.components.rememberHintVisibilityState
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -66,7 +71,6 @@ private const val PLAYER_BUTTON_PRESS_ALPHA: Float = 0.72f
 /** 圆形播放器按钮的无障碍与触觉规格：说明文案同时作为长按气泡标题与 contentDescription。 */
 private data class PlayerButtonSpec(
     val contentDescription: String,
-    val tooltipDescription: String?,
     val focusCornerRadius: Dp,
     val hapticTier: HapticTier,
     val enabled: Boolean = true,
@@ -75,12 +79,14 @@ private data class PlayerButtonSpec(
 /**
  * 播放器中心控制组专用圆形按钮：整个圆即唯一可点击与可聚焦节点。
  * 按下时整体缩放 0.98 并整体降到 72% 透明度（Motion.micro），不叠加 ripple 与内层方形压感底；
- * 焦点环、长按 400ms 说明气泡、桌面手型指针与触觉档位由入参保留。
+ * 焦点环、桌面手型指针与触觉档位由入参保留，长按 400ms 或悬停 500ms 由 hint 入参显示说明气泡。
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PlayerCircleButton(
     onClick: () -> Unit,
     spec: PlayerButtonSpec,
+    hint: String,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -102,7 +108,8 @@ private fun PlayerCircleButton(
         drawPressOverlay = true,
     )
     val haptics = LocalAppHaptics.current
-    val button: @Composable () -> Unit = {
+    val hintState = rememberHintVisibilityState(interactionSource, hint.isNotBlank())
+    ProvideHintLongPressTimeout {
         Box(
             modifier = Modifier
                 .graphicsLayer {
@@ -113,11 +120,13 @@ private fun PlayerCircleButton(
                 .then(modifier)
                 .interactivePointerIcon()
                 .semantics { this.contentDescription = spec.contentDescription }
-                .clickable(
+                .hoverable(interactionSource)
+                .combinedClickable(
                     interactionSource = interactionSource,
                     indication = focusIndication,
                     enabled = spec.enabled,
                     role = Role.Button,
+                    onLongClick = { hintState.show() },
                     onClick = {
                         haptics.perform(spec.hapticTier)
                         onClick()
@@ -126,12 +135,10 @@ private fun PlayerCircleButton(
             contentAlignment = Alignment.Center,
         ) {
             content()
+            if (hintState.visible) {
+                HintBubblePopup(text = hint)
+            }
         }
-    }
-    if (spec.contentDescription.isBlank()) {
-        button()
-    } else {
-        AppTooltip(label = spec.contentDescription, description = spec.tooltipDescription) { button() }
     }
 }
 
@@ -164,11 +171,11 @@ private fun PlayerIconButton(
         onClick = onClick,
         spec = PlayerButtonSpec(
             contentDescription = contentDescription,
-            tooltipDescription = tooltipDescription,
             focusCornerRadius = size / 2,
             hapticTier = HapticTier.TAP,
             enabled = enabled,
         ),
+        hint = tooltipDescription ?: contentDescription,
         modifier = modifier
             .size(size)
             .clip(CircleShape)
@@ -305,10 +312,10 @@ fun PlayerCenterControls(
                 onClick = onTogglePlayPause,
                 spec = PlayerButtonSpec(
                     contentDescription = if (isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play),
-                    tooltipDescription = stringResource(R.string.player_play_pause_hint),
                     focusCornerRadius = primaryFocusCornerRadius,
                     hapticTier = HapticTier.PRIMARY,
                 ),
+                hint = stringResource(R.string.player_play_pause_hint),
                 modifier = Modifier
                     .size(primaryButtonSize)
                     .clip(CircleShape)
