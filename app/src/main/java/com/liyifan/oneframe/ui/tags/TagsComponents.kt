@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、键盘选项/动作、verticalScroll/rememberScrollState）、Material3（Icon、MaterialTheme、Text）、图标（Close、Search、SearchOff、Edit、DeleteOutline）、focus、platform（LocalFocusManager、LocalSoftwareKeyboardController）、ui.res.stringResource 与 R.string 的 tags_* 字符串资源、ui.components（AppCardContainer、AppOutlinedTextField、AppPrimaryButton、EmptyState）、ui.theme（AppSpacing、Spacing、appColors）、domain（TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出内部 TagRow（标签行，经 AppCardContainer 渲染）、TagsSearchField（带持久可见标签与可访问名称的标签搜索输入框）与 TagsSearchEmptyState（无匹配空态）
-[POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框（清除/提交后焦点保留输入框，TV/键盘 Back 先释放焦点）、可滚动并消费 bottomInset/IME 的无匹配搜索空态（标题说明由 EmptyState 统一播报）与两行标题标签卡片行（复数媒体数采用等宽数字，编辑与删除相邻 48dp 图标按钮间距 AppSpacing.controlGap 8dp，编辑与删除图标常态统一 textSecondary、禁用态 textTertiary，仅删除确认弹窗的确认操作保留 error 红色），仅接收状态与回调；搜索框与编辑弹窗统一走 AppOutlinedTextField，以 label「搜索标签」作为空值可访问名称并配占位提示「输入标签名称」。
+[POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框（清除/提交后焦点保留输入框，TV/键盘 Back 先释放焦点）、可滚动并消费 bottomInset/IME 的无匹配搜索空态（标题说明由 EmptyState 统一播报）与两行标题标签卡片行（复数媒体数采用等宽数字，编辑与删除相邻 48dp 图标按钮间距 AppSpacing.controlGap 8dp，编辑与删除图标常态统一 textSecondary、禁用态 textTertiary，仅删除确认弹窗的确认操作保留 appDesignPalette.danger 危险色），仅接收状态与回调；搜索框与编辑弹窗统一走 AppOutlinedTextField，以 label「搜索标签」作为空值可访问名称并配占位提示「输入标签名称」。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
