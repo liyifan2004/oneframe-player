@@ -24,8 +24,7 @@ class TestCoroutineHygieneGateTest {
         }
     }
 
-    private fun offenders(predicate: (String) -> Boolean): List<String> =
-        sources.filter { (_, code) -> predicate(code) }.map { (name, _) -> name }.sorted()
+    private fun offenders(predicate: (String) -> Boolean): List<String> = sources.filter { (_, code) -> predicate(code) }.map { (name, _) -> name }.sorted()
 
     @Test
     fun tests_never_cancel_view_model_scope_without_waiting() {
