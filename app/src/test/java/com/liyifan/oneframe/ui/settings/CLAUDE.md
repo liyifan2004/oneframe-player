@@ -18,7 +18,7 @@ members:
   SettingsRound14GateTest.kt: 离开页面清空一次性事件纯规则、备份与失效媒体 ViewModel 作用域旋转续跑、备份结果不常驻、设置 Lazy 列表 contentType、概览三组单卡（heading textPrimary 组标题、24dp 上间距、appDesignPalette.borderHairline 分割线、唯一 SettingsEntryRow）、入口行摘要按 settingsSummaryMaxLines 单行/≥1.3× 两行、媒体库页去嵌套与 borderHairline 分层、播放页通知状态 FlowRow 换行、恢复按钮复用破坏性 AppButton 并经 onReset 直接执行、设置页按钮统一迁移 AppButton 且无旧 AppSecondaryButton、按 page 经 SaveableStateProvider 保留 LazyListState 源码门禁（10 个用例）
   SettingsThemeGridPolicyTest.kt: 外观主题选择器纯规则与源码门禁（九套主题全开放且顺序固定、themePickerColumns 常规 3 列/窄宽或 ≥1.3× 字体降 2 列、ThemeGrid 以色板绘制缩略预览并以 AppTextStyles.item 显示主题名与 appDesignPalette accent/onAccent 勾选徽标、缩略预览复用 AppThemePreviewTokens、旧主题提示已移除、九套主题名中英资源齐备，4 个用例）
   AppIconStyleApplyCoordinatorTest.kt: 应用图标切换协调器纯 JVM 测试与设置页经进程级协调器提交源码门禁（6 个用例）
-  SettingsRound15GateTest.kt: 图标卡与主题卡选中描边动画 State 仅在 drawWithContent 绘制阶段读取与禁用组合期 by 委托、主题卡复用共享选中描边与 RadioButton 选中态及勾选、本包 tween 动画显式指定 MotionEasing 源码门禁（2 个用例）
+  SettingsRound15GateTest.kt: 图标卡与主题卡选中描边动画 State 仅在 drawWithContent 绘制阶段读取与禁用组合期 by 委托、主题卡复用共享选中描边与 RadioButton 选中态及勾选（1 个用例）
   SettingsPlaybackSwitchCardTest.kt: 播放页自动下一集与常驻标题两个开关合于同一 SettingsCard item 并以 appDesignPalette.borderHairline HorizontalDivider 分隔、保留 SwitchRow 回调的源码门禁（1 个用例）
   SettingsOverviewGroupTest.kt: 设置概览分组纯 JVM 测试（3 个用例）
   SettingsOverviewSearchTest.kt: 设置概览搜索纯 JVM 测试与源码门禁（5 个用例）

@@ -113,7 +113,7 @@ class PlayerFifteenthRoundStructureTest {
 
     @Test
     fun playerMotionUsesUnifiedMotionTokens() {
-        val forbidden = listOf("tween(", "MotionDuration", "MotionEasing", "scaleIn(", "scaleOut(")
+        val forbidden = listOf("tween(", "MotionDuration", "MotionEasing", "MotionSpring", "SpringSpec(", "CubicBezierEasing(", "scaleIn(", "scaleOut(")
         listOf(
             "ui/player/PlayerScreenLayout.kt",
             "ui/player/PlayerOverlays.kt",
@@ -132,11 +132,16 @@ class PlayerFifteenthRoundStructureTest {
         }
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
-            "播放页进入与退出分别使用 Motion.Enter.spec / Motion.Exit.spec 与 Motion.shortSpring / Motion.microSpring",
-            layout.contains("Motion.Enter.spec") &&
-                layout.contains("Motion.Exit.spec") &&
-                layout.contains("Motion.shortSpring") &&
-                layout.contains("Motion.microSpring"),
+            "播放页控制层展开与旋转过渡统一引用 Motion.medium 且不得出现缩放转场",
+            layout.contains("animationSpec = Motion.medium") &&
+                !layout.contains("scaleIn(") &&
+                !layout.contains("scaleOut("),
+        )
+        val controlLayers = source("ui/player/PlayerScreenControlLayers.kt")
+        assertTrue(
+            "视频控制层显隐统一引用 Motion.short 与 Motion.micro",
+            controlLayers.contains("fadeIn(animationSpec = Motion.short)") &&
+                controlLayers.contains("fadeOut(animationSpec = Motion.micro)"),
         )
         val overlays = source("ui/player/PlayerOverlays.kt")
         assertTrue(

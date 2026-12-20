@@ -55,7 +55,7 @@ class DesignSystemGateTest {
             }.toList()
         }
         assertTrue(
-            "动画规格出现数字时长、自定义缓动或裸弹簧，请引用 MotionDuration / MotionEasing / MotionSpring：\n${violations.joinToString("\n")}",
+            "动画规格出现数字时长、自定义缓动或裸弹簧，请引用 Motion 动效 token：\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }

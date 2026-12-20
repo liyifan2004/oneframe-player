@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖 Compose ui.graphics（Color、compositeOver）、ui.unit.dp、domain.AppThemeId 与 ui.theme（AppThemeMode、AppAccentId、AppDesignSelection、AppDesignPalette、appDesignPalette、withHighContrast、toDesignSelection、toPalette、九套兼容调色板 val、AppColors 派生扩展、AppIconSize、Motion、MotionSpring、MotionDuration）
+[INPUT]: 依赖 JUnit 4；依赖 Compose ui.graphics（Color、compositeOver）、ui.unit.dp、domain.AppThemeId 与 ui.theme（AppThemeMode、AppAccentId、AppDesignSelection、AppDesignPalette、appDesignPalette、withHighContrast、toDesignSelection、toPalette、九套兼容调色板 val、AppColors 派生扩展、AppIconSize、Motion）
 [OUTPUT]: 导出 DesignPaletteTest（色板工厂确定性与 compositeOver 合成、SYSTEM 解析永不进入 BLACK、AppThemeId 九条映射 × followSystem 真假、旧 AppColors 19 字段与派生扩展与九套兼容调色板 val 逐项指向新 token、四档图标尺寸与旧 13 档保留、三档 spring 阻尼 1.0 与进出预设）
 [POS]: test/ui/theme 的新色板工厂与兼容别名契约单测。锁定四档模式 × 三强调色纯函数确定性、旧九套主题映射表与 legacy 兼容字段重指向规则，防止色板工厂与兼容别名漂移。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -280,9 +280,6 @@ class DesignPaletteTest {
         assertEquals(1f, Motion.Exit.alphaFrom, 0.0001f)
         assertEquals(0f, Motion.Exit.alphaTo, 0.0001f)
         assertEquals(Motion.micro, Motion.Exit.spec)
-        assertEquals("旧 MotionSpring.Smooth 保留", 0.9f, MotionSpring.Smooth.dampingRatio, 0.0001f)
-        assertEquals(260f, MotionSpring.Smooth.stiffness, 0.0001f)
-        assertEquals(180, MotionDuration.Comfortable)
         assertTrue("阻尼比不得小于 1.0", Motion.micro.dampingRatio >= 1f && Motion.short.dampingRatio >= 1f && Motion.medium.dampingRatio >= 1f)
         assertTrue("运动模块不得引入回弹", abs(Motion.micro.dampingRatio - 1f) < 0.0001f)
     }
