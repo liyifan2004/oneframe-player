@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（CompletableDeferred/CoroutineScope/SupervisorJob/withTimeout/flow.first）、kotlinx.coroutines.test（TestScope/UnconfinedTestDispatcher/runTest）、同包 PlayerViewModel/PlayerExternalMediaProvenance/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest/playerMediaAssociationKey/shouldRestoreMediaAssociation、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储/ViewModelTestTeardown（cancelViewModelScopeAndJoin、cancelAndJoinScope）
-[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误（本地文件与网络直链区分）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、后台睡眠定时停止标志写入与重播/重试/切集清除、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除、同一媒体在途移除去重与重复调用等待同一结果、ViewModel mediaRemovalState 进行中/成功/失败状态与旋转恢复、失败后恢复重试与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话与队列命令处理器直至会话结束或前台恢复、配置重建保留共享会话与队列处理器、显式用户退出释放共享会话）
+[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、队列文件夹名称映射 folderNames 写入与外部媒体空映射、播放队列交接消费与回退、外部媒体交接与缺失错误（本地文件与网络直链区分）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、后台睡眠定时停止标志写入与重播/重试/切集清除、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除、同一媒体在途移除去重与重复调用等待同一结果、ViewModel mediaRemovalState 进行中/成功/失败状态与旋转恢复、失败后恢复重试与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话与队列命令处理器直至会话结束或前台恢复、配置重建保留共享会话与队列处理器、显式用户退出释放共享会话）
 [POS]: ui/player ViewModel 的 JVM 单元测试，使用内存 Fake DAO（含阻塞 delete 的在途移除去重替身）与静态交接单例驱动真实 MediaRepository 与 viewModelScope，不依赖 ExoPlayer/Android 运行时。测试体在 MainDispatcherRule 默认 StandardTestDispatcher 上经 runTest 运行，仓库外部作用域与恢复调度器注入 UnconfinedTestDispatcher(testScheduler)；收尾先取消并等待每个视图模型的 viewModelScope，再取消并等待外部作用域。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -205,6 +205,7 @@ class PlayerViewModelTest {
         assertEquals(1, loaded.currentIndex)
         assertEquals(2L, loaded.item?.id)
         assertEquals(0L, loaded.startPositionMs)
+        assertEquals(mapOf(1L to "Movies"), loaded.folderNames)
         assertTrue(loaded.hasPrevious)
         assertTrue(loaded.hasNext)
 
@@ -213,6 +214,7 @@ class PlayerViewModelTest {
         assertEquals(3L, next.item?.id)
         assertEquals(2, next.currentIndex)
         assertEquals(1, next.playRequestId)
+        assertEquals(mapOf(1L to "Movies"), next.folderNames)
         assertFalse(next.hasNext)
 
         viewModel.playNext()
@@ -284,6 +286,7 @@ class PlayerViewModelTest {
                 assertEquals("B", state.item?.title)
                 assertEquals(-1L, state.item?.folderId)
                 assertEquals("https://example.com/b.mp3", state.item?.uri)
+                assertTrue(state.folderNames.isEmpty())
                 assertEquals(0L, state.startPositionMs)
                 assertNull(state.loadError)
                 assertNull(PlaybackQueueHandoff.consume())
