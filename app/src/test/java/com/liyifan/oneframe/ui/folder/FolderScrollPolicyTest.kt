@@ -47,9 +47,7 @@ class FolderScrollPolicyTest {
         assertTrue("网格与列表都必须写回带 key 的滚动快照", code.contains("saveScrollForComposition(scrollKey"))
         assertFalse("不得用 DisposableEffect 依赖旧 key 的 onDispose 覆盖滚动记忆", code.contains("DisposableEffect"))
 
-        val screen = sources.first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderScreen.kt"
-        }.readText(Charsets.UTF_8)
+        val screen = KotlinSourceScanner.folderScreenSource(mainJavaDir, mask = false)
         assertTrue(
             "FolderScreen 必须按不含布局后缀的记忆键写入布局形态、索引、偏移与锚点",
             screen.contains("val saveScroll: (String, Int, Int, Long?) -> Unit") &&

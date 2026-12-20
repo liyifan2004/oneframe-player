@@ -18,9 +18,14 @@ class ImportRound18GateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun source(relativePath: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
-        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
-        .readText(Charsets.UTF_8)
+    private fun source(relativePath: String): String {
+        if (relativePath == "ui/importflow/ImportScreen.kt") {
+            return KotlinSourceScanner.importScreenSource(mainJavaDir, mask = false)
+        }
+        return KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
+            .readText(Charsets.UTF_8)
+    }
 
     private fun code(relativePath: String): String = KotlinSourceScanner.maskNonCode(source(relativePath))
 
@@ -93,8 +98,9 @@ class ImportRound18GateTest {
         assertTrue(
             "用户点击展开搜索才置位 searchAutoFocus，并由 onAutoFocusHandled 立即清除",
             screen.contains("var searchAutoFocus by rememberSaveable { mutableStateOf(false) }") &&
-                screen.contains("searchExpanded = true\n                searchAutoFocus = true") &&
-                screen.contains("onSearchAutoFocusHandled = { searchAutoFocus = false }") &&
+                screen.contains("search.searchExpanded = true") &&
+                screen.contains("search.searchAutoFocus = true") &&
+                screen.contains("onSearchAutoFocusHandled = { search.searchAutoFocus = false }") &&
                 screen.contains("autoFocus = searchAutoFocus") &&
                 screen.contains("onAutoFocusHandled = onSearchAutoFocusHandled"),
         )
@@ -152,7 +158,7 @@ class ImportRound18GateTest {
         )
         assertTrue(
             "关闭搜索返回动作同时清除一次性搜索自动聚焦标记",
-            screen.contains("ImportBackAction.CLOSE_SEARCH -> {\n                if (uiState.searchQuery.isNotEmpty()) viewModel.clearSearch()\n                searchExpanded = false\n                searchAutoFocus = false"),
+            screen.contains("ImportBackAction.CLOSE_SEARCH -> {\n                if (uiState.searchQuery.isNotEmpty()) viewModel.clearSearch()\n                search.searchExpanded = false\n                search.searchAutoFocus = false"),
         )
     }
 

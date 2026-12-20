@@ -17,9 +17,12 @@ class FolderVisualModernizationTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun codeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
-        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-        .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    private fun codeOf(path: String): String {
+        if (path == "ui/folder/FolderScreen.kt") return KotlinSourceScanner.folderScreenSource(mainJavaDir, mask = true)
+        return KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    }
 
     @Test
     fun subfolder_and_media_grid_tiles_are_borderless_with_unified_large_radius() {
@@ -97,8 +100,8 @@ class FolderVisualModernizationTest {
     @Test
     fun single_action_empty_states_use_primary_button_across_library_pages() {
         val folderScreen = codeOf("ui/folder/FolderScreen.kt")
-        val emptyDirStart = folderScreen.indexOf("emptyDirectoryShown ->")
-        val emptyDirEnd = folderScreen.indexOf("else -> {", emptyDirStart)
+        val emptyDirStart = folderScreen.indexOf("fun FolderEmptyDirectoryContent(")
+        val emptyDirEnd = folderScreen.indexOf("internal fun FolderScreenBody(", emptyDirStart)
         assertTrue("应找到空目录空态分支", emptyDirStart >= 0 && emptyDirEnd > emptyDirStart)
         val emptyDir = folderScreen.substring(emptyDirStart, emptyDirEnd)
         assertTrue(

@@ -8,6 +8,7 @@
 package com.liyifan.oneframe.ui.importflow
 
 import com.liyifan.oneframe.data.ImportTaskState
+import com.liyifan.oneframe.domain.ImportFolderTreeNode
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaFolderTree
@@ -189,119 +190,60 @@ class ImportViewModelTest {
 
     @Test
     fun permission_request_outcome_rescans_limited_access_and_hints_only_when_full_access_unchanged() {
-        val limitedStates = listOf(false, false, true)
-        val fullStates = listOf(true, true, false)
+        val limited = PermissionSnapshot(granted = true, limited = true, permissionStates = listOf(false, false, true))
+        val full = PermissionSnapshot(granted = true, limited = false, permissionStates = listOf(true, true, false))
+        val deniedSnapshot = PermissionSnapshot(granted = false, limited = true, permissionStates = listOf(false, false, false))
         assertEquals(
             "Android 14 部分授权再次选择更多视频后快照可能完全不变，仍必须强制重扫",
             PermissionRequestOutcome.RESCAN,
-            permissionRequestOutcome(
-                previousGranted = true,
-                previousLimited = true,
-                previousPermissionStates = limitedStates,
-                currentGranted = true,
-                currentLimited = true,
-                currentPermissionStates = limitedStates,
-                permanentlyDenied = false,
-            ),
+            permissionRequestOutcome(previous = limited, current = limited, permanentlyDenied = false),
         )
         assertEquals(
             "此前受限访问、本次变为完整授权时也必须重扫",
             PermissionRequestOutcome.RESCAN,
-            permissionRequestOutcome(
-                previousGranted = true,
-                previousLimited = true,
-                previousPermissionStates = limitedStates,
-                currentGranted = true,
-                currentLimited = false,
-                currentPermissionStates = fullStates,
-                permanentlyDenied = false,
-            ),
+            permissionRequestOutcome(previous = limited, current = full, permanentlyDenied = false),
         )
         assertEquals(
             "完整授权且快照完全不变才是 NO_CHANGE",
             PermissionRequestOutcome.NO_CHANGE,
-            permissionRequestOutcome(
-                previousGranted = true,
-                previousLimited = false,
-                previousPermissionStates = fullStates,
-                currentGranted = true,
-                currentLimited = false,
-                currentPermissionStates = fullStates,
-                permanentlyDenied = false,
-            ),
+            permissionRequestOutcome(previous = full, current = full, permanentlyDenied = false),
         )
         assertEquals(
             "从完整授权退为受限访问时也必须重扫",
             PermissionRequestOutcome.RESCAN,
+            permissionRequestOutcome(previous = full, current = limited, permanentlyDenied = false),
+        )
+        assertEquals(
+            PermissionRequestOutcome.RESCAN,
             permissionRequestOutcome(
-                previousGranted = true,
-                previousLimited = false,
-                previousPermissionStates = fullStates,
-                currentGranted = true,
-                currentLimited = true,
-                currentPermissionStates = limitedStates,
+                previous = limited,
+                current = limited.copy(permissionStates = listOf(false, true, true)),
                 permanentlyDenied = false,
             ),
         )
         assertEquals(
             PermissionRequestOutcome.RESCAN,
             permissionRequestOutcome(
-                previousGranted = true,
-                previousLimited = true,
-                previousPermissionStates = limitedStates,
-                currentGranted = true,
-                currentLimited = true,
-                currentPermissionStates = listOf(false, true, true),
+                previous = limited,
+                current = full.copy(permissionStates = listOf(true, true, false)),
                 permanentlyDenied = false,
             ),
         )
         assertEquals(
             PermissionRequestOutcome.RESCAN,
             permissionRequestOutcome(
-                previousGranted = true,
-                previousLimited = true,
-                previousPermissionStates = limitedStates,
-                currentGranted = true,
-                currentLimited = false,
-                currentPermissionStates = listOf(true, true, false),
-                permanentlyDenied = false,
-            ),
-        )
-        assertEquals(
-            PermissionRequestOutcome.RESCAN,
-            permissionRequestOutcome(
-                previousGranted = false,
-                previousLimited = true,
-                previousPermissionStates = listOf(false, false, false),
-                currentGranted = true,
-                currentLimited = true,
-                currentPermissionStates = limitedStates,
+                previous = PermissionSnapshot(granted = false, limited = true, permissionStates = listOf(false, false, false)),
+                current = limited,
                 permanentlyDenied = false,
             ),
         )
         assertEquals(
             PermissionRequestOutcome.DENIED,
-            permissionRequestOutcome(
-                previousGranted = false,
-                previousLimited = true,
-                previousPermissionStates = listOf(false, false, false),
-                currentGranted = false,
-                currentLimited = true,
-                currentPermissionStates = listOf(false, false, false),
-                permanentlyDenied = false,
-            ),
+            permissionRequestOutcome(previous = deniedSnapshot, current = deniedSnapshot, permanentlyDenied = false),
         )
         assertEquals(
             PermissionRequestOutcome.PERMANENTLY_DENIED,
-            permissionRequestOutcome(
-                previousGranted = false,
-                previousLimited = true,
-                previousPermissionStates = listOf(false, false, false),
-                currentGranted = false,
-                currentLimited = true,
-                currentPermissionStates = listOf(false, false, false),
-                permanentlyDenied = true,
-            ),
+            permissionRequestOutcome(previous = deniedSnapshot, current = deniedSnapshot, permanentlyDenied = true),
         )
     }
 
@@ -331,7 +273,7 @@ class ImportViewModelTest {
         val sources = KotlinSourceScanner.kotlinSources(mainJavaDir).associateBy {
             KotlinSourceScanner.relativePath(it, mainJavaDir)
         }
-        val screen = KotlinSourceScanner.maskNonCode(sources.getValue("ui/importflow/ImportScreen.kt").readText())
+        val screen = KotlinSourceScanner.importScreenSource(mainJavaDir, mask = true)
         assertFalse(
             "导入页组合期不得直接 getSharedPreferences 读盘",
             screen.contains("getSharedPreferences"),
@@ -451,6 +393,100 @@ class ImportViewModelTest {
         assertFalse(shouldShowImportTopBarRefresh(hasMedia = true, isLoading = false, isImporting = true, scanFailed = false))
         assertFalse(shouldShowImportTopBarRefresh(hasMedia = true, isLoading = false, isImporting = false, scanFailed = true))
     }
+
+    @Test
+    fun initial_focus_key_prefers_loading_error_cancel_empty_over_content() {
+        assertEquals("loading-cancel", focusKey(ImportUiState(isLoading = true)))
+        assertNull(focusKey(ImportUiState(isImporting = true), hasMedia = false, importingWithoutTree = true))
+        assertEquals("error", focusKey(ImportUiState(errorMessage = ImportError.ScanFailed(detail = null)), hasMedia = false))
+        assertEquals("cancelled", focusKey(ImportUiState(scanCancelled = true), hasMedia = false))
+        assertEquals("empty", focusKey(ImportUiState(root = null), hasMedia = false))
+        assertNull(focusKey(ImportUiState(root = rootNode, currentPath = "Movies"), searchExpanded = true))
+        assertNull(
+            focusKey(
+                ImportUiState(
+                    root = rootNode,
+                    currentPath = "Movies",
+                    searchQuery = "movie",
+                    searchResultsVisible = true,
+                ),
+            ),
+        )
+        assertEquals("content:Movies", focusKey(ImportUiState(root = rootNode, currentPath = "Movies")))
+    }
+
+    @Test
+    fun search_button_focus_restore_and_permission_level_follow_input_rules() {
+        assertTrue(shouldRestoreImportSearchButtonFocus(true, true, false, true))
+        assertFalse(shouldRestoreImportSearchButtonFocus(false, true, false, true))
+        assertFalse(shouldRestoreImportSearchButtonFocus(true, false, false, true))
+        assertFalse(shouldRestoreImportSearchButtonFocus(true, true, true, true))
+        assertFalse(shouldRestoreImportSearchButtonFocus(true, true, false, false))
+        assertEquals(2, importPermissionLevel(hasPermission = true, limitedAccess = false))
+        assertEquals(1, importPermissionLevel(hasPermission = true, limitedAccess = true))
+        assertEquals(0, importPermissionLevel(hasPermission = false, limitedAccess = false))
+    }
+
+    @Test
+    fun route_search_state_and_content_actions_expose_backing_values() {
+        var expanded = false
+        var autoFocus = false
+        val search = ImportRouteSearchState(
+            readExpanded = { expanded },
+            writeExpanded = { expanded = it },
+            readAutoFocus = { autoFocus },
+            writeAutoFocus = { autoFocus = it },
+        )
+        assertFalse(search.searchExpanded)
+        search.searchExpanded = true
+        assertTrue(expanded)
+        assertFalse(search.searchAutoFocus)
+        search.searchAutoFocus = true
+        assertTrue(autoFocus)
+
+        val actions = ImportContentActions(
+            onBack = {},
+            onNavigateUp = {},
+            onRefresh = {},
+            onCancelScan = {},
+            onCancelImport = {},
+            onOpenSettings = {},
+            onRequestMoreAccess = {},
+            onOpenSearch = {},
+            onCloseSearch = {},
+            onSearchQueryChange = {},
+            onClearSearch = {},
+            onSubmitSearch = {},
+            onEnterDirectory = {},
+            onToggleSelection = {},
+            onImportClick = {},
+        )
+        val input = ImportContentInput(
+            uiState = ImportUiState(),
+            limitedAccess = false,
+            searchExpanded = false,
+            searchAutoFocus = false,
+            onSearchAutoFocusHandled = {},
+            actions = actions,
+        )
+        assertEquals(actions, input.actions)
+        assertFalse(input.searchExpanded)
+    }
+
+    private fun focusKey(
+        uiState: ImportUiState,
+        hasMedia: Boolean = true,
+        importingWithoutTree: Boolean = false,
+        searchExpanded: Boolean = false,
+    ): String? = resolveImportInitialFocusKey(uiState, hasMedia, importingWithoutTree, searchExpanded)
+
+    private val rootNode: ImportFolderTreeNode = ImportFolderTreeNode(
+        path = "",
+        name = "Internal storage",
+        directMedia = emptyList(),
+        children = emptyList(),
+        recursiveMediaCount = 1,
+    )
 
     private fun candidate(
         directoryPath: String,

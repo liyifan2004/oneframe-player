@@ -17,9 +17,13 @@ class SettingsFocusGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawCodeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
-        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-        .readText(Charsets.UTF_8)
+    private fun rawCodeOf(path: String): String = when (path) {
+        "ui/folder/FolderScreen.kt" -> KotlinSourceScanner.folderScreenSource(mainJavaDir, mask = false)
+        "ui/importflow/ImportScreen.kt" -> KotlinSourceScanner.importScreenSource(mainJavaDir, mask = false)
+        else -> KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .readText(Charsets.UTF_8)
+    }
 
     private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawCodeOf(path))
 

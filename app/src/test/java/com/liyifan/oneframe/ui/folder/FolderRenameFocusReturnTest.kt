@@ -16,16 +16,19 @@ class FolderRenameFocusReturnTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun codeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
-        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-        .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    private fun codeOf(path: String): String {
+        if (path == "ui/folder/FolderScreen.kt") return KotlinSourceScanner.folderScreenSource(mainJavaDir, mask = true)
+        return KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    }
 
     @Test
     fun single_item_rename_returns_focus_to_actual_mounted_trigger_requester() {
         val screen = codeOf("ui/folder/FolderScreen.kt")
         assertTrue(
             "单条重命名入口必须记录实际触发 requester 并在弹窗关闭时归还",
-            screen.contains("var singleItemRenameTriggerRequester by remember") &&
+            screen.contains("var singleItemRenameTriggerRequester by mutableStateOf<FocusRequester?>(null)") &&
                 screen.contains("singleItemRenameTriggerRequester = triggerRequester") &&
                 screen.contains("returnFocusRequester = singleItemRenameTriggerRequester ?: selectionRenameFocusRequester") &&
                 screen.contains("val onRequestRenameItem: (Long, FocusRequester) -> Unit"),

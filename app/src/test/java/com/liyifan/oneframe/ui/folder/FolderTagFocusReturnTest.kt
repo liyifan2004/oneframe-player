@@ -18,9 +18,12 @@ class FolderTagFocusReturnTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawCodeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
-        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-        .readText(Charsets.UTF_8)
+    private fun rawCodeOf(path: String): String {
+        if (path == "ui/folder/FolderScreen.kt") return KotlinSourceScanner.folderScreenSource(mainJavaDir, mask = false)
+        return KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .readText(Charsets.UTF_8)
+    }
 
     private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawCodeOf(path))
 
@@ -51,9 +54,10 @@ class FolderTagFocusReturnTest {
         val screen = codeOf("ui/folder/FolderScreen.kt")
         assertTrue(
             "FolderRoute 必须记录单条标签菜单触发 requester 并传给 FolderTagDialog",
-            screen.contains("var singleItemTagTriggerRequester by remember { mutableStateOf<FocusRequester?>(null) }") &&
+            screen.contains("var singleItemTagTriggerRequester by mutableStateOf<FocusRequester?>(null)") &&
                 screen.contains("singleItemTagTriggerRequester = triggerRequester") &&
-                screen.contains("onEditMediaTags = { mediaId, triggerRequester ->") &&
+                screen.contains("onEditMediaTags = editMediaTagsAction(env)") &&
+                screen.contains("{ mediaId, triggerRequester ->") &&
                 screen.contains("singleItemTagTriggerRequester ?: selectionRenameFocusRequester") &&
                 screen.contains("returnFocusRequester = tagReturnFocusRequester"),
         )
@@ -74,7 +78,7 @@ class FolderTagFocusReturnTest {
         assertEquals(
             "单条标签 requester 变量只应声明一次",
             1,
-            Regex("""var singleItemTagTriggerRequester by remember""").findAll(screen).count(),
+            Regex("""var singleItemTagTriggerRequester by mutableStateOf""").findAll(screen).count(),
         )
     }
 

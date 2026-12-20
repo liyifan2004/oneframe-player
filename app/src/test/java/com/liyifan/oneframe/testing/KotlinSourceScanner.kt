@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Kotlin 标准库与 java.io.File；不依赖 Android 或 JUnit
-[OUTPUT]: 导出 KotlinSourceScanner（resolveMainJavaDir、kotlinSources、relativePath、stripComments、maskNonCode、callBlocks、trailingLambdaBlocks、lineOf、hasNonEmptyContentDescription、hasSemanticsContentDescription、hasTopLevelNamedArgument、playerScreenLayoutSource）与 CallBlock
-[POS]: test/testing 的统一源码扫描基础设施。供 DesignSystemGateTest、AccessibilityGateTest 与扫描器自测复用；按词法识别字符串/字符字面量与嵌套块注释，避免正则跨字符串括号或注释误判。playerScreenLayoutSource 按固定顺序拼接播放页焦点/反馈/键盘事件/错误状态/文案/折叠控制状态文件与 PlayerScreenLayout 及其拆分出的视频表面、常驻标题、浮层宿主、控制层、音频层与键盘动作文件，供播放页结构门禁读取同一套拆分后源码。
+[OUTPUT]: 导出 KotlinSourceScanner（resolveMainJavaDir、kotlinSources、relativePath、stripComments、maskNonCode、callBlocks、trailingLambdaBlocks、lineOf、hasNonEmptyContentDescription、hasSemanticsContentDescription、hasTopLevelNamedArgument、playerScreenLayoutSource、folderScreenSource、importScreenSource）与 CallBlock
+[POS]: test/testing 的统一源码扫描基础设施。供 DesignSystemGateTest、AccessibilityGateTest 与扫描器自测复用；按词法识别字符串/字符字面量与嵌套块注释，避免正则跨字符串括号或注释误判。playerScreenLayoutSource 按固定顺序拼接播放页焦点/反馈/键盘事件/错误状态/文案/折叠控制状态文件与 PlayerScreenLayout 及其拆分出的视频表面、常驻标题、浮层宿主、控制层、音频层与键盘动作文件；folderScreenSource 与 importScreenSource 按固定顺序拼接目录页与导入页拆分文件，供结构门禁读取拆分后的同一套源码。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,6 +31,65 @@ object KotlinSourceScanner {
 
     /** 拼接播放页拆分后的全部布局源码，供门禁按 `ui/player/PlayerScreenLayout.kt` 聚合读取。 */
     fun playerScreenLayoutSource(mainJavaDir: File, mask: Boolean = true): String = PLAYER_SCREEN_LAYOUT_SOURCES.joinToString("\n") { relative ->
+        val file = File(mainJavaDir, "com/liyifan/oneframe/ui/$relative")
+        if (!file.isFile) throw AssertionError("找不到源码：ui/$relative")
+        val text = file.readText(Charsets.UTF_8)
+        if (mask) maskNonCode(text) else text
+    }
+
+    private val FOLDER_SCREEN_SOURCES: List<String> = listOf(
+        "folder/FolderUiActions.kt",
+        "folder/FolderRoute.kt",
+        "folder/FolderRouteModels.kt",
+        "folder/FolderRouteBackDispatcher.kt",
+        "folder/FolderRoutePlaylist.kt",
+        "folder/FolderRouteFocusState.kt",
+        "folder/FolderRouteSearchState.kt",
+        "folder/FolderRouteActions.kt",
+        "folder/FolderRouteDialogs.kt",
+        "folder/FolderScreen.kt",
+        "folder/FolderScreenModels.kt",
+        "folder/FolderScreenState.kt",
+        "folder/FolderScreenFocusEffects.kt",
+        "folder/FolderScreenSupport.kt",
+        "folder/FolderScreenScaffold.kt",
+        "folder/FolderToolbarFilterPanel.kt",
+        "folder/FolderScreenTopBar.kt",
+        "folder/FolderScreenSearchBlock.kt",
+        "folder/FolderScreenHeaders.kt",
+        "folder/FolderScreenStates.kt",
+        "folder/FolderScreenContent.kt",
+        "folder/FolderScrollMemory.kt",
+        "folder/FolderScreenTransitions.kt",
+        "folder/FolderScreenPreviews.kt",
+    )
+
+    /** 拼接目录页拆分后的全部屏幕源码，供门禁按 `ui/folder/FolderScreen.kt` 聚合读取。 */
+    fun folderScreenSource(mainJavaDir: File, mask: Boolean = true): String = FOLDER_SCREEN_SOURCES.joinToString("\n") { relative ->
+        val file = File(mainJavaDir, "com/liyifan/oneframe/ui/$relative")
+        if (!file.isFile) throw AssertionError("找不到源码：ui/$relative")
+        val text = file.readText(Charsets.UTF_8)
+        if (mask) maskNonCode(text) else text
+    }
+
+    private val IMPORT_SCREEN_SOURCES: List<String> = listOf(
+        "importflow/ImportRoute.kt",
+        "importflow/ImportRoutePermission.kt",
+        "importflow/ImportPolicy.kt",
+        "importflow/ImportModels.kt",
+        "importflow/ImportPermissionContent.kt",
+        "importflow/ImportContentStates.kt",
+        "importflow/ImportContentState.kt",
+        "importflow/ImportContentEffects.kt",
+        "importflow/ImportScreen.kt",
+        "importflow/ImportContentScaffold.kt",
+        "importflow/ImportFolderBrowser.kt",
+        "importflow/ImportDirectorySections.kt",
+        "importflow/ImportSelectedFoldersSheet.kt",
+    )
+
+    /** 拼接导入页拆分后的全部屏幕源码，供门禁按 `ui/importflow/ImportScreen.kt` 聚合读取。 */
+    fun importScreenSource(mainJavaDir: File, mask: Boolean = true): String = IMPORT_SCREEN_SOURCES.joinToString("\n") { relative ->
         val file = File(mainJavaDir, "com/liyifan/oneframe/ui/$relative")
         if (!file.isFile) throw AssertionError("找不到源码：ui/$relative")
         val text = file.readText(Charsets.UTF_8)
