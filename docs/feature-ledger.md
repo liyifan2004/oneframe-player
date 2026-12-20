@@ -38,28 +38,34 @@
 | 视频/音频播放（ExoPlayer） | 首轮任务 | ✅ | 模拟器验证 | 字幕轨道选择（见待办） |
 | 播放进度落盘与续播（3 秒片尾阈值） | 首轮任务 | ✅ | `PlaybackResumePolicyTest`（8）；模拟器验证强杀重启续播 | — |
 | 查看进度（首页/最近/目录网格与列表） | 首轮 + 补充需求 3 | ✅ | 模拟器验证 | — |
+| 播放页唯一进度条：同一元素在常驻细条与完整进度条之间连续过渡，常驻细条不接收点击，展开后承载 A-B 标记、帧预览与时间码 | 播放交互决策 v2 | 🧪 | `PlayerSeventhRoundStructureTest`、`PlayerUnifiedSeekBar` 结构门禁；待真机拖动与展开体验验证 | — |
+| 标题区：顶栏与常驻标题共用同一标题组件，主行去扩展名文件名（`display`）+ 副行完整相对路径（`caption`），单行省略、不可点击 | 播放交互决策 v2 | 🧪 | `PlayerEighthRoundStructureTest`、`PlayerUiRefinementTest`、`PlayerThirteenthRoundStructureTest` | — |
+| 触控锁定：无全屏黑遮罩与居中大锁，画面完全可见，只保留屏幕边缘 48dp 圆形解锁入口（触屏自动隐藏，单击或确认键唤出） | 播放交互决策 v2 | 🧪 | `PlayerLockOverlay` 结构门禁、`PlayerLifecyclePolicyTest`（解锁浮层自动隐藏） | 真机误触与解锁手感验证 |
 | 上一集/下一集/重新播放/播完弹层 | 补充需求 2/3 | ✅ | 模拟器验证 | 自动连播开关 |
 | 画面比例切换（适应/铺满/拉伸） | 自驱体验优化 | 🧪 | 模拟器验证按钮存在与状态 | 横屏手势锁定选项 |
 | 文件失效/格式不支持错误提示 | 健壮性 | 🧪 | 代码路径 + 模拟器曾验证 | — |
-| 播放速度预设（0.5x–4x 共 10 档） | 补充需求 2 | ✅ | `PlaybackSpeedPolicyTest`（5）；模拟器验证 1.5x/2x | — |
-| 自由倍速：0.25x–4x 滑杆 + ±0.05x 微调 + 恢复 1x | 本轮需求 1「更自由和人性化的倍速调节」 | ✅ | `PlaybackSpeedPolicyTest`（5）；模拟器验证弹层 UI | 补充 Compose 手势/滑杆测试 |
-| 长按临时 2x 倍速，松手恢复 | 本轮需求 1 | ✅ | `PlaybackSpeedPolicyTest`；模拟器长按实测（胶囊+HUD） | 长按时长/倍速可配置（当前固定 2x） |
-| 双击快进/快退（左 38% / 右 38% / 中间播放暂停） | 原补充需求 + 本轮需求 1 | ✅ | `PlayerControlMathTest`（4）；模拟器验证 | 补充横屏双击自动化测试 |
-| 双击步长可配置（5/10/15/30 秒） | 本轮需求 1「自由人性化」 | ✅ | `SettingsCodecTest`（4）；设置页 UI | 真机手感调优 |
-| 倍速作用域：仅当前音视频 / 全局记住 | 本轮需求 1「倍速是否只应用到当前音视频」 | ✅ | `SpeedScopePolicyTest`（2）、`SettingsCodecTest`；模拟器验证 1.5x 跨集/重进保持 | 补充「切换时立即生效」UI 测试 |
+| 播放速度预设（0.25x–4x 滑杆 + ±0.05x 微调 + 恢复 1x，内联于播放设置面板） | 补充需求 2 + 播放交互决策 v2 | 🧪 | `PlaybackSpeedPolicyTest`；`PlayerSheetsTest` 播放设置面板结构；模拟器验证 | 补充滑杆 Compose 手势测试 |
+| 倍速保持音高开关（默认开启，切换立即生效） | 播放交互决策 v2 | 🧪 | `PlaybackSpeedPolicyTest`、`PlaybackEngineAssemblyGateTest`；播放设置面板开关 | 真机不同机型音质对比 |
+| 长按临时倍速：倍率恒等于「长按倍速」设定值（默认 2.0×，档位 1.5× / 2.0× / 3.0×），横滑 48dp 一档 0.5× 调速（0.5×–4.0×）、下划圆环约 0.5 秒锁定、上划取消，松手未锁定回原速，不写入持久状态 | 播放交互决策 v2 | 🧪 | `ui/player/gesture/PlayerGestureSpeedTest`、`PlayerGestureSpeedLockTest`、`PlayerGestureMathTest`、`PlayerGestureHudTest`、`PlayerSpeedGuideOverlayTest`、`PlayerSpeedLockRingTest`；待真机实测 | 真机手感与锁定圆环时长调优 |
+| 三区双击：左区快退 5 秒、右区快进 10 秒、中区播放 / 暂停；同区 1.2 秒内连点累加步长并显示累计位移 HUD；暂停状态同样按步长执行（不做逐帧） | 原补充需求 + 播放交互决策 v2 | 🧪 | `ui/player/gesture/PlayerGestureTapTest`、`PlayerGestureAccumulationTest`、`PlayerGestureZoneTest`、`PlayerGestureHudTest`、`PlayerControlMathTest`；待真机实测 | 补充横屏三区双击自动化测试 |
+| 双击步长可配置（5/10/15/30 秒，播放设置面板；左区后退固定 5 秒） | 本轮需求 1「自由人性化」 + 播放交互决策 v2 | ✅ | `SettingsCodecTest`（4）；`PlayerSettingsGestureSection` 内联分段；模拟器验证 | 真机手感调优 |
+| 倍速作用域：仅当前音视频 / 全局记住（播放设置面板内联分段） | 本轮需求 1「倍速是否只应用到当前音视频」 + 播放交互决策 v2 | ✅ | `SpeedScopePolicyTest`（2）、`SettingsCodecTest`；模拟器验证 1.5x 跨集/重进保持 | 补充「切换时立即生效」UI 测试 |
 
 ## 4. 手势与音频体验
 
 | 功能 | 需求来源 | 状态 | 测试覆盖 | 待办 |
 |---|---|---|---|---|
-| 单击显隐控制层 + 3.5 秒自动隐藏 | UI 精修阶段 | 🧪 | 模拟器验证 | — |
-| 横向滑动预览/跳转进度 | 原需求手势 + 本轮交互优化 | ✅ | `PlayerControlMathTest`；模拟器验证（01:32 预览） | 拖动起止点吸附关键帧 |
+| 单击显隐控制层 + 自动隐藏（左 / 右区延迟 200ms 判定，中区不延迟） | UI 精修阶段 + 播放交互决策 v2 | 🧪 | `ui/player/gesture/PlayerGestureTapTest`；模拟器验证 | — |
+| 单击后长按逐秒位移（左区后退 / 右区前进）：600ms 序列窗口、250ms 长按阈值、0.5 秒起步后 0.5→0.3→0.2→0.15→0.12→0.10 秒封顶；进入时暂停播放、松手恢复 | 播放交互决策 v2 | 🧪 | `ui/player/gesture/PlayerGestureStepSeekTest`、`StepSeekPlaybackControllerTest`、`PlayerGestureSwitchAndResetTest`；待真机实测 | 真机长按手感调优 |
+| 手势开关组（横向滑动调进度 / 双击快进快退 / 单击后长按逐秒位移 / 长按临时倍速）位于播放设置；关闭时对应手势不触发且不留残余状态 | 播放交互决策 v2 | 🧪 | `PlayerGestureSwitchAndResetTest`、`PlayerSettingsGestureSection`；播放设置面板内联 | — |
+| 手势引导与提示：进入临时倍速态中部偏上显示「左右划动调速 · 向下划动锁定」；前 5 次完整引导（首次约 3 秒，之后约 2 秒），之后只显示倍速胶囊；下划锁定圆环与「继续下划」提示；播放设置提供「重置手势引导」 | 播放交互决策 v2 | 🧪 | `PlayerSpeedGuideOverlayTest`、`PlayerSpeedLockRingTest`、`PlayerGestureHudTest`、`PlayerGestureHostRulesTest` | 真机动画与停留时长体验验证 |
+| 横向滑动预览/跳转进度（受手势开关组控制） | 原需求手势 + 本轮交互优化 | ✅ | `PlayerControlMathTest`；模拟器验证（01:32 预览） | 拖动起止点吸附关键帧 |
 | 左侧上下滑动调亮度（离开恢复） | 原需求手势 | ✅ | `PlayerControlMathTest`；模拟器验证 67% | — |
 | 应用内音量 0–300%（左减右增，独立于系统音量） | 本轮需求 1「音量增大/减小，突破系统极限」 | ✅ | `VolumeGainPolicyTest`（4）；模拟器验证手势 149% 与弹层 | 真机不同机型增益音质验证 |
 | PCM16 软件增益处理器（超 100% 增益削波保护） | 本轮需求 1 | ✅ | `VolumeGainPolicyTest`（4）；模拟器音量弹层增益生效 | 支持 Float PCM 输出设备（已旁路回退） |
 | 音量快捷弹层（滑杆 + 0/50/100/150/200/250/300% 预设） | 本轮交互优化 | 🧪 | 模拟器验证 149% 展示 | 按压音量键与手势同步提示 |
 | 应用内音量跨会话持久化 | 本轮交互优化 | ✅ | `SettingsCodecTest`（5）；模拟器可复验 | 系统媒体音量与硬件键联动提示 |
-| 长按/双击触觉反馈 | 本轮交互优化 | 🧪 | 代码路径 + 模拟器长按/双击无异常 | 真机触感调优 |
+| 手势触觉反馈：双击累加每次位移一次 `tap`；逐秒位移每移动 1 秒一次 `tap`（同一档）；临时倍速每跨一档一次 `tap`；锁定倍速一次 `select` | 本轮交互优化 + 播放交互决策 v2 | 🧪 | `ui/player/gesture/` 各手势单测、`PlayerHapticsTest`；待真机触感调优 | — |
 | 亮屏控制（视频默认保持亮屏，可关闭） | 本轮需求 1「适合长时间使用」 | ✅ | `SettingsCodecTest`；设置持久化 | 实时切换已由 key 触发，补自动化验证 |
 
 ## 5. 长时间使用、主题与设置
@@ -74,6 +80,7 @@
 | 息屏/切后台继续播放（前台服务+媒体通知+唤醒锁） | 本轮需求 1「息屏播放」 | ✅ | 模拟器息屏 4 秒后播放位置继续前进；dumpsys 验证 FGS 与 wake lock | 通知栏切集/进度拖动的 MediaSession 升级 |
 | 唤醒锁仅播放时持有（省电） | 本轮需求 1「适合长时间使用」 | ✅ | 代码路径 + dumpsys 验证 | 补充电量长测 |
 | 设置项 SharedPreferences 持久化（含应用内音量） | 本轮需求 1 | ✅ | `SettingsCodecTest`（5）；模拟器重启验证主题持久化 | — |
+| 播放设置单层内联面板：播放速度（当前倍速 / 生效范围 / 保持音高）、画面（比例 / 亮度）、手势（四个开关 / 长按倍速 / 双击步长 / 旋转过渡 / 重置手势引导）、其他、媒体工具、媒体信息、A-B 循环；播放相关设置从软件设置迁入，两处不重复 | 播放交互决策 v2 | 🧪 | `PlayerSheetsTest` 播放设置面板结构；`PlayerSettingsGestureSection`、`SpeedSheets.kt`；模拟器验证 | 补充大字号/横屏内联面板回归 |
 | 应用内语言切换（跟随系统/简体中文/English）与非 Activity 多上下文传播（FT-77） | 第十四/二十二轮验收 | 🧪 | `AppLanguageSettingsTest`、`ResourceLocalePolicyTest`、`AppLanguageStoreTest`、`AppLocalePropagationTest`；极轻 `app_language` 单键存储 + `AppLocale.withAppLocale()` 覆盖服务/通知渠道/挂件/磁贴/ViewModel，切换时刷新更新通知/渠道/挂件并重建 Activity | 真机切换语言后验证通知、挂件、磁贴与后台提示文案；系统每应用语言与显式应用语言交互回归 |
 
 ## 6. 横竖屏与布局
@@ -83,7 +90,7 @@
 | 横竖屏检测与自适应网格列数 | 本轮需求 1「横竖屏适配与优化」 | ✅ | `ScreenLayoutPolicyTest`（3）；模拟器横屏首页/目录验证 | 平板/折叠屏比例细调 |
 | 播放器横屏视频控制层与弹层限宽 | 本轮需求 1 | 🧪 | 模拟器横屏播放与播完弹层验证 | 横屏底部弹层分栏布局 |
 | 音频竖屏居中 / 横屏左侧封面信息栏 | 本轮需求 1 | 🧪 | 模拟器横屏音频验证（封面左置、控制居中） | 超宽屏歌词占位（无歌词功能） |
-| 旋转/窗口尺寸变化走系统标准重建，状态保持（AND-01） | 本轮需求 1 + 审计裁决 | 🧪 | 移除 Manifest `configChanges`；导航由 `rememberNavController` 恢复、ViewModel 存活、待处理意图载荷经 `onSaveInstanceState` 保存 | 模拟器旋转/折叠/多窗口验证；播放器组合态与播放会话迁移（PL-07/AND-09） |
+| 播放页旋转不重建与连续过渡：`MainActivity` 声明 `configChanges="orientation|screenSize|screenLayout|keyboardHidden"`，播放器实例与播放状态跨配置保留；画面与控件约 400–600ms 连续过渡（旋转过渡：即时 / 平滑），系统栏切换延后到过渡结束，不做倒计时 | 播放交互决策 v2 | 🧪 | `ui/player/rotation/MainActivityRotationConfigTest`、`PlayerRotationTransitionTest`、`PlayerGestureHostRulesTest`；待真机旋转与折叠屏回归 | 真机旋转、折叠与多窗口体验验证 |
 
 ## 7. 测试、文档与设计系统
 
