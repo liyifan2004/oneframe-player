@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player（PLAYER_TOOL_GRID_COLUMNS、playerToolGridRows、playerToolGridRowsByGroup、portraitArtworkRequestDp、portraitArtworkMedallionSizeDp）与 ui.theme.AppSpacing；读取主源码 ui/player 的 PlayerSettingsSheet、PlayerControls、PlayerAudioLayout
-[OUTPUT]: 导出 PlayerVisualPolishGateTest（媒体工具等宽网格与功能成组排布纯规则、320dp/200% 字号门禁、无边框 tonal 工具按钮与可访问名称/onClickLabel/stateDescription 保留、音量 >100% 中性色提示、竖屏音频居中与封面尺寸上限，4 个用例）
-[POS]: test/ui/player 的播放页视觉复验结构门禁。锁定媒体工具 2 列等宽网格、功能成组不拆行与末行等宽占位、工具按钮采用无边框 surfaceElevated tonal 文本按钮（不以描边堆叠框线）、音量增益不再引入琥珀第二强调色、竖屏音频留白均衡与封面体量收敛。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player（PLAYER_TOOL_GRID_COLUMNS、playerToolGridRows、playerToolGridRowsByGroup、portraitArtworkRequestDp、portraitArtworkMedallionSizeDp）与 ui.theme.AppSpacing；读取主源码 ui/player 的 PlayerSettingsTools、PlayerControls、PlayerAudioLayout
+[OUTPUT]: 导出 PlayerVisualPolishGateTest（媒体工具等宽网格与功能成组排布纯规则、320dp/200% 字号门禁、可点击 AppCard 工具项与 stateDescription/禁用语义/可换行标签、音量 >100% 中性色提示、竖屏音频居中与封面尺寸上限，4 个用例）
+[POS]: test/ui/player 的播放页视觉复验结构门禁。锁定媒体工具 2 列等宽网格、功能成组不拆行与末行等宽占位、工具项采用 W0 可点击 AppCard 承载图标与可换行文字、音量增益不再引入琥珀第二强调色、竖屏音频留白均衡与封面体量收敛。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,21 +45,23 @@ class PlayerVisualPolishGateTest {
         assertEquals(listOf(1, 2, 3, 4, 5), groupedRows.flatten())
         assertTrue(playerToolGridRowsByGroup(emptyList<List<Int>>()).isEmpty())
 
-        val settings = source("ui/player/PlayerSettingsSheet.kt")
+        val settings = source("ui/player/PlayerSettingsTools.kt")
         assertTrue(
             "媒体工具区必须经 playerToolGridRowsByGroup 按功能成组切行并保留末行等宽占位",
             settings.contains("playerToolGridRowsByGroup(toolGroups)") &&
                 settings.contains("repeat(PLAYER_TOOL_GRID_COLUMNS - rowTools.size)"),
         )
+        val builderIndex = settings.indexOf("private fun buildPlayerToolGroups(")
+        val builderBlock = settings.substring(builderIndex, settings.indexOf("private fun frameStepToolActions(", builderIndex))
         assertTrue(
             "逐帧、画面/录屏、分享各自同组成对，外链单独成组",
-            settings.contains("val frameStepActions: List<PlayerToolAction>") &&
-                settings.contains("val captureAndRecordActions: List<PlayerToolAction>") &&
-                settings.contains("val shareActions: List<PlayerToolAction>") &&
-                settings.contains("val externalActions: List<PlayerToolAction>") &&
-                settings.indexOf("frameStepActions,") in 0 until settings.indexOf("captureAndRecordActions,") &&
-                settings.indexOf("captureAndRecordActions,") in 0 until settings.indexOf("shareActions,") &&
-                settings.indexOf("shareActions,") in 0 until settings.indexOf("externalActions,"),
+            builderBlock.contains("frameStepToolActions(state, callbacks, labels),") &&
+                builderBlock.contains("captureAndRecordToolActions(state, callbacks, televisionUi, labels),") &&
+                builderBlock.contains("shareToolActions(callbacks, televisionUi, labels),") &&
+                builderBlock.contains("externalToolActions(callbacks, televisionUi, labels),") &&
+                builderBlock.indexOf("frameStepToolActions(") in 0 until builderBlock.indexOf("captureAndRecordToolActions(") &&
+                builderBlock.indexOf("captureAndRecordToolActions(") in 0 until builderBlock.indexOf("shareToolActions(") &&
+                builderBlock.indexOf("shareToolActions(") in 0 until builderBlock.indexOf("externalToolActions("),
         )
         assertTrue(
             "每行等宽 Row 使用 weight(1f) 与末行等宽 Spacer 占位",
@@ -78,34 +80,34 @@ class PlayerVisualPolishGateTest {
 
     @Test
     fun mediaToolChipKeepsAccessibilityAndGrowsForLargeFontLabels() {
-        val settings = source("ui/player/PlayerSettingsSheet.kt")
-        val chip = settings.substringAfter("private fun PlayerToolChip")
-            .substringBefore("private fun SettingsTimerRow")
+        val settings = source("ui/player/PlayerSettingsTools.kt")
+        val card = settings.substringAfter("private fun PlayerToolCard(")
+            .substringBefore("@Composable\nprivate fun PlayerMediaInfoSection")
         assertTrue(
-            "工具按钮必须复用 AppTooltip 与无边框 tonal AppTextButton 并保持 48dp 最小高度",
-            chip.contains("AppTooltip(label = label)") &&
-                chip.contains("AppTextButton(") &&
-                chip.contains("ButtonDefaults.textButtonColors(") &&
-                chip.contains("containerColor = appColors.surfaceElevated") &&
-                chip.contains("contentColor = appColors.textPrimary") &&
-                chip.contains("disabledContainerColor = appColors.surface") &&
-                chip.contains("disabledContentColor = appColors.textTertiary") &&
-                chip.contains("heightIn(min = AppComponentTokens.ChipMinHeight)"),
+            "工具项复用 W0 可点击 AppCard 并在禁用时忽略点击且声明禁用语义",
+            card.contains("AppCard(") &&
+                card.contains("onClick = { if (tool.enabled) tool.onClick() }") &&
+                card.contains("if (!tool.enabled)") &&
+                card.contains("disabled()") &&
+                card.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
         )
         assertFalse(
-            "工具按钮不得继续堆叠描边 AppSecondaryButton 或 border 描边",
-            chip.contains("AppSecondaryButton(") || chip.contains("BorderStroke"),
+            "工具项不得退回旧 AppTextButton/appColors 写法",
+            card.contains("AppTextButton(") || card.contains("appColors") || card.contains("AppTooltip("),
         )
         assertTrue(
-            "工具芯片必须暴露 onClickLabel 与可选 stateDescription",
-            chip.contains("onClick(label = label)") &&
-                chip.contains("this.stateDescription = stateDescription"),
+            "工具项必须暴露可选 stateDescription 并使用 20dp 控件图标",
+            card.contains("stateDescription = tool.stateDescription") &&
+                card.contains("AppIconSize.control"),
         )
         assertFalse(
-            "工具标签不得限制单行或固定高度，320dp/200% 字号下应自动换行并由 heightIn 撑高",
-            chip.contains("maxLines = 1") ||
-                chip.contains("softWrap = false") ||
-                chip.contains("Modifier.height(AppComponentTokens.ChipMinHeight)"),
+            "工具标签不得限制单行，320dp/200% 字号下应自动换行",
+            card.contains("maxLines = 1") ||
+                card.contains("softWrap = false"),
+        )
+        assertTrue(
+            "工具标签最多三行并居中换行",
+            card.contains("textAlign = TextAlign.Center") && card.contains("maxLines = 3"),
         )
     }
 

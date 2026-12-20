@@ -135,7 +135,8 @@ class PlayerThirteenthRoundStructureTest {
         assertTrue(
             "设置弹层必须保留明确的打开所在文件夹入口",
             settings.contains("R.string.player_settings_open_directory") &&
-                settings.contains("onClick = onOpenDirectory"),
+                settings.contains("callbacks.onOpenDirectory") &&
+                settings.contains("PlayerSettingsActionRow("),
         )
         assertTrue(
             "媒体信息展开状态必须经 rememberSaveable 旋转保留",

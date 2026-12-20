@@ -43,15 +43,22 @@ class PlayerRound19StructureTest {
         assertFalse(shouldStackSpeedScopeChips(availableWidthDp = 411f, fontScale = Float.NaN))
         assertTrue(shouldStackSpeedScopeChips(availableWidthDp = Float.NaN, fontScale = 1.3f))
 
+        val sheet = source("ui/player/PlayerSettingsSheet.kt")
+        assertTrue(
+            "播放设置分段行以 selectableGroup + 等宽 weight(1f) 芯片承载枚举选择",
+            sheet.contains("internal fun <T> PlayerSettingsSegmentedRow(") &&
+                sheet.contains("selectableGroup()") &&
+                sheet.contains("ChoiceChip(") &&
+                sheet.contains("Modifier") &&
+                Regex("""Modifier\s*\.weight\(1f\)""").containsMatchIn(sheet) &&
+                !sheet.contains("expand ="),
+        )
         val speed = source("ui/player/SpeedSheets.kt")
         assertTrue(
-            "倍速弹层作用域芯片必须经 BoxWithConstraints 与 shouldStackSpeedScopeChips 自适应",
-            speed.contains("BoxWithConstraints(") &&
-                speed.contains("shouldStackSpeedScopeChips(") &&
-                speed.contains("if (stackScopeChips)") &&
-                speed.contains("Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8))") &&
-                speed.contains("modifier = Modifier.fillMaxWidth()") &&
-                speed.contains("modifier = Modifier.weight(1f)"),
+            "播放速度分区经 PlayerSettingsSegmentedRow 呈现倍速生效范围",
+            speed.contains("PlayerSettingsSegmentedRow(") &&
+                speed.contains("SpeedApplyScope.CURRENT_MEDIA") &&
+                speed.contains("SpeedApplyScope.REMEMBER_GLOBALLY"),
         )
         val chip = source("ui/components/ChoiceChip.kt")
         assertTrue(

@@ -92,36 +92,38 @@ class PlayerRound20StructureTest {
             listOf(listOf(1, 2), listOf(3), listOf(4, 5)),
             playerToolGridRowsByGroup(listOf(listOf(1, 2), listOf(3), listOf(4, 5), emptyList<Int>())),
         )
-        val settings = source("ui/player/PlayerSettingsSheet.kt")
-        val frameBlock = settings.substringAfter("val frameStepActions: List<PlayerToolAction>")
-            .substringBefore("val captureAndRecordActions: List<PlayerToolAction>")
+        val settings = source("ui/player/PlayerSettingsTools.kt")
+        val frameBlock = settings.substringAfter("private fun frameStepToolActions(")
+            .substringBefore("private fun captureAndRecordToolActions(")
         assertTrue(
             "逐帧上一帧与下一帧同组",
             frameBlock.contains("AppIcons.ArrowBack") &&
                 frameBlock.contains("AppIcons.ArrowForward") &&
-                frameBlock.contains("onStepFrame?.invoke(-1)") &&
-                frameBlock.contains("onStepFrame?.invoke(1)"),
+                frameBlock.contains("callbacks.onStepFrame(-1)") &&
+                frameBlock.contains("callbacks.onStepFrame(1)"),
         )
-        val captureBlock = settings.substringAfter("val captureAndRecordActions: List<PlayerToolAction>")
-            .substringBefore("val shareActions: List<PlayerToolAction>")
+        val captureBlock = settings.substringAfter("private fun captureAndRecordToolActions(")
+            .substringBefore("private fun shareToolActions(")
         assertTrue(
             "保存画面与录制屏幕同组",
-            captureBlock.contains("onCaptureFrame?.invoke()") &&
-                captureBlock.contains("onToggleScreenRecording?.invoke()") &&
-                captureBlock.contains("recordingStateDescription"),
+            captureBlock.contains("callbacks.onCaptureFrame()") &&
+                captureBlock.contains("callbacks.onToggleScreenRecording()") &&
+                captureBlock.contains("labels.recordingState") &&
+                captureBlock.contains("AppIcons.StopCircle") &&
+                captureBlock.contains("AppIcons.Videocam"),
         )
-        val shareBlock = settings.substringAfter("val shareActions: List<PlayerToolAction>")
-            .substringBefore("val externalActions: List<PlayerToolAction>")
+        val shareBlock = settings.substringAfter("private fun shareToolActions(")
+            .substringBefore("private fun externalToolActions(")
         assertTrue(
             "分享时间点与分享文件同组",
-            shareBlock.contains("onSharePlaybackPosition?.invoke()") &&
-                shareBlock.contains("onShareMediaFile?.invoke()"),
+            shareBlock.contains("callbacks.onSharePlaybackPosition()") &&
+                shareBlock.contains("callbacks.onShareMediaFile()"),
         )
-        val externalBlock = settings.substringAfter("val externalActions: List<PlayerToolAction>")
-            .substringBefore("Column(")
+        val externalBlock = settings.substringAfter("private fun externalToolActions(")
+            .substringBefore("@Composable\nprivate fun PlayerToolGrid(")
         assertTrue(
             "外部打开单独成组",
-            externalBlock.contains("onOpenMediaExternally?.invoke()"),
+            externalBlock.contains("callbacks.onOpenMediaExternally()"),
         )
         assertTrue(
             "工具区继续经成组规则排布并保持两列等宽与 48dp 按钮",

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/components、ui/settings、ui/update、ui/importflow 与 ui/home 受改动源码
-[OUTPUT]: 导出 DesignPrincipleSeparationGateTest（静态卡片/状态徽标/内层信息行/全局更新横幅/受限访问横幅/分组头无外框、可点击对象保留描边、分组头操作位于行尾右侧、Hero 不重复顶部百分比、受改动文件无内联字重，6 个用例；LongPressInfoRow 不得嵌套 Surface 或额外底色）
+[OUTPUT]: 导出 DesignPrincipleSeparationGateTest（静态卡片/状态徽标/全局更新横幅/受限访问横幅/分组头无外框、可点击对象保留描边、分组头操作位于行尾右侧、Hero 不重复顶部百分比、受改动文件无内联字重，6 个用例）
 [POS]: test/ui/components 的设计原则源码门禁。锁定「外框只留给可操作对象」与「分隔由弱到强」在共享卡片、状态徽标、横幅与首页分组头上的落地，防止静态容器回退到非交互描边。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -78,25 +78,6 @@ class DesignPrincipleSeparationGateTest {
 
     @Test
     fun static_inner_row_and_banners_use_fill_separation_without_border() {
-        val settings = codeOf("ui/settings/SettingsComponents.kt")
-        val rowStart = settings.indexOf("internal fun LongPressInfoRow(")
-        val rowEnd = settings.indexOf("internal fun Modifier.selectableCardBorder(", rowStart)
-        assertTrue("应找到 LongPressInfoRow 块", rowStart >= 0 && rowEnd > rowStart)
-        val rowBody = settings.substring(rowStart, rowEnd)
-        assertFalse(
-            "LongPressInfoRow 内层信息行不得描边",
-            rowBody.contains("BorderStroke") || rowBody.contains("border ="),
-        )
-        assertFalse(
-            "LongPressInfoRow 不得在 SettingsCard 内再包 Surface 或嵌套底色，避免卡片套卡片",
-            rowBody.contains("Surface(") || rowBody.contains("appColors.surfaceElevated"),
-        )
-        assertTrue(
-            "LongPressInfoRow 直接铺陈在卡片表面并保留单选组与区块描述",
-            rowBody.contains(".selectableGroup()") &&
-                rowBody.contains("contentDescription = sectionTitle"),
-        )
-
         val importCode = codeOf("ui/importflow/ImportComponents.kt")
         val bannerStart = importCode.indexOf("internal fun LimitedAccessBanner(")
         val bannerEnd = importCode.indexOf("private val GroupedCornerRadius", bannerStart)

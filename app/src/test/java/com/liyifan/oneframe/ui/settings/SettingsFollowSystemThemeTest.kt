@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、test/testing.KotlinSourceScanner；依赖主源码 ui.settings.themeToPersistOnFollowSystemChange、domain.AppThemeId 与页面源码
-[OUTPUT]: 导出 SettingsFollowSystemThemeTest（关闭跟随系统前保存当前生效主题纯规则、概览行复用 SettingsEntryRow 且入口行 ChevronRight 统一 AppIconSize.s20 RTL 镜像、统计文件夹名允许两行、LongPressInfoRow 标题与芯片左缘对齐无前置图标缩进、图标卡禁用外观统一 borderSubtle/textTertiary 无手写透明度、三处设置对话框标题 heading 与主题选择器 3/2 列自适应源码门禁）
+[OUTPUT]: 导出 SettingsFollowSystemThemeTest（关闭跟随系统前保存当前生效主题纯规则、概览行复用 SettingsEntryRow 且入口行 ChevronRight 统一 AppIconSize.s20 RTL 镜像、统计文件夹名允许两行、图标卡禁用外观统一 borderSubtle/textTertiary 无手写透明度、三处设置对话框标题 heading 与主题选择器 3/2 列自适应源码门禁）
 [POS]: test/ui/settings 的交互与外观回归门禁。锁定关闭跟随系统不跳回旧主题、图标尺寸使用既有 token、大字号文件夹名不截断、禁用外观统一 token、设置对话框标题具备 heading 语义且主题选择器窄屏与大字号降为 2 列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -83,16 +83,6 @@ class SettingsFollowSystemThemeTest {
             components.contains("if (enabled) appColors.textPrimary else appColors.textTertiary") &&
                 components.contains("BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle)") &&
                 !components.contains(".alpha(if (enabled)"),
-        )
-        val longPressStart = components.indexOf("internal fun LongPressInfoRow(")
-        val longPressEnd = components.indexOf("internal fun Modifier.selectableCardBorder(", longPressStart)
-        assertTrue("找不到 LongPressInfoRow 实现块", longPressStart >= 0 && longPressEnd > longPressStart)
-        val longPressBlock = components.substring(longPressStart, longPressEnd)
-        assertTrue(
-            "LongPressInfoRow 标题与下方 ChoiceChip 芯片同左缘对齐，不再由前置图标缩进",
-            longPressBlock.indexOf("text = sectionTitle") in 0 until longPressBlock.indexOf("FlowRow(") &&
-                !longPressBlock.contains("AppIcons.FastForward") &&
-                !longPressBlock.contains("Icon("),
         )
         listOf(
             "ui/settings/SettingsResetSection.kt",

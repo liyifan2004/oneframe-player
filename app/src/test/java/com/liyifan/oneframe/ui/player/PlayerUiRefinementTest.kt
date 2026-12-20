@@ -280,9 +280,10 @@ class PlayerUiRefinementTest {
     fun sheetsReuseSharedSectionTitlesAndConsistentHeaderSpacing() {
         val speed = source("ui/player/SpeedSheets.kt")
         assertTrue(
-            "倍速弹层作用域标题复用共享分区标题与统一区块间距",
-            speed.contains("PlayerSheetSectionTitle(text = stringResource(R.string.settings_speed_scope_title))") &&
-                speed.contains("Spacer(Modifier.height(AppSpacing.sectionGap))"),
+            "播放速度分区复用共享设置分区容器与倍速范围标题",
+            speed.contains("PlayerSettingsSection(") &&
+                speed.contains("R.string.settings_speed_scope_title") &&
+                speed.contains("R.string.player_settings_speed_preserve_pitch"),
         )
         val track = source("ui/player/TrackSelectionSheet.kt")
         assertTrue(

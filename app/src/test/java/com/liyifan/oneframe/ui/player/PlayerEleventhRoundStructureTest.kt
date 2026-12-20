@@ -187,11 +187,12 @@ class PlayerEleventhRoundStructureTest {
             "QueueSheet 分区标题统一复用 PlayerSheetSectionTitle",
             countOccurrences(queue, "PlayerSheetSectionTitle(") >= 2,
         )
-        val settings = source("ui/player/PlayerSettingsSheet.kt")
+        val settings = source("ui/player/PlayerSettingsSheet.kt") + "\n" + source("ui/player/PlayerSettingsTools.kt")
         assertTrue(
-            "PlayerSettingsSheet 定义共享 PlayerSheetSectionTitle 并用于三个分区",
+            "PlayerSettingsSheet 定义共享 PlayerSheetSectionTitle 并经 PlayerSettingsSection 与媒体工具分区复用",
             settings.contains("internal fun PlayerSheetSectionTitle(") &&
-                countOccurrences(settings, "PlayerSheetSectionTitle(") >= 4,
+                settings.contains("PlayerSettingsSection(") &&
+                countOccurrences(settings, "PlayerSheetSectionTitle(") >= 3,
         )
         assertFalse(
             "弹层分区标题不得再保留 titleSmall 标题分支",
@@ -264,10 +265,11 @@ class PlayerEleventhRoundStructureTest {
     fun stepButtonsExposeDynamicStateDescriptions() {
         val speed = source("ui/player/SpeedSheets.kt")
         assertTrue(
-            "倍速步进按钮必须把当前倍速作为动态 stateDescription 传入",
-            speed.contains("stateDescription: String,") &&
-                countOccurrences(speed, "stateDescription = speedStateDescription") >= 2 &&
-                speed.contains("stateDescription = stateDescription"),
+            "播放速度分区改用 W0 滑杆并把预设吸附后的倍速在松手时提交",
+            speed.contains("AppSliderOptions(") &&
+                speed.contains("contentDescription = sliderDescription") &&
+                speed.contains("PlaybackSpeedPolicy.snapToPreset(raw)") &&
+                speed.contains("onValueChangeFinished = { callbacks.onSpeedCommit(draftSpeed) }"),
         )
         val timer = source("ui/player/BrightnessTimerSheets.kt")
         assertTrue(
@@ -380,11 +382,6 @@ class PlayerEleventhRoundStructureTest {
                 state.contains("fun restoreActiveSheet(sheetName: String?)") &&
                 state.contains("state.activeSheet?.name ?:"),
         )
-        val actions = source("ui/player/PlayerScreenActions.kt")
-        assertTrue(
-            "设置弹层切到亮度/定时/音轨/队列均经 switchSheetAfterCurrentCloses",
-            countOccurrences(actions, "ui.switchSheetAfterCurrentCloses(PlayerSheet.") >= 4,
-        )
         val screen = source("ui/player/PlayerScreen.kt")
         assertTrue(
             "PlayerScreen 等待旧弹层退场后再打开 pendingSheet",
@@ -397,16 +394,40 @@ class PlayerEleventhRoundStructureTest {
             "队列 LazyColumn 启用 focusRestorer 在删除聚焦行后恢复焦点",
             queue.contains(".focusRestorer()"),
         )
-        val settings = source("ui/player/PlayerSettingsSheet.kt")
-        assertTrue(
-            "设置行值文本限宽权重并允许两行避免挤压标题",
-            settings.contains("modifier = Modifier.weight(0.45f, fill = false)") &&
-                settings.contains("maxLines = 2,"),
-        )
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
             "弹层焦点归还记录按 activeSheet 更新 lastOpenSheet",
             layout.contains("LaunchedEffect(item.id, modalVisible, ui.activeSheet, keyboardOrTelevisionInput)"),
+        )
+    }
+
+    @Test
+    fun settingsPanelIsSingleLayerWithoutSecondarySheetNavigation() {
+        val actions = source("ui/player/PlayerScreenActions.kt")
+        assertTrue(
+            "播放设置面板不再经 switchSheetAfterCurrentCloses 切换到二级弹页",
+            !actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.") &&
+                !actions.contains("openBrightnessSheetFromSettings") &&
+                !actions.contains("openTimerSheetFromSettings"),
+        )
+        assertTrue(
+            "播放设置面板不再保留音轨/队列的二级入口",
+            !actions.contains("openTracksSheetFromSettings") &&
+                !actions.contains("openQueueSheetFromSettings"),
+        )
+        val settings = source("ui/player/PlayerSettingsSheet.kt")
+        assertTrue(
+            "播放设置面板单层滚动且不再保留定时/音轨/队列/亮度二级入口",
+            settings.contains("verticalScroll(rememberScrollState())") &&
+                !settings.contains("onTimerClick") &&
+                !settings.contains("onTracksClick") &&
+                !settings.contains("onQueueClick") &&
+                !settings.contains("onBrightnessClick"),
+        )
+        assertTrue(
+            "亮度改为面板内联滑杆",
+            settings.contains("PlayerSettingsSliderRow(") &&
+                settings.contains("R.string.player_brightness_slider_description"),
         )
     }
 }

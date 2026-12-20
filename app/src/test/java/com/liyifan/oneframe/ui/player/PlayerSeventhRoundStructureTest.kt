@@ -120,7 +120,7 @@ class PlayerSeventhRoundStructureTest {
         val sheet = source("ui/player/PlayerSettingsSheet.kt")
         assertTrue(
             "设置弹层画面比例行必须经 shouldShowPlayerResizeSetting 门控",
-            sheet.contains("if (shouldShowPlayerResizeSetting(isVideo))"),
+            sheet.contains("if (shouldShowPlayerResizeSetting(state.isVideo))"),
         )
         val actions = source("ui/player/PlayerScreenActions.kt")
         assertTrue(

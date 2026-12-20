@@ -206,7 +206,7 @@ class PlayerFourteenthRoundStructureTest {
         )
         val sheets = source("ui/player/PlayerSheets.kt")
         val host = sheets.substringAfter("internal fun PlayerBottomSheetHost")
-            .substringBefore("internal fun PlayerSpeedSheetHost")
+            .substringBefore("internal fun PlayerVolumeSheetHost")
         assertTrue(
             "弹层宿主在同一弹层窗口内渲染 AppSnackbarHost",
             host.contains("LocalPlayerSheetSnackbarHostState.current") &&
@@ -218,7 +218,7 @@ class PlayerFourteenthRoundStructureTest {
         val binding = source("ui/player/PlayerSheetsBinding.kt")
         assertTrue(
             "弹层绑定经 CompositionLocal 向全部弹层宿主提供共享 SnackbarHostState",
-            binding.contains("CompositionLocalProvider(LocalPlayerSheetSnackbarHostState provides snackbarHostState)"),
+            binding.contains("CompositionLocalProvider(LocalPlayerSheetSnackbarHostState provides binding.snackbarHostState)"),
         )
         val screen = source("ui/player/PlayerScreen.kt")
         assertTrue(

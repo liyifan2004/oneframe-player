@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、语义断言与点击、onAllNodesWithContentDescription 集合断言）、OneFrameTheme、同包 SpeedSheetContent/VolumeSheetContent/SleepTimerSheetContent/QueueSheetContent、domain.SleepTimerOption/RepeatMode、data.MediaItemEntity/MediaType、InstrumentationRegistry、R.string.player_* 字符串资源与 JUnit4 断言
-[OUTPUT]: 导出 PlayerSheetsTest（倍速弹层预设/步进/恢复/关闭、音量弹层预设与软件增益提示/关闭、定时弹层选中与关闭定时、播放队列弹层条目/当前项/循环模式/选择/视频逐帧步进按钮/移除按钮可见性与独立点击回调/撤销移除按钮显示与点击回调、顶栏两行元数据大字为去扩展名文件名且小字为完整相对路径（不重复文件名/目录行）仪器测试；断言文案经 targetContext 从字符串资源读取）
+[INPUT]: 依赖 Compose UI Test（createComposeRule、语义断言、滚动与点击、onAllNodesWithContentDescription 集合断言）、OneFrameTheme、同包 PlayerSettingsSheetContent/PlayerSettingsState/PlayerSettingsCallbacks/VolumeSheetContent/SleepTimerSheetContent/QueueSheetContent、domain（AppSettings、SleepTimerOption、SpeedApplyScope、RepeatMode）、data.MediaItemEntity/MediaType、InstrumentationRegistry、R.string.player_* 与 settings_* 字符串资源与 JUnit4 断言
+[OUTPUT]: 导出 PlayerSheetsTest（播放设置面板倍速范围与保持音高、面板内媒体工具与回调、音量弹层预设与软件增益提示/关闭、定时弹层选中与关闭定时、播放队列弹层条目/当前项/循环模式/选择/视频逐帧步进按钮/移除按钮可见性与独立点击回调/撤销移除按钮显示与点击回调、顶栏两行元数据大字为去扩展名文件名且小字为完整相对路径（不重复文件名/目录行）仪器测试；断言文案经 targetContext 从字符串资源读取）
 [POS]: androidTest 的播放器弹层交互测试。直接挂载弹层内容组件，验证选项点击回调与状态驱动的界面反馈；断言文本与无障碍描述均从 R.string 动态读取以兼容中英文区域。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -25,12 +24,15 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.domain.SleepTimerOption
+import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -44,43 +46,47 @@ class PlayerSheetsTest {
         get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun speed_sheet_handles_presets_step_reset_and_close() {
-        val commits = mutableListOf<Float>()
-        var closed = 0
-        val speedScopeLabel = context.getString(R.string.player_speed_scope_global)
+    fun player_settings_panel_handles_speed_scope_and_preserve_pitch() {
+        val video = queueItem(1L, "测试视频", 60_000L).copy(mediaType = MediaType.VIDEO)
+        var selectedScope: SpeedApplyScope? = null
+        var preservePitch: Boolean? = null
         composeRule.setContent {
             OneFrameTheme {
-                var speed by remember { mutableFloatStateOf(1f) }
-                SpeedSheetContent(
-                    currentSpeed = speed,
-                    speedScopeLabel = speedScopeLabel,
-                    onPreview = { speed = it },
-                    onCommit = {
-                        speed = it
-                        commits += it
-                    },
-                    onClose = { closed++ },
+                var scope by remember { mutableStateOf(SpeedApplyScope.CURRENT_MEDIA) }
+                var pitch by remember { mutableStateOf(true) }
+                PlayerSettingsSheetContent(
+                    state = PlayerSettingsState(
+                        item = video,
+                        isVideo = true,
+                        currentSpeed = 1f,
+                        brightnessValue = 0.5f,
+                        resizeIndex = 0,
+                        settings = AppSettings(speedScope = scope, speedPreservePitch = pitch),
+                        positionMs = { 0L },
+                        durationMs = { 60_000L },
+                    ),
+                    callbacks = PlayerSettingsCallbacks(
+                        onSpeedScopeChange = {
+                            scope = it
+                            selectedScope = it
+                        },
+                        onPreservePitchChange = {
+                            pitch = it
+                            preservePitch = it
+                        },
+                    ),
                 )
             }
         }
-        composeRule.onNodeWithText(speedScopeLabel).assertIsDisplayed()
-        val resetLabel = context.getString(R.string.player_speed_reset)
-        composeRule.onNodeWithText(resetLabel).assertIsNotEnabled()
-
-        composeRule.onNodeWithText("2x").performClick()
-        assertEquals(2f, commits.last(), 0.001f)
-
-        composeRule.onNodeWithText(resetLabel).performClick()
-        assertEquals(1f, commits.last(), 0.001f)
-
-        composeRule.onNodeWithContentDescription(
-            context.getString(R.string.player_speed_increase),
-        ).performClick()
-        assertEquals(1.05f, commits.last(), 0.001f)
-        composeRule.onNodeWithText("1.05x").assertIsDisplayed()
-
-        composeRule.onNodeWithText(context.getString(R.string.player_action_done)).performClick()
-        assertEquals(1, closed)
+        composeRule.onNodeWithText(context.getString(R.string.player_settings_title)).assertIsDisplayed()
+        val globalScopeLabel = context.getString(R.string.settings_speed_scope_global)
+        composeRule.onNode(hasText(globalScopeLabel) and isSelectable()).performScrollTo().performClick()
+        assertEquals(SpeedApplyScope.REMEMBER_GLOBALLY, selectedScope)
+        composeRule.onNode(hasText(globalScopeLabel) and isSelectable()).assertIsSelected()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.player_settings_speed_preserve_pitch))
+            .performScrollTo()
+            .performClick()
+        assertEquals(false, preservePitch)
     }
 
     @Test
@@ -209,33 +215,40 @@ class PlayerSheetsTest {
         composeRule.setContent {
             OneFrameTheme {
                 PlayerSettingsSheetContent(
-                    item = video,
-                    isVideo = true,
-                    positionMs = 0L,
-                    durationMs = 60_000L,
-                    brightnessValue = 0.5f,
-                    timerLabel = null,
-                    abRepeatEnabled = false,
-                    abRepeatState = com.liyifan.oneframe.domain.AbRepeatPolicy.start(),
-                    onStepFrame = { directions += it },
-                    onCaptureFrame = { captured++ },
-                    onToggleScreenRecording = { recorded++ },
-                    onSharePlaybackPosition = {},
+                    state = PlayerSettingsState(
+                        item = video,
+                        isVideo = true,
+                        currentSpeed = 1f,
+                        brightnessValue = 0.5f,
+                        resizeIndex = 0,
+                        positionMs = { 0L },
+                        durationMs = { 60_000L },
+                    ),
+                    callbacks = PlayerSettingsCallbacks(
+                        onStepFrame = { directions += it },
+                        onCaptureFrame = { captured++ },
+                        onToggleScreenRecording = { recorded++ },
+                        onSharePlaybackPosition = {},
+                    ),
                 )
             }
         }
         composeRule.onNodeWithText(context.getString(R.string.player_settings_capture))
+            .performScrollTo()
             .assertIsDisplayed()
             .performClick()
         assertEquals(1, captured)
         composeRule.onNodeWithText(context.getString(R.string.player_settings_frame_previous))
+            .performScrollTo()
             .assertIsDisplayed()
             .performClick()
         composeRule.onNodeWithText(context.getString(R.string.player_settings_frame_next))
+            .performScrollTo()
             .assertIsDisplayed()
             .performClick()
         assertEquals(listOf(-1, 1), directions)
         composeRule.onNodeWithText(context.getString(R.string.player_settings_record))
+            .performScrollTo()
             .assertIsDisplayed()
             .performClick()
         assertEquals(1, recorded)
@@ -249,15 +262,16 @@ class PlayerSheetsTest {
         composeRule.setContent {
             OneFrameTheme {
                 PlayerSettingsSheetContent(
-                    item = audio,
-                    isVideo = false,
-                    positionMs = 0L,
-                    durationMs = 60_000L,
-                    brightnessValue = 0.5f,
-                    timerLabel = null,
-                    abRepeatEnabled = false,
-                    abRepeatState = com.liyifan.oneframe.domain.AbRepeatPolicy.start(),
-                    onStepFrame = {},
+                    state = PlayerSettingsState(
+                        item = audio,
+                        isVideo = false,
+                        currentSpeed = 1f,
+                        brightnessValue = 0.5f,
+                        resizeIndex = 0,
+                        positionMs = { 0L },
+                        durationMs = { 60_000L },
+                    ),
+                    callbacks = PlayerSettingsCallbacks(onStepFrame = {}),
                 )
             }
         }
@@ -302,14 +316,16 @@ class PlayerSheetsTest {
         composeRule.setContent {
             OneFrameTheme {
                 PlayerSettingsSheetContent(
-                    item = video,
-                    isVideo = true,
-                    positionMs = 0L,
-                    durationMs = 60_000L,
-                    brightnessValue = 0.5f,
-                    timerLabel = null,
-                    abRepeatEnabled = false,
-                    abRepeatState = com.liyifan.oneframe.domain.AbRepeatPolicy.start(),
+                    state = PlayerSettingsState(
+                        item = video,
+                        isVideo = true,
+                        currentSpeed = 1f,
+                        brightnessValue = 0.5f,
+                        resizeIndex = 0,
+                        settings = AppSettings(abRepeatEnabled = false),
+                        positionMs = { 0L },
+                        durationMs = { 60_000L },
+                    ),
                 )
             }
         }
@@ -323,18 +339,21 @@ class PlayerSheetsTest {
         composeRule.setContent {
             OneFrameTheme {
                 PlayerSettingsSheetContent(
-                    item = video,
-                    isVideo = true,
-                    positionMs = 10_000L,
-                    durationMs = 60_000L,
-                    brightnessValue = 0.5f,
-                    timerLabel = null,
-                    abRepeatEnabled = true,
-                    abRepeatState = com.liyifan.oneframe.domain.AbRepeatPolicy.start(),
+                    state = PlayerSettingsState(
+                        item = video,
+                        isVideo = true,
+                        currentSpeed = 1f,
+                        brightnessValue = 0.5f,
+                        resizeIndex = 0,
+                        settings = AppSettings(abRepeatEnabled = true),
+                        positionMs = { 10_000L },
+                        durationMs = { 60_000L },
+                    ),
                 )
             }
         }
         composeRule.onNodeWithText(context.getString(R.string.player_ab_repeat_title))
+            .performScrollTo()
             .assertIsDisplayed()
     }
 
@@ -347,29 +366,35 @@ class PlayerSheetsTest {
         composeRule.setContent {
             OneFrameTheme {
                 PlayerSettingsSheetContent(
-                    item = video,
-                    isVideo = true,
-                    positionMs = 0L,
-                    durationMs = 60_000L,
-                    brightnessValue = 0.5f,
-                    timerLabel = null,
-                    abRepeatEnabled = false,
-                    abRepeatState = com.liyifan.oneframe.domain.AbRepeatPolicy.start(),
-                    onSelectResize = { resizeClicks++ },
-                    onTagsClick = { tagClicks++ },
-                    onOpenGlobalSettings = { globalClicks++ },
+                    state = PlayerSettingsState(
+                        item = video,
+                        isVideo = true,
+                        currentSpeed = 1f,
+                        brightnessValue = 0.5f,
+                        resizeIndex = 0,
+                        positionMs = { 0L },
+                        durationMs = { 60_000L },
+                    ),
+                    callbacks = PlayerSettingsCallbacks(
+                        onSelectResize = { resizeClicks++ },
+                        onTagsClick = { tagClicks++ },
+                        onOpenGlobalSettings = { globalClicks++ },
+                    ),
                 )
             }
         }
         composeRule.onNodeWithText(context.getString(R.string.player_settings_resize))
+            .performScrollTo()
             .assertIsDisplayed()
-            .performClick()
         composeRule.onNodeWithText(context.getString(R.string.player_resize_zoom))
+            .performScrollTo()
             .performClick()
         composeRule.onNodeWithText(context.getString(R.string.player_settings_tags))
+            .performScrollTo()
             .assertIsDisplayed()
             .performClick()
         composeRule.onNodeWithText(context.getString(R.string.player_settings_global))
+            .performScrollTo()
             .assertIsDisplayed()
             .performClick()
         assertEquals(1, resizeClicks)

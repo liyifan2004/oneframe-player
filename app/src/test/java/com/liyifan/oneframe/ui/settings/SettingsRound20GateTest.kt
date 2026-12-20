@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings.doubleTapStepColumns、DOUBLE_TAP_STEP_COLUMNS_DEFAULT 与 DOUBLE_TAP_STEP_COLUMNS_COMPACT；读取 ui/settings 下 SettingsScreen.kt、SettingsPlaybackPage.kt、SettingsGesturesPage.kt、SettingsOverviewContent.kt、SettingsComponents.kt、SettingsMissingMediaSection.kt、SettingsBackupSection.kt、SettingsLabelMappings.kt、SettingsThemeSection.kt 与 strings_settings 中英资源
-[OUTPUT]: 导出 SettingsRound20GateTest（倍速生效范围与双击步长等宽分段及窄宽/大字号降列纯规则与源码门禁、字幕概览含标签摘要与中英资源门禁、单向系统设置跳转 suppressPause=false 且结果型选择器保持抑制暂停门禁，共 3 个用例）
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsPlaybackPage.kt、SettingsGesturesPage.kt、SettingsLibraryPage.kt、SettingsThemeSection.kt、SettingsOverviewContent.kt、SettingsComponents.kt 与 ui/player 下 SpeedSheets.kt、PlayerSettingsGestureSection.kt 及 strings_settings 中英资源
+[OUTPUT]: 导出 SettingsRound20GateTest（软件设置不再重复倍速范围/双击步长/手势开关/长按倍速而由播放设置面板承载的源码门禁、字幕概览含标签摘要与中英资源门禁、单向系统设置跳转 suppressPause=false 且结果型选择器保持抑制暂停门禁，共 3 个用例）
 [POS]: test/ui/settings 的第二十轮验收回归门禁。锁定设置页分段芯片等宽与自适应列数、字幕摘要信息量与本地化、系统设置单向跳转不抑制后台暂停。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -35,55 +35,33 @@ class SettingsRound20GateTest {
     private fun stringValue(xml: String, name: String): String = Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
 
     @Test
-    fun speed_scope_and_double_tap_chips_are_equal_width_segmented_with_adaptive_columns() {
-        assertEquals(4, DOUBLE_TAP_STEP_COLUMNS_DEFAULT)
-        assertEquals(2, DOUBLE_TAP_STEP_COLUMNS_COMPACT)
-        assertEquals(4, doubleTapStepColumns(availableWidthDp = 320f, fontScale = 1f))
-        assertEquals(4, doubleTapStepColumns(availableWidthDp = 300f, fontScale = 1f))
-        assertEquals(2, doubleTapStepColumns(availableWidthDp = 299f, fontScale = 1f))
-        assertEquals(4, doubleTapStepColumns(availableWidthDp = 411f, fontScale = 1.29f))
-        assertEquals(2, doubleTapStepColumns(availableWidthDp = 411f, fontScale = 1.3f))
-        assertEquals(2, doubleTapStepColumns(availableWidthDp = 411f, fontScale = 2f))
-        assertEquals(4, doubleTapStepColumns(availableWidthDp = 411f, fontScale = Float.NaN))
-        assertEquals(4, doubleTapStepColumns(availableWidthDp = Float.NaN, fontScale = 1f))
-
+    fun playback_settings_are_not_duplicated_in_software_settings() {
         val playbackPage = rawSource("ui/settings/SettingsPlaybackPage.kt")
-        val speedStart = playbackPage.indexOf("item(key = \"speed-scope-card\"")
-        val speedEnd = playbackPage.indexOf("item(key = \"playback-switches-card\"", speedStart)
-        assertTrue("找不到倍速生效范围卡片", speedStart >= 0 && speedEnd > speedStart)
-        val speedBlock = playbackPage.substring(speedStart, speedEnd)
-        assertTrue(
-            "倍速生效范围必须用 BoxWithConstraints + shouldStackSpeedScopeChips 自适应等宽分段 ChoiceChip",
-            speedBlock.contains("BoxWithConstraints(") &&
-                speedBlock.contains("shouldStackSpeedScopeChips(") &&
-                speedBlock.contains("LocalDensity.current.fontScale") &&
-                !speedBlock.contains("expand =") &&
-                speedBlock.contains("Modifier.fillMaxWidth()") &&
-                Regex("""Modifier\s*\.weight\(1f\)""").containsMatchIn(speedBlock) &&
-                speedBlock.contains("Arrangement.spacedBy(AppSpacing.controlGap)") &&
-                !speedBlock.contains("FlowRow("),
-        )
         val gesturesPage = rawSource("ui/settings/SettingsGesturesPage.kt")
-        val doubleTapStart = gesturesPage.indexOf("val doubleTapTitle")
-        val doubleTapEnd = gesturesPage.indexOf("PlayerGestureSettingsSection(", doubleTapStart)
-        assertTrue("找不到双击步长选项块", doubleTapStart >= 0 && doubleTapEnd > doubleTapStart)
-        val doubleTapBlock = gesturesPage.substring(doubleTapStart, doubleTapEnd)
-        assertTrue(
-            "双击步长必须用 BoxWithConstraints + doubleTapStepColumns 等宽分段并降列避免截断",
-            doubleTapBlock.contains("BoxWithConstraints(") &&
-                doubleTapBlock.contains("doubleTapStepColumns(") &&
-                doubleTapBlock.contains("LocalDensity.current.fontScale") &&
-                !doubleTapBlock.contains("expand =") &&
-                doubleTapBlock.contains("modifier = Modifier.weight(1f)") &&
-                doubleTapBlock.contains("steps.chunked(columns)") &&
-                !doubleTapBlock.contains("FlowRow("),
-        )
+        val libraryPage = rawSource("ui/settings/SettingsLibraryPage.kt")
         val components = rawSource("ui/settings/SettingsComponents.kt")
-        assertTrue(
-            "doubleTapStepColumns 复用 shouldStackSpeedScopeChips 的字体倍率与窄宽阈值",
-            components.contains("internal fun doubleTapStepColumns(") &&
-                components.contains("import com.liyifan.oneframe.ui.player.shouldStackSpeedScopeChips") &&
-                components.contains("if (shouldStackSpeedScopeChips(availableWidthDp, fontScale))"),
+        assertFalse(
+            "软件设置播放页不再包含倍速生效范围卡片",
+            playbackPage.contains("speed-scope-card") ||
+                playbackPage.contains("settings_speed_scope_title") ||
+                playbackPage.contains("onSpeedScopeSelect"),
+        )
+        assertFalse(
+            "软件设置手势页不再包含双击步长与手势开关，仅保留触觉反馈",
+            gesturesPage.contains("doubleTapStepColumns") ||
+                gesturesPage.contains("settings_double_tap_title") ||
+                gesturesPage.contains("onGestureHorizontalSeekChange") ||
+                !gesturesPage.contains("PlayerGestureSettingsSection(") ||
+                !gesturesPage.contains("onHapticsEnabledChange"),
+        )
+        assertFalse(
+            "软件设置媒体库页不再包含长按倍速档位",
+            libraryPage.contains("LongPressInfoRow") ||
+                libraryPage.contains("settings_long_press_speed_title"),
+        )
+        assertFalse(
+            "SettingsComponents 不再保留长按倍速行与双击步长列数规则",
+            components.contains("LongPressInfoRow") || components.contains("doubleTapStepColumns"),
         )
         val themeSection = rawSource("ui/settings/SettingsThemeSection.kt")
         assertTrue(
@@ -91,6 +69,35 @@ class SettingsRound20GateTest {
             !themeSection.contains("expand =") &&
                 themeSection.contains(".weight(1f)") &&
                 themeSection.contains("Row("),
+        )
+    }
+
+    @Test
+    fun player_settings_panel_carries_migrated_playback_controls() {
+        val speedSection = rawSource("ui/player/SpeedSheets.kt")
+        assertTrue(
+            "播放设置速度分区承载倍速滑杆、倍速生效范围分段与保持音高开关",
+            speedSection.contains("PlayerSettingsSegmentedRow(") &&
+                speedSection.contains("R.string.settings_speed_scope_title") &&
+                speedSection.contains("SpeedApplyScope.CURRENT_MEDIA") &&
+                speedSection.contains("SpeedApplyScope.REMEMBER_GLOBALLY"),
+        )
+        assertTrue(
+            "速度分区保留保持音高开关",
+            speedSection.contains("PlayerSettingsSwitchRow(") &&
+                speedSection.contains("R.string.player_settings_speed_preserve_pitch"),
+        )
+        val gestureSection = rawSource("ui/player/PlayerSettingsGestureSection.kt")
+        assertTrue(
+            "播放设置手势分区承载手势开关、长按倍速档位、双击步长与旋转过渡分段",
+            gestureSection.contains("R.string.player_settings_gesture_step_seek_title") &&
+                gestureSection.contains("SettingsCodec.LONG_PRESS_SPEED_OPTIONS") &&
+                gestureSection.contains("SettingsCodec.DOUBLE_TAP_STEPS_MS"),
+        )
+        assertTrue(
+            "手势分区包含旋转过渡与重置引导",
+            gestureSection.contains("RotationTransition.INSTANT") &&
+                gestureSection.contains("R.string.player_settings_gesture_guide_reset_title"),
         )
     }
 

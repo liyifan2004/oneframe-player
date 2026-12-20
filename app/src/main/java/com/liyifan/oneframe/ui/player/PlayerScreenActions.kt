@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SleepTimerOption、SpeedScopePolicy、VolumeGainPolicy）、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components（appWindowSize、isTelevisionUi）、R.string.player_* 资源、kotlinx.coroutines（CoroutineScope、Dispatchers、launch、withContext）与同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerCoordinator、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、PlayerEqualizerActions、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerAutoAdvanceController、PlayerBrightnessStorage、PlayerTrackPreferenceStorage、TrackFingerprint、PlayerTrackUiState、abRepeatEndLoopTargetMs、canApplyPlayerOrientation
 [OUTPUT]: 导出 PlayerScreenActions（含 onEqualizerBandPreview、onEqualizerBandChange、persistBrightness/onBrightnessCommit、disableIncognito、onTrackSelectionFailed 等）、AB_LOOP_SEEK_THROTTLE_MS（250ms）与 abRepeatErrorMessage(context, error)
-[POS]: ui/player 的播放页动作集合。PlayerScreen 以稳定键 remember 构造并注入 scope、亮度/轨道偏好存储与轨道状态 provider；seekTo 展示的快退/快进 HUD 标记 mirrorInRtl 供 RTL 镜像图标方向（与步进按钮及横滑 HUD 一致）；全屏方向切换经 canApplyPlayerOrientation 统一判定紧凑手机、TV、多窗口与 PiP，不可用时不静默并弹 HUD；后台自动连播准备媒体后记录已处理 playRequestId，同一媒体重播/单曲循环经 shouldClearPlaybackForNextItem 判定跳过清理外挂字幕与轨道覆盖，切换到不同媒体仍清理；会话方向覆盖经 onSessionOrientationChange 写回 ViewModel 且 TV 不切换方向；中心播放对 UI 结束态或播放器 STATE_ENDED 统一经 replayCurrent 重新准备从 0 播放；replayCurrent 与 retryCurrent 请求新 playRequestId 前先 applyEnded(false) 并清除 endedBySleepTimer，结束遮罩不残留；睡眠定时改用 PlayerSleepTimerCoordinator；倍速/无痕/触觉实时读取设置仓库；切歌写入轨道指纹、切字幕写入指纹或关闭标志；失败切换经 onTrackSelectionFailed 提示；播放结束先由 abRepeatEndLoopTargetMs 判定 A-B 回环回 A（定时播完除外），否则委托 PlayerAutoAdvanceController，showEndedState 在定时播完停止时保留定时停止 HUD；画面比例经 selectResize 按模式下标直接选择并拒绝音频/越界请求（cycleResize 保留循环切换）；togglePlayPause 单次触觉并同步 isPlaying/playWhenReady；亮度变更/手势提交经 PlayerBrightnessWriteCoordinator 以持久化代际合并串行写入并丢弃过期在途写入，跟随系统以代际清除并异步读系统亮度防旧值覆盖；音量变更 HUD 归零时显示静音文案与 AppIcons.VolumeX；disableIncognito 关闭无痕并提示；弹层单源 activeSheet，设置弹层内切到亮度/定时/音轨/队列时经 switchSheetAfterCurrentCloses 登记 pendingSheet 先关旧再开。
+[POS]: ui/player 的播放页动作集合。PlayerScreen 以稳定键 remember 构造并注入 scope、亮度/轨道偏好存储与轨道状态 provider；seekTo 展示的快退/快进 HUD 标记 mirrorInRtl 供 RTL 镜像图标方向（与步进按钮及横滑 HUD 一致）；全屏方向切换经 canApplyPlayerOrientation 统一判定紧凑手机、TV、多窗口与 PiP，不可用时不静默并弹 HUD；后台自动连播准备媒体后记录已处理 playRequestId，同一媒体重播/单曲循环经 shouldClearPlaybackForNextItem 判定跳过清理外挂字幕与轨道覆盖，切换到不同媒体仍清理；会话方向覆盖经 onSessionOrientationChange 写回 ViewModel 且 TV 不切换方向；中心播放对 UI 结束态或播放器 STATE_ENDED 统一经 replayCurrent 重新准备从 0 播放；replayCurrent 与 retryCurrent 请求新 playRequestId 前先 applyEnded(false) 并清除 endedBySleepTimer，结束遮罩不残留；睡眠定时改用 PlayerSleepTimerCoordinator；倍速写入统一经 PlaybackSpeedPolicy.playbackParameters 并按设置仓库 speedPreservePitch 决定是否保持音高，onSpeedPreservePitchChange 切换后立即重放当前倍速；无痕/触觉实时读取设置仓库；切歌写入轨道指纹、切字幕写入指纹或关闭标志；失败切换经 onTrackSelectionFailed 提示；播放结束先由 abRepeatEndLoopTargetMs 判定 A-B 回环回 A（定时播完除外），否则委托 PlayerAutoAdvanceController，showEndedState 在定时播完停止时保留定时停止 HUD；画面比例经 selectResize 按模式下标直接选择并拒绝音频/越界请求（cycleResize 保留循环切换）；togglePlayPause 单次触觉并同步 isPlaying/playWhenReady；亮度变更/手势提交经 PlayerBrightnessWriteCoordinator 以持久化代际合并串行写入并丢弃过期在途写入，跟随系统以代际清除并异步读系统亮度防旧值覆盖；音量变更 HUD 归零时显示静音文案与 AppIcons.VolumeX；disableIncognito 关闭无痕并提示；弹层单源 activeSheet，底部倍速按钮与顶部设置按钮共用同一播放设置面板，设置面板内不再切换到其他弹层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -103,7 +103,10 @@ internal class PlayerScreenActions(
     private fun restoreLongPressSpeedIfNeeded() {
         if (ui.longPressHolding) {
             ui.applyLongPressHolding(false)
-            player.setPlaybackSpeed(itemUi.speed)
+            player.playbackParameters = PlaybackSpeedPolicy.playbackParameters(
+                speed = itemUi.speed,
+                preservePitch = settingsRepository.settings.value.speedPreservePitch,
+            )
         }
     }
 
@@ -209,10 +212,23 @@ internal class PlayerScreenActions(
         val clamped = PlaybackSpeedPolicy.clamp(newSpeed)
         itemUi.applySpeed(clamped)
         if (!ui.longPressHolding) {
-            player.setPlaybackSpeed(clamped)
+            player.playbackParameters = PlaybackSpeedPolicy.playbackParameters(
+                speed = clamped,
+                preservePitch = settingsRepository.settings.value.speedPreservePitch,
+            )
         }
         if (persist && SpeedScopePolicy.shouldPersistSelectedSpeed(settingsRepository.settings.value.speedScope)) {
             settingsRepository.setRememberedSpeed(clamped)
+        }
+    }
+
+    val onSpeedPreservePitchChange: (Boolean) -> Unit = { enabled ->
+        settingsRepository.setSpeedPreservePitch(enabled)
+        if (!ui.longPressHolding) {
+            player.playbackParameters = PlaybackSpeedPolicy.playbackParameters(
+                speed = itemUi.speed,
+                preservePitch = settingsRepository.settings.value.speedPreservePitch,
+            )
         }
     }
 
@@ -472,9 +488,10 @@ internal class PlayerScreenActions(
         autoAdvanceController.onPlaybackEnded(ui.endedBySleepTimer)
     }
 
+    /** 底部倍速按钮与顶部设置按钮共用同一播放设置面板，首个分区即为播放速度。 */
     val openSpeedSheet: () -> Unit = openSpeed@{
         if (ui.isControlsLocked) return@openSpeed
-        ui.openSheet(PlayerSheet.SPEED)
+        ui.openSheet(PlayerSheet.SETTINGS)
         touchControls()
     }
 
@@ -497,12 +514,6 @@ internal class PlayerScreenActions(
     val openTracksSheet: () -> Unit = openTracks@{
         if (ui.isControlsLocked) return@openTracks
         ui.openSheet(PlayerSheet.TRACKS)
-        touchControls()
-    }
-
-    val openBrightnessSheet: () -> Unit = openBrightness@{
-        if (ui.isControlsLocked) return@openBrightness
-        ui.openSheet(PlayerSheet.BRIGHTNESS)
         touchControls()
     }
 
@@ -543,12 +554,6 @@ internal class PlayerScreenActions(
         touchControls()
     }
 
-    val closeSpeedSheet: () -> Unit = {
-        applySpeed(itemUi.speed, true)
-        ui.closeSheet(PlayerSheet.SPEED)
-        finishSheetDismiss()
-    }
-
     val closeVolumeSheet: () -> Unit = {
         settingsRepository.setAppVolumeLevel(ui.volumeLevel)
         ui.closeSheet(PlayerSheet.VOLUME)
@@ -557,11 +562,6 @@ internal class PlayerScreenActions(
 
     val closeTracksSheet: () -> Unit = {
         ui.closeSheet(PlayerSheet.TRACKS)
-        finishSheetDismiss()
-    }
-
-    val closeBrightnessSheet: () -> Unit = {
-        ui.closeSheet(PlayerSheet.BRIGHTNESS)
         finishSheetDismiss()
     }
 
@@ -584,30 +584,6 @@ internal class PlayerScreenActions(
     val closeSettingsSheet: () -> Unit = {
         ui.closeSheet(PlayerSheet.SETTINGS)
         finishSheetDismiss()
-    }
-
-    val openBrightnessSheetFromSettings: () -> Unit = openBrightnessFromSettings@{
-        if (ui.isControlsLocked) return@openBrightnessFromSettings
-        ui.switchSheetAfterCurrentCloses(PlayerSheet.BRIGHTNESS)
-        touchControls()
-    }
-
-    val openTimerSheetFromSettings: () -> Unit = openTimerFromSettings@{
-        if (ui.isControlsLocked) return@openTimerFromSettings
-        ui.switchSheetAfterCurrentCloses(PlayerSheet.TIMER)
-        touchControls()
-    }
-
-    val openTracksSheetFromSettings: () -> Unit = openTracksFromSettings@{
-        if (ui.isControlsLocked) return@openTracksFromSettings
-        ui.switchSheetAfterCurrentCloses(PlayerSheet.TRACKS)
-        touchControls()
-    }
-
-    val openQueueSheetFromSettings: () -> Unit = openQueueFromSettings@{
-        if (ui.isControlsLocked) return@openQueueFromSettings
-        ui.switchSheetAfterCurrentCloses(PlayerSheet.QUEUE)
-        touchControls()
     }
 
     val onSpeedPreview: (Float) -> Unit = { option -> applySpeed(option, false) }

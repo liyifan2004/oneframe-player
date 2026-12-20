@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/MaterialTheme、foundation FlowRow/selectable/selectableGroup/clickable/background/verticalScroll/rememberScrollState、foundation.interaction.MutableInteractionSource、图标 AppIcons.Check/Remove/Add、ui.components（AppFocusIconButton、ChoiceChip、appFocusRing）、ui.theme（AppSpacing、Spacing、appColors、appSliderColors、tabular）、ui.res.stringResource、ui.semantics（contentDescription、heading、semantics、stateDescription）、R.string.player_* 资源、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
-[OUTPUT]: 导出 BrightnessSheetContent、SleepTimerSheetContent 与文件内私有 TimerOptionRow、CustomDurationSection、CustomStepButton、亮度常量与 stepBrightness
-[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.05 步进滑杆（百分比 stateDescription 与本地化范围文案 player_brightness_range_format 引用 BRIGHTNESS_MIN/MAX）、selectableGroup 预设芯片组（25/50/75/100%）与跟随系统/完成；定时弹层渲染 selectableGroup 内的可选中定时行与自定义时长标题行（经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环，选中勾选图标仅装饰，不重复 contentDescription；自定义时长的选中 stateDescription 挂在可选 radio 标题行上并并入同一单选组；定时时长与自定义激活分钟数文案使用 tabular() 等宽数字）、自定义时长 −5/+5 步进（带当前分钟数 stateDescription）与开始按钮、强调色选中态与关闭定时操作；标题带 heading 语义，分钟数与自定义时长文案经 plurals 资源，全部文案取自字符串资源。亮度滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环，自定义时长步进按钮与自定义步进按钮复用 AppFocusIconButton；关闭定时行作为非破坏性操作使用 textPrimary 而非 error。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
+[INPUT]: 依赖 Compose Material3 MaterialTheme、foundation（selectable/selectableGroup/clickable/background/verticalScroll/rememberScrollState）、foundation.interaction.MutableInteractionSource、图标 AppIcons.Check/Remove/Add、ui.components.AppFocusIconButton、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res（pluralStringResource、stringResource）、ui.semantics（heading、semantics、stateDescription）、R.string 与 plural 的 player_timer_* 资源、domain（SleepTimerOption、SleepTimerPolicy）与同包 PlayerSheetCommon.SheetTextAction
+[OUTPUT]: 导出 SleepTimerSheetContent 与文件内私有 TimerOptionRow、CustomDurationSection、CustomStepButton
+[POS]: ui/player 弹层集合的定时层（亮度改为播放设置面板内联滑杆后，亮度独立弹层与 stepBrightness 已删除）。定时弹层渲染 selectableGroup 内的可选中定时行与自定义时长标题行（经 rememberAppFocusIndicationForShape(extraSmall) 对齐形状焦点环，选中勾选图标仅装饰，不重复 contentDescription；自定义时长的选中 stateDescription 挂在可选 radio 标题行上并并入同一单选组；定时时长与自定义激活分钟数文案使用 tabular() 等宽数字）、自定义时长 −5/+5 步进（带当前分钟数 stateDescription）与开始按钮、强调色选中态与关闭定时操作；标题带 heading 语义，分钟数与自定义时长文案经 plurals 资源，全部文案取自字符串资源；关闭定时行作为非破坏性操作使用 textPrimary 而非 error。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,8 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,7 +39,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -51,8 +47,6 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
-import com.liyifan.oneframe.ui.components.ChoiceChip
-import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -60,143 +54,8 @@ import com.liyifan.oneframe.ui.theme.AppList
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.appSliderColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
-import kotlin.math.abs
-import kotlin.math.roundToInt
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun BrightnessSheetContent(
-    brightness: Float,
-    onBrightnessChange: (Float) -> Unit,
-    onFollowSystem: () -> Unit,
-    onClose: () -> Unit,
-) {
-    val clampedBrightness = brightness.coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
-    val percentLabel = formatBrightnessPercent(clampedBrightness)
-    val sliderDescription = stringResource(R.string.player_brightness_slider_description)
-    val sliderInteractionSource = remember { MutableInteractionSource() }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(
-                start = AppSpacing.sheetHorizontal,
-                end = AppSpacing.sheetHorizontal,
-                bottom = AppSpacing.sheetBottom,
-            ),
-    ) {
-        Text(
-            text = stringResource(R.string.player_brightness_title),
-            style = MaterialTheme.typography.titleLarge,
-            color = appColors.textPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(Modifier.height(AppSpacing.tightGap))
-        Text(
-            text = stringResource(R.string.player_brightness_description),
-            style = MaterialTheme.typography.bodySmall,
-            color = appColors.textTertiary,
-        )
-        Spacer(Modifier.height(AppSpacing.sectionGap))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Text(
-                text = percentLabel,
-                style = MaterialTheme.typography.displaySmall.tabular(),
-                color = appColors.textPrimary,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = stringResource(
-                    R.string.player_brightness_range_format,
-                    formatBrightnessPercent(BRIGHTNESS_MIN),
-                    formatBrightnessPercent(BRIGHTNESS_MAX),
-                ),
-                style = MaterialTheme.typography.labelMedium.tabular(),
-                color = appColors.textSecondary,
-                modifier = Modifier.padding(bottom = Spacing.s4),
-            )
-        }
-        Slider(
-            value = clampedBrightness,
-            onValueChange = { raw ->
-                onBrightnessChange(stepBrightness(raw))
-            },
-            valueRange = BRIGHTNESS_MIN..BRIGHTNESS_MAX,
-            colors = appSliderColors(),
-            interactionSource = sliderInteractionSource,
-            modifier = Modifier
-                .fillMaxWidth()
-                .appFocusRing(interactionSource = sliderInteractionSource)
-                .semantics {
-                    contentDescription = sliderDescription
-                    stateDescription = percentLabel
-                },
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.s4),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = formatBrightnessPercent(BRIGHTNESS_MIN),
-                style = MaterialTheme.typography.labelSmall.tabular(),
-                color = appColors.textTertiary,
-            )
-            Text(
-                text = formatBrightnessPercent(BRIGHTNESS_MAX),
-                style = MaterialTheme.typography.labelSmall.tabular(),
-                color = appColors.textTertiary,
-            )
-        }
-        Spacer(Modifier.height(AppSpacing.blockGap))
-        FlowRow(
-            modifier = Modifier.selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-        ) {
-            BRIGHTNESS_PRESETS.forEach { option ->
-                ChoiceChip(
-                    text = formatBrightnessPercent(option),
-                    selected = abs(option - clampedBrightness) < 0.005f,
-                    onClick = { onBrightnessChange(option) },
-                )
-            }
-        }
-        Spacer(Modifier.height(AppSpacing.blockGap))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SheetTextAction(
-                text = stringResource(R.string.player_follow_system_brightness),
-                enabled = true,
-                onClick = onFollowSystem,
-            )
-            Spacer(Modifier.weight(1f))
-            SheetTextAction(
-                text = stringResource(R.string.player_action_done),
-                enabled = true,
-                onClick = onClose,
-            )
-        }
-    }
-}
-
-private const val BRIGHTNESS_MIN = 0.01f
-private const val BRIGHTNESS_MAX = 1f
-private val BRIGHTNESS_PRESETS: List<Float> = listOf(0.25f, 0.5f, 0.75f, 1f)
-
-private fun stepBrightness(raw: Float): Float {
-    val clamped = raw.coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
-    return ((clamped * 100f).roundToInt() / 100f).coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
-}
 
 @Composable
 fun SleepTimerSheetContent(

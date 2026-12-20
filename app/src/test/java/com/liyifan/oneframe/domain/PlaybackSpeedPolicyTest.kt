@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.PlaybackSpeedPolicy
-[OUTPUT]: 导出 PlaybackSpeedPolicyTest（倍速范围、细调步进、预设磁吸、长按临时倍速与格式化测试）
+[OUTPUT]: 导出 PlaybackSpeedPolicyTest（倍速范围、细调步进、预设磁吸、长按临时倍速、保持音高播放参数与格式化测试）
 [POS]: domain 层播放速度规则的单元测试。锁定 0.25x–4x 范围、0.05x 微调、预设磁吸、长按 2x 与恢复原速。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -42,6 +42,19 @@ class PlaybackSpeedPolicyTest {
         assertEquals(2f, PlaybackSpeedPolicy.effectiveSpeed(1.5f, isLongPressHolding = true), 0.0001f)
         assertEquals(1.5f, PlaybackSpeedPolicy.effectiveSpeed(1.5f, isLongPressHolding = false), 0.0001f)
         assertEquals(2f, PlaybackSpeedPolicy.effectiveSpeed(2f, isLongPressHolding = true), 0.0001f)
+    }
+
+    @Test
+    fun playbackParameters_keeps_pitch_or_follows_speed() {
+        val kept = PlaybackSpeedPolicy.playbackParameters(1.5f, preservePitch = true)
+        assertEquals(1.5f, kept.speed, 0.0001f)
+        assertEquals(1f, kept.pitch, 0.0001f)
+        val following = PlaybackSpeedPolicy.playbackParameters(1.5f, preservePitch = false)
+        assertEquals(1.5f, following.speed, 0.0001f)
+        assertEquals(1.5f, following.pitch, 0.0001f)
+        val clamped = PlaybackSpeedPolicy.playbackParameters(8f, preservePitch = false)
+        assertEquals(4f, clamped.speed, 0.0001f)
+        assertEquals(4f, clamped.pitch, 0.0001f)
     }
 
     @Test

@@ -1,302 +1,81 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/MaterialTheme、foundation FlowRow/BoxWithConstraints/Surface/selectableGroup/interaction.MutableInteractionSource 与 CircleShape、ui.platform.LocalDensity、图标 AppIcons.Remove/Add、ui.components（AppFocusIconButton、ChoiceChip、appFocusRing）、ui.theme（AppSpacing、Spacing、appColors、appSliderColors、tabular）、ui.res.stringResource、ui.semantics（contentDescription、heading、semantics、stateDescription）、同包 shouldStackSpeedScopeChips、R.string.player_* 资源、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
-[OUTPUT]: 导出 SpeedSheetContent（倍速弹层内容）与文件内私有 RoundStepButton
-[POS]: ui/player 弹层集合的倍速调节层。展示当前倍速作用域标签、±0.05x 步进按钮（AppFocusIconButton，带当前倍速 stateDescription 使读屏反馈改值）、经 PlaybackSpeedPolicy.snapToPreset 磁吸的滑杆（contentDescription 与格式化 stateDescription 避免读原始浮点）、selectableGroup 预设 ChoiceChip 与恢复 1x/完成；标题与作用域标题带 heading 语义；滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环；作用域 ChoiceChip 经 BoxWithConstraints 与 shouldStackSpeedScopeChips 在大字号或窄宽时改为单列 fillMaxWidth 等宽排布，常规宽度保持并排等宽两列且标签最多三行不截断。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
+[INPUT]: 依赖 Compose runtime（Composable、getValue、mutableFloatStateOf、remember、setValue）、ui.res.stringResource、domain（AppSettings、PlaybackSpeedPolicy、SpeedApplyScope）、ui.components.AppSliderOptions、同包 PlayerSettingsSection、PlayerSettingsDivider、PlayerSettingsSliderRow、PlayerSettingsSegmentedRow、PlayerSettingsSwitchRow 与 R.string 的 player_playback_speed、player_settings_speed_*、player_speed_slider_description、settings_speed_scope_* 资源
+[OUTPUT]: 导出 internal 可组合 PlayerSpeedSection（播放设置面板的播放速度分区：当前倍速滑杆、倍速生效范围分段与保持音高开关）
+[POS]: ui/player 播放设置面板的首个分区，由 PlayerSettingsSheetContent 调用。独立倍速弹层已删除，倍速生效范围只在播放设置面板出现；滑杆沿用 PlaybackSpeedPolicy 范围与预设吸附，松手提交回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.SpeedApplyScope
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
-import com.liyifan.oneframe.ui.components.ChoiceChip
-import com.liyifan.oneframe.ui.components.appFocusRing
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppIconSize
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.appSliderColors
-import com.liyifan.oneframe.ui.theme.tabular
-import kotlin.math.abs
+import com.liyifan.oneframe.ui.components.AppSliderOptions
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SpeedSheetContent(
+internal fun PlayerSpeedSection(
     currentSpeed: Float,
-    speedScopeLabel: String,
-    speedScope: SpeedApplyScope = SpeedApplyScope.REMEMBER_GLOBALLY,
-    onSpeedScopeChange: (SpeedApplyScope) -> Unit = {},
-    onPreview: (Float) -> Unit,
-    onCommit: (Float) -> Unit,
-    onClose: () -> Unit,
+    settings: AppSettings,
+    callbacks: PlayerSettingsCallbacks,
 ) {
     var draftSpeed by remember(currentSpeed) { mutableFloatStateOf(currentSpeed) }
-    fun preview(value: Float) {
-        val clamped = PlaybackSpeedPolicy.clamp(value)
-        draftSpeed = clamped
-        onPreview(clamped)
-    }
-    val canReset = abs(draftSpeed - 1f) > 0.005f
-    val sliderInteractionSource = remember { MutableInteractionSource() }
-    val speedSliderDescription = stringResource(R.string.player_speed_slider_description)
-    val speedStateDescription = stringResource(
-        R.string.player_hud_speed,
-        PlaybackSpeedPolicy.format(draftSpeed),
+    val sliderDescription = stringResource(R.string.player_speed_slider_description)
+    val scopeDescription = stringResource(
+        if (settings.speedScope == SpeedApplyScope.CURRENT_MEDIA) {
+            R.string.settings_speed_scope_current_subtitle
+        } else {
+            R.string.settings_speed_scope_global_subtitle
+        },
     )
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(
-                start = AppSpacing.sheetHorizontal,
-                end = AppSpacing.sheetHorizontal,
-                bottom = AppSpacing.sheetBottom,
+    PlayerSettingsSection(title = stringResource(R.string.player_playback_speed)) {
+        PlayerSettingsSliderRow(
+            spec = PlayerSettingsSliderSpec(
+                title = stringResource(R.string.player_settings_speed_current),
+                description = stringResource(R.string.player_settings_speed_current_desc),
+                valueLabel = PlaybackSpeedPolicy.format(draftSpeed),
+                value = draftSpeed,
+                options = AppSliderOptions(
+                    valueRange = PlaybackSpeedPolicy.MIN_SPEED..PlaybackSpeedPolicy.MAX_SPEED,
+                    contentDescription = sliderDescription,
+                    onValueChangeFinished = { callbacks.onSpeedCommit(draftSpeed) },
+                ),
             ),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.player_playback_speed),
-                style = MaterialTheme.typography.titleLarge,
-                color = appColors.textPrimary,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() },
-            )
-            Surface(
-                shape = CircleShape,
-                color = appColors.accentContainer,
-            ) {
-                Text(
-                    text = speedScopeLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = appColors.onAccentContainer,
-                    modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
-                )
-            }
-        }
-        Spacer(Modifier.height(AppSpacing.tightGap))
-        Text(
-            text = stringResource(R.string.player_speed_description),
-            style = MaterialTheme.typography.bodySmall,
-            color = appColors.textTertiary,
+            onValueChange = { raw ->
+                val snapped = PlaybackSpeedPolicy.snapToPreset(raw)
+                draftSpeed = snapped
+                callbacks.onSpeedPreview(snapped)
+            },
         )
-        Spacer(Modifier.height(AppSpacing.sectionGap))
-        PlayerSheetSectionTitle(text = stringResource(R.string.settings_speed_scope_title))
-        Spacer(Modifier.height(Spacing.s8))
-        val fontScale = LocalDensity.current.fontScale
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .selectableGroup(),
-        ) {
-            val stackScopeChips = shouldStackSpeedScopeChips(
-                availableWidthDp = maxWidth.value,
-                fontScale = fontScale,
-            )
-            val currentScopeLabel = stringResource(R.string.settings_speed_scope_current)
-            val globalScopeLabel = stringResource(R.string.settings_speed_scope_global)
-            if (stackScopeChips) {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-                    ChoiceChip(
-                        text = currentScopeLabel,
-                        selected = speedScope == SpeedApplyScope.CURRENT_MEDIA,
-                        onClick = { onSpeedScopeChange(SpeedApplyScope.CURRENT_MEDIA) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    ChoiceChip(
-                        text = globalScopeLabel,
-                        selected = speedScope == SpeedApplyScope.REMEMBER_GLOBALLY,
-                        onClick = { onSpeedScopeChange(SpeedApplyScope.REMEMBER_GLOBALLY) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
-                ) {
-                    ChoiceChip(
-                        text = currentScopeLabel,
-                        selected = speedScope == SpeedApplyScope.CURRENT_MEDIA,
-                        onClick = { onSpeedScopeChange(SpeedApplyScope.CURRENT_MEDIA) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    ChoiceChip(
-                        text = globalScopeLabel,
-                        selected = speedScope == SpeedApplyScope.REMEMBER_GLOBALLY,
-                        onClick = { onSpeedScopeChange(SpeedApplyScope.REMEMBER_GLOBALLY) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(AppSpacing.sectionGap))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            RoundStepButton(
-                icon = AppIcons.Remove,
-                contentDescription = stringResource(R.string.player_speed_decrease),
-                stateDescription = speedStateDescription,
-                onClick = {
-                    val next = PlaybackSpeedPolicy.stepDown(draftSpeed)
-                    preview(next)
-                    onCommit(next)
-                },
-            )
-            Text(
-                text = PlaybackSpeedPolicy.format(draftSpeed),
-                style = MaterialTheme.typography.displaySmall.tabular(),
-                color = appColors.textPrimary,
-            )
-            RoundStepButton(
-                icon = AppIcons.Add,
-                contentDescription = stringResource(R.string.player_speed_increase),
-                stateDescription = speedStateDescription,
-                onClick = {
-                    val next = PlaybackSpeedPolicy.stepUp(draftSpeed)
-                    preview(next)
-                    onCommit(next)
-                },
-            )
-        }
-        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-        Slider(
-            value = draftSpeed,
-            onValueChange = { preview(PlaybackSpeedPolicy.snapToPreset(it)) },
-            onValueChangeFinished = { onCommit(draftSpeed) },
-            valueRange = PlaybackSpeedPolicy.MIN_SPEED..PlaybackSpeedPolicy.MAX_SPEED,
-            colors = appSliderColors(),
-            interactionSource = sliderInteractionSource,
-            modifier = Modifier
-                .fillMaxWidth()
-                .appFocusRing(interactionSource = sliderInteractionSource)
-                .semantics {
-                    contentDescription = speedSliderDescription
-                    stateDescription = speedStateDescription
-                },
+        PlayerSettingsDivider()
+        PlayerSettingsSegmentedRow(
+            title = stringResource(R.string.settings_speed_scope_title),
+            description = scopeDescription,
+            options = listOf(
+                PlayerSettingsSegment(
+                    value = SpeedApplyScope.CURRENT_MEDIA,
+                    label = stringResource(R.string.settings_speed_scope_current),
+                ),
+                PlayerSettingsSegment(
+                    value = SpeedApplyScope.REMEMBER_GLOBALLY,
+                    label = stringResource(R.string.settings_speed_scope_global),
+                ),
+            ),
+            selected = settings.speedScope,
+            onSelect = callbacks.onSpeedScopeChange,
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.s4),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = PlaybackSpeedPolicy.format(PlaybackSpeedPolicy.MIN_SPEED),
-                style = MaterialTheme.typography.labelSmall.tabular(),
-                color = appColors.textTertiary,
-            )
-            Text(
-                text = PlaybackSpeedPolicy.format(PlaybackSpeedPolicy.MAX_SPEED),
-                style = MaterialTheme.typography.labelSmall.tabular(),
-                color = appColors.textTertiary,
-            )
-        }
-        Spacer(Modifier.height(AppSpacing.blockGap))
-        FlowRow(
-            modifier = Modifier.selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-        ) {
-            PlaybackSpeedPolicy.PRESET_SPEEDS.forEach { option ->
-                ChoiceChip(
-                    text = PlaybackSpeedPolicy.format(option),
-                    selected = abs(option - draftSpeed) < 0.005f,
-                    onClick = {
-                        preview(option)
-                        onCommit(option)
-                    },
-                )
-            }
-        }
-        Spacer(Modifier.height(AppSpacing.blockGap))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SheetTextAction(
-                text = stringResource(R.string.player_speed_reset),
-                enabled = canReset,
-                onClick = {
-                    preview(1f)
-                    onCommit(1f)
-                },
-            )
-            Spacer(Modifier.weight(1f))
-            SheetTextAction(
-                text = stringResource(R.string.player_action_done),
-                enabled = true,
-                onClick = onClose,
-            )
-        }
-    }
-}
-
-@Composable
-private fun RoundStepButton(
-    icon: ImageVector,
-    contentDescription: String,
-    stateDescription: String,
-    onClick: () -> Unit,
-) {
-    AppFocusIconButton(
-        onClick = onClick,
-        modifier = Modifier
-            .size(AppComponentTokens.IconButtonSize)
-            .clip(CircleShape)
-            .background(appColors.surfaceElevated)
-            .semantics { this.stateDescription = stateDescription },
-        focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = appColors.textPrimary,
-            modifier = Modifier.size(AppIconSize.s24),
+        PlayerSettingsDivider()
+        PlayerSettingsSwitchRow(
+            title = stringResource(R.string.player_settings_speed_preserve_pitch),
+            description = stringResource(R.string.player_settings_speed_preserve_pitch_desc),
+            checked = settings.speedPreservePitch,
+            onCheckedChange = callbacks.onPreservePitchChange,
         )
     }
 }
