@@ -16,44 +16,47 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-class FolderControlsStructureTest {
-    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
-    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+private val controlsWorkingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+private val controlsMainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(controlsWorkingDir) }
 
-    private fun rawCodeOf(relativePath: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-        KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath
-    }.readText(Charsets.UTF_8)
+private fun rawCodeOf(relativePath: String): String {
+    if (relativePath == "ui/folder/FolderScreen.kt") return KotlinSourceScanner.folderScreenSource(controlsMainJavaDir, mask = false)
+    return KotlinSourceScanner.kotlinSources(controlsMainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, controlsMainJavaDir) == relativePath }
+        .readText(Charsets.UTF_8)
+}
 
-    private fun codeOf(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawCodeOf(relativePath))
+private fun codeOf(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawCodeOf(relativePath))
 
-    private fun assertContainsAll(message: String, source: String, vararg snippets: String) {
-        snippets.forEach { snippet ->
-            assertTrue("$message：缺少 $snippet", source.contains(snippet))
-        }
+private fun assertContainsAll(message: String, source: String, vararg snippets: String) {
+    snippets.forEach { snippet ->
+        assertTrue("$message：缺少 $snippet", source.contains(snippet))
     }
+}
 
-    private fun assertExcludesAll(message: String, source: String, vararg snippets: String) {
-        snippets.forEach { snippet ->
-            assertFalse("$message：不应包含 $snippet", source.contains(snippet))
-        }
+private fun assertExcludesAll(message: String, source: String, vararg snippets: String) {
+    snippets.forEach { snippet ->
+        assertFalse("$message：不应包含 $snippet", source.contains(snippet))
     }
+}
 
-    private fun blockStartingAt(source: String, openBraceIndex: Int): String {
-        var depth = 0
-        var index = openBraceIndex
-        while (index < source.length) {
-            when (source[index]) {
-                '{' -> depth++
-                '}' -> {
-                    depth--
-                    if (depth == 0) return source.substring(openBraceIndex, index + 1)
-                }
+private fun blockStartingAt(source: String, openBraceIndex: Int): String {
+    var depth = 0
+    var index = openBraceIndex
+    while (index < source.length) {
+        when (source[index]) {
+            '{' -> depth++
+            '}' -> {
+                depth--
+                if (depth == 0) return source.substring(openBraceIndex, index + 1)
             }
-            index++
         }
-        return source.substring(openBraceIndex)
+        index++
     }
+    return source.substring(openBraceIndex)
+}
 
+class FolderControlsStructureTest {
     @Test
     fun folder_back_description_and_empty_states_use_previous_page_copy() {
         val screen = codeOf("ui/folder/FolderScreen.kt")
@@ -66,8 +69,8 @@ class FolderControlsStructureTest {
             screen.contains("R.string.folder_back_to_library"),
         )
         val resDir = listOf(
-            File(workingDir, "src/main/res"),
-            File(workingDir, "app/src/main/res"),
+            File(controlsWorkingDir, "src/main/res"),
+            File(controlsWorkingDir, "app/src/main/res"),
         ).first { File(it, "values").isDirectory && File(it, "values-en").isDirectory }
         val zh = File(resDir, "values/strings_folder.xml").readText(Charsets.UTF_8)
         val en = File(resDir, "values-en/strings_folder.xml").readText(Charsets.UTF_8)
@@ -185,8 +188,8 @@ class FolderControlsStructureTest {
             nav.contains("onOpenHidden = { navController.navigate(Routes.HIDDEN) }"),
         )
         val resDir = listOf(
-            File(workingDir, "src/main/res"),
-            File(workingDir, "app/src/main/res"),
+            File(controlsWorkingDir, "src/main/res"),
+            File(controlsWorkingDir, "app/src/main/res"),
         ).first { File(it, "values").isDirectory && File(it, "values-en").isDirectory }
         val zh = File(resDir, "values/strings_folder.xml").readText(Charsets.UTF_8)
         val en = File(resDir, "values-en/strings_folder.xml").readText(Charsets.UTF_8)
@@ -328,9 +331,11 @@ class FolderControlsStructureTest {
     @Test
     fun breadcrumb_and_active_filters_stay_in_list_header_while_filter_entry_moves_to_toolbar() {
         val screen = codeOf("ui/folder/FolderScreen.kt")
-        val topBarIndex = screen.indexOf("topBar = {")
-        assertTrue("应找到 topBar", topBarIndex >= 0)
-        val topBarBody = blockStartingAt(screen, topBarIndex + "topBar = ".length)
+        assertTrue("应找到 topBar", screen.indexOf("topBar = {") >= 0)
+        val topBarStart = screen.indexOf("internal fun FolderFilterPanel(")
+        val topBarEnd = screen.indexOf("internal fun FolderSearchBlock(", topBarStart)
+        assertTrue("应找到顶栏与筛选面板区块", topBarStart >= 0 && topBarEnd > topBarStart)
+        val topBarBody = screen.substring(topBarStart, topBarEnd)
         assertFalse("topBar 不得再包含 BreadcrumbBar", topBarBody.contains("BreadcrumbBar("))
         assertFalse("topBar 不得再包含 ActiveFiltersSummaryRow", topBarBody.contains("ActiveFiltersSummaryRow("))
         assertTrue("筛选入口位于工具栏同一区域", topBarBody.contains("FolderFilterToggle("))
@@ -349,9 +354,10 @@ class FolderControlsStructureTest {
             screen.contains("uiState.hasActiveFilters && !dualPaneFiltersExpanded"),
         )
 
-        val headerIndex = screen.indexOf("val listHeader:")
-        assertTrue("FolderScreen 应构建 listHeader 首项内容", headerIndex >= 0)
-        val headerSlice = blockStartingAt(screen, screen.indexOf("} else {", headerIndex) + "} else ".length)
+        val headerStart = screen.indexOf("internal fun FolderListHeader(")
+        val headerEnd = screen.indexOf("internal fun FolderDualPaneHeader(", headerStart)
+        assertTrue("FolderScreen 应构建 FolderListHeader 首项内容", headerStart >= 0 && headerEnd > headerStart)
+        val headerSlice = screen.substring(headerStart, headerEnd)
         assertTrue(headerSlice.contains("BreadcrumbBar("))
         assertTrue(headerSlice.contains("ActiveFiltersSummaryRow("))
         assertFalse("筛选入口不再占用列表首项", headerSlice.contains("FilterChipsRow("))
@@ -465,8 +471,10 @@ class FolderControlsStructureTest {
             screen,
             "if (showQueueMenu) {",
         )
-        val queueMenuBlock = screen.substringAfter("if (showQueueMenu) {")
-            .substringBefore("if (folder != null) {")
+        val queueMenuStart = screen.indexOf("private fun FolderQueueMenuTrigger(")
+        val queueMenuEnd = screen.indexOf("private fun FolderSortControl(", queueMenuStart)
+        assertTrue("应找到队列菜单触发按钮函数", queueMenuStart >= 0 && queueMenuEnd > queueMenuStart)
+        val queueMenuBlock = screen.substring(queueMenuStart, queueMenuEnd)
         assertTrue(
             "队列菜单触发按钮绑定导入中禁用状态",
             queueMenuBlock.contains("enabled = !isImportingPlaylist"),

@@ -19,6 +19,10 @@ class EmptyStateErrorTokenGateTest {
 
     private fun rawOf(relativePath: String): String = if (relativePath == "ui/player/PlayerScreenLayout.kt") {
         KotlinSourceScanner.playerScreenLayoutSource(mainJavaDir, mask = false)
+    } else if (relativePath == "ui/folder/FolderScreen.kt") {
+        KotlinSourceScanner.folderScreenSource(mainJavaDir, mask = false)
+    } else if (relativePath == "ui/importflow/ImportScreen.kt") {
+        KotlinSourceScanner.importScreenSource(mainJavaDir, mask = false)
     } else {
         KotlinSourceScanner.kotlinSources(mainJavaDir).first {
             KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath

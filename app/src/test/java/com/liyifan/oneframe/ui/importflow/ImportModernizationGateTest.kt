@@ -101,9 +101,14 @@ class ImportModernizationGateTest {
         KotlinSourceScanner.resolveMainJavaDir(workingDir)
     }
 
-    private fun rawSource(relativePath: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-        KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath
-    }.readText(Charsets.UTF_8)
+    private fun rawSource(relativePath: String): String {
+        if (relativePath == "ui/importflow/ImportScreen.kt") {
+            return KotlinSourceScanner.importScreenSource(mainJavaDir, mask = false)
+        }
+        return KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath
+        }.readText(Charsets.UTF_8)
+    }
 
     private fun maskedSource(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawSource(relativePath))
 }

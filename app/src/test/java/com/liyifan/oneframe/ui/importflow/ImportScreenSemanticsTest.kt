@@ -15,6 +15,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
+private val semanticsWorkingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+
+private val semanticsMainJavaDir: File by lazy {
+    KotlinSourceScanner.resolveMainJavaDir(semanticsWorkingDir)
+}
+
+private fun componentsCode(): String = KotlinSourceScanner.kotlinSources(semanticsMainJavaDir).first {
+    KotlinSourceScanner.relativePath(it, semanticsMainJavaDir) == "ui/importflow/ImportComponents.kt"
+}.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+
+private fun componentsSource(): String = KotlinSourceScanner.kotlinSources(semanticsMainJavaDir).first {
+    KotlinSourceScanner.relativePath(it, semanticsMainJavaDir) == "ui/importflow/ImportComponents.kt"
+}.readText(Charsets.UTF_8)
+
+private fun importScreenSource(): String = KotlinSourceScanner.importScreenSource(semanticsMainJavaDir, mask = false)
+
+private fun importScreenCode(): String = KotlinSourceScanner.importScreenSource(semanticsMainJavaDir, mask = true)
+
 class ImportScreenSemanticsTest {
     @Test
     fun state_description_is_unselected_when_not_selected_nor_covered() {
@@ -89,8 +107,8 @@ class ImportScreenSemanticsTest {
             "LifecycleResumeEffect 不得以输入模式为 key",
             code.contains("LifecycleResumeEffect(televisionOrKeyboardInput"),
         )
-        val searchBar = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportSearchBar.kt"
+        val searchBar = KotlinSourceScanner.kotlinSources(semanticsMainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, semanticsMainJavaDir) == "ui/importflow/ImportSearchBar.kt"
         }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
         assertTrue(
             "导入搜索框焦点成败必须经 requestFocusBestEffort 与 moveFocusOrClear 判定",
@@ -149,20 +167,6 @@ class ImportScreenSemanticsTest {
         )
     }
 
-    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
-
-    private val mainJavaDir: File by lazy {
-        KotlinSourceScanner.resolveMainJavaDir(workingDir)
-    }
-
-    private fun componentsCode(): String = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-        KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportComponents.kt"
-    }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
-
-    private fun componentsSource(): String = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-        KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportComponents.kt"
-    }.readText(Charsets.UTF_8)
-
     @Test
     fun scanning_progress_shows_stage_and_read_count_from_viewmodel_callbacks() {
         val screenCode = importScreenCode()
@@ -179,8 +183,8 @@ class ImportScreenSemanticsTest {
             "扫描进度文案为空时必须回退通用扫描文案",
             screenCode.contains("else -> stringResource(R.string.import_scanning)"),
         )
-        val viewModelCode = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportViewModel.kt"
+        val viewModelCode = KotlinSourceScanner.kotlinSources(semanticsMainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, semanticsMainJavaDir) == "ui/importflow/ImportViewModel.kt"
         }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
         assertTrue(
             "ImportViewModel 必须把 MediaStoreScanner.scan 的 onProgress 回调写入当前代际 scanProgress",
@@ -194,8 +198,8 @@ class ImportScreenSemanticsTest {
                 viewModelCode.contains("scanProgress = null"),
         )
         val resDir = listOf(
-            File(workingDir, "src/main/res"),
-            File(workingDir, "app/src/main/res"),
+            File(semanticsWorkingDir, "src/main/res"),
+            File(semanticsWorkingDir, "app/src/main/res"),
         ).first { File(it, "values").isDirectory && File(it, "values-en").isDirectory }
         val zh = File(resDir, "values/strings_import.xml").readText(Charsets.UTF_8)
         val en = File(resDir, "values-en/strings_import.xml").readText(Charsets.UTF_8)
@@ -296,8 +300,8 @@ class ImportScreenSemanticsTest {
     @Test
     fun import_result_skipped_copy_distinguishes_single_and_multiple_files() {
         val resDir = listOf(
-            File(workingDir, "src/main/res"),
-            File(workingDir, "app/src/main/res"),
+            File(semanticsWorkingDir, "src/main/res"),
+            File(semanticsWorkingDir, "app/src/main/res"),
         ).first { File(it, "values").isDirectory && File(it, "values-en").isDirectory }
         val zh = File(resDir, "values/strings_import.xml").readText(Charsets.UTF_8)
         val en = File(resDir, "values-en/strings_import.xml").readText(Charsets.UTF_8)
@@ -336,17 +340,11 @@ class ImportScreenSemanticsTest {
         )
     }
 
-    private fun importScreenSource(): String = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-        KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportScreen.kt"
-    }.readText(Charsets.UTF_8)
-
-    private fun importScreenCode(): String = KotlinSourceScanner.maskNonCode(importScreenSource())
-
     @Test
     fun permission_content_scaffold_consumes_safe_drawing_insets() {
         val code = importScreenCode()
-        val start = code.indexOf("private fun PermissionContent(")
-        val end = code.indexOf("private fun ImportContent(", start)
+        val start = code.indexOf("fun PermissionContent(")
+        val end = code.indexOf("fun ImportContent(", start)
         assertTrue("应找到 PermissionContent 函数", start >= 0 && end > start)
         val permissionCode = code.substring(start, end)
         assertTrue(
@@ -362,8 +360,8 @@ class ImportScreenSemanticsTest {
     @Test
     fun full_screen_permission_and_empty_states_are_scrollable_without_duplicate_ime_padding() {
         val code = importScreenCode()
-        val permissionStart = code.indexOf("private fun PermissionContent(")
-        val permissionEnd = code.indexOf("private fun ImportContent(", permissionStart)
+        val permissionStart = code.indexOf("fun PermissionContent(")
+        val permissionEnd = code.indexOf("fun ImportContent(", permissionStart)
         assertTrue("应找到 PermissionContent 函数", permissionStart >= 0 && permissionEnd > permissionStart)
         val permissionCode = code.substring(permissionStart, permissionEnd)
         assertTrue(
@@ -379,25 +377,38 @@ class ImportScreenSemanticsTest {
             "PermissionContent 已由 safeDrawing padding 含 IME，不得再叠加 imePadding",
             !permissionCode.contains("imePadding()"),
         )
-        val noMediaStart = code.indexOf("root == null || !hasMedia -> {")
-        assertTrue("应找到无媒体空态分支", noMediaStart >= 0)
-        val noMediaBranch = code.substring(noMediaStart, (noMediaStart + 700).coerceAtMost(code.length))
+        val scrollModifierStart = code.indexOf("fun importFullScreenScrollModifier(")
+        assertTrue("应找到全屏空态滚动容器修饰符", scrollModifierStart >= 0)
+        val scrollModifier = code.substring(scrollModifierStart, (scrollModifierStart + 900).coerceAtMost(code.length))
         assertTrue(
-            "导入无媒体空态必须可垂直滚动并保留底部安全留白",
-            noMediaBranch.contains("verticalScroll(rememberScrollState())") &&
-                noMediaBranch.contains("padding(bottom = AppLayout.screenBottom)"),
+            "导入无媒体/错误/取消空态必须可垂直滚动并保留底部安全留白",
+            scrollModifier.contains("verticalScroll(rememberScrollState())") &&
+                scrollModifier.contains("padding(bottom = AppLayout.screenBottom)"),
+        )
+        assertTrue(
+            "导入全屏空态不得重复叠加 imePadding",
+            !scrollModifier.contains("imePadding()"),
+        )
+        val noMediaStart = code.indexOf("fun ImportNoMediaState(")
+        assertTrue("应找到无媒体空态分支", noMediaStart >= 0)
+        val noMediaBranch = code.substring(noMediaStart, (noMediaStart + 1200).coerceAtMost(code.length))
+        assertTrue(
+            "导入无媒体空态复用全屏滚动容器",
+            noMediaBranch.contains("importFullScreenScrollModifier("),
         )
         assertTrue(
             "导入无媒体空态不得重复叠加 imePadding",
             !noMediaBranch.contains("imePadding()"),
         )
-        val errorStart = code.indexOf("root == null && uiState.errorMessage != null -> {")
+        val errorStart = code.indexOf("fun ImportScanErrorState(")
         assertTrue("应找到扫描错误空态分支", errorStart >= 0)
-        val errorBranch = code.substring(errorStart, (errorStart + 700).coerceAtMost(code.length))
+        val errorBranch = code.substring(errorStart, (errorStart + 900).coerceAtMost(code.length))
+        assertTrue("扫描错误空态复用全屏滚动容器", errorBranch.contains("importFullScreenScrollModifier("))
         assertTrue("扫描错误空态不得重复叠加 imePadding", !errorBranch.contains("imePadding()"))
-        val cancelStart = code.indexOf("root == null && uiState.scanCancelled -> {")
+        val cancelStart = code.indexOf("fun ImportScanCancelledState(")
         assertTrue("应找到扫描取消空态分支", cancelStart >= 0)
-        val cancelBranch = code.substring(cancelStart, (cancelStart + 700).coerceAtMost(code.length))
+        val cancelBranch = code.substring(cancelStart, (cancelStart + 900).coerceAtMost(code.length))
+        assertTrue("扫描取消空态复用全屏滚动容器", cancelBranch.contains("importFullScreenScrollModifier("))
         assertTrue("扫描取消空态不得重复叠加 imePadding", !cancelBranch.contains("imePadding()"))
     }
 
@@ -419,11 +430,9 @@ class ImportScreenSemanticsTest {
 
     @Test
     fun scanning_state_focuses_cancel_button_and_hands_off_to_content() {
-        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportScreen.kt"
-        }.readText(Charsets.UTF_8)
+        val source = importScreenSource()
         val stripped = KotlinSourceScanner.stripComments(source)
-        val code = KotlinSourceScanner.maskNonCode(source)
+        val code = importScreenCode()
         assertTrue(
             "首次扫描期间必须生成 loading-cancel 初始焦点 key",
             stripped.contains("uiState.isLoading -> \"loading-cancel\""),
@@ -432,9 +441,9 @@ class ImportScreenSemanticsTest {
             "纯导入无目录树态不得抢占初始焦点",
             code.contains("importingWithoutTree -> null"),
         )
-        val loadingStart = code.indexOf("uiState.isLoading || importingWithoutTree -> {")
+        val loadingStart = code.indexOf("fun ImportLoadingState(")
         assertTrue("应找到扫描/导入加载分支", loadingStart >= 0)
-        val errorStart = code.indexOf("root == null && uiState.errorMessage != null -> {", loadingStart)
+        val errorStart = code.indexOf("fun ImportScanErrorState(", loadingStart)
         assertTrue("应找到扫描错误空态分支", errorStart > loadingStart)
         val loadingBranch = code.substring(loadingStart, errorStart)
         assertTrue(
@@ -451,13 +460,18 @@ class ImportScreenSemanticsTest {
     @Test
     fun empty_state_single_rescue_action_uses_primary_button() {
         val screen = importScreenCode()
-        val errorStart = screen.indexOf("root == null && uiState.errorMessage != null -> {")
-        val cancelledStart = screen.indexOf("root == null && uiState.scanCancelled -> {", errorStart)
-        val noMediaStart = screen.indexOf("root == null || !hasMedia -> {", cancelledStart)
-        val contentStart = screen.indexOf("else -> {", noMediaStart)
+        val errorStart = screen.indexOf("fun ImportScanErrorState(")
+        val cancelledStart = screen.indexOf("fun ImportScanCancelledState(", errorStart)
+        val noMediaStart = screen.indexOf("fun ImportNoMediaState(", cancelledStart)
+        val contentStart = screen.indexOf("@Composable", noMediaStart + 1).let { index ->
+            if (index == -1) screen.length else index
+        }
         assertTrue(
             "应找到扫描错误、扫描取消与无媒体空态分支",
-            errorStart >= 0 && cancelledStart > errorStart && noMediaStart > cancelledStart && contentStart > noMediaStart,
+            errorStart >= 0 &&
+                cancelledStart > errorStart &&
+                noMediaStart > cancelledStart &&
+                contentStart > noMediaStart,
         )
         val errorBranch = screen.substring(errorStart, cancelledStart)
         assertTrue(
@@ -479,7 +493,12 @@ class ImportScreenSemanticsTest {
         val actionStart = noMediaBranch.indexOf("action = {")
         val limitedStart = noMediaBranch.indexOf("if (limitedAccess) {", actionStart)
         val limitedEnd = noMediaBranch.indexOf("} else {", limitedStart)
-        assertTrue("无媒体空态应区分受限访问与非受限分支", actionStart >= 0 && limitedStart >= actionStart && limitedEnd > limitedStart)
+        assertTrue(
+            "无媒体空态应区分受限访问与非受限分支",
+            actionStart >= 0 &&
+                limitedStart >= actionStart &&
+                limitedEnd > limitedStart,
+        )
         val limitedBranch = noMediaBranch.substring(limitedStart, limitedEnd)
         val singleBranch = noMediaBranch.substring(limitedEnd)
         assertTrue(
@@ -498,8 +517,8 @@ class ImportScreenSemanticsTest {
                 !singleBranch.contains("AppSecondaryButton(") &&
                 !singleBranch.contains("fillMaxWidth()"),
         )
-        val searchResults = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportSearchResults.kt"
+        val searchResults = KotlinSourceScanner.kotlinSources(semanticsMainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, semanticsMainJavaDir) == "ui/importflow/ImportSearchResults.kt"
         }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
         val emptyStateStart = searchResults.indexOf("EmptyState(")
         assertTrue("应找到搜索结果无结果空态", emptyStateStart >= 0)
@@ -524,7 +543,7 @@ class ImportScreenSemanticsTest {
     @Test
     fun limited_access_empty_state_offers_request_more_and_settings_actions() {
         val code = importScreenCode()
-        val branchStart = code.indexOf("root == null || !hasMedia -> {")
+        val branchStart = code.indexOf("fun ImportNoMediaState(")
         assertTrue("应找到无媒体空态分支", branchStart >= 0)
         val branch = code.substring(branchStart, (branchStart + 6000).coerceAtMost(code.length))
         assertTrue("受限访问空态需判断 limitedAccess", branch.contains("if (limitedAccess)"))
@@ -553,8 +572,8 @@ class ImportScreenSemanticsTest {
                 components.contains("ImportNeutralStatusMessage(") ||
                 screen.contains("ImportNeutralStatusMessage"),
         )
-        val permissionStart = screen.indexOf("private fun PermissionContent(")
-        val permissionEnd = screen.indexOf("private fun scanProgressText(", permissionStart)
+        val permissionStart = screen.indexOf("fun PermissionContent(")
+        val permissionEnd = screen.indexOf("fun scanProgressText(", permissionStart)
         val permission = screen.substring(permissionStart, permissionEnd)
         assertTrue(
             "权限永久拒绝使用 AppStatusBanner Error 档",
@@ -584,8 +603,8 @@ class ImportScreenSemanticsTest {
             bottom.contains("AppStatusBanner(") &&
                 bottom.contains("AppStatusBannerTone.Error"),
         )
-        val viewModel = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportViewModel.kt"
+        val viewModel = KotlinSourceScanner.kotlinSources(semanticsMainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, semanticsMainJavaDir) == "ui/importflow/ImportViewModel.kt"
         }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
         assertTrue(
             "选择变化时静默清除旧导入失败瞬时错误",

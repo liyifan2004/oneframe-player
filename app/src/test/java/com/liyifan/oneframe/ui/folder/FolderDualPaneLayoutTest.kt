@@ -19,9 +19,12 @@ class FolderDualPaneLayoutTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawCodeOf(relativePath: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
-        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
-        .readText(Charsets.UTF_8)
+    private fun rawCodeOf(relativePath: String): String {
+        if (relativePath == "ui/folder/FolderScreen.kt") return KotlinSourceScanner.folderScreenSource(mainJavaDir, mask = false)
+        return KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
+            .readText(Charsets.UTF_8)
+    }
 
     private fun codeOf(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawCodeOf(relativePath))
 
@@ -70,7 +73,8 @@ class FolderDualPaneLayoutTest {
         )
         assertTrue(
             "顶栏返回与系统返回都直接返回上级目录",
-            route.contains("onNavigateUp = { if (!viewModel.navigateUp()) onBack() }"),
+            route.contains("onNavigateUp = navigateUpAction(env)") &&
+                route.contains("{ if (!viewModel.navigateUp()) onBack() }"),
         )
 
         val body = screen.substring(screenStart)

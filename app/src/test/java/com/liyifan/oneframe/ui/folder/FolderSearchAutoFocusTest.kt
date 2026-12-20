@@ -18,9 +18,12 @@ class FolderSearchAutoFocusTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawCodeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
-        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-        .readText(Charsets.UTF_8)
+    private fun rawCodeOf(path: String): String {
+        if (path == "ui/folder/FolderScreen.kt") return KotlinSourceScanner.folderScreenSource(mainJavaDir, mask = false)
+        return KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .readText(Charsets.UTF_8)
+    }
 
     private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawCodeOf(path))
 
@@ -120,9 +123,9 @@ class FolderSearchAutoFocusTest {
             1,
             Regex("searchAutoFocus = true").findAll(code).count(),
         )
-        val openStart = code.indexOf("onOpenSearch = {")
-        val openEnd = code.indexOf("onCloseSearch = {", openStart)
-        assertTrue("应找到 onOpenSearch 与 onCloseSearch 块", openStart >= 0 && openEnd > openStart)
+        val openStart = code.indexOf("private fun openSearchAction(")
+        val openEnd = code.indexOf("private fun closeSearchAction(", openStart)
+        assertTrue("应找到 openSearchAction 与 closeSearchAction 块", openStart >= 0 && openEnd > openStart)
         val openBlock = code.substring(openStart, openEnd)
         assertTrue(
             "onOpenSearch 必须先置位 searchAutoFocus 再展开搜索",

@@ -64,9 +64,7 @@ class FolderSearchStatePolicyTest {
 
     @Test
     fun folder_route_remembers_search_expansion_and_last_path() {
-        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderScreen.kt"
-        }.readText(Charsets.UTF_8)
+        val source = KotlinSourceScanner.folderScreenSource(mainJavaDir, mask = false)
         val code = KotlinSourceScanner.maskNonCode(source)
         assertTrue(
             "搜索展开状态必须经 rememberSaveable 保留",
@@ -90,9 +88,7 @@ class FolderSearchStatePolicyTest {
 
     @Test
     fun folder_focus_effects_ignore_input_mode_flip() {
-        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderScreen.kt"
-        }.readText(Charsets.UTF_8)
+        val source = KotlinSourceScanner.folderScreenSource(mainJavaDir, mask = false)
         val code = KotlinSourceScanner.maskNonCode(source)
         assertTrue(
             "首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式",
@@ -121,9 +117,7 @@ class FolderSearchStatePolicyTest {
 
     @Test
     fun folder_back_uses_predictive_back_handler_with_existing_priority() {
-        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderScreen.kt"
-        }.readText(Charsets.UTF_8)
+        val source = KotlinSourceScanner.folderScreenSource(mainJavaDir, mask = false)
         val code = KotlinSourceScanner.maskNonCode(source)
         assertTrue(
             "目录页必须使用 AppNavigationBackHandler 且按 canHandleBack 启用",

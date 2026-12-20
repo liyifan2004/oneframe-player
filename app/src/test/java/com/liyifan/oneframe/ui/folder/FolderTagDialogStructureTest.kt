@@ -143,9 +143,7 @@ class FolderTagDialogStructureTest {
 
     @Test
     fun tag_dialog_call_sites_pass_complete_arguments() {
-        val screen = KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderScreen.kt" }
-            .readText(Charsets.UTF_8)
+        val screen = KotlinSourceScanner.folderScreenSource(mainJavaDir, mask = false)
         val player = KotlinSourceScanner.kotlinSources(mainJavaDir)
             .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/player/PlayerScreen.kt" }
             .readText(Charsets.UTF_8)

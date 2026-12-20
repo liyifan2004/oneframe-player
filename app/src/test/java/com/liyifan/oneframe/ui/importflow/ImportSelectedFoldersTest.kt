@@ -37,10 +37,7 @@ class ImportSelectedFoldersTest {
 
     @Test
     fun selected_folder_sheet_and_remove_description_use_relative_path() {
-        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportScreen.kt"
-        }.readText(Charsets.UTF_8)
-        val code = KotlinSourceScanner.maskNonCode(source)
+        val code = KotlinSourceScanner.importScreenSource(mainJavaDir, mask = true)
         assertTrue(
             "已选条目必须携带相对根路径并使用本地化分隔符资源",
             code.contains("val folderPathSeparator = stringResource(R.string.import_folder_path_separator)") &&

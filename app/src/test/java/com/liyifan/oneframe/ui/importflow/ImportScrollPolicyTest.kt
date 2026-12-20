@@ -27,10 +27,7 @@ class ImportScrollPolicyTest {
 
     @Test
     fun import_screen_remembers_previous_path_and_guards_scroll() {
-        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportScreen.kt"
-        }.readText(Charsets.UTF_8)
-        val code = KotlinSourceScanner.maskNonCode(source)
+        val code = KotlinSourceScanner.importScreenSource(mainJavaDir, mask = true)
         assertTrue(
             "上次路径必须经 rememberSaveable 保留以区分配置重建",
             code.contains("var previousScrollPath by rememberSaveable { mutableStateOf(uiState.currentPath) }"),

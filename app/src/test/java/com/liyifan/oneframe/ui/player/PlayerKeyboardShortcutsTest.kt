@@ -17,17 +17,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-class PlayerKeyboardShortcutsTest {
-    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
-    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+private val keyboardShortcutMainJavaDir: File by lazy {
+    KotlinSourceScanner.resolveMainJavaDir(File(System.getProperty("user.dir") ?: ".").absoluteFile)
+}
 
-    private fun codeOf(path: String): String = if (path == "ui/player/PlayerScreenLayout.kt") {
-        KotlinSourceScanner.playerScreenLayoutSource(mainJavaDir)
-    } else {
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
-    }
+private fun keyboardShortcutCodeOf(path: String): String = when (path) {
+    "ui/player/PlayerScreenLayout.kt" -> KotlinSourceScanner.playerScreenLayoutSource(keyboardShortcutMainJavaDir)
+    "ui/folder/FolderScreen.kt" -> KotlinSourceScanner.folderScreenSource(keyboardShortcutMainJavaDir, mask = true)
+    "ui/importflow/ImportScreen.kt" -> KotlinSourceScanner.importScreenSource(keyboardShortcutMainJavaDir, mask = true)
+    else -> KotlinSourceScanner.kotlinSources(keyboardShortcutMainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, keyboardShortcutMainJavaDir) == path }
+        .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+}
+
+class PlayerKeyboardShortcutsTest {
+    private fun codeOf(path: String): String = keyboardShortcutCodeOf(path)
 
     @Test
     fun maps_playback_keys_and_passes_system_or_key_up_events() {
