@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、android.app.Application、androidx.lifecycle（ViewModelProvider、MutableCreationExtras）、kotlinx.coroutines（runBlocking、delay、withTimeout）、同包 FavoritesViewModel/FavoritesUiState/RecordingDispatcher/FixtureConfig/awaitReady/awaitNotice/testFavoritesString 等共享夹具、data.undo.UndoResult、R 资源、ui.notice（AppNoticeText、AppNoticeTone）与 testing.FailureToggle
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、android.app.Application、androidx.lifecycle（ViewModelProvider、MutableCreationExtras）、kotlinx.coroutines（ExperimentalCoroutinesApi）、kotlinx-coroutines-test.runTest、同包 FavoritesViewModel/FavoritesUiState/RecordingDispatcher/FixtureConfig/awaitReady/awaitNotice/testFavoritesString 等共享夹具、data.undo.UndoResult、R 资源、ui.notice（AppNoticeText、AppNoticeTone）与 testing.FailureToggle
 [OUTPUT]: 导出 FavoritesViewModelFailureTest（取消收藏与隐藏成功/失败回滚提示、收藏数据流失败转 Error 与 retryLoad 重订阅、retryLoad 重启标签摘要与关联流、批量取消收藏失败回滚与重试、工厂缺少 OneFrameApplication 报错，6 个用例）
 [POS]: test/ui/favorites 的 FavoritesViewModel 失败回滚、数据流异常与工厂测试。与 FavoritesViewModelTest 共享 FavoritesViewModelTestSupport.kt 夹具，所有用例保留在独立类中以满足单类体积门禁。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -16,9 +16,8 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.undo.UndoResult
 import com.liyifan.oneframe.ui.notice.AppNoticeText
 import com.liyifan.oneframe.ui.notice.AppNoticeTone
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,11 +25,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class)
 class FavoritesViewModelFailureTest : FavoritesViewModelTestSupport() {
     @Test
-    fun remove_favorite_is_undoable_and_reports_failure_notice() = runBlocking {
+    fun remove_favorite_is_undoable_and_reports_failure_notice() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             viewModel.awaitReady()
@@ -65,7 +65,7 @@ class FavoritesViewModelFailureTest : FavoritesViewModelTestSupport() {
     }
 
     @Test
-    fun hide_favorite_is_undoable_and_reports_failure_notice() = runBlocking {
+    fun hide_favorite_is_undoable_and_reports_failure_notice() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             viewModel.awaitReady()
@@ -99,17 +99,11 @@ class FavoritesViewModelFailureTest : FavoritesViewModelTestSupport() {
     }
 
     @Test
-    fun folder_stream_failure_maps_to_error_and_retry_resubscribes() = runBlocking {
+    fun folder_stream_failure_maps_to_error_and_retry_resubscribes() = runTest(mainDispatcherRule.testDispatcher) {
         val toggle = FailureToggle(fail = true)
         withFixture(FixtureConfig(folderFailure = toggle)) { fixture ->
             val viewModel = fixture.viewModel
-            withTimeout(5_000L) {
-                var state = viewModel.uiState.value
-                while (state !is FavoritesUiState.Error) {
-                    delay(5)
-                    state = viewModel.uiState.value
-                }
-            }
+            viewModel.awaitError()
             assertEquals(FavoritesUiState.Error, viewModel.uiState.value)
 
             toggle.fail = false
@@ -119,7 +113,7 @@ class FavoritesViewModelFailureTest : FavoritesViewModelTestSupport() {
     }
 
     @Test
-    fun retry_load_resubscribes_tag_summaries_and_tag_pairs() = runBlocking {
+    fun retry_load_resubscribes_tag_summaries_and_tag_pairs() = runTest(mainDispatcherRule.testDispatcher) {
         val toggle = FailureToggle(fail = true)
         withFixture(FixtureConfig(tagFailure = toggle)) { fixture ->
             val viewModel = fixture.viewModel
@@ -140,7 +134,7 @@ class FavoritesViewModelFailureTest : FavoritesViewModelTestSupport() {
     }
 
     @Test
-    fun batch_remove_favorites_reports_failure_and_keeps_items() = runBlocking {
+    fun batch_remove_favorites_reports_failure_and_keeps_items() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val viewModel = fixture.viewModel
             viewModel.awaitReady()
@@ -165,7 +159,7 @@ class FavoritesViewModelFailureTest : FavoritesViewModelTestSupport() {
     }
 
     @Test
-    fun factory_requires_oneframe_application() = runBlocking {
+    fun factory_requires_oneframe_application() = runTest(mainDispatcherRule.testDispatcher) {
         withFixture { fixture ->
             val factory = FavoritesViewModel.factory(fixture.repository)
             val extras = MutableCreationExtras().apply {

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、CoroutineScope、SupervisorJob、cancel、delay、flow.first、withTimeout、test.UnconfinedTestDispatcher）、主源码 data（MediaLibraryDatabase、ImportedFolderEntity、MediaItemEntity、MediaRepository、MediaType）、data.undo（UndoRepository、UndoResult）、ui.search（SearchViewModel、SearchPhase、SearchHistoryStore、SearchSessionStore、SearchUndoSummaryFormatter、SearchUndoDependencies、UndoRepositorySearchTransaction）与 testing.MainDispatcherRule
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、CoroutineScope、SupervisorJob、cancelAndJoin、flow.first）、kotlinx-coroutines-test（runTest、UnconfinedTestDispatcher、advanceUntilIdle）、主源码 data（MediaLibraryDatabase、ImportedFolderEntity、MediaItemEntity、MediaRepository、MediaType）、data.undo（UndoRepository、UndoResult）、ui.search（SearchViewModel、SearchPhase、SearchHistoryStore、SearchSessionStore、SearchUndoSummaryFormatter、SearchUndoDependencies、UndoRepositorySearchTransaction）与 testing（MainDispatcherRule、cancelAndJoinScope、cancelViewModelScopeAndJoin）
 [OUTPUT]: 导出 SearchUndoIntegrationTest（真实 Room 内存库驱动搜索 ViewModel 与 UndoRepository：隐藏搜索结果捕获 media_items 前像并撤销恢复后重新查询出结果，1 个用例）
-[POS]: test/ui/search 的撤销接线集成测试。参考 data/undo/UndoRepositoryTest 用真实 Room 事务验证 SearchUndoTransaction 捕获与恢复，以及库观察在撤销后重新查询结果。
+[POS]: test/ui/search 的撤销接线集成测试。参考 data/undo/UndoRepositoryTest 用真实 Room 事务验证 SearchUndoTransaction 捕获与恢复，以及库观察在撤销后重新查询结果；主调度器为 MainDispatcherRule 默认 StandardTestDispatcher，测试体用 runTest(mainDispatcherRule.testDispatcher)，UI collector 挂在 backgroundScope，收尾先等待 collector 结束，再等待 viewModelScope 与外部作用域取消完成。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,17 +20,18 @@ import com.liyifan.oneframe.data.undo.UndoRepository
 import com.liyifan.oneframe.data.undo.UndoResult
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.testing.MainDispatcherRule
+import com.liyifan.oneframe.testing.cancelAndJoinScope
+import com.liyifan.oneframe.testing.cancelViewModelScopeAndJoin
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -46,7 +47,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = Application::class)
 class SearchUndoIntegrationTest {
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule(UnconfinedTestDispatcher())
+    val mainDispatcherRule = MainDispatcherRule()
 
     private lateinit var database: MediaLibraryDatabase
     private lateinit var undoRepository: UndoRepository
@@ -73,14 +74,15 @@ class SearchUndoIntegrationTest {
             .allowMainThreadQueries()
             .build()
         undoRepository = UndoRepository(database)
-        externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val testDispatcher = UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler)
+        externalScope = CoroutineScope(SupervisorJob() + testDispatcher)
         repository = MediaRepository(
             folderDao = database.importedFolderDao(),
             mediaItemDao = database.mediaItemDao(),
             externalScope = externalScope,
             tagDao = database.tagDao(),
             resumeStateDao = database.mediaResumeStateDao(),
-            associationDispatcher = Dispatchers.Unconfined,
+            associationDispatcher = testDispatcher,
         )
         val folderId = database.importedFolderDao().insert(
             ImportedFolderEntity(name = "Movies", sourcePath = "Movies", importedAt = 1L),
@@ -97,7 +99,6 @@ class SearchUndoIntegrationTest {
 
     @After
     fun tearDown() {
-        externalScope.cancel()
         database.close()
     }
 
@@ -122,13 +123,14 @@ class SearchUndoIntegrationTest {
     )
 
     @Test
-    fun hide_result_captures_media_items_and_undo_restores_search_result() = runBlocking {
+    fun hide_result_captures_media_items_and_undo_restores_search_result() = runTest(mainDispatcherRule.testDispatcher) {
+        val testDispatcher = UnconfinedTestDispatcher(testScheduler)
         val viewModel = SearchViewModel(
             repository = repository,
             historyStore = EmptyHistoryStore,
             sessionStore = EmptySessionStore,
-            computationDispatcher = Dispatchers.Unconfined,
-            ioDispatcher = Dispatchers.Unconfined,
+            computationDispatcher = testDispatcher,
+            ioDispatcher = testDispatcher,
             undo = SearchUndoDependencies(
                 transaction = UndoRepositorySearchTransaction(undoRepository),
                 summaryFormatter = SearchUndoSummaryFormatter { resId, args, _ ->
@@ -136,41 +138,37 @@ class SearchUndoIntegrationTest {
                 },
             ),
         )
-        val subscriberScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val collector = subscriberScope.launch { viewModel.uiState.collect {} }
+        val collector = backgroundScope.launch(testDispatcher) {
+            viewModel.uiState.collect {}
+        }
         try {
-            delay(50L)
+            advanceUntilIdle()
             viewModel.onQueryChange("alpha")
             viewModel.submitQuery()
-            val initial = withTimeout(5_000L) {
-                viewModel.uiState.first { state ->
-                    (state.phase as? SearchPhase.Results)?.items?.size == 2
-                }
+            val initial = viewModel.uiState.first { state ->
+                (state.phase as? SearchPhase.Results)?.items?.size == 2
             }
             val target = (initial.phase as SearchPhase.Results).items.first { it.item.id == itemIds[0] }.item
             viewModel.hideResult(target)
-            withTimeout(5_000L) {
-                viewModel.uiState.first { state ->
-                    (state.phase as? SearchPhase.Results)?.items?.map { it.item.id } == listOf(itemIds[1])
-                }
+            viewModel.uiState.first { state ->
+                (state.phase as? SearchPhase.Results)?.items?.map { it.item.id } == listOf(itemIds[1])
             }
             assertTrue(requireNotNull(database.mediaItemDao().getById(itemIds[0])).isHidden)
 
             val offer = requireNotNull(undoRepository.pendingRecovery())
             assertTrue(offer.summary.contains("summary:"))
             assertEquals(UndoResult.Restored, undoRepository.undo(offer.id))
-            withTimeout(5_000L) {
-                viewModel.uiState.first { state ->
-                    (state.phase as? SearchPhase.Results)?.items?.map { it.item.id } ==
-                        listOf(itemIds[0], itemIds[1])
-                }
+            viewModel.uiState.first { state ->
+                (state.phase as? SearchPhase.Results)?.items?.map { it.item.id } ==
+                    listOf(itemIds[0], itemIds[1])
             }
             val restored = requireNotNull(database.mediaItemDao().getById(itemIds[0]))
             assertEquals(false, restored.isHidden)
             assertNotNull(restored)
         } finally {
-            collector.cancel()
-            subscriberScope.cancel()
+            collector.cancelAndJoin()
+            viewModel.cancelViewModelScopeAndJoin()
+            externalScope.cancelAndJoinScope()
         }
     }
 }
