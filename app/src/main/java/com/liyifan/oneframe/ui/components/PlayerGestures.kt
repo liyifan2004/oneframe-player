@@ -1,244 +1,319 @@
 /*
-[INPUT]: 依赖 Compose Foundation 手势、runtime 状态、geometry.Offset、kotlinx.coroutines（coroutineScope/launch/delay/CancellationException）与 kotlin.math
-[OUTPUT]: 导出 PlayerGestureHandlers（含横/纵/长按取消回调）与 PlayerGestureLayer 可组合函数（开启双击时单击延迟到 doubleTapTimeout 触发；双击使用第一击坐标并取消待定单击；长按、横纵拖动、取消回滚、多指忽略、可禁用；horizontalSeekEnabled/doubleTapEnabled/longPressEnabled 默认 true 分别关闭对应手势）
-[POS]: ui/components 的播放器手势识别层。开启双击时单击延迟到系统 doubleTapTimeout 后触发，确保双击不会误触发单击；双击在窗口内触发 onDoubleTap 并取消待定单击；关闭双击时单击立即触发；并识别、长按、横向拖动与纵向拖动（按左右半屏区分），并基于指针事件时间戳判定单击/双击；关闭横向滑动时横向拖动进入忽略模式且不锁定为横向，纵向亮度/音量保持可用；关闭双击时每次抬起只回调 onTap；关闭长按时不启动长按计时；检测到第二根手指按下时立即回滚已触发的拖动/长按并进入多指忽略模式直至全部指针抬起，不触发单击；指针流取消时调用对应 cancel 回调供上层回滚；pointerInput 以三个手势开关为 key 保证运行时切换立即生效。
+[INPUT]: 依赖 android.os.SystemClock、android.view.MotionEvent；依赖 Compose foundation（awaitEachGesture、awaitFirstDown、layout.Box）、runtime（Composable、DisposableEffect、LaunchedEffect、SideEffect、Stable、State、getValue、mutableStateOf、remember、rememberUpdatedState、setValue、snapshotFlow）、ui（Modifier、geometry.Offset、input.pointer.pointerInput/PointerEvent/PointerInputChange/positionChanged、layout.onSizeChanged、platform.LocalDensity/LocalViewConfiguration、unit.IntSize）；依赖 kotlinx.coroutines（CancellationException、channels.Channel/ReceiveChannel、currentCoroutineContext、flow.collectLatest/distinctUntilChanged、isActive、launch、withTimeoutOrNull）与 kotlin.math.hypot；依赖 ui.player.gesture（PlayerGestureConfig、PlayerGestureEffect、PlayerGestureEngine、PlayerGestureEvent、PlayerGestureGeometry、PlayerGestureUiState）
+[OUTPUT]: 导出 PlayerGestureLayerState（state: State<PlayerGestureUiState>、releaseLockedSpeed()）、rememberPlayerGestureLayerState() 与 PlayerGestureLayer(config, state, onEffect, modifier, enabled)
+[POS]: ui/components 的 Compose 手势翻译层与影片播放页宿主之间的桥接器。把单指原始触摸与定时唤醒翻译为 PlayerGestureEngine 事件，全部时间戳取自 SystemClock.uptimeMillis 单调时钟；第二指按下或系统取消转发 Cancel；按 engine.nextDeadlineMs() 用协程 delay 精准唤醒 Advance（无 deadline 时空闲等待信号），临时倍速态每帧以 withFrameMillis 触发一次 Advance 驱动锁定圆环；容器尺寸、密度与 touchSlop 变化时消费 engine.update 返回效果；enabled 变 false 或离开组合时 engine.reset 并下发恢复效果；PointerGestureSession 负责单指事件转发与第二指/系统取消失，状态持有器同时记录容器像素尺寸供宿主换算拖动比例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.unit.IntSize
+import com.liyifan.oneframe.ui.player.gesture.PlayerGestureConfig
+import com.liyifan.oneframe.ui.player.gesture.PlayerGestureEffect
+import com.liyifan.oneframe.ui.player.gesture.PlayerGestureEngine
+import com.liyifan.oneframe.ui.player.gesture.PlayerGestureEvent
+import com.liyifan.oneframe.ui.player.gesture.PlayerGestureGeometry
+import com.liyifan.oneframe.ui.player.gesture.PlayerGestureUiState
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.abs
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.hypot
 
-data class PlayerGestureHandlers(
-    val onTap: () -> Unit,
-    val onDoubleTap: (position: Offset, width: Float) -> Unit,
-    val onLongPressStart: () -> Unit,
-    val onLongPressEnd: () -> Unit,
-    val onHorizontalDragStart: () -> Unit,
-    val onHorizontalDrag: (dxFraction: Float) -> Unit,
-    val onHorizontalDragEnd: () -> Unit,
-    val onVerticalDragStart: (isLeftHalf: Boolean) -> Unit,
-    val onVerticalDrag: (dyFraction: Float) -> Unit,
-    val onVerticalDragEnd: () -> Unit,
-    val onHorizontalDragCancel: () -> Unit = {},
-    val onVerticalDragCancel: () -> Unit = {},
-    val onLongPressCancel: () -> Unit = {},
-)
+private const val INITIAL_VIEWPORT_SIZE_PX: Float = 1f
+private const val FALLBACK_DENSITY: Float = 1f
+private const val ZERO_TOUCH_SLOP_PX: Float = 0f
 
-private class TapState {
-    var lastTapUpTimeMs: Long = 0L
-    var firstTapPosition: Offset? = null
-    var firstTapWidth: Float = 0f
+/** 手势层向上暴露的只读状态与锁定倍速释放入口；由宿主 remember 持有并在组合间保留。 */
+@Stable
+class PlayerGestureLayerState internal constructor(initialState: PlayerGestureUiState) {
+    private val mutableState = mutableStateOf(initialState)
+
+    val state: State<PlayerGestureUiState>
+        get() = mutableState
+
+    /** 手势容器当前宽度（像素），供宿主把像素位移换算为画面比例。 */
+    var viewportWidthPx: Float = 0f
+        internal set
+
+    /** 手势容器当前高度（像素），供宿主把纵向像素位移换算为画面比例。 */
+    var viewportHeightPx: Float = 0f
+        internal set
+
+    private var releaseLockedSpeedHandler: (() -> Unit)? = null
+
+    internal fun publish(next: PlayerGestureUiState) {
+        if (mutableState.value != next) {
+            mutableState.value = next
+        }
+    }
+
+    internal fun bindReleaseLockedSpeedHandler(handler: () -> Unit) {
+        releaseLockedSpeedHandler = handler
+    }
+
+    /** 常驻倍速胶囊点击入口：释放锁定倍速并恢复进入前倍速。 */
+    fun releaseLockedSpeed() {
+        releaseLockedSpeedHandler?.invoke()
+    }
 }
 
 @Composable
-fun PlayerGestureLayer(
-    handlers: PlayerGestureHandlers,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    horizontalSeekEnabled: Boolean = true,
-    doubleTapEnabled: Boolean = true,
-    longPressEnabled: Boolean = true,
-) {
-    val currentHandlers by rememberUpdatedState(handlers)
-    val tapState = remember { TapState() }
-    val gestureModifier = if (enabled) {
-        Modifier.pointerInput(horizontalSeekEnabled, doubleTapEnabled, longPressEnabled) {
-            tapState.lastTapUpTimeMs = 0L
-            val touchSlop = viewConfiguration.touchSlop
-            val longPressTimeout = viewConfiguration.longPressTimeoutMillis
-            val doubleTapTimeout = viewConfiguration.doubleTapTimeoutMillis
-            var activeMode = MODE_UNDECIDED
-            var gestureInProgress = false
-            try {
-                coroutineScope {
-                    var pendingTapJob: Job? = null
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        pendingTapJob?.cancel()
-                        pendingTapJob = null
-                        gestureInProgress = true
-                        activeMode = MODE_UNDECIDED
-                        val downPosition = down.position
-                        val width = size.width.toFloat().coerceAtLeast(1f)
-                        val height = size.height.toFloat().coerceAtLeast(1f)
-                        var lastPosition = downPosition
-                        var totalDx = 0f
-                        var totalDy = 0f
-                        var lastEventTimeMs = down.uptimeMillis
-                        var mode = MODE_UNDECIDED
-                        var pointerActive = true
-                        val longPressJob = launch {
-                            if (!longPressEnabled) return@launch
-                            delay(longPressTimeout)
-                            if (pointerActive && mode == MODE_UNDECIDED) {
-                                mode = MODE_LONG_PRESS
-                                activeMode = MODE_LONG_PRESS
-                                tapState.lastTapUpTimeMs = 0L
-                                tapState.firstTapPosition = null
-                                currentHandlers.onLongPressStart()
-                            }
-                        }
-                        while (pointerActive) {
-                            val event = awaitPointerEvent()
-                            val foreignPointerPressed = event.changes.any { it.id != down.id && it.pressed }
-                            if (foreignPointerPressed || event.changes.count { it.pressed } > 1) {
-                                longPressJob.cancel()
-                                tapState.lastTapUpTimeMs = 0L
-                                tapState.firstTapPosition = null
-                                tapState.firstTapWidth = 0f
-                                when (mode) {
-                                    MODE_HORIZONTAL -> currentHandlers.onHorizontalDragCancel()
-                                    MODE_VERTICAL -> currentHandlers.onVerticalDragCancel()
-                                    MODE_LONG_PRESS -> currentHandlers.onLongPressCancel()
-                                    else -> Unit
-                                }
-                                activeMode = MODE_UNDECIDED
-                                mode = MODE_MULTI_TOUCH
-                                event.changes.forEach { it.consume() }
-                                pointerActive = false
-                                break
-                            }
-                            val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change == null || !change.pressed) {
-                                if (change != null) lastEventTimeMs = change.uptimeMillis
-                                pointerActive = false
-                                break
-                            }
-                            lastEventTimeMs = change.uptimeMillis
-                            val delta = change.position - lastPosition
-                            lastPosition = change.position
-                            totalDx += delta.x
-                            totalDy += delta.y
-                            if (mode == MODE_UNDECIDED &&
-                                hypot(totalDx.toDouble(), totalDy.toDouble()) > touchSlop
-                            ) {
-                                longPressJob.cancel()
-                                tapState.lastTapUpTimeMs = 0L
-                                tapState.firstTapPosition = null
-                                val isHorizontal = abs(totalDx) > abs(totalDy)
-                                mode = when {
-                                    isHorizontal && !horizontalSeekEnabled -> MODE_IGNORED
-                                    isHorizontal -> MODE_HORIZONTAL
-                                    else -> MODE_VERTICAL
-                                }
-                                activeMode = mode
-                                when (mode) {
-                                    MODE_HORIZONTAL -> {
-                                        currentHandlers.onHorizontalDragStart()
-                                        currentHandlers.onHorizontalDrag(totalDx / width)
-                                    }
-
-                                    MODE_VERTICAL -> {
-                                        currentHandlers.onVerticalDragStart(downPosition.x < width / 2f)
-                                        currentHandlers.onVerticalDrag(totalDy / height)
-                                    }
-
-                                    else -> Unit
-                                }
-                                change.consume()
-                            } else if (mode == MODE_HORIZONTAL) {
-                                currentHandlers.onHorizontalDrag(totalDx / width)
-                                change.consume()
-                            } else if (mode == MODE_VERTICAL) {
-                                currentHandlers.onVerticalDrag(totalDy / height)
-                                change.consume()
-                            } else if (mode == MODE_LONG_PRESS || mode == MODE_IGNORED) {
-                                change.consume()
-                            }
-                        }
-                        pointerActive = false
-                        longPressJob.cancel()
-                        when (mode) {
-                            MODE_HORIZONTAL -> {
-                                activeMode = MODE_UNDECIDED
-                                currentHandlers.onHorizontalDragEnd()
-                            }
-
-                            MODE_VERTICAL -> {
-                                activeMode = MODE_UNDECIDED
-                                currentHandlers.onVerticalDragEnd()
-                            }
-
-                            MODE_LONG_PRESS -> {
-                                activeMode = MODE_UNDECIDED
-                                currentHandlers.onLongPressEnd()
-                            }
-
-                            MODE_IGNORED, MODE_MULTI_TOUCH -> Unit
-
-                            else -> {
-                                val isDoubleTap = doubleTapEnabled &&
-                                    tapState.lastTapUpTimeMs != 0L &&
-                                    down.uptimeMillis - tapState.lastTapUpTimeMs in 0..doubleTapTimeout
-                                if (isDoubleTap) {
-                                    val tapPosition = tapState.firstTapPosition ?: downPosition
-                                    val tapWidth = tapState.firstTapWidth.takeIf { it > 0f } ?: width
-                                    tapState.lastTapUpTimeMs = 0L
-                                    tapState.firstTapPosition = null
-                                    tapState.firstTapWidth = 0f
-                                    currentHandlers.onDoubleTap(tapPosition, tapWidth)
-                                } else if (doubleTapEnabled) {
-                                    tapState.lastTapUpTimeMs = lastEventTimeMs
-                                    tapState.firstTapPosition = downPosition
-                                    tapState.firstTapWidth = width
-                                    val expectedTapTime = lastEventTimeMs
-                                    pendingTapJob = launch {
-                                        delay(doubleTapTimeout)
-                                        if (tapState.lastTapUpTimeMs == expectedTapTime) {
-                                            tapState.lastTapUpTimeMs = 0L
-                                            tapState.firstTapPosition = null
-                                            tapState.firstTapWidth = 0f
-                                            currentHandlers.onTap()
-                                        }
-                                    }
-                                } else {
-                                    tapState.lastTapUpTimeMs = 0L
-                                    tapState.firstTapPosition = null
-                                    currentHandlers.onTap()
-                                }
-                            }
-                        }
-                        gestureInProgress = false
-                        activeMode = MODE_UNDECIDED
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                if (gestureInProgress) {
-                    when (activeMode) {
-                        MODE_HORIZONTAL -> currentHandlers.onHorizontalDragCancel()
-                        MODE_VERTICAL -> currentHandlers.onVerticalDragCancel()
-                        MODE_LONG_PRESS -> currentHandlers.onLongPressCancel()
-                    }
-                }
-                throw cancelled
-            }
-        }
-    } else {
-        Modifier
-    }
-    Box(modifier = modifier.then(gestureModifier))
+fun rememberPlayerGestureLayerState(): PlayerGestureLayerState = remember {
+    PlayerGestureLayerState(PlayerGestureUiState(PlayerGestureUiState.Phase.IDLE))
 }
 
-private const val MODE_UNDECIDED = 0
-private const val MODE_HORIZONTAL = 1
-private const val MODE_VERTICAL = 2
-private const val MODE_LONG_PRESS = 3
-private const val MODE_IGNORED = 4
-private const val MODE_MULTI_TOUCH = 5
+/**
+ * 把 Compose 指针事件与单调时钟翻译给 PlayerGestureEngine。
+ * 引擎以空 key remember 跨重组保留；状态经 [state] 向上暴露，效果逐个回调 [onEffect]。
+ */
+@Composable
+fun PlayerGestureLayer(
+    config: PlayerGestureConfig,
+    state: PlayerGestureLayerState,
+    onEffect: (PlayerGestureEffect) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val engine = remember {
+        PlayerGestureEngine(
+            config = config,
+            geometry = PlayerGestureGeometry(
+                widthPx = INITIAL_VIEWPORT_SIZE_PX,
+                density = FALLBACK_DENSITY,
+                touchSlopPx = ZERO_TOUCH_SLOP_PX,
+            ),
+        )
+    }
+    val latestOnEffect by rememberUpdatedState(onEffect)
+    val timerSignal = remember { Channel<Unit>(Channel.CONFLATED) }
+    val density = LocalDensity.current.density
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    var viewport by remember { mutableStateOf(IntSize.Zero) }
+    val geometry = PlayerGestureGeometry(
+        widthPx = viewport.width.toFloat().coerceAtLeast(INITIAL_VIEWPORT_SIZE_PX),
+        density = density,
+        touchSlopPx = touchSlop,
+    )
+
+    fun publish(effects: List<PlayerGestureEffect>) {
+        val nextState = engine.state
+        val stateChanged = state.state.value != nextState
+        state.publish(nextState)
+        effects.forEach { effect -> latestOnEffect(effect) }
+        if (stateChanged || effects.isNotEmpty()) {
+            timerSignal.trySend(Unit)
+        }
+    }
+
+    SideEffect {
+        state.viewportWidthPx = geometry.widthPx
+        state.viewportHeightPx = viewport.height.toFloat()
+        publish(engine.update(config, geometry))
+    }
+
+    SideEffect {
+        state.bindReleaseLockedSpeedHandler {
+            publish(engine.releaseLockedSpeed())
+        }
+    }
+
+    if (enabled) {
+        LaunchedEffect(engine, state) {
+            launch { runDeadlineTimer(engine, timerSignal) { effects -> publish(effects) } }
+            launch { runSpeedAdjustFrameAdvance(engine, state) { effects -> publish(effects) } }
+        }
+    }
+
+    LaunchedEffect(engine, enabled) {
+        if (!enabled) {
+            publish(engine.reset())
+        }
+    }
+
+    DisposableEffect(engine) {
+        onDispose {
+            val effects = engine.reset()
+            state.publish(engine.state)
+            effects.forEach { effect -> latestOnEffect(effect) }
+        }
+    }
+
+    val gestureModifier = modifier
+        .onSizeChanged { size -> viewport = size }
+        .then(
+            if (enabled) {
+                Modifier.pointerInput(state) {
+                    try {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val session = PointerGestureSession(engine, touchSlop, down) { effects -> publish(effects) }
+                            session.publishDown()
+                            while (!session.isFinished) {
+                                session.handleEvent(awaitPointerEvent())
+                            }
+                        }
+                    } catch (cancelled: CancellationException) {
+                        publish(engine.dispatch(PlayerGestureEvent.Cancel))
+                        throw cancelled
+                    }
+                }
+            } else {
+                Modifier
+            },
+        )
+    Box(modifier = gestureModifier)
+}
+
+private class PointerGestureSession(
+    private val engine: PlayerGestureEngine,
+    private val touchSlopPx: Float,
+    private val down: PointerInputChange,
+    private val publish: (List<PlayerGestureEffect>) -> Unit,
+) {
+    private val downPosition: Offset = down.position
+    private var consuming: Boolean = false
+    private var ignoringPointer: Boolean = false
+    private var finished: Boolean = false
+
+    val isFinished: Boolean
+        get() = finished
+
+    fun publishDown() {
+        publish(
+            engine.dispatch(
+                PlayerGestureEvent.Down(down.position.x, down.position.y, SystemClock.uptimeMillis()),
+            ),
+        )
+    }
+
+    fun handleEvent(event: PointerEvent) {
+        if (ignoringPointer || isCancelEvent(event) || hasForeignPressed(event)) {
+            handleAbort(event)
+            return
+        }
+        val change = event.changes.firstOrNull { candidate -> candidate.id == down.id }
+        if (change == null) {
+            publishCancel()
+            finished = true
+            return
+        }
+        if (!change.pressed) {
+            publish(engine.dispatch(PlayerGestureEvent.Up(SystemClock.uptimeMillis())))
+            if (consuming) change.consume()
+            finished = true
+            return
+        }
+        if (change.positionChanged()) {
+            publish(
+                engine.dispatch(
+                    PlayerGestureEvent.Move(
+                        x = change.position.x,
+                        y = change.position.y,
+                        timeMs = SystemClock.uptimeMillis(),
+                    ),
+                ),
+            )
+            val delta = change.position - downPosition
+            if (hypot(delta.x, delta.y) > touchSlopPx) {
+                consuming = true
+            }
+        }
+        if (consuming) change.consume()
+    }
+
+    private fun handleAbort(event: PointerEvent) {
+        val systemCancel = isCancelEvent(event)
+        if (!ignoringPointer) {
+            publishCancel()
+        }
+        ignoringPointer = !systemCancel
+        event.changes.forEach { change -> change.consume() }
+        if (systemCancel || event.changes.none { change -> change.pressed }) {
+            finished = true
+        }
+    }
+
+    private fun publishCancel() {
+        publish(engine.dispatch(PlayerGestureEvent.Cancel))
+    }
+
+    private fun isCancelEvent(event: PointerEvent): Boolean = event.motionEvent?.actionMasked == MotionEvent.ACTION_CANCEL
+
+    private fun hasForeignPressed(event: PointerEvent): Boolean = event.changes.any { change -> change.id != down.id && change.pressed }
+}
+
+private suspend fun runDeadlineTimer(
+    engine: PlayerGestureEngine,
+    signal: ReceiveChannel<Unit>,
+    publish: (List<PlayerGestureEffect>) -> Unit,
+) {
+    while (currentCoroutineContext().isActive) {
+        val deadline = engine.nextDeadlineMs()
+        if (deadline == null) {
+            signal.receive()
+        } else {
+            val waitMs = deadline - SystemClock.uptimeMillis()
+            if (waitMs > 0L) {
+                withTimeoutOrNull(waitMs) { signal.receive() }
+            }
+            val nowMs = SystemClock.uptimeMillis()
+            val pendingDeadline = engine.nextDeadlineMs()
+            if (pendingDeadline != null && nowMs >= pendingDeadline) {
+                publish(engine.dispatch(PlayerGestureEvent.Advance(nowMs)))
+            }
+        }
+    }
+}
+
+private suspend fun runSpeedAdjustFrameAdvance(
+    engine: PlayerGestureEngine,
+    state: PlayerGestureLayerState,
+    publish: (List<PlayerGestureEffect>) -> Unit,
+) {
+    snapshotFlow { state.state.value.phase == PlayerGestureUiState.Phase.SPEED_ADJUST }
+        .distinctUntilChanged()
+        .collectLatest { adjusting ->
+            if (!adjusting) return@collectLatest
+            while (currentCoroutineContext().isActive) {
+                withFrameMillis {
+                    publish(
+                        engine.dispatch(PlayerGestureEvent.Advance(SystemClock.uptimeMillis())),
+                    )
+                }
+                if (state.state.value.phase != PlayerGestureUiState.Phase.SPEED_ADJUST) break
+            }
+        }
+}

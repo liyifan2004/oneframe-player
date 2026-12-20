@@ -156,7 +156,7 @@ class PlayerGestureDragTest {
         stepDriver.down(50f, 100f, 100L)
         stepDriver.advance(350L)
         assertEquals(PlayerGestureUiState.Phase.STEP_SEEK, stepDriver.state.phase)
-        assertTrue(stepDriver.cancel().isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.StepSeekExit), stepDriver.cancel())
         assertEquals(PlayerGestureUiState.Phase.IDLE, stepDriver.state.phase)
         assertEquals(0L, stepDriver.state.seekAccumulatedMs)
         assertNull(stepDriver.engine.nextDeadlineMs())

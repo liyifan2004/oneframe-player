@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 PlayerGestureConfig、PlayerGestureEffect、PlayerGestureGeometry、PlayerGestureUiState 与测试驱动 PlayerGestureTestDriver
-[OUTPUT]: 导出 PlayerGestureSpeedTest（任意区域长按 250ms 进入默认 2.0×、不倒退、48dp 档位与 0.5 吸附、0.5–4.0 夹取、密度换算、12dp 死区与上划取消测试）
+[OUTPUT]: 导出 PlayerGestureSpeedTest（任意区域长按 250ms 进入默认 2.0×、确定性忽略当前倍速、48dp 档位与 0.5 吸附、0.5–4.0 夹取、密度换算、12dp 死区与上划取消测试）
 [POS]: ui/player/gesture 的临时倍速调速单元测试。锁定进入前倍速、逐档触觉与方向换算。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -44,11 +44,16 @@ class PlayerGestureSpeedTest {
     }
 
     @Test
-    fun noRegression_usesCurrentSpeedWhenAboveLongPressSetting() {
-        val fastCurrent = PlayerGestureTestDriver(PlayerGestureConfig(currentSpeed = 2.5f))
-        assertEquals(listOf(PlayerGestureEffect.TemporarySpeedEnter(2.5f)), fastCurrent.longPressEnter(150f, 100f, 0L))
+    fun entrySpeed_isDeterministicLongPressSettingIgnoringCurrentSpeed() {
+        val fastCurrent = PlayerGestureTestDriver(PlayerGestureConfig(currentSpeed = 3f))
+        assertEquals(listOf(PlayerGestureEffect.TemporarySpeedEnter(2f)), fastCurrent.longPressEnter(150f, 100f, 0L))
         val slowCurrent = PlayerGestureTestDriver(PlayerGestureConfig(currentSpeed = 0.75f))
         assertEquals(listOf(PlayerGestureEffect.TemporarySpeedEnter(2f)), slowCurrent.longPressEnter(150f, 100f, 0L))
+        val customSetting = PlayerGestureTestDriver(PlayerGestureConfig(longPressSpeed = 1.5f, currentSpeed = 3f))
+        assertEquals(
+            listOf(PlayerGestureEffect.TemporarySpeedEnter(1.5f)),
+            customSetting.longPressEnter(150f, 100f, 0L),
+        )
     }
 
     @Test

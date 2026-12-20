@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 PlayerGestureEffect、PlayerGestureUiState 与测试驱动 PlayerGestureTestDriver
 [OUTPUT]: 导出 PlayerGestureSpeedLockTest（下划 0.5s 圆环填充与锁定确认触觉、回死区/横向归零、松手保持、胶囊释放、锁定后再长按重新调速与取消/再锁定、指针忽略测试）
-[POS]: ui/player/gesture 的临时倍速锁定单元测试。锁定倍速不落盘但常驻状态，重新进入时以本次进入前倍速为恢复点且不倒退。
+[POS]: ui/player/gesture 的临时倍速锁定单元测试。锁定倍速不落盘但常驻状态，重新进入时恒取设置长按倍率且退出时回到锁定倍速。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -102,13 +102,13 @@ class PlayerGestureSpeedLockTest {
         val driver = lockedAt2500()
         assertTrue(driver.down(150f, 100f, 2_000L).isEmpty())
         assertEquals(
-            listOf(PlayerGestureEffect.TemporarySpeedEnter(2.5f)),
+            listOf(PlayerGestureEffect.TemporarySpeedEnter(2f)),
             driver.advance(2_250L),
         )
-        assertEquals(2.5f, driver.state.temporarySpeed)
+        assertEquals(2f, driver.state.temporarySpeed)
         assertEquals(2.5f, driver.state.lockedSpeed)
         assertEquals(
-            listOf(PlayerGestureEffect.TemporarySpeedChange(3f), PlayerGestureEffect.HapticTick),
+            listOf(PlayerGestureEffect.TemporarySpeedChange(2.5f), PlayerGestureEffect.HapticTick),
             driver.move(198f, 100f, 2_300L),
         )
         assertEquals(listOf(PlayerGestureEffect.TemporarySpeedExit), driver.up(2_400L))
@@ -138,17 +138,17 @@ class PlayerGestureSpeedLockTest {
         driver.down(150f, 100f, 2_000L)
         driver.advance(2_250L)
         assertEquals(
-            listOf(PlayerGestureEffect.TemporarySpeedChange(3.5f), PlayerGestureEffect.HapticTick),
+            listOf(PlayerGestureEffect.TemporarySpeedChange(3f), PlayerGestureEffect.HapticTick),
             driver.move(246f, 100f, 2_300L),
         )
         assertTrue(driver.move(246f, 120f, 2_400L).isEmpty())
         assertEquals(
-            listOf(PlayerGestureEffect.TemporarySpeedLocked(3.5f), PlayerGestureEffect.HapticSelect),
+            listOf(PlayerGestureEffect.TemporarySpeedLocked(3f), PlayerGestureEffect.HapticSelect),
             driver.advance(2_900L),
         )
         assertTrue(driver.up(2_950L).isEmpty())
         assertEquals(PlayerGestureUiState.Phase.SPEED_LOCKED, driver.state.phase)
-        assertEquals(3.5f, driver.state.lockedSpeed)
+        assertEquals(3f, driver.state.lockedSpeed)
     }
 
     @Test

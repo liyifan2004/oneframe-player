@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 PlayerGestureConfig、PlayerGestureGeometry、PlayerGestureEvent、PlayerGestureEffect、PlayerGestureUiState、PlayerGestureState、PlayerGestureTimerHandlers、PlayerGesturePressHandlers、PlayerGestureSpeedHandlers 与 kotlin.collections 标准库
-[OUTPUT]: 导出 PlayerGestureEngine（state、update、dispatch、nextDeadlineMs、releaseLockedSpeed、reset）；update 额外返回关闭开关时产生的恢复效果
-[POS]: ui/player/gesture 的纯 Kotlin 状态机入口。不依赖 Android/Compose/协程/系统时钟，所有时间由事件传入；按事件自动推进到期定时器后分发手势，并返回本次产生的全部效果。update 返回效果是对契约的兼容补充（调用方按语句调用可忽略返回值）。
+[OUTPUT]: 导出 PlayerGestureEngine（state、update、dispatch、nextDeadlineMs、releaseLockedSpeed、reset）；update 额外返回关闭开关时产生的恢复效果，reset 在逐秒位移中返回 StepSeekExit
+[POS]: ui/player/gesture 的纯 Kotlin 状态机入口。不依赖 Android/Compose/协程/系统时钟，所有时间由事件传入；按事件自动推进到期定时器后分发手势，并返回本次产生的全部效果。update 返回效果是对契约的兼容补充（调用方按语句调用可忽略返回值）；逐秒位移进入发 StepSeekEnter，Up/Cancel/第二指/关闭开关/reset 离开时发 StepSeekExit。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,6 +36,7 @@ class PlayerGestureEngine(
         if (disablingStepSeek) {
             session.seekAccumulatedMs = 0L
             session.stepTickCount = 0
+            effects += PlayerGestureEffect.StepSeekExit
             markDisabledGesture(session)
         }
         if (!config.longPressSpeedEnabled) {
@@ -85,6 +86,7 @@ class PlayerGestureEngine(
     fun reset(): List<PlayerGestureEffect> {
         val effects = mutableListOf<PlayerGestureEffect>()
         when (session.phase) {
+            PlayerGestureUiState.Phase.STEP_SEEK -> effects += PlayerGestureEffect.StepSeekExit
             PlayerGestureUiState.Phase.DRAG_SEEK -> effects += PlayerGestureEffect.DragSeekCancel
             PlayerGestureUiState.Phase.VERTICAL_ADJUST -> effects += PlayerGestureEffect.VerticalAdjustCancel
             PlayerGestureUiState.Phase.SPEED_ADJUST -> effects += PlayerGestureEffect.TemporarySpeedCancel

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 PlayerGestureConfig、PlayerGestureEffect、PlayerGestureUiState 与测试驱动 PlayerGestureTestDriver
-[OUTPUT]: 导出 PlayerGestureStepSeekTest（单击后长按逐秒位移的起步 0.5s 与 0.3/0.2/0.15/0.12/0.10s 加速封顶、左右方向、跨帧补发、600ms 窗口边界与换区、关闭开关与移动忽略测试）
+[OUTPUT]: 导出 PlayerGestureStepSeekTest（单击后长按逐秒位移的 StepSeekEnter/StepSeekExit 效果、起步 0.5s 与 0.3/0.2/0.15/0.12/0.10s 加速封顶、左右方向、跨帧补发、600ms 窗口边界与换区、关闭开关与移动忽略、取消/第二指退出测试）
 [POS]: ui/player/gesture 的逐秒位移单元测试。锁定节奏表、HUD 累计位移符号、松手即停与序列窗口分流。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,7 +19,7 @@ class PlayerGestureStepSeekTest {
         driver.tap(50f, 100f, 0L, 40L)
         driver.down(50f, 100f, 100L)
         assertTrue(driver.advance(349L).isEmpty())
-        assertTrue(driver.advance(350L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.StepSeekEnter), driver.advance(350L))
         assertEquals(PlayerGestureUiState.Phase.STEP_SEEK, driver.state.phase)
         assertEquals(0L, driver.state.seekAccumulatedMs)
         assertEquals(600L, driver.engine.nextDeadlineMs())
@@ -43,7 +43,7 @@ class PlayerGestureStepSeekTest {
         val effects = driver.advance(600L)
         assertEquals(listOf(PlayerGestureEffect.SeekBy(1_000L, 1_000L), PlayerGestureEffect.HapticTick), effects)
         assertEquals(1_000L, driver.state.seekAccumulatedMs)
-        assertTrue(driver.up(700L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.StepSeekExit), driver.up(700L))
         assertEquals(PlayerGestureUiState.Phase.IDLE, driver.state.phase)
         assertEquals(0L, driver.state.seekAccumulatedMs)
         assertNull(driver.engine.nextDeadlineMs())
@@ -57,6 +57,7 @@ class PlayerGestureStepSeekTest {
         val effects = driver.advance(900L)
         assertEquals(
             listOf(
+                PlayerGestureEffect.StepSeekEnter,
                 PlayerGestureEffect.SeekBy(-1_000L, -1_000L),
                 PlayerGestureEffect.HapticTick,
                 PlayerGestureEffect.SeekBy(-1_000L, -2_000L),
@@ -75,7 +76,14 @@ class PlayerGestureStepSeekTest {
         driver.down(50f, 100f, 100L)
         driver.advance(350L)
         val effects = driver.up(600L)
-        assertEquals(listOf(PlayerGestureEffect.SeekBy(-1_000L, -1_000L), PlayerGestureEffect.HapticTick), effects)
+        assertEquals(
+            listOf(
+                PlayerGestureEffect.SeekBy(-1_000L, -1_000L),
+                PlayerGestureEffect.HapticTick,
+                PlayerGestureEffect.StepSeekExit,
+            ),
+            effects,
+        )
         assertEquals(PlayerGestureUiState.Phase.IDLE, driver.state.phase)
         assertEquals(0L, driver.state.seekAccumulatedMs)
         assertNull(driver.engine.nextDeadlineMs())
@@ -86,7 +94,7 @@ class PlayerGestureStepSeekTest {
         val driver = PlayerGestureTestDriver()
         driver.tap(50f, 100f, 0L, 40L)
         driver.down(50f, 100f, 640L)
-        assertTrue(driver.advance(890L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.StepSeekEnter), driver.advance(890L))
         assertEquals(PlayerGestureUiState.Phase.STEP_SEEK, driver.state.phase)
         assertEquals(1_140L, driver.engine.nextDeadlineMs())
     }
@@ -141,8 +149,35 @@ class PlayerGestureStepSeekTest {
         assertEquals(150f, driver.state.pointerXPx)
         assertEquals(150f, driver.state.pointerYPx)
         assertSeekTick(driver.advance(600L), -1_000L, -1_000L, driver, 900L)
-        assertTrue(driver.up(650L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.StepSeekExit), driver.up(650L))
         assertEquals(PlayerGestureUiState.Phase.IDLE, driver.state.phase)
+    }
+
+    @Test
+    fun stepSeek_cancelEmitsStepSeekExitAndClearsState() {
+        val driver = PlayerGestureTestDriver()
+        driver.tap(50f, 100f, 0L, 40L)
+        driver.down(50f, 100f, 100L)
+        assertEquals(listOf(PlayerGestureEffect.StepSeekEnter), driver.advance(350L))
+        assertEquals(listOf(PlayerGestureEffect.StepSeekExit), driver.cancel())
+        assertEquals(PlayerGestureUiState.Phase.IDLE, driver.state.phase)
+        assertEquals(0L, driver.state.seekAccumulatedMs)
+        assertNull(driver.engine.nextDeadlineMs())
+        assertTrue(driver.cancel().isEmpty())
+    }
+
+    @Test
+    fun stepSeek_secondFingerDownEmitsStepSeekExitAndIgnoresRest() {
+        val driver = PlayerGestureTestDriver()
+        driver.tap(50f, 100f, 0L, 40L)
+        driver.down(50f, 100f, 100L)
+        assertEquals(listOf(PlayerGestureEffect.StepSeekEnter), driver.advance(350L))
+        assertEquals(listOf(PlayerGestureEffect.StepSeekExit), driver.down(120f, 100f, 400L))
+        assertEquals(PlayerGestureUiState.Phase.IDLE, driver.state.phase)
+        assertNull(driver.state.pointerXPx)
+        assertTrue(driver.move(130f, 100f, 450L).isEmpty())
+        assertTrue(driver.up(500L).isEmpty())
+        assertTrue(driver.advance(900L).isEmpty())
     }
 
     private fun assertSeekTick(

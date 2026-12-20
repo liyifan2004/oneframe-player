@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 PlayerGestureState、PlayerGestureConfig、PlayerGestureEffect、PlayerGestureUiState、PlayerGestureZone、PlayerGestureTuning、PlayerGestureTapHandlers、PlayerGestureSpeedHandlers、StepSeekSchedule
 [OUTPUT]: 导出 PlayerGestureTimerHandlers（advanceTo、nextDeadlineMs）
-[POS]: ui/player/gesture 的时间推进器：按到达时刻结算待定单击显隐、长按阈值分流（逐秒位移或临时倍速）、逐秒位移加速节拍、累加窗口过期与锁定圆环完成，并给出下一次需 Advance 的最早截止时刻。
+[POS]: ui/player/gesture 的时间推进器：按到达时刻结算待定单击显隐、长按阈值分流（进入逐秒位移发 StepSeekEnter，或进入临时倍速）、逐秒位移加速节拍、累加窗口过期与锁定圆环完成，并给出下一次需 Advance 的最早截止时刻。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -114,7 +114,7 @@ internal object PlayerGestureTimerHandlers {
         val sideSequence = state.sequenceCandidate && !wasAccumulation && config.stepSeekEnabled
         val sideZone = state.downZone == PlayerGestureZone.LEFT || state.downZone == PlayerGestureZone.RIGHT
         when {
-            sideSequence && sideZone -> enterStepSeek(state)
+            sideSequence && sideZone -> enterStepSeek(state, effects)
             config.longPressSpeedEnabled -> PlayerGestureSpeedHandlers.enter(state, config, effects)
             else -> {
                 state.pressIgnored = true
@@ -123,11 +123,12 @@ internal object PlayerGestureTimerHandlers {
         }
     }
 
-    private fun enterStepSeek(state: PlayerGestureState) {
+    private fun enterStepSeek(state: PlayerGestureState, effects: MutableList<PlayerGestureEffect>) {
         state.phase = PlayerGestureUiState.Phase.STEP_SEEK
         state.seekAccumulatedMs = 0L
         state.stepTickCount = 0
         state.stepDirection = if (state.downZone == PlayerGestureZone.LEFT) -1L else 1L
         state.stepNextDueMs = state.downTimeMs + StepSeekSchedule.firstDueDelayMs()
+        effects += PlayerGestureEffect.StepSeekEnter
     }
 }

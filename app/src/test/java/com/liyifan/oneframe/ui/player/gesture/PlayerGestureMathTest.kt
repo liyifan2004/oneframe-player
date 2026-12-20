@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 PlayerGestureSpeedMath、StepSeekSchedule、PlayerGestureTuning、PlayerGestureEngine、PlayerGestureConfig、PlayerGestureGeometry
-[OUTPUT]: 导出 PlayerGestureMathTest（不倒退初始倍率、档位换算、加速序列、默认常量与引擎初始态测试）
-[POS]: ui/player/gesture 的纯计算与初始状态单元测试。覆盖进入倍率夹取、48dp 档位向零截断与 0.5 吸附、加速间隔表读取及契约默认值。
+[OUTPUT]: 导出 PlayerGestureMathTest（确定性初始倍率、档位换算、加速序列、默认常量与引擎初始态测试）
+[POS]: ui/player/gesture 的纯计算与初始状态单元测试。覆盖进入倍率恒取设置值并夹取、48dp 档位向零截断与 0.5 吸附、加速间隔表读取及契约默认值。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,34 +14,33 @@ import org.junit.Test
 
 class PlayerGestureMathTest {
     @Test
-    fun entrySpeed_takesHighestAndClampsToRange() {
-        assertEquals(2f, PlayerGestureSpeedMath.entrySpeed(PlayerGestureConfig(), null), 0f)
+    fun entrySpeed_usesLongPressSettingAndClampsToRange() {
+        assertEquals(2f, PlayerGestureSpeedMath.entrySpeed(PlayerGestureConfig()), 0f)
         assertEquals(
-            2.5f,
-            PlayerGestureSpeedMath.entrySpeed(PlayerGestureConfig(currentSpeed = 2.5f), null),
+            2f,
+            PlayerGestureSpeedMath.entrySpeed(PlayerGestureConfig(currentSpeed = 3f)),
             0f,
         )
         assertEquals(
             2f,
-            PlayerGestureSpeedMath.entrySpeed(PlayerGestureConfig(currentSpeed = 0.75f), null),
+            PlayerGestureSpeedMath.entrySpeed(PlayerGestureConfig(currentSpeed = 0.75f)),
+            0f,
+        )
+        assertEquals(
+            1.5f,
+            PlayerGestureSpeedMath.entrySpeed(PlayerGestureConfig(longPressSpeed = 1.5f, currentSpeed = 3f)),
             0f,
         )
         assertEquals(
             4f,
-            PlayerGestureSpeedMath.entrySpeed(PlayerGestureConfig(longPressSpeed = 6f), null),
+            PlayerGestureSpeedMath.entrySpeed(PlayerGestureConfig(longPressSpeed = 6f)),
             0f,
         )
         assertEquals(
             0.5f,
             PlayerGestureSpeedMath.entrySpeed(
                 PlayerGestureConfig(longPressSpeed = 0.25f, currentSpeed = 0.25f),
-                null,
             ),
-            0f,
-        )
-        assertEquals(
-            3.5f,
-            PlayerGestureSpeedMath.entrySpeed(PlayerGestureConfig(currentSpeed = 1f), 3.5f),
             0f,
         )
     }

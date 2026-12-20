@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 PlayerGestureState、PlayerGestureConfig、PlayerGestureGeometry、PlayerGestureEffect、PlayerGestureUiState、PlayerGestureZone、PlayerGestureTuning、PlayerGestureTapHandlers、PlayerGestureSpeedHandlers 与 kotlin.math（abs/hypot）
 [OUTPUT]: 导出 PlayerGesturePressHandlers（handleDown、handleMove、handleUp、handleCancel）
-[POS]: ui/player/gesture 的指针手势路由：按下时判定区域、序列窗口与累加窗口，越过 touchSlop 后分流为横向进度拖动或左亮度/右音量竖向调节，抬起结算点击或提交/结束拖动，取消与第二指回滚当前手势。
+[POS]: ui/player/gesture 的指针手势路由：按下时判定区域、序列窗口与累加窗口，越过 touchSlop 后分流为横向进度拖动或左亮度/右音量竖向调节，抬起结算点击或提交/结束拖动，取消与第二指回滚当前手势；离开逐秒位移时发出 StepSeekExit。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -111,7 +111,7 @@ internal object PlayerGesturePressHandlers {
             return
         }
         when (state.phase) {
-            PlayerGestureUiState.Phase.STEP_SEEK -> finishStepSeek(state)
+            PlayerGestureUiState.Phase.STEP_SEEK -> finishStepSeek(state, effects)
             PlayerGestureUiState.Phase.DRAG_SEEK -> {
                 state.settleToRest()
                 effects += PlayerGestureEffect.DragSeekCommit
@@ -203,10 +203,11 @@ internal object PlayerGesturePressHandlers {
         state.settleToRest()
     }
 
-    private fun finishStepSeek(state: PlayerGestureState) {
+    private fun finishStepSeek(state: PlayerGestureState, effects: MutableList<PlayerGestureEffect>) {
         state.seekAccumulatedMs = 0L
         state.stepTickCount = 0
         state.settleToRest()
+        effects += PlayerGestureEffect.StepSeekExit
     }
 
     private fun rollbackActive(state: PlayerGestureState, effects: MutableList<PlayerGestureEffect>) {
@@ -224,7 +225,7 @@ internal object PlayerGesturePressHandlers {
                 state.clearAccumulation()
                 state.settleToRest()
             }
-            PlayerGestureUiState.Phase.STEP_SEEK -> finishStepSeek(state)
+            PlayerGestureUiState.Phase.STEP_SEEK -> finishStepSeek(state, effects)
             else -> Unit
         }
     }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 PlayerGestureState、PlayerGestureConfig、PlayerGestureGeometry、PlayerGestureEffect、PlayerGestureUiState、PlayerGestureTuning、PlayerGestureSpeedMath 与 kotlin.math（abs/hypot）
 [OUTPUT]: 导出 PlayerGestureSpeedHandlers（enter、handleMove、advanceLock、releaseOnUp、cancelOnAbort、onLongPressSpeedDisabled）
-[POS]: ui/player/gesture 的临时倍速与锁定状态处理：进入时取不倒退初始倍率；12dp 死区外横向按 48dp 一档 0.5 步长吸附调速并逐档触觉，向下启动 0.5s 圆环填充并在填满时锁定与确认触觉，回到死区或反之清空进度，向上取消，松手未锁定恢复进入前倍速。
+[POS]: ui/player/gesture 的临时倍速与锁定状态处理：进入时取设置长按倍率；12dp 死区外横向按 48dp 一档 0.5 步长吸附调速并逐档触觉，向下启动 0.5s 圆环填充并在填满时锁定与确认触觉，回到死区或反之清空进度，向上取消，松手未锁定恢复进入前倍速。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,13 +11,13 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 internal object PlayerGestureSpeedHandlers {
-    /** 进入临时倍速态：记录不倒退初始倍率、锚定调速起点并发出 TemporarySpeedEnter。 */
+    /** 进入临时倍速态：以设置长按倍率作为初始倍率、锚定调速起点并发出 TemporarySpeedEnter。 */
     fun enter(
         state: PlayerGestureState,
         config: PlayerGestureConfig,
         effects: MutableList<PlayerGestureEffect>,
     ) {
-        val entry = PlayerGestureSpeedMath.entrySpeed(config, state.lockedSpeed)
+        val entry = PlayerGestureSpeedMath.entrySpeed(config)
         state.entrySpeed = entry
         state.temporarySpeed = entry
         state.adjustOriginX = state.lastX

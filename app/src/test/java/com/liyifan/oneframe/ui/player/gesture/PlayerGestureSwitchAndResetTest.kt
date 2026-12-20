@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 PlayerGestureConfig、PlayerGestureEffect、PlayerGestureGeometry、PlayerGestureUiState 与测试驱动 PlayerGestureTestDriver
-[OUTPUT]: 导出 PlayerGestureSwitchAndResetTest（运行中关闭四个开关的效果与状态清理、配置/尺寸热更新、reset 取消进行中手势与释放锁定、pending 单击保持测试）
+[OUTPUT]: 导出 PlayerGestureSwitchAndResetTest（运行中关闭四个开关的效果与状态清理、配置/尺寸热更新、reset 取消进行中手势与释放锁定、逐秒位移关闭/reset 发 StepSeekExit、pending 单击保持测试）
 [POS]: ui/player/gesture 的开关与生命周期单元测试。确保关闭手势时无残余状态且返回恢复原速效果，reset 覆盖全部进行中与锁定组合。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -66,7 +66,7 @@ class PlayerGestureSwitchAndResetTest {
         driver.advance(600L)
         assertEquals(-1_000L, driver.state.seekAccumulatedMs)
         val effects = driver.engine.update(PlayerGestureConfig(stepSeekEnabled = false), driver.geometry)
-        assertTrue(effects.isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.StepSeekExit), effects)
         assertEquals(PlayerGestureUiState.Phase.IDLE, driver.state.phase)
         assertEquals(0L, driver.state.seekAccumulatedMs)
         assertNull(driver.state.pointerXPx)
@@ -207,7 +207,7 @@ class PlayerGestureSwitchAndResetTest {
         val stepDriver = PlayerGestureTestDriver(PlayerGestureConfig(longPressSpeedEnabled = false))
         stepDriver.tap(50f, 100f, 0L, 40L)
         stepDriver.down(50f, 100f, 100L)
-        assertTrue(stepDriver.advance(350L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.StepSeekEnter), stepDriver.advance(350L))
         assertEquals(PlayerGestureUiState.Phase.STEP_SEEK, stepDriver.state.phase)
     }
 
@@ -217,7 +217,7 @@ class PlayerGestureSwitchAndResetTest {
         stepDriver.tap(50f, 100f, 0L, 40L)
         stepDriver.down(50f, 100f, 100L)
         stepDriver.advance(350L)
-        assertTrue(stepDriver.engine.reset().isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.StepSeekExit), stepDriver.engine.reset())
         assertEquals(PlayerGestureUiState.Phase.IDLE, stepDriver.state.phase)
         assertEquals(0L, stepDriver.state.seekAccumulatedMs)
         assertNull(stepDriver.engine.nextDeadlineMs())

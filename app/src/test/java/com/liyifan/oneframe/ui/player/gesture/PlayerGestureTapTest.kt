@@ -105,6 +105,21 @@ class PlayerGestureTapTest {
     }
 
     @Test
+    fun disabledDoubleTapSeek_turnsSideSecondTapIntoSingleTapsButKeepsCenterPlayPause() {
+        val config = PlayerGestureConfig(doubleTapSeekEnabled = false)
+        val leftDriver = PlayerGestureTestDriver(config)
+        leftDriver.tap(50f, 100f, 0L, 40L)
+        leftDriver.down(50f, 100f, 120L)
+        assertTrue(leftDriver.up(160L).isEmpty())
+        assertEquals(PlayerGestureUiState.Phase.PENDING_TAP, leftDriver.state.phase)
+        assertEquals(listOf(PlayerGestureEffect.ToggleControls), leftDriver.advance(360L))
+        val centerDriver = PlayerGestureTestDriver(config)
+        centerDriver.tap(150f, 100f, 0L, 30L)
+        centerDriver.down(150f, 100f, 100L)
+        assertEquals(listOf(PlayerGestureEffect.TogglePlayPause), centerDriver.up(130L))
+    }
+
+    @Test
     fun centerDoubleTap_togglesPlayPauseAfterImmediateControlsToggle() {
         val driver = PlayerGestureTestDriver()
         assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.tap(150f, 100f, 0L, 30L))

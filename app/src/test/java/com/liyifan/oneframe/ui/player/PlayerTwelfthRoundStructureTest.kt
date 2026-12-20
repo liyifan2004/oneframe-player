@@ -54,13 +54,10 @@ class PlayerTwelfthRoundStructureTest {
 
         val gestureHost = source("ui/player/PlayerGestureHost.kt")
         assertTrue(
-            "手势层双击识别不得随两侧 seek 开关关闭，否则中央双击播放暂停失效",
-            gestureHost.contains("doubleTapEnabled = true,") &&
-                !gestureHost.contains("doubleTapEnabled = gestureDoubleTapSeekEnabled"),
-        )
-        assertTrue(
-            "双击动作仍经 PlayerGesturePolicy 过滤两侧 seek 并保留中央播放暂停",
-            gestureHost.contains("PlayerGesturePolicy.effectiveDoubleTapAction("),
+            "手势开关传入 PlayerGestureConfig，关闭两侧 seek 时引擎仍保留中央双击播放暂停",
+            gestureHost.contains("PlayerGestureConfig(") &&
+                gestureHost.contains("doubleTapSeekEnabled = gestureDoubleTapSeekEnabled") &&
+                !gestureHost.contains("doubleTapSeekEnabled = false"),
         )
     }
 
