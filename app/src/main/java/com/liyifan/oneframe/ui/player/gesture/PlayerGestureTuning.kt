@@ -1,6 +1,6 @@
 /*
 [INPUT]: 仅使用 Kotlin 标准库
-[OUTPUT]: 导出 PlayerGestureTuning 数值常量表（三区划分、判定延迟与窗口、逐秒位移加速序列、滑动死区、调速档位与范围、锁定填充时长、默认步长与倍速）
+[OUTPUT]: 导出 PlayerGestureTuning 数值常量表（三区划分、单击判定延迟、序列与累加窗口、逐秒位移加速序列、滑动死区、调速档位与范围、锁定填充时长、默认步长与倍速）
 [POS]: ui/player/gesture 的唯一数值常量来源。状态机引擎、速度换算与测试统一读取此对象，禁止散落字面量。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,8 +11,8 @@ object PlayerGestureTuning {
     /** 画面宽度三等分的份数。 */
     const val ZONE_COUNT: Float = 3f
 
-    /** 左/右区单击「显示/隐藏控件」的延迟判定毫秒数。 */
-    const val TAP_CONTROLS_DELAY_MS: Long = 200L
+    /** 全区域单击判定延迟毫秒数：抬起后等待此时长，无第二次点击才生效显示/隐藏控件。 */
+    const val SINGLE_TAP_DECISION_DELAY_MS: Long = 250L
 
     /** 单击后再次按下的序列窗口毫秒数（含边界）。 */
     const val SEQUENCE_WINDOW_MS: Long = 600L

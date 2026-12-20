@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 PlayerGestureConfig、PlayerGestureEffect、PlayerGestureUiState 与测试驱动 PlayerGestureTestDriver
-[OUTPUT]: 导出 PlayerGestureAccumulationTest（同区点击累加与 HUD 累计、1.2s 窗口边界与过期、换区/长按/滑动退出、中区不累加、关闭双击与超窗点击回退测试）
+[OUTPUT]: 导出 PlayerGestureAccumulationTest（同区点击累加与 HUD 累计、1.2s 窗口边界与过期、换区/长按/滑动退出、中区不累加、关闭双击与超窗点击回退 250ms 待定单击测试）
 [POS]: ui/player/gesture 的双击累加单元测试。锁定窗口时长、不同退出路径的残余清理与方向步长。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -73,18 +73,22 @@ class PlayerGestureAccumulationTest {
         assertNull(driver.engine.nextDeadlineMs())
         assertTrue(driver.tap(50f, 100f, 1_400L, 1_420L).isEmpty())
         assertEquals(PlayerGestureUiState.Phase.PENDING_TAP, driver.state.phase)
-        assertEquals(1_620L, driver.engine.nextDeadlineMs())
+        assertEquals(1_670L, driver.engine.nextDeadlineMs())
+        assertTrue(driver.advance(1_669L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.advance(1_670L))
     }
 
     @Test
     fun otherZoneTap_exitsAccumulation() {
         val driver = PlayerGestureTestDriver()
         driver.doubleTap(50f, 0L, 40L, 80L, 40L)
-        assertTrue(driver.tap(250f, 100f, 300L, 330L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.HapticPress), driver.down(250f, 100f, 300L))
+        assertTrue(driver.up(330L).isEmpty())
         assertEquals(PlayerGestureUiState.Phase.PENDING_TAP, driver.state.phase)
         assertEquals(0L, driver.state.seekAccumulatedMs)
-        assertEquals(530L, driver.engine.nextDeadlineMs())
-        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.advance(530L))
+        assertEquals(580L, driver.engine.nextDeadlineMs())
+        assertTrue(driver.advance(579L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.advance(580L))
     }
 
     @Test
@@ -124,40 +128,44 @@ class PlayerGestureAccumulationTest {
     @Test
     fun centerDoubleTap_doesNotAccumulate() {
         val driver = PlayerGestureTestDriver()
-        driver.tap(150f, 100f, 0L, 30L)
-        driver.down(150f, 100f, 100L)
+        assertTrue(driver.tap(150f, 100f, 0L, 30L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.HapticPress), driver.down(150f, 100f, 100L))
         assertEquals(listOf(PlayerGestureEffect.TogglePlayPause), driver.up(130L))
         assertEquals(PlayerGestureUiState.Phase.IDLE, driver.state.phase)
         assertNull(driver.engine.nextDeadlineMs())
-        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.tap(150f, 100f, 200L, 230L))
+        assertTrue(driver.tap(150f, 100f, 200L, 230L).isEmpty())
+        assertEquals(PlayerGestureUiState.Phase.PENDING_TAP, driver.state.phase)
+        assertEquals(480L, driver.engine.nextDeadlineMs())
+        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.advance(480L))
         assertEquals(0L, driver.state.seekAccumulatedMs)
     }
 
     @Test
     fun doubleTapSeekDisabled_blocksSeekAndAccumulationButKeepsSingleTap() {
         val driver = PlayerGestureTestDriver(PlayerGestureConfig(doubleTapSeekEnabled = false))
-        driver.tap(50f, 100f, 0L, 40L)
-        driver.down(50f, 100f, 120L)
+        assertTrue(driver.tap(50f, 100f, 0L, 40L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.HapticPress), driver.down(50f, 100f, 120L))
         assertTrue(driver.up(160L).isEmpty())
         assertEquals(PlayerGestureUiState.Phase.PENDING_TAP, driver.state.phase)
-        assertEquals(360L, driver.engine.nextDeadlineMs())
-        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.advance(360L))
-        driver.down(50f, 100f, 400L)
-        assertTrue(driver.up(430L).isEmpty())
+        assertEquals(410L, driver.engine.nextDeadlineMs())
+        assertTrue(driver.advance(409L).isEmpty())
+        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.advance(410L))
+        assertEquals(listOf(PlayerGestureEffect.HapticPress), driver.down(50f, 100f, 450L))
+        assertTrue(driver.up(480L).isEmpty())
         assertEquals(PlayerGestureUiState.Phase.PENDING_TAP, driver.state.phase)
-        assertEquals(630L, driver.engine.nextDeadlineMs())
+        assertEquals(730L, driver.engine.nextDeadlineMs())
         assertEquals(0L, driver.state.seekAccumulatedMs)
     }
 
     @Test
-    fun heldClickPastWindow_fallsBackToSingleTapPendingToggle() {
+    fun heldClickPastWindow_fallsBackToPendingSingleTap() {
         val driver = PlayerGestureTestDriver()
         driver.doubleTap(50f, 0L, 40L, 80L, 40L)
         driver.down(50f, 100f, 1_350L)
         assertTrue(driver.up(1_361L).isEmpty())
         assertEquals(PlayerGestureUiState.Phase.PENDING_TAP, driver.state.phase)
         assertEquals(0L, driver.state.seekAccumulatedMs)
-        assertEquals(1_561L, driver.engine.nextDeadlineMs())
-        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.advance(1_561L))
+        assertEquals(1_611L, driver.engine.nextDeadlineMs())
+        assertEquals(listOf(PlayerGestureEffect.ToggleControls), driver.advance(1_611L))
     }
 }
