@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.player
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.InteractionTiming
+import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.notice.AppNotice
 import com.liyifan.oneframe.ui.notice.AppNoticeAction
 import com.liyifan.oneframe.ui.notice.LocalAppNoticeController
@@ -141,7 +143,8 @@ internal fun PlayerScreenNoticeEffects(
     onUndoQueueRemove: (() -> Unit)?,
 ) {
     val noticeController = LocalAppNoticeController.current
-    val noticeSequence = remember { LongArray(1) }
+    val activity = LocalContext.current.findActivity()
+    var queueUndoNoticeId by remember { mutableStateOf<String?>(null) }
     val queueRemovedMessage = if (queueUndo != null) {
         stringResource(R.string.player_queue_removed_format, queueUndo.item.title)
     } else {
@@ -155,20 +158,20 @@ internal fun PlayerScreenNoticeEffects(
     var handledQueueUndo by remember { mutableStateOf<QueueUndo?>(null) }
     LaunchedEffect(captureResult) {
         val capture = captureResult ?: return@LaunchedEffect
-        val shareHandler = currentOnShareCapture
         val action = if (
             shouldOfferCaptureShare(
                 hasShareUri = capture.shareUri != null,
-                hasShareHandler = shareHandler != null,
+                hasShareHandler = currentOnShareCapture != null,
             )
         ) {
-            AppNoticeAction(label = captureShareActionLabel) { shareHandler?.invoke() }
+            // 点击时读取最新回调：旋转后指向新组合的 context / activity，不绑定投递时的旧闭包。
+            AppNoticeAction(label = captureShareActionLabel) { currentOnShareCapture?.invoke() }
         } else {
             null
         }
         noticeController.post(
             AppNotice.plain(
-                id = nextPlayerNoticeId("player-capture", noticeSequence),
+                id = nextPlayerNoticeId("player-capture"),
                 text = capture.message,
                 action = action,
             ),
@@ -180,14 +183,23 @@ internal fun PlayerScreenNoticeEffects(
         if (!shouldPostQueueUndoNotice(undo, handledQueueUndo)) return@LaunchedEffect
         val message = queueRemovedMessage ?: return@LaunchedEffect
         handledQueueUndo = undo
-        val undoHandler = currentOnUndoQueueRemove
+        val noticeId = nextPlayerNoticeId("player-queue-undo")
+        queueUndoNoticeId = noticeId
         noticeController.post(
             AppNotice.plain(
-                id = nextPlayerNoticeId("player-queue-undo", noticeSequence),
+                id = noticeId,
                 text = message,
-                action = AppNoticeAction(label = undoActionLabel) { undoHandler?.invoke() },
+                action = AppNoticeAction(label = undoActionLabel) { currentOnUndoQueueRemove?.invoke() },
             ),
         )
+    }
+    // 离开播放页（非配置重建）后 ViewModel 已清理，撤销动作失效：关掉仍显示或排队的队列撤销提示，不留点了没反应的按钮。
+    DisposableEffect(noticeController, activity) {
+        onDispose {
+            if (activity?.isChangingConfigurations != true) {
+                queueUndoNoticeId?.let(noticeController::dismiss)
+            }
+        }
     }
 }
 

@@ -29,7 +29,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -50,6 +53,7 @@ import com.liyifan.oneframe.ui.components.AppButtonVariant
 import com.liyifan.oneframe.ui.components.AppConfirmSheet
 import com.liyifan.oneframe.ui.components.AppConfirmSheetOptions
 import com.liyifan.oneframe.ui.components.AppConfirmSheetTexts
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.appDesignPalette
@@ -393,6 +397,14 @@ private fun RecordingNotificationMissingDialog(
 ) {
     val title = stringResource(R.string.player_recording_notification_missing_title)
     val palette = appDesignPalette
+    val keepFocusRequester = remember { FocusRequester() }
+    val keyboardOrTelevision = rememberTelevisionOrKeyboardInput()
+    // TV / 键盘下把初始焦点放在非破坏性的「继续录制」，破坏性的「停止录制」不作默认焦点。
+    LaunchedEffect(keyboardOrTelevision) {
+        if (!keyboardOrTelevision) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { keepFocusRequester.requestFocus() }
+    }
     AppBottomSheet(
         onDismissRequest = onKeepRecording,
         modifier = Modifier.semantics { paneTitle = title },
@@ -432,7 +444,9 @@ private fun RecordingNotificationMissingDialog(
                     text = stringResource(R.string.player_recording_notification_keep),
                     onClick = onKeepRecording,
                     variant = AppButtonVariant.Ghost,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(keepFocusRequester),
                 )
             }
         }

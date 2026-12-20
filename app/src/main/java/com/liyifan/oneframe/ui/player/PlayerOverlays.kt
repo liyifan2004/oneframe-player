@@ -27,15 +27,18 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -47,6 +50,7 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppConfirmSheet
 import com.liyifan.oneframe.ui.components.AppConfirmSheetTexts
+import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.rememberFocusReturnOnDismiss
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
@@ -156,7 +160,9 @@ internal fun IncognitoBadgeHost(
 ) {
     if (!incognitoActive) return
     var confirmDisableIncognito by remember { mutableStateOf(false) }
+    var pendingDisable by remember { mutableStateOf(false) }
     val badgeFocusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val badgeText = stringResource(R.string.player_incognito_badge)
     val disableLabel = stringResource(R.string.player_incognito_disable_action)
     AppClickableSurface(
@@ -192,8 +198,9 @@ internal fun IncognitoBadgeHost(
                 dismissText = stringResource(R.string.player_incognito_disable_keep),
             ),
             onConfirm = {
+                // 先关弹层让焦点归还生效，再在下一帧关闭无痕并把焦点移到下一个可聚焦控件。
                 confirmDisableIncognito = false
-                actions.disableIncognito()
+                pendingDisable = true
             },
             onDismiss = { confirmDisableIncognito = false },
         )
@@ -202,6 +209,13 @@ internal fun IncognitoBadgeHost(
         visible = confirmDisableIncognito,
         restoreRequester = badgeFocusRequester,
     )
+    LaunchedEffect(pendingDisable) {
+        if (!pendingDisable) return@LaunchedEffect
+        pendingDisable = false
+        actions.disableIncognito()
+        withFrameNanos { }
+        focusManager.moveFocusOrClear()
+    }
 }
 
 @Composable

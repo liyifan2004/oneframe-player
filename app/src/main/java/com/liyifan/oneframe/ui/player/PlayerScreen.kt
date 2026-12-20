@@ -58,6 +58,9 @@ import com.liyifan.oneframe.ui.folder.FolderTagController
 import com.liyifan.oneframe.ui.folder.FolderTagDialog
 import com.liyifan.oneframe.ui.folder.FolderTagUiState
 import com.liyifan.oneframe.ui.folder.toUiMessage
+import com.liyifan.oneframe.ui.notice.AppNotice
+import com.liyifan.oneframe.ui.notice.AppNoticeBus
+import com.liyifan.oneframe.ui.notice.AppNoticeTone
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.settings.LocalMediaRepository
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -524,13 +527,22 @@ internal fun PlayerScreen(
         )
     }
 
+    // 分享动作可能在校验旋转或离开播放页后才被点击：用应用级作用域与全局提示，不绑定组合作用域与播放页 HUD。
+    val postShareFailedNotice: (PlayerHud) -> Unit = { hud ->
+        AppNoticeBus.post(
+            AppNotice.plain(
+                id = nextPlayerNoticeId("player-share-failed"),
+                text = hud.text,
+                tone = AppNoticeTone.DANGER,
+            ),
+        )
+    }
     val onShareRecording: (List<String>) -> Unit = { uris ->
         shareRecordedVideos(
             context = context,
             activity = activity,
             uris = uris,
-            showHud = showHud,
-            scope = captureScope,
+            showHud = postShareFailedNotice,
         )
     }
     rememberScreenRecordingResultEffect(
@@ -1008,7 +1020,7 @@ internal fun PlayerScreen(
                     context = context,
                     activity = activity,
                     uri = uri,
-                    showHud = showHud,
+                    showHud = postShareFailedNotice,
                 )
             }
         },

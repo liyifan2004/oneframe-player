@@ -7,8 +7,8 @@
 
 package com.liyifan.oneframe.ui.player
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -159,9 +159,14 @@ class PlayerOverlayInteractionPolicyTest {
         assertFalse(shouldOfferCaptureShare(hasShareUri = false, hasShareHandler = true))
         assertFalse(shouldOfferCaptureShare(hasShareUri = true, hasShareHandler = false))
 
-        val sequence = LongArray(1)
-        assertEquals("player-capture-1", nextPlayerNoticeId("player-capture", sequence))
-        assertEquals("player-capture-2", nextPlayerNoticeId("player-capture", sequence))
-        assertEquals("player-queue-undo-3", nextPlayerNoticeId("player-queue-undo", sequence))
+        val firstCapture = nextPlayerNoticeId("player-capture")
+        val secondCapture = nextPlayerNoticeId("player-capture")
+        val queueUndo = nextPlayerNoticeId("player-queue-undo")
+        assertTrue(firstCapture.startsWith("player-capture-"))
+        assertTrue(secondCapture.startsWith("player-capture-"))
+        assertTrue(queueUndo.startsWith("player-queue-undo-"))
+        // 进程级序号：任意两次调用（含不同前缀）都不重复，跨 Activity 重建也不会回退。
+        assertNotEquals(firstCapture, secondCapture)
+        assertNotEquals(firstCapture, queueUndo)
     }
 }

@@ -293,7 +293,6 @@ private fun PlayerRecordingNoticeDialog(
 
 private class RecordingNoticeSink(
     val noticeController: AppNoticeController,
-    val noticeSequence: LongArray,
     val shareActionLabel: String,
 )
 
@@ -341,8 +340,9 @@ private fun postRecordingResult(
             val shareUris = current.shareUris
             sink.noticeController.post(
                 AppNotice.plain(
-                    id = nextPlayerNoticeId("player-recording-share", sink.noticeSequence),
+                    id = nextPlayerNoticeId("player-recording-share"),
                     text = text,
+                    // handler 在点击时才读取最新回调：旋转后指向新组合的 context / activity。
                     action = AppNoticeAction(label = sink.shareActionLabel) { handler(shareUris) },
                 ),
             )
@@ -350,7 +350,7 @@ private fun postRecordingResult(
         RecordingResultPresentation.FAILURE_NOTICE -> {
             sink.noticeController.post(
                 AppNotice.plain(
-                    id = nextPlayerNoticeId("player-recording-failure", sink.noticeSequence),
+                    id = nextPlayerNoticeId("player-recording-failure"),
                     text = text,
                     tone = AppNoticeTone.DANGER,
                 ),
@@ -369,7 +369,7 @@ internal fun rememberScreenRecordingResultEffect(
     val noticeController = LocalAppNoticeController.current
     val shareActionLabel = stringResource(R.string.player_record_screen_share_action)
     val noticeSink = remember(noticeController, shareActionLabel) {
-        RecordingNoticeSink(noticeController, LongArray(1), shareActionLabel)
+        RecordingNoticeSink(noticeController, shareActionLabel)
     }
     val currentOnShareRecording by rememberUpdatedState(onShareRecording)
     val context = LocalContext.current
@@ -406,7 +406,8 @@ internal fun rememberScreenRecordingResultEffect(
             current = current,
             text = resultText,
             sink = noticeSink,
-            onShareRecording = currentOnShareRecording,
+            // 包一层：动作点击时才读取 currentOnShareRecording 的最新值，不绑定投递时的旧闭包。
+            onShareRecording = currentOnShareRecording?.let { { uris: List<String> -> currentOnShareRecording?.invoke(uris) } },
             showHud = showHud,
         )
     }

@@ -14,6 +14,7 @@ import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.ui.formatPlaybackTime
+import java.util.concurrent.atomic.AtomicLong
 
 internal data class VisibleVideoRect(
     val bottomInsetFraction: Float,
@@ -474,15 +475,11 @@ internal fun shouldOfferCaptureShare(
     hasShareHandler: Boolean,
 ): Boolean = hasShareUri && hasShareHandler
 
-/** 生成带单调序号的一次性提示 id，避免同 id 去重吞掉重复事件；sequence 为单元素计数持有数组。 */
-internal fun nextPlayerNoticeId(
-    prefix: String,
-    sequence: LongArray,
-): String {
-    val next = sequence[0] + 1L
-    sequence[0] = next
-    return "$prefix-$next"
-}
+/** 进程级单调序号：跨 Activity 重建与重进播放页保持唯一，避免全局队列按同 id 去重吞掉新提示。 */
+private val playerNoticeSequence = AtomicLong()
+
+/** 生成带进程级单调序号的一次性提示 id。 */
+internal fun nextPlayerNoticeId(prefix: String): String = "$prefix-${playerNoticeSequence.incrementAndGet()}"
 
 /** 音频页目录行是否可点击：外部媒体、锁定态与终态/错误遮罩激活时关闭，避免模态焦点泄漏。 */
 internal fun isAudioOpenDirectoryEnabled(
