@@ -538,6 +538,12 @@ class FakeTagDao(
         return refs.value.count { it.tagId == targetId && it.mediaId in sourceMedia }
     }
 
+    override suspend fun getMediaIdsOnlyInSourceTag(sourceId: Long, targetId: Long): List<Long> {
+        val sourceMedia = refs.value.filter { it.tagId == sourceId }.map { it.mediaId }.toSet()
+        val targetMedia = refs.value.filter { it.tagId == targetId }.map { it.mediaId }.toSet()
+        return sourceMedia.filter { mediaId -> mediaId !in targetMedia }
+    }
+
     override suspend fun copyCrossRefsToTarget(sourceId: Long, targetId: Long) {
         val sourceMedia = refs.value.filter { it.tagId == sourceId }.map { it.mediaId }.toSet()
         val current = refs.value.toMutableList()

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/tags/TagsScreen.kt、ui/tags/TagsFeedback.kt 与 ui/tags/TagsComponents.kt；依赖同包 TagsMessage 与 ui.notice.AppNoticeTone
-[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数与合并目标媒体计数等宽数字、输入错误统一错误槽与错误态 polite liveRegion、标签行删除图标常态使用 textSecondary 仅删除确认按钮使用 danger 危险色、删除确认显示关联媒体数与经全局提示通道投递撤销动作、标签消息到全局提示的映射、弹窗使用 AppAlertDialog 默认外观与新 token、首焦与 LifecycleResume 不因输入模式翻转重跑、弹窗焦点归还旋转后回退持久锚点、首焦仅验证成功后才记录 lastRequestedKey、新建标签输入行顶对齐与默认 48dp 按钮高度、EditTagDialog 经 holder 使用弹窗窗口焦点管理器的源码门禁，13 个用例）
-[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、命中数与合并目标媒体计数等宽、标签行删除图标常态中性色（仅确认弹窗保留 danger 危险色）、输入错误 polite liveRegion 播报、删除确认关联媒体数文案与全局提示通道撤销动作接线、标签消息映射的唯一 id 与危险语气、弹窗改用 AppAlertDialog 默认外观与新色板 token、输入模式翻转不重跑首焦/补焦、旋转后重命名/合并/删除弹窗焦点归还回退页面持久锚点、首焦失败可重试、新建输入行与按钮顶对齐保持一致，以及 EditTagDialog 焦点兜底作用于弹窗窗口而非父窗口。
+[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数与合并目标媒体计数等宽数字、输入错误统一错误槽与错误态 polite liveRegion、标签行删除图标常态使用 textSecondary 仅删除确认按钮使用 danger 危险色、删除确认显示关联媒体数与经全局提示通道投递无动作的失败消息、标签消息到全局提示的映射、弹窗使用 AppAlertDialog 默认外观与新 token、首焦与 LifecycleResume 不因输入模式翻转重跑、弹窗焦点归还旋转后回退持久锚点、首焦仅验证成功后才记录 lastRequestedKey、新建标签输入行顶对齐与默认 48dp 按钮高度、EditTagDialog 经 holder 使用弹窗窗口焦点管理器的源码门禁，13 个用例）
+[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、命中数与合并目标媒体计数等宽、标签行删除图标常态中性色（仅确认弹窗保留 danger 危险色）、输入错误 polite liveRegion 播报、删除确认关联媒体数文案、全局提示通道唯一 id 与页面无撤销接线、标签消息映射的危险语气与无动作、弹窗改用 AppAlertDialog 默认外观与新色板 token、输入模式翻转不重跑首焦/补焦、旋转后重命名/合并/删除弹窗焦点归还回退页面持久锚点、首焦失败可重试、新建输入行与按钮顶对齐保持一致，以及 EditTagDialog 焦点兜底作用于弹窗窗口而非父窗口。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,7 +45,7 @@ class TagsScreenStructureTest {
     @Test
     fun merge_dialog_body_scrolls_with_height_cap_and_ime_padding() {
         val start = rawSource.indexOf("private fun MergeTagDialog(")
-        val end = rawSource.indexOf("private fun DeleteTagDialog(", start)
+        val end = rawSource.indexOf("private fun TagsScreenPreview(", start)
         assertTrue("找不到 MergeTagDialog 函数块", start >= 0 && end > start)
         val dialog = KotlinSourceScanner.maskNonCode(rawSource.substring(start, end))
         assertTrue(
@@ -101,7 +101,7 @@ class TagsScreenStructureTest {
     }
 
     @Test
-    fun tag_row_delete_icon_uses_neutral_secondary_tint_while_confirm_keeps_error_red() {
+    fun tag_row_delete_icon_uses_neutral_secondary_tint_and_keeps_button_spacing() {
         val components = KotlinSourceScanner.kotlinSources(mainJavaDir)
             .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/tags/TagsComponents.kt" }
             .readText(Charsets.UTF_8)
@@ -135,7 +135,7 @@ class TagsScreenStructureTest {
     }
 
     @Test
-    fun delete_dialog_shows_associated_media_count_and_route_wires_undo() {
+    fun delete_dialog_shows_associated_media_count_and_route_posts_global_notice_without_undo() {
         assertTrue(
             "删除确认弹窗必须使用复数资源展示受影响媒体数",
             code.contains("pluralStringResource(\n                    R.plurals.tags_delete_dialog_message_format,") &&
@@ -148,11 +148,7 @@ class TagsScreenStructureTest {
             "LocalAppNoticeController.current",
             "noticeController.post(",
             "tagsMessageNotice(",
-            "onUndo = { undone ->",
-            "is TagsMessage.Deleted -> viewModel.undoDelete(undone.deleteId)",
-            "is TagsMessage.Merged -> viewModel.undoMerge(undone.mergeId)",
             "viewModel.consumeMessage()",
-            "R.string.tags_undo",
         )
         assertContainsAll(
             rawSource,
@@ -166,60 +162,41 @@ class TagsScreenStructureTest {
                 code.contains("AppSnackbarHost") ||
                 code.contains("showSnackbar("),
         )
-        assertContainsAll(
-            feedbackCode,
-            "标签消息映射撤销动作",
-            "is TagsMessage.Deleted -> AppNoticeAction(label = undoLabel)",
-            "is TagsMessage.Merged -> AppNoticeAction(label = undoLabel)",
-            "onUndo(message)",
+        assertFalse(
+            "页面不得保留内存撤销接线",
+            code.contains("undoDelete") ||
+                code.contains("undoMerge") ||
+                code.contains("undoLabel") ||
+                code.contains("onUndo"),
+        )
+        assertFalse(
+            "标签消息映射不得附撤销动作",
+            feedbackCode.contains("AppNoticeAction") || feedbackCode.contains("onUndo"),
         )
     }
 
     @Test
-    fun tags_messages_map_to_notices_with_tone_and_undo_actions() {
-        var undone: TagsMessage? = null
-        val deletedMessage = TagsMessage.Deleted(tagName = "纪录片", deleteId = 7L)
-        val deleted = tagsMessageNotice(
-            message = deletedMessage,
+    fun tags_messages_map_to_notices_with_danger_tone_and_no_action() {
+        val notFound = tagsMessageNotice(
+            message = TagsMessage.NotFound,
             id = "tags-message-1",
-            text = "已删除标签",
-            undoLabel = "撤销",
-            onUndo = { undone = it },
+            text = "标签不存在",
         )
-        assertEquals("tags-message-1", deleted.id)
-        assertEquals(AppNoticeTone.NEUTRAL, deleted.tone)
-        assertEquals("撤销", deleted.action?.label)
-        deleted.action?.onAction?.invoke()
-        assertEquals("删除撤销动作必须传回原消息", deletedMessage, undone)
+        assertEquals("tags-message-1", notFound.id)
+        assertEquals(AppNoticeTone.DANGER, notFound.tone)
+        assertNull("失败消息不带动作", notFound.action)
 
-        undone = null
-        val mergedMessage = TagsMessage.Merged(targetName = "目标", mergeId = 9L)
-        val merged = tagsMessageNotice(
-            message = mergedMessage,
+        val deleteFailed = tagsMessageNotice(
+            message = TagsMessage.DeleteFailed,
             id = "tags-message-2",
-            text = "已合并到「目标」",
-            undoLabel = "撤销",
-            onUndo = { undone = it },
+            text = "删除失败",
         )
-        assertEquals("tags-message-2", merged.id)
-        assertEquals("撤销", merged.action?.label)
-        merged.action?.onAction?.invoke()
-        assertEquals("合并撤销动作必须传回原消息", mergedMessage, undone)
+        assertEquals("tags-message-2", deleteFailed.id)
+        assertEquals(AppNoticeTone.DANGER, deleteFailed.tone)
+        assertNull("失败消息不带动作", deleteFailed.action)
 
-        listOf(
-            TagsMessage.NotFound,
-            TagsMessage.DeleteFailed,
-            TagsMessage.DeleteUndoFailed,
-            TagsMessage.MergeUndoFailed,
-        ).forEach { message ->
+        listOf(TagsMessage.NotFound, TagsMessage.DeleteFailed).forEach { message ->
             assertEquals("失败类标签消息使用危险语气：$message", AppNoticeTone.DANGER, tagsMessageTone(message))
-        }
-        listOf(
-            TagsMessage.DeleteUndone("纪录片"),
-            TagsMessage.MergeUndone("原标签"),
-        ).forEach { message ->
-            assertEquals("撤销成功消息使用中性语气：$message", AppNoticeTone.NEUTRAL, tagsMessageTone(message))
-            assertNull("无撤销目标的消息不带动作", tagsMessageNotice(message, "id", "文字", "撤销") {}.action)
         }
     }
 

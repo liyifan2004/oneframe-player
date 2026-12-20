@@ -129,38 +129,8 @@ class SharedControlsConvergenceGateTest {
     fun pages_use_global_notice_and_persistent_undo_without_private_snackbar() {
         assertRetiredSnackbarHostFilesRemoved()
         assertFolderMessagesAvoidDirectSnackbarHost(codeOf("ui/folder/FolderMessages.kt"))
-        listOf(
-            "ui/history/HistoryExportAction.kt",
-            "ui/favorites/FavoritesScreen.kt",
-            "ui/folder/FolderScreen.kt",
-            "ui/search/SearchScreen.kt",
-            "ui/home/HomeScreen.kt",
-            "ui/home/NetworkMediaDialog.kt",
-        ).forEach { path ->
-            val code = codeOf(path)
-            assertTrue(
-                "$path 必须经全局提示通道投递消息",
-                code.contains("LocalAppNoticeController") || code.contains("AppNoticeBus"),
-            )
-        }
-        listOf(
-            "ui/history/HistoryScreen.kt",
-            "ui/history/HistoryExportAction.kt",
-            "ui/favorites/FavoritesScreen.kt",
-            "ui/folder/FolderScreen.kt",
-            "ui/search/SearchScreen.kt",
-            "ui/home/HomeScreen.kt",
-            "ui/home/NetworkMediaDialog.kt",
-        ).forEach { path ->
-            val code = codeOf(path)
-            assertFalse(
-                "$path 不得自建 Snackbar 宿主、使用旧可撤销 Snackbar 或 Toast",
-                code.contains("AppUndoSnackbarHost") ||
-                    code.contains("showAppUndoSnackbar(") ||
-                    code.contains("SnackbarHostState") ||
-                    code.contains("Toast.makeText"),
-            )
-        }
+        assertPagesPostMessagesThroughGlobalNotice()
+        assertPagesHaveNoPrivateSnackbarHost()
         listOf(
             "ui/history/HistoryViewModel.kt",
             "ui/favorites/FavoritesViewModel.kt",
@@ -200,6 +170,48 @@ class SharedControlsConvergenceGateTest {
             "资源文案解析 resolveAppSnackbarText 保留在 AppUiMessage.kt 供各页消息复用",
             codeOf("ui/components/AppUiMessage.kt").contains("fun resolveAppSnackbarText("),
         )
+    }
+
+    private fun assertPagesPostMessagesThroughGlobalNotice() {
+        listOf(
+            "ui/history/HistoryExportAction.kt",
+            "ui/favorites/FavoritesScreen.kt",
+            "ui/folder/FolderScreen.kt",
+            "ui/search/SearchScreen.kt",
+            "ui/home/HomeScreen.kt",
+            "ui/home/NetworkMediaDialog.kt",
+            "ui/tags/TagsScreen.kt",
+            "ui/hidden/HiddenMediaScreen.kt",
+        ).forEach { path ->
+            val code = codeOf(path)
+            assertTrue(
+                "$path 必须经全局提示通道投递消息",
+                code.contains("LocalAppNoticeController") || code.contains("AppNoticeBus"),
+            )
+        }
+    }
+
+    private fun assertPagesHaveNoPrivateSnackbarHost() {
+        listOf(
+            "ui/history/HistoryScreen.kt",
+            "ui/history/HistoryExportAction.kt",
+            "ui/favorites/FavoritesScreen.kt",
+            "ui/folder/FolderScreen.kt",
+            "ui/search/SearchScreen.kt",
+            "ui/home/HomeScreen.kt",
+            "ui/home/NetworkMediaDialog.kt",
+            "ui/tags/TagsScreen.kt",
+            "ui/hidden/HiddenMediaScreen.kt",
+        ).forEach { path ->
+            val code = codeOf(path)
+            assertFalse(
+                "$path 不得自建 Snackbar 宿主、使用旧可撤销 Snackbar 或 Toast",
+                code.contains("AppUndoSnackbarHost") ||
+                    code.contains("showAppUndoSnackbar(") ||
+                    code.contains("SnackbarHostState") ||
+                    code.contains("Toast.makeText"),
+            )
+        }
     }
 
     private fun assertFolderMessagesAvoidDirectSnackbarHost(folderMessages: String) {

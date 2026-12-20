@@ -85,9 +85,9 @@ class UiActionConvergenceGateTest {
         assertEquals(2, searchCleared.quantity)
         assertFalse(SearchMessage.HideFailed.searchToUiMessage().undoable)
 
-        val tagsDeleted = TagsMessage.Deleted("Tag", 5L).tagsToUiMessage()
-        assertEquals(listOf(5L), tagsDeleted.undoAction?.targets)
-        assertFalse(TagsMessage.NotFound.tagsToUiMessage().undoable)
+        val tagsNotFound = TagsMessage.NotFound.tagsToUiMessage()
+        assertFalse("标签页失败消息不携带撤销动作", tagsNotFound.undoable)
+        assertNull(tagsNotFound.undoAction)
 
         val homeFolder = HomeMessage(
             resId = R.string.home_delete_folder_success_format,
@@ -101,11 +101,11 @@ class UiActionConvergenceGateTest {
         assertEquals("done", HomeMessage(rawText = "done").homeToUiMessage().text)
 
         val hidden = HiddenMediaMessage(
-            resId = R.string.hidden_unhide_success,
+            resId = R.string.hidden_unhide_failed,
             args = listOf("X"),
-            undoable = true,
         ).hiddenToUiMessage()
-        assertTrue(hidden.undoable)
+        assertFalse("隐藏页消息不携带撤销动作", hidden.undoable)
+        assertNull(hidden.undoAction)
         assertEquals("X", hidden.args.first())
     }
 
