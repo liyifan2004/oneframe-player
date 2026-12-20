@@ -2,7 +2,7 @@ module: test/ui/theme/
 level: L2
 parent: ../CLAUDE.md
 members:
-  ThemeDefaultsTest.kt: 主题默认值与 legacy 缓动契约（未提供主题时两个 CompositionLocal 的默认值等于 LIGHT + AMBER 工厂输出；legacy 缓动曲线端点与中点方向不变，2 个用例）
+  ThemeDefaultsTest.kt: 主题默认值契约（未提供主题时两个 CompositionLocal 的默认值等于 LIGHT + AMBER 工厂输出，1 个用例）
   AppFocusIndicationTest.kt: 焦点指示工厂契约（动态提供者构造的实例按提供者引用与参数判等、固定颜色次构造器可创建节点，2 个用例）
   ComponentTokensTest.kt: 组件令牌同源门禁（卡片内边距与设置入口行尺寸来自间距阶梯且大小关系成立，1 个用例）
   AppIconsTest.kt: 图标集构造门禁（反射遍历 AppIcons 每个图标属性，断言 24dp 视口、名称非空、至少一条非空路径，1 个用例）
