@@ -58,6 +58,7 @@
     <string name="history_progress_watched">Watched %1$s</string>
     <string name="history_progress_finished">Finished</string>
     <string name="history_progress_played">Played</string>
+    <string name="history_row_meta_format">%1$s · %2$s</string>
     <string name="history_play_action">Play</string>
     <string name="history_favorite_add">Add to favorites</string>
     <string name="history_favorite_remove">Remove from favorites</string>

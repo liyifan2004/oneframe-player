@@ -58,8 +58,11 @@ class HistoryRowLayoutPolicyTest {
         val row = codeOf("ui/history/HistoryMediaItemRow.kt")
         assertTrue("历史行进度条叠加在缩略图底边", row.contains("progressFraction = progress"))
         assertTrue(
-            "状态文字并入副标题，与位置同行",
-            row.contains("locationLabel +") && row.contains("progressText") && row.contains("maxLines = 1"),
+            "状态文字经资源模板并入副标题，与位置同行",
+            row.contains("R.string.history_row_meta_format") &&
+                row.contains("locationLabel") &&
+                row.contains("progressText") &&
+                row.contains("maxLines = 1"),
         )
         assertFalse(
             "历史行不得再单独用一行放进度块",

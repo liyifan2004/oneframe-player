@@ -327,6 +327,7 @@ class HistoryUxRegressionTest {
                 "history_message_remove_failed",
                 "history_message_hide_failed",
                 "history_message_clear_failed",
+                "history_row_meta_format",
             ).forEach { key ->
                 assertTrue("$locale 缺少 $key", legacyXml.contains("\"$key\""))
             }
@@ -348,6 +349,8 @@ class HistoryUxRegressionTest {
         val zhNew = resource("values/strings_w2_history.xml")
         assertFalse("历史文案不得再使用旧术语已看完", zhLegacy.contains("已看完") || zhNew.contains("已看完"))
         assertTrue("中文历史未播完进度文案使用看到而非播放中", zhLegacy.contains("<string name=\"history_progress_watched\">看到 %1${'$'}s</string>"))
+        assertTrue("中文历史行副标题经资源模板拼接位置与进度", zhLegacy.contains("<string name=\"history_row_meta_format\">%1${'$'}s · %2${'$'}s</string>"))
+        assertTrue("英文历史行副标题经资源模板拼接位置与进度", enLegacy.contains("<string name=\"history_row_meta_format\">%1${'$'}s · %2${'$'}s</string>"))
         assertTrue("中文历史进度状态描述使用未播完而非播放中", zhLegacy.contains("<string name=\"history_state_in_progress\">未播完</string>"))
         assertTrue("英文历史未播完进度文案使用 Watched", enLegacy.contains("<string name=\"history_progress_watched\">Watched %1${'$'}s</string>"))
         assertTrue("英文历史进度状态描述不复用 Playing", enLegacy.contains("<string name=\"history_state_in_progress\">In progress</string>"))
