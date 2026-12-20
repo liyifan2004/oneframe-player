@@ -2,7 +2,8 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.7
+  version: 3.10
+
 palette:
   modes: [system, light, dark, black]
   accents: [amber, moss, berry]
@@ -60,7 +61,7 @@ omitted: []
 | P6 | 提示不强制 | 全部提示可滑动或点按关闭，不阻塞操作；对话框优先用可下滑关闭的底部弹层。 |
 | P7 | 反馈即时克制 | 可点控件必有触觉；状态变化用 spring；禁止回弹与放大超过 1.0 的弹出。 |
 | P8 | 同一元素过渡 | 同一事物的状态变化由同一元素完成；禁止两个元素交叉淡入淡出。 |
-| P9 | 无障碍底线 | 文字对比 ≥ 4.5:1（大号 ≥ 3:1）；可操作对象有可访问名称；遵循系统减动与触觉设置。 |
+| P9 | 无障碍底线 | 一级文字对比 ≥ 7:1，其余文字对比 ≥ 4.5:1（大号 ≥ 3:1）；可操作对象有可访问名称；遵循系统减动与触觉设置。 |
 | P10 | 内容优先 | 先展示内容与状态，再展示操作；低频操作收进菜单，禁止遮住内容或用框线堆层级。 |
 
 **冲突取舍顺序（从高到低）**：内容可读 → 无障碍与对比度 → 信息层级 → 一致性 → 品牌气质 → 动效与装饰。
@@ -91,25 +92,25 @@ omitted: []
 | 原始 token | 值 | 原始 token | 值 |
 |---|---|---|---|
 | `neutral.0` | `#FFFFFF` | `neutral.25` | `#FBFBFA` |
-| `neutral.50` | `#F4F3F1` | `neutral.100` | `#E7E5E2` |
-| `neutral.200` | `#D6D3CF` | `neutral.300` | `#A8A49D` |
-| `neutral.400` | `#8C8881` | `neutral.500` | `#706C66` |
-| `neutral.600` | `#57534E` | `neutral.700` | `#3A3835` |
-| `neutral.800` | `#2A2927` | `neutral.850` | `#1F1E1D` |
-| `neutral.900` | `#171716` | `neutral.925` | `#141414` |
-| `neutral.950` | `#0E0E0D` | `neutral.975` | `#0A0A0A` |
-| `neutral.1000` | `#000000` | `warm.ink` | `#1C1B19` |
-| `warm.paper` | `#F2F0EC` | `neutral.350` | `#8F8A82` |
-| `neutral.550` | `#6E6A64` | | |
+| `neutral.50` | `#F1EFEC` | `neutral.100` | `#E2DFDA` |
+| `neutral.300` | `#6B665F` | `neutral.350` | `#B0ACA4` |
+| `neutral.450` | `#9A958D` | `neutral.600` | `#57534E` |
+| `neutral.650` | `#423F3B` | `neutral.700` | `#302E2B` |
+| `neutral.750` | `#252321` | `neutral.800` | `#1B1A18` |
+| `neutral.900` | `#242424` | `neutral.925` | `#141414` |
+| `neutral.950` | `#0A0A0A` | `neutral.1000` | `#000000` |
+| `warm.ink` | `#1C1B19` | `warm.paper` | `#F2F0EC` |
 
 强调色与状态原始色：
 
 | 原始 token | 值 | 用途落点 |
 |---|---|---|
-| `amber.600` / `amber.500` | `#C2410C` / `#EA580C` | 琥珀：浅色 accent / 深色与纯黑 accent |
-| `amber.800` / `amber.300` | `#9A3412` / `#FDBA74` | 琥珀 onAccentSoft：浅色 / 深色与纯黑 |
-| `moss.700` / `moss.400` | `#3F6212` / `#8FB05A` | 墨绿：浅色 accent / 深色与纯黑 accent |
-| `berry.700` / `berry.300` | `#BE185D` / `#E879A6` | 莓红：浅色 accent / 深色与纯黑 accent |
+| `amber.600` / `amber.800` | `#B05008` / `#7C2D12` | 琥珀：浅色 accent / 浅色 onAccentSoft |
+| `amber.500` / `amber.300` | `#F07A2E` / `#FDBA74` | 琥珀：深色与纯黑 accent / onAccentSoft |
+| `moss.600` / `moss.800` | `#4A780E` / `#3F6212` | 墨绿：浅色 accent / 浅色 onAccentSoft |
+| `moss.400` / `moss.200` | `#7DAA3A` / `#B9DB86` | 墨绿：深色与纯黑 accent / onAccentSoft |
+| `berry.600` / `berry.800` | `#C41E62` / `#9D174D` | 莓红：浅色 accent / 浅色 onAccentSoft |
+| `berry.400` / `berry.200` | `#EE6FA0` / `#F9B4CC` | 莓红：深色与纯黑 accent / onAccentSoft |
 | `red.700` / `red.400` | `#B42318` / `#F97066` | danger：浅色 / 深色与纯黑 |
 | `gold.700` / `gold.400` | `#A15C07` / `#E5A93B` | warning：浅色 / 深色与纯黑 |
 | `pure.white` / `warm.ink` | `#FFFFFF` / `#1C1B19` | onAccent、onDanger：浅色 / 深色与纯黑 |
@@ -117,63 +118,72 @@ omitted: []
 ### 1.3 语义 Token 表（`AppColors`，18 个固定名字）
 | Token | 浅色 | 深色 | 纯黑 | 用途 |
 |---|---|---|---|---|
-| `bg` | `#FBFBFA` | `#0E0E0D` | `#000000` | 页面底色。 |
-| `surface` | `#FFFFFF` | `#171716` | `#0A0A0A` | 卡片、列表容器、弹层、菜单、提示条底色。 |
-| `surfaceSunken` | `#F4F3F1` | `#1F1E1D` | `#141414` | 页面内次级容区块、缩略图占位、输入区、按下态底、进度轨道。 |
-| `borderHairline` | `#E7E5E2` | `#2A2927` | `#1E1E1E` | 列表内分隔线、菜单与气泡/提示条的弱边界、可点击卡片（例外）。 |
-| `borderControl` | `#E7E5E2` | `#2A2927` | `#1E1E1E` | 次要按钮、芯片、输入框、复选框、开关轨道等控件边界；与 `borderHairline` 同值（§17 第 11 条）。 |
-| `textPrimary` | `#1C1B19` | `#F2F0EC` | `#F2F0EC` | 标题、条目名、主文字。 |
-| `textSecondary` | `#57534E` | `#A8A49D` | `#A8A49D` | 说明文字、次信息、未选控件。 |
-| `textTertiary` | `#706C66` | `#8C8881` | `#8C8881` | 角标、时间戳、占位、禁用文字。 |
+| `bg` | `#FBFBFA` | `#1B1A18` | `#000000` | 页面底色。 |
+| `surface` | `#FFFFFF` | `#252321` | `#0A0A0A` | 卡片、列表容器、弹层、菜单、提示条底色。 |
+| `surfaceSunken` | `#F1EFEC` | `#302E2B` | `#141414` | 页面内次级容区块、缩略图占位、输入区、按下态底、进度轨道。 |
+| `borderHairline` | `#E2DFDA` | `#423F3B` | `#242424` | 列表内分隔线、菜单与气泡/提示条的弱边界、可点击卡片（例外）。 |
+| `borderControl` | `#E2DFDA` | `#423F3B` | `#242424` | 次要按钮、芯片、输入框、复选框、开关轨道等控件边界；与 `borderHairline` 同值（§17 第 11 条）。 |
+| `textPrimary` | `#1C1B19` | `#F2F0EC` | `#F2F0EC` | 标题、条目名、主文字；对三级表面对比 ≥ 7:1。 |
+| `textSecondary` | `#57534E` | `#B0ACA4` | `#B0ACA4` | 说明文字、次信息、未选控件。 |
+| `textTertiary` | `#6B665F` | `#9A958D` | `#9A958D` | 角标、时间戳、占位、禁用文字。 |
 | `scrim` | `#1C1B19` @40% | `#000000` @60% | `#000000` @70% | 模态遮罩：底部弹层、对话框。 |
 | `danger` | `#B42318` | `#F97066` | `#F97066` | 破坏操作与错误状态（文字、图标、错误描边）。 |
 | `onDanger` | `#FFFFFF` | `#1C1B19` | `#1C1B19` | danger 实底上的文字与图标。 |
-| `dangerSoft` | danger 12% 叠 surface | danger 16% 叠 surface | danger 16% 叠 surface | 错误提示容器、破坏操作次级底。 |
+| `dangerSoft` | danger 12% 叠 surface | danger 12% 叠 surface | danger 12% 叠 surface | 错误提示容器、破坏操作次级底。 |
 | `warning` | `#A15C07` | `#E5A93B` | `#E5A93B` | 非阻塞警告文字与图标。 |
 | `focusRing` | 同 accent | 同 accent | 同 accent | 键盘/TV/输入框聚焦描边。 |
 | `accent` | 见 §1.4 | 见 §1.4 | 见 §1.4 | 主操作、选中态、进度填充、激活图标。 |
 | `onAccent` | 见 §1.4 | 见 §1.4 | 见 §1.4 | accent 实底上的文字与图标。 |
-| `accentSoft` | accent 12% 叠 surface | accent 16% 叠 surface | accent 16% 叠 surface | 选中行、选中芯片、强调容器底。 |
+| `accentSoft` | accent 14% 叠 surface | accent 20% 叠 surface | accent 20% 叠 surface | 选中行、选中芯片、强调容器底。 |
 | `onAccentSoft` | 见 §1.4 | 见 §1.4 | 见 §1.4 | accentSoft 上的文字与图标（独立 token，不取 accent 本身）。 |
 
 不设 `success` 颜色。成功状态用中性色（`textPrimary`/`textSecondary`）+ 对勾图标（`Check`/`CheckCircle`）表达。
 
+派生 token `controlTrack`（不计入 18 个固定名字）：`borderHairline` 与 `textTertiary` 按 6:4 混色（`textTertiary` 占 4 成），用于滑块未激活轨道与开关关闭轨道。发丝描边单独作轨道时对表面只有约 1.3:1，看不见；`textTertiary` 直接作轨道又过重。`controlTrack` 对表面约 2–3:1，目标是看得见而不是 3:1 门禁。
+
 ### 1.4 强调色表
 | 强调色 | 浅色 `accent` | 浅色 `onAccent` | 浅色 `onAccentSoft` | 深色/纯黑 `accent` | 深色/纯黑 `onAccent` | 深色/纯黑 `onAccentSoft` |
 |---|---|---|---|---|---|---|
-| 琥珀（默认） | `#C2410C` | `#FFFFFF` | `#9A3412` | `#EA580C` | `#1C1B19` | `#FDBA74` |
-| 墨绿 | `#3F6212` | `#FFFFFF` | `#3F6212` | `#8FB05A` | `#1C1B19` | `#8FB05A` |
-| 莓红 | `#BE185D` | `#FFFFFF` | `#BE185D` | `#E879A6` | `#1C1B19` | `#E879A6` |
+| 琥珀（默认） | `#B05008` | `#FFFFFF` | `#7C2D12` | `#F07A2E` | `#1C1B19` | `#FDBA74` |
+| 墨绿 | `#4A780E` | `#FFFFFF` | `#3F6212` | `#7DAA3A` | `#1C1B19` | `#B9DB86` |
+| 莓红 | `#C41E62` | `#FFFFFF` | `#9D174D` | `#EE6FA0` | `#1C1B19` | `#F9B4CC` |
 
-- `accentSoft`：浅色模式为 `accent` 以 12% 叠在 `surface` 上；深色与纯黑模式为 16%。计算入 `Color.kt`，界面不得手写透明度。
-- `onAccentSoft` 是独立 token，不是 `accent` 本身：琥珀取上表 `#9A3412` / `#FDBA74`；墨绿与莓红取该模式 `accent`。
-- `focusRing`：取该模式下的 `accent`。`onDanger`：浅色 `#FFFFFF`，深色与纯黑 `#1C1B19`；`dangerSoft`：`danger` 浅色 12% / 深色与纯黑 16% 叠在 `surface` 上。
+- `accentSoft`：浅色模式为 `accent` 以 14% 叠在 `surface` 上；深色与纯黑模式为 20%。计算入 `Color.kt`，界面不得手写透明度。
+- `onAccentSoft` 是独立 token，不是 `accent` 本身：琥珀 `#7C2D12` / `#FDBA74`，墨绿 `#3F6212` / `#B9DB86`，莓红 `#9D174D` / `#F9B4CC`（浅色 / 深色与纯黑）。
+- `focusRing`：取该模式下的 `accent`。`onDanger`：浅色 `#FFFFFF`，深色与纯黑 `#1C1B19`；`dangerSoft`：`danger` 以 12% 叠在 `surface` 上（三模式统一）。
+- 同一模式下三个强调色明度对齐：浅色 accent 亮度 0.13–0.15，深色与纯黑 accent 亮度 0.32–0.33；同模式任意两强调色 HSV 色相差 ≥ 30°（最低 42.1°，琥珀–莓红浅色）。
 
 **`onAccentSoft` 对比度核验（全部 ≥ 4.5:1）**
 
 | 强调色 | 模式 | `onAccentSoft` | `accentSoft` 合成底 | 对 `accentSoft` | 对 `surface` |
 |---|---|---|---|---|---|
-| 琥珀 | 浅色 | `#9A3412` | `#F8E8E2` | 6.14:1 | 7.31:1 |
-| 琥珀 | 深色 | `#FDBA74` | `#392114` | 8.88:1 | 10.64:1 |
-| 琥珀 | 纯黑 | `#FDBA74` | `#2E160A` | 10.08:1 | 11.74:1 |
-| 墨绿 | 浅色 | `#3F6212` | `#E8ECE3` | 5.91:1 | 7.08:1 |
-| 墨绿 | 深色 | `#8FB05A` | `#2A2F21` | 5.58:1 | 7.28:1 |
-| 墨绿 | 纯黑 | `#8FB05A` | `#1F2517` | 6.39:1 | 8.04:1 |
-| 莓红 | 浅色 | `#BE185D` | `#F7E3EC` | 4.93:1 | 6.04:1 |
-| 莓红 | 深色 | `#E879A6` | `#38272D` | 5.16:1 | 6.59:1 |
-| 莓红 | 纯黑 | `#E879A6` | `#2E1C23` | 5.91:1 | 7.28:1 |
+| 琥珀 | 浅色 | `#9A3412` | `#F6E4DD` | 5.96:1 | 7.31:1 |
+| 琥珀 | 深色 | `#FDBA74` | `#4E3424` | 6.75:1 | 9.29:1 |
+| 琥珀 | 纯黑 | `#FDBA74` | `#382011` | 8.98:1 | 11.74:1 |
+| 墨绿 | 浅色 | `#3F6212` | `#E6ECDD` | 5.87:1 | 7.08:1 |
+| 墨绿 | 深色 | `#B9DB86` | `#373E26` | 7.21:1 | 10.10:1 |
+| 墨绿 | 纯黑 | `#B9DB86` | `#212A14` | 9.63:1 | 12.76:1 |
+| 莓红 | 浅色 | `#9D174D` | `#F7E0E9` | 6.28:1 | 7.88:1 |
+| 莓红 | 深色 | `#F9B4CC` | `#4D323A` | 6.76:1 | 9.27:1 |
+| 莓红 | 纯黑 | `#F9B4CC` | `#381E28` | 8.98:1 | 11.72:1 |
 
 ### 1.5 对比度约束
 | 规则 | 阈值 | 验收方式 |
 |---|---|---|
-| 任何文字色与其背景 | ≥ 4.5:1 | 启动值自动测试遍历 3 模式 × 3 强调色；不达标调值并回写本规范。 |
+| 一级文字 `textPrimary` 对 `bg` / `surface` / `surfaceSunken` | ≥ 7:1 | 自动测试遍历 3 模式 × 3 强调色；不达标调值并回写本规范。 |
+| 二级与三级文字 `textSecondary` / `textTertiary` 对三级表面 | ≥ 4.5:1 | 同上。 |
+| 任何语义文字色（含作为文字的 `accent`、`danger`、`warning`）与背景 | ≥ 4.5:1 | 同上。 |
 | `onAccent` 与 `accent` | ≥ 4.5:1 | 同上。 |
+| `onAccentSoft` 与合成后的 `accentSoft` | ≥ 4.5:1 | 同上。 |
+| `accent`（焦点环与非文字控件）与 `surface` | ≥ 3:1 | 同上。 |
 | 大号文字（≥ 17sp 半粗体及以上） | ≥ 3:1 | 同上。 |
-| 焦点环与相邻表面 | ≥ 3:1 | 同上。 |
+| 模式区分度：LIGHT / DARK / BLACK 两两 `bg` 与 `surface`；DARK 与 BLACK 另比 `surfaceSunken` | ≥ 1.15:1 | 同上。 |
+| 强调色区分度：同模式任意两强调色 HSV 色相差与 hex 唯一性 | 色相差 ≥ 30° 且 hex 两两不同 | 同上。 |
 
 - 文字色含：`textPrimary`、`textSecondary`、`textTertiary`、作为文字的 `accent`、`danger`、`warning`、`onAccent`、`onAccentSoft`、`onDanger`；背景含：`bg`、`surface`、`surfaceSunken`、`accentSoft`、`dangerSoft`、`accent`、`danger`。
-- 启动值实测通过：`textTertiary` 对 `surfaceSunken` 浅色 4.70:1、深色 4.72:1、纯黑 5.22:1；`onAccent` 对 `accent` 最低 4.84:1；`accent` 文字对 `surfaceSunken` 最低 4.67:1；`danger`/`warning` 对三级表面最低 4.68:1。
-- `onAccentSoft` 对比度：3 强调色 × 3 模式对 `accentSoft` 与 `surface` 均 ≥ 4.5:1（最低 4.93:1，明细见 §1.4）。
+- 实测最低值：`textPrimary` 对三级表面 11.89:1（DARK / `surfaceSunken`）；`textSecondary` 5.98:1（DARK / `surfaceSunken`）；`textTertiary` 对 `surfaceSunken` 浅色 4.96:1、深色 4.55:1、纯黑 6.19:1；`onAccent` 对 `accent` 最低 5.18:1（LIGHT / AMBER）；`accent` 对 `surface` 最低 5.18:1、对 `surfaceSunken` 最低 4.51:1（LIGHT / AMBER）；`onAccentSoft` 对 `accentSoft` 最低 5.87:1（LIGHT / MOSS）；`danger` / `warning` 对三级表面最低 4.52:1（LIGHT / `warning` / `surfaceSunken`）；`danger` 对 `dangerSoft` 最低 4.70:1（DARK）。
+- 模式区分度实测：DARK 与 BLACK 的 `bg` 1.21:1、`surface` 1.26:1、`surfaceSunken` 1.36:1；LIGHT 与 DARK 的 `bg` 16.80:1、`surface` 15.66:1；LIGHT 与 BLACK 的 `bg` 20.28:1、`surface` 19.80:1。
+- 强调色色相差实测：LIGHT 琥珀–墨绿 68.6°、琥珀–莓红 42.1°、墨绿–莓红 110.6°；DARK 与 BLACK 琥珀–墨绿 60.6°、琥珀–莓红 46.7°、墨绿–莓红 107.3°。
 - `borderControl` 与 `borderHairline` 同值，控件边界不设 3:1 阈值：主控拍板应用内控件用发丝描边，优先克制感（§17 第 11 条）。控件的可操作性同时由按压反馈、聚焦环与文字标识传达。
 
 - 所有时间、时长、进度、倍速、音量百分比与计数使用等宽数字 `TextStyle.tabular()`。
@@ -207,7 +217,8 @@ omitted: []
 | `background` / `surface` | `bg` / `surface` | 直接改名；`surfaceElevated`、`surfaceHigh` 合并为 `surfaceSunken`。 |
 | `outline` / `borderSubtle` | `borderHairline` | 装饰轮廓与 1dp 发丝描边。 |
 | `controlBorder`（派生） | `borderControl` | 交互控件 1dp 发丝描边。 |
-| `inactiveTrack` / `audioProgressTrack` / `inactiveTrackSeparator` | `surfaceSunken` | 轨道统一用 `surfaceSunken`，删除高对比补丁与双色分隔带。 |
+| `inactiveTrack` | `controlTrack`（派生） | 滑块未激活轨道与开关关闭轨道：`borderHairline` 与 `textTertiary` 按 6:4 混色。 |
+| `audioProgressTrack` / `inactiveTrackSeparator` | `surfaceSunken` / `borderHairline` | 音频进度底轨用次级表面；双色轨道分隔带用发丝描边色。 |
 | `audioProgressBuffered` / `audioProgressFill` | `borderControl` / `accent` | 缓冲段用控件边界色；已播段用强调色。 |
 | `accent` / `onAccent` | `accent` / `onAccent` | 直接保留，改由模式 × 强调色生成。 |
 | `accentContainer` / `onAccentContainer` | `accentSoft` / `onAccentSoft` | 改名并改透明度派生。 |
@@ -218,25 +229,13 @@ omitted: []
 | `scrim`（M3 `Color.Black`） | `scrim` | 改为模式相关 token：浅 40%、深 60%、纯黑 70%。 |
 | `themePreviewPrimaryLine` / `themePreviewSecondaryLine` | 删除 | 主题样张改用 4 模式 × 3 强调色语义 token 渲染。 |
 | `hiddenLabelSlotColor` / `thumbnailPlaceholderIcon` / `playerAudioSeekBarColors` | 删除 | 由 `surfaceSunken`、`textTertiary`、新进度 token 直接表达。 |
-| `MediaOverlayTokens` / `PlaceholderCoverTokens` | 保留 | 组件层 token；封面配色保持 6 组中性灰阶极弱渐变与弱化图标，不得使用强调色或高饱和色。 |
-| 旧九套 `*Palette` | 删除（设计含义） | 由 `paletteFor(mode, accent)` 生成；旧名字保留为兼容别名（见下）。 |
+| `MediaOverlayTokens` / `PlaceholderCoverTokens` | 保留 | 组件层 token；生成封面由强调色的浅色形态与暖墨按 4 档混色派生，随强调色变化，不得含冷蓝。 |
+| 旧九套 `*Palette` | 已删除 | 由 `appDesignPalette(mode, accent)` 生成，不再保留兼容别名。 |
 
-**兼容过渡（W0）**：W0 期间旧的公开名字（`AppColors` 旧字段、`AppTypography` 旧角色、`AppShapes` 旧槽位、`AppIconSize` 旧档位、`MotionDuration` / `MotionEasing`、九套 `*Palette`）全部保留为指向新 token 的兼容别名，保证业务页面继续编译；统一标注 `legacy`，待 W1–W4 迁完后由 W5 删除。本规范中的「删除」指界面不再使用，不是立刻删符号。
+**兼容过渡（W0）**：W0 期间旧的公开名字（`AppColors` 旧字段、`AppTypography` 旧角色、`AppShapes` 旧槽位、`AppIconSize` 旧档位、`MotionDuration` / `MotionEasing`）全部保留为指向新 token 的兼容别名，保证业务页面继续编译；统一标注 `legacy`，待 W1–W4 迁完后由 W5 删除。本规范中的「删除」指界面不再使用，不是立刻删符号。
 
-### 1.9 旧主题存储映射
-| 旧 `AppThemeId` | 新模式 | 新强调色 |
-|---|---|---|
-| `ZINC_LIGHT` | 浅色 | 琥珀 |
-| `ZINC_DARK` | 深色 | 琥珀 |
-| `PAPER_CINNABAR` | 浅色 | 莓红 |
-| `INK_GILT` | 深色 | 琥珀 |
-| `PINE_PERSIMMON` | 深色 | 琥珀 |
-| `MOON_BAMBOO` | 浅色 | 墨绿 |
-| `ROSE_PLUM` | 浅色 | 莓红 |
-| `NIGHT_BERRY` | 深色 | 莓红 |
-| `AMOLED_BLACK` | 纯黑 | 琥珀 |
-
-跟随系统时按旧主题的明暗解析后再查表（浅色旧主题按浅色模式映射，深色旧主题按深色模式映射；`AMOLED_BLACK` 始终纯黑）。W0 不改设置页与旧枚举，只在 `ui/theme` 提供映射函数；W3 再把设置页换成「模式 + 强调色」。
+### 1.9 旧主题存储迁移
+旧九套主题的存储键 `theme_id` 与跟随系统开关 `follow_system_theme` 在读取时由 `domain.AppAppearancePolicy.migrateLegacy` 迁移为 `theme_mode` 与 `accent`，写回新键并保留旧键；备份导入同时接受新旧两套键。设置页只展示模式与强调色，不展示旧主题。
 
 ## 2. 字体
 系统无衬线字体（中文由系统回退），不使用打包字体。字号只有 **11 / 13 / 15 / 17 / 22 / 28 sp** 六档；字重只有 **Regular 400 / Medium 500 / SemiBold 600** 三档；最小字号 **11sp**；字距一律 **0**；行高 = 字号 × 1.35 四舍五入到整数 sp。
@@ -283,7 +282,7 @@ omitted: []
 | `labelMedium` / `labelSmall` | 12/16、11/14 Medium | `label` 或 `micro` | 芯片与按钮文字改 13/500；角标改 `micro`（11/500）。 |
 | `displayLarge` / `displayMedium` / `headlineLarge` | 未定义（回落 M3） | 删除 | 新 `AppTypography` 不继承 M3 槽位，只暴露八个语义角色。 |
 
-**兼容过渡（W0）**：W0 期间旧的公开名字（`AppColors` 旧字段、`AppTypography` 旧角色、`AppShapes` 旧槽位、`AppIconSize` 旧档位、`MotionDuration` / `MotionEasing`、九套 `*Palette`）全部保留为指向新 token 的兼容别名，保证业务页面继续编译；统一标注 `legacy`，待 W1–W4 迁完后由 W5 删除。上表「删除」指界面不再使用，不是立刻删符号。
+**兼容过渡（W0）**：W0 期间旧的公开名字（`AppColors` 旧字段、`AppTypography` 旧角色、`AppShapes` 旧槽位、`AppIconSize` 旧档位、`MotionDuration` / `MotionEasing`）全部保留为指向新 token 的兼容别名，保证业务页面继续编译；统一标注 `legacy`，待 W1–W4 迁完后由 W5 删除。上表「删除」指界面不再使用，不是立刻删符号。
 
 旧字距 0.1 / 0.2 / 0.3sp 全部归零。
 
@@ -686,8 +685,8 @@ omitted: []
 ## 17. 拍板记录
 | 编号 | 议题 | 结论 |
 |---|---|---|
-| 1 | `onDanger` / `dangerSoft` / `focusRing` | 采纳暂定值：`onDanger` 浅色 `#FFFFFF`、深色与纯黑 `#1C1B19`；`dangerSoft` 为 `danger` 浅色 12% / 深色与纯黑 16% 叠 `surface`；`focusRing` 取该模式 `accent`。 |
-| 2 | 琥珀 `accentSoft` 对比度 | 改 `onAccentSoft`，不改 `accentSoft` 透明度：`onAccentSoft` 为独立 token；琥珀浅 `#9A3412`、深与纯黑 `#FDBA74`；墨绿与莓红取该模式 `accent`。3 强调色 × 3 模式对 `accentSoft` 与 `surface` 均 ≥ 4.5:1。 |
+| 1 | `onDanger` / `dangerSoft` / `focusRing` | 采纳暂定值：`onDanger` 浅色 `#FFFFFF`、深色与纯黑 `#1C1B19`；`dangerSoft` 为 `danger` 三模式 12% 叠 `surface`（深色 16% 在抬亮后的 surface 上对 danger 文字仅 4.39:1）；`focusRing` 取该模式 `accent`。 |
+| 2 | 强调色 `accentSoft` 对比度 | `onAccentSoft` 为独立 token：琥珀浅 `#9A3412` / 深与纯黑 `#FDBA74`，墨绿浅 `#3F6212` / 深与纯黑 `#B9DB86`，莓红浅 `#9D174D` / 深与纯黑 `#F9B4CC`；`accentSoft` 为 `accent` 浅色 14% / 深色与纯黑 20% 叠 `surface`。3 强调色 × 3 模式对 `accentSoft` 与 `surface` 均 ≥ 4.5:1。 |
 | 3 | `borderStrong` 对比度 | 改名 `borderControl` 并加深：浅色 `#8F8A82`、深色与纯黑 `#6E6A64`；三模式对 `bg` / `surface` / `surfaceSunken` 均 ≥ 3:1。`borderHairline` 只用于分隔线、菜单与气泡弱边界；可点击卡片用 `borderHairline` 为唯一例外（靠标题文字标识可点击）。 |
 | 4 | 图标按钮热区 | 热区 48dp、视觉 40dp；覆盖图标按钮、顶栏操作、行尾图标按钮、提示条关闭按钮、多选操作条按钮；YAML `icon_button_hit: 48` + `icon_button_visual: 40`。 |
 | 5 | 空态图标 | 图标尺寸改为四档 16 / 20 / 24 / 32dp；32dp 只用于空态主图标与大面积占位；空态用 32dp。 |
@@ -695,16 +694,19 @@ omitted: []
 | 7 | 提示排队策略 | 普通提示也排队不丢弃；队列上限 3 条，超出丢弃最旧普通提示；带撤销提示永不丢弃。 |
 | 8 | 旧主题存储映射 | 采用确定性映射表（§1.9）；跟随系统时按旧主题明暗解析后查表；W0 不改设置页与旧枚举，只在 `ui/theme` 提供映射函数；W3 换设置页。 |
 | 9 | TV 焦点缩放 | 采纳：TV 与键盘只用 3dp `focusRing`，不缩放；删除旧 1.05× 放大。 |
-| 11 | 控件描边深度 | 应用内控件边界改回发丝描边：`borderControl` 与 `borderHairline` 同值（浅 `#E7E5E2`、深 `#2A2927`、纯黑 `#1E1E1E`），不设非文本 3:1 阈值；第 3 条的加深方案作废。桌面挂件进度底轨仍需看得见，单独取 `textTertiary` 以 75% 叠 `surface`。 |
+| 11 | 控件描边深度 | 应用内控件边界改回发丝描边：`borderControl` 与 `borderHairline` 同值（浅 `#E2DFDA`、深 `#423F3B`、纯黑 `#242424`），不设非文本 3:1 阈值；第 3 条的加深方案作废。桌面挂件进度底轨仍需看得见，单独取 `textTertiary` 以 75% 叠 `surface`。 |
 | 10 | 组件尺寸 | 全部采纳（按钮 44dp、输入 48dp、顶栏 56dp、芯片 36dp、卡片内边距 16dp、列表缩略图 96×54dp 等）。 |
 | 12 | 播放设置去重 | 音轨与字幕、定时停止、播放队列只保留底部控制条入口，播放设置删除这三项。理由：底栏已有入口；播放界面做减法；面板保持单层。亮度改为面板内联滑杆，不属于去重。 |
 
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
-| 3.7 | active | 播放设置去重的取舍理由成文：§10「设置不重复」补理由，§17 第 12 条记录拍板。 |
-| 3.6 | active | 单击判定改为全区域统一延迟 250ms：窗口内第二次点击判双击并取消单击动作，窗口内第二次按下并保持转入序列手势或长按，超时单击生效后该次点击永久失去双击资格（不取消 600ms 逐秒位移序列窗口）；按下瞬间给一次极轻触觉反馈。 |
-| 3.5 | active | 播放页标题副行改为含已导入文件夹名的完整路径（根目录文件显示 `A/c.mp4`，文件夹名缺失回退仅相对路径，外部媒体保持 URI 所在目录）；补充「常驻标题与进度条」默认开启及显示条件规约。 |
+| 3.10 | active | W9 视觉走查与重做并入：更新卡片、按钮体系（主按钮 `radiusControl` 12dp，破坏与幽灵按钮改为无实底文字按钮）、图标线宽 1.5dp；占位封面按 W8 拍板保留随强调色变化的同色系四档，不采用中性灰方案。 |
+| 3.9 | active | 播放设置去重的取舍理由成文：§10「设置不重复」补理由，§17 第 12 条记录拍板。 |
+| 3.8 | active | 单击判定改为全区域统一延迟 250ms：窗口内第二次点击判双击并取消单击动作，窗口内第二次按下并保持转入序列手势或长按，超时单击生效后该次点击永久失去双击资格（不取消 600ms 逐秒位移序列窗口）；按下瞬间给一次极轻触觉反馈。 |
+| 3.7 | active | 九套主题收敛为 4 模式 × 3 强调色并接入生产：外观页改为预览卡 + 四档模式 + 三张强调色卡，模式与强调色独立落库；生成封面改随强调色变化的同色系四档；新增派生 token `controlTrack`；琥珀浅色 accent 改 `#B05008`、`onAccentSoft` 改 `#7C2D12`；`AppButton` 破坏按钮改为无实底文字按钮，区块标题里的破坏操作不再铺红色实底；旧九套调色板与旧主题映射表删除，迁移收口到 `domain.AppAppearancePolicy`。 |
+| 3.6 | active | 播放页标题副行改为含已导入文件夹名的完整路径（根目录文件显示 `A/c.mp4`，文件夹名缺失回退仅相对路径，外部媒体保持 URI 所在目录）；补充「常驻标题与进度条」默认开启及显示条件规约。 |
+| 3.5 | active | 重校三档色板与强调色：DARK 表面抬到石墨灰、BLACK 保持纯黑底；三强调色同模式明度对齐并各自独立 `onAccentSoft`；`accentSoft` 透明度浅 14% / 深与纯黑 20%，`dangerSoft` 三模式 12%；一级文字 ≥ 7:1、模式区分度、强调色色相差写入对比度约束并实测。 |
 | 3.4 | active | 播放手势采用区域 + 序列手势体系（左 / 中 / 右三区、双击累加、单击后长按逐秒位移、长按临时倍速、横向调速、下划锁定圆环与上划取消）；触觉改为逐秒位移每秒一次 `tap`、临时倍速每跨一档一次 `tap`、锁定用 `select`；补充手势开关组、引导与提示、旋转过渡及播放页界面规约（唯一进度条、标题区、解锁入口、播放设置单层内联且与软件设置不重复）。 |
 | 3.3 | active | 按钮与芯片明确双尺寸：触控热区不小于 48dp，视觉维持 `AppButton` 44dp（`ghost` 40dp）、`AppChoiceChip` 36dp；组件外层经 `TouchTargetLayout` 保证可交互语义节点布局尺寸不小于 48dp。 |
 | 3.2 | active | 主控拍板：应用内控件描边改回发丝，`borderControl` 与 `borderHairline` 同值；挂件进度底轨单独取 `textTertiary` 75% 叠 `surface`；`data/undo` 内部诊断文案的多语言门禁豁免保留。 |

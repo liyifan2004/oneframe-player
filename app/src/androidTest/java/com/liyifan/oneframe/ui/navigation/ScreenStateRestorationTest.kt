@@ -24,6 +24,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.ThumbnailStore
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.settings.SettingsRoute
@@ -47,7 +48,7 @@ class ScreenStateRestorationTest {
                 LocalAppSettingsRepository provides repository,
                 LocalThumbnailStore provides thumbnailStore,
             ) {
-                OneFrameTheme { SettingsRoute(onBack = {}) }
+                OneFrameTheme(appearance = AppAppearance()) { SettingsRoute(onBack = {}) }
             }
         }
         val appearanceTitle = context.getString(R.string.settings_section_appearance)
@@ -75,7 +76,7 @@ class ScreenStateRestorationTest {
                 LocalAppSettingsRepository provides repository,
                 LocalThumbnailStore provides thumbnailStore,
             ) {
-                OneFrameTheme { SettingsRoute(onBack = {}) }
+                OneFrameTheme(appearance = AppAppearance()) { SettingsRoute(onBack = {}) }
             }
         }
         composeRule.waitUntil(timeoutMillis = 5_000L) {

@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.ThumbnailStore
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.folder.FolderListContent
@@ -70,7 +71,7 @@ class FolderScrollAnchorTest {
         val thumbnailStore = ThumbnailStore(context)
         composeRule.setContent {
             CompositionLocalProvider(LocalThumbnailStore provides thumbnailStore) {
-                OneFrameTheme {
+                OneFrameTheme(appearance = AppAppearance()) {
                     FolderListContent(
                         uiState = state,
                         onOpenDirectory = {},
@@ -102,7 +103,7 @@ class FolderScrollAnchorTest {
         val anchorMediaId = mutableStateOf(40L)
         composeRule.setContent {
             CompositionLocalProvider(LocalThumbnailStore provides thumbnailStore) {
-                OneFrameTheme {
+                OneFrameTheme(appearance = AppAppearance()) {
                     FolderListContent(
                         uiState = state,
                         onOpenDirectory = {},

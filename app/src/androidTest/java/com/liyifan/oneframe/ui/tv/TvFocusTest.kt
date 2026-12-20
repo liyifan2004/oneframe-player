@@ -43,6 +43,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -222,7 +223,7 @@ class TvFocusTest {
     private fun launchKeyboardContent(content: @Composable () -> Unit) {
         composeRule.setContent {
             CompositionLocalProvider(LocalInputModeManager provides keyboardInputModeManager) {
-                OneFrameTheme { content() }
+                OneFrameTheme(appearance = AppAppearance()) { content() }
             }
         }
     }

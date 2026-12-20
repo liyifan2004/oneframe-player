@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="widget_background">#FFFFFFFF</color>
-    <color name="widget_stroke">#FFE4E4E7</color>
-    <color name="widget_title">#FF09090B</color>
-    <color name="widget_subtitle">#FF3F3F46</color>
-    <color name="widget_updated">#FF52525B</color>
-    <color name="widget_progress_track">#FF8C8C8E</color>
-    <color name="widget_progress">#FF18181B</color>
-    <!-- API 26–30 进度条自绘 drawable 的固定高对比中性色：底轨取 ZincLight inactiveTrack #8C8C8E，对九套主题表面 ≥3:1；纯白填充对底轨 ≥3:1 -->
+    <color name="widget_stroke">#FFE2DFDA</color>
+    <color name="widget_title">#FF1C1B19</color>
+    <color name="widget_subtitle">#FF57534E</color>
+    <color name="widget_updated">#FF6B665F</color>
+    <color name="widget_progress_track">#FF908C87</color>
+    <color name="widget_progress">#FFB05008</color>
+    <!-- API 26–30 进度条自绘 drawable 的固定高对比中性色：底轨 #8C8C8E 对三档模式表面 ≥3:1；纯白填充对底轨 ≥3:1 -->
     <color name="widget_progress_neutral_track">#FF8C8C8E</color>
     <color name="widget_progress_neutral_fill">#FFFFFFFF</color>
 </resources>

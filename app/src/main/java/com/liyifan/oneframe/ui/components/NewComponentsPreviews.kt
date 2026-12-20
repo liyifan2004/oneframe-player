@@ -20,11 +20,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import com.liyifan.oneframe.ui.theme.AppAccentId
-import com.liyifan.oneframe.ui.theme.AppDesignSelection
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppTextStyles
-import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
@@ -40,7 +40,7 @@ private fun PreviewFrame(
     content: @Composable () -> Unit,
 ) {
     val mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
-    OneFrameTheme(selection = AppDesignSelection(mode = mode, accent = AppAccentId.AMBER)) {
+    OneFrameTheme(appearance = AppAppearance(mode = mode, accent = AppAccentId.AMBER)) {
         val palette = appDesignPalette
         Box(
             modifier = Modifier

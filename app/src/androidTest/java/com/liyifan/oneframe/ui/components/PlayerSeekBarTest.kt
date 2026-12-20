@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
 import org.junit.Assert.assertEquals
@@ -51,7 +52,7 @@ class PlayerSeekBarTest {
     ) {
         composeRule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-                OneFrameTheme {
+                OneFrameTheme(appearance = AppAppearance()) {
                     var isScrubbing by remember { mutableStateOf(false) }
                     var positionMs by remember { mutableLongStateOf(0L) }
                     Box(
@@ -155,7 +156,7 @@ class PlayerSeekBarTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = baseDensity.density, fontScale = 2.0f),
             ) {
-                OneFrameTheme {
+                OneFrameTheme(appearance = AppAppearance()) {
                     var isScrubbing by remember { mutableStateOf(false) }
                     var positionMs by remember { mutableLongStateOf(0L) }
                     Box(

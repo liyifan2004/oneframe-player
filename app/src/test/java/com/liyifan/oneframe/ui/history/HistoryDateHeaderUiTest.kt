@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Compose UI Test（createComposeRule、onNodeWithText、onNode、isHeading、assertExists）、OneFrameTheme、AppThemeId、R 复数资源、主源码 ui.history.HistoryDateHeader 与 testing.DebugVariantComposeUiRule 与 JUnit RuleChain
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Compose UI Test（createComposeRule、onNodeWithText、onNode、isHeading、assertExists）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、R 复数资源、主源码 ui.history.HistoryDateHeader 与 testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 HistoryDateHeaderUiTest（普通字体倍率单行日期头与 1.5× 大字号条数下移独占一行且保留 heading 语义，2 个用例）
 [POS]: test/ui/history 的日期分组标题 Robolectric + Compose UI 测试。验证 HistoryDateHeader 按字体倍率切换 Row 与 Column 两种布局分支并完整渲染日期文案与条数复数文本。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -15,7 +15,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Rule
@@ -39,11 +41,7 @@ class HistoryDateHeaderUiTest {
 
     private fun setHeader(fontScale: Float) {
         composeRule.setContent {
-            OneFrameTheme(
-                themeId = AppThemeId.ZINC_LIGHT,
-                followSystemTheme = false,
-                fontScale = fontScale,
-            ) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER), fontScale = fontScale) {
                 HistoryDateHeader(label = "今天", count = 3)
             }
         }

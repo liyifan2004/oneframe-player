@@ -22,10 +22,10 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
-import com.liyifan.oneframe.ui.theme.AppAccentId
-import com.liyifan.oneframe.ui.theme.AppDesignSelection
-import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import org.junit.Assert.assertEquals
@@ -53,7 +53,7 @@ class AppControlsTest {
 
     private fun setThemedContent(content: @Composable () -> Unit) {
         composeRule.setContent {
-            OneFrameTheme(selection = AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.AMBER)) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 CompositionLocalProvider(LocalAppHaptics provides recorder) {
                     content()
                 }

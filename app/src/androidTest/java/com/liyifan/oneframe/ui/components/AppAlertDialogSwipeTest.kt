@@ -24,7 +24,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.up
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
@@ -41,7 +43,7 @@ class AppAlertDialogSwipeTest {
         waitForIdle: Boolean = true,
     ) {
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 AppAlertDialog(
                     onDismissRequest = onDismissRequest,
                     title = { Text(DIALOG_TITLE) },

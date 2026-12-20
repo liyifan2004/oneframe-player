@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、androidx.test.core.app.ApplicationProvider、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithContentDescription、assertIsEnabled、assertIsNotEnabled、assertDoesNotExist、performClick、waitForIdle）、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、domain.MediaSelectionSummary、主源码 FolderSelectionActionBar 与 R.string/R.plurals 的 folder_* 资源、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、androidx.test.core.app.ApplicationProvider、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithContentDescription、assertIsEnabled、assertIsNotEnabled、assertDoesNotExist、performClick、waitForIdle）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、domain.MediaSelectionSummary、主源码 FolderSelectionActionBar 与 R.string/R.plurals 的 folder_* 资源、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 FolderSelectionActionBarTest（空选时条目操作禁用且更多菜单只提供全选、单选时提供重命名并回调、全部选中时提供取消全选、移除与标签按钮回调、收藏所选按钮回调，4 个用例）
 [POS]: test/ui/folder 的多选底栏行为测试。以真实组合渲染验证主操作直出、低频操作收进更多菜单、零选中进入多选时条目操作禁用、菜单项按选中数量出现与回调，不依赖源码字符串。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -17,11 +17,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.MediaSelectionSummary
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
-import com.liyifan.oneframe.ui.theme.AppAccentId
-import com.liyifan.oneframe.ui.theme.AppDesignSelection
-import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -80,7 +80,7 @@ class FolderSelectionActionBarTest {
         callbacks: Callbacks = Callbacks(),
     ) {
         composeRule.setContent {
-            OneFrameTheme(selection = AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.AMBER)) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 FolderSelectionActionBar(
                     summary = summary,
                     desiredFavorite = desiredFavorite,

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、withTimeoutOrNull、flow.first）、主源码 data（AppLanguageStore、AppPreferences、AppSettingsRepository、MediaLibraryDatabase、PreferenceEditor、PreferenceFile、RawSettingsSnapshot、RawSettingsSnapshotStore、SettingsSnapshotCodec）与 data.undo（UndoRepository、UndoResult、UndoSnapshotKind）与 domain（AppLanguage、AppSettings、AppThemeId、SettingsCodec）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（runBlocking、withTimeoutOrNull、flow.first）、主源码 data（AppLanguageStore、AppPreferences、AppSettingsRepository、MediaLibraryDatabase、PreferenceEditor、PreferenceFile、RawSettingsSnapshot、RawSettingsSnapshotStore、SettingsSnapshotCodec）与 data.undo（UndoRepository、UndoResult、UndoSnapshotKind）与 domain（AppAccentId、AppAppearance、AppAppearancePolicy、AppThemeMode、AppLanguage、AppSettings、SettingsCodec）
 [OUTPUT]: 导出 AppSettingsSnapshotTest（恢复默认设置可撤销并还原未知键与语言、重启新建仓库实例后仍可撤销、重置失败不产生记录、快照解析与写回失败保持原值并向 StateFlow 恢复成功、Context 快照存储第二文件写失败回滚成功、回滚失败记录日志、拒绝不支持类型与非字符串集合、恢复器抛异常返回 false、捕获读失败中止重置不留记录、恢复读原值失败不改偏好、撤销日志写入失败回滚偏好、回滚失败记录日志，12 个用例）
 [POS]: test/data 的设置快照与可撤销重置测试。用真实 SharedPreferences/Room 与可注入假后端验证 app_settings 全部键类型无损往返、语言小文件恢复、失败回滚与跨实例恢复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -16,9 +16,12 @@ import com.liyifan.oneframe.data.undo.UndoOffer
 import com.liyifan.oneframe.data.undo.UndoRepository
 import com.liyifan.oneframe.data.undo.UndoResult
 import com.liyifan.oneframe.data.undo.UndoSnapshotKind
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppAppearancePolicy
 import com.liyifan.oneframe.domain.AppLanguage
 import com.liyifan.oneframe.domain.AppSettings
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.AppLogWriter
@@ -66,7 +69,7 @@ class AppSettingsSnapshotTest {
 
     @Test
     fun reset_to_defaults_undoable_restores_unknown_keys_types_and_language() = runBlocking {
-        settingsRepository.setTheme(AppThemeId.NIGHT_BERRY)
+        settingsRepository.setAppearance(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY))
         settingsRepository.setHapticsEnabled(false)
         settingsRepository.setAppLanguage(AppLanguage.ENGLISH)
         val rawSettings = context.getSharedPreferences(SettingsCodec.PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -95,7 +98,8 @@ class AppSettingsSnapshotTest {
         assertEquals(before, settingsRepository.snapshot())
         assertEquals(AppLanguage.ENGLISH, AppLanguageStore.current(context))
         assertEquals("en", smallLanguage.getString("app_language", null))
-        assertEquals("night_berry", rawSettings.getString(SettingsCodec.KEY_THEME, null))
+        assertEquals("dark", rawSettings.getString(AppAppearancePolicy.KEY_THEME_MODE, null))
+        assertEquals("berry", rawSettings.getString(AppAppearancePolicy.KEY_ACCENT, null))
         assertEquals("raw", rawSettings.getString("unknown_text", null))
         assertEquals(true, rawSettings.getBoolean("unknown_bool", false))
         assertEquals(7, rawSettings.getInt("unknown_int", 0))
@@ -108,7 +112,7 @@ class AppSettingsSnapshotTest {
 
     @Test
     fun reset_to_defaults_undoable_is_recoverable_after_restart() = runBlocking {
-        settingsRepository.setTheme(AppThemeId.NIGHT_BERRY)
+        settingsRepository.setAppearance(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY))
         settingsRepository.setAppLanguage(AppLanguage.ENGLISH)
         assertTrue(settingsRepository.resetToDefaultsUndoable(undoRepository, "已恢复默认设置"))
         val offer = requireNotNull(undoRepository.pendingRecovery())
@@ -121,10 +125,11 @@ class AppSettingsSnapshotTest {
 
         assertEquals(listOf(offer), restartedUndo.pendingRecoveries())
         assertEquals(UndoResult.Restored, restartedUndo.undo(offer.id))
-        assertEquals(AppThemeId.NIGHT_BERRY, restartedSettings.snapshot().themeId)
+        assertEquals(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY), restartedSettings.snapshot().appearance)
         assertEquals(AppLanguage.ENGLISH, restartedSettings.snapshot().appLanguage)
         val rawSettings = context.getSharedPreferences(SettingsCodec.PREFERENCES_NAME, Context.MODE_PRIVATE)
-        assertEquals("night_berry", rawSettings.getString(SettingsCodec.KEY_THEME, null))
+        assertEquals("dark", rawSettings.getString(AppAppearancePolicy.KEY_THEME_MODE, null))
+        assertEquals("berry", rawSettings.getString(AppAppearancePolicy.KEY_ACCENT, null))
         assertEquals("en", rawSettings.getString(SettingsCodec.KEY_APP_LANGUAGE, null))
     }
 
@@ -133,7 +138,7 @@ class AppSettingsSnapshotTest {
         val file = FakePreferenceFile()
         val store = FakeRawSnapshotStore(
             RawSettingsSnapshot(
-                settings = linkedMapOf(SettingsCodec.KEY_THEME to "night_berry"),
+                settings = linkedMapOf(AppAppearancePolicy.KEY_THEME_MODE to "dark", AppAppearancePolicy.KEY_ACCENT to "berry"),
                 language = linkedMapOf("app_language" to "en"),
             ),
         )
@@ -142,7 +147,7 @@ class AppSettingsSnapshotTest {
             languageSync = {},
             rawSnapshotStore = store,
         )
-        repository.setTheme(AppThemeId.NIGHT_BERRY)
+        repository.setAppearance(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY))
         file.commitResult = false
 
         assertFalse(repository.resetToDefaultsUndoable(undoRepository, "已恢复默认设置"))
@@ -150,7 +155,7 @@ class AppSettingsSnapshotTest {
         assertNull(undoRepository.pendingRecovery())
         val leakedOffer: UndoOffer? = withTimeoutOrNull(100) { undoRepository.offers.first() }
         assertNull(leakedOffer)
-        assertEquals(AppThemeId.NIGHT_BERRY, repository.snapshot().themeId)
+        assertEquals(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY), repository.snapshot().appearance)
     }
 
     @Test
@@ -160,7 +165,8 @@ class AppSettingsSnapshotTest {
         val store = FakeRawSnapshotStore(
             RawSettingsSnapshot(
                 settings = linkedMapOf(
-                    SettingsCodec.KEY_THEME to "ink_gilt",
+                    AppAppearancePolicy.KEY_THEME_MODE to "dark",
+                    AppAppearancePolicy.KEY_ACCENT to "amber",
                     SettingsCodec.KEY_APP_LANGUAGE to "zh",
                 ),
                 language = linkedMapOf("app_language" to "zh"),
@@ -171,16 +177,16 @@ class AppSettingsSnapshotTest {
             languageSync = { language -> synced += language },
             rawSnapshotStore = store,
         )
-        repository.setTheme(AppThemeId.NIGHT_BERRY)
+        repository.setAppearance(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY))
 
         assertFalse(repository.restoreRawSnapshot("not json"))
         assertEquals(0, store.restoreCount)
-        assertEquals(AppThemeId.NIGHT_BERRY, repository.snapshot().themeId)
+        assertEquals(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY), repository.snapshot().appearance)
 
         store.restoreResult = false
         val payload = repository.captureRawSnapshot()
         assertFalse(repository.restoreRawSnapshot(payload))
-        assertEquals(AppThemeId.NIGHT_BERRY, repository.snapshot().themeId)
+        assertEquals(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY), repository.snapshot().appearance)
         assertEquals(listOf(AppLanguage.SYSTEM), synced)
 
         store.restoreResult = true
@@ -189,7 +195,7 @@ class AppSettingsSnapshotTest {
             file.values.putAll(snapshot.settings)
         }
         assertTrue(repository.restoreRawSnapshot(payload))
-        assertEquals(AppThemeId.INK_GILT, repository.snapshot().themeId)
+        assertEquals(AppAppearance(AppThemeMode.DARK, AppAccentId.AMBER), repository.snapshot().appearance)
         assertEquals(AppLanguage.CHINESE, repository.snapshot().appLanguage)
         assertEquals(listOf(AppLanguage.SYSTEM, AppLanguage.CHINESE), synced)
 
@@ -204,7 +210,7 @@ class AppSettingsSnapshotTest {
     @Test
     fun context_snapshot_store_rolls_back_both_files_when_language_write_fails() {
         val settingsFile = FakePreferenceFile().apply {
-            values[SettingsCodec.KEY_THEME] = "zinc_light"
+            values[AppAppearancePolicy.KEY_THEME_MODE] = "light"
             values["keep"] = "orig"
         }
         val languageFile = FakePreferenceFile().apply { values["app_language"] = "en" }
@@ -218,7 +224,7 @@ class AppSettingsSnapshotTest {
 
         val restored = store.restore(
             RawSettingsSnapshot(
-                settings = linkedMapOf(SettingsCodec.KEY_THEME to "night_berry", "new" to setOf("a")),
+                settings = linkedMapOf(AppAppearancePolicy.KEY_THEME_MODE to "dark", AppAppearancePolicy.KEY_ACCENT to "berry", "new" to setOf("a")),
                 language = linkedMapOf("app_language" to "zh"),
             ),
         )
@@ -234,7 +240,7 @@ class AppSettingsSnapshotTest {
         AppLog.installWriterForTest(AppLogWriter { _, _, message, _ -> logged += message })
         try {
             val settingsFile = FakePreferenceFile().apply {
-                values[SettingsCodec.KEY_THEME] = "zinc_light"
+                values[AppAppearancePolicy.KEY_THEME_MODE] = "light"
             }
             val languageFile = FakePreferenceFile().apply { values["app_language"] = "en" }
             val store = ContextRawSettingsSnapshotStore(
@@ -245,14 +251,14 @@ class AppSettingsSnapshotTest {
 
             val restored = store.restore(
                 RawSettingsSnapshot(
-                    settings = linkedMapOf(SettingsCodec.KEY_THEME to "night_berry"),
+                    settings = linkedMapOf(AppAppearancePolicy.KEY_THEME_MODE to "dark", AppAppearancePolicy.KEY_ACCENT to "berry"),
                     language = linkedMapOf("app_language" to "zh"),
                 ),
             )
 
             assertFalse(restored)
             assertTrue(logged.any { it == "回滚设置快照失败" })
-            assertEquals("zinc_light", settingsFile.values[SettingsCodec.KEY_THEME])
+            assertEquals("light", settingsFile.values[AppAppearancePolicy.KEY_THEME_MODE])
         } finally {
             AppLog.installWriterForTest(null)
         }
@@ -285,7 +291,7 @@ class AppSettingsSnapshotTest {
         val file = FakePreferenceFile()
         val store = FakeRawSnapshotStore(
             RawSettingsSnapshot(
-                settings = linkedMapOf(SettingsCodec.KEY_THEME to "ink_gilt"),
+                settings = linkedMapOf(AppAppearancePolicy.KEY_THEME_MODE to "dark", AppAppearancePolicy.KEY_ACCENT to "amber"),
                 language = emptyMap(),
             ),
         )
@@ -295,11 +301,11 @@ class AppSettingsSnapshotTest {
             languageSync = {},
             rawSnapshotStore = store,
         )
-        repository.setTheme(AppThemeId.NIGHT_BERRY)
+        repository.setAppearance(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY))
         val payload = repository.captureRawSnapshot()
 
         assertFalse(repository.restoreRawSnapshot(payload))
-        assertEquals(AppThemeId.NIGHT_BERRY, repository.snapshot().themeId)
+        assertEquals(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY), repository.snapshot().appearance)
     }
 
     @Test
@@ -316,28 +322,29 @@ class AppSettingsSnapshotTest {
             languageSync = {},
             rawSnapshotStore = store,
         )
-        repository.setTheme(AppThemeId.NIGHT_BERRY)
+        repository.setAppearance(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY))
 
         settingsFile.readError = IllegalStateException("read boom")
         assertFalse(repository.resetToDefaultsUndoable(undoRepository, "已恢复默认设置"))
         assertNull(undoRepository.pendingRecovery())
         val firstLeak: UndoOffer? = withTimeoutOrNull(100) { undoRepository.offers.first() }
         assertNull(firstLeak)
-        assertEquals(AppThemeId.NIGHT_BERRY, repository.snapshot().themeId)
-        assertEquals("night_berry", settingsFile.values[SettingsCodec.KEY_THEME])
+        assertEquals(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY), repository.snapshot().appearance)
+        assertEquals("dark", settingsFile.values[AppAppearancePolicy.KEY_THEME_MODE])
 
         settingsFile.readError = null
         languageFile.readError = IllegalStateException("language read boom")
         assertFalse(repository.resetToDefaultsUndoable(undoRepository, "已恢复默认设置"))
         assertNull(undoRepository.pendingRecovery())
-        assertEquals(AppThemeId.NIGHT_BERRY, repository.snapshot().themeId)
-        assertEquals("night_berry", settingsFile.values[SettingsCodec.KEY_THEME])
+        assertEquals(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY), repository.snapshot().appearance)
+        assertEquals("dark", settingsFile.values[AppAppearancePolicy.KEY_THEME_MODE])
     }
 
     @Test
     fun restore_raw_snapshot_read_failure_keeps_original_preferences_untouched() {
         val settingsFile = FakePreferenceFile().apply {
-            values[SettingsCodec.KEY_THEME] = "night_berry"
+            values[AppAppearancePolicy.KEY_THEME_MODE] = "dark"
+            values[AppAppearancePolicy.KEY_ACCENT] = "berry"
         }
         val languageFile = FakePreferenceFile().apply { values["app_language"] = "en" }
         val store = ContextRawSettingsSnapshotStore(
@@ -345,25 +352,25 @@ class AppSettingsSnapshotTest {
             AppPreferences(fileProvider = { languageFile }, tag = "store-language"),
         )
         val target = RawSettingsSnapshot(
-            settings = linkedMapOf(SettingsCodec.KEY_THEME to "zinc_light"),
+            settings = linkedMapOf(AppAppearancePolicy.KEY_THEME_MODE to "light"),
             language = linkedMapOf("app_language" to "zh"),
         )
 
         settingsFile.readError = IllegalStateException("settings read boom")
         assertFalse(store.restore(target))
-        assertEquals("night_berry", settingsFile.values[SettingsCodec.KEY_THEME])
+        assertEquals("dark", settingsFile.values[AppAppearancePolicy.KEY_THEME_MODE])
         assertEquals("en", languageFile.values["app_language"])
 
         settingsFile.readError = null
         languageFile.readError = IllegalStateException("language read boom")
         assertFalse(store.restore(target))
-        assertEquals("night_berry", settingsFile.values[SettingsCodec.KEY_THEME])
+        assertEquals("dark", settingsFile.values[AppAppearancePolicy.KEY_THEME_MODE])
         assertEquals("en", languageFile.values["app_language"])
     }
 
     @Test
     fun reset_to_defaults_undoable_restores_preferences_when_undo_log_write_fails() = runBlocking {
-        settingsRepository.setTheme(AppThemeId.NIGHT_BERRY)
+        settingsRepository.setAppearance(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY))
         settingsRepository.setAppLanguage(AppLanguage.ENGLISH)
         val rawSettings = context.getSharedPreferences(SettingsCodec.PREFERENCES_NAME, Context.MODE_PRIVATE)
         rawSettings.edit().putString("unknown_key", "keep").commit()
@@ -375,9 +382,10 @@ class AppSettingsSnapshotTest {
         assertFalse(settingsRepository.resetToDefaultsUndoable(undoRepository, "已恢复默认设置"))
 
         assertNull(undoRepository.pendingRecovery())
-        assertEquals(AppThemeId.NIGHT_BERRY, settingsRepository.snapshot().themeId)
+        assertEquals(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY), settingsRepository.snapshot().appearance)
         assertEquals(AppLanguage.ENGLISH, settingsRepository.snapshot().appLanguage)
-        assertEquals("night_berry", rawSettings.getString(SettingsCodec.KEY_THEME, null))
+        assertEquals("dark", rawSettings.getString(AppAppearancePolicy.KEY_THEME_MODE, null))
+        assertEquals("berry", rawSettings.getString(AppAppearancePolicy.KEY_ACCENT, null))
         assertEquals("keep", rawSettings.getString("unknown_key", null))
         assertEquals("en", rawSettings.getString(SettingsCodec.KEY_APP_LANGUAGE, null))
         assertEquals(AppLanguage.ENGLISH, AppLanguageStore.current(context))
@@ -391,7 +399,7 @@ class AppSettingsSnapshotTest {
             val file = FakePreferenceFile()
             val store = FakeRawSnapshotStore(
                 RawSettingsSnapshot(
-                    settings = linkedMapOf(SettingsCodec.KEY_THEME to "night_berry"),
+                    settings = linkedMapOf(AppAppearancePolicy.KEY_THEME_MODE to "dark", AppAppearancePolicy.KEY_ACCENT to "berry"),
                     language = linkedMapOf("app_language" to "en"),
                 ),
             )
@@ -401,7 +409,7 @@ class AppSettingsSnapshotTest {
                 languageSync = {},
                 rawSnapshotStore = store,
             )
-            repository.setTheme(AppThemeId.NIGHT_BERRY)
+            repository.setAppearance(AppAppearance(AppThemeMode.DARK, AppAccentId.BERRY))
             database.openHelper.writableDatabase.execSQL(
                 "CREATE TRIGGER undo_log_insert_fail BEFORE INSERT ON undo_log " +
                     "BEGIN SELECT RAISE(ABORT, 'undo insert failed'); END",

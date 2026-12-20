@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、assertIsFocused、assertCountEquals、onAllNodes、onFirst、onNodeWithText、performClick、performTouchInput、click、SemanticsMatcher）、Compose runtime（CompositionLocalProvider、SideEffect、mutableStateOf）、Compose ui.focus（FocusDirection、FocusManager）与 platform（LocalFocusManager、LocalInputModeManager、InputModeManager）与 input.InputMode、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、LocalAppHaptics、AppHapticsController、HapticTier、Role/SemanticsProperties、主源码 SwitchRow、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、assertIsFocused、assertCountEquals、onAllNodes、onFirst、onNodeWithText、performClick、performTouchInput、click、SemanticsMatcher）、Compose runtime（CompositionLocalProvider、SideEffect、mutableStateOf）、Compose ui.focus（FocusDirection、FocusManager）与 platform（LocalFocusManager、LocalInputModeManager、InputModeManager）与 input.InputMode、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、LocalAppHaptics、AppHapticsController、HapticTier、Role/SemanticsProperties、主源码 SwitchRow、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 SettingsSwitchRowBehaviorTest（点击行标题区域切换一次并触发 SELECT 触觉、点击开关视觉区域切换一次且不重复回调/触觉、整行仅一个 Role.Switch 语义节点且内层 AppSwitch 不参与焦点停靠，3 个用例）
 [POS]: test/ui/settings 的 SwitchRow 真实交互行为测试（Robolectric + Compose UI）。验证整行点击与内层开关点击各自只回调一次、触觉档位正确、语义与焦点均只有整行节点，经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -35,13 +35,13 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.components.AppHapticsController
 import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.LocalAppHaptics
-import com.liyifan.oneframe.ui.theme.AppAccentId
-import com.liyifan.oneframe.ui.theme.AppDesignSelection
-import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -78,7 +78,7 @@ class SettingsSwitchRowBehaviorTest {
         onFocusManager: (FocusManager) -> Unit = {},
     ) {
         composeRule.setContent {
-            OneFrameTheme(selection = AppDesignSelection(AppThemeMode.LIGHT, AppAccentId.AMBER)) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 CompositionLocalProvider(
                     LocalAppHaptics provides recorder,
                     LocalInputModeManager provides keyboardInputMode,

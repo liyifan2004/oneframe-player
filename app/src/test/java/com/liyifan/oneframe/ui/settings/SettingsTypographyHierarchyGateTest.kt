@@ -127,8 +127,10 @@ class SettingsTypographyHierarchyGateTest {
         val previewTitle = functionBlock(preview, "settings_subtitle_preview_title", "Box(")
         assertTrue("字幕预览标题使用 AppTextStyles.item", previewTitle.contains("style = AppTextStyles.item"))
         val theme = rawSource("ui/settings/SettingsThemeSection.kt")
-        val themeCard = functionBlock(theme, "private fun ThemeCard(", "private fun ThemeSelectedBadge(")
-        assertTrue("主题卡标题使用 AppTextStyles.item", themeCard.contains("style = AppTextStyles.item"))
+        val modeOption = functionBlock(theme, "private fun AppearanceModeOption(", "private fun ModeRadioIndicator(")
+        assertTrue("模式选项标题使用 AppTextStyles.item", modeOption.contains("style = AppTextStyles.item"))
+        val accentCard = functionBlock(theme, "private fun AccentCard(", "private fun AccentMiniPreview(")
+        assertTrue("强调色卡标题使用 AppTextStyles.item", accentCard.contains("style = AppTextStyles.item"))
     }
 
     @Test

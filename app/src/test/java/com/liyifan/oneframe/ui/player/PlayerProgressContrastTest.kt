@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、Compose ui.graphics.Color、domain.AppThemeId、ui.theme（AppThemeId.toPalette、AppColors.playerAudioSeekBarColors、controlBorder、overlayAccent、MediaOverlayTokens）
-[OUTPUT]: 导出 PlayerProgressContrastTest（九套主题音频页进度条底轨/缓冲/已播/滑块对比度门禁、视频最坏白帧+底栏遮罩下 ScrubTrack/ScrubBufferedTrack/白填充对比度门禁、HUD 24% 白底轨与白填充对比度门禁）
+[INPUT]: 依赖 JUnit 4、Compose ui.graphics.Color、domain（AppThemeMode、AppAccentId）、ui.theme（appDesignPalette、toLegacyAppColors、AppColors.playerAudioSeekBarColors、controlBorder、overlayAccent、MediaOverlayTokens）
+[OUTPUT]: 导出 PlayerProgressContrastTest（三已解析模式 × 三强调色音频页进度条底轨/缓冲/已播/滑块对比度门禁、视频最坏白帧+底栏遮罩下 ScrubTrack/ScrubBufferedTrack/白填充对比度门禁、HUD 24% 白底轨与白填充对比度门禁）
 [POS]: test/ui/player 的播放进度条对比度门禁。锁定第三轮验收的音频进度配色与视频/HUD 遮罩进度 token 不跌破非文本 3:1 对比度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,11 +8,13 @@
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.ui.graphics.Color
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.overlayAccent
 import com.liyifan.oneframe.ui.theme.playerAudioSeekBarColors
-import com.liyifan.oneframe.ui.theme.toPalette
+import com.liyifan.oneframe.ui.theme.toLegacyAppColors
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
@@ -48,22 +50,26 @@ class PlayerProgressContrastTest {
     )
 
     @Test
-    fun audio_player_seek_bar_colors_meet_three_to_one_hierarchy_for_all_themes() {
-        AppThemeId.entries.forEach { themeId ->
-            val palette = themeId.toPalette()
-            val seek = palette.playerAudioSeekBarColors
-            val background = seek.background
-            val track = seek.surfaceHigh
-            val buffered = seek.textTertiary
-            val played = seek.overlayAccent(darkBackground = false)
-            val thumb = seek.accent
-            assertTrue("${themeId.name} 轨道/背景 ${contrast(track, background)} < 3", contrast(track, background) >= 3.0)
-            assertTrue("${themeId.name} 缓冲/轨道 ${contrast(buffered, track)} < 3", contrast(buffered, track) >= 3.0)
-            assertTrue("${themeId.name} 已播/轨道 ${contrast(played, track)} < 3", contrast(played, track) >= 3.0)
-            assertTrue("${themeId.name} 滑块/轨道 ${contrast(thumb, track)} < 3", contrast(thumb, track) >= 3.0)
-            assertTrue("${themeId.name} 缓冲/背景 ${contrast(buffered, background)} < 3", contrast(buffered, background) >= 3.0)
-            assertTrue("${themeId.name} 已播/背景 ${contrast(played, background)} < 3", contrast(played, background) >= 3.0)
-            assertTrue("${themeId.name} 缓冲/已播 ${contrast(buffered, played)} < 1.5", contrast(buffered, played) >= 1.5)
+    fun audio_player_seek_bar_colors_meet_three_to_one_hierarchy_for_all_appearances() {
+        listOf(AppThemeMode.LIGHT, AppThemeMode.DARK, AppThemeMode.BLACK).forEach { mode ->
+            AppAccentId.entries.forEach { accent ->
+                val label = "$mode/$accent"
+                val palette = appDesignPalette(mode, accent)
+                    .toLegacyAppColors(isLight = mode == AppThemeMode.LIGHT)
+                val seek = palette.playerAudioSeekBarColors
+                val background = seek.background
+                val track = seek.surfaceHigh
+                val buffered = seek.textTertiary
+                val played = seek.overlayAccent(darkBackground = false)
+                val thumb = seek.accent
+                assertTrue("$label 轨道/背景 ${contrast(track, background)} < 3", contrast(track, background) >= 3.0)
+                assertTrue("$label 缓冲/轨道 ${contrast(buffered, track)} < 3", contrast(buffered, track) >= 3.0)
+                assertTrue("$label 已播/轨道 ${contrast(played, track)} < 3", contrast(played, track) >= 3.0)
+                assertTrue("$label 滑块/轨道 ${contrast(thumb, track)} < 3", contrast(thumb, track) >= 3.0)
+                assertTrue("$label 缓冲/背景 ${contrast(buffered, background)} < 3", contrast(buffered, background) >= 3.0)
+                assertTrue("$label 已播/背景 ${contrast(played, background)} < 3", contrast(played, background) >= 3.0)
+                assertTrue("$label 缓冲/已播 ${contrast(buffered, played)} < 1.5", contrast(buffered, played) >= 1.5)
+            }
         }
     }
 

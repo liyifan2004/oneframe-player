@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖 Compose ui.graphics.Color、domain（AppThemeId、SubtitleBackground、SubtitleStylePolicy、SubtitleTextColor）与 ui.theme（AppDesignPalette、AppThemeMode、AppAccentId、appDesignPalette、withHighContrast、toPalette、withHighContrast、MediaOverlayTokens、controlBorder、inactiveTrackSeparator、themePreviewPrimaryLine、themePreviewSecondaryLine、hiddenLabelSlotColor、thumbnailPlaceholderIcon、errorContainerColor、scrim、overlayAccent、overlayWarning）
-[OUTPUT]: 导出 PaletteContrastTest（遍历 3 已解析模式 × 3 强调色断言正文/语义文字对三级表面 ≥4.5:1、onAccent/accent、onDanger/danger、onAccentSoft/accentSoft 与 surface、danger/dangerSoft、textPrimary/textSecondary 对 accentSoft/dangerSoft、borderControl 与 borderHairline 同值、focusRing ≥3:1、accentSoft/dangerSoft 由 compositeOver(surface) 合成、scrim 按模式 40%/60%/70%、禁止蓝紫色相、新语义色板与 legacy AppColors 高对比模式增强；媒体遮罩 SubtitleTextColor、Hero/顶栏/底栏遮罩、Scrub/Hud 进度、锁定遮罩与派生透明度门禁）
+[INPUT]: 依赖 JUnit 4；依赖 Compose ui.graphics.Color、domain（AppThemeMode、AppAccentId、SubtitleBackground、SubtitleStylePolicy、SubtitleTextColor）与 ui.theme（AppDesignPalette、appDesignPalette、withHighContrast、toLegacyAppColors、MediaOverlayTokens、controlTrack、controlBorder、inactiveTrackSeparator、themePreviewPrimaryLine、themePreviewSecondaryLine、hiddenLabelSlotColor、thumbnailPlaceholderIcon、errorContainerColor、scrim、overlayAccent、overlayWarning）
+[OUTPUT]: 导出 PaletteContrastTest（遍历 3 已解析模式 × 3 强调色断言一级文字对三级表面 ≥7:1、controlTrack 对 surface 与 bg 对比度在 1.8–3.0 之间、次级与三级文字 ≥4.5:1、强调色色相差 ≥30° 且两两 hex 不同、onAccent/accent、onDanger/danger、onAccentSoft/accentSoft 与 surface、danger/dangerSoft、textPrimary/textSecondary 对 accentSoft/dangerSoft、borderControl 与 borderHairline 同值、focusRing ≥3:1、accentSoft/dangerSoft 由 compositeOver(surface) 合成、scrim 按模式 40%/60%/70%、禁止蓝紫色相、新语义色板与 legacy AppColors 高对比模式增强；媒体遮罩 SubtitleTextColor、Hero/顶栏/底栏遮罩、Scrub/Hud 进度、锁定遮罩与派生透明度门禁）
 [POS]: ui/theme 新色板契约的对比度单元测试门禁。锁定四档模式 × 三强调色工厂产物的语义对比度与合成规则，旧九套字面色值断言已移除；MediaOverlayTokens 的媒体覆盖层对比度与固定透明度派生继续由本测试守护。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,7 +9,9 @@ package com.liyifan.oneframe.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import com.liyifan.oneframe.domain.AppThemeId
+import androidx.compose.ui.graphics.toArgb
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.SubtitleBackground
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.domain.SubtitleTextColor
@@ -87,6 +89,87 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun primary_text_meets_enhanced_seven_to_one_on_all_three_surfaces() {
+        allCombos().forEach { combo ->
+            val palette = combo.palette
+            mapOf(
+                "bg" to palette.bg,
+                "surface" to palette.surface,
+                "surfaceSunken" to palette.surfaceSunken,
+            ).forEach { (surfaceName, surface) ->
+                assertContrast("${combo.label} textPrimary/$surfaceName", palette.textPrimary, surface, 7.0)
+            }
+        }
+    }
+
+    @Test
+    fun secondary_and_tertiary_text_meet_four_point_five_on_all_three_surfaces() {
+        allCombos().forEach { combo ->
+            val palette = combo.palette
+            mapOf(
+                "bg" to palette.bg,
+                "surface" to palette.surface,
+                "surfaceSunken" to palette.surfaceSunken,
+            ).forEach { (surfaceName, surface) ->
+                assertContrast("${combo.label} textSecondary/$surfaceName", palette.textSecondary, surface, 4.5)
+                assertContrast("${combo.label} textTertiary/$surfaceName", palette.textTertiary, surface, 4.5)
+            }
+        }
+    }
+
+    @Test
+    fun accent_foreground_and_non_text_controls_meet_contrast() {
+        allCombos().forEach { combo ->
+            val palette = combo.palette
+            assertContrast("${combo.label} onAccent/accent", palette.onAccent, palette.accent, 4.5)
+            assertContrast("${combo.label} accent/surface", palette.accent, palette.surface, 3.0)
+            assertContrast("${combo.label} onAccentSoft/accentSoft", palette.onAccentSoft, palette.accentSoft, 4.5)
+        }
+    }
+
+    @Test
+    fun accents_are_hue_separated_and_have_distinct_hex_values() {
+        fun hueDegrees(color: Color): Float {
+            val max = maxOf(color.red, color.green, color.blue)
+            val min = minOf(color.red, color.green, color.blue)
+            val delta = max - min
+            if (delta == 0f) return 0f
+            val hue = when (max) {
+                color.red -> 60f * (((color.green - color.blue) / delta) % 6f)
+                color.green -> 60f * (((color.blue - color.red) / delta) + 2f)
+                else -> 60f * (((color.red - color.green) / delta) + 4f)
+            }
+            return if (hue < 0f) hue + 360f else hue
+        }
+        fun hueDistance(first: Float, second: Float): Float {
+            val raw = abs(first - second)
+            return minOf(raw, 360f - raw)
+        }
+        fun hexOf(color: Color): String = "%06X".format(
+            color.toArgb() and 0xFFFFFF,
+        )
+        resolvedModes.forEach { mode ->
+            val byAccent = accents.associateWith { accent -> appDesignPalette(mode, accent).accent }
+            val names = accents.map { it.name }
+            names.forEachIndexed { index, firstName ->
+                names.drop(index + 1).forEach { secondName ->
+                    val first = byAccent.getValue(AppAccentId.valueOf(firstName))
+                    val second = byAccent.getValue(AppAccentId.valueOf(secondName))
+                    val distance = hueDistance(hueDegrees(first), hueDegrees(second))
+                    assertTrue(
+                        "$mode $firstName/$secondName 强调色色相差 ${"%.1f".format(distance)}° < 30°",
+                        distance >= 30f,
+                    )
+                    assertTrue(
+                        "$mode $firstName/$secondName 强调色 hex 必须不同",
+                        hexOf(first) != hexOf(second),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun inverse_and_soft_container_tokens_meet_wcag_aa() {
         allCombos().forEach { combo ->
             val palette = combo.palette
@@ -122,18 +205,19 @@ class PaletteContrastTest {
         val tolerance = 1f / 255f
         allCombos().forEach { combo ->
             val palette = combo.palette
-            val alpha = if (combo.mode == AppThemeMode.LIGHT) 0.12f else 0.16f
-            val expectedAccentSoft = palette.accent.copy(alpha = alpha).compositeOver(palette.surface)
-            val expectedDangerSoft = palette.danger.copy(alpha = alpha).compositeOver(palette.surface)
+            val accentAlpha = if (combo.mode == AppThemeMode.LIGHT) 0.14f else 0.20f
+            val dangerAlpha = 0.12f
+            val expectedAccentSoft = palette.accent.copy(alpha = accentAlpha).compositeOver(palette.surface)
+            val expectedDangerSoft = palette.danger.copy(alpha = dangerAlpha).compositeOver(palette.surface)
             assertTrue(
-                "${combo.label} accentSoft 必须等于 accent 以 $alpha 叠 surface",
+                "${combo.label} accentSoft 必须等于 accent 以 $accentAlpha 叠 surface",
                 abs(palette.accentSoft.red - expectedAccentSoft.red) <= tolerance &&
                     abs(palette.accentSoft.green - expectedAccentSoft.green) <= tolerance &&
                     abs(palette.accentSoft.blue - expectedAccentSoft.blue) <= tolerance &&
                     abs(palette.accentSoft.alpha - 1f) <= tolerance,
             )
             assertTrue(
-                "${combo.label} dangerSoft 必须等于 danger 以 $alpha 叠 surface",
+                "${combo.label} dangerSoft 必须等于 danger 以 $dangerAlpha 叠 surface",
                 abs(palette.dangerSoft.red - expectedDangerSoft.red) <= tolerance &&
                     abs(palette.dangerSoft.green - expectedDangerSoft.green) <= tolerance &&
                     abs(palette.dangerSoft.blue - expectedDangerSoft.blue) <= tolerance &&
@@ -224,30 +308,53 @@ class PaletteContrastTest {
                 assertContrast("${combo.label} 高对比 textPrimary", palette.textPrimary, surface, 4.5)
             }
         }
-        AppThemeId.entries.forEach { themeId ->
-            val legacy = themeId.toPalette().withHighContrast(enabled = true)
-            assertTrue("${themeId.name} 高对比 accentContainer 必须映射 surfaceHigh", legacy.accentContainer == legacy.surfaceHigh)
-            assertTrue("${themeId.name} 高对比 onAccentContainer 必须映射 textPrimary", legacy.onAccentContainer == legacy.textPrimary)
-            assertTrue("${themeId.name} 高对比 outline 必须并入 textPrimary", legacy.outline == legacy.textPrimary)
-            assertTrue("${themeId.name} 高对比 borderSubtle 必须并入 textPrimary", legacy.borderSubtle == legacy.textPrimary)
-            assertContrast("${themeId.name} 高对比 onAccentContainer", legacy.onAccentContainer, legacy.accentContainer, 4.5)
+        allCombos().forEach { combo ->
+            val legacy = combo.palette.toLegacyAppColors(isLight = combo.mode == AppThemeMode.LIGHT)
+                .withHighContrast(enabled = true)
+            assertTrue("${combo.label} 高对比 accentContainer 必须映射 surfaceHigh", legacy.accentContainer == legacy.surfaceHigh)
+            assertTrue("${combo.label} 高对比 onAccentContainer 必须映射 textPrimary", legacy.onAccentContainer == legacy.textPrimary)
+            assertTrue("${combo.label} 高对比 outline 必须并入 textPrimary", legacy.outline == legacy.textPrimary)
+            assertTrue("${combo.label} 高对比 borderSubtle 必须并入 textPrimary", legacy.borderSubtle == legacy.textPrimary)
+            assertContrast("${combo.label} 高对比 onAccentContainer", legacy.onAccentContainer, legacy.accentContainer, 4.5)
         }
     }
 
     @Test
     fun legacy_derived_color_aliases_point_to_new_tokens() {
-        AppThemeId.entries.forEach { themeId ->
-            val legacy = themeId.toPalette()
-            assertEquals("${themeId.name} themePreviewPrimaryLine→accent", legacy.accent, legacy.themePreviewPrimaryLine)
-            assertEquals("${themeId.name} themePreviewSecondaryLine→borderControl", legacy.outline, legacy.themePreviewSecondaryLine)
-            assertEquals("${themeId.name} hiddenLabelSlotColor→textTertiary", legacy.textTertiary, legacy.hiddenLabelSlotColor)
-            assertEquals("${themeId.name} thumbnailPlaceholderIcon→textTertiary", legacy.textTertiary, legacy.thumbnailPlaceholderIcon)
-            assertEquals("${themeId.name} controlBorder→borderControl", legacy.outline, legacy.controlBorder)
-            assertEquals("${themeId.name} inactiveTrackSeparator→borderHairline", legacy.borderSubtle, legacy.inactiveTrackSeparator)
-            assertTrue("${themeId.name} errorContainerColor 与 ColorScheme.errorContainer 同源", legacy.toColorScheme().errorContainer == legacy.errorContainerColor)
-            assertContrast("${themeId.name} errorContainerColor 上 error 文本", legacy.error, legacy.errorContainerColor, 4.5)
-            assertContrast("${themeId.name} ColorScheme onError/error", legacy.toColorScheme().onError, legacy.toColorScheme().error, 4.5)
-            assertContrast("${themeId.name} ColorScheme onErrorContainer/errorContainer", legacy.toColorScheme().onErrorContainer, legacy.toColorScheme().errorContainer, 4.5)
+        allCombos().forEach { combo ->
+            val legacy = combo.palette.toLegacyAppColors(isLight = combo.mode == AppThemeMode.LIGHT)
+            assertEquals("${combo.label} themePreviewPrimaryLine→accent", legacy.accent, legacy.themePreviewPrimaryLine)
+            assertEquals("${combo.label} themePreviewSecondaryLine→borderControl", legacy.outline, legacy.themePreviewSecondaryLine)
+            assertEquals("${combo.label} hiddenLabelSlotColor→textTertiary", legacy.textTertiary, legacy.hiddenLabelSlotColor)
+            assertEquals("${combo.label} thumbnailPlaceholderIcon→textTertiary", legacy.textTertiary, legacy.thumbnailPlaceholderIcon)
+            assertEquals("${combo.label} controlBorder→borderControl", legacy.outline, legacy.controlBorder)
+            assertEquals("${combo.label} inactiveTrackSeparator→borderHairline", legacy.borderSubtle, legacy.inactiveTrackSeparator)
+            assertTrue("${combo.label} inactiveTrack→controlTrack", legacy.inactiveTrack == combo.palette.controlTrack)
+            assertTrue("${combo.label} surfaceHigh→surfaceSunken", legacy.surfaceHigh == combo.palette.surfaceSunken)
+            assertTrue("${combo.label} errorContainerColor 与 ColorScheme.errorContainer 同源", legacy.toColorScheme().errorContainer == legacy.errorContainerColor)
+            assertContrast("${combo.label} errorContainerColor 上 error 文本", legacy.error, legacy.errorContainerColor, 4.5)
+            assertContrast("${combo.label} ColorScheme onError/error", legacy.toColorScheme().onError, legacy.toColorScheme().error, 4.5)
+            assertContrast("${combo.label} ColorScheme onErrorContainer/errorContainer", legacy.toColorScheme().onErrorContainer, legacy.toColorScheme().errorContainer, 4.5)
+        }
+    }
+
+    @Test
+    fun control_track_contrast_is_visible_but_not_too_heavy() {
+        resolvedModes.forEach { mode ->
+            accents.forEach { accent ->
+                val palette = appDesignPalette(mode, accent)
+                val surfaceRatio = contrast(palette.controlTrack, palette.surface)
+                val bgRatio = contrast(palette.controlTrack, palette.bg)
+                val label = "$mode/$accent"
+                assertTrue(
+                    "$label controlTrack 对 surface 对比 ${"%.2f".format(surfaceRatio)} 不在 1.8–3.0",
+                    surfaceRatio in 1.8..3.0,
+                )
+                assertTrue(
+                    "$label controlTrack 对 bg 对比 ${"%.2f".format(bgRatio)} 不在 1.8–3.0",
+                    bgRatio in 1.8..3.0,
+                )
+            }
         }
     }
 
@@ -297,14 +404,14 @@ class PaletteContrastTest {
             "gray" to Color(0xFF808080),
             "black" to Color.Black,
         )
-        AppThemeId.entries.forEach { themeId ->
-            val palette = themeId.toPalette()
+        allCombos().forEach { combo ->
+            val palette = combo.palette.toLegacyAppColors(isLight = combo.mode == AppThemeMode.LIGHT)
             val accent = palette.overlayAccent(darkBackground = true)
             val warning = palette.overlayWarning(darkBackground = true)
             MediaOverlayTokens.HeroScrimStops.forEach { (position, alpha) ->
                 bases.forEach { (baseName, base) ->
                     val backdrop = blackScrimOver(base, alpha)
-                    val context = "${themeId.name} @$position over $baseName (alpha=$alpha)"
+                    val context = "${combo.label} @$position over $baseName (alpha=$alpha)"
                     assertContrast("$context 白字", Color.White, backdrop, 4.5)
                     assertContrast("$context overlayAccent", accent, backdrop, 4.5)
                     assertContrast("$context overlayWarning", warning, backdrop, 4.5)
@@ -317,7 +424,7 @@ class PaletteContrastTest {
                 }
             }
             assertContrast(
-                "${themeId.name} Hero 主按钮文字",
+                "${combo.label} Hero 主按钮文字",
                 MediaOverlayTokens.OverlayPrimaryContent,
                 MediaOverlayTokens.OverlayPrimaryBackground,
                 4.5,

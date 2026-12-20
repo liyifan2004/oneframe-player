@@ -1,14 +1,15 @@
 /*
-[INPUT]: 依赖 JUnit 4 与 java.io.File；读取 AppThemeId、ui.theme（toPalette、isLight）、AndroidManifest.xml 与 app/src/main/res 下各 values 目录 themes.xml、values/colors.xml、mipmap-anydpi-v26/v33 图标资源
-[OUTPUT]: 导出 ThemeResourceConsistencyTest（九套主题在 values / values-v27 / values-v31 的样式定义、导航栏明暗与启动色/强调色资源存在性断言、应用级图标与九套 Splash 启动图标必须为黑框白芯资源断言、纯黑主题启动与导航栏不回退浅色断言、API 26–30 挂件中性进度 drawable 对新色板表面与填充 ≥3:1 断言、系统表面通知/磁贴/小组件图标共用 24dp/2dp 圆角描边规范断言）
-[POS]: ui/theme 的 Android 资源一致性单元测试门禁。启动画面与系统栏资源样式在本阶段保持旧值不动，本测试只锁定结构与导航栏明暗（与新模式映射的 isLight 4 浅 5 深一致）以及挂件中性进度对比度，不再断言资源色值等于新色板字面值。
+[INPUT]: 依赖 JUnit 4 与 java.io.File；读取 domain（AppThemeMode、AppAccentId）、ui.theme（appDesignPalette）、AndroidManifest.xml 与 app/src/main/res 下各 values 目录 themes.xml、values/colors.xml、widget_colors.xml、drawable 资源
+[OUTPUT]: 导出 ThemeResourceConsistencyTest（三档外观 Light/Dark/Black 在 values / values-v27 / values-v31 的 Theme.OneFrame 与 Splash 样式定义、导航栏明暗与 startup_* / theme_accent_* 三档启动色/强调色资源存在性断言、应用级图标与三套 Splash 启动图标必须为黑框白芯资源断言、纯黑主题启动与导航栏不回退浅色断言、API 26–30 挂件中性进度色对新三档表面与填充 ≥3:1 断言、系统表面通知/磁贴/小组件图标共用 24dp/2dp 圆角描边规范断言，6 个用例）
+[POS]: ui/theme 的 Android 资源一致性单元测试门禁。锁定三档模式资源结构、导航栏明暗与挂件中性进度对比度，不再断言资源色值等于新色板字面值。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.theme
 
 import androidx.compose.ui.graphics.Color
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -18,6 +19,14 @@ import java.io.File
 import kotlin.math.pow
 
 class ThemeResourceConsistencyTest {
+    private data class ModeResource(val styleSuffix: String, val key: String, val lightNavBar: Boolean)
+
+    private val modes: List<ModeResource> = listOf(
+        ModeResource(styleSuffix = "Light", key = "light", lightNavBar = true),
+        ModeResource(styleSuffix = "Dark", key = "dark", lightNavBar = false),
+        ModeResource(styleSuffix = "Black", key = "black", lightNavBar = false),
+    )
+
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
 
     private fun resolveResDir(): File {
@@ -34,18 +43,6 @@ class ThemeResourceConsistencyTest {
         return candidates.firstOrNull { it.isDirectory } ?: throw AssertionError(
             "找不到 Android 资源目录。当前工作目录：${workingDir.absolutePath}",
         )
-    }
-
-    private fun styleSuffix(themeId: AppThemeId): String = when (themeId) {
-        AppThemeId.ZINC_LIGHT -> "ZincLight"
-        AppThemeId.ZINC_DARK -> "ZincDark"
-        AppThemeId.PAPER_CINNABAR -> "PaperCinnabar"
-        AppThemeId.INK_GILT -> "InkGilt"
-        AppThemeId.PINE_PERSIMMON -> "PinePersimmon"
-        AppThemeId.MOON_BAMBOO -> "MoonBamboo"
-        AppThemeId.ROSE_PLUM -> "RosePlum"
-        AppThemeId.NIGHT_BERRY -> "NightBerry"
-        AppThemeId.AMOLED_BLACK -> "AmoledBlack"
     }
 
     private fun styleBody(xml: String, styleName: String): String? {
@@ -95,8 +92,8 @@ class ThemeResourceConsistencyTest {
     fun every_theme_has_base_splash_style_and_color_resources() {
         val themesXml = readResFile("values/themes.xml")
         val colors = parseColors(readResFile("values/colors.xml"))
-        AppThemeId.entries.forEach { themeId ->
-            val suffix = styleSuffix(themeId)
+        modes.forEach { mode ->
+            val suffix = mode.styleSuffix
             val baseStyle = styleBody(themesXml, "Theme.OneFrame.$suffix")
             assertNotNull("values/themes.xml 缺少 Theme.OneFrame.$suffix", baseStyle)
             val splashStyle = styleBody(themesXml, "Theme.OneFrame.Splash.$suffix")
@@ -105,21 +102,25 @@ class ThemeResourceConsistencyTest {
                 "Theme.OneFrame.Splash.$suffix 的 postSplashScreenTheme 未指向 Theme.OneFrame.$suffix",
                 splashStyle!!.contains("postSplashScreenTheme\">@style/Theme.OneFrame.$suffix<"),
             )
-            assertNotNull("values/colors.xml 缺少 startup_${themeId.storageKey}", colors["startup_${themeId.storageKey}"])
-            assertNotNull("values/colors.xml 缺少 theme_accent_${themeId.storageKey}", colors["theme_accent_${themeId.storageKey}"])
+            assertTrue(
+                "Theme.OneFrame.$suffix windowBackground 必须指向 @color/startup_${mode.key}",
+                baseStyle!!.contains("android:windowBackground\">@color/startup_${mode.key}<"),
+            )
+            assertNotNull("values/colors.xml 缺少 startup_${mode.key}", colors["startup_${mode.key}"])
+            assertNotNull("values/colors.xml 缺少 theme_accent_${mode.key}", colors["theme_accent_${mode.key}"])
         }
-        assertNotNull("values/colors.xml 缺少 startup_amoled_black", colors["startup_amoled_black"])
+        assertEquals("启动色只保留三档", 3, colors.keys.count { it.startsWith("startup_") })
+        assertEquals("主题强调色只保留三档", 3, colors.keys.count { it.startsWith("theme_accent_") })
     }
 
     @Test
     fun every_theme_style_is_overridden_in_values_v27_and_v31() {
         val themesV27 = readResFile("values-v27/themes.xml")
         val themesV31 = readResFile("values-v31/themes.xml")
-        AppThemeId.entries.forEach { themeId ->
-            val suffix = styleSuffix(themeId)
-            val palette = themeId.toPalette()
-            val key = themeId.storageKey
-            val lightNavBar = palette.isLight.toString()
+        modes.forEach { mode ->
+            val suffix = mode.styleSuffix
+            val key = mode.key
+            val lightNavBar = mode.lightNavBar.toString()
             val styleName = "Theme.OneFrame.$suffix"
 
             val bodyV27 = styleBody(themesV27, styleName)
@@ -175,8 +176,8 @@ class ThemeResourceConsistencyTest {
             applicationTag.contains("android:roundIcon=\"@mipmap/ic_launcher_black_frame_round\""),
         )
         val themesXml = readResFile("values/themes.xml")
-        AppThemeId.entries.forEach { themeId ->
-            val suffix = styleSuffix(themeId)
+        modes.forEach { mode ->
+            val suffix = mode.styleSuffix
             val splashStyle = styleBody(themesXml, "Theme.OneFrame.Splash.$suffix")
             assertNotNull("values/themes.xml 缺少 Theme.OneFrame.Splash.$suffix", splashStyle)
             assertTrue(
@@ -201,20 +202,37 @@ class ThemeResourceConsistencyTest {
     }
 
     @Test
-    fun amoled_black_startup_and_navigation_bar_never_fall_back_to_light() {
+    fun black_startup_and_navigation_bar_never_fall_back_to_light() {
+        val themes = readResFile("values/themes.xml")
         val themesV27 = readResFile("values-v27/themes.xml")
         val themesV31 = readResFile("values-v31/themes.xml")
-        val bodyV27 = styleBody(themesV27, "Theme.OneFrame.AmoledBlack")
-        val bodyV31 = styleBody(themesV31, "Theme.OneFrame.AmoledBlack")
-        assertNotNull("values-v27 缺少纯黑 OLED 主题", bodyV27)
-        assertNotNull("values-v31 缺少纯黑 OLED 主题", bodyV31)
+        val bodyV27 = styleBody(themesV27, "Theme.OneFrame.Black")
+        val bodyV31 = styleBody(themesV31, "Theme.OneFrame.Black")
+        assertNotNull("values-v27 缺少纯黑主题", bodyV27)
+        assertNotNull("values-v31 缺少纯黑主题", bodyV31)
         assertTrue(
-            "API 27+ 纯黑 OLED 必须关闭浅色导航栏",
+            "API 27+ 纯黑模式必须关闭浅色导航栏",
             bodyV27!!.contains("android:windowLightNavigationBar\">false<"),
         )
         assertTrue(
-            "API 31+ 纯黑 OLED 启动画面必须使用纯黑背景",
-            bodyV31!!.contains("android:windowSplashScreenBackground\">@color/startup_amoled_black<"),
+            "API 31+ 纯黑启动画面必须使用纯黑背景",
+            bodyV31!!.contains("android:windowSplashScreenBackground\">@color/startup_black<"),
+        )
+        val baseBlack = styleBody(themes, "Theme.OneFrame.Black")
+        assertNotNull("values/themes.xml 缺少纯黑主题", baseBlack)
+        assertTrue(
+            "values 纯黑主题必须关闭浅色状态栏",
+            baseBlack!!.contains("android:windowLightStatusBar\">false<"),
+        )
+        val splashBlack = styleBody(themes, "Theme.OneFrame.Splash.Black")
+        assertNotNull("values/themes.xml 缺少纯黑 Splash 样式", splashBlack)
+        assertTrue(
+            "纯黑 Splash 背景必须指向 @color/startup_black",
+            splashBlack!!.contains("windowSplashScreenBackground\">@color/startup_black<"),
+        )
+        assertTrue(
+            "纯黑 Splash 不得引用浅色启动色",
+            !splashBlack.contains("@color/startup_light"),
         )
     }
 
@@ -234,13 +252,22 @@ class ThemeResourceConsistencyTest {
             "widget_progress_drawable 必须引用 widget_progress_neutral_fill",
             drawable.contains("@color/widget_progress_neutral_fill"),
         )
-        AppThemeId.entries.forEach { themeId ->
-            val palette = themeId.toPalette()
-            val trackRatio = contrast(neutralTrack!!, palette.surface)
-            assertTrue(
-                "${themeId.name} 挂件中性底轨对新色板表面对比 $trackRatio < 3",
-                trackRatio >= 3.0,
-            )
+        val resolvedModes = listOf(AppThemeMode.LIGHT, AppThemeMode.DARK, AppThemeMode.BLACK)
+        resolvedModes.forEach { mode ->
+            AppAccentId.entries.forEach { accent ->
+                val palette = appDesignPalette(mode, accent)
+                val widgetBackground = if (mode == AppThemeMode.BLACK) palette.bg else palette.surface
+                val trackRatio = contrast(neutralTrack!!, palette.surface)
+                val backgroundRatio = contrast(neutralTrack, widgetBackground)
+                assertTrue(
+                    "$mode/$accent 挂件中性底轨对表面 $trackRatio < 3",
+                    trackRatio >= 3.0,
+                )
+                assertTrue(
+                    "$mode/$accent 挂件中性底轨对挂件背景 $backgroundRatio < 3",
+                    backgroundRatio >= 3.0,
+                )
+            }
         }
         val fillRatio = contrast(neutralFill!!, neutralTrack!!)
         assertTrue("挂件中性填充对底轨对比 $fillRatio < 3", fillRatio >= 3.0)

@@ -39,7 +39,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -67,7 +69,7 @@ class ComponentAccessibilityTest {
     fun primary_and_secondary_buttons_expose_button_role_and_touch_height() {
         val clicks = mutableListOf<String>()
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 Row(modifier = Modifier.selectableGroup()) {
                     AppPrimaryButton(text = "导入文件夹", onClick = { clicks += "primary" })
                     AppSecondaryButton(text = "取消", onClick = { clicks += "secondary" }, destructive = true)
@@ -92,7 +94,7 @@ class ComponentAccessibilityTest {
     fun choice_chip_exposes_radio_role_selected_state_and_touch_height() {
         var selected by mutableStateOf(true)
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 Row(modifier = Modifier.selectableGroup()) {
                     ChoiceChip(
                         text = "全部",
@@ -119,7 +121,7 @@ class ComponentAccessibilityTest {
     fun choice_chip_supports_button_role_and_minimum_touch_width() {
         var clicks = 0
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 ChoiceChip(
                     text = "添加",
                     selected = false,
@@ -143,7 +145,7 @@ class ComponentAccessibilityTest {
     fun filter_toggle_chip_exposes_switch_role_and_touch_target() {
         var checked = false
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 FilterToggleChip(
                     text = "收藏",
                     checked = checked,
@@ -165,7 +167,7 @@ class ComponentAccessibilityTest {
     @Test
     fun tag_filter_chip_exposes_button_role_and_touch_target() {
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 TagFilterChip(
                     tags = emptyList(),
                     selectedTagId = null,
@@ -184,7 +186,7 @@ class ComponentAccessibilityTest {
     fun top_bar_title_is_heading_with_pane_title_and_back_button_touch_height() {
         var backClicks = 0
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_DARK) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)) {
                 AppTopBar(
                     title = "设置",
                     subtitle = "播放与外观",
@@ -207,7 +209,7 @@ class ComponentAccessibilityTest {
     @Test
     fun outlined_text_field_error_exposes_error_semantics_and_message() {
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 AppOutlinedTextField(
                     value = "ftp://example.com",
                     onValueChange = {},
@@ -226,7 +228,7 @@ class ComponentAccessibilityTest {
     @Test
     fun playback_progress_bar_exposes_progress_range_info() {
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 PlaybackProgressBar(
                     progress = 0.5f,
                     modifier = Modifier.width(200.dp),
@@ -244,7 +246,7 @@ class ComponentAccessibilityTest {
     @Test
     fun alert_dialog_title_and_buttons_are_reachable() {
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 AppAlertDialog(
                     onDismissRequest = {},
                     title = { Text(text = "移除导入的文件夹") },
@@ -270,7 +272,7 @@ class ComponentAccessibilityTest {
     @Test
     fun selectable_chip_inside_group_can_toggle_and_announce_selected() {
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.INK_GILT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)) {
                 Row(modifier = Modifier.selectableGroup()) {
                     var selected by remember { mutableStateOf(false) }
                     ChoiceChip(text = "音频", selected = selected, onClick = { selected = true })
@@ -287,7 +289,7 @@ class ComponentAccessibilityTest {
     fun empty_state_announces_merged_text_and_keeps_action_separate() {
         var actionClicks = 0
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 EmptyState(
                     icon = AppIcons.FolderOpen,
                     title = "还没有媒体",
@@ -324,7 +326,7 @@ class ComponentAccessibilityTest {
     @Test
     fun empty_state_keeps_single_text_live_region_when_caller_sets_live_region() {
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 EmptyState(
                     icon = AppIcons.FolderOpen,
                     title = "没有结果",

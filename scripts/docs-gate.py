@@ -14,7 +14,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAIN_JAVA = ROOT / "app/src/main/java"
 DESIGN_SYSTEM = ROOT / "docs/design-system.md"
 THEME_SCREENS = ROOT / "docs/design-assets/theme-screens"
-APP_SETTINGS = ROOT / "app/src/main/java/com/liyifan/oneframe/domain/AppSettings.kt"
+# 外观基线固定为 3 已解析模式 × 3 强调色 = 9 套外观（跟随系统只解析为浅色或深色，不单独出图）；每套 4 屏（设置/目录网格/首页/音频）+ 6 张字号巡检 = 42 张。
+THEME_APPEARANCE_COMBINATIONS = 9
+THEME_SCREENS_PER_APPEARANCE = 4
+THEME_FONT_SCREENS = 6
+EXPECTED_THEME_SCREENS = THEME_APPEARANCE_COMBINATIONS * THEME_SCREENS_PER_APPEARANCE + THEME_FONT_SCREENS
 
 PROTOCOL_PHRASE = "变更时更新此头部，然后检查 CLAUDE.md"
 L3_TAGS = ("[INPUT]:", "[OUTPUT]:", "[POS]:", "[PROTOCOL]:")
@@ -126,19 +130,13 @@ def check_design_system(errors: list[str]) -> None:
             if any(a <= b for a, b in zip(normalized, normalized[1:])):
                 errors.append(f"设计规范变更记录未按版本倒序排列：{' -> '.join(rows)}")
 
-    settings_text = read(APP_SETTINGS)
-    theme_enum = re.search(r"enum class AppThemeId\b.*?^\}", settings_text, re.S | re.M)
-    theme_count = len(re.findall(r"^\s*[A-Z][A-Z0-9_]*\s*\(", theme_enum.group(0), re.M)) if theme_enum else 0
-    if theme_count == 0:
-        errors.append("无法从 AppThemeId 枚举解析主题数量")
-    else:
-        screenshots = sorted(THEME_SCREENS.rglob("*.jpg")) if THEME_SCREENS.exists() else []
-        expected_count = theme_count * 4 + 6
-        if len(screenshots) != expected_count:
-            errors.append(
-                f"主题基线数量不一致：AppThemeId={theme_count}，期望 {expected_count} 张，"
-                f"docs/design-assets/theme-screens 实际 {len(screenshots)} 张",
-            )
+    screenshots = sorted(THEME_SCREENS.rglob("*.jpg")) if THEME_SCREENS.exists() else []
+    if len(screenshots) != EXPECTED_THEME_SCREENS:
+        errors.append(
+            f"主题基线数量不一致：{THEME_APPEARANCE_COMBINATIONS} 套外观 × {THEME_SCREENS_PER_APPEARANCE} 屏"
+            f" + {THEME_FONT_SCREENS} 张字号，期望 {EXPECTED_THEME_SCREENS} 张，"
+            f"docs/design-assets/theme-screens 实际 {len(screenshots)} 张",
+        )
 
 
 def main() -> int:

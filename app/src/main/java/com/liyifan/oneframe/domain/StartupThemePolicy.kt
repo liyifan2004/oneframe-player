@@ -1,20 +1,16 @@
 /*
-[INPUT]: 依赖同包 AppThemeId 与 SettingsCodec（parseThemeId、KEY_THEME、KEY_FOLLOW_SYSTEM_THEME）
-[OUTPUT]: 导出 StartupThemePolicy.resolve(storedThemeKey, followSystemTheme, systemDark)
-[POS]: domain 层的启动主题纯规则。MainActivity 在 super.onCreate 前直接读取 app_settings 原始值，经它解析上次主题并设置对应启动窗口样式，避免冷启动先闪默认浅色。
+[INPUT]: 依赖同包 AppAppearance、AppThemeMode（resolve(systemDark)）
+[OUTPUT]: 导出 StartupThemePolicy.resolve(appearance, systemDark): AppAppearance（SYSTEM 按系统明暗解析为 LIGHT 或 DARK，其余模式原样保留，强调色不变）
+[POS]: domain 层的启动主题纯规则。MainActivity 在冷启动预读与配置重建时用它把持久外观解析为启动期生效外观，供首帧色板、启动窗口样式与系统栏明暗使用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.domain
 
 object StartupThemePolicy {
-    /** 解析启动时立即生效的主题：跟随系统时按配对主题切换，非法或缺失存储键回退锌白石墨。 */
+    /** 将持久外观按系统明暗解析为启动期生效外观：前提是模式已从 SYSTEM 解析为 LIGHT 或 DARK。 */
     fun resolve(
-        storedThemeKey: String?,
-        followSystemTheme: Boolean,
+        appearance: AppAppearance,
         systemDark: Boolean,
-    ): AppThemeId {
-        val stored = SettingsCodec.parseThemeId(storedThemeKey)
-        return if (followSystemTheme) stored.resolveThemeId(systemDark) else stored
-    }
+    ): AppAppearance = appearance.copy(mode = appearance.mode.resolve(systemDark))
 }

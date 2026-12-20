@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithContentDescription、performClick、performTouchInput.longClick）、Compose runtime（CompositionLocalProvider、mutableStateOf）、OneFrameTheme、AppThemeId、R 字符串与复数资源、data.ThumbnailStore、domain（FavoritesFilter、FavoritesStats、MediaType、TagSummary）、testing（DebugVariantComposeUiRule、makeMediaItem）、ui.components（AppHapticsController、HapticTier、LocalAppHaptics、LocalThumbnailStore）与主源码 ui.favorites（FavoritesFilterRow、FavoritesGroupList、FavoritesSelectionActionBar、FavoriteEntry、FavoriteGroup）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithContentDescription、performClick、performTouchInput.longClick）、Compose runtime（CompositionLocalProvider、mutableStateOf）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、R 字符串与复数资源、data.ThumbnailStore、domain（FavoritesFilter、FavoritesStats、MediaType、TagSummary）、testing（DebugVariantComposeUiRule、makeMediaItem）、ui.components（AppHapticsController、HapticTier、LocalAppHaptics、LocalThumbnailStore）与主源码 ui.favorites（FavoritesFilterRow、FavoritesGroupList、FavoritesSelectionActionBar、FavoriteEntry、FavoriteGroup）
 [OUTPUT]: 导出 FavoritesComponentsUiTest（筛选行计数芯片点击回调、分组列表根/非根位置标题与行点击/长按/菜单取消收藏/隐藏/进入多选及多选态切换、多选操作栏全选/取消收藏所选/播放所选与全选态文案，4 个用例）
 [POS]: test/ui/favorites 的收藏组件 Robolectric + Compose UI 行为测试。验证筛选芯片、分组列表行与多选操作栏的真实渲染、语义与回调接线，不依赖截图。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -22,7 +22,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ThumbnailStore
-import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.FavoritesFilter
 import com.liyifan.oneframe.domain.FavoritesStats
 import com.liyifan.oneframe.domain.MediaType
@@ -109,7 +111,7 @@ class FavoritesComponentsUiTest {
         val videoLabel = context.getString(R.string.favorites_filter_chip_label_with_count, context.getString(R.string.favorites_filter_video), 2)
         val audioLabel = context.getString(R.string.favorites_filter_chip_label_with_count, context.getString(R.string.favorites_filter_audio), 1)
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, followSystemTheme = false) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 FavoritesFilterRow(
                     selected = selected.value,
                     stats = FavoritesStats(totalCount = 3, videoCount = 2, audioCount = 1),
@@ -141,7 +143,7 @@ class FavoritesComponentsUiTest {
         val enteredIds = mutableListOf<Long>()
         val store = ThumbnailStore(context)
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, followSystemTheme = false) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 CompositionLocalProvider(
                     LocalAppHaptics provides AppHapticsController { tier -> hapticTiers += tier },
                     LocalThumbnailStore provides store,
@@ -225,7 +227,7 @@ class FavoritesComponentsUiTest {
         var removes = 0
         var plays = 0
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, followSystemTheme = false) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 CompositionLocalProvider(LocalAppHaptics provides AppHapticsController { tier -> hapticTiers += tier }) {
                     FavoritesSelectionActionBar(
                         selectedCount = 1,
@@ -255,7 +257,7 @@ class FavoritesComponentsUiTest {
     @Test
     fun selection_action_bar_shows_deselect_label_when_all_selected() {
         composeRule.setContent {
-            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, followSystemTheme = false) {
+            OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)) {
                 CompositionLocalProvider(LocalAppHaptics provides AppHapticsController { tier -> hapticTiers += tier }) {
                     FavoritesSelectionActionBar(
                         selectedCount = 2,

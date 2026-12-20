@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.Breadcrumb
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
@@ -38,7 +39,7 @@ class BreadcrumbBarRtlTest {
     private fun launchRtlBreadcrumb(onNavigate: (String) -> Unit) {
         composeRule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                OneFrameTheme {
+                OneFrameTheme(appearance = AppAppearance()) {
                     Box(modifier = Modifier.requiredSize(width = 320.dp, height = 80.dp)) {
                         BreadcrumbBar(crumbs = crumbs, onNavigate = onNavigate)
                     }

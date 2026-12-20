@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.ThumbnailStore
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
@@ -58,7 +59,7 @@ class PlayerAudioLayoutTest {
     ) {
         composeRule.setContent {
             CompositionLocalProvider(LocalThumbnailStore provides thumbnailStore) {
-                OneFrameTheme {
+                OneFrameTheme(appearance = AppAppearance()) {
                     Box(modifier = Modifier.requiredSize(width, height)) {
                         AudioPlayerLayout(
                             item = testItem,

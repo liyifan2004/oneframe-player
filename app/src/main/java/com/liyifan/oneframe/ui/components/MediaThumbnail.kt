@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Foundation（Image/background/border/clip）、Animation、Material3（Icon、MaterialTheme）、android.graphics.Bitmap；依赖 data.ThumbnailStore、domain.MediaType、ui.theme（AppIconSize、AppComponentTokens、AppIcons、Motion、appDesignPalette）与同包 MediaPlaceholderCover
 [OUTPUT]: 导出 LocalThumbnailStore（CompositionLocal）与 MediaThumbnail 可组合函数（shape 为 null 时取 AppRadii.card 圆角，iconSize 默认 AppIconSize.nav 24dp，showBorder 默认 false 控制可选 1dp borderHairline 描边，showPlaceholderIcon 控制占位类型图标）
-[POS]: ui/components 的缩略图展示组件。首页封面拼图、最近播放卡片、目录媒体卡片与播放器音频封面共用它；加载中占位为 surfaceSunken + 24dp textTertiary 类型图标，加载完成按 Motion.short 淡入真实画面，加载失败无画面时回落到暖调生成封面 MediaPlaceholderCover；默认不绘制静态描边。
+[POS]: ui/components 的缩略图展示组件。首页封面拼图、最近播放卡片、目录媒体卡片与播放器音频封面共用它；加载中占位为 surfaceSunken + 24dp textTertiary 类型图标，加载完成按 Motion.short 淡入真实画面，加载失败无画面时回落到随当前强调色派生的同色系生成封面 MediaPlaceholderCover；默认不绘制静态描边。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

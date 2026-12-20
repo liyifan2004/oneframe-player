@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.playback.LocalPlaybackEngine
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.importflow.ImportRoute
@@ -203,7 +204,7 @@ class SystemJourneyTest {
                 LocalThumbnailStore provides harness.thumbnailStore,
                 LocalAppSettingsRepository provides harness.settingsRepository,
             ) {
-                OneFrameTheme {
+                OneFrameTheme(appearance = AppAppearance()) {
                     ImportRoute(
                         viewModel = viewModel,
                         onBack = { backInvoked.set(true) },
@@ -241,7 +242,7 @@ class SystemJourneyTest {
                 LocalPlaybackEngine provides harness.playbackEngine,
                 LocalAppSettingsRepository provides harness.settingsRepository,
             ) {
-                OneFrameTheme {
+                OneFrameTheme(appearance = AppAppearance()) {
                     AppNavHost(
                         dependencies = harness.dependencies,
                         pendingShortcut = pendingShortcut,

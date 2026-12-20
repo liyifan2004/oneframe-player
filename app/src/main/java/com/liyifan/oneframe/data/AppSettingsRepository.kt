@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、kotlinx.coroutines（CancellationException、flow）、util.AppLog、同包 AppLanguageStore 与 AppPreferences、data.undo（UndoRepository、UndoSnapshotKind）；依赖 domain（AppSettings、SettingsCodec、AppThemeId、SpeedApplyScope、PlaybackSpeedPolicy、RotationTransition、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、FontScalePolicy、AudioEqualizerPolicy、EqualizerPreset、PlayerOrientationOption、PlayerOrientationPolicy、AppLanguage、AppLanguagePolicy、BackupJson 系列）
-[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、横向滑动调进度/双击快进快退/长按临时倍速三个播放手势开关、单击后长按逐秒位移开关、全屏旋转过渡、倍速保持音高、临时倍速引导计数、触觉反馈开关、亮屏、后台播放、应用内音量、首选音轨/字幕语言、续播回退秒数、仅离线模式、无痕播放、自动画中画、播完自动下一集、字幕大小、字幕位置、字幕背景、字幕文字颜色、字体大小、均衡器启用/预设/5 段增益、播放器屏幕方向与应用语言；setGestureHorizontalSeekEnabled、setGestureDoubleTapSeekEnabled、setGestureLongPressSpeedEnabled、setGestureStepSeekEnabled、setRotationTransition、setSpeedPreservePitch、setSpeedGestureGuideCount、resetSpeedGestureGuide、setHapticsEnabled、setOfflineMode、setIncognitoPlayback、setAutoPipEnabled、setAutoPlayNext、setSubtitleSize、setSubtitlePosition、setSubtitleBackground、setSubtitleTextColor、setFontScale、setEqualizerEnabled、setEqualizerPreset、setEqualizerBandValues、saveEqualizerState、setPlayerOrientation、setAbRepeatEnabled、setAppLanguage，snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow，resetToDefaults 清空 app_settings 与轻量语言文件并回写默认 AppSettings 返回是否成功，captureRawSnapshot 编码 app_settings 与 app_language 全部键为带类型 JSON，restoreRawSnapshot 原子写回并刷新 StateFlow，resetToDefaultsUndoable 经 UndoRepository 快照可撤销重置，伴生对象 readPersistedAppLanguage(context) 委托 AppLanguageStore.current 轻量读取；internal 次构造可注入 AppPreferences、语言同步回调与原始快照存储供单测隔离 Context）与内部 RawSettingsSnapshot、RawSettingsSnapshotStore、SettingsSnapshotCodec
-[POS]: data 层的应用设置持久化入口。经 AppPreferences 惰性封装的 app_settings 文件读写偏好（统一异常记录、apply/commit 语义与测试可替换后端），所有读取经 SettingsCodec 解析回退；播放手势三个开关以 gesture_horizontal_seek_enabled/gesture_double_tap_seek_enabled/gesture_long_press_speed_enabled 键存布尔，缺失默认 true；单击后长按逐秒位移以 gesture_step_seek_enabled 键存布尔，缺失默认 true；全屏旋转过渡以 rotation_transition 键存 instant/smooth，缺失与非法回退 SMOOTH；倍速保持音高以 speed_preserve_pitch 键存布尔，缺失默认 true；临时倍速引导计数以 speed_gesture_guide_count 键存 Int，缺失与负数读取归一为 0，resetSpeedGestureGuide 归零该计数；触觉反馈以 haptics_enabled 键存布尔，缺失默认 true；播完自动下一集以 auto_play_next 键存布尔，读取 getBoolean 默认 true；字体大小以 font_scale 键存 Float，仅接受四档合法倍率其余回退 1.0f；均衡器以 equalizer_enabled/equalizer_preset/equalizer_bands（逗号分隔 5 段增益）键持久化，增益写入前经 normalizeBandValues 夹取；播放器屏幕方向以 player_orientation 键存 auto/landscape/portrait；常驻标题与进度条以 persistent_player_chrome 键存布尔（缺失默认 true，显式 false 保持关闭）；应用语言以 app_language 键存 system/zh/en（缺失与非法回退 SYSTEM），构造读取及每次语言变化（含 applyBackup）同步写入独立极小 app_language 单键文件（AppLanguageStore）供 attachBaseContext 与 AppLocale 读取进程内缓存；resetToDefaults 清空 app_settings 文件并通过 commit 确认后把 StateFlow 置为 AppSettings() 并把轻量语言文件恢复为 SYSTEM；captureRawSnapshot 通过 ContextRawSettingsSnapshotStore 经两份 AppPreferences（app_settings 与 app_language）readAll 读取全部键（含未知键与 Set<String>），任一读取失败抛异常使 perform 回滚不产生记录，编码由 SettingsSnapshotCodec 按类型完成；restoreRawSnapshot 解码后先读取原值，读取失败直接返回 false 不改偏好，否则经 AppPreferences.replaceAll 先后原子写回两文件、任一失败回滚原值并记录回滚失败再刷新 StateFlow 与语言同步；resetToDefaultsUndoable 在 undoRepository.perform 内先 captureSnapshot(APP_SETTINGS) 再 resetToDefaults，重置失败或快照捕获失败抛异常回滚且不产生记录，撤销日志写入或提交失败且偏好已重置时用事务内快照回滚偏好并记录回滚结果；不触碰媒体库数据库、缩略图缓存与其他 SharedPreferences；由 AppContainer 持有唯一实例并注入 CompositionLocal；设置备份导出读取 snapshot，导入调用 applyBackup；生产构造经 createPreferences(context) 以 appContext 创建 AppPreferences 并在语言变化/重置时调用 AppLanguageStore.update，测试构造以注入的 AppPreferences、languageSync 回调与原始快照存储复刻同一状态流与同步时机。
+[INPUT]: 依赖 android.content.Context、kotlinx.coroutines（CancellationException、flow）、util.AppLog、同包 AppLanguageStore 与 AppPreferences、data.undo（UndoRepository、UndoSnapshotKind）；依赖 domain（AppSettings、AppAppearance、AppAppearancePolicy、SettingsCodec、SpeedApplyScope、PlaybackSpeedPolicy、RotationTransition、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、FontScalePolicy、AudioEqualizerPolicy、EqualizerPreset、PlayerOrientationOption、PlayerOrientationPolicy、AppLanguage、AppLanguagePolicy、BackupJson 系列）
+[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题外观（四档模式与三强调色）、倍速、长按倍速、双击步长、横向滑动调进度/双击快进快退/长按临时倍速三个播放手势开关、单击后长按逐秒位移开关、全屏旋转过渡、倍速保持音高、临时倍速引导计数、触觉反馈开关、亮屏、后台播放、应用内音量、首选音轨/字幕语言、续播回退秒数、仅离线模式、无痕播放、自动画中画、播完自动下一集、字幕大小、字幕位置、字幕背景、字幕文字颜色、字体大小、均衡器启用/预设/5 段增益、播放器屏幕方向与应用语言；setAppearance、setGestureHorizontalSeekEnabled、setGestureDoubleTapSeekEnabled、setGestureLongPressSpeedEnabled、setGestureStepSeekEnabled、setRotationTransition、setSpeedPreservePitch、setSpeedGestureGuideCount、resetSpeedGestureGuide、setHapticsEnabled、setOfflineMode、setIncognitoPlayback、setAutoPipEnabled、setAutoPlayNext、setSubtitleSize、setSubtitlePosition、setSubtitleBackground、setSubtitleTextColor、setFontScale、setEqualizerEnabled、setEqualizerPreset、setEqualizerBandValues、saveEqualizerState、setPlayerOrientation、setAbRepeatEnabled、setAppLanguage，snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow，resetToDefaults 清空 app_settings 与轻量语言文件并回写默认 AppSettings 返回是否成功，captureRawSnapshot 编码 app_settings 与 app_language 全部键为带类型 JSON，restoreRawSnapshot 原子写回并刷新 StateFlow，resetToDefaultsUndoable 经 UndoRepository 快照可撤销重置，伴生对象 readPersistedAppLanguage(context) 委托 AppLanguageStore.current 轻量读取；internal 次构造可注入 AppPreferences、语言同步回调与原始快照存储供单测隔离 Context）与内部 RawSettingsSnapshot、RawSettingsSnapshotStore、SettingsSnapshotCodec
+[POS]: data 层的应用设置持久化入口。经 AppPreferences 惰性封装的 app_settings 文件读写偏好（统一异常记录、apply/commit 语义与测试可替换后端），所有读取经 SettingsCodec 解析回退；外观以 theme_mode 与 accent 新键存储，读取时 theme_mode 缺失则用旧键 theme_id 与 follow_system_theme 经 AppAppearancePolicy.migrateLegacy 迁移并写回新键（保留旧键不动），写入只写新键；播放手势三个开关以 gesture_horizontal_seek_enabled/gesture_double_tap_seek_enabled/gesture_long_press_speed_enabled 键存布尔，缺失默认 true；单击后长按逐秒位移以 gesture_step_seek_enabled 键存布尔，缺失默认 true；全屏旋转过渡以 rotation_transition 键存 instant/smooth，缺失与非法回退 SMOOTH；倍速保持音高以 speed_preserve_pitch 键存布尔，缺失默认 true；临时倍速引导计数以 speed_gesture_guide_count 键存 Int，缺失与负数读取归一为 0，resetSpeedGestureGuide 归零该计数；触觉反馈以 haptics_enabled 键存布尔，缺失默认 true；播完自动下一集以 auto_play_next 键存布尔，读取 getBoolean 默认 true；字体大小以 font_scale 键存 Float，仅接受四档合法倍率其余回退 1.0f；均衡器以 equalizer_enabled/equalizer_preset/equalizer_bands（逗号分隔 5 段增益）键持久化，增益写入前经 normalizeBandValues 夹取；播放器屏幕方向以 player_orientation 键存 auto/landscape/portrait；常驻标题与进度条以 persistent_player_chrome 键存布尔（缺失默认 true，显式 false 保持关闭）；应用语言以 app_language 键存 system/zh/en（缺失与非法回退 SYSTEM），构造读取及每次语言变化（含 applyBackup）同步写入独立极小 app_language 单键文件（AppLanguageStore）供 attachBaseContext 与 AppLocale 读取进程内缓存；resetToDefaults 清空 app_settings 文件并通过 commit 确认后把 StateFlow 置为 AppSettings() 并把轻量语言文件恢复为 SYSTEM；captureRawSnapshot 通过 ContextRawSettingsSnapshotStore 经两份 AppPreferences（app_settings 与 app_language）readAll 读取全部键（含未知键与 Set<String>），任一读取失败抛异常使 perform 回滚不产生记录，编码由 SettingsSnapshotCodec 按类型完成；restoreRawSnapshot 解码后先读取原值，读取失败直接返回 false 不改偏好，否则经 AppPreferences.replaceAll 先后原子写回两文件、任一失败回滚原值并记录回滚失败再刷新 StateFlow 与语言同步；resetToDefaultsUndoable 在 undoRepository.perform 内先 captureSnapshot(APP_SETTINGS) 再 resetToDefaults，重置失败或快照捕获失败抛异常回滚且不产生记录，撤销日志写入或提交失败且偏好已重置时用事务内快照回滚偏好并记录回滚结果；不触碰媒体库数据库、缩略图缓存与其他 SharedPreferences；由 AppContainer 持有唯一实例并注入 CompositionLocal；设置备份导出读取 snapshot，导入调用 applyBackup；生产构造经 createPreferences(context) 以 appContext 创建 AppPreferences 并在语言变化/重置时调用 AppLanguageStore.update，测试构造以注入的 AppPreferences、languageSync 回调与原始快照存储复刻同一状态流与同步时机。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,12 +10,13 @@ package com.liyifan.oneframe.data
 import android.content.Context
 import com.liyifan.oneframe.data.undo.UndoRepository
 import com.liyifan.oneframe.data.undo.UndoSnapshotKind
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppAppearancePolicy
 import com.liyifan.oneframe.domain.AppIconStyle
 import com.liyifan.oneframe.domain.AppIconStylePolicy
 import com.liyifan.oneframe.domain.AppLanguage
 import com.liyifan.oneframe.domain.AppLanguagePolicy
 import com.liyifan.oneframe.domain.AppSettings
-import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.AudioEqualizerPolicy
 import com.liyifan.oneframe.domain.BackupJson
 import com.liyifan.oneframe.domain.BackupJsonArray
@@ -93,8 +94,7 @@ class AppSettingsRepository private constructor(
     /** 整体应用备份设置：逐字段经 SettingsCodec 清洗后持久化并更新 StateFlow。 */
     fun applyBackup(settings: AppSettings) = update { current ->
         current.copy(
-            themeId = settings.themeId,
-            followSystemTheme = settings.followSystemTheme,
+            appearance = normalizeAppearance(settings.appearance),
             speedScope = settings.speedScope,
             rememberedSpeed = SettingsCodec.sanitizeSpeed(settings.rememberedSpeed),
             doubleTapSeekStepMs = SettingsCodec.parseDoubleTapStep(settings.doubleTapSeekStepMs),
@@ -228,9 +228,7 @@ class AppSettingsRepository private constructor(
         _settings.value = restored
     }
 
-    fun setTheme(themeId: AppThemeId) = update { it.copy(themeId = themeId) }
-
-    fun setFollowSystemTheme(enabled: Boolean) = update { it.copy(followSystemTheme = enabled) }
+    fun setAppearance(appearance: AppAppearance) = update { it.copy(appearance = normalizeAppearance(appearance)) }
 
     fun setLongPressSpeed(speed: Float) = update { it.copy(longPressSpeed = SettingsCodec.parseLongPressSpeed(speed)) }
 
@@ -340,6 +338,51 @@ class AppSettingsRepository private constructor(
         )
     }
 
+    /**
+     * 读取外观：theme_mode 存在时直接解析新键（accent 缺失回退默认 AMBER）；
+     * theme_mode 缺失时用旧键 theme_id 与 follow_system_theme 经 AppAppearancePolicy.migrateLegacy 迁移，
+     * 仅在存在旧键时写回新键并保留旧键以支持降级，空偏好不做写入。
+     */
+    private fun readAppearance(): AppAppearance {
+        if (preferences.contains(AppAppearancePolicy.KEY_THEME_MODE)) {
+            return AppAppearance(
+                mode = AppAppearancePolicy.parseMode(
+                    preferences.readString(AppAppearancePolicy.KEY_THEME_MODE, null),
+                ),
+                accent = AppAppearancePolicy.parseAccent(
+                    preferences.readString(AppAppearancePolicy.KEY_ACCENT, null),
+                ),
+            )
+        }
+        val hasLegacyTheme = preferences.contains(AppAppearancePolicy.KEY_LEGACY_THEME_ID)
+        val hasLegacyFollowSystem = preferences.contains(AppAppearancePolicy.KEY_LEGACY_FOLLOW_SYSTEM_THEME)
+        val legacyFollowSystem = if (hasLegacyFollowSystem) {
+            preferences.getBoolean(AppAppearancePolicy.KEY_LEGACY_FOLLOW_SYSTEM_THEME, false)
+        } else {
+            false
+        }
+        val migrated = AppAppearancePolicy.migrateLegacy(
+            themeIdKey = if (hasLegacyTheme) {
+                preferences.readString(AppAppearancePolicy.KEY_LEGACY_THEME_ID, null)
+            } else {
+                null
+            },
+            followSystemTheme = legacyFollowSystem,
+        )
+        if (hasLegacyTheme || hasLegacyFollowSystem) {
+            preferences.edit("迁移主题外观设置失败")
+                .putString(AppAppearancePolicy.KEY_THEME_MODE, migrated.mode.storageKey)
+                .putString(AppAppearancePolicy.KEY_ACCENT, migrated.accent.storageKey)
+                .apply()
+        }
+        return migrated
+    }
+
+    private fun normalizeAppearance(appearance: AppAppearance): AppAppearance = AppAppearance(
+        mode = AppAppearancePolicy.parseMode(appearance.mode.storageKey),
+        accent = AppAppearancePolicy.parseAccent(appearance.accent.storageKey),
+    )
+
     private fun readSettings(): AppSettings {
         val rawDoubleTapStep = if (preferences.contains(KEY_DOUBLE_TAP_STEP)) {
             preferences.getLong(KEY_DOUBLE_TAP_STEP, SettingsCodec.DEFAULT_DOUBLE_TAP_STEP_MS)
@@ -347,14 +390,7 @@ class AppSettingsRepository private constructor(
             null
         }
         return AppSettings(
-            themeId = SettingsCodec.parseThemeId(preferences.readString(SettingsCodec.KEY_THEME, null)),
-            followSystemTheme = SettingsCodec.parseFollowSystemTheme(
-                if (preferences.contains(SettingsCodec.KEY_FOLLOW_SYSTEM_THEME)) {
-                    preferences.getBoolean(SettingsCodec.KEY_FOLLOW_SYSTEM_THEME, false)
-                } else {
-                    null
-                },
-            ),
+            appearance = readAppearance(),
             speedScope = SettingsCodec.parseSpeedScope(preferences.readString(KEY_SPEED_SCOPE, null)),
             rememberedSpeed = SettingsCodec.sanitizeSpeed(
                 preferences.getFloat(KEY_REMEMBERED_SPEED, 1f),
@@ -535,8 +571,8 @@ class AppSettingsRepository private constructor(
     private fun update(transform: (AppSettings) -> AppSettings) {
         val next = transform(_settings.value)
         preferences.edit("保存应用设置失败")
-            .putString(SettingsCodec.KEY_THEME, next.themeId.storageKey)
-            .putBoolean(SettingsCodec.KEY_FOLLOW_SYSTEM_THEME, next.followSystemTheme)
+            .putString(AppAppearancePolicy.KEY_THEME_MODE, next.appearance.mode.storageKey)
+            .putString(AppAppearancePolicy.KEY_ACCENT, next.appearance.accent.storageKey)
             .putString(
                 KEY_SPEED_SCOPE,
                 when (next.speedScope) {
