@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config）、androidx.test.core.app.ApplicationProvider、kotlinx.coroutines.runBlocking；依赖主源码 AppContainer、data.AppLanguageStore、data.undo（UndoRepository、UndoResult）与 domain（AppSettings、AppThemeId）
-[OUTPUT]: 导出 AppContainerUndoRepositoryTest（撤销仓库按首次访问延迟创建、重复访问返回同一实例、全新数据库没有待恢复记录、APP_SETTINGS 快照恢复器注册后可撤销恢复默认设置，3 个用例）
-[POS]: test 根包的依赖装配测试。锁定 AppContainer 的 undoRepository 与数据库共享同一 Room 实例、只在首次访问时构造，并验证设置快照恢复器已注册到容器撤销仓库。
+[OUTPUT]: 导出 AppContainerUndoRepositoryTest（撤销仓库按首次访问延迟创建、重复访问返回同一实例、全新数据库没有待恢复记录、APP_SETTINGS 快照恢复器注册后可撤销恢复默认设置、媒体库仓库带着撤销与软删除依赖构造完成且空库可逆移除不写撤销记录，4 个用例）
+[POS]: test 根包的依赖装配测试。锁定 AppContainer 的 undoRepository 与数据库共享同一 Room 实例、只在首次访问时构造，并验证设置快照恢复器已注册到容器撤销仓库；媒体库仓库构造时注入同一撤销仓库、撤销文案与软删除关联账本。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -72,5 +72,18 @@ class AppContainerUndoRepositoryTest {
 
         assertEquals(UndoResult.Restored, container.undoRepository.undo(offer.id))
         assertEquals(AppThemeId.NIGHT_BERRY, settings.snapshot().themeId)
+    }
+
+    @Test
+    fun media_repository_is_wired_with_undo_and_soft_delete_dependencies() = runBlocking {
+        val container = AppContainer(ApplicationProvider.getApplicationContext<Context>())
+
+        val repository = container.repository
+        repository.cleanupExpiredRemovedAssociations()
+        val removal = repository.removeMediaByIdsReversible(listOf(1L))
+
+        assertTrue("访问仓库后应标记为已预热", container.isRepositoryWarmedUp)
+        assertEquals("空库移除应短路，不删除任何条目", 0, removal.removedCount)
+        assertNull("空库可逆移除不应写撤销记录", container.undoRepository.pendingRecovery())
     }
 }

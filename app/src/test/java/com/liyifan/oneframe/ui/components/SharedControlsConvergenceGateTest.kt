@@ -160,9 +160,9 @@ class SharedControlsConvergenceGateTest {
             )
         }
         assertTrue(
-            "目录与历史消息模型映射到共享 AppUndoSnackbarMessage 并各置撤销回调",
-            folderMessages.contains("toAppUndoSnackbarMessage(") &&
-                folderMessages.contains("AppUndoSnackbarMessage") &&
+            "历史消息模型映射到共享 AppUndoSnackbarMessage 并各置撤销回调；目录消息只解析文本，不再提供撤销映射",
+            !folderMessages.contains("toAppUndoSnackbarMessage(") &&
+                folderMessages.contains("fun FolderMessage.resolveText(") &&
                 folderMessages.contains("resolveAppSnackbarText(") &&
                 historyMessages.contains("toAppUndoSnackbarMessage(") &&
                 historyMessages.contains("AppUndoSnackbarMessage.Undoable(") &&
@@ -178,8 +178,19 @@ class SharedControlsConvergenceGateTest {
         )
         val folderScreen = codeOf("ui/folder/FolderScreen.kt")
         val historyScreen = codeOf("ui/history/HistoryScreen.kt")
+        assertFalse(
+            "目录页可逆反馈由撤销基座经全局 AppNoticeHost 发出，页面不得再自建 Snackbar 宿主",
+            folderScreen.contains("showAppUndoSnackbar(") ||
+                folderScreen.contains("AppUndoSnackbarHost(") ||
+                folderScreen.contains("AppSnackbarHost(") ||
+                folderScreen.contains("snackbarHostState"),
+        )
+        assertTrue(
+            "目录页非撤销消息必须经全局提示通道投递",
+            folderScreen.contains("LocalAppNoticeController") &&
+                folderScreen.contains("AppNotice.plain("),
+        )
         listOf(
-            "ui/folder/FolderScreen.kt" to folderScreen,
             "ui/history/HistoryScreen.kt" to historyScreen,
             "ui/favorites/FavoritesScreen.kt" to favoritesScreen,
         ).forEach { (path, code) ->

@@ -57,11 +57,11 @@ domain（纯 Kotlin，无 Android 依赖）
 
 ## 数据流
 
-### 导入、首页、目录（保持上一版设计）
+### 导入、首页、目录
 
-- 导入：`MediaStoreScanner.scan` → `MediaFolderTree.build` 构树 → 用户勾选（互不嵌套）→ `MediaFolderTree.planImport` → `MediaRepository.importFolders` 事务落库与去重。
+- 导入：`MediaStoreScanner.scan`（IO 线程，`onProgress` 上报 `MediaScanProgress`）→ `MediaFolderTree.build` 构树 → 用户勾选（互不嵌套）→ `MediaFolderTree.planImport` → `ImportTaskRunner` 在应用级作用域调用 `MediaRepository.importFolders`，经 `ImportedFolderDao.runImportTransaction` 单事务落库与去重，事务内按文件夹与条目边界检查 `ImportCancellationSignal` 取消并整体回滚，经 `onProgress` 上报已完成文件夹数/总数。`ImportTaskTracker` 维护 `ImportTaskState`，`ImportViewModel` 观察 `repository.importTaskState` 映射 `ImportProgress` 与终态，`cancelImport()` 调用 `repository.cancelImportFolders()` 写入取消标记；导入页已选清单经 `AppBottomSheet` 展示相对根路径并逐行移除。
 - 首页：`HomeViewModel` 合并文件夹与全部条目，计算 `FolderSummary`（含封面条目）、最近播放与 `ContinueWatchingPolicy` 建议；卡片用 `MediaThumbnail` 展示真实缩略图。
-- 目录：`FolderViewModel` 合并文件夹/条目/当前路径；`RelativeFolderTree.childDirectories` 计算子文件夹；网格列数由 `ScreenLayoutPolicy.gridColumns(宽度, 180dp)` 决定。
+- 目录：`FolderViewModel` 合并文件夹/条目/当前路径，经 `FolderBrowseContent.computeFolderContent` 后台计算子文件夹、过滤排序与标签映射；`RelativeFolderTree.childDirectories` 计算子文件夹；网格列数由 `FolderGridPolicy.folderGridColumns(宽度, 字体倍率, 电视设备)` 决定（普通字号委托 `ScreenLayoutPolicy.gridColumns(宽度, 180dp)`，大字号按倍率降列）。目录页移除、隐藏、重置进度与标记已看/未看直接执行，经 `MediaRepository` 的 `…Reversible` 方法（`removeMediaByIdsReversible`、`setHiddenBatchReversible`、`setWatchedBatchReversible`、`resetWatchedBatchReversible` 等）委托撤销委托，在 `data.undo.UndoRepository.perform` 单事务内捕获前像、完成修改并写 `undo_log`；提交后由 `UndoOfferSource` 驱动全局 `AppNoticeHost` 自动发出撤销提示。旧公开直写方法（`removeMediaByIds`、`setHiddenBatch`、`setWatchedBatch`、`resetWatchedBatch`、`mergeGroupIntoParent` 等）与 `…Reversible` 方法并存，不写撤销日志。可逆移除提交后保留外挂字幕/歌词关联并记录被移除 URI 的移除时间（`RemovedMediaAssociationStore` 账本），超过 24 小时且条目仍不在媒体库时由 `cleanupExpiredRemovedAssociations`（进程启动与首次移除访问触发）删除对应关联并修剪账本；数据层文件夹合并 `mergeGroupIntoParentReversible` 同在单事务内捕获子文件夹、条目与标签前像并登记新增父文件夹主键，首页合并入口当前调用直写 `mergeGroupIntoParent`。目录页非撤销消息经 `LocalAppNoticeController` 投递全局提示通道，页面不自建 Snackbar 宿主。
 
 ### 主题与设置
 

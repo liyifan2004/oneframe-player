@@ -19,12 +19,17 @@
 |---|---|---|---|---|
 | 系统文件夹树浏览与整夹导入（保留层级） | 首轮 + 补充需求 1 | ✅ | `MediaFolderTreeTest`（8）；模拟器手工验证 | SAF 补充非媒体库文件 |
 | 多文件夹勾选与嵌套归一化 | 首轮补充 | ✅ | `MediaFolderTreeTest` | — |
-| 导入去重（URI 唯一）与复用已有文件夹 | 首轮补充 | ✅ | 模拟器验证；逻辑见 `MediaRepository` | 导入进度提示 |
+| 导入去重（URI 唯一）与复用已有文件夹 | 首轮补充 | ✅ | 模拟器验证；逻辑见 `MediaRepository` | — |
+| 导入进度与取消（后台导入进度上报、取消整体回滚） | 2026-12 整体重设计（W4 导入与文件夹） | ✅ | `ImportTaskTest`（13）、`ImportViewModelTest`（14）、`ImportModernizationGateTest`（5）、`ImportScreenSemanticsTest`（21，扫描进度与取消焦点） | — |
+| 导入页已选清单底部弹层（相对根路径、逐行移除） | 2026-12 整体重设计（W4 导入与文件夹） | ✅ | `ImportSelectedFoldersTest`（2）、`ImportModernizationGateTest`（5） | — |
 | Android 13/14 媒体权限與部分授权 | 首轮 | ✅ | 模拟器验证权限与部分授权提示 | 真机厂商 ROM 适配 |
 | 首页主视觉继续观看卡片 | 补充需求 3 | ✅ | `ContinueWatchingPolicyTest`（8）；模拟器验证 | 补充 Compose UI 测试 |
 | 首页最近播放横向轨道 | UI 精修阶段 | 🧪 | 模拟器验证 | 历史清空入口 |
 | 已导入文件夹封面拼图网格 | UI 精修阶段 | 🧪 | 模拟器验证 | 文件变更后缩略图刷新 |
 | 移除导入文件夹（不删原文件） | 首轮补充 | ✅ | 模拟器验证 | — |
+| 目录页移除/隐藏/重置进度/标记已看未看直接执行与全局撤销提示 | 2026-12 整体重设计（W4 导入与文件夹） | ✅ | `MediaRepositoryUndoTest`（14）、`FolderViewModelTest`（16）、`FolderRemovalUndoTest`（2）、`SharedControlsConvergenceGateTest`（3） | — |
+| 文件夹合并到父级数据层可逆方法 | 2026-12 整体重设计（W4 导入与文件夹） | 🧪 | `MediaRepositoryUndoTest`（14，合并与撤销回滚用例） | 首页合并入口接入 `mergeGroupIntoParentReversible` 与撤销提示 |
+| 外挂字幕/歌词关联软删除与 24 小时后清理 | 2026-12 整体重设计（W4 导入与文件夹） | ✅ | `MediaRepositoryUndoTest`（14，关联保留与 24 小时过期清理）、`RemovedMediaAssociationStoreTest`（6） | — |
 | 目录页面包屑相对路径与任意层级跳转 | 补充需求 4 | ✅ | `RelativeFolderTreeTest`（4）；模拟器验证 | — |
 | 目录页子文件夹卡片与递归计数 | 补充需求 4/5 | ✅ | `RelativeFolderTreeTest` | — |
 | 目录页网格/列表双视图切换 | UI 精修阶段 | 🧪 | 模拟器验证 | 按目录记忆视图偏好 |

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui.importflow.selectedFolderRelativeLabel
-[OUTPUT]: 导出 ImportSelectedFoldersTest（已选文件夹相对根路径展示纯规则（本地化分隔符由调用方传入）与清单弹窗/移除描述源码门禁，2 个用例）
-[POS]: test/ui/importflow 的已选文件夹可区分性测试。锁定清单弹窗与移除读屏描述使用相对根路径（分隔符取自资源）并允许两行省略，底栏预览保留短名。
+[OUTPUT]: 导出 ImportSelectedFoldersTest（已选文件夹相对根路径展示纯规则（本地化分隔符由调用方传入）与已选清单底部弹层/移除描述源码门禁，2 个用例）
+[POS]: test/ui/importflow 的已选文件夹可区分性测试。锁定已选清单底部弹层与移除读屏描述使用相对根路径（分隔符取自资源）并允许两行省略，底栏不再展示名称预览。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.importflow
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -35,7 +36,7 @@ class ImportSelectedFoldersTest {
     }
 
     @Test
-    fun selected_folder_dialog_and_remove_description_use_relative_path() {
+    fun selected_folder_sheet_and_remove_description_use_relative_path() {
         val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
             KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportScreen.kt"
         }.readText(Charsets.UTF_8)
@@ -45,12 +46,18 @@ class ImportSelectedFoldersTest {
             code.contains("val folderPathSeparator = stringResource(R.string.import_folder_path_separator)") &&
                 code.contains("relativePath = selectedFolderRelativeLabel(rootName, path, folderPathSeparator)"),
         )
-        assertTrue(
-            "底栏预览可保留短名",
-            code.contains("selectedFolderNames = selectedFolderEntries.map { it.name }"),
+        assertFalse(
+            "底栏不再展示已选名称预览",
+            code.contains("selectedFolderNames") ||
+                code.contains("import_selected_names_preview_format"),
         )
         assertTrue(
-            "清单弹窗行必须展示相对根路径并允许两行省略",
+            "已选清单使用可下滑关闭的 AppBottomSheet 而非居中 AppAlertDialog",
+            code.contains("AppBottomSheet(") &&
+                !code.contains("AppAlertDialog"),
+        )
+        assertTrue(
+            "清单弹层行必须展示相对根路径并允许两行省略",
             code.contains("text = entry.relativePath") &&
                 code.contains("maxLines = 2") &&
                 code.contains("TextOverflow.Ellipsis"),
@@ -63,7 +70,8 @@ class ImportSelectedFoldersTest {
         )
         assertTrue(
             "点击移除必须回传相对条目路径",
-            code.contains("onToggleSelection(entry.path)"),
+            code.contains("onRemove = { path -> onToggleSelection(path) }") &&
+                code.contains("onRemove(entry.path)"),
         )
     }
 }

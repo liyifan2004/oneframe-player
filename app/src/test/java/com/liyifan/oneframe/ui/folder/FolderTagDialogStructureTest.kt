@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderTagDialog.kt
-[OUTPUT]: 导出 FolderTagDialogStructureTest（标签弹层单 LazyColumn 无嵌套滚动且保留 IME 与焦点恢复、所有 Lazy item/items 声明稳定 contentType、预设芯片复用 ChoiceChip enabled 与媒体计数等宽数字、单条媒体独立副标题与多选三态说明门禁、新建输入行顶对齐与默认按钮高度、FolderScreen/PlayerScreen 调用点参数完整，7 个用例）
-[POS]: test/ui/folder 的标签弹层布局门禁。防止外层 verticalScroll 嵌套限高 LazyColumn 回归，并锁定每个 Lazy item 稳定 contentType、预设芯片禁用态与等宽计数。
+[OUTPUT]: 导出 FolderTagDialogStructureTest（标签弹层经 W0 AppBottomSheet 呈现且无嵌套滚动与限高、无旧 M3 弹层与旧组件/旧 token、保留 IME 与焦点恢复、预设芯片复用 ChoiceChip enabled 与媒体计数等宽数字、单条媒体独立副标题与多选三态说明门禁、新建输入行顶对齐与默认按钮高度、FolderScreen/PlayerScreen 调用点参数完整，7 个用例）
+[POS]: test/ui/folder 的标签弹层布局门禁。防止标签弹层退回 M3 ModalBottomSheet、嵌套滚动容器或旧输入框/按钮组件，并锁定新建输入行顶对齐、预设芯片禁用态与等宽计数。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,7 +28,9 @@ class FolderTagDialogStructureTest {
     }
 
     @Test
-    fun dialog_uses_single_scroll_container_without_nested_height_cap() {
+    fun dialog_uses_shared_bottom_sheet_without_nested_scroll() {
+        assertTrue("标签弹层必须经 W0 AppBottomSheet 呈现", dialogSource.contains("AppBottomSheet("))
+        assertFalse("标签弹层不得再使用 Material3 ModalBottomSheet", dialogSource.contains("ModalBottomSheet("))
         assertFalse("标签弹层不得使用外层 verticalScroll", dialogSource.contains("verticalScroll"))
         assertFalse("标签弹层不得使用 rememberScrollState", dialogSource.contains("rememberScrollState"))
         assertFalse(
@@ -37,31 +39,52 @@ class FolderTagDialogStructureTest {
         )
         val mask = KotlinSourceScanner.maskNonCode(dialogSource)
         assertEquals(
-            "标签弹层只能有一个 LazyColumn",
-            1,
+            "标签弹层内容由 AppBottomSheet 自身滚动容器承载，不得嵌套 LazyColumn",
+            0,
             Regex("\\bLazyColumn\\s*\\(").findAll(mask).count(),
         )
     }
 
     @Test
-    fun all_lazy_items_declare_stable_content_type() {
-        val stripped = KotlinSourceScanner.stripComments(dialogSource)
-        val itemCalls = Regex("""\bitem\s*\(""").findAll(stripped).count()
-        val typedCalls = Regex("\\bitem\\s*\\([^)]*contentType\\s*=\\s*\"[^\"]+\"").findAll(stripped).count()
-        assertTrue("标签弹层应包含 Lazy item 声明", itemCalls >= 9)
-        assertEquals("标签弹层每个 item 都必须声明稳定 contentType", itemCalls, typedCalls)
-        val itemsCalls = Regex("""\bitems\s*\(""").findAll(stripped).count()
-        val typedItems = Regex("""\bitems\s*\([\s\S]{0,300}?contentType\s*=\s*\{\s*"[^"]+""").findAll(stripped).count()
-        assertTrue("标签弹层应包含 Lazy items 声明", itemsCalls >= 1)
-        assertEquals("标签弹层每个 items 都必须声明稳定 contentType", itemsCalls, typedItems)
+    fun dialog_uses_w0_text_field_and_button_without_legacy_tokens() {
+        assertTrue(
+            "新建输入框与关闭/添加按钮必须使用 W0 AppTextField 与 AppButton",
+            dialogSource.contains("AppTextField(") &&
+                dialogSource.contains("AppTextFieldOptions(") &&
+                dialogSource.contains("AppButton(") &&
+                dialogSource.contains("AppButtonOptions("),
+        )
+        assertFalse(
+            "标签弹层不得保留旧 AppOutlinedTextField / AppPrimaryButton",
+            dialogSource.contains("AppOutlinedTextField") || dialogSource.contains("AppPrimaryButton"),
+        )
+        val code = KotlinSourceScanner.maskNonCode(dialogSource)
+        assertFalse(
+            "标签弹层不得引用旧颜色/旧字阶/旧弹层组件与内联字重",
+            code.contains("appColors") ||
+                code.contains("MaterialTheme.typography") ||
+                code.contains("FontWeight") ||
+                code.contains("BottomSheetDefaults"),
+        )
     }
 
     @Test
-    fun dialog_preserves_ime_focus_restorer_and_tag_row_content_type() {
+    fun dialog_preserves_ime_focus_restorer_and_tag_row_focus_ring() {
         assertTrue(dialogSource.contains(".imePadding()"))
         assertTrue(dialogSource.contains(".focusRestorer()"))
         assertTrue(dialogSource.contains(".initialFocusGroup(initialFocusRequester)"))
-        assertTrue(dialogSource.contains("contentType = { \"tag-row\" }"))
+        val source = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderTagDialog.kt" }
+            .readText(Charsets.UTF_8)
+        val rowStart = source.indexOf("private fun FolderTagRow(")
+        assertTrue("找不到 FolderTagRow", rowStart >= 0)
+        val row = KotlinSourceScanner.maskNonCode(source.substring(rowStart))
+        assertTrue(
+            "标签行保持三态切换并接入 SELECT 触觉",
+            row.contains("triStateToggleable(") &&
+                row.contains("haptics.perform(HapticTier.SELECT)") &&
+                row.contains("LocalAppHaptics.current"),
+        )
     }
 
     @Test
@@ -103,18 +126,18 @@ class FolderTagDialogStructureTest {
     @Test
     fun new_tag_input_row_aligns_top_with_default_button_height() {
         val code = KotlinSourceScanner.maskNonCode(dialogSource)
-        val inputStart = code.indexOf("AppOutlinedTextField(")
-        val buttonStart = code.indexOf("AppPrimaryButton(", inputStart)
+        val inputStart = code.indexOf("AppTextField(")
+        val buttonStart = code.indexOf("AppButton(", inputStart)
         assertTrue("应找到新建输入框与按钮", inputStart >= 0 && buttonStart > inputStart)
         val rowStart = code.lastIndexOf("Row(", inputStart)
         assertTrue(
             "新建输入行必须顶对齐，与标签管理页输入行保持一致",
             rowStart >= 0 && code.substring(rowStart, inputStart).contains("verticalAlignment = Alignment.Top"),
         )
-        val buttonBlock = code.substring(buttonStart, code.indexOf("\n                    )", buttonStart))
         assertFalse(
-            "新建按钮不得覆写固定高度，沿用组件 48dp 最小高度",
-            buttonBlock.contains("height =") || buttonBlock.contains("Spacing.s56"),
+            "新建按钮不得覆写固定高度，沿用组件默认触控高度",
+            Regex("""AppButton\([\s\S]{0,300}?\bheight\s*=""").containsMatchIn(code.substring(buttonStart)) ||
+                dialogSource.contains("Spacing.s56"),
         )
     }
 
@@ -162,9 +185,9 @@ class FolderTagDialogStructureTest {
         val code = KotlinSourceScanner.maskNonCode(source)
         assertTrue(
             "标签行媒体计数与已选媒体副标题必须使用等宽数字",
-            code.contains("bodySmall.tabular()") &&
+            code.contains("AppTextStyles.caption.tabular()") &&
                 Regex(
-                    """R\.plurals\.folder_tag_dialog_subtitle[\s\S]{0,400}bodySmall\.tabular\(\)""",
+                    """R\.plurals\.folder_tag_dialog_subtitle[\s\S]{0,400}AppTextStyles\.caption\.tabular\(\)""",
                 ).containsMatchIn(code),
         )
     }

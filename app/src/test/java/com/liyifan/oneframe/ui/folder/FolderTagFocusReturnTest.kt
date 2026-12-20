@@ -90,7 +90,7 @@ class FolderTagFocusReturnTest {
             code.contains("val currentReturnFocusRequester by rememberUpdatedState(returnFocusRequester)") &&
                 code.contains("parentFocusManager.restoreFocusOrFallback(requester)"),
         )
-        val sheetStart = code.indexOf("ModalBottomSheet(")
+        val sheetStart = code.indexOf("AppBottomSheet(")
         val dialogFocusManagerIndex = code.indexOf("val dialogFocusManager = LocalFocusManager.current")
         assertTrue(
             "弹层内容 lambda 内必须读取弹窗窗口自身 LocalFocusManager",

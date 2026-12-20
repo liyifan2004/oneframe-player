@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 ImportedFolderDao、MediaItemDao、TagDao、MediaResumeStateDao、MediaResumeStateEntity、MediaItemEntity、TagEntity、MediaTagCrossRef、MediaTagName；依赖 domain.ImportedFolderOrganizationPolicy/TagPolicy、util.AppLog 与 kotlinx.coroutines.CancellationException
 [OUTPUT]: 导出 internal 类 MediaResumeLedger（restoreImportedItemStates、loadResumeStates、restoreTagNames、persistResumeStates、resolvePersistPathKeys、existingPathKeys）
-[POS]: data 层移除恢复账本委托。导入时按 pathKey 恢复进度/收藏/隐藏/标签；删除文件夹与移除媒体前持久化账本快照；buildResumeStateEntries 以单一的「条目 → (pathKey, MediaResumeStateEntity)」推导供 resolvePersistPathKeys 与 persistResumeStates 共用，existingPathKeys 查询已存在键供撤销事务在写入前捕获前像与新增主键；标签读取失败记录 AppLog 并降级为空快照，账本写入异常记录 AppLog 不向调用方抛出。
+[POS]: data 层移除恢复账本委托。导入时按 pathKey 恢复进度/收藏/隐藏/标签；删除文件夹与移除媒体前持久化账本快照；buildResumeStateEntries 以单一的「条目 → (pathKey, MediaResumeStateEntity)」推导供 resolvePersistPathKeys 与 persistResumeStates 共用，existingPathKeys 查询已存在键供撤销事务在写入前捕获前像与新增主键；标签读取失败记录 AppLog 并降级为空快照，账本写入异常默认记录 AppLog 不向调用方抛出，propagateFailure 为 true 时向上抛出使撤销事务回滚。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -103,17 +103,33 @@ internal class MediaResumeLedger(
         return existing
     }
 
-    /** 在删除文件夹与移除媒体前，将条目进度、收藏、隐藏与标签名称写入账本供重新导入恢复。 */
-    suspend fun persistResumeStates(items: List<MediaItemEntity>, nowMs: Long) {
+    /**
+     * 在删除文件夹与移除媒体前，将条目进度、收藏、隐藏与标签名称写入账本供重新导入恢复。
+     * propagateFailure 为 true 时账本写入异常向上抛出，使调用方的撤销事务整体回滚且不产生撤销记录。
+     */
+    suspend fun persistResumeStates(
+        items: List<MediaItemEntity>,
+        nowMs: Long,
+        propagateFailure: Boolean = false,
+    ) {
         val dao = resumeStateDao ?: return
         val states = buildResumeStateEntries(items = items, nowMs = nowMs, includeTagNames = true)
             .map { (_, state) -> state }
         if (states.isEmpty()) return
+        writeResumeStates(dao, states, propagateFailure)
+    }
+
+    private suspend fun writeResumeStates(
+        dao: MediaResumeStateDao,
+        states: List<MediaResumeStateEntity>,
+        propagateFailure: Boolean,
+    ) {
         try {
             dao.upsertAll(states)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            if (propagateFailure) throw error
             AppLog.e(TAG, "持久化恢复账本失败 count=${states.size}", error)
         }
     }

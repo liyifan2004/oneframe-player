@@ -1,19 +1,24 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold/Surface/IconButton/Text）、图标、foundation（layout、padding）、runtime（SideEffect、DisposableEffect）、lifecycle-runtime-compose、saveable、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.layout.onGloballyPositioned、ui.platform（LocalContext、LocalDensity）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖同包状态、控制器、消息（toAppUndoSnackbarMessage）、控件、内容、搜索栏、弹窗、FolderDualPane、shouldUseFolderDualPane 与播放列表导入导出；依赖 ui.components（AppTopBar、AppPrimaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、initialFocusGroup、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem、AppUndoSnackbarHost、showAppUndoSnackbar、rememberAppWindowSize）、ui.navigation.AppTopBarObstruction、ui.player.PlaybackQueueHandoff、ui.theme、data、domain；焦点控件复用 AppFocusIconButton、AppTextButton
+[INPUT]: 依赖 Compose（AnimatedVisibility、fadeIn/fadeOut、slideInVertically/slideOutVertically、SpringSpec、Scaffold、FlowRow、布局/滚动/语义/图标尺寸）、lifecycle-runtime-compose、saveable、ui.components（AppTopBar、AppIconButton、AppIconButtonOptions、AppTextButton、AppPrimaryButton、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、AppNavigationBackHandler、焦点/窗口尺寸/焦点归还辅助）、ui.notice（AppNotice、LocalAppNoticeController）、ui.navigation.AppTopBarObstruction、ui.player.PlaybackQueueHandoff、ui.theme（AppComponentTokens、AppIcons、AppSpacing、AppTextStyles、Motion、Spacing、OneFrameTheme、appDesignPalette）、data、domain 与 R.string/R.plurals 的 folder_* 字符串资源；依赖同包状态、控制器、消息（resolveText）、控件、内容、搜索栏、FolderDualPane、shouldShowFolderDualPane、FolderSelectionActionBar 与播放列表导入导出
 [OUTPUT]: 导出 FolderRoute（含 onOpenHidden 前往隐藏媒体页回调）、internal FolderScreen（含仅在点击展开时置位的 searchAutoFocus 与处理回调，支持外部注入 searchButtonFocusRequester 作为关闭弹窗的持久锚点）与 internal FolderUiActions（收敛目录页全部交互回调含 onOpenHidden）与 internal shouldCollapseFolderSearch；internal FolderScrollMemory（按不含布局后缀的记忆键保存布局形态、索引、偏移与首个可见媒体 id 锚点）；文件内私有 buildBreadcrumbs、空目录 @Preview 与展开宽度双窗格 @Preview
-[POS]: ui/folder 的目录浏览页顶层编排。顶栏标题取当前目录名、副标题计数取当前目录子树可见媒体数，空目录态在顶部保留完整面包屑并可滚动、仅当前目录无子目录无可见媒体且非搜索态时展示（隐藏/移除唯一直接媒体后停留当前目录且子目录仍正常展示）；加载失败/不存在/空目录全屏空态可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距，空目录面包屑保留顶部与横向安全区，内容可滚到系统栏后且不叠加 imePadding；根路径顶栏返回描述与不存在/根目录空态返回按钮使用通用返回上一页文案（folder_back），加载失败错误态使用 EmptyState 默认中性图标样式。搜索展开状态与上次路径均经 rememberSaveable 保留，仅 currentPath 实际变化时收起搜索；输入与展开状态在旋转与返回后保持，searchAutoFocus 仅用户点击搜索图标展开时置位并在处理/关闭/收起/进入多选后清除，旋转恢复与已有搜索词不自动聚焦弹键盘。持有消息收集（collectLatest 避免串行阻塞，经 FolderMessage.toAppUndoSnackbarMessage 映射后调用共享 showAppUndoSnackbar 展示，Scaffold snackbarHost 复用共享 AppUndoSnackbarHost）、标签/标题弹层与确认弹窗状态，并承载单条媒体移除确认弹窗（按媒体 id 经 rememberSaveable 保留、归还实际行菜单触发 requester，旋转后回退搜索按钮持久锚点，确认调用 removeMedia）；系统返回经 AppNavigationBackHandler 仅在存在弹层/多选/搜索/子目录时启用并消费完整进度后按待确认导入→标题编辑→标签弹层→多选→搜索→上级目录优先级处理，顶栏返回与系统返回都直接返回上级目录；顶栏副标题以复数资源传入当前目录子树可见媒体数，等宽数字由统一 AppTopBar 承接；页面以 paneTitle 播报，Scaffold 使用 WindowInsets.safeDrawing 并由内边距/consumeWindowInsets 避让显示开孔，关闭搜索后仅在 TV/键盘输入下把焦点还给搜索按钮；顶栏搜索与视图切换图标按钮提供 tooltip 悬停/焦点提示，顶栏仅保留共享 AppPlayQueueMenu 播放队列与搜索，队列菜单仅在 folder 非空且非加载中/加载失败/不存在时展示（正常空目录保留导入入口），排序、视图切换、筛选入口 FolderFilterToggle 与进入多选文本按钮并排成单行工具栏（Row 间距 AppSpacing.controlGap，筛选入口在可筛选时显示，进入多选取 textSecondary 中性色，48dp 触达与焦点环不变），排序复用共享 AppSortMenu（footer 承载文件夹按名称排序说明）并由其提供当前排序字段与方向 stateDescription；搜索展开或多选操作栏显示时经 onGloballyPositioned 测量实际追加高度换算 dp（多选栏扣除固定第二操作行基线）并经 SideEffect 写入 ui.navigation.AppTopBarObstruction.extraHeightDp 供更新横幅避让，关闭或离开页面重置 0；空目录态仅当当前目录直属 hiddenCount 大于 0 时展示隐藏说明与「前往隐藏的媒体」主按钮（onOpenHidden），否则保留原文件移走/空目录说明与返回动作，筛选面板展开时 FilterChipsRow（showToggle=false）出现在工具栏下方且展开状态 rememberSaveable 保留，面包屑与筛选摘要移入内容列表首项随列表滚动避免横屏与 IME 下顶栏过高挤压结果区（双窗格 dualPaneHeader 仍内联 ActiveFiltersSummaryRow 与 FilterChipsRow）；多选总时长在操作栏以等宽数字显示，进入多选时保留搜索上下文并聚焦操作栏，取消全选只清空选择保持多选，退出时按 searchFocused 聚焦搜索按钮或内容首项并播报，根路径标题与面包屑使用本地化 R.string.home_internal_storage 而非入库旧语言名；标签弹层关闭后经 rememberFocusReturnOnDismiss 归还焦点（选择模式归还操作栏标签触发 requester，单条行菜单入口归还菜单关闭的实际触发 requester，旋转后回退持久搜索按钮锚点），请求失败才兜底 moveFocusOrClear，不再在关闭时无条件移焦；单条重命名弹窗关闭归还至实际挂载的行菜单触发 requester 而批量重命名归还操作栏 requester；移除/标记已播完/标记未看确认弹窗状态经 rememberSaveable 旋转保留且选择清空时复位关闭并归还触发控件焦点；旋转后单条重命名、单条标签或单条移除触发 requester 丢失时由按选择模式切换的持久搜索按钮锚点承接归还焦点；单条菜单直出隐藏（onHideItem 调用 hideMedia）与移除确认（onRequestRemoveItem），无需先进入多选；多选切换焦点仅在 selectionMode 实际变化时请求（返回播放页不重抢首项焦点）；排序菜单关闭后焦点归还触发按钮；顶栏附加行经 windowInsetsPadding 消费横向安全区并整体铺 appColors.background 不透明底；单条点击播放前把当前可见媒体 uiState.items 顺序写入 PlaybackQueueHandoff（不在可见列表时清空）；业务 key 变化重新请求首项焦点（首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式，以 rootHasFocus 实际焦点状态判定、失败时先重试再 moveFocus 回退，仅聚焦成功才写入 lastRequestedKey 使失败后同 key 仍可补焦），LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时回落请求；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词并按 key 持续保存、仅 scrollKey 实际变化时滚动恢复（配置重建由 LazyState Saver 保留；键末段区分 dual/single，记忆按不含后缀的键保存布局形态与首个可见媒体 id 锚点，布局切换时按锚点定位而不复用另一形态的索引），列表经 consumeWindowInsets 消费 Scaffold 内边距并接收 innerPadding 作为 contentPadding 叠加起止横向安全区与底部安全区使内容可滚到系统栏后；展开宽度（rememberAppWindowSize 经 shouldUseFolderDualPane 判定 ScreenWidthClass.EXPANDED ≥840dp）且当前目录有子文件夹、非搜索态时在正常内容分支渲染 FolderDualPane 子文件夹导航双窗格：左栏面包屑/返回上级/子文件夹列表复用导航语义点击调用 openDirectory 进入该目录，右栏复用网格或列表渲染 uiState.items 与 dualPaneHeader 筛选行（与单栏同一数据源，不混合子文件夹媒体），多选、队列、导出与播放交接统一使用 uiState.items；无子文件夹的纯媒体目录与搜索态收起左栏直接走原整页网格/列表路径，紧凑与中等宽度路径零改动；支持单条媒体长按菜单触发重命名/编辑标签/隐藏/移除；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点，业务 key 变化与返回无焦点时均回落请求。
+[POS]: ui/folder 的目录浏览页顶层编排。顶栏经同一 AppTopBar 在浏览态与多选态间就地切换：浏览态标题为当前目录名、副标题为当前目录子树可见媒体数复数资源并展示播放队列菜单（QueueMusic 触发器、PlaylistPlay 播放全部、Shuffle 随机播放、Download 导出、FileUpload 导入，加载中/失败/不存在或 folder 为空时隐藏）与搜索图标按钮；多选态标题为已选数量、副标题保留当前目录相对路径（根目录取导入文件夹显示名或内部存储名，子目录取 currentPath），返回回退为退出多选，顶栏无队列与搜索操作；搜索、视图切换与多选底栏图标按钮全部使用 W0 AppIconButton 并传必填 hint，状态切换共享同一元素。搜索展开状态、上次路径与 searchAutoFocus 经 rememberSaveable 保留，仅 shouldCollapseFolderSearch 判定 currentPath 实际变化时收起搜索，searchAutoFocus 仅用户点击搜索图标时置位并在处理/关闭/收起/进入多选后清除。工具栏经 FlowRow 排列共享 AppSortMenu（footer 承载文件夹按名称排序说明）、视图切换 AppIconButton、FolderFilterToggle 与进入多选文本按钮，横向/纵向间距 AppSpacing.controlGap，窄屏与大字号自动换行不挤压；筛选面板经 AnimatedVisibility 以 Motion.Enter/Motion.Exit 淡入淡出并位移显隐，展开时隐藏单栏列表头筛选摘要行；双窗格右栏筛选摘要在其面板展开时隐藏且面板状态由 dualPaneFiltersExpanded 控制。面包屑与筛选摘要经 listHeader 移入 Lazy 列表首项，双窗格 dualPaneHeader 承载右栏筛选摘要与 FilterChipsRow。目录页不再自建 Snackbar 宿主：FolderRoute 以 collectLatest 收集 viewModel.messages，经 FolderMessage.resolveText(context) 解析后以 AppNotice.plain 投递 LocalAppNoticeController，由根部唯一 AppNoticeHost 呈现；可逆操作（移除单条/批量、隐藏、重置进度、标记已看/未看）直接执行不弹确认，单条移除直连 viewModel.removeMedia，撤销由 data.undo 基座与全局提示宿主负责。多选底栏经 Scaffold bottomBar 与 AnimatedVisibility（Motion.Enter/Motion.Exit）挂载 FolderSelectionActionBar（W0 SelectionActionBar 固定高度，主操作收藏、标签、更多、移除，低频重命名/全选/标记已看/未看/隐藏收进更多菜单），进入多选时聚焦更多菜单触发器。系统返回经 AppNavigationBackHandler 仅在存在弹层/多选/搜索/子目录时启用并消费完整进度后按待确认导入→标题编辑→标签弹层→多选→搜索→上级目录优先级处理，顶栏返回与系统返回都直接返回上级目录。加载失败/不存在/空目录全屏空态可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距，空目录面包屑保留顶部与横向安全区，内容可滚到系统栏后且不叠加 imePadding；空目录态仅当当前目录直属 hiddenCount 大于 0 时展示隐藏说明与前往隐藏媒体主按钮（onOpenHidden）。展开宽度经 rememberAppWindowSize 与 shouldShowFolderDualPane(windowSize.widthClass, uiState.isSearchActive, searchExpanded) 判定，叶目录不再整块卸载双窗格，传入 leftPaneVisible = !isSearchActive && !searchExpanded；右栏复用网格或列表渲染 uiState.items 与 dualPaneHeader，多选、队列、导出与播放交接统一使用 uiState.items。搜索展开时测量搜索块高度换算 dp 并经 SideEffect 写入 AppTopBarObstruction.extraHeightDp，关闭或离开页面重置 0。标签弹层经 rememberFocusReturnOnDismiss 与 returnFocusRequester 归还实际触发节点；单条重命名透传实际触发 requester 并在旋转后按选择模式回退多选更多触发器或搜索按钮持久锚点；paneTitle、首项焦点与返回补充、滚动记忆 FolderScrollMemory、空态与筛选空态保持既有行为；支持单条媒体长按菜单直出重命名/编辑标签/隐藏/移除；FolderScreen 通过 FolderUiActions 保持无状态可预览，TV/键盘下按错误态/空态动作与内容首项请求初始焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -28,10 +33,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -62,6 +64,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
@@ -79,7 +82,8 @@ import com.liyifan.oneframe.domain.MediaTypeFilter
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.QueuePlaybackPolicy
 import com.liyifan.oneframe.domain.SortDirection
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.AppIconButton
+import com.liyifan.oneframe.ui.components.AppIconButtonOptions
 import com.liyifan.oneframe.ui.components.AppNavigationBackHandler
 import com.liyifan.oneframe.ui.components.AppPlayQueueMenu
 import com.liyifan.oneframe.ui.components.AppPlayQueueMenuItem
@@ -87,7 +91,6 @@ import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSortMenu
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
-import com.liyifan.oneframe.ui.components.AppUndoSnackbarHost
 import com.liyifan.oneframe.ui.components.BreadcrumbBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
@@ -99,18 +102,21 @@ import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.components.requestFocusVerified
 import com.liyifan.oneframe.ui.components.shouldStartInitialScreenFocus
-import com.liyifan.oneframe.ui.components.showAppUndoSnackbar
 import com.liyifan.oneframe.ui.navigation.AppTopBarObstruction
+import com.liyifan.oneframe.ui.notice.AppNotice
+import com.liyifan.oneframe.ui.notice.LocalAppNoticeController
 import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppList
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 
 @Composable
 fun FolderRoute(
@@ -122,26 +128,19 @@ fun FolderRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val tagState by viewModel.tagState.collectAsStateWithLifecycle()
     val titleEditState by viewModel.titleEditState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val noticeController = LocalAppNoticeController.current
+    val noticeIds = remember { AtomicLong(0L) }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var searchAutoFocus by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    val undoActionLabel = stringResource(R.string.folder_undo)
     val tagActionFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(viewModel, undoActionLabel, context) {
+    LaunchedEffect(viewModel, context, noticeController) {
         viewModel.messages.collectLatest { message ->
-            showAppUndoSnackbar(
-                snackbarHostState = snackbarHostState,
-                message = message.toAppUndoSnackbarMessage(
-                    context = context,
-                    undoLabel = undoActionLabel,
-                    onUndo = {
-                        when (message.undoAction) {
-                            FolderUndoAction.REMOVAL -> viewModel.undoLastRemoval()
-                            FolderUndoAction.HIDE -> viewModel.undoLastHide()
-                        }
-                    },
+            noticeController.post(
+                AppNotice.plain(
+                    id = "folder-notice-${noticeIds.incrementAndGet()}",
+                    text = message.resolveText(context),
                 ),
             )
         }
@@ -231,8 +230,6 @@ fun FolderRoute(
     }
     val queueMenuFocusRequester = remember { FocusRequester() }
     var singleItemRenameTriggerRequester by remember { mutableStateOf<FocusRequester?>(null) }
-    var singleItemRemoveId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var singleItemRemoveTriggerRequester by remember { mutableStateOf<FocusRequester?>(null) }
     var singleItemTagTriggerRequester by remember { mutableStateOf<FocusRequester?>(null) }
     val tagReturnFocusRequester = if (uiState.selectionMode) {
         tagActionFocusRequester
@@ -312,10 +309,7 @@ fun FolderRoute(
                 viewModel.openTitleEditorForMedia(mediaId)
             },
             onHideItem = viewModel::hideMedia,
-            onRequestRemoveItem = { mediaId, triggerRequester ->
-                singleItemRemoveTriggerRequester = triggerRequester
-                singleItemRemoveId = mediaId
-            },
+            onRequestRemoveItem = { mediaId, _ -> viewModel.removeMedia(mediaId) },
             onRequestTags = {
                 singleItemTagTriggerRequester = null
                 viewModel.openTagDialog()
@@ -328,7 +322,6 @@ fun FolderRoute(
             onRetryLoad = viewModel::retryLoad,
             onOpenHidden = onOpenHidden,
         ),
-        snackbarHost = { AppUndoSnackbarHost(hostState = snackbarHostState) },
         tagActionFocusRequester = tagActionFocusRequester,
     )
     if (tagState.visible) {
@@ -349,28 +342,6 @@ fun FolderRoute(
             returnFocusRequester = singleItemRenameTriggerRequester ?: selectionRenameFocusRequester,
         )
     }
-    val singleRemoveTarget = singleItemRemoveId?.let { id ->
-        uiState.items.firstOrNull { item -> item.id == id }
-            ?: uiState.allItems.firstOrNull { item -> item.id == id }
-    }
-    LaunchedEffect(uiState.isLoading, singleItemRemoveId, singleRemoveTarget?.id) {
-        if (!uiState.isLoading && singleItemRemoveId != null && singleRemoveTarget == null) {
-            singleItemRemoveId = null
-        }
-    }
-    if (singleRemoveTarget != null) {
-        RemoveSelectedMediaDialog(
-            selectedCount = 1,
-            mediaTitle = singleRemoveTarget.title,
-            onConfirm = {
-                val mediaId = singleRemoveTarget.id
-                singleItemRemoveId = null
-                viewModel.removeMedia(mediaId)
-            },
-            onDismiss = { singleItemRemoveId = null },
-            returnFocusRequester = singleItemRemoveTriggerRequester ?: selectionRenameFocusRequester,
-        )
-    }
     playlistImport.pendingImport?.let { pending ->
         PlaylistImportConfirmDialog(
             pending = pending,
@@ -387,7 +358,6 @@ internal fun FolderScreen(
     uiState: FolderUiState,
     searchExpanded: Boolean,
     actions: FolderUiActions,
-    snackbarHost: @Composable () -> Unit = {},
     tagActionFocusRequester: FocusRequester? = null,
     searchAutoFocus: Boolean = false,
     onSearchAutoFocusHandled: () -> Unit = {},
@@ -395,6 +365,7 @@ internal fun FolderScreen(
     queueMenuFocusRequester: FocusRequester? = null,
     searchButtonFocusRequester: FocusRequester? = null,
 ) {
+    val palette = appDesignPalette
     val onToggleViewMode = actions.onToggleViewMode
     val onOpenSearch = actions.onOpenSearch
     val onCloseSearch = actions.onCloseSearch
@@ -438,10 +409,11 @@ internal fun FolderScreen(
     val onOpenHidden = actions.onOpenHidden
     val folder = uiState.folder
     val windowSize = rememberAppWindowSize()
-    val dualPane = shouldUseFolderDualPane(windowSize.widthClass) &&
-        uiState.subfolders.isNotEmpty() &&
-        !uiState.isSearchActive &&
-        !searchExpanded
+    val dualPane = shouldShowFolderDualPane(
+        widthClass = windowSize.widthClass,
+        searchActive = uiState.isSearchActive,
+        searchExpanded = searchExpanded,
+    )
     val notFoundShown = !uiState.isLoading && !uiState.loadFailed && (uiState.notFound || folder == null)
     val emptyDirectoryShown = !uiState.isLoading &&
         folder != null &&
@@ -455,13 +427,10 @@ internal fun FolderScreen(
     val searchFocused = searchExpanded || uiState.isSearchActive
     val density = LocalDensity.current
     var searchBlockHeightDp by remember { mutableStateOf(0f) }
-    var selectionActionBarHeightDp by remember { mutableStateOf(0f) }
-    val standardFolderActionRowHeightDp = AppList.rowMinHeight.value
-    val topBarExtraHeightDp = when {
-        uiState.selectionMode -> (selectionActionBarHeightDp - standardFolderActionRowHeightDp)
-            .coerceAtLeast(0f)
-        searchExpanded && folder != null -> searchBlockHeightDp
-        else -> 0f
+    val topBarExtraHeightDp = if (!uiState.selectionMode && searchExpanded && folder != null) {
+        searchBlockHeightDp
+    } else {
+        0f
     }
     SideEffect { AppTopBarObstruction.extraHeightDp = topBarExtraHeightDp }
     DisposableEffect(Unit) {
@@ -509,9 +478,6 @@ internal fun FolderScreen(
     val desiredFavorite = remember(selectionTargets, uiState.selectedIds) {
         MediaSelectionPolicy.desiredFavorite(uiState.selectedIds, selectionTargets)
     }
-    val selectedMediaIds = remember(selectionTargets, uiState.selectedIds) {
-        MediaSelectionPolicy.selectedMediaIds(uiState.selectedIds, selectionTargets)
-    }
     val scrollMemory = rememberSaveable(
         saver = FolderScrollMemory.Saver,
     ) { FolderScrollMemory() }
@@ -534,21 +500,9 @@ internal fun FolderScreen(
     val scrollRestore = resolveFolderScrollRestore(scrollMemory[memoryKey], layoutTag)
     val initialScroll = scrollRestore.initialScroll
     val anchorMediaId = scrollRestore.anchorMediaId
-    var showRemoveDialog by rememberSaveable { mutableStateOf(false) }
-    var showMarkUnwatchedDialog by rememberSaveable { mutableStateOf(false) }
-    var showMarkWatchedDialog by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(selectedMediaIds.isEmpty()) {
-        if (selectedMediaIds.isEmpty()) {
-            showMarkUnwatchedDialog = false
-            showMarkWatchedDialog = false
-            showRemoveDialog = false
-        }
-    }
     val fallbackSearchButtonFocusRequester = remember { FocusRequester() }
     val effectiveSearchButtonFocusRequester =
         searchButtonFocusRequester ?: fallbackSearchButtonFocusRequester
-    val selectionMoreFocusRequester = remember { FocusRequester() }
-    val selectionRemoveFocusRequester = remember { FocusRequester() }
     val localTitleRenameFocusRequester = remember { FocusRequester() }
     val localQueueMenuFocusRequester = remember { FocusRequester() }
     val selectionRenameFocusRequester =
@@ -586,7 +540,6 @@ internal fun FolderScreen(
         }
         wasSearchExpanded = searchExpanded
     }
-    val selectionBarFocusRequester = remember { FocusRequester() }
     var previousSelectionMode by rememberSaveable { mutableStateOf(uiState.selectionMode) }
     LaunchedEffect(uiState.selectionMode) {
         if (previousSelectionMode == uiState.selectionMode) return@LaunchedEffect
@@ -594,7 +547,7 @@ internal fun FolderScreen(
         if (!televisionOrKeyboardInput) return@LaunchedEffect
         withFrameNanos { }
         val requester = when {
-            uiState.selectionMode -> selectionBarFocusRequester
+            uiState.selectionMode -> selectionRenameFocusRequester
             searchFocused -> effectiveSearchButtonFocusRequester
             else -> initialFocusRequester
         }
@@ -606,6 +559,7 @@ internal fun FolderScreen(
     }
     val paneTitleText = directoryTitle
     var filtersExpanded by rememberSaveable { mutableStateOf(false) }
+    var dualPaneFiltersExpanded by rememberSaveable { mutableStateOf(false) }
     val listHeader: (@Composable () -> Unit)? = if (uiState.selectionMode || folder == null) {
         null
     } else {
@@ -618,7 +572,7 @@ internal fun FolderScreen(
                         modifier = Modifier.padding(bottom = Spacing.s4),
                     )
                 }
-                if (uiState.hasActiveFilters) {
+                if (uiState.hasActiveFilters && !filtersExpanded) {
                     ActiveFiltersSummaryRow(
                         playbackFilter = uiState.playbackFilter,
                         mediaTypeFilter = uiState.mediaTypeFilter,
@@ -636,7 +590,7 @@ internal fun FolderScreen(
     } else {
         {
             Column(modifier = Modifier.fillMaxWidth()) {
-                if (uiState.hasActiveFilters) {
+                if (uiState.hasActiveFilters && !dualPaneFiltersExpanded) {
                     ActiveFiltersSummaryRow(
                         playbackFilter = uiState.playbackFilter,
                         mediaTypeFilter = uiState.mediaTypeFilter,
@@ -661,16 +615,30 @@ internal fun FolderScreen(
                         onMediaTypeFilterChange = onMediaTypeFilterChange,
                         onOnlyFavoritesChange = onOnlyFavoritesChange,
                         onTagFilterChange = onTagFilterChange,
+                        expanded = dualPaneFiltersExpanded,
+                        onExpandedChange = { dualPaneFiltersExpanded = it },
                     )
                 }
             }
         }
     }
+    val enterOffsetPx = with(density) { Motion.Enter.offsetY.roundToPx() }
+    val exitOffsetPx = with(density) { Motion.Exit.offsetY.roundToPx() }
+    val visibilityEnter = fadeIn(animationSpec = Motion.Enter.spec) +
+        slideInVertically(
+            animationSpec = Motion.Enter.spec.forOffsetType<IntOffset>(),
+            initialOffsetY = { enterOffsetPx },
+        )
+    val visibilityExit = fadeOut(animationSpec = Motion.Exit.spec) +
+        slideOutVertically(
+            animationSpec = Motion.Exit.spec.forOffsetType<IntOffset>(),
+            targetOffsetY = { exitOffsetPx },
+        )
     Scaffold(
         modifier = Modifier
             .semantics { paneTitle = paneTitleText }
             .onFocusChanged { rootHasFocus = it.hasFocus },
-        containerColor = appColors.background,
+        containerColor = palette.bg,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             Column(
@@ -678,79 +646,43 @@ internal fun FolderScreen(
                     .windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                     )
-                    .background(appColors.background),
+                    .background(palette.bg),
             ) {
-                if (uiState.selectionMode) {
-                    val selectedTitle = pluralStringResource(
+                val topBarTitle = if (uiState.selectionMode) {
+                    pluralStringResource(
                         R.plurals.folder_selected_count_title,
                         uiState.selectedIds.size,
                         uiState.selectedIds.size,
                     )
-                    AppTopBar(
-                        title = selectedTitle,
-                        onBack = onClearSelection,
-                        backContentDescription = stringResource(R.string.folder_exit_selection),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onGloballyPositioned { coordinates ->
-                                val heightDp = with(density) {
-                                    coordinates.size.height.toDp().value
-                                }
-                                if (selectionActionBarHeightDp != heightDp) {
-                                    selectionActionBarHeightDp = heightDp
-                                }
-                            },
-                    ) {
-                        SelectionActionBar(
-                            summary = selectionSummary,
-                            desiredFavorite = desiredFavorite,
-                            onToggleSelectAll = {
-                                if (selectionSummary.allSelected) onDeselectAll() else onSelectAll()
-                            },
-                            onSetFavorite = onSetSelectedFavorite,
-                            onRequestRename = onRequestRenameTitle,
-                            onRequestTags = onRequestTags,
-                            onRequestMarkWatched = {
-                                if (selectedMediaIds.isNotEmpty()) showMarkWatchedDialog = true
-                            },
-                            onRequestMarkUnwatched = {
-                                if (selectedMediaIds.isNotEmpty()) showMarkUnwatchedDialog = true
-                            },
-                            onRequestHide = onHideSelected,
-                            onRequestRemove = {
-                                if (selectedMediaIds.isNotEmpty()) showRemoveDialog = true
-                            },
-                            selectAllFocusRequester = selectionBarFocusRequester,
-                            tagsFocusRequester = tagActionFocusRequester,
-                            moreActionsFocusRequester = selectionMoreFocusRequester,
-                            removeFocusRequester = selectionRemoveFocusRequester,
-                            renameFocusRequester = selectionRenameFocusRequester,
-                        )
-                    }
                 } else {
-                    val topBarTitle = directoryTitle
-                    val topBarSubtitle = if (folder != null) {
-                        pluralStringResource(
-                            R.plurals.folder_media_total_format,
-                            directoryMediaCount,
-                            directoryMediaCount,
-                        )
-                    } else {
-                        null
-                    }
-                    val backDescription = if (uiState.currentPath.isEmpty()) {
-                        stringResource(R.string.folder_back)
-                    } else {
-                        stringResource(R.string.folder_back_to_parent)
-                    }
-                    AppTopBar(
-                        title = topBarTitle,
-                        subtitle = topBarSubtitle,
-                        onBack = onNavigateUp,
-                        backContentDescription = backDescription,
-                        actions = {
+                    directoryTitle
+                }
+                val selectionPathLabel = if (uiState.currentPath.isEmpty()) {
+                    displayFolderName
+                } else {
+                    uiState.currentPath
+                }
+                val topBarSubtitle = when {
+                    uiState.selectionMode -> selectionPathLabel
+                    folder != null -> pluralStringResource(
+                        R.plurals.folder_media_total_format,
+                        directoryMediaCount,
+                        directoryMediaCount,
+                    )
+                    else -> null
+                }
+                val backDescription = when {
+                    uiState.selectionMode -> stringResource(R.string.folder_exit_selection)
+                    uiState.currentPath.isEmpty() -> stringResource(R.string.folder_back)
+                    else -> stringResource(R.string.folder_back_to_parent)
+                }
+                AppTopBar(
+                    title = topBarTitle,
+                    subtitle = topBarSubtitle,
+                    onBack = if (uiState.selectionMode) onClearSelection else onNavigateUp,
+                    backContentDescription = backDescription,
+                    actions = {
+                        if (!uiState.selectionMode) {
                             val showQueueMenu = folder != null &&
                                 !uiState.isLoading &&
                                 !uiState.loadFailed &&
@@ -788,7 +720,7 @@ internal fun FolderScreen(
                                     stringResource(R.string.folder_import_playlist_state_description)
                                 }
                                 AppPlayQueueMenu(
-                                    triggerIcon = AppIcons.PlaylistPlay,
+                                    triggerIcon = AppIcons.QueueMusic,
                                     triggerContentDescription = stringResource(
                                         R.string.folder_play_queue_content_description,
                                     ),
@@ -815,7 +747,7 @@ internal fun FolderScreen(
                                                     visibleMediaCount,
                                                     visibleMediaCount,
                                                 ),
-                                                icon = AppIcons.FileDownload,
+                                                icon = AppIcons.Download,
                                                 stateDescription = exportStateDescription,
                                                 enabled = hasVisibleMedia && !isExportingPlaylist,
                                                 onClick = onExportPlaylist,
@@ -840,163 +772,171 @@ internal fun FolderScreen(
                                         R.string.folder_search_content_description
                                     },
                                 )
-                                AppFocusIconButton(
+                                AppIconButton(
+                                    icon = if (searchExpanded) AppIcons.Close else AppIcons.Search,
+                                    hint = folderSearchLabel,
                                     onClick = {
                                         if (searchExpanded) onCloseSearch() else onOpenSearch()
                                     },
                                     modifier = Modifier.focusRequester(effectiveSearchButtonFocusRequester),
-                                    tooltip = folderSearchLabel,
-                                ) {
-                                    Icon(
-                                        imageVector = if (searchExpanded) {
-                                            AppIcons.Close
-                                        } else {
-                                            AppIcons.Search
-                                        },
-                                        contentDescription = if (searchExpanded) {
-                                            stringResource(R.string.folder_close_search)
-                                        } else {
-                                            stringResource(R.string.folder_search_content_description)
-                                        },
-                                        tint = if (searchExpanded) {
-                                            appColors.accent
-                                        } else {
-                                            appColors.textSecondary
-                                        },
-                                    )
-                                }
-                            }
-                        },
-                    )
-                    if (folder != null) {
-                        val showFilterEntry = !uiState.selectionMode &&
-                            (uiState.isSearchActive || uiState.mediaInDirectoryCount > 0 || uiState.tagFilterActive)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    start = AppSpacing.screenHorizontal,
-                                    end = AppSpacing.screenHorizontal,
-                                    bottom = Spacing.s4,
-                                ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                        ) {
-                            AppSortMenu(
-                                sortField = uiState.sortField,
-                                sortDirection = uiState.sortDirection,
-                                onSortFieldChange = onSortFieldChange,
-                                onSortDirectionChange = onSortDirectionChange,
-                                footer = {
-                                    Text(
-                                        text = stringResource(R.string.folder_sort_folder_note),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = appColors.textTertiary,
-                                        modifier = Modifier.padding(
-                                            horizontal = Spacing.s16,
-                                            vertical = Spacing.s8,
-                                        ),
-                                    )
-                                },
-                            )
-                            val viewModeLabel = stringResource(
-                                if (uiState.gridMode) {
-                                    R.string.folder_switch_to_list
-                                } else {
-                                    R.string.folder_switch_to_grid
-                                },
-                            )
-                            AppFocusIconButton(
-                                onClick = onToggleViewMode,
-                                tooltip = viewModeLabel,
-                            ) {
-                                Icon(
-                                    imageVector = if (uiState.gridMode) AppIcons.ViewAgenda else AppIcons.GridView,
-                                    contentDescription = viewModeLabel,
-                                    tint = appColors.textSecondary,
-                                )
-                            }
-                            if (showFilterEntry) {
-                                FolderFilterToggle(
-                                    activeFilterCount = activeFolderFilterCount(
-                                        playbackFilter = uiState.playbackFilter,
-                                        mediaTypeFilter = uiState.mediaTypeFilter,
-                                        onlyFavorites = uiState.onlyFavorites,
-                                        selectedTagId = uiState.selectedTagId,
+                                    options = AppIconButtonOptions(
+                                        tint = if (searchExpanded) palette.accent else null,
                                     ),
-                                    expanded = filtersExpanded,
-                                    onClick = { filtersExpanded = !filtersExpanded },
                                 )
-                            }
-                            Spacer(Modifier.weight(1f))
-                            if (uiState.items.isNotEmpty()) {
-                                val enterSelectionState = stringResource(
-                                    R.string.folder_enter_selection_state,
-                                )
-                                AppTextButton(
-                                    onClick = onEnterSelection,
-                                    modifier = Modifier
-                                        .heightIn(min = AppComponentTokens.TouchTarget)
-                                        .semantics { stateDescription = enterSelectionState },
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.folder_enter_selection),
-                                        color = appColors.textSecondary,
-                                    )
-                                }
                             }
                         }
-                        if (showFilterEntry && filtersExpanded) {
-                            FilterChipsRow(
-                                playbackFilter = uiState.playbackFilter,
-                                mediaTypeFilter = uiState.mediaTypeFilter,
-                                onlyFavorites = uiState.onlyFavorites,
-                                tags = uiState.tags,
-                                selectedTagId = uiState.selectedTagId,
-                                onPlaybackFilterChange = onPlaybackFilterChange,
-                                onMediaTypeFilterChange = onMediaTypeFilterChange,
-                                onOnlyFavoritesChange = onOnlyFavoritesChange,
-                                onTagFilterChange = onTagFilterChange,
-                                expanded = true,
-                                onExpandedChange = { filtersExpanded = it },
-                                showToggle = false,
-                                modifier = Modifier.padding(horizontal = AppSpacing.screenHorizontal),
+                    },
+                )
+                if (folder != null && !uiState.selectionMode) {
+                    val showFilterEntry = !dualPane &&
+                        (uiState.isSearchActive || uiState.mediaInDirectoryCount > 0 || uiState.tagFilterActive)
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = AppSpacing.screenHorizontal,
+                                end = AppSpacing.screenHorizontal,
+                                bottom = Spacing.s4,
+                            ),
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppSortMenu(
+                            sortField = uiState.sortField,
+                            sortDirection = uiState.sortDirection,
+                            onSortFieldChange = onSortFieldChange,
+                            onSortDirectionChange = onSortDirectionChange,
+                            footer = {
+                                Text(
+                                    text = stringResource(R.string.folder_sort_folder_note),
+                                    style = AppTextStyles.caption,
+                                    color = palette.textTertiary,
+                                    modifier = Modifier.padding(
+                                        horizontal = Spacing.s16,
+                                        vertical = Spacing.s8,
+                                    ),
+                                )
+                            },
+                        )
+                        val viewModeLabel = stringResource(
+                            if (uiState.gridMode) {
+                                R.string.folder_switch_to_list
+                            } else {
+                                R.string.folder_switch_to_grid
+                            },
+                        )
+                        AppIconButton(
+                            icon = if (uiState.gridMode) AppIcons.ViewAgenda else AppIcons.GridView,
+                            hint = viewModeLabel,
+                            onClick = onToggleViewMode,
+                        )
+                        if (showFilterEntry) {
+                            FolderFilterToggle(
+                                activeFilterCount = activeFolderFilterCount(
+                                    playbackFilter = uiState.playbackFilter,
+                                    mediaTypeFilter = uiState.mediaTypeFilter,
+                                    onlyFavorites = uiState.onlyFavorites,
+                                    selectedTagId = uiState.selectedTagId,
+                                ),
+                                expanded = filtersExpanded,
+                                onClick = { filtersExpanded = !filtersExpanded },
                             )
+                        }
+                        if (uiState.items.isNotEmpty()) {
+                            val enterSelectionState = stringResource(
+                                R.string.folder_enter_selection_state,
+                            )
+                            AppTextButton(
+                                onClick = onEnterSelection,
+                                modifier = Modifier
+                                    .heightIn(min = AppComponentTokens.TouchTarget)
+                                    .semantics { stateDescription = enterSelectionState },
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.folder_enter_selection),
+                                    color = palette.textSecondary,
+                                )
+                            }
                         }
                     }
-                    if (folder != null && searchExpanded) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onGloballyPositioned { coordinates ->
-                                    val heightDp = with(density) {
-                                        coordinates.size.height.toDp().value
-                                    }
-                                    if (searchBlockHeightDp != heightDp) {
-                                        searchBlockHeightDp = heightDp
-                                    }
-                                },
-                        ) {
-                            FolderSearchInput(
-                                query = uiState.searchQuery,
-                                onQueryChange = onSearchQueryChange,
-                                onClearQuery = onClearSearch,
-                                autoFocus = searchAutoFocus,
-                                onAutoFocusHandled = onSearchAutoFocusHandled,
+                    AnimatedVisibility(
+                        visible = showFilterEntry && filtersExpanded,
+                        enter = visibilityEnter,
+                        exit = visibilityExit,
+                    ) {
+                        FilterChipsRow(
+                            playbackFilter = uiState.playbackFilter,
+                            mediaTypeFilter = uiState.mediaTypeFilter,
+                            onlyFavorites = uiState.onlyFavorites,
+                            tags = uiState.tags,
+                            selectedTagId = uiState.selectedTagId,
+                            onPlaybackFilterChange = onPlaybackFilterChange,
+                            onMediaTypeFilterChange = onMediaTypeFilterChange,
+                            onOnlyFavoritesChange = onOnlyFavoritesChange,
+                            onTagFilterChange = onTagFilterChange,
+                            expanded = true,
+                            onExpandedChange = { filtersExpanded = it },
+                            showToggle = false,
+                            modifier = Modifier.padding(horizontal = AppSpacing.screenHorizontal),
+                        )
+                    }
+                }
+                if (!uiState.selectionMode && folder != null && searchExpanded) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { coordinates ->
+                                val heightDp = with(density) {
+                                    coordinates.size.height.toDp().value
+                                }
+                                if (searchBlockHeightDp != heightDp) {
+                                    searchBlockHeightDp = heightDp
+                                }
+                            },
+                    ) {
+                        FolderSearchInput(
+                            query = uiState.searchQuery,
+                            onQueryChange = onSearchQueryChange,
+                            onClearQuery = onClearSearch,
+                            autoFocus = searchAutoFocus,
+                            onAutoFocusHandled = onSearchAutoFocusHandled,
+                        )
+                        if (uiState.isSearchActive) {
+                            FolderSearchOptionsRow(
+                                recursive = uiState.searchRecursive,
+                                resultCount = uiState.items.size,
+                                onToggleRecursive = onToggleSearchRecursive,
                             )
-                            if (uiState.isSearchActive) {
-                                FolderSearchOptionsRow(
-                                    recursive = uiState.searchRecursive,
-                                    resultCount = uiState.items.size,
-                                    onToggleRecursive = onToggleSearchRecursive,
-                                )
-                            }
                         }
                     }
                 }
             }
         },
-        snackbarHost = snackbarHost,
+        bottomBar = {
+            AnimatedVisibility(
+                visible = uiState.selectionMode,
+                enter = visibilityEnter,
+                exit = visibilityExit,
+            ) {
+                FolderSelectionActionBar(
+                    summary = selectionSummary,
+                    desiredFavorite = desiredFavorite,
+                    onToggleSelectAll = {
+                        if (selectionSummary.allSelected) onDeselectAll() else onSelectAll()
+                    },
+                    onSetFavorite = onSetSelectedFavorite,
+                    onRequestRename = onRequestRenameTitle,
+                    onRequestTags = onRequestTags,
+                    onRequestMarkWatched = onMarkSelectedWatched,
+                    onRequestMarkUnwatched = onMarkSelectedUnwatched,
+                    onRequestHide = onHideSelected,
+                    onRequestRemove = onRemoveSelected,
+                    tagsFocusRequester = tagActionFocusRequester,
+                    moreActionsFocusRequester = selectionRenameFocusRequester,
+                )
+            }
+        },
     ) { padding ->
         val layoutDirection = LocalLayoutDirection.current
         val safeStart = padding.calculateStartPadding(layoutDirection)
@@ -1172,6 +1112,7 @@ internal fun FolderScreen(
                             .fillMaxSize()
                             .consumeWindowInsets(padding)
                             .then(contentFocusModifier),
+                        leftPaneVisible = !uiState.isSearchActive && !searchExpanded,
                     )
                 } else if (uiState.gridMode) {
                     FolderGridContent(
@@ -1225,39 +1166,6 @@ internal fun FolderScreen(
                 }
             }
         }
-    }
-    if (showRemoveDialog && selectedMediaIds.isNotEmpty()) {
-        RemoveSelectedMediaDialog(
-            selectedCount = selectedMediaIds.size,
-            onConfirm = {
-                showRemoveDialog = false
-                onRemoveSelected()
-            },
-            onDismiss = { showRemoveDialog = false },
-            returnFocusRequester = selectionRemoveFocusRequester,
-        )
-    }
-    if (showMarkWatchedDialog && selectedMediaIds.isNotEmpty()) {
-        MarkWatchedConfirmDialog(
-            selectedCount = selectedMediaIds.size,
-            onConfirm = {
-                showMarkWatchedDialog = false
-                onMarkSelectedWatched()
-            },
-            onDismiss = { showMarkWatchedDialog = false },
-            returnFocusRequester = selectionMoreFocusRequester,
-        )
-    }
-    if (showMarkUnwatchedDialog && selectedMediaIds.isNotEmpty()) {
-        MarkUnwatchedConfirmDialog(
-            selectedCount = selectedMediaIds.size,
-            onConfirm = {
-                showMarkUnwatchedDialog = false
-                onMarkSelectedUnwatched()
-            },
-            onDismiss = { showMarkUnwatchedDialog = false },
-            returnFocusRequester = selectionMoreFocusRequester,
-        )
     }
 }
 
@@ -1453,6 +1361,12 @@ private fun rememberFirstEntryFocusRequester(
 
 /** 仅当目录路径实际变化时收起搜索栏；配置重建与从播放页返回保持搜索展开与输入。 */
 internal fun shouldCollapseFolderSearch(previousPath: String, currentPath: String): Boolean = previousPath != currentPath
+
+/** 把 Motion 的浮点 spring 令牌转换为位移动画所需的 IntOffset 规格，保持同一阻尼比与刚度。 */
+private fun <T> SpringSpec<Float>.forOffsetType(): SpringSpec<T> = SpringSpec(
+    dampingRatio = dampingRatio,
+    stiffness = stiffness,
+)
 
 private fun buildBreadcrumbs(rootLabel: String, currentPath: String): List<Breadcrumb> {
     val result = mutableListOf(Breadcrumb(path = "", label = rootLabel))

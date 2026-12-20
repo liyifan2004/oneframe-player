@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt、ui/folder/FolderMediaGridTile.kt 与 ui/folder/FolderScreen.kt
-[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡描边收敛与圆角统一、目录顶栏排序/视图胶囊工具栏分组与相邻按钮间距、多按钮空态等宽全宽按钮与顶栏复数计数副标题、目录动态顶栏高度写入 AppTopBarObstruction 并重置，6 个用例）
-[POS]: test/ui/folder 的目录页视觉现代化源码门禁。锁定网格卡去常态描边改底色分层、圆角统一为 16dp，并锁定共享排序菜单与视图切换收进顶栏下方胶囊分组工具栏且保持 8dp 间距、目录搜索/多选操作栏实测高度写入 AppTopBarObstruction 供更新横幅避让。
+[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡 borderHairline 描边、统一 shapes.medium 圆角、16:10 封面比例与 AppTextStyles 字阶、选中态 accent 边框经 Motion.Enter/Exit 过渡、目录顶栏排序/视图/筛选与进入多选经 FlowRow 换行并保持相邻间距、多按钮空态等宽全宽按钮与顶栏复数计数副标题、搜索块动态顶栏高度写入 AppTopBarObstruction 并重置，6 个用例）
+[POS]: test/ui/folder 的目录页视觉现代化源码门禁。锁定网格卡去常态描边改底色分层、圆角统一为 16dp，并锁定共享排序菜单、视图切换与筛选入口经 FlowRow 换行且保持 8dp 间距、目录搜索块实测高度写入 AppTopBarObstruction 供更新横幅避让。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,20 +29,20 @@ class FolderVisualModernizationTest {
         assertTrue("应找到 SubfolderGridTile", start >= 0 && end > start)
         val tile = items.substring(start, end)
         assertTrue(
-            "子文件夹网格卡必须保留 borderSubtle 发丝描边",
-            tile.contains("border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle)"),
+            "子文件夹网格卡必须保留 borderHairline 发丝描边",
+            tile.contains("border = BorderStroke(AppComponentTokens.CardBorderWidth, appDesignPalette.borderHairline)"),
         )
         assertTrue(
             "子文件夹网格卡必须使用 shapes.medium 圆角与 surface 底色",
-            tile.contains("shape = MaterialTheme.shapes.medium") && tile.contains("color = appColors.surface"),
+            tile.contains("shape = MaterialTheme.shapes.medium") && tile.contains("color = appDesignPalette.surface"),
         )
         assertTrue(
-            "子文件夹卡必须用共用封面拼图按 16:9 展示内容封面",
-            tile.contains("FolderCoverMosaic(") && tile.contains("aspectRatio(SUBFOLDER_COVER_ASPECT_RATIO)"),
+            "子文件夹卡必须用共用封面拼图按统一 16:10 比例展示内容封面",
+            tile.contains("FolderCoverMosaic(") && tile.contains("aspectRatio(FOLDER_GRID_CARD_ASPECT_RATIO)"),
         )
         assertTrue(
-            "子文件夹标题必须使用 titleMedium",
-            tile.contains("style = MaterialTheme.typography.titleMedium"),
+            "子文件夹标题必须使用条目标题字阶 AppTextStyles.item",
+            tile.contains("style = AppTextStyles.item"),
         )
 
         val grid = codeOf("ui/folder/FolderMediaGridTile.kt")
@@ -52,8 +52,9 @@ class FolderVisualModernizationTest {
                 grid.contains("shape = shape,"),
         )
         assertTrue(
-            "媒体网格卡仅选中态使用 accent 边框",
-            Regex("""if \(isSelected\) \{\s*Modifier\.border\(""").containsMatchIn(grid) &&
+            "媒体网格卡仅选中态使用 accent 边框并经 Motion.Enter / Motion.Exit 过渡",
+            grid.contains("visible = isSelected") &&
+                grid.contains(".border(AppComponentTokens.SelectionBorderWidth, appDesignPalette.accent, shape)") &&
                 !grid.contains("BorderStroke(AppComponentTokens.CardBorderWidth"),
         )
     }
@@ -62,7 +63,10 @@ class FolderVisualModernizationTest {
     fun folder_multi_action_empty_state_uses_full_width_equal_buttons() {
         val content = codeOf("ui/folder/FolderContent.kt")
         val searchStart = content.indexOf("private fun SearchEmptyState(")
-        val searchEnd = content.indexOf("@OptIn(ExperimentalComposeUiApi::class)", searchStart)
+        val searchEnd = content.indexOf(
+            "@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)",
+            searchStart,
+        )
         assertTrue("应找到 SearchEmptyState", searchStart >= 0 && searchEnd > searchStart)
         val searchEmpty = content.substring(searchStart, searchEnd)
         assertTrue(
@@ -143,47 +147,50 @@ class FolderVisualModernizationTest {
     }
 
     @Test
-    fun folder_toolbar_keeps_sort_view_filter_and_select_in_one_row() {
+    fun folder_toolbar_wraps_sort_view_filter_and_select_in_flow_row() {
         val screen = codeOf("ui/folder/FolderScreen.kt")
         val topBarStart = screen.indexOf("topBar = {")
         assertTrue("应找到 topBar", topBarStart >= 0)
-        val toolbarEnd = screen.indexOf("if (folder != null && searchExpanded)", topBarStart)
+        val toolbarEnd = screen.indexOf("if (!uiState.selectionMode && folder != null && searchExpanded)", topBarStart)
         assertTrue("应找到工具栏区块", toolbarEnd > topBarStart)
         val toolbarRegion = screen.substring(topBarStart, toolbarEnd)
         assertFalse("工具栏不得再使用胶囊容器", toolbarRegion.contains("shape = MaterialTheme.shapes.extraLarge"))
         assertTrue(
-            "排序、视图切换、筛选入口与进入多选必须同处一行",
-            toolbarRegion.contains("AppSortMenu(") &&
-                toolbarRegion.contains("AppFocusIconButton(") &&
+            "排序、视图切换、筛选入口与进入多选经 FlowRow 换行并保持 8dp 间距",
+            toolbarRegion.contains("FlowRow(") &&
+                toolbarRegion.contains("AppSortMenu(") &&
+                toolbarRegion.contains("AppIconButton(") &&
                 toolbarRegion.contains("AppIcons.GridView") &&
                 toolbarRegion.contains("FolderFilterToggle(") &&
                 toolbarRegion.contains("horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
+                toolbarRegion.contains("verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
                 !toolbarRegion.contains("Arrangement.SpaceBetween"),
         )
         assertTrue(
-            "筛选面板只在展开时出现在工具栏下方",
-            toolbarRegion.contains("if (showFilterEntry && filtersExpanded) {") &&
+            "筛选面板经 AnimatedVisibility 在展开时出现在工具栏下方",
+            toolbarRegion.contains("AnimatedVisibility(") &&
+                toolbarRegion.contains("visible = showFilterEntry && filtersExpanded") &&
                 toolbarRegion.contains("FilterChipsRow("),
         )
         assertTrue("进入多选按钮保持 48dp 触达", toolbarRegion.contains("heightIn(min = AppComponentTokens.TouchTarget)"))
     }
 
     @Test
-    fun folder_top_bar_obstruction_reports_measured_dynamic_height_and_resets() {
+    fun folder_top_bar_obstruction_reports_measured_search_height_and_resets() {
         val screen = codeOf("ui/folder/FolderScreen.kt")
         assertTrue(
-            "目录页必须测量搜索块与多选操作栏真实高度并写入 AppTopBarObstruction.extraHeightDp",
+            "目录页必须测量搜索块真实高度并写入 AppTopBarObstruction.extraHeightDp",
             screen.contains("import com.liyifan.oneframe.ui.navigation.AppTopBarObstruction") &&
-                Regex("""onGloballyPositioned \{ coordinates ->""").findAll(screen).count() >= 2 &&
+                Regex("""onGloballyPositioned \{ coordinates ->""").findAll(screen).count() >= 1 &&
                 screen.contains("coordinates.size.height.toDp().value") &&
                 screen.contains("AppTopBarObstruction.extraHeightDp = topBarExtraHeightDp") &&
                 screen.contains("AppTopBarObstruction.extraHeightDp = 0f"),
         )
         assertTrue(
-            "多选操作栏追加高度需扣除固定第二操作行基线，搜索展开时上报搜索块高度",
-            screen.contains("selectionActionBarHeightDp - standardFolderActionRowHeightDp") &&
-                screen.contains("searchExpanded && folder != null -> searchBlockHeightDp") &&
-                screen.contains("uiState.selectionMode ->") &&
+            "仅浏览态搜索展开时上报搜索块高度，多选操作栏已移入底栏不再占顶栏遮挡高度",
+            screen.contains("if (!uiState.selectionMode && searchExpanded && folder != null)") &&
+                screen.contains("searchBlockHeightDp") &&
+                !screen.contains("selectionActionBarHeightDp") &&
                 screen.contains("DisposableEffect(Unit)"),
         )
         val obstruction = codeOf("ui/navigation/AppTopBarObstruction.kt")

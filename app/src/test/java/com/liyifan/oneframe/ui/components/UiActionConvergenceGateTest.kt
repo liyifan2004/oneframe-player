@@ -11,7 +11,6 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.favorites.FavoritesMessage
 import com.liyifan.oneframe.ui.folder.FolderMessage
-import com.liyifan.oneframe.ui.folder.FolderUndoAction
 import com.liyifan.oneframe.ui.hidden.HiddenMediaMessage
 import com.liyifan.oneframe.ui.history.HistoryMessage
 import com.liyifan.oneframe.ui.home.HomeMessage
@@ -61,15 +60,14 @@ class UiActionConvergenceGateTest {
         assertEquals(listOf(1L, 2L), batch.undoAction?.targets)
         assertFalse(FavoritesMessage.RemoveFailed.favoritesToUiMessage().undoable)
 
-        val folderHidden = FolderMessage.LocalizedUndoable(
+        val folderInfo = FolderMessage.LocalizedInfo(
             resId = R.plurals.folder_hide_success_format,
             args = listOf(2),
             quantity = 2,
-            undoAction = FolderUndoAction.HIDE,
         ).folderToUiMessage()
-        assertTrue(folderHidden.undoable)
-        assertEquals("HIDE", folderHidden.undoAction?.kind)
-        assertEquals(2, folderHidden.quantity)
+        assertFalse("目录页可逆操作由撤销基座发全局提示，页面消息不再携带撤销动作", folderInfo.undoable)
+        assertNull(folderInfo.undoAction)
+        assertEquals(2, folderInfo.quantity)
         assertFalse(FolderMessage.LocalizedInfo(R.string.folder_favorite_failed).folderToUiMessage().undoable)
 
         val searchHidden = SearchMessage.Hidden("Clip", 3L).searchToUiMessage()

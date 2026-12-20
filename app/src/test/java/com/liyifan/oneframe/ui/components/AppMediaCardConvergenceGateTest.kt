@@ -47,8 +47,8 @@ class AppMediaCardConvergenceGateTest {
         assertTrue(
             "目录媒体网格卡必须复用 AppMediaCard 并保留选中边框与收藏/更多操作行",
             grid.contains("AppMediaCard(") &&
-                grid.contains("if (isSelected) {") &&
-                grid.contains("Modifier.border(AppComponentTokens.SelectionBorderWidth, appColors.accent, shape)") &&
+                grid.contains("visible = isSelected") &&
+                grid.contains(".border(AppComponentTokens.SelectionBorderWidth, appDesignPalette.accent, shape)") &&
                 grid.contains("FavoriteToggleButton(") &&
                 grid.contains("MediaMoreActionsButton("),
         )
