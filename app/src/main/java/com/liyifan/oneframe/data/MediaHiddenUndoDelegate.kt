@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 R.plurals 的隐藏/取消隐藏摘要资源、data.undo.UndoRepository、同包 MediaItemDao、UndoSummaryStrings、MediaUndoSupport、UndoCaptureSupport 与 UndoCapture 扩展
 [OUTPUT]: 导出 internal 类 MediaHiddenUndoDelegate（setHiddenBatch、setHiddenBatchReversible、setHidden、setHiddenReversible）
-[POS]: data 层媒体隐藏标记的撤销委托。直写方法只写库不写撤销日志；可逆方法注入撤销仓库时在单事务内捕获实际变化条目的 media_items 前像并写撤销日志，目标状态未变化时短路，未注入时回落同一写库逻辑。
+[POS]: data 层媒体隐藏标记的撤销委托。直写方法只写库不写撤销日志；可逆方法注入撤销仓库时在单事务内捕获实际变化条目的 media_items 前像并写撤销日志，目标状态未变化时短路，写库影响 0 行时回滚并如实返回 0，未注入时回落同一写库逻辑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -54,7 +54,7 @@ internal class MediaHiddenUndoDelegate(
                     if (changedIds.isEmpty()) abortCount(current.size)
                     captureUpdatedMediaItems(changedIds)
                     val affected = setHiddenBatch(changedIds, hidden)
-                    if (affected == 0) abortCount(current.size)
+                    if (affected == 0) abortCount(0)
                     current.size
                 }
             } catch (aborted: CountUndoAbort) {

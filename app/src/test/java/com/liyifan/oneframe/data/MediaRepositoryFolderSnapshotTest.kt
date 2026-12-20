@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking）、util.AppLog/AppLogWriter、testing（FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、FakeMediaResumeStateDao、makeMediaItem）、主源码 data（MediaRepository、ImportedFolderEntity、MediaItemEntity、MediaTagCrossRef、SubtitleAssociationAccess、LyricsAssociationAccess、MediaAssociationSnapshot）与 domain.SubtitleAssociation
-[OUTPUT]: 导出 MediaRepositoryFolderSnapshotTest（deleteFolder 快照目录/条目/标签/外挂关联并清理与写入恢复账本、缺失目录仍清理残留条目、提交后外部清理失败不阻止已提交删除且快照可恢复、恢复账本写入失败整体回滚目录条目与账本、restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联且可重复恢复、路径冲突失败不写入且记录 AppLog，7 个用例）
+[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking）、util.AppLog/AppLogWriter、testing（FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、FakeMediaResumeStateDao、makeMediaItem）、主源码 data（MediaRepository、ImportedFolderEntity、MediaItemEntity、MediaTagCrossRef、SubtitleAssociationAccess、LyricsAssociationAccess、MediaAssociationSnapshot、FolderRestoreResult）与 domain.SubtitleAssociation
+[OUTPUT]: 导出 MediaRepositoryFolderSnapshotTest（deleteFolder 快照目录/条目/标签/外挂关联并清理与写入恢复账本、缺失目录仍清理残留条目、提交后外部清理失败不阻止已提交删除且快照可恢复、恢复账本写入失败整体回滚目录条目与账本、restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联且可重复恢复、关联写回失败返回 ASSOCIATIONS_INCOMPLETE 且数据库已恢复、路径冲突失败不写入且记录 AppLog 返回 FAILED、同 id 目录存在时复用原 id，8 个用例）
 [POS]: test/data 的文件夹移除撤销快照单测。用内存 Fake DAO 与假外挂关联存储驱动真实 MediaRepository，锁定删除前快照完整性、移除清理与事务恢复语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,7 +20,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -30,6 +29,7 @@ class MediaRepositoryFolderSnapshotTest {
     private class FakeSubtitleStore(
         initial: Map<String, SubtitleAssociation> = emptyMap(),
         private val removeFailure: Exception? = null,
+        private val putSucceeds: Boolean = true,
     ) : SubtitleAssociationAccess {
         val associations: MutableMap<String, SubtitleAssociation> = initial.toMutableMap()
         val removedUris: MutableList<Collection<String>> = mutableListOf()
@@ -37,6 +37,7 @@ class MediaRepositoryFolderSnapshotTest {
         override fun get(mediaUri: String): SubtitleAssociation? = associations[mediaUri]
 
         override fun put(mediaUri: String, association: SubtitleAssociation): Boolean {
+            if (!putSucceeds) return false
             associations[mediaUri] = association
             return true
         }
@@ -50,6 +51,7 @@ class MediaRepositoryFolderSnapshotTest {
 
     private class FakeLyricsStore(
         initial: Map<String, String> = emptyMap(),
+        private val putSucceeds: Boolean = true,
     ) : LyricsAssociationAccess {
         val associations: MutableMap<String, String> = initial.toMutableMap()
         val removedUris: MutableList<Collection<String>> = mutableListOf()
@@ -57,6 +59,7 @@ class MediaRepositoryFolderSnapshotTest {
         override fun get(mediaUri: String): String? = associations[mediaUri]
 
         override fun put(mediaUri: String, lyricsUri: String): Boolean {
+            if (!putSucceeds) return false
             associations[mediaUri] = lyricsUri
             return true
         }
@@ -220,7 +223,7 @@ class MediaRepositoryFolderSnapshotTest {
         assertTrue(mediaDao.currentItems().isEmpty())
         assertTrue(logged.any { it.contains("清理已移除文件夹的外部状态失败") })
 
-        assertTrue(repository.restoreRemovedFolder(snapshot!!))
+        assertEquals(FolderRestoreResult.RESTORED, repository.restoreRemovedFolder(snapshot!!))
         assertEquals(listOf(1L), folderDao.currentFolders().map { it.id })
         assertEquals(listOf(1L), mediaDao.currentItems().map { it.id })
         assertEquals(subtitle, subtitleStore.associations["content://media/1"])
@@ -293,7 +296,7 @@ class MediaRepositoryFolderSnapshotTest {
         val snapshot = repository.deleteFolder(1L)!!
         assertTrue(mediaDao.currentItems().isEmpty())
 
-        assertTrue(repository.restoreRemovedFolder(snapshot))
+        assertEquals(FolderRestoreResult.RESTORED, repository.restoreRemovedFolder(snapshot))
 
         assertEquals(listOf(1L), folderDao.currentFolders().map { it.id })
         val restoredItems = mediaDao.currentItems().associateBy { it.id }
@@ -306,7 +309,7 @@ class MediaRepositoryFolderSnapshotTest {
         assertEquals(mapOf("content://media/1" to subtitle), subtitleStore.associations)
         assertEquals(mapOf("content://media/1" to "content://lyrics/1.lrc"), lyricsStore.associations)
 
-        assertTrue("重复恢复应幂等成功", repository.restoreRemovedFolder(snapshot))
+        assertEquals("重复恢复应幂等成功", FolderRestoreResult.RESTORED, repository.restoreRemovedFolder(snapshot))
         assertEquals(setOf(1L, 2L), mediaDao.currentItems().map { it.id }.toSet())
         assertEquals(1, folderDao.currentFolders().size)
         assertEquals(setOf(1L), repository.tags.getTagIdsForMedia(listOf(1L))[1L])
@@ -332,7 +335,7 @@ class MediaRepositoryFolderSnapshotTest {
         val logged = mutableListOf<String>()
         AppLog.installWriterForTest(AppLogWriter { _, _, message, _ -> logged += message })
         try {
-            assertFalse(repository.restoreRemovedFolder(snapshot))
+            assertEquals(FolderRestoreResult.FAILED, repository.restoreRemovedFolder(snapshot))
         } finally {
             AppLog.installWriterForTest(null)
         }
@@ -360,8 +363,43 @@ class MediaRepositoryFolderSnapshotTest {
             ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 100L),
         )
 
-        assertTrue(repository.restoreRemovedFolder(snapshot))
+        assertEquals(FolderRestoreResult.RESTORED, repository.restoreRemovedFolder(snapshot))
         assertEquals(listOf(1L), folderDao.currentFolders().map { it.id })
         assertEquals(1L, mediaDao.currentItems().single().folderId)
+    }
+
+    @Test
+    fun restoreRemovedFolder_reports_incomplete_associations_when_writeback_fails() = runBlocking {
+        val mediaDao = FakeMediaItemDao(
+            listOf(makeMediaItem(id = 1L, folderId = 1L, uri = "content://media/1", relativePath = "ep1.mp4")),
+        )
+        val folderDao = FakeImportedFolderDao(
+            initial = listOf(
+                ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 100L),
+            ),
+            mediaDao = mediaDao,
+        )
+        val subtitleStore = FakeSubtitleStore(
+            initial = mapOf("content://media/1" to subtitle),
+            putSucceeds = false,
+        )
+        val repository = repository(folderDao, mediaDao, subtitleStore = subtitleStore)
+        val snapshot = repository.deleteFolder(1L)!!
+        assertTrue(mediaDao.currentItems().isEmpty())
+        assertTrue(subtitleStore.associations.isEmpty())
+
+        val logged = mutableListOf<String>()
+        AppLog.installWriterForTest(AppLogWriter { _, _, message, _ -> logged += message })
+        val result = try {
+            repository.restoreRemovedFolder(snapshot)
+        } finally {
+            AppLog.installWriterForTest(null)
+        }
+
+        assertEquals(FolderRestoreResult.ASSOCIATIONS_INCOMPLETE, result)
+        assertEquals(listOf(1L), folderDao.currentFolders().map { it.id })
+        assertEquals(listOf(1L), mediaDao.currentItems().map { it.id })
+        assertTrue("写回失败的关联保持未恢复", subtitleStore.associations.isEmpty())
+        assertTrue(logged.any { it.contains("恢复文件夹外挂关联部分失败 folderId=1") })
     }
 }

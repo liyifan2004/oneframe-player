@@ -3,4 +3,5 @@
     <string name="notice_undo_action">Undo</string>
     <string name="notice_undo_failed">Undo failed, data was not restored</string>
     <string name="notice_undo_failed_folder_not_empty">Undo failed: this folder has content added after the merge, so nothing was changed</string>
+    <string name="notice_undo_failed_tag_name_taken">Undo failed: a tag with the same name already exists, so nothing was changed</string>
 </resources>

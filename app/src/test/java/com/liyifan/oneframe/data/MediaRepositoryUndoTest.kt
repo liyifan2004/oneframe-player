@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、ApplicationProvider）、Room.inMemoryDatabaseBuilder、androidx.sqlite.db.SimpleSQLiteQuery、kotlinx.coroutines（runBlocking、Dispatchers、CoroutineScope、SupervisorJob）、test/testing（makeMediaItem）、主源码 data（MediaRepository、MediaLibraryDatabase、ImportedFolderEntity、MediaItemEntity、MediaItemDao、MediaResumeStateDao、TagDao、SubtitleAssociationAccess、LyricsAssociationAccess、RemovedMediaAssociationAccess、UndoSummaryStrings、AndroidUndoSummaryStrings）、data.undo（UndoRepository、UndoResult）与 domain.SubtitleAssociation
-[OUTPUT]: 导出 MediaRepositoryUndoTest（可逆方法合并到父级新父级与复用父级撤销恢复并生成含媒体数与目标名的摘要、批量可逆移除撤销与外挂关联保留及过期清理、可逆移除提交前记账使包装层副作用缺失仍能清理过期关联、可逆重置进度/已看/未看/隐藏撤销恢复、合并与移除中途失败整体回滚且无撤销记录且账本记录可无害修剪、删除文件夹事务失败回滚账本条目与目录、无变化短路不写撤销日志、旧公开方法直写不产生撤销记录、无运行中导入时 cancelImportFolders 返回 false、AndroidUndoSummaryStrings 资源解析）
+[OUTPUT]: 导出 MediaRepositoryUndoTest（可逆方法合并到父级新父级与复用父级撤销恢复并生成含媒体数与目标名的摘要、批量可逆移除撤销与外挂关联保留及过期清理、可逆移除提交前记账使包装层副作用缺失仍能清理过期关联、可逆重置进度/已看/未看/隐藏撤销恢复、批量隐藏写库影响 0 行时如实返回 0 且回滚不写撤销记录、合并与移除中途失败整体回滚且无撤销记录且账本记录可无害修剪、删除文件夹事务失败回滚账本条目与目录、无变化短路不写撤销日志、旧公开方法直写不产生撤销记录、无运行中导入时 cancelImportFolders 返回 false、AndroidUndoSummaryStrings 资源解析含标签撤销文案，17 个用例）
 [POS]: test/data 的 MediaRepository 撤销语义 Robolectric 内存 Room 集成测试。用真实 Room 事务、DAO 与 UndoRepository 验证 D1–D3 数据层可逆操作（…Reversible）的前像捕获、跨表恢复、软删除与失败原子性，并锁定旧公开方法不写撤销日志。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -349,6 +349,22 @@ class MediaRepositoryUndoTest {
     }
 
     @Test
+    fun hidden_batch_write_failure_returns_zero_and_rolls_back_without_undo_log() = runBlocking {
+        val folderId = insertFolder("Movies", "Movies")
+        val item = insertItem(folderId, "content://test/1", "one.mp4", "one.mp4", "")
+        val failingRepository = createRepository(
+            mediaItemDao = ZeroAffectSetHiddenDao(database.mediaItemDao()),
+            folderDao = database.importedFolderDao(),
+        )
+
+        assertEquals(0, failingRepository.setHiddenBatchReversible(listOf(item.id), hidden = true))
+
+        assertFalse("写库影响 0 行时事务回滚，不得改动数据", database.mediaItemDao().getById(item.id)!!.isHidden)
+        assertNull("写库影响 0 行不得写入撤销记录", undoRepository.pendingRecovery())
+        assertEquals(0, undoLogCount())
+    }
+
+    @Test
     fun merge_without_undo_repository_moves_children_into_existing_parent() = runBlocking {
         val parent = insertFolder("Movies", "Movies")
         val child = insertFolder("A", "Movies/A")
@@ -611,6 +627,14 @@ class MediaRepositoryUndoTest {
         assertTrue(strings.string(R.string.folder_removal_none_found).isNotBlank())
         assertTrue(strings.plural(R.plurals.folder_removal_success_format, 2, 2).contains("2"))
         assertTrue(strings.plural(R.plurals.folder_undo_merge_success_format, 1, 1, 3, "Movies").contains("3"))
+        val tagMergeSummary = String.format(
+            java.util.Locale.getDefault(),
+            strings.string(R.string.tag_undo_merge_success_format),
+            "来源",
+            "目标",
+        )
+        assertTrue(tagMergeSummary.contains("来源") && tagMergeSummary.contains("目标"))
+        assertTrue(strings.plural(R.plurals.tag_undo_delete_success_format, 2, "动作", 2).contains("动作"))
     }
 
     private suspend fun insertFolder(name: String, sourcePath: String, importedAt: Long = 10L): Long = database.importedFolderDao().insert(
@@ -732,6 +756,12 @@ class MediaRepositoryUndoTest {
         override suspend fun deleteFolderRow(folderId: Long) {
             error("delete folder boom")
         }
+    }
+
+    private class ZeroAffectSetHiddenDao(
+        private val delegate: MediaItemDao,
+    ) : MediaItemDao by delegate {
+        override suspend fun setHiddenBatch(ids: List<Long>, hidden: Boolean): Int = 0
     }
 
     private companion object {
