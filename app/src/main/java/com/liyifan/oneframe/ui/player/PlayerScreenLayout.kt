@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose animation（animateFloatAsState）、foundation（background/focusable/layout/windowInsetsPadding）、Material3 SnackbarHostState、runtime（Composable/CompositionLocalProvider/State/getValue/mutableStateOf/remember/setValue）、lifecycle.compose.collectAsStateWithLifecycle、ui（Alignment/Modifier/Color/LocalContext/LocalDensity/LocalLayoutDirection/HapticFeedback）、ui.focus（focusRequester/onFocusChanged）、ui.input.pointer、ui.semantics（clearAndSetSemantics/invisibleToUser/paneTitle/semantics）、Media3 Player、data（AppSettingsRepository/MediaItemEntity）、domain（LrcLine/ResolvedSubtitleStyle/RotationTransition/ScreenLayoutPolicy/SleepTimerState）、ui.components（AppSnackbarHost/appTopSafeInsets/rememberAppWindowSize/rememberTelevisionDevice/rememberTelevisionOrKeyboardInput/rememberTelevisionOverscanHorizontal/rememberTelevisionOverscanVertical）、ui.theme（AppPlayerLayout/AppSpacing/MediaOverlayTokens/Motion/Spacing/appColors）、R.string.player_rewind_seconds/player_forward_seconds、同包组件（PlayerPlaybackPolicies、PlayerKeyboardShortcuts、PlayerFoldLayout、PlayerGestureHost、PlayerOverlays、PlayerVideoSurfaceLayer、PlayerPersistentChrome、PlayerOverlayLayers、PlayerScreenControlLayers、PlayerScreenAudioLayer、PlayerScreenFocusEffects、PlayerScreenFeedbackEffects、PlayerScreenKeyEventModifier、PlayerScreenTabletopControls、PlayerScreenErrorState、PlayerScreenChromeLabels、PlayerBottomChrome、PlayerGestureHud、PlayerSpeedGuideOverlay、PlayerSpeedLockRing）与 ui.player.gesture.PlayerGestureUiState、rotation.playerRotationTransition、kotlin.math.abs
+[INPUT]: 依赖 Compose animation（animateFloatAsState）、foundation（background/focusable/layout/windowInsetsPadding）、Material3 SnackbarHostState、runtime（Composable/CompositionLocalProvider/State/getValue/mutableStateOf/remember/setValue）、lifecycle.compose.collectAsStateWithLifecycle、ui（Alignment/Modifier/Color/LocalContext/LocalDensity/LocalLayoutDirection/LocalResources/HapticFeedback）、ui.focus（focusRequester/onFocusChanged）、ui.input.pointer、ui.semantics（clearAndSetSemantics/invisibleToUser/paneTitle/semantics）、Media3 Player、data（AppSettingsRepository/MediaItemEntity）、domain（LrcLine/ResolvedSubtitleStyle/RotationTransition/ScreenLayoutPolicy/SleepTimerState）、ui.components（AppSnackbarHost/appTopSafeInsets/rememberAppWindowSize/rememberTelevisionDevice/rememberTelevisionOrKeyboardInput/rememberTelevisionOverscanHorizontal/rememberTelevisionOverscanVertical）、ui.theme（AppPlayerLayout/AppSpacing/MediaOverlayTokens/Motion/Spacing/appColors）、R.string.player_rewind_seconds/player_forward_seconds、同包组件（PlayerPlaybackPolicies、PlayerKeyboardShortcuts、PlayerFoldLayout、PlayerGestureHost、PlayerOverlays、PlayerVideoSurfaceLayer、PlayerPersistentChrome、PlayerOverlayLayers、PlayerScreenControlLayers、PlayerScreenAudioLayer、PlayerScreenFocusEffects、PlayerScreenFeedbackEffects、PlayerScreenKeyEventModifier、PlayerScreenTabletopControls、PlayerScreenErrorState、PlayerScreenChromeLabels、PlayerBottomChrome、PlayerGestureHud、PlayerSpeedGuideOverlay、PlayerSpeedLockRing）与 ui.player.gesture.PlayerGestureUiState、rotation.playerRotationTransition、kotlin.math.abs
 [OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（追加 gestureStepSeekEnabled 参数）与 internal GestureHintItem/gestureHintItems 纯规则
 [POS]: ui/player 的播放页编排层。读取窗口尺寸、折叠姿态与 rotationTransition 设置，维护派生显隐状态、底部控制层展开动画状态与 tabletop 放置状态，并以普通 Compose 状态持有手势状态、引导可见性与锁定倍速释放入口（不进 listSaver），把 PlayerGestureUiState 驱动为累计位移 HUD、临时倍速 HUD、倍速引导、下划锁定圆环与常驻锁定倍速胶囊，PlayerGestureHost 经随 itemId+uri 重建的 itemUi 在换条目时重置手势引擎；在手势离开逐秒位移/累加相位时经 LiveAnnouncementNode 单次播报累计位移；装配焦点/弹层回归、手势提示、Snackbar 分流、错误移除状态与键盘事件副作用，并组装视频表面、手势层、音频层、控制层、常驻标题与浮层宿主；锁定倍速胶囊置顶栏下方右上角并位于锁定捕获层之上，控件或触控锁定后仍可点击解除；根容器挂载 playerRotationTransition 把翻转过渡开始/结束写入 PlayerScreenState，开启常驻进度条时底部控制层常驻并按 controlsShown 驱动同一进度条展开收回；副作用与视觉实现下沉到同包各层文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -38,6 +38,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.paneTitle
@@ -161,6 +162,7 @@ internal fun PlayerScreenLayout(
     var seekEndAnnouncement by remember { mutableStateOf("") }
     var seekEndAnnouncementRevision by remember { mutableStateOf(0) }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val layoutDirection = LocalLayoutDirection.current
     val reenterExternalUrlFocusRequester = LocalReenterExternalUrlTriggerFocusRequester.current
     val errorState = rememberPlayerErrorMessageState(item, mediaRemovalState, ui)
@@ -416,7 +418,7 @@ internal fun PlayerScreenLayout(
                         previousAccumulatedMs = gestureUiState.seekAccumulatedMs,
                     )
                     if (announcementSeconds != null) {
-                        seekEndAnnouncement = context.getString(
+                        seekEndAnnouncement = resources.getString(
                             if (announcementSeconds < 0) {
                                 R.string.player_rewind_seconds
                             } else {
