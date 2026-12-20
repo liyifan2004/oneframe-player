@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、Compose ui.unit.dp、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 update.UpdateUiState、update.shouldAnnounceUpdateStatusInCard、ui.update 的 updateBannerTopOffset/updateBannerSearchInputHeight/updateBannerFolderActionRowHeight 与 ui.navigation.Routes，以及 ui/update/UpdatePrompt.kt、ui/navigation/AppTopBarObstruction.kt、ui/components/AppWindowInsets.kt、AppTopBar.kt、AppTopBarMetrics.kt 源码
-[OUTPUT]: 导出 UpdateBannerLayoutGateTest（全局横幅与设置卡单源 liveRegion 判定；按 Search/Folder/带副标题/普通路由计算横幅偏移、目录路由叠加动态遮挡高度且 TV 纵向过扫描只由 appTopSafeInsets 叠加一次的纯规则；按字体倍率动态计算搜索输入框高度（1.0× 72dp、1.5× 86dp、2.0× 104dp 与 <1.0×/NaN/Infinity/负值兜底）的纯规则及调用方以 fontScale=1f 基准行高避免重复缩放的源码门禁；resolveGlobalBannerVisible 在播放页隐藏全局横幅的纯规则；横幅读取 CurrentAppRoute.route、AppTopBarObstruction.extraHeightDp 与 token 高度并共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁；错误提示中性样式与离开界面自动清理瞬时错误源码门禁，8 个用例）
-[POS]: test/ui/update 的更新提示布局与无障碍门禁。防止横幅与设置卡同时播报同一状态，锁定横幅按当前路由与字体倍率准确避开搜索输入框、目录副标题顶栏、第二操作行与目录动态顶栏遮挡、带副标题页面且不重复叠加 TV 过扫描，播放页不叠加全局横幅遮挡画面与拦截点击，并锁定横幅/设置卡错误提示使用中性 textSecondary 样式、离开界面自动清除瞬时错误以及搜索输入框避让高度不重复乘 fontScale。
+[OUTPUT]: 导出 UpdateBannerLayoutGateTest（全局横幅与设置卡单源 liveRegion 判定；按 Search/Folder/带副标题/普通路由计算横幅偏移、目录路由叠加动态遮挡高度且 TV 纵向过扫描只由 appTopSafeInsets 叠加一次的纯规则；按字体倍率动态计算搜索输入框高度（1.0× 72dp、1.5× 86dp、2.0× 104dp 与 <1.0×/NaN/Infinity/负值兜底）的纯规则及调用方以 fontScale=1f 基准行高避免重复缩放的源码门禁；resolveGlobalBannerVisible 在播放页隐藏全局横幅的纯规则；横幅读取 CurrentAppRoute.route、AppTopBarObstruction.extraHeightDp 与 token 高度并共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁；错误提示中性样式与离开界面自动清理瞬时错误源码门禁；横幅进出场使用 Motion.Enter/Motion.Exit 与 short/micro spring 位移 token 且无 tween/MotionDuration/MotionEasing 源码门禁，9 个用例）
+[POS]: test/ui/update 的更新提示布局与无障碍门禁。防止横幅与设置卡同时播报同一状态，锁定横幅按当前路由与字体倍率准确避开搜索输入框、目录副标题顶栏、第二操作行与目录动态顶栏遮挡、带副标题页面且不重复叠加 TV 过扫描，播放页不叠加全局横幅遮挡画面与拦截点击，并锁定横幅/设置卡错误提示使用中性 textSecondary 样式、离开界面自动清除瞬时错误以及搜索输入框避让高度不重复乘 fontScale；同时锁定横幅进出场使用 Motion.Enter/Motion.Exit 与 short/micro spring 位移 token（绑定 offsetY 像素变量而非整条高度）且无 tween/MotionDuration/MotionEasing。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -383,6 +383,47 @@ class UpdateBannerLayoutGateTest {
             "关闭横幅时同时清除瞬时错误",
             update.contains("updateManager.clearTransientError()") &&
                 update.contains("dismissedKey = currentKey"),
+        )
+    }
+
+    @Test
+    fun banner_enter_exit_uses_motion_tokens_without_tween() {
+        val update = codeOf("ui/update/UpdatePrompt.kt")
+        val host = update.substring(
+            update.indexOf("fun UpdateStatusBannerHost("),
+            update.indexOf("internal fun resolveGlobalBannerVisible("),
+        )
+        val enterSlide = Regex(
+            """slideInVertically\(animationSpec = Motion\.shortSpring<IntOffset>\(\)\)\s*\{\s*bannerEnterOffsetPx\s*\}""",
+        )
+        val exitSlide = Regex(
+            """slideOutVertically\(animationSpec = Motion\.microSpring<IntOffset>\(\)\)\s*\{\s*bannerExitOffsetPx\s*\}""",
+        )
+        assertTrue(
+            "横幅进入必须淡入并用 Motion.Enter 与 Motion.shortSpring 位移，且 lambda 绑定 offsetY 变量",
+            host.contains("fadeIn(animationSpec = Motion.Enter.spec)") &&
+                host.contains(
+                    "val bannerEnterOffsetPx = remember(density) { with(density) { Motion.Enter.offsetY.roundToPx() } }",
+                ) &&
+                enterSlide.containsMatchIn(host),
+        )
+        assertTrue(
+            "横幅退出必须淡出并用 Motion.Exit 与 Motion.microSpring 位移，且 lambda 绑定 offsetY 变量",
+            host.contains("fadeOut(animationSpec = Motion.Exit.spec)") &&
+                host.contains(
+                    "val bannerExitOffsetPx = remember(density) { with(density) { Motion.Exit.offsetY.roundToPx() } }",
+                ) &&
+                exitSlide.containsMatchIn(host),
+        )
+        assertFalse(
+            "横幅进出场位移不得再使用整条横幅高度的 -it",
+            host.contains("-it"),
+        )
+        assertFalse(
+            "横幅动效不得再使用 tween、MotionDuration 或 MotionEasing",
+            update.contains("tween(") ||
+                update.contains("MotionDuration.") ||
+                update.contains("MotionEasing."),
         )
     }
 }
