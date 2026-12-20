@@ -216,60 +216,93 @@ internal fun PlayerSettingsDivider() {
 }
 
 @Composable
+private fun PlayerSettingsRowDescription(description: String) {
+    Spacer(Modifier.height(Spacing.s4))
+    Text(
+        text = description,
+        style = AppTextStyles.caption,
+        color = appDesignPalette.textSecondary,
+    )
+}
+
+private fun Modifier.playerSettingsRowStateDescription(stateDescription: String?): Modifier = if (stateDescription == null) {
+    this
+} else {
+    semantics { this.stateDescription = stateDescription }
+}
+
+internal data class PlayerSettingsRowSlots(
+    val headerTrailing: (@Composable () -> Unit)? = null,
+    val below: (@Composable () -> Unit)? = null,
+    val trailing: (@Composable () -> Unit)? = null,
+)
+
+internal data class PlayerSettingsRowClick(
+    val onClick: () -> Unit,
+    val onClickLabel: String,
+    val stateDescription: String? = null,
+)
+
+@Composable
 internal fun PlayerSettingsRowFrame(
     title: String,
     description: String?,
-    modifier: Modifier = Modifier,
-    headerTrailing: (@Composable () -> Unit)? = null,
-    below: (@Composable () -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
+    click: PlayerSettingsRowClick? = null,
+    slots: PlayerSettingsRowSlots = PlayerSettingsRowSlots(),
 ) {
     val palette = appDesignPalette
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = AppComponentTokens.TouchTarget)
-            .padding(horizontal = Spacing.s16, vertical = Spacing.s12),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+    val content: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .heightIn(min = AppComponentTokens.TouchTarget)
+                .padding(horizontal = Spacing.s16, vertical = Spacing.s12),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = title,
-                        style = AppTextStyles.item,
-                        color = palette.textPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (headerTrailing != null) {
-                        headerTrailing()
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = title,
+                            style = AppTextStyles.item,
+                            color = palette.textPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        slots.headerTrailing?.invoke()
+                    }
+                    if (!description.isNullOrBlank()) {
+                        PlayerSettingsRowDescription(description)
                     }
                 }
-                if (!description.isNullOrBlank()) {
-                    Spacer(Modifier.height(Spacing.s4))
-                    Text(
-                        text = description,
-                        style = AppTextStyles.caption,
-                        color = palette.textSecondary,
-                    )
+                slots.trailing?.let { trailing ->
+                    Spacer(Modifier.width(Spacing.s12))
+                    trailing()
                 }
             }
-            if (trailing != null) {
-                Spacer(Modifier.width(Spacing.s12))
-                trailing()
+            slots.below?.let { below ->
+                Spacer(Modifier.height(Spacing.s8))
+                below()
             }
         }
-        if (below != null) {
-            Spacer(Modifier.height(Spacing.s8))
-            below()
-        }
+    }
+    if (click == null) {
+        content()
+    } else {
+        AppClickableSurface(
+            onClick = click.onClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .playerSettingsRowStateDescription(click.stateDescription),
+            shape = RectangleShape,
+            color = palette.surface,
+            contentColor = palette.textPrimary,
+            focusCornerRadius = AppRadii.control,
+            onClickLabel = click.onClickLabel,
+            content = content,
+        )
     }
 }
 
@@ -280,13 +313,19 @@ internal fun PlayerSettingsSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    PlayerSettingsRowFrame(title = title, description = description) {
-        AppSwitch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            contentDescription = title,
-        )
-    }
+    PlayerSettingsRowFrame(
+        title = title,
+        description = description,
+        slots = PlayerSettingsRowSlots(
+            trailing = {
+                AppSwitch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    contentDescription = title,
+                )
+            },
+        ),
+    )
 }
 
 @Composable
@@ -298,22 +337,24 @@ internal fun PlayerSettingsSliderRow(
     PlayerSettingsRowFrame(
         title = spec.title,
         description = spec.description,
-        headerTrailing = {
-            Spacer(Modifier.width(Spacing.s8))
-            Text(
-                text = spec.valueLabel,
-                style = AppTextStyles.item.tabular(),
-                color = palette.textPrimary,
-            )
-        },
-        below = {
-            AppSlider(
-                value = spec.value,
-                onValueChange = onValueChange,
-                modifier = Modifier.fillMaxWidth(),
-                options = spec.options,
-            )
-        },
+        slots = PlayerSettingsRowSlots(
+            headerTrailing = {
+                Spacer(Modifier.width(Spacing.s8))
+                Text(
+                    text = spec.valueLabel,
+                    style = AppTextStyles.item.tabular(),
+                    color = palette.textPrimary,
+                )
+            },
+            below = {
+                AppSlider(
+                    value = spec.value,
+                    onValueChange = onValueChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    options = spec.options,
+                )
+            },
+        ),
     )
 }
 
@@ -328,26 +369,28 @@ internal fun <T> PlayerSettingsSegmentedRow(
     PlayerSettingsRowFrame(
         title = title,
         description = description,
-        below = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max)
-                    .selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            ) {
-                options.forEach { option ->
-                    ChoiceChip(
-                        text = option.label,
-                        selected = option.value == selected,
-                        onClick = { onSelect(option.value) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    )
+        slots = PlayerSettingsRowSlots(
+            below = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
+                        .selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                ) {
+                    options.forEach { option ->
+                        ChoiceChip(
+                            text = option.label,
+                            selected = option.value == selected,
+                            onClick = { onSelect(option.value) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                    }
                 }
-            }
-        },
+            },
+        ),
     )
 }
 
@@ -358,18 +401,11 @@ private fun PlayerSettingsActionRow(
     onClick: () -> Unit,
 ) {
     val palette = appDesignPalette
-    AppClickableSurface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RectangleShape,
-        color = palette.surface,
-        contentColor = palette.textPrimary,
-        focusCornerRadius = AppRadii.control,
-        onClickLabel = title,
-    ) {
-        PlayerSettingsRowFrame(
-            title = title,
-            description = description,
+    PlayerSettingsRowFrame(
+        title = title,
+        description = description,
+        click = PlayerSettingsRowClick(onClick = onClick, onClickLabel = title),
+        slots = PlayerSettingsRowSlots(
             trailing = {
                 Icon(
                     imageVector = AppIcons.ChevronRight,
@@ -378,8 +414,8 @@ private fun PlayerSettingsActionRow(
                     modifier = Modifier.size(AppIconSize.control),
                 )
             },
-        )
-    }
+        ),
+    )
 }
 
 @Composable
@@ -421,13 +457,16 @@ private fun PlayerPictureSection(
             PlayerSettingsRowFrame(
                 title = stringResource(R.string.player_settings_brightness_follow_system_title),
                 description = stringResource(R.string.player_settings_brightness_follow_system_hint),
-            ) {
-                AppButton(
-                    text = stringResource(R.string.player_follow_system_brightness),
-                    onClick = followSystem,
-                    variant = AppButtonVariant.Ghost,
-                )
-            }
+                slots = PlayerSettingsRowSlots(
+                    trailing = {
+                        AppButton(
+                            text = stringResource(R.string.player_follow_system_brightness),
+                            onClick = followSystem,
+                            variant = AppButtonVariant.Ghost,
+                        )
+                    },
+                ),
+            )
         }
     }
 }
@@ -504,20 +543,15 @@ private fun PlayerMediaInfoToggleRow(
     onClick: () -> Unit,
 ) {
     val palette = appDesignPalette
-    AppClickableSurface(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { this.stateDescription = stateDescription },
-        shape = RectangleShape,
-        color = palette.surface,
-        contentColor = palette.textPrimary,
-        focusCornerRadius = AppRadii.control,
-        onClickLabel = onClickLabel,
-    ) {
-        PlayerSettingsRowFrame(
-            title = title,
-            description = null,
+    PlayerSettingsRowFrame(
+        title = title,
+        description = null,
+        click = PlayerSettingsRowClick(
+            onClick = onClick,
+            onClickLabel = onClickLabel,
+            stateDescription = stateDescription,
+        ),
+        slots = PlayerSettingsRowSlots(
             trailing = {
                 Icon(
                     imageVector = AppIcons.ChevronRight,
@@ -528,8 +562,8 @@ private fun PlayerMediaInfoToggleRow(
                         .graphicsLayer { rotationZ = if (expanded) 90f else 0f },
                 )
             },
-        )
-    }
+        ),
+    )
 }
 
 @Composable
