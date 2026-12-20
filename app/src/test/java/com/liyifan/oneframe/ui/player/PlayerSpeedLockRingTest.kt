@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、android.content.Context、R.string.player_speed_lock_ring_*、Compose runtime mutableStateOf、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、assert、getUnclippedBoundsInRoot、SemanticsMatcher）、Compose ui（geometry.Offset、Density、LocalDensity、semantics.ProgressBarRangeInfo、SemanticsProperties）、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、主源码 PlayerSpeedLockRing、SPEED_LOCK_HOLD_MS 与 testing.DebugVariantComposeUiRule、JUnit RuleChain
-[OUTPUT]: 导出 PlayerSpeedLockRingTest（progress 为 0 或 visible 为 false 时不存在、未锁定态显示「继续下划」并暴露 progressBarRangeInfo、progress 变化更新圆环语义、locked 填满并隐藏提示且在 600ms 停留后淡出、圆环位于手指正下方并水平居中于 xPx，5 个用例）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、android.content.Context、R.string.player_speed_lock_ring_*、Compose runtime mutableStateOf、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、assert、assertExists、assertDoesNotExist、getUnclippedBoundsInRoot、SemanticsMatcher）、Compose ui（geometry.Offset、Density、LocalDensity、semantics.ProgressBarRangeInfo、SemanticsProperties）、ui.player.gesture.PlayerGestureUiState、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、主源码 PlayerSpeedLockRing、PlayerGestureLockRingHost、SPEED_LOCK_HOLD_MS 与 testing.DebugVariantComposeUiRule、JUnit RuleChain
+[OUTPUT]: 导出 PlayerSpeedLockRingTest（progress 为 0 或 visible 为 false 时不存在、未锁定态显示「继续下划」并暴露 progressBarRangeInfo、progress 变化更新圆环语义、locked 填满并隐藏提示且在 600ms 停留后淡出、圆环位于手指正下方并水平居中于 xPx、PlayerGestureLockRingHost 锁定完成相位保留闭合展示并复用最后一帧手指位置，6 个用例）
 [POS]: test/ui/player 的下划锁定圆环 Robolectric + Compose UI 测试，锁定圆环资源文案语义、提示文案与锁定停留淡出时长，并验证圆环锚点在手指正下方。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -27,6 +27,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
+import com.liyifan.oneframe.ui.player.gesture.PlayerGestureUiState
 import com.liyifan.oneframe.ui.theme.AppAccentId
 import com.liyifan.oneframe.ui.theme.AppDesignSelection
 import com.liyifan.oneframe.ui.theme.AppThemeMode
@@ -53,6 +54,10 @@ class PlayerSpeedLockRingTest {
     private val continueHint: String
         get() = ApplicationProvider.getApplicationContext<Context>()
             .getString(R.string.player_speed_lock_ring_continue_hint)
+
+    private val lockedStateLabel: String
+        get() = ApplicationProvider.getApplicationContext<Context>()
+            .getString(R.string.player_speed_lock_ring_locked_state)
 
     @get:Rule
     val ruleChain: RuleChain = RuleChain.outerRule(DebugVariantComposeUiRule).around(composeRule)
@@ -157,5 +162,57 @@ class PlayerSpeedLockRingTest {
         val fingerYDp = with(density) { yPx.toDp().value }
         assertEquals(expectedCenterXDp, centerXDp, 0.5f)
         assertTrue("圆环应位于手指下方", bounds.top.value > fingerYDp)
+    }
+
+    @Test
+    fun lock_ring_host_renders_locked_completion_after_pointer_clears() {
+        val state = mutableStateOf(
+            PlayerGestureUiState(
+                phase = PlayerGestureUiState.Phase.SPEED_ADJUST,
+                temporarySpeed = 2f,
+                lockProgress = 0.6f,
+                lockCompleted = false,
+                pointerXPx = 200f,
+                pointerYPx = 300f,
+            ),
+        )
+        composeRule.setContent {
+            capturedDensity = LocalDensity.current
+            OneFrameTheme(selection = AppDesignSelection(AppThemeMode.DARK, AppAccentId.AMBER)) {
+                PlayerGestureLockRingHost(gestureState = state.value)
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(continueHint).assertExists()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread {
+            state.value = PlayerGestureUiState(
+                phase = PlayerGestureUiState.Phase.SPEED_LOCKED,
+                lockProgress = 1f,
+                lockCompleted = true,
+                lockedSpeed = 2f,
+            )
+            Snapshot.sendApplyNotifications()
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithText(continueHint).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(ringLabel)
+            .assertExists()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, lockedStateLabel))
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ProgressBarRangeInfo,
+                    ProgressBarRangeInfo(1f, 0f..1f),
+                ),
+            )
+        val density = requireNotNull(capturedDensity)
+        val bounds = composeRule.onNodeWithContentDescription(ringLabel).getUnclippedBoundsInRoot()
+        val centerXDp = (bounds.left.value + bounds.right.value) / 2f
+        val expectedCenterXDp = with(density) { 200f.toDp().value }
+        assertEquals("锁定闭合圆环沿用最后一帧手指位置", expectedCenterXDp, centerXDp, 0.5f)
+        composeRule.mainClock.advanceTimeBy(SPEED_LOCK_HOLD_MS / 2L)
+        composeRule.onNodeWithContentDescription(ringLabel).assertExists()
+        composeRule.mainClock.advanceTimeBy(SPEED_LOCK_HOLD_MS + 600L)
+        composeRule.onNodeWithContentDescription(ringLabel).assertDoesNotExist()
     }
 }

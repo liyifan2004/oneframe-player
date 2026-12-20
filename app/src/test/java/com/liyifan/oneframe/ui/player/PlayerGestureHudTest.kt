@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、android.content.Context、R.string.player_locked_speed_pill_hint、Compose runtime mutableStateOf、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithContentDescription、assertExists、assertDoesNotExist、assertHasClickAction、performClick）、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、主源码 PlayerSeekAccumulationHud、PlayerTemporarySpeedHud、PlayerLockedSpeedPill、formatSeekAccumulation、formatSpeedMultiplier 与 testing.DebugVariantComposeUiRule、JUnit RuleChain
-[OUTPUT]: 导出 PlayerGestureHudTest（位移 HUD 负号 U+2212 与正号格式、不可见时不显示；临时倍速 HUD 一位小数格式；锁定倍速胶囊 speed 为 null 时不显示、非空时显示等宽胶囊并点击触发取消回调；提示文案经字符串资源读取；纯格式化函数断言，6 个用例）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、android.content.Context、R.string.player_locked_speed_pill_hint、Compose runtime mutableStateOf、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithContentDescription、assert、assertExists、assertDoesNotExist、assertHasClickAction、performClick、SemanticsMatcher）、Compose ui SemanticsProperties、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、主源码 PlayerSeekAccumulationHud、PlayerTemporarySpeedHud、PlayerLockedSpeedPill、formatSeekAccumulation、formatSpeedMultiplier 与 testing.DebugVariantComposeUiRule、JUnit RuleChain
+[OUTPUT]: 导出 PlayerGestureHudTest（位移 HUD 负号 U+2212 与正号格式、不可见时不显示；位移 HUD 不声明 liveRegion；临时倍速 HUD 一位小数格式；锁定倍速胶囊 speed 为 null 时不显示、非空时显示等宽胶囊并点击触发取消回调；提示文案经字符串资源读取；纯格式化函数断言，7 个用例）
 [POS]: test/ui/player 的手势 HUD 纯展示组件 Robolectric + Compose UI 测试。锁定位移、临时倍速与锁定倍速胶囊的文案格式、可见性与点击回调，不依赖截图。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,6 +11,9 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -82,6 +85,17 @@ class PlayerGestureHudTest {
         state.value = false to 7_000L
         composeRule.waitForIdle()
         composeRule.onNodeWithText("+7s").assertDoesNotExist()
+    }
+
+    @Test
+    fun seek_hud_does_not_declare_live_region() {
+        val state = setSeekHud(visible = true, accumulatedMs = -1_000L)
+        composeRule.onNodeWithText("\u22121s")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+        state.value = true to -2_000L
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("\u22122s")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
     }
 
     @Test

@@ -1,25 +1,40 @@
 /*
-[INPUT]: 依赖 Compose runtime.Composable、ui.res.stringResource、domain（AppSettings、PlaybackSpeedPolicy、RotationTransition、SettingsCodec）、ui.components（AppButton、AppButtonVariant）、ui.notice（AppNotice、LocalAppNoticeController）、与同包 PlayerSettingsSection、PlayerSettingsDivider、PlayerSettingsRowFrame、PlayerSettingsSwitchRow、PlayerSettingsSegmentedRow、PlayerSettingsSegment、PlayerSettingsCallbacks 及 R.string 的 player_settings_gesture_*、player_settings_long_press_*、player_settings_rotation_*、settings_gesture_*、settings_long_press_*、settings_double_tap_*、settings_seconds_format 资源
+[INPUT]: 依赖 Compose（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue；foundation.layout.Column/fillMaxWidth/padding；Material3.Text）、ui.res.stringResource、ui.semantics（mergeDescendants/liveRegion）、domain（AppSettings、InteractionTiming、PlaybackSpeedPolicy、RotationTransition、SettingsCodec）、ui.components（AppButton、AppButtonVariant）、ui.theme（AppTextStyles、Spacing、appDesignPalette）、与同包 PlayerSettingsSection、PlayerSettingsDivider、PlayerSettingsRowFrame、PlayerSettingsSwitchRow、PlayerSettingsSegmentedRow、PlayerSettingsSegment、PlayerSettingsCallbacks 及 R.string 的 player_settings_gesture_*、player_settings_long_press_*、player_settings_rotation_*、settings_gesture_*、settings_long_press_*、settings_double_tap_*、settings_seconds_format 资源
 [OUTPUT]: 导出 internal 可组合 PlayerGestureSection（播放设置面板的手势分区）与文件内私有 PlayerGestureTuningRows、PlayerGestureGuideResetRow
-[POS]: ui/player 播放设置面板的手势分区，由 PlayerSettingsSheetContent 调用：四个手势开关、长按倍速档位、双击快进步长、旋转过渡分段与重置手势引导按钮，全部内联展开并经统一提示通道反馈重置结果。
+[POS]: ui/player 播放设置面板的手势分区，由 PlayerSettingsSheetContent 调用：四个手势开关、长按倍速档位、双击快进步长、旋转过渡分段与重置手势引导按钮，全部内联展开；重置结果在按钮行下方以面板内联文字反馈约 2 秒并声明 polite liveRegion，避免被播放设置弹层窗口遮挡。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppSettings
+import com.liyifan.oneframe.domain.InteractionTiming
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.RotationTransition
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.ui.components.AppButton
 import com.liyifan.oneframe.ui.components.AppButtonVariant
-import com.liyifan.oneframe.ui.notice.AppNotice
-import com.liyifan.oneframe.ui.notice.LocalAppNoticeController
+import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appDesignPalette
+import kotlinx.coroutines.delay
 
-private const val GUIDE_RESET_NOTICE_ID = "player_settings_gesture_guide_reset"
 private const val MILLIS_PER_SECOND: Long = 1000L
 
 @Composable
@@ -114,24 +129,39 @@ private fun PlayerGestureTuningRows(
 
 @Composable
 private fun PlayerGestureGuideResetRow(onReset: () -> Unit) {
-    val noticeController = LocalAppNoticeController.current
     val resetNotice = stringResource(R.string.player_settings_gesture_guide_reset_notice)
-    PlayerSettingsRowFrame(
-        title = stringResource(R.string.player_settings_gesture_guide_reset_title),
-        description = stringResource(R.string.player_settings_gesture_guide_reset_desc),
-    ) {
-        AppButton(
-            text = stringResource(R.string.player_settings_gesture_guide_reset_action),
-            onClick = {
-                onReset()
-                noticeController.post(
-                    AppNotice.plain(
-                        id = GUIDE_RESET_NOTICE_ID,
-                        text = resetNotice,
-                    ),
-                )
-            },
-            variant = AppButtonVariant.Ghost,
-        )
+    var noticeVisible by remember { mutableStateOf(false) }
+    var noticeRevision by remember { mutableStateOf(0) }
+    LaunchedEffect(noticeRevision) {
+        if (noticeRevision == 0) return@LaunchedEffect
+        noticeVisible = true
+        delay(InteractionTiming.GestureGuideResetNoticeMs)
+        noticeVisible = false
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        PlayerSettingsRowFrame(
+            title = stringResource(R.string.player_settings_gesture_guide_reset_title),
+            description = stringResource(R.string.player_settings_gesture_guide_reset_desc),
+        ) {
+            AppButton(
+                text = stringResource(R.string.player_settings_gesture_guide_reset_action),
+                onClick = {
+                    onReset()
+                    noticeRevision++
+                },
+                variant = AppButtonVariant.Ghost,
+            )
+        }
+        if (noticeVisible) {
+            Text(
+                text = resetNotice,
+                style = AppTextStyles.caption,
+                color = appDesignPalette.textSecondary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = Spacing.s16, end = Spacing.s16, bottom = Spacing.s12)
+                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            )
+        }
     }
 }

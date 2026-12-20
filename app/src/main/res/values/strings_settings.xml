@@ -85,8 +85,8 @@
     <string name="settings_speed_scope_current">仅当前音视频</string>
     <string name="settings_speed_scope_global">全局记住倍速</string>
 
-    <string name="settings_double_tap_title">双击快进 / 快退步长</string>
-    <string name="settings_double_tap_subtitle">播放器画面左右两侧双击跳转的时长</string>
+    <string name="settings_double_tap_title">双击快进步长</string>
+    <string name="settings_double_tap_subtitle">画面右侧双击快进的时长，快退固定 5 秒</string>
 
     <string name="settings_resume_rewind_title">续播回退</string>
     <string name="settings_resume_rewind_subtitle">继续播放时向前回退几秒，默认关闭（0 秒），避免错过上次停下的位置</string>

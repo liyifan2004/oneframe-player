@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.pm.ActivityInfo、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、SideEffect、remember）、Media3（Player、VideoSize）、domain（AppSettings、PipAspectPolicy、PlaybackSpeedPolicy、PlayerLockPolicy、PlayerOrientationOption）、playback.PlaybackEngine 与 ui.components（appWindowSize、isTelevisionUi）；依赖同包 canApplyPlayerOrientation、PipModeState、PlayerScreenState、PlayerItemState
+[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.pm.ActivityInfo、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、SideEffect、remember）、Media3（Player、VideoSize）、domain（AppSettings、PipAspectPolicy、PlaybackSpeedPolicy、PlayerLockPolicy、PlayerOrientationOption）、playback.PlaybackEngine 与 ui.components（AppWindowSize、isTelevisionUi、rememberAppWindowSize）；依赖同包 canApplyPlayerOrientation、PipModeState、PlayerScreenState、PlayerItemState
 [OUTPUT]: 导出 internal 可组合 PlayerOrientationEffects（含会话方向覆盖参数）、PlayerVideoPipEffects、AccessibilityTouchExplorationEffect、PlayerPipTransitionEffect 与 PlayerEngineEffects
-[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 记录初始方向并在 dispose 恢复，经 SideEffect 在组合应用阶段同步写入方向偏好：经 canApplyPlayerOrientation 统一判定紧凑手机、非 TV、非多窗口且非 PiP 才应用设置方向，不可应用时若当前方向非 SCREEN_ORIENTATION_UNSPECIFIED 则显式恢复为 UNSPECIFIED 清除方向锁定，会话覆盖（仅本次横竖屏切换）优先于设置并随 ViewModel 配置重建保持；PlayerVideoPipEffects 监听 VideoSize 仅更新 PipModeState 宽高比（完整 PiP 参数与动作统一由 MainActivity 刷新），非视频分支清理；AccessibilityTouchExplorationEffect 监听触摸探索；PiP 进出经状态意图方法收起弹层/隐藏控制层/解锁；均衡器恢复与播放中绑定经 PlaybackEngine 挂起接口在 IO 线程执行后经 setter 写入 UI 状态，不阻塞主线程。
+[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 记录初始方向并在 dispose 恢复，经 DisposableEffect 在组合应用阶段同步写入方向偏好并以 rememberAppWindowSize 的宽高为 key，使声明 configChanges 后分屏/折叠屏尺寸变化重新判定：经 canApplyPlayerOrientation 统一判定紧凑手机、非 TV、非多窗口且非 PiP 才应用设置方向，不可应用时若当前方向非 SCREEN_ORIENTATION_UNSPECIFIED 则显式恢复为 UNSPECIFIED 清除方向锁定，会话覆盖（仅本次横竖屏切换）优先于设置并随 ViewModel 配置重建保持；PlayerVideoPipEffects 监听 VideoSize 仅更新 PipModeState 宽高比（完整 PiP 参数与动作统一由 MainActivity 刷新），非视频分支清理；AccessibilityTouchExplorationEffect 监听触摸探索；PiP 进出经状态意图方法收起弹层/隐藏控制层/解锁；均衡器恢复与播放中绑定经 PlaybackEngine 挂起接口在 IO 线程执行后经 setter 写入 UI 状态，不阻塞主线程。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,8 +26,9 @@ import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.domain.PlayerOrientationOption
 import com.liyifan.oneframe.playback.PlaybackEngine
-import com.liyifan.oneframe.ui.components.appWindowSize
+import com.liyifan.oneframe.ui.components.AppWindowSize
 import com.liyifan.oneframe.ui.components.isTelevisionUi
+import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 
 @Composable
 internal fun PlayerOrientationEffects(
@@ -36,6 +37,7 @@ internal fun PlayerOrientationEffects(
     isInPip: Boolean,
     sessionOverride: Int? = null,
 ) {
+    val windowSize = rememberAppWindowSize()
     DisposableEffect(activity) {
         val targetActivity = activity
         val initialOrientation = targetActivity?.requestedOrientation
@@ -54,9 +56,9 @@ internal fun PlayerOrientationEffects(
             }
         }
     }
-    // 仅当方向偏好、PiP 状态或会话覆盖变化时在组合应用阶段写入，保证首帧前按偏好排布。
-    DisposableEffect(activity, orientation, isInPip, sessionOverride) {
-        applyRequestedOrientation(activity, orientation, isInPip, sessionOverride)
+    // 方向偏好、PiP 状态、会话覆盖或窗口尺寸变化时在组合应用阶段重新写入，保证首帧前按偏好排布。
+    DisposableEffect(activity, orientation, isInPip, sessionOverride, windowSize) {
+        applyRequestedOrientation(activity, orientation, isInPip, sessionOverride, windowSize)
         onDispose { }
     }
 }
@@ -66,10 +68,10 @@ private fun applyRequestedOrientation(
     orientation: PlayerOrientationOption,
     isInPip: Boolean,
     sessionOverride: Int?,
+    windowSize: AppWindowSize,
 ) {
     val targetActivity = activity ?: return
     // 大屏/平板/折叠屏、多窗口、画中画与 TV 交由系统自由排布，仅紧凑手机应用横竖屏偏好。
-    val windowSize = targetActivity.appWindowSize()
     val orientationAllowed = canApplyPlayerOrientation(
         widthDp = windowSize.widthDp,
         heightDp = windowSize.heightDp,

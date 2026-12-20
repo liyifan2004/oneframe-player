@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation.core.animateFloatAsState、foundation（Canvas、layout.Box/size/fillMaxSize）、Material3（Surface、Text）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、ui.res.stringResource、ui（Alignment、Modifier、geometry.CornerRadius/Offset/Rect/Size、graphics.Path/PathEffect/StrokeCap/StrokeJoin、graphics.drawscope.Stroke、graphics.graphicsLayer、layout.Layout、platform.LocalDensity、semantics.LiveRegionMode/ProgressBarRangeInfo/contentDescription/liveRegion/progressBarRangeInfo/semantics/stateDescription、unit.Dp）、R.string.player_speed_lock_ring_* 资源、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSpacing、AppTextStyles、MediaOverlayTokens、Motion、tabular）、kotlin.math.roundToInt、kotlinx.coroutines.delay
-[OUTPUT]: 导出 PlayerSpeedLockRing(visible, fingerPx, progress, locked, modifier) 下划锁定圆环浮层：fingerPx 为与外层 Box 同坐标系的手指位置（Offset 像素），圆环中心位于手指正下方 手指半径 + 间距 + 圆环半径（复用 TouchTarget 与 AppSpacing.inlineGap 拼出 56dp 垂直偏移），按 progress 填充白环；未锁定时锁图标描边随 progress 由虚线渐变为实线并提示「继续下划」；locked 时圆环填满、锁梁经 Motion.short 落位闭合且图标缩放不超过 1.0，停留 600ms 后经 Motion.Exit 淡出；visible 为 false 或 progress 为 0 时不渲染；圆环节点声明 ProgressBarRangeInfo 语义；无障碍文案全部取自资源
-[POS]: ui/player 的区域 + 序列手势锁定进度纯展示组件，无播放器依赖、不拦截触摸。由播放页根 Box 叠放并传入手指像素坐标；环形背景与描边沿用 MediaOverlayTokens，锁图标以 Lucide Lock 24 视口几何自绘以支持虚线到实线与锁梁落位动画。
+[INPUT]: 依赖 Compose animation.core.animateFloatAsState、foundation（Canvas、layout.Box/size/fillMaxSize）、Material3（Surface、Text）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、ui.res.stringResource、ui（Alignment、Modifier、geometry.CornerRadius/Offset/Rect/Size、graphics.Path/PathEffect/StrokeCap/StrokeJoin、graphics.drawscope.Stroke、graphics.graphicsLayer、layout.Layout、platform.LocalDensity、semantics.LiveRegionMode/ProgressBarRangeInfo/contentDescription/liveRegion/progressBarRangeInfo/semantics/stateDescription、unit.Dp）、ui.player.gesture.PlayerGestureUiState、R.string.player_speed_lock_ring_* 资源、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSpacing、AppTextStyles、MediaOverlayTokens、Motion、tabular）、kotlin.math.roundToInt、kotlinx.coroutines.delay
+[OUTPUT]: 导出 PlayerSpeedLockRing(visible, fingerPx, progress, locked, modifier) 下划锁定圆环浮层：fingerPx 为与外层 Box 同坐标系的手指位置（Offset 像素），圆环中心位于手指正下方 手指半径 + 间距 + 圆环半径（复用 TouchTarget 与 AppSpacing.inlineGap 拼出 56dp 垂直偏移），按 progress 填充白环；未锁定时锁图标描边随 progress 由虚线渐变为实线并提示「继续下划」；locked 时圆环填满、锁梁经 Motion.short 落位闭合且图标缩放不超过 1.0，停留 600ms 后经 Motion.Exit 淡出；visible 为 false 或 progress 为 0 时不渲染；圆环节点声明 ProgressBarRangeInfo 语义；无障碍文案全部取自资源；另导出 internal PlayerGestureLockRingHost（接收 PlayerGestureUiState，记住调速态最后一帧手指位置，锁定完成相位继续以 locked=true 渲染闭合展示）与 internal resolveSpeedLockRingVisible / resolveSpeedLockRingLocked 纯规则
+[POS]: ui/player 的区域 + 序列手势锁定进度纯展示组件，无播放器依赖、不拦截触摸。PlayerGestureLockRingHost 由播放页根 Box 叠放并把手势状态映射为可见性、手指坐标与 locked；环形背景与描边沿用 MediaOverlayTokens，锁图标以 Lucide Lock 24 视口几何自绘以支持虚线到实线与锁梁落位动画。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.ui.player.gesture.PlayerGestureUiState
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppRadii
@@ -84,6 +85,39 @@ private data class SpeedLockVisual(
     val shackleDrop: Float,
     val lockScale: Float,
 )
+
+/** 记住调速态最后一帧手指位置：锁定瞬间引擎清空指针，闭合展示仍定位在松手位置。 */
+private class SpeedLockFingerMemory {
+    var lastOffset: Offset = Offset.Zero
+}
+
+/** 锁定圆环可见规则：调速态实时显示，锁定完成相位保留一次 locked 闭合展示。 */
+internal fun resolveSpeedLockRingVisible(phase: PlayerGestureUiState.Phase, lockCompleted: Boolean): Boolean = phase == PlayerGestureUiState.Phase.SPEED_ADJUST || (phase == PlayerGestureUiState.Phase.SPEED_LOCKED && lockCompleted)
+
+/** 锁定圆环 locked 规则：仅在锁定完成的 SPEED_LOCKED 相位为真。 */
+internal fun resolveSpeedLockRingLocked(phase: PlayerGestureUiState.Phase, lockCompleted: Boolean): Boolean = phase == PlayerGestureUiState.Phase.SPEED_LOCKED && lockCompleted
+
+@Composable
+internal fun PlayerGestureLockRingHost(
+    gestureState: PlayerGestureUiState,
+    modifier: Modifier = Modifier,
+) {
+    val fingerMemory = remember { SpeedLockFingerMemory() }
+    val pointer = gestureState.pointerXPx?.let { x ->
+        gestureState.pointerYPx?.let { y -> Offset(x, y) }
+    }
+    if (gestureState.phase == PlayerGestureUiState.Phase.SPEED_ADJUST && pointer != null) {
+        fingerMemory.lastOffset = pointer
+    }
+    val locked = resolveSpeedLockRingLocked(gestureState.phase, gestureState.lockCompleted)
+    PlayerSpeedLockRing(
+        visible = resolveSpeedLockRingVisible(gestureState.phase, gestureState.lockCompleted),
+        fingerPx = if (locked) fingerMemory.lastOffset else pointer ?: Offset.Zero,
+        progress = gestureState.lockProgress,
+        locked = locked,
+        modifier = modifier,
+    )
+}
 
 @Composable
 fun PlayerSpeedLockRing(

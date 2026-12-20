@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn、fadeOut、slideInVertically、slideOutVertically、animate.core.SpringSpec）、foundation.layout（Box、fillMaxSize、offset、padding）、Material3（Surface、Text）、runtime（Composable、getValue、remember）、ui.res.stringResource、ui（Alignment、Modifier、platform.LocalDensity、semantics.LiveRegionMode/liveRegion/semantics）、ui.components.AppHudPill、R.string.player_locked_speed_pill_hint、ui.theme（AppRadii、AppSize、AppTextStyles、MediaOverlayTokens、Motion、Spacing、tabular）、kotlin.math.abs/roundToLong、java.util.Locale
-[OUTPUT]: 导出 PlayerSeekAccumulationHud(visible, accumulatedMs, modifier)（「−3s」/「+7s」，负号 U+2212，等宽数字）、PlayerTemporarySpeedHud(visible, speed, modifier)（「2.0×」一位小数等宽数字）、PlayerLockedSpeedPill(speed, onRelease, modifier)（基于 W0 AppHudPill 的常驻胶囊，点击取消锁定倍速，提示文案取资源）与 internal formatSeekAccumulation / formatSpeedMultiplier
-[POS]: ui/player 的区域 + 序列手势 HUD 纯展示组件，无播放器依赖、无业务状态。前两个沿用现有播放器 HUD 摆位（居中上移 AppSize.PlayerHudVerticalOffset）且不可点击，进出场走 Motion spring；锁定倍速胶囊直接复用 AppHudPill 的触觉热区、提示气泡与语义。
+[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn、fadeOut、slideInVertically、slideOutVertically、animate.core.SpringSpec）、foundation.layout（Box、fillMaxSize、offset、padding）、Material3（Surface、Text）、runtime（Composable、getValue、remember）、ui.res.stringResource、ui（Alignment、Modifier、platform.LocalDensity、semantics.LiveRegionMode/liveRegion/semantics）、ui.components.AppHudPill、ui.player.gesture.PlayerGestureUiState、R.string.player_locked_speed_pill_hint、ui.theme（AppRadii、AppSize、AppTextStyles、MediaOverlayTokens、Motion、Spacing、tabular）、kotlin.math.abs/roundToInt/roundToLong、java.util.Locale
+[OUTPUT]: 导出 PlayerSeekAccumulationHud(visible, accumulatedMs, modifier)（「−3s」/「+7s」，负号 U+2212，等宽数字，不声明 liveRegion）、PlayerTemporarySpeedHud(visible, speed, modifier)（「2.0×」一位小数等宽数字）、PlayerLockedSpeedPill(speed, onRelease, modifier)（基于 W0 AppHudPill 的常驻胶囊，点击取消锁定倍速，提示文案取资源）、internal formatSeekAccumulation / formatSpeedMultiplier 与 internal resolveSeekEndAnnouncementSeconds（手势离开位移相位时返回带符号秒数，供结束时单次播报）
+[POS]: ui/player 的区域 + 序列手势 HUD 纯展示组件，无播放器依赖、无业务状态。位移累计 HUD 仅在视觉上合并语义不逐 tick 播报，临时倍速 HUD 保留 polite liveRegion；前两个沿用现有播放器 HUD 摆位（居中上移 AppSize.PlayerHudVerticalOffset）且不可点击，进出场走 Motion spring；锁定倍速胶囊直接复用 AppHudPill 的触觉热区、提示气泡与语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.AppHudPill
+import com.liyifan.oneframe.ui.player.gesture.PlayerGestureUiState
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppTextStyles
@@ -40,6 +41,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.tabular
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 private const val MILLIS_PER_SECOND: Long = 1_000L
@@ -69,6 +71,21 @@ internal fun formatSeekAccumulation(accumulatedMs: Long): String {
 
 internal fun formatSpeedMultiplier(speed: Float): String = String.format(Locale.ROOT, SPEED_FORMAT_PATTERN, speed)
 
+/** 位移累计相位：逐秒位移或双击累加中。 */
+internal fun isSeekAccumulationPhase(phase: PlayerGestureUiState.Phase): Boolean = phase == PlayerGestureUiState.Phase.STEP_SEEK || phase == PlayerGestureUiState.Phase.ACCUMULATING
+
+/** 离开位移累计相位时返回带符号的累计秒数（负=快退、正=快进）；仍在位移中或无累计返回 null。 */
+internal fun resolveSeekEndAnnouncementSeconds(
+    previousPhase: PlayerGestureUiState.Phase,
+    nextPhase: PlayerGestureUiState.Phase,
+    previousAccumulatedMs: Long,
+): Int? {
+    if (!isSeekAccumulationPhase(previousPhase) || isSeekAccumulationPhase(nextPhase)) return null
+    if (previousAccumulatedMs == 0L) return null
+    val seconds = (abs(previousAccumulatedMs).toDouble() / MILLIS_PER_SECOND).roundToInt().coerceAtLeast(1)
+    return if (previousAccumulatedMs < 0L) -seconds else seconds
+}
+
 @Composable
 fun PlayerSeekAccumulationHud(
     visible: Boolean,
@@ -78,6 +95,7 @@ fun PlayerSeekAccumulationHud(
     GestureStatusHud(
         visible = visible,
         text = formatSeekAccumulation(accumulatedMs),
+        announce = false,
         modifier = modifier,
     )
 }
@@ -91,6 +109,7 @@ fun PlayerTemporarySpeedHud(
     GestureStatusHud(
         visible = visible,
         text = formatSpeedMultiplier(speed),
+        announce = true,
         modifier = modifier,
     )
 }
@@ -114,11 +133,17 @@ fun PlayerLockedSpeedPill(
 private fun GestureStatusHud(
     visible: Boolean,
     text: String,
+    announce: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
     val enterOffsetPx = remember(density) { with(density) { Motion.Enter.offsetY.roundToPx() } }
     val exitOffsetPx = remember(density) { with(density) { Motion.Exit.offsetY.roundToPx() } }
+    val semanticsModifier = if (announce) {
+        Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+    } else {
+        Modifier.semantics(mergeDescendants = true) { }
+    }
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
@@ -134,9 +159,7 @@ private fun GestureStatusHud(
             Surface(
                 color = MediaOverlayTokens.scrimStrong,
                 shape = AppRadii.pill,
-                modifier = Modifier.semantics(mergeDescendants = true) {
-                    liveRegion = LiveRegionMode.Polite
-                },
+                modifier = semanticsModifier,
             ) {
                 Text(
                     text = text,
