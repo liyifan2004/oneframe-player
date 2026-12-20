@@ -2,6 +2,11 @@ module: test/ui/theme/
 level: L2
 parent: ../CLAUDE.md
 members:
+  AppFocusIndicationTest.kt: 焦点指示工厂契约（动态提供者构造的实例按提供者引用与参数判等、固定颜色次构造器可创建节点，2 个用例）
+  ComponentTokensTest.kt: 组件令牌同源门禁（卡片内边距与设置入口行尺寸来自间距阶梯且大小关系成立，1 个用例）
+  FocusScaleTest.kt: 焦点缩放门控行为（键盘输入下 tvFocusScale 返回带缩放的新修饰符，触屏输入下原样返回接收者，1 个用例）
+  AppIconsTest.kt: 图标集构造门禁（反射遍历 AppIcons 每个图标属性，断言 24dp 视口、名称非空、至少一条非空路径，1 个用例）
+  ControlColorsTest.kt: 控件配色契约（开关、单选、滑杆配色等于语义 token；播放器主按钮在媒体覆盖层与主题表面两种场景取色，2 个用例）
   PaletteContrastTest.kt: 新色板对比度门禁：遍历 3 已解析模式 × 3 强调色断言正文/语义文字对 bg/surface/surfaceSunken ≥4.5:1、controlTrack 对 surface 与 bg 在 1.8–3.0 之间、onAccent/accent、onDanger/danger、onAccentSoft/accentSoft 与 surface、danger/dangerSoft 与 textPrimary/Secondary 对 soft 容器、borderControl 与 focusRing ≥3:1、soft 合成规则、scrim 40%/60%/70%、无冷蓝紫、高对比模式与 legacy 派生别名（按 3 × 3 外观组合）、媒体遮罩 SubtitleTextColor/Hero/Scrub/Hud/锁定遮罩与派生透明度
   AppTypographyTest.kt: 字阶门禁（字号仅 11/13/15/17/22/28sp、字重仅 400/500/600、行高 ×1.35 取整、字距 0、八语义角色字号/字重/无内置颜色、legacy 15 槽位重指向新角色、AppShapes 与 AppRadii 同源）
   DesignSystemGateTest.kt: 经 KotlinSourceScanner 词法遮蔽注释与字符串，含顶部安全区、裸 dp 与页面布局语义门禁（ui/theme 之外禁止任意裸 dp 字面量，页面布局禁止散落 112/63dp 与 screenHorizontal 减法；设置一级菜单必须引用 AppSettingsLayout/AppLayout token），门禁仅 Color.kt 与 AppFocusIndication 按压/焦点动画白名单允许 copy(alpha = …) 派生色，并锁定 DesignSystemPreviews + FormFactorPreviews 至少 18 个 @Preview 且每个声明 name/group/widthDp/heightDp/showBackground，覆盖底部弹层样张、播放器控制层焦点态、高对比度预览与 Phone/Foldable/Tablet/Desktop 16 个多形态预览，同时扫描 app/src/main/java 全部 Kotlin 源码门禁 ui/theme 之外硬编码颜色、copy(alpha = …) 派生色（白名单 Color.kt 与 AppFocusIndication）、数字 tween/曲线/裸 spring、非 token 图标尺寸（含 requiredSize）、裸 dp 字面量、模糊效果、顶部安全区与页面布局语义、滑块与 AppLinearProgress 默认轨道必须引用 inactiveTrack、设计系统预览覆盖底部弹层/播放器焦点态/高对比度/四档形态并保持 @Preview 格式，新增 Settings/Search/Tags/Import/History/Favorites/Player 页面级 @Preview 至少三个代表态且经 OneFrameTheme 组合的门禁
