@@ -25,7 +25,7 @@ W5 已处理并删除的条目：L4-01（首页合并改接可逆方法并删除
 |---|---|---|---|
 | L5-03 | A2 标签与隐藏页撤销不持久 | 标签删除/合并与隐藏媒体页撤销仍是内存快照加页面 Snackbar，进程被杀即丢 | 另开工作流 |
 | L5-05 | C2 标题区路径口径与总纲示例一致 | 已解决（W7）：副行改为 已导入文件夹名/相对路径（`A/B/c.mp4`，根目录文件 `A/c.mp4`），文件夹名缺失回退仅相对路径，`PlayerTitleTextPolicyTest` 锁定新口径 | 已解决 |
-| L5-06 | C5 取舍理由未成文、C6 缺统一对齐门禁 | 播放设置去重只有结论式记录；设置行只有逐分区源码断言，没有「全部行走同一行容器」的门禁 | 另开工作流 |
+| L5-06 | C5 取舍理由未成文、C6 缺统一对齐门禁 | 播放设置去重只有结论式记录；设置行只有逐分区源码断言，没有「全部行走同一行容器」的门禁 | 部分收口（W6d）：取舍理由已写入 design-system §10/§17（v3.6），设置行容器门禁已加；播放设置滑杆行、分段行、动作行、媒体信息开关行未走统一行容器，另立 |
 | L5-07 | A1 门禁扫描范围有限 | 长按说明门禁只扫 5 个具名组件，不扫 `clickable` 承载的图标入口，也不校验字符串资源是否为空 | 后续批次 |
 | L5-08 | `AppBottomSheet` 两处观感项 | 内容按钮触发的程序化关闭无退出动画；遮罩不随弹层淡出 | 低优先级，随 UI 走查合并 |
 | L5-09 | `restoreRemovedFolder` 关联写回失败仍返回 true | 撤销恢复时外挂关联写回失败只记日志，首页仍提示成功 | 后续批次 |
@@ -45,5 +45,5 @@ W5 已处理并删除的条目：L4-01（首页合并改接可逆方法并删除
 | 编号 | 遗留 | 现状 | 归属 |
 |---|---|---|---|
 | L0-01 | 仪器测试偶发失败、模拟器偶发 `device offline` | W5 在 `medium_phone` API 36 上实跑 127 例全绿，PR #19 的 API 34 模拟器三轮全绿；main 的失败 run 多为仪器测试编译失败与模拟器问题，未取得稳定复现条件 | W5 持续观察 |
-| L0-02 | 单元测试偶发 `UncaughtExceptionsBeforeTest` | 根因是跨测试残留协程：使用 `MainDispatcherRule(UnconfinedTestDispatcher())` 的视图模型测试（收藏、历史、目录）取消 `viewModelScope` 后，`stateIn` 协程从后台线程恢复到已被下一测试替换的 `Dispatchers.Main` 时抛 `UnsupportedOperationException`，由下一个进入 `TestScope` 的测试承受。main 最近 60 次 run 出现 3 次（`AppIconStyleApplyCoordinatorTest`、`SearchViewModelTest`）；PR #19 出现 1 次（`AppNoticeHostTest`），同一提交重跑即全绿；本地整包 3 次、notice 包 10 次、新增测试与 notice 同 JVM 10 次均未复现 | 见 L0-03 |
-| L0-03 | L0-02 的根治：测试夹具协程卫生 | 建议：取消 `viewModelScope` 前先停 UI collector 并等待取消完成；此类测试改用 `StandardTestDispatcher` + `runTest`；仿 `SharedSessionTestHygieneTest` 加扫描门禁禁止「未等待取消完成就 `viewModelStore.clear()` / `viewModelScope.cancel()`」 | 另开工作流 |
+| L0-02 | 单元测试偶发 `UncaughtExceptionsBeforeTest` | 根因是跨测试残留协程：使用 `MainDispatcherRule(UnconfinedTestDispatcher())` 的视图模型测试（收藏、历史、目录）取消 `viewModelScope` 后，`stateIn` 协程从后台线程恢复到已被下一测试替换的 `Dispatchers.Main` 时抛 `UnsupportedOperationException`，由下一个进入 `TestScope` 的测试承受。main 最近 60 次 run 出现 3 次（`AppIconStyleApplyCoordinatorTest`、`SearchViewModelTest`）；PR #19 出现 1 次（`AppNoticeHostTest`），同一提交重跑即全绿；本地整包 3 次、notice 包 10 次、新增测试与 notice 同 JVM 10 次均未复现 | 已根治（W6d），见 L0-03 |
+| L0-03 | L0-02 的根治：测试夹具协程卫生 | 建议：取消 `viewModelScope` 前先停 UI collector 并等待取消完成；此类测试改用 `StandardTestDispatcher` + `runTest`；仿 `SharedSessionTestHygieneTest` 加扫描门禁禁止「未等待取消完成就 `viewModelStore.clear()` / `viewModelScope.cancel()`」 | 已收口（W6d）：收藏、历史、目录、搜索、首页、标签、设置、播放的视图模型测试迁到 StandardTestDispatcher + runTest，收尾先取消再等待；新增协程卫生门禁 |

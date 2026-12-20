@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing/KotlinSourceScanner；读取 ui/history/HistoryScreen.kt、HistoryMediaItemRow.kt、HistoryRowMenu.kt、HistoryViewModel.kt、HistoryExportAction.kt、HistoryFilterControls.kt、HistoryDateHeader.kt 与 strings_history / strings_w2_history 中英资源
-[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、可逆操作不再弹确认框且行菜单拆分为移出历史与重置观看进度（RotateCcw/CheckCircle/HistoryMenuItemTone.DESTRUCTIVE/ACCENT/AppIconButton hint 说明）、日期分组标题 AppTextStyles.heading 与 caption 计数及 heading 语义与大字号条数下移独占一行、全部历史被隐藏空态（仅隐藏且已播放条目计数）与跳转隐藏媒体页、顶栏清空/导出改为 AppButton Ghost 文字按钮且导出经全局提示、历史页使用 undoRepository.perform 与全局提示无私有 Snackbar 通道、错误态采用 EmptyState 默认中性样式与 appDesignPalette、空态唯一救援按钮统一 AppButton、筛选行 FlowRow 换行及中英资源键源码门禁，9 个用例）
+[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、破坏性清空先确认、可逆行操作不弹确认框且行菜单拆分为移出历史与重置观看进度（RotateCcw/CheckCircle/HistoryMenuItemTone.DESTRUCTIVE/ACCENT/AppIconButton hint 说明）、日期分组标题 AppTextStyles.heading 与 caption 计数及 heading 语义与大字号条数下移独占一行、全部历史被隐藏空态（仅隐藏且已播放条目计数）与跳转隐藏媒体页、顶栏清空/导出改为 AppButton Ghost 文字按钮且导出经全局提示、历史页使用 undoRepository.perform 与全局提示无私有 Snackbar 通道、错误态采用 EmptyState 默认中性样式与 appDesignPalette、空态唯一救援按钮统一 AppButton、筛选行 FlowRow 换行及中英资源键源码门禁，9 个用例）
 [POS]: test/ui/history 的交互与无障碍回归门禁。锁定头部可滚动、可逆操作直达执行并由全局撤销兜底、行菜单图标语义与文案差异、日期分组与区块标题层级一致、错误态采用 EmptyState 默认中性样式、空态主按钮与筛选 FlowRow 换行及新提示资源完整。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -53,12 +53,13 @@ class HistoryUxRegressionTest {
 
     private fun assertHistoryClearExecutesWithoutDialog(screen: String) {
         assertTrue(
-            "清空历史直接执行并依赖全局撤销提示，页面不得保留确认弹窗或清空回调包装",
-            screen.contains("onClearHistory = viewModel::clearHistory") &&
+            "清空历史属破坏性操作，必须先经 AppConfirmSheet 确认弹层确认再执行并保留全局撤销提示",
+            screen.contains("onClearHistory = { showClearConfirm = true }") &&
                 screen.contains("onClearRequest = onClearHistory") &&
+                screen.contains("AppConfirmSheet(") &&
+                screen.contains("R.string.history_clear_dialog_title") &&
                 !screen.contains("AppAlertDialog") &&
-                !screen.contains("history_clear_dialog_title") &&
-                !screen.contains("showClearDialog"),
+                screen.contains("viewModel.clearHistory()"),
         )
     }
 

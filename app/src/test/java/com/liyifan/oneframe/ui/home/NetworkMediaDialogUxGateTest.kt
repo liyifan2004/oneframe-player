@@ -162,15 +162,17 @@ class NetworkMediaDialogUxGateTest {
     }
 
     @Test
-    fun network_clear_recent_executes_without_confirm_and_offers_undo() {
+    fun network_clear_recent_requires_confirm_and_offers_undo() {
         val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
-        assertFalse(
-            "清空最近不再弹确认框",
-            dialog.contains("showClearRecentConfirm") ||
-                dialog.contains("home_network_clear_recent_confirm_title"),
+        assertTrue(
+            "清空最近必须经 AppConfirmSheet 破坏性确认弹层确认",
+            dialog.contains("showClearRecentConfirm = true") &&
+                dialog.contains("AppConfirmSheet(") &&
+                dialog.contains("home_network_clear_recent_confirm_title") &&
+                dialog.contains("AppConfirmSheetOptions(destructive = true)"),
         )
         assertTrue(
-            "清空最近直接执行并快照原列表供撤销恢复",
+            "确认后清空并快照原列表供撤销恢复",
             dialog.contains("NetworkMediaHistoryPolicy.clearRecentKeepFavorites(entries)") &&
                 dialog.contains("val snapshot = entries") &&
                 dialog.contains("persistHistory(snapshot, true)"),
@@ -178,7 +180,7 @@ class NetworkMediaDialogUxGateTest {
         val anchor = dialog.indexOf("R.string.home_network_clear_recent")
         assertTrue("应找到清空最近入口", anchor >= 0)
         val destructiveButton = Regex(
-            """AppButton\(\s*text = stringResource\(R\.string\.home_network_clear_recent\),\s*onClick = clearRecent,\s*variant = AppButtonVariant\.Destructive,?\s*\)""",
+            """AppButton\(\s*text = stringResource\(R\.string\.home_network_clear_recent\),\s*onClick = \{ showClearRecentConfirm = true \},\s*variant = AppButtonVariant\.Destructive,?\s*\)""",
         )
         assertTrue(
             "清空最近按钮使用 AppButton Destructive 变体",

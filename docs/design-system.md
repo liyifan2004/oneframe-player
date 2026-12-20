@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.6
+  version: 3.7
 palette:
   modes: [system, light, dark, black]
   accents: [amber, moss, berry]
@@ -16,7 +16,7 @@ typography:
   roles: [display, title, heading, item, body, caption, label, micro]
   line_height_ratio: 1.35
 shape:
-  radius: { small: 8, control: 12, card: 18, sheet: 24, pill: 999 }
+  radius: { small: 8, control: 12, card: 16, sheet: 24, pill: 999 }
   spacing_grid: 4
   icon_button_hit: 48
   icon_button_visual: 40
@@ -29,7 +29,7 @@ haptics: [tap, select, primary, destructive]
 icons:
   set: Lucide
   viewport: 24
-  stroke: 2
+  stroke: 1.5
   sizes: [16, 20, 24, 32]
   hint_delay_ms: { long_press: 400, hover: 500 }
 notice:
@@ -218,7 +218,7 @@ omitted: []
 | `scrim`（M3 `Color.Black`） | `scrim` | 改为模式相关 token：浅 40%、深 60%、纯黑 70%。 |
 | `themePreviewPrimaryLine` / `themePreviewSecondaryLine` | 删除 | 主题样张改用 4 模式 × 3 强调色语义 token 渲染。 |
 | `hiddenLabelSlotColor` / `thumbnailPlaceholderIcon` / `playerAudioSeekBarColors` | 删除 | 由 `surfaceSunken`、`textTertiary`、新进度 token 直接表达。 |
-| `MediaOverlayTokens` / `PlaceholderCoverTokens` | 保留 | 组件层 token；封面配色保持 6 组暖调双色，不得含冷蓝。 |
+| `MediaOverlayTokens` / `PlaceholderCoverTokens` | 保留 | 组件层 token；封面配色保持 6 组中性灰阶极弱渐变与弱化图标，不得使用强调色或高饱和色。 |
 | 旧九套 `*Palette` | 删除（设计含义） | 由 `paletteFor(mode, accent)` 生成；旧名字保留为兼容别名（见下）。 |
 
 **兼容过渡（W0）**：W0 期间旧的公开名字（`AppColors` 旧字段、`AppTypography` 旧角色、`AppShapes` 旧槽位、`AppIconSize` 旧档位、`MotionDuration` / `MotionEasing`、九套 `*Palette`）全部保留为指向新 token 的兼容别名，保证业务页面继续编译；统一标注 `legacy`，待 W1–W4 迁完后由 W5 删除。本规范中的「删除」指界面不再使用，不是立刻删符号。
@@ -292,9 +292,9 @@ omitted: []
 |---|---|---|
 | `radiusSmall` | 8dp | 芯片、角标、内嵌缩略图、复选框。 |
 | `radiusControl` | 12dp | 按钮（非主操作）、输入框、菜单、图标按钮、提示条、状态条。 |
-| `radiusCard` | 18dp | 卡片、列表容器、对话框、空态图标容器。 |
+| `radiusCard` | 16dp | 卡片、列表容器、对话框、空态图标容器、提示类卡片。 |
 | `radiusSheet` | 24dp | 底部弹层顶角（底部两角为 0）。 |
-| `radiusPill` | 全圆角（`CircleShape` / `RoundedCornerShape(50)`） | 主操作按钮、开关轨道与滑块、进度条、圆形按钮。 |
+| `radiusPill` | 全圆角（`CircleShape` / `RoundedCornerShape(50)`） | 开关轨道与滑块、进度条、圆形按钮。 |
 | 图标按钮热区 / 视觉 | 48dp / 40dp | 所有图标按钮热区 48dp、视觉 40dp。 |
 
 - 同一层级只用同一档圆角；禁止同一页面出现 10 / 14 / 20 等未定义圆角。
@@ -346,7 +346,7 @@ omitted: []
 
 ## 6. 图标
 ### 6.1 规格
-- 图标集固定为 Lucide：24dp 视口、2dp 描边、圆头线帽与圆角连接、透明填充；唯一例外 `Star` 为实心变体。
+- 图标集固定为 Lucide：24dp 视口、1.5dp 描边、圆头线帽与圆角连接、透明填充；唯一例外 `Star` 为实心变体。
 - 尺寸只有 **16 / 20 / 24 / 32dp** 四档，必须显式传 `size`：**16dp** 用于文字行内图标、按钮内前置/尾随图标、面包屑分隔；**20dp** 用于列表行次要操作、芯片内图标、菜单项图标、输入框前导/尾随图标、状态条图标；**24dp** 用于顶栏操作、图标按钮、底部导航栏、一级页签；**32dp** 只用于空态主图标与大面积占位。
 - 着色只用语义 token：默认 `textSecondary`；强调/选中 `textPrimary` 或 `accent`；禁用 `textTertiary`；accent 实底上用 `onAccent`；danger 状态用 `danger`。禁止 emoji 充当图标；禁止混用其他图标集；方向类图标统一 `autoMirror`（RTL 自动镜像）。
 - **长按说明**：所有图标按钮长按 400ms 或悬停 500ms 显示说明气泡；说明文字同时作为该按钮的无障碍描述（`contentDescription`）。覆盖率必须 100%，由门禁扫描全部图标按钮调用验证。
@@ -551,7 +551,7 @@ omitted: []
 | 常驻标题与进度条 | 「常驻显示标题与进度条」默认开启，显式关闭保持关闭；常驻标题仅在视频、未锁定、非画中画、未结束、无错误且控件隐藏时显示，与顶栏共用标题组件；常驻细进度条随同一开关默认开启，并与完整进度条为同一元素的状态过渡。 |
 | 锁定 | 锁定后不显示全屏黑遮罩与居中大锁，画面保持完全可见；只保留不遮挡画面的解锁入口（屏幕边缘 48dp 圆形按钮；触屏唤醒后定时自动隐藏，单击或确认键唤出）。 |
 | 播放设置 | 播放设置是单层内联面板，无二级弹页与嵌套弹层；分区顺序为播放速度、画面、手势、其他、媒体工具、媒体信息与 A-B 循环。 |
-| 设置不重复 | 播放相关设置只在播放设置面板出现（当前倍速、保持音高、倍速生效范围、画面比例、亮度、手势开关组、长按倍速、双击步长、旋转过渡、重置手势引导）；软件设置的手势与触控页只保留全局触觉反馈开关。 |
+| 设置不重复 | 播放相关设置只在播放设置面板出现（当前倍速、保持音高、倍速生效范围、画面比例、亮度、手势开关组、长按倍速、双击步长、旋转过渡、重置手势引导）；软件设置的手势与触控页只保留全局触觉反馈开关。音轨与字幕、定时停止、播放队列只在底部控制条提供入口，播放设置不重复这三项。理由：底栏已有入口；播放界面做减法；面板保持单层，不留跳转到底栏功能的入口。 |
 
 ## 11. 提示通道
 ### 11.1 全局唯一提示宿主
@@ -567,7 +567,7 @@ omitted: []
 | `AppStatusBanner` | 持久非阻塞状态（更新下载、权限受限、扫描失败） | 内联于内容顶部；`surfaceSunken` 底、`radiusControl` 12dp、无描边、内边距 12/16dp；图标 20dp；可关闭，不遮挡内容。 |
 | `AppBottomSheet` | 设置面板、列表选择、详情 | 顶角 `radiusSheet` 24dp，`surface` 底，只配 `scrim`，可下滑关闭，内容左右 20dp、底部 24dp；拖柄 32×4dp `radiusPill` `borderControl`。 |
 | `AppConfirmSheet` | 确认与破坏性操作 | 优先于对话框；标题 `heading`、正文 `body`；默认焦点在取消；可下滑关闭等于取消；破坏操作按钮用 `danger` 实底。 |
-| `AppAlertDialog` | 仅输入表单等必须模态且不适合弹层的场景 | 宽最大 360dp，`radiusCard` 18dp，`surface` 底，`scrim` 遮罩，无投影，内边距 24dp，按钮右对齐间距 8dp。 |
+| `AppAlertDialog` | 仅输入表单等必须模态且不适合弹层的场景 | 宽最大 360dp，`radiusCard` 16dp，`surface` 底，`scrim` 遮罩，无投影，内边距 24dp，按钮右对齐间距 8dp。 |
 | HUD | 播放器瞬时状态（音量、位移、倍速、定时） | 仅播放器覆盖层使用；无操作 1.1s 自动消失；锁定倍速胶囊常驻到取消；不承载可撤销操作。 |
 
 ## 12. 可逆性与撤销
@@ -601,11 +601,11 @@ omitted: []
 | 组件 | 用途 | 变体 | 状态 | 尺寸与内边距 | Token 用法 | 何时不用 |
 |---|---|---|---|---|---|---|
 | `AppTopBar` | 页面顶栏 | 标准 / 带副标题 / 搜索态 / 多选态 | 默认 | 高 56dp，左右 20dp；返回与操作图标按钮热区 48dp、视觉 40dp；标题 `title` 22/600，副标题 `caption`；操作间距 8dp | `bg` 底、无底线、标题 `textPrimary`、副标题 `textSecondary` | 播放器沉浸页（用覆盖层顶栏）；空态页可用标题块代替。 |
-| `AppButton` | 文字按钮唯一组件 | `primary` / `secondary` / `destructive` / `ghost` | 默认 / 按下 / 禁用 / 加载 | 热区 48dp、视觉 44dp（`ghost` 视觉 40dp），最小宽 88dp，左右内边距 20dp；文字 `label` 13/500；图标 16dp；图标间距 8dp；按钮间距 8dp | `primary`：`accent` 底 `onAccent` 字 `radiusPill`；`secondary`：`surface` 底 1dp `borderControl` `textPrimary` `radiusControl`；`destructive`：`danger` 底 `onDanger` 字 `radiusPill`；`ghost`：无底无描边 `accent` 字 | 列表行整行操作用行点击；图标专用操作用图标按钮。 |
+| `AppButton` | 文字按钮唯一组件 | `primary` / `secondary` / `destructive` / `ghost` | 默认 / 按下 / 禁用 / 加载 | 热区 48dp、视觉 44dp（`destructive` 与 `ghost` 视觉 40dp），最小宽 88dp，左右内边距 20dp；文字 `label` 13/500；图标 16dp；图标间距 8dp；按钮间距 8dp | `primary`：`accent` 底 `onAccent` 字 `radiusControl` 12dp；`secondary`：`surface` 底 1dp `borderControl` `textPrimary` `radiusControl`；`destructive`：无底无框 `danger` 字文字按钮；`ghost`：无底无框 `textSecondary` 字 | 列表行整行操作用行点击；图标专用操作用图标按钮；破坏性操作必须配确认。 |
 | `AppIconButton` | 图标按钮 | 顶栏 / 列表行次要操作 / 圆形（播放器） | 默认 / 按下 / 选中 / 禁用 | 热区 48×48dp、视觉 40×40dp，圆角 `radiusControl` 12dp（圆形变体 `radiusPill`）；图标 24dp（列表行 20dp）；按下缩放 0.98 | `textSecondary` 默认，激活 `textPrimary` 或 `accent`，禁用 `textTertiary`；按下底 `surfaceSunken` | 有文字含义更清楚的操作用 `AppButton` 或菜单文字项；禁止无说明图标按钮。 |
 | `AppTextField` | 单行/多行输入 | 标准 / 错误 / 多行 / 搜索框 | 默认 / 聚焦 / 错误 / 禁用 | 高 48dp，左右内边距 16dp，圆角 `radiusControl` 12dp；输入文字 `body` 15/400 `textPrimary`；标签/占位 `caption`；前置图标 20dp | `surface` 底 + 1dp `borderControl`；聚焦 2dp `focusRing`；错误 1dp `danger` + `caption` `danger`；禁用 `surfaceSunken` + `textTertiary` | 只读信息用文本行；无需输入的筛选用芯片。 |
 | `AppSearchField` | 搜索输入 | 折叠 / 展开 | 默认 / 聚焦 / 有内容 | 高 44dp，左右 12dp，圆角 `radiusControl` 12dp；前导 `Search` 20dp；清除 `Close` 20dp 图标按钮热区 48dp、视觉 40dp | `surfaceSunken` 底无描边；聚焦 2dp `focusRing` | 全局搜索入口用顶栏图标按钮；单项筛选用芯片。 |
-| `AppCard` | 内容卡片 | 静态 / 可点击 | 默认 / 按下 / 选中 | 圆角 `radiusCard` 18dp，内边距 16dp；卡片间距 12dp；可点击卡 1dp 描边 | 静态：`surface` 底无描边；可点击：1dp `borderHairline`（例外：卡片靠标题文字标识可点击性）；按下底 `surfaceSunken` + 0.98；选中 `accentSoft` 底 | 单个条目用列表行；不做无意义卡片套卡片。 |
+| `AppCard` | 内容卡片 | 静态 / 可点击 | 默认 / 按下 / 选中 | 圆角 `radiusCard` 16dp，内边距 16dp；卡片间距 12dp；可点击卡 1dp 描边 | 静态：`surface` 底无描边；可点击：1dp `borderHairline`（例外：卡片靠标题文字标识可点击性）；按下底 `surfaceSunken` + 0.98；选中 `accentSoft` 底 | 单个条目用列表行；不做无意义卡片套卡片。 |
 | `MediaListRow` | 媒体/文件夹/设置列表行 | 媒体行 / 文件夹行 / 设置项行 / 开关行 | 默认 / 按下 / 选中 / 禁用 | 左右 16dp、上下 12dp，最小高 64dp；缩略图 96×54dp 圆角 `radiusSmall` 8dp；文字与缩略图间距 12dp；标题 `item` 15/500 最多 2 行，副信息 `caption`；行尾图标按钮热区 48dp、视觉 40dp；分隔线 1dp 左右缩进 16dp | `bg` 底、按下 `surfaceSunken`、选中 `accentSoft`；分隔线 `borderHairline`；缩略图无静态描边 | 详情正文用页面段落；空态用 `EmptyState`。 |
 | `AppChoiceChip` | 单选/多选/筛选芯片 | 单选 / 开关筛选 / 标签筛选 | 未选 / 选中 / 禁用 | 热区 48dp、视觉 36dp，最小宽 44dp，左右 12dp，圆角 `radiusSmall` 8dp；文字 `label` 13/500；图标 20dp；芯片间距 8dp | 未选：`surface` 底 + 1dp `borderControl` + `textSecondary`；选中：`accentSoft` 底 + `onAccentSoft` + 1dp `accent`；禁用 `surfaceSunken` + `textTertiary` + `borderHairline` | 长文字选项或 ≥4 项用底部弹层单选列表；纯执行操作不用芯片。 |
 | `AppSwitch` | 布尔开关 | 设置行内 / 独立 | 开 / 关 / 禁用 | 轨道 40×24dp 圆角 `radiusPill`，滑块 20dp，热区 48dp | 开：`accent` 轨道 + `surface` 滑块；关：`surfaceSunken` 轨道 + 1dp `borderControl`；禁用 `textTertiary` | 多选一用分段芯片；立即执行动作不用开关。 |
@@ -613,12 +613,12 @@ omitted: []
 | `AppSlider` / `AppSeekBar` / `AppLinearProgress` | 滑杆与进度条 | 带滑块滑杆 / 进度条 / 常驻细条 / 线性进度 | 默认 / 拖动 / 禁用 | 进度条高 4dp 圆角 `radiusPill`；滑块 16dp 圆形；触摸热区高 48dp；拖动时间气泡用 `caption` | 轨道 `surfaceSunken`；已播 `accent`；缓冲 `borderControl`；滑块 `accent` + 2dp `surface` 边；下载进度不覆盖颜色 | 精确数值输入用步进按钮 + 数字；多档离散用芯片或弹层；无进度数据用 `AppSpinner`。 |
 | `AppBottomSheet` | 底部弹层 | 设置面板 / 选择列表 / 详情 | 展开 / 关闭中 | 顶角 `radiusSheet` 24dp；左右 20dp、底部 24dp + 导航栏安全区；拖柄 32×4dp；最大高 90% 屏高 | `surface` 底；`scrim` 遮罩；拖柄 `borderControl`；无投影 | 仅确认用 `AppConfirmSheet`；必须输入表单且屏幕空间不足用 `AppAlertDialog`。 |
 | `AppConfirmSheet` | 确认弹层 | 普通确认 / 破坏确认 | 确认中（防重复） | 同底部弹层；标题 `heading` 17/600；正文 `body` 15/400 `textSecondary`；按钮高 44dp，间距 8dp，纵向全宽或横向等宽 | 确认用 `primary` 或 `danger`；取消用 `ghost`/`secondary`；默认焦点在取消；可下滑关闭 | 可逆操作不用它（直接执行给撤销提示）；设置选择不用它。 |
-| `AppAlertDialog` | 极简对话框 | 输入表单 / 系统约束场景 | 默认 / 提交中 | 最大宽 360dp，圆角 `radiusCard` 18dp，内边距 24dp；标题 `heading`，按钮右对齐间距 8dp | `surface` 底、`scrim` 遮罩、无投影 | 其他场景一律用 `AppBottomSheet` 或 `AppConfirmSheet`。 |
+| `AppAlertDialog` | 极简对话框 | 输入表单 / 系统约束场景 | 默认 / 提交中 | 最大宽 360dp，圆角 `radiusCard` 16dp，内边距 24dp；标题 `heading`，按钮右对齐间距 8dp | `surface` 底、`scrim` 遮罩、无投影 | 其他场景一律用 `AppBottomSheet` 或 `AppConfirmSheet`。 |
 | `AppDropdownMenu` | 下拉菜单 | 操作菜单 / 单选当前项 / 带图标 | 默认 / 禁用项 | 圆角 `radiusControl` 12dp，上下 8dp，项高 44dp，左右 12dp；图标 20dp；项文字 `body` 15/400 | `surface` 底 + 1dp `borderHairline`；破坏项 `danger`；选中 `Check` 20dp `accent`；无投影；关闭归还触发焦点 | 超过 7 项且需说明的选项用底部弹层；主操作不放进菜单。 |
 | `AppTooltip` | 图标说明气泡 | 长按 / 悬停 | 显示 | 圆角 `radiusSmall` 8dp，左右 10dp、上下 6dp；文字 `caption` 13/400 | `surface` 底 + 1dp `borderHairline`；无投影；长按 400ms、悬停 500ms；说明文字同时作 `contentDescription` | 有文字标签的按钮不强制；不要用于承载操作。 |
 | `AppNoticeHost` | 全局唯一提示条 | 普通 / 带撤销 | 显示 / 滑动关闭 | 最小高 48dp，左右 16dp、上下 12dp；圆角 `radiusControl` 12dp；底部 16dp + 安全区；行动文字 `label`；关闭按钮热区 48dp、视觉 40dp | `surface` + 1dp `borderHairline`；`body` 字；操作文字 `accent`；无投影；不阻塞；队列上限 3，溢出丢最旧普通提示 | 页面内持久状态用 `AppStatusBanner`；确认用底部弹层。 |
 | `AppStatusBanner` | 内联状态条 | 信息 / 警告 / 错误 | 默认 / 可关闭 | 内边距 12/16dp，圆角 `radiusControl` 12dp；图标 20dp；标题 `item` 15/500，说明 `caption` | `surfaceSunken` 底无描边；警告 `warning`、错误 `danger`，普通 `textSecondary` | 瞬时提示用 `AppNoticeHost`；不要用它重复顶栏标题。 |
-| `EmptyState` | 空态与错误态 | 空 / 无结果 / 错误 / 权限 | 默认 / 带主操作 | 图标容器 56dp 圆角 `radiusCard` 18dp，内图标 32dp；图标与标题间距 16dp；标题 `heading` 17/600，说明 `caption`；主操作 `AppButton(primary)` | 容器 `surfaceSunken`，图标 `textSecondary`（错误 `danger`，警告 `warning`）；居中且可滚动 | 列表已有内容时不用整页空态；小范围无结果可用单行说明。 |
+| `EmptyState` | 空态与错误态 | 空 / 无结果 / 错误 / 权限 | 默认 / 带主操作 | 图标容器 56dp 圆角 `radiusCard` 16dp，内图标 32dp；图标与标题间距 16dp；标题 `heading` 17/600，说明 `caption`；主操作 `AppButton(primary)` | 容器 `surfaceSunken`，图标 `textSecondary`（错误 `danger`，警告 `warning`）；居中且可滚动 | 列表已有内容时不用整页空态；小范围无结果可用单行说明。 |
 | `SelectionActionBar` | 多选底部操作条 | 单选操作 / 批量操作 | 显示 / 隐藏 | 固定底部导航上方，高 56dp + 安全区，左右 20dp；操作按钮热区 48dp、视觉 40dp；文字 `label` | `surface` 底 + 1dp `borderHairline`；数量 `textSecondary`；破坏项 `danger` | 普通浏览态不显示；不把主操作常驻在列表行内。 |
 | `AppSpinner` / `DelayedLoadingIndicator` | 加载指示 | 行内 / 居中 | 加载 | 20dp 直径，2dp 线宽；延迟 180ms 后淡入 | `textSecondary` 或 `accent`；进出用 `motionShort` / `motionMicro` | 已知 0ms 完成不显示；骨架列表用骨架占位。 |
 | `NavigationBar` / `NavigationRail` | 一级页签导航 | 底栏 / 侧栏 | 选中 / 未选 | 底栏高 56dp + 安全区；侧栏宽 80dp；图标 24dp；标签 `micro` 11/500；选中指示 4dp `accent` 圆点 | `surface` 底、无顶部描边；选中 `textPrimary`，未选 `textTertiary` | 二级页不显示一级页签；层级高于 2 不用底栏。 |
@@ -675,13 +675,13 @@ omitted: []
 - **颜色**：`bg` → `surface` → `surfaceSunken` 三层；1dp 控件描边 `borderControl` 是发丝，与 `borderHairline` 同值；弹层只用 `scrim` 不投影。
 - **字阶**：11 / 13 / 15 / 17 / 22 / 28；行高 ×1.35；八角色：display 28/600 · title 22/600 · heading 17/600 · item 15/500 · body 15/400 · caption 13/400 · label 13/500 · micro 11/500。
 - **层级**：分组标题 17/600 白 > 条目标题 15/500 白 > 说明 13/400 灰。
-- **形状**：小 8 · 控件 12 · 卡片 18 · 弹层顶角 24 · 主按钮/开关/进度条全圆角；图标按钮热区 48dp、视觉 40dp。
+- **形状**：小 8 · 控件 12 · 卡片 16 · 弹层顶角 24 · 主按钮/开关/进度条全圆角；图标按钮热区 48dp、视觉 40dp。
 - **间距**：4 栅格（s1 4 / s2 8 / s3 12 / s4 16 / s5 20 / s6 24 / s8 32 / s10 40）；页面 20；列表行 16/12；分组 24；卡片 16。
-- **图标**：Lucide 24 视口 2 描边；尺寸 16 / 20 / 24 / 32；长按 400ms 或悬停 500ms 说明；覆盖率 100%。
+- **图标**：Lucide 24 视口 1.5 描边；尺寸 16 / 20 / 24 / 32；长按 400ms 或悬停 500ms 说明；覆盖率 100%。
 - **动效与触觉**：全 spring，阻尼 1.0；micro 1200（120ms）/ short 700（180ms）/ medium 420（220ms）；进 淡入 + 8→0；出 淡出 + 0→4（micro）；按压 0.98；触觉 tap / select / primary / destructive；遵循系统设置。
 - **提示**：唯一宿主在根部；普通 4s、撤销 6s；全部排队，队列上限 3，溢出丢最旧普通提示、撤销提示永不丢弃；可上滑/左右滑/点关闭；对话框优先可下滑底部弹层。
 - **可逆**：可逆先执行给撤销；不可逆先确认；撤销真正恢复数据，记录持久化数据库 24 小时内可恢复；清理缓存按不可逆先确认。
-- **组件底线**：按钮 44 高；输入 48 高；顶栏 56 高；导航 56 高；列表行 ≥64 高；弹层左右 20 底部 24；卡片 18 圆角 16 内边距。
+- **组件底线**：按钮 44 高；输入 48 高；顶栏 56 高；导航 56 高；列表行 ≥64 高；弹层左右 20 底部 24；卡片 16 圆角 16 内边距。
 
 ## 17. 拍板记录
 | 编号 | 议题 | 结论 |
@@ -697,10 +697,12 @@ omitted: []
 | 9 | TV 焦点缩放 | 采纳：TV 与键盘只用 3dp `focusRing`，不缩放；删除旧 1.05× 放大。 |
 | 11 | 控件描边深度 | 应用内控件边界改回发丝描边：`borderControl` 与 `borderHairline` 同值（浅 `#E7E5E2`、深 `#2A2927`、纯黑 `#1E1E1E`），不设非文本 3:1 阈值；第 3 条的加深方案作废。桌面挂件进度底轨仍需看得见，单独取 `textTertiary` 以 75% 叠 `surface`。 |
 | 10 | 组件尺寸 | 全部采纳（按钮 44dp、输入 48dp、顶栏 56dp、芯片 36dp、卡片内边距 16dp、列表缩略图 96×54dp 等）。 |
+| 12 | 播放设置去重 | 音轨与字幕、定时停止、播放队列只保留底部控制条入口，播放设置删除这三项。理由：底栏已有入口；播放界面做减法；面板保持单层。亮度改为面板内联滑杆，不属于去重。 |
 
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.7 | active | 播放设置去重的取舍理由成文：§10「设置不重复」补理由，§17 第 12 条记录拍板。 |
 | 3.6 | active | 单击判定改为全区域统一延迟 250ms：窗口内第二次点击判双击并取消单击动作，窗口内第二次按下并保持转入序列手势或长按，超时单击生效后该次点击永久失去双击资格（不取消 600ms 逐秒位移序列窗口）；按下瞬间给一次极轻触觉反馈。 |
 | 3.5 | active | 播放页标题副行改为含已导入文件夹名的完整路径（根目录文件显示 `A/c.mp4`，文件夹名缺失回退仅相对路径，外部媒体保持 URI 所在目录）；补充「常驻标题与进度条」默认开启及显示条件规约。 |
 | 3.4 | active | 播放手势采用区域 + 序列手势体系（左 / 中 / 右三区、双击累加、单击后长按逐秒位移、长按临时倍速、横向调速、下划锁定圆环与上划取消）；触觉改为逐秒位移每秒一次 `tap`、临时倍速每跨一档一次 `tap`、锁定用 `select`；补充手势开关组、引导与提示、旋转过渡及播放页界面规约（唯一进度条、标题区、解锁入口、播放设置单层内联且与软件设置不重复）。 |

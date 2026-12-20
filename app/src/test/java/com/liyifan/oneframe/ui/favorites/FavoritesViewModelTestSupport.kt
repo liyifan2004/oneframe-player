@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4（Rule）、Robolectric（ApplicationProvider）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（CoroutineDispatcher、CoroutineScope、Dispatchers、SupervisorJob、cancel、delay、withTimeout、launch、Flow、UnconfinedTestDispatcher）、同包 FavoritesViewModel/FavoritesUiState/FavoritesTextResources、data（MediaLibraryDatabase、MediaRepository、ImportedFolderDao、MediaItemDao、TagDao、ImportedFolderEntity、MediaItemEntity、MediaTagCrossRef、TagEntity）、data.undo（UndoRepository、UndoOffer）、ui.notice.AppNotice 与 testing（MainDispatcherRule、makeMediaItem）
-[OUTPUT]: 导出 FavoritesViewModelTestSupport 基类（共享 MainDispatcherRule）、Fixture/FixtureConfig/TestFavoritesTexts、failure toggle 与可控 DAO 替身、withFixture/createFixture/seedFavoritesDatabase/defaultFavorites、awaitReady/awaitOffer/awaitNotice/items/entryIds 挂起等待辅助与 testFavoritesString/testFavoritesQuantity 文案替身
-[POS]: test/ui/favorites 的 FavoritesViewModel 测试共享夹具。集中内存 Room 建库、受控媒体 DAO 失败注入、收藏 ViewModel 与撤销仓库装配、uiState/offers 收集与轮询等待，供 FavoritesViewModelTest 与 FavoritesViewModelFailureTest 复用，避免两个测试类复制夹具。
+[INPUT]: 依赖 JUnit 4（Rule）、Robolectric（ApplicationProvider）、Room.inMemoryDatabaseBuilder、kotlinx.coroutines（CoroutineDispatcher、CoroutineScope、CoroutineStart、Dispatchers、SupervisorJob、launch、Flow、Flow.first、Flow.update、MutableStateFlow、withContext、withTimeout）、kotlinx-coroutines-test（TestScope、UnconfinedTestDispatcher）、同包 FavoritesViewModel/FavoritesUiState/FavoritesTextResources、data（MediaLibraryDatabase、MediaRepository、ImportedFolderDao、MediaItemDao、TagDao、ImportedFolderEntity、MediaItemEntity、MediaTagCrossRef、TagEntity）、data.undo（UndoRepository、UndoOffer）、ui.notice.AppNotice 与 testing（MainDispatcherRule、cancelAndJoinScope、cancelViewModelScopeAndJoin、makeMediaItem）
+[OUTPUT]: 导出 FavoritesViewModelTestSupport 基类（共享默认 StandardTestDispatcher 的 MainDispatcherRule）、Fixture/FixtureConfig/TestFavoritesTexts、failure toggle 与可控 DAO 替身、TestScope 上的 withFixture/createFixture/seedFavoritesDatabase/defaultFavorites、awaitReady/awaitError/awaitOffer/awaitNotice 真实时间等待辅助与 items/entryIds/testFavoritesString/testFavoritesQuantity 文案替身
+[POS]: test/ui/favorites 的 FavoritesViewModel 测试共享夹具。集中内存 Room 建库、受控媒体 DAO 失败注入、收藏 ViewModel 与撤销仓库装配、backgroundScope 子作用域收集 uiState/offers，收尾按「停收集器 → 取消 viewModelScope → 取消其他作用域 → 关库」等待完成，等待统一走 StateFlow.first 配合真实时间超时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,29 +27,35 @@ import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.testing.MainDispatcherRule
+import com.liyifan.oneframe.testing.cancelAndJoinScope
+import com.liyifan.oneframe.testing.cancelViewModelScopeAndJoin
 import com.liyifan.oneframe.testing.makeMediaItem
 import com.liyifan.oneframe.ui.notice.AppNotice
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Rule
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.CoroutineContext
 
-@OptIn(ExperimentalCoroutinesApi::class)
 abstract class FavoritesViewModelTestSupport {
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule(UnconfinedTestDispatcher())
+    val mainDispatcherRule = MainDispatcherRule()
 }
 
 private object TestFavoritesTexts : FavoritesTextResources {
@@ -67,6 +73,8 @@ internal data class Fixture(
     val undoRepository: UndoRepository,
     val notices: MutableList<AppNotice>,
     val offers: MutableList<UndoOffer>,
+    val noticeVersion: MutableStateFlow<Int>,
+    val offerVersion: MutableStateFlow<Int>,
 )
 
 internal class RecordingDispatcher : CoroutineDispatcher() {
@@ -133,14 +141,15 @@ internal class ControllableMediaItemDao(
 
 internal data class FixtureConfig(
     val folderSourcePath: String = "Movies",
-    val computationDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+    val computationDispatcher: CoroutineDispatcher? = null,
     val folderFailure: FailureToggle? = null,
     val tagFailure: FailureToggle? = null,
     val savedStateHandle: SavedStateHandle? = null,
     val extraItems: List<MediaItemEntity> = emptyList(),
 )
 
-internal suspend fun withFixture(
+@OptIn(ExperimentalCoroutinesApi::class)
+internal suspend fun TestScope.withFixture(
     config: FixtureConfig = FixtureConfig(),
     block: suspend (Fixture) -> Unit,
 ) {
@@ -148,24 +157,28 @@ internal suspend fun withFixture(
     val database = Room.inMemoryDatabaseBuilder(context, MediaLibraryDatabase::class.java)
         .allowMainThreadQueries()
         .build()
-    val externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-    val collectorScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    val testDispatcher = UnconfinedTestDispatcher(testScheduler)
+    val externalScope = CoroutineScope(SupervisorJob(backgroundScope.coroutineContext[Job]) + testDispatcher)
+    val collectorScope = CoroutineScope(SupervisorJob(backgroundScope.coroutineContext[Job]) + testDispatcher)
     val viewModelStore = ViewModelStore()
+    var viewModel: FavoritesViewModel? = null
     try {
         seedFavoritesDatabase(database, config.folderSourcePath, config.extraItems)
-        block(
-            createFixture(
-                database = database,
-                config = config,
-                externalScope = externalScope,
-                collectorScope = collectorScope,
-                viewModelStore = viewModelStore,
-            ),
+        val resolvedConfig = config.copy(computationDispatcher = config.computationDispatcher ?: testDispatcher)
+        val fixture = createFixture(
+            database = database,
+            config = resolvedConfig,
+            externalScope = externalScope,
+            collectorScope = collectorScope,
+            viewModelStore = viewModelStore,
         )
+        viewModel = fixture.viewModel
+        block(fixture)
     } finally {
+        collectorScope.cancelAndJoinScope()
+        viewModel?.cancelViewModelScopeAndJoin()
         viewModelStore.clear()
-        collectorScope.cancel()
-        externalScope.cancel()
+        externalScope.cancelAndJoinScope()
         database.close()
     }
 }
@@ -245,17 +258,22 @@ private suspend fun createFixture(
     val undoRepository = UndoRepository(database)
     val notices = CopyOnWriteArrayList<AppNotice>()
     val offers = CopyOnWriteArrayList<UndoOffer>()
+    val noticeVersion = MutableStateFlow(0)
+    val offerVersion = MutableStateFlow(0)
     val viewModel = FavoritesViewModel(
         repository = repository,
         undoRepository = undoRepository,
         texts = TestFavoritesTexts,
-        noticeSink = { notice -> notices += notice },
-        computationDispatcher = config.computationDispatcher,
+        noticeSink = { notice ->
+            notices += notice
+            noticeVersion.update { version -> version + 1 }
+        },
+        computationDispatcher = checkNotNull(config.computationDispatcher),
         savedStateHandle = config.savedStateHandle,
     )
     viewModelStore.put("favorites", viewModel)
-    collectorScope.launch { viewModel.uiState.collect {} }
-    collectorScope.launch { undoRepository.offers.collect { offer -> offers += offer } }
+    collectorScope.collectUiState(viewModel)
+    collectorScope.collectOffers(undoRepository, offers, offerVersion)
     return Fixture(
         viewModel = viewModel,
         database = database,
@@ -265,33 +283,55 @@ private suspend fun createFixture(
         undoRepository = undoRepository,
         notices = notices,
         offers = offers,
+        noticeVersion = noticeVersion,
+        offerVersion = offerVersion,
     )
+}
+
+private fun CoroutineScope.collectUiState(viewModel: FavoritesViewModel) {
+    launch(start = CoroutineStart.UNDISPATCHED) { viewModel.uiState.collect {} }
+}
+
+private fun CoroutineScope.collectOffers(
+    undoRepository: UndoRepository,
+    offers: MutableList<UndoOffer>,
+    offerVersion: MutableStateFlow<Int>,
+) {
+    launch(start = CoroutineStart.UNDISPATCHED) {
+        undoRepository.offers.collect { offer ->
+            offers += offer
+            offerVersion.update { version -> version + 1 }
+        }
+    }
+}
+
+private suspend fun <T> awaitWithRealTimeout(block: suspend () -> T): T = withContext(Dispatchers.Default) {
+    withTimeout(5_000L) { block() }
 }
 
 internal suspend fun FavoritesViewModel.awaitReady(
     predicate: (FavoritesUiState.Ready) -> Boolean = { true },
-): FavoritesUiState.Ready = withTimeout(5_000L) {
-    var state = uiState.value
-    while (true) {
-        if (state is FavoritesUiState.Ready && predicate(state)) break
-        delay(5)
-        state = uiState.value
-    }
-    state as FavoritesUiState.Ready
+): FavoritesUiState.Ready = awaitWithRealTimeout {
+    uiState.first { state -> state is FavoritesUiState.Ready && predicate(state) } as FavoritesUiState.Ready
 }
 
-internal suspend fun Fixture.awaitOffer(count: Int = 1): UndoOffer = withTimeout(5_000L) {
-    while (offers.size < count) delay(5)
+internal suspend fun FavoritesViewModel.awaitError(): FavoritesUiState.Error = awaitWithRealTimeout {
+    uiState.first { state -> state is FavoritesUiState.Error } as FavoritesUiState.Error
+}
+
+internal suspend fun Fixture.awaitOffer(count: Int = 1): UndoOffer = awaitWithRealTimeout {
+    offerVersion.first { offers.size >= count }
     offers[count - 1]
 }
 
-internal suspend fun Fixture.awaitNotice(predicate: (AppNotice) -> Boolean): AppNotice = withTimeout(5_000L) {
-    var match = notices.lastOrNull(predicate)
-    while (match == null) {
-        delay(5)
-        match = notices.lastOrNull(predicate)
+internal suspend fun Fixture.awaitNotice(predicate: (AppNotice) -> Boolean): AppNotice = awaitWithRealTimeout {
+    val existing = notices.lastOrNull(predicate)
+    if (existing != null) {
+        existing
+    } else {
+        noticeVersion.first { notices.lastOrNull(predicate) != null }
+        checkNotNull(notices.lastOrNull(predicate)) { "等待提示超时" }
     }
-    match
 }
 
 internal suspend fun Fixture.items(): List<MediaItemEntity> = database.mediaItemDao().getAll()

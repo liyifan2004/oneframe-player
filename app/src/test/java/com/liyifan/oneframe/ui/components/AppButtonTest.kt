@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、assertIsNotEnabled、keyIsDefined 等）、ui.test.junit4、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、appDesignPalette、LocalAppHaptics、AppHapticsController、HapticTier 与主源码 AppButton 系列、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
-[OUTPUT]: 导出 AppButtonTest（四变体点击与触觉档映射、禁用/加载不触发点击与触觉、状态描述语义、internal 内容色纯规则 token 断言）
+[OUTPUT]: 导出 AppButtonTest（四变体点击与触觉档映射（破坏性变体为 danger 文字按钮）、禁用/加载不触发点击与触觉、状态描述语义、internal 内容色纯规则 token 断言）
 [POS]: ui/components 的新 AppButton Robolectric + Compose UI 测试。经 CompositionLocalProvider 注入记录用 AppHapticsController 断言触觉档，使用语义节点与 token 值断言而非截图。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -145,11 +145,11 @@ class AppButtonTest {
             resolveAppButtonContentColor(palette, AppButtonVariant.Secondary, enabled = true, loading = false),
         )
         assertEquals(
-            palette.onDanger,
+            palette.danger,
             resolveAppButtonContentColor(palette, AppButtonVariant.Destructive, enabled = true, loading = false),
         )
         assertEquals(
-            palette.accent,
+            palette.textSecondary,
             resolveAppButtonContentColor(palette, AppButtonVariant.Ghost, enabled = true, loading = false),
         )
         assertEquals(

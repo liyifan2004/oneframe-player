@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、Box、size）、Material3 Icon、ui.theme 的 AppIconSize、MediaOverlayTokens、PlaceholderCoverTokens
 [OUTPUT]: 导出 MediaPlaceholderCover 组件（iconSize 默认 AppIconSize.nav 24dp）与 placeholderCoverColors 纯函数
-[POS]: ui/components 的无缩略图封面。为没有可用画面的视频、音频与文件夹绘制按名称派生的暖调双色封面（不得出现冷蓝），替代纯色占位块；MediaThumbnail 在加载失败无画面时以其为底，FolderCoverMosaic 在文件夹无视频时直接使用
+[POS]: ui/components 的无缩略图封面。为没有可用画面的视频、音频与文件夹绘制按名称派生的中性灰阶弱渐变封面与弱化图标，替代纯色占位块；MediaThumbnail 在加载失败无画面时以其为底，FolderCoverMosaic 在文件夹无视频时直接使用
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
 
@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.ui.theme.AppIconSize
-import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.PlaceholderCoverTokens
 
 private const val BAND_START_AT_START_EDGE: Float = 0.62f
@@ -57,7 +56,7 @@ fun MediaPlaceholderCover(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MediaOverlayTokens.OverlayTextPrimary,
+                tint = PlaceholderCoverTokens.iconTint,
                 modifier = Modifier.size(iconSize),
             )
         }

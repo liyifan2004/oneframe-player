@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 TagsViewModel/TagsError/TagsMessage、data.MediaRepository/TagEntity/MediaTagCrossRef 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 TagsViewModelTest（标签观察与搜索过滤、加载失败转 Error 与 retryLoad 重订阅、创建校验/成功/重名/异常、busy 防重复提交、重命名与删除消息、删除按 deleteId 定向撤销并恢复关联、合并成功与校验失败、连续合并按 mergeId 定向撤销）
-[POS]: ui/tags ViewModel 的 JVM 单元测试，使用内存 Fake DAO 驱动真实 MediaRepository 与 viewModelScope 状态机，不依赖 Android 或网络；覆盖标签删除撤销快照与失败路径。
+[INPUT]: 依赖 JUnit 4、kotlinx-coroutines（cancelAndJoin、ExperimentalCoroutinesApi）、kotlinx-coroutines-test、同包 TagsViewModel/TagsError/TagsMessage、data.MediaRepository/TagEntity/MediaTagCrossRef 与 testing（MainDispatcherRule、Fake 存储、cancelViewModelScopeAndJoin）
+[OUTPUT]: 导出 TagsViewModelTest（标签观察与搜索过滤、加载失败转 Error 与 retryLoad 重订阅、创建校验/成功/重名/异常、busy 防重复提交、重命名与删除消息、删除按 deleteId 定向撤销并恢复关联、合并成功与校验失败、连续合并按 mergeId 定向撤销，10 个用例）
+[POS]: ui/tags ViewModel 的 JVM 单元测试，使用内存 Fake DAO 驱动真实 MediaRepository 与 viewModelScope 状态机，不依赖 Android 或网络；覆盖标签删除撤销快照与失败路径；UI collector 挂 backgroundScope，用例结束先 cancelAndJoin() 停止 collector 再 cancelViewModelScopeAndJoin() 等待 viewModelScope 取消完成。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,7 +16,9 @@ import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.MainDispatcherRule
+import com.liyifan.oneframe.testing.cancelViewModelScopeAndJoin
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -56,7 +58,7 @@ class TagsViewModelTest {
             initialRefs = listOf(MediaTagCrossRef(mediaId = 10L, tagId = 2L)),
         )
         val viewModel = TagsViewModel(createRepository(tagDao, backgroundScope))
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
         advanceUntilIdle()
@@ -73,6 +75,8 @@ class TagsViewModelTest {
         advanceUntilIdle()
         assertEquals(2, viewModel.uiState.value.visibleTags.size)
         assertFalse(viewModel.uiState.value.isSearchActive)
+        collector.cancelAndJoin()
+        viewModel.cancelViewModelScopeAndJoin()
     }
 
     @Test
@@ -98,6 +102,7 @@ class TagsViewModelTest {
         viewModel.createTag("新标签") { results += it }
         advanceUntilIdle()
         assertEquals(TagsError.DUPLICATE_NAME, results.last())
+        viewModel.cancelViewModelScopeAndJoin()
     }
 
     @Test
@@ -111,6 +116,7 @@ class TagsViewModelTest {
 
         assertEquals(TagsError.CREATE_FAILED, result)
         assertFalse(viewModel.busy.value)
+        viewModel.cancelViewModelScopeAndJoin()
     }
 
     @Test
@@ -125,13 +131,14 @@ class TagsViewModelTest {
         assertEquals(TagsError.NOT_FOUND, result)
         assertNull(viewModel.message.value)
         assertFalse(viewModel.busy.value)
+        viewModel.cancelViewModelScopeAndJoin()
     }
 
     @Test
     fun delete_tag_emits_deleted_with_name_or_delete_failed_message() = runTest(mainDispatcherRule.testDispatcher) {
         val tagDao = FakeTagDao(initialTags = listOf(TagEntity(id = 1L, name = "Alpha", createdAt = 1L)))
         val viewModel = TagsViewModel(createRepository(tagDao, backgroundScope))
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
         advanceUntilIdle()
@@ -147,6 +154,8 @@ class TagsViewModelTest {
         advanceUntilIdle()
         assertEquals(TagsMessage.DeleteFailed, viewModel.message.value)
         assertFalse(viewModel.busy.value)
+        collector.cancelAndJoin()
+        viewModel.cancelViewModelScopeAndJoin()
     }
 
     @Test
@@ -163,7 +172,7 @@ class TagsViewModelTest {
             ),
         )
         val viewModel = TagsViewModel(createRepository(tagDao, backgroundScope))
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
         advanceUntilIdle()
@@ -198,6 +207,8 @@ class TagsViewModelTest {
         advanceUntilIdle()
         assertEquals(TagsMessage.DeleteUndone("Beta"), viewModel.message.value)
         assertTrue(tagDao.currentTags().any { it.name == "Beta" })
+        collector.cancelAndJoin()
+        viewModel.cancelViewModelScopeAndJoin()
     }
 
     @Test
@@ -207,7 +218,7 @@ class TagsViewModelTest {
             initialRefs = listOf(MediaTagCrossRef(mediaId = 10L, tagId = 1L)),
         )
         val viewModel = TagsViewModel(createRepository(tagDao, backgroundScope))
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
         advanceUntilIdle()
@@ -228,6 +239,8 @@ class TagsViewModelTest {
         val restored = tagDao.currentTags().first { it.name == "Alpha" }
         val pairs = tagDao.observeAllMediaTagPairs().first()
         assertEquals(listOf(10L), pairs.filter { it.tagId == restored.id }.map { it.mediaId })
+        collector.cancelAndJoin()
+        viewModel.cancelViewModelScopeAndJoin()
     }
 
     @Test
@@ -240,7 +253,7 @@ class TagsViewModelTest {
             initialRefs = listOf(MediaTagCrossRef(mediaId = 10L, tagId = 1L)),
         )
         val viewModel = TagsViewModel(createRepository(tagDao, backgroundScope))
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.tags.collect {}
         }
         advanceUntilIdle()
@@ -260,6 +273,8 @@ class TagsViewModelTest {
         assertEquals(TagsMessage.Merged("Beta", 1L), viewModel.message.value)
         assertEquals(listOf("Beta"), tagDao.currentTags().map { it.name })
         assertFalse(viewModel.busy.value)
+        collector.cancelAndJoin()
+        viewModel.cancelViewModelScopeAndJoin()
     }
 
     private class FailingSummariesTagDao(
@@ -278,7 +293,7 @@ class TagsViewModelTest {
         val delegate = FakeTagDao(initialTags = listOf(TagEntity(id = 1L, name = "Alpha", createdAt = 1L)))
         val failingDao = FailingSummariesTagDao(delegate = delegate, failSummaries = true)
         val viewModel = TagsViewModel(createRepository(failingDao, backgroundScope))
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
         assertTrue(viewModel.uiState.value.isLoading)
@@ -293,6 +308,8 @@ class TagsViewModelTest {
         advanceUntilIdle()
         assertEquals(TagsLoadStatus.READY, viewModel.uiState.value.loadStatus)
         assertEquals(listOf("Alpha"), viewModel.uiState.value.tags.map { tag -> tag.name })
+        collector.cancelAndJoin()
+        viewModel.cancelViewModelScopeAndJoin()
     }
 
     @Test
@@ -309,7 +326,7 @@ class TagsViewModelTest {
             ),
         )
         val viewModel = TagsViewModel(createRepository(tagDao, backgroundScope))
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
         advanceUntilIdle()
@@ -345,5 +362,7 @@ class TagsViewModelTest {
         advanceUntilIdle()
         assertEquals(TagsMessage.MergeUndone("Beta"), viewModel.message.value)
         assertTrue(tagDao.currentTags().map { it.name }.contains("Beta"))
+        collector.cancelAndJoin()
+        viewModel.cancelViewModelScopeAndJoin()
     }
 }
