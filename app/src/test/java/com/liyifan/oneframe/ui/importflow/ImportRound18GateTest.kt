@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.importflow 的 shouldAutoFocusImportSearch 与 ui/importflow/ImportSearchBar.kt、ImportScreen.kt、ImportBrowseStateStore.kt、ImportViewModel.kt 源码
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.importflow 的 shouldAutoFocusImportSearch 与 ui/importflow/ImportSearchBar.kt、ImportScreen.kt、ImportBrowseStateStore.kt、ImportViewModel.kt 源码（搜索框已改走 W0 AppSearchField）
 [OUTPUT]: 导出 ImportRound18GateTest（搜索自动聚焦纯规则与一次性标记源码门禁、系统设置单向跳转 suppressPause=false 与权限请求结果型默认抑制应用内主动启动守卫门禁、PredictiveBackHandler 返回优先级门禁、浏览状态存储经 AppPreferences 惰性读写门禁，5 个用例）
 [POS]: test/ui/importflow 的第十八轮导入页验收门禁。锁定搜索框仅用户点击展开时自动聚焦一次、外部 Activity 启动经统一守卫（单向系统设置 suppressPause=false、结果型权限请求保留默认）、系统返回迁至 PredictiveBackHandler、浏览状态存储经 AppPreferences 惰性读写、构造期不触碰磁盘且首次读写在 IO。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

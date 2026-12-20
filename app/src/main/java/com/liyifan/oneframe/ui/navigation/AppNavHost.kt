@@ -1,21 +1,14 @@
 /*
-[INPUT]: 依赖 android.app.Application、android.content.Context、androidx.navigation（compose、NavHostController、NavBackStackEntry、NavGraphBuilder）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime（LaunchedEffect、CompositionLocalProvider）、androidx.compose.animation（fadeIn/fadeOut/tween）、ui.platform.LocalContext、ui.components.LocalAppOverscanInsetsConsumed、kotlinx.coroutines（Dispatchers、FlowPreview、Flow 的 map/distinctUntilChanged/debounce/flowOn/collectLatest 与 withContext）；依赖应用根包 AppDependencies 接口与 util.AppLog；依赖 ui.home、ui.search、ui.importflow（formatImportSummary）、ui.folder（FOLDER_STATE_CURRENT_PATH）、ui.player（EXTERNAL_MEDIA_ID、PlaybackSessionHolder）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain（DynamicShortcutEntry、DynamicShortcutPolicy、PlaybackResumePolicy、RelativeFolderTree）；同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator/DynamicShortcutUpdater/RootTab/RootTabShell
+[INPUT]: 依赖 android.app.Application、android.content.Context、androidx.navigation（compose、NavHostController）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime（CompositionLocalProvider、LaunchedEffect、SideEffect、remember）、ui.platform.LocalContext/LocalDensity、ui.components.LocalAppOverscanInsetsConsumed、ui.theme.Motion、kotlinx.coroutines（FlowPreview 与 Flow 的 distinctUntilChanged/map）；依赖应用根包 AppContainer 与 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow（formatImportSummary）、ui.folder（FOLDER_STATE_CURRENT_PATH）、ui.player（EXTERNAL_MEDIA_ID、PlaybackSessionHolder）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain（PlaybackResumePolicy、RelativeFolderTree）；同包 PageTransitions（PageTransitions/rootTabComposable）、AppNavEffects（PendingShortcutEffect/PendingExternalMediaEffect/DynamicShortcutSyncEffect）、DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator/RootTab/RootTabShell
 [OUTPUT]: 导出 AppNavHost 可组合函数、PendingExternalMedia 外部媒体意图载荷（含单次上限截断计数 droppedCount，默认 0）、PendingDeepLink 深链载荷、Routes 路由常量（含 KEY_IMPORT_RESULT/KEY_IMPORT_SOURCES）、ShortcutActions 快捷 action 常量、AppShortcut 快捷方式枚举、PlayerOpenDirectoryAction/resolvePlayerOpenDirectoryAction 播放打开目录栈策略、ImportCompletionBackAction/resolveImportCompletionBackAction 导入完成返回首页策略、internal resolveObservedEngineMediaId 与 internal stopPlaybackForFolderDeepLink；经 SideEffect 把当前路由写入同包 CurrentAppRoute
-[POS]: ui/navigation 的导航唯一入口。装配各页面与转场（下钻页面进入用 EmphasizedDecelerate、退出用 EmphasizedAccelerate，四个一级页签根页面经 rootTabComposable 只在页签之间淡入淡出）；媒体库、历史、收藏、设置四个页签根路由分别经 RootTabShell 包裹（设置仅在上一页不是播放页时作为页签挂导航条），历史与收藏根页面传 showBack=false 隐藏返回键，selectTab 在页签间以 popUpTo(HOME){saveState=true}+launchSingleTop+restoreState 切换并保留各页签状态；在组合应用阶段经 SideEffect 把 currentBackStackEntry?.destination?.route 同步到同包 CurrentAppRoute；NavHost 经 CompositionLocalProvider 提供 LocalAppOverscanInsetsConsumed = true，标记页面已由 NavHost 过扫描内边距或播放器内部处理过扫描；消费快捷方式、外部媒体与深链载荷（解析逻辑委托同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator；PendingExternalMedia 携带 droppedCount 供 ExternalMediaResolver 合并截断提示；播放器深链在已处于同媒体播放页/引擎时传入当前引擎媒体 id 以忽略导航保留队列；目录深链传入 stopPlaybackForFolderDeepLink 回调，在离开播放页前按 shouldPersistImmediately 落盘进度、清理睡眠定时会话、停止引擎并 PlaybackService.stop，避免孤儿播放）；导入完成经 deliverImportResultAndReturnHome 统一把格式化汇总与来源路径（共用 importflow.formatImportSummary）写入首页条目 savedStateHandle 并回到首页（来自首页复用上一首页条目后 popBackStack；来自快捷方式等非首页路径 popBackStack 到 HOME，缺首页条目时导航首页），供首页结果 Snackbar 提供「打开」动作；目录与导入路由把 backStackEntry.savedStateHandle 传入 ViewModel 支持进程重建恢复；经有界 observeRecentHistory(HISTORY_FETCH_LIMIT) 在 IO 映射并 300ms 防抖后在 IO 刷新动态快捷方式；播放器 ViewModel 注入 PlaybackEngine、设置仓库与睡眠定时存储支持后台连播、睡眠定时与自动暂停；播放器路由只收集 resumeRewindSeconds 避免其他设置变更重组；搜索页空库主按钮经 onImportClick 直达导入路由；目录、搜索、历史路由经 onOpenHidden 注入隐藏媒体页跳转供全部媒体被隐藏空态主按钮使用；播放页打开所在目录时读取上一目录条目 savedStateHandle 的 folder_current_path，folderId 与路径都匹配才回退复用，路径不同或不同文件夹时连同旧目录与播放页一起替换（popUpTo FOLDER inclusive），上一页不是目录时用目录替换当前播放页（popUpTo PLAYER inclusive），目录进入播放页时保留目录条目并清掉其上方旧目标（popUpTo FOLDER exclusive），保证「播放 A → 目录 → 播放 B → 退出」返回 B → 目录 → 上一页且不复活旧播放页、不重复目录条目。
+[POS]: ui/navigation 的导航唯一入口。装配各页面与转场（全部页面与页签转场绑定 Motion.Enter/Motion.Exit 弹簧预设到同包 PageTransitions：淡入 + 位移 Y 8dp→0 用 Motion.Enter short spring，淡出 + 位移 Y 0→4dp 用 Motion.Exit micro spring，无缩放无 tween）；媒体库、历史、收藏、设置四个页签根路由分别经 RootTabShell 包裹（设置仅在上一页不是播放页时作为页签挂导航条），历史与收藏根页面传 showBack=false 隐藏返回键，selectTab 在页签间以 popUpTo(HOME){saveState=true}+launchSingleTop+restoreState 切换并保留各页签状态；首页 ViewModel 经依赖安全转换为 AppContainer 取得 undoRepository 注入；在组合应用阶段经 SideEffect 把 currentBackStackEntry?.destination?.route 同步到同包 CurrentAppRoute；NavHost 经 CompositionLocalProvider 提供 LocalAppOverscanInsetsConsumed = true，标记页面已由 NavHost 过扫描内边距或播放器内部处理过扫描；消费快捷方式、外部媒体与深链载荷（解析逻辑委托同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator；PendingExternalMedia 携带 droppedCount 供 ExternalMediaResolver 合并截断提示；播放器深链在已处于同媒体播放页/引擎时传入当前引擎媒体 id 以忽略导航保留队列；目录深链传入 stopPlaybackForFolderDeepLink 回调，在离开播放页前按 shouldPersistImmediately 落盘进度、清理睡眠定时会话、停止引擎并 PlaybackService.stop，避免孤儿播放）；导入完成经 deliverImportResultAndReturnHome 统一把格式化汇总与来源路径（共用 importflow.formatImportSummary）写入首页条目 savedStateHandle 并回到首页（来自首页复用上一首页条目后 popBackStack；来自快捷方式等非首页路径 popBackStack 到 HOME，缺首页条目时导航首页），供首页结果提示提供「打开」动作；目录与导入路由把 backStackEntry.savedStateHandle 传入 ViewModel 支持进程重建恢复；一次性快捷方式/外部媒体/深链消费与有界历史流刷新动态快捷方式委托同包 AppNavEffects；播放器 ViewModel 注入 PlaybackEngine、设置仓库与睡眠定时存储支持后台连播、睡眠定时与自动暂停；播放器路由只收集 resumeRewindSeconds 避免其他设置变更重组；搜索页空库主按钮经 onImportClick 直达导入路由；目录、搜索、历史路由经 onOpenHidden 注入隐藏媒体页跳转供全部媒体被隐藏空态主按钮使用；播放页打开所在目录时读取上一目录条目 savedStateHandle 的 folder_current_path，folderId 与路径都匹配才回退复用，路径不同或不同文件夹时连同旧目录与播放页一起替换（popUpTo FOLDER inclusive），上一页不是目录时用目录替换当前播放页（popUpTo PLAYER inclusive），目录进入播放页时保留目录条目并清掉其上方旧目标（popUpTo FOLDER exclusive），保证「播放 A → 目录 → 播放 B → 退出」返回 B → 目录 → 上一页且不复活旧播放页、不重复目录条目。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
+*/
 
 package com.liyifan.oneframe.ui.navigation
 
 import android.app.Application
 import android.content.Context
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -26,12 +19,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -39,11 +29,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.liyifan.oneframe.AppContainer
 import com.liyifan.oneframe.AppDependencies
 import com.liyifan.oneframe.data.PlaybackStateSnapshotStore
 import com.liyifan.oneframe.domain.DeepLinkPolicy
-import com.liyifan.oneframe.domain.DynamicShortcutEntry
-import com.liyifan.oneframe.domain.DynamicShortcutPolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.RelativeFolderTree
 import com.liyifan.oneframe.playback.PlaybackService
@@ -74,17 +63,10 @@ import com.liyifan.oneframe.ui.search.SearchViewModel
 import com.liyifan.oneframe.ui.settings.SettingsRoute
 import com.liyifan.oneframe.ui.tags.TagsRoute
 import com.liyifan.oneframe.ui.tags.TagsViewModel
-import com.liyifan.oneframe.ui.theme.MotionDuration
-import com.liyifan.oneframe.ui.theme.MotionEasing
-import com.liyifan.oneframe.util.AppLog
-import kotlinx.coroutines.Dispatchers
+import com.liyifan.oneframe.ui.theme.Motion
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
 
 /** 静态 App Shortcuts 使用的自定义 action 常量，与 shortcuts.xml 及 AndroidManifest.xml 保持一致。 */
 object ShortcutActions {
@@ -222,8 +204,6 @@ data class PendingDeepLink(
     val requestId: Long,
 )
 
-private const val DYNAMIC_SHORTCUT_DEBOUNCE_MS = 300L
-
 /** 仅在播放页已打开、播放服务运行或引擎已观测时安全读取当前媒体 id，冷启动不构造 ExoPlayer。 */
 internal fun resolveObservedEngineMediaId(
     navController: NavHostController,
@@ -298,20 +278,6 @@ private fun deliverImportResultAndReturnHome(
         }
 }
 
-/** 页签根页面的转场：只在页签之间淡入淡出，不做横向滑动，下钻页面仍沿用 NavHost 默认转场。 */
-private fun NavGraphBuilder.rootTabComposable(
-    route: String,
-    content: @Composable (NavBackStackEntry) -> Unit,
-) {
-    composable(
-        route = route,
-        enterTransition = { fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedDecelerate)) },
-        exitTransition = { fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) },
-        popEnterTransition = { fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedDecelerate)) },
-        popExitTransition = { fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) },
-    ) { entry -> content(entry) }
-}
-
 @OptIn(FlowPreview::class)
 @Composable
 fun AppNavHost(
@@ -326,7 +292,18 @@ fun AppNavHost(
     val navController = rememberNavController()
     val context = LocalContext.current
     val application = context.applicationContext as Application
-    val rtlSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
+    val undoRepository = (dependencies as? AppContainer)?.undoRepository
+    val density = LocalDensity.current
+    val enterOffsetPx = with(density) { Motion.Enter.offsetY.roundToPx() }
+    val exitOffsetPx = with(density) { Motion.Exit.offsetY.roundToPx() }
+    val pageTransitions = remember(enterOffsetPx, exitOffsetPx) {
+        PageTransitions(
+            enterOffsetPx = enterOffsetPx,
+            exitOffsetPx = exitOffsetPx,
+            enterSpec = Motion.Enter.spec,
+            exitSpec = Motion.Exit.spec,
+        )
+    }
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     SideEffect { CurrentAppRoute.route = currentBackStackEntry?.destination?.route }
     val isPlayerRoute = currentBackStackEntry?.destination?.route == Routes.PLAYER
@@ -355,24 +332,12 @@ fun AppNavHost(
                         Modifier.padding(horizontal = tvOverscanHorizontal, vertical = tvOverscanVertical)
                     },
                 ),
-            enterTransition = {
-                fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
-                    slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate)) { rtlSign * it / 12 }
-            },
-            exitTransition = {
-                fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)) +
-                    slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) { -rtlSign * it / 24 }
-            },
-            popEnterTransition = {
-                fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
-                    slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate)) { -rtlSign * it / 12 }
-            },
-            popExitTransition = {
-                fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)) +
-                    slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) { rtlSign * it / 24 }
-            },
+            enterTransition = { pageTransitions.enterPageTransition() },
+            exitTransition = { pageTransitions.exitPageTransition() },
+            popEnterTransition = { pageTransitions.enterPageTransition() },
+            popExitTransition = { pageTransitions.exitPageTransition() },
         ) {
-            rootTabComposable(Routes.HOME) { backStackEntry ->
+            rootTabComposable(Routes.HOME, pageTransitions) { backStackEntry ->
                 val importResultMessage by backStackEntry.savedStateHandle
                     .getStateFlow<String?>(Routes.KEY_IMPORT_RESULT, null)
                     .collectAsStateWithLifecycle()
@@ -382,7 +347,7 @@ fun AppNavHost(
                 RootTabShell(currentTab = RootTab.LIBRARY, onTabSelected = selectTab) {
                     HomeRoute(
                         viewModel = viewModel(
-                            factory = HomeViewModel.factory(dependencies.repository),
+                            factory = HomeViewModel.factory(dependencies.repository, undoRepository),
                         ),
                         importResultMessage = importResultMessage,
                         importResultSourcePaths = importResultSources.orEmpty(),
@@ -420,7 +385,7 @@ fun AppNavHost(
                 )
             }
 
-            rootTabComposable(Routes.HISTORY) {
+            rootTabComposable(Routes.HISTORY, pageTransitions) {
                 RootTabShell(currentTab = RootTab.HISTORY, onTabSelected = selectTab) {
                     HistoryRoute(
                         viewModel = viewModel(
@@ -437,7 +402,7 @@ fun AppNavHost(
                 }
             }
 
-            rootTabComposable(Routes.FAVORITES) {
+            rootTabComposable(Routes.FAVORITES, pageTransitions) {
                 RootTabShell(currentTab = RootTab.FAVORITES, onTabSelected = selectTab) {
                     FavoritesRoute(
                         viewModel = viewModel(
@@ -460,7 +425,7 @@ fun AppNavHost(
                 }
             }
 
-            rootTabComposable(Routes.SETTINGS) {
+            rootTabComposable(Routes.SETTINGS, pageTransitions) {
                 val settingsAsTab = navController.previousBackStackEntry?.destination?.route != Routes.PLAYER
                 val settingsContent: @Composable () -> Unit = {
                     SettingsRoute(
@@ -549,34 +514,10 @@ fun AppNavHost(
             composable(
                 route = Routes.PLAYER,
                 arguments = listOf(navArgument(Routes.ARG_MEDIA_ID) { type = NavType.LongType }),
-                enterTransition = {
-                    fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
-                        scaleIn(
-                            tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate),
-                            initialScale = 0.92f,
-                        )
-                },
-                exitTransition = {
-                    fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) +
-                        scaleOut(
-                            tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate),
-                            targetScale = 0.96f,
-                        )
-                },
-                popEnterTransition = {
-                    fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
-                        scaleIn(
-                            tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate),
-                            initialScale = 0.96f,
-                        )
-                },
-                popExitTransition = {
-                    fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) +
-                        scaleOut(
-                            tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedAccelerate),
-                            targetScale = 0.92f,
-                        )
-                },
+                enterTransition = { pageTransitions.enterPageTransition() },
+                exitTransition = { pageTransitions.exitPageTransition() },
+                popEnterTransition = { pageTransitions.enterPageTransition() },
+                popExitTransition = { pageTransitions.exitPageTransition() },
             ) { backStackEntry ->
                 val mediaId = backStackEntry.arguments?.getLong(Routes.ARG_MEDIA_ID) ?: 0L
                 val settingsRepository = dependencies.settingsRepository
@@ -613,34 +554,19 @@ fun AppNavHost(
         }
     }
 
-    LaunchedEffect(pendingShortcut) {
-        val shortcut = pendingShortcut ?: return@LaunchedEffect
-        if (shortcut == AppShortcut.CONTINUE_WATCHING) {
-            openContinueWatchingShortcut(
-                dependencies = dependencies,
-                navController = navController,
-                context = context,
-            )
-        } else {
-            shortcut.route?.let { route ->
-                navController.navigate(route) {
-                    launchSingleTop = true
-                }
-            }
-        }
-        onShortcutHandled()
-    }
-
-    LaunchedEffect(pendingExternalMedia) {
-        val pending = pendingExternalMedia ?: return@LaunchedEffect
-        openIncomingExternalMedia(
-            pending = pending,
-            context = context,
-            navController = navController,
-        )
-        onExternalMediaHandled()
-    }
-
+    PendingShortcutEffect(
+        context = context,
+        dependencies = dependencies,
+        navController = navController,
+        pendingShortcut = pendingShortcut,
+        onShortcutHandled = onShortcutHandled,
+    )
+    PendingExternalMediaEffect(
+        context = context,
+        navController = navController,
+        pendingExternalMedia = pendingExternalMedia,
+        onExternalMediaHandled = onExternalMediaHandled,
+    )
     LaunchedEffect(pendingDeepLink) {
         val pending = pendingDeepLink ?: return@LaunchedEffect
         openDeepLink(
@@ -661,31 +587,8 @@ fun AppNavHost(
         onDeepLinkHandled()
     }
 
-    LaunchedEffect(dependencies.repository, context) {
-        dependencies.repository
-            .observeRecentHistory(DynamicShortcutPolicy.HISTORY_FETCH_LIMIT)
-            .map { history ->
-                history.map { item ->
-                    DynamicShortcutEntry(
-                        mediaId = item.id,
-                        title = item.title,
-                        fileName = item.fileName,
-                        lastPlayedAtMs = item.lastPlayedAt,
-                        positionMs = item.positionMs,
-                        durationMs = item.durationMs,
-                    )
-                }
-            }
-            .distinctUntilChanged()
-            .flowOn(Dispatchers.IO)
-            .debounce(DYNAMIC_SHORTCUT_DEBOUNCE_MS)
-            .collectLatest { entries ->
-                withContext(Dispatchers.IO) {
-                    val updated = DynamicShortcutUpdater.update(context, entries)
-                    if (!updated) {
-                        AppLog.w("Nav", "dynamicShortcutUpdateFailed")
-                    }
-                }
-            }
-    }
+    DynamicShortcutSyncEffect(
+        dependencies = dependencies,
+        context = context,
+    )
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="search_message_history_cleared">
+        <item quantity="one">Cleared %1$d search history entry</item>
+        <item quantity="other">Cleared %1$d search history entries</item>
+    </plurals>
+</resources>

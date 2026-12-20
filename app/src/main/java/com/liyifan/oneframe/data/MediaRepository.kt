@@ -1,12 +1,17 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖同包 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationAccess、SubtitleAssociationStore、LyricsAssociationAccess、LyricsAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState，以及委托 MediaRepositoryModels、MediaResumeLedger、MediaAssociationDelegate、MediaFolderOrganizationDelegate、MediaImportDelegate、MediaSearchDelegate；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、SubtitleAssociation、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
-[OUTPUT]: 导出媒体库结果与快照模型（见 MediaRepositoryModels.kt）与 MediaRepository（持有 tags: MediaTagRepository、backup: MediaBackupRepository；负责文件夹与条目观察、播放历史观察、收藏条目观察、媒体库统计观察、按 id 列表批量查询、关键词搜索、兄弟条目查询、导入任务与落库、进度保存、标记已看完与重置观看进度、收藏/隐藏标记更新、清空最近播放、历史条目移除与恢复、文件夹删除与撤销恢复、合并/拆分/重命名文件夹、重命名媒体标题、批量移除媒体并清理缓存与关联、外挂字幕/歌词关联快照与写回、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描）
-[POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；导入通过 MediaImportDelegate 在应用级作用域执行，恢复账本、关联快照、文件夹整理与搜索查询分别委托内部类；observeLibraryStats 的聚合计算经 flowOn(Dispatchers.Default) 在后台执行，不占用主线程；不删除设备原始文件。
+[INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖 data.undo（UndoRepository、UndoRowKey、UndoScope、UndoSnapshotKind、UndoTable）；依赖同包 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationAccess、SubtitleAssociationStore、LyricsAssociationAccess、LyricsAssociationStore、UndoSummaryStrings、RemovedMediaAssociationAccess、MediaResumeStateDao、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、MediaProgressUndoDelegate、MediaHiddenUndoDelegate、MediaRemovalUndoDelegate 与 MediaRemovalSideEffects；以及委托 MediaRepositoryModels、MediaResumeLedger、MediaAssociationDelegate、MediaFolderOrganizationDelegate、MediaImportDelegate、MediaSearchDelegate；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、SubtitleAssociation、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
+[OUTPUT]: 导出媒体库结果与快照模型（见 MediaRepositoryModels.kt）与 MediaRepository（持有 tags: MediaTagRepository、backup: MediaBackupRepository；负责文件夹与条目观察、播放历史观察、收藏条目观察、媒体库统计观察、按 id 列表批量查询、关键词搜索、兄弟条目查询、导入任务启动/取消/终态消费与落库、进度保存、标记已看完与重置观看进度、收藏/隐藏标记更新、清空最近播放、历史条目移除与恢复、文件夹删除与撤销恢复、合并/拆分/重命名文件夹、重命名媒体标题、批量移除媒体与可逆移除媒体、removeMediaByIdsUndoable 单事务可撤销移除媒体并捕获条目/标签/恢复账本/外挂关联前像、removeMediaByIdsReversible 目录页可逆移除并保留外挂关联、可逆观看进度/标记已看完/隐藏与合并方法、restoreMediaAssociationsSnapshot 按 MEDIA_ASSOCIATIONS 快照写回外挂字幕/歌词关联与关闭标记、外挂字幕/歌词关联快照与写回、按实体快照恢复媒体条目、清理过期移除媒体关联账本、findMissingMediaIds 失效媒体扫描）
+[POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；导入通过 MediaImportDelegate 在应用级作用域执行，恢复账本、关联快照、文件夹整理与搜索查询分别委托内部类；观看进度/隐藏/合并/移除的旧方法保持直写不写撤销日志，目录页专用可逆方法（…Reversible）分别委托 MediaProgressUndoDelegate、MediaHiddenUndoDelegate、MediaFolderOrganizationDelegate 与 MediaRemovalUndoDelegate 在注入撤销仓库时以基座 perform 单事务捕获前像并写撤销日志、无变化短路、未注入时回落直写，可逆移除保留外挂字幕/歌词关联并记录移除时间供 24 小时后清理；removeMediaByIds 与 removeMediaByIdsUndoable 共用纯数据库核心 removeMediaItemsFromDatabase（持久化账本 + 删除媒体行），removeMediaByIdsUndoable(action 默认 ACTION_REMOVE_MISSING_MEDIA，可由其他批量移除调用方覆写撤销日志 action) 在 UndoRepository.perform 单事务内按 id 捕获媒体行与标签关联前像、按 pathKey 捕获已有恢复账本前像并记录新增账本主键、以媒体 id+URI 条目 JSON 捕获外挂关联快照后再执行数据库核心删除，事务成功返回后才经 cleanupRemovedMediaExternalState 清理缩略图与外挂关联（外部清理异常记录 AppLog 但不改变已提交结果，取消异常继续传播），事务内异常整体回滚且不产生不可回滚副作用；MEDIA_ASSOCIATIONS 载荷条目与编解码位于同包 MediaAssociationSnapshot.kt（MediaAssociationSnapshotEntry 与 MediaAssociationSnapshotCodec）；observeLibraryStats 的聚合计算经 flowOn(Dispatchers.Default) 在后台执行，不占用主线程；不删除设备原始文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.data
 
+import com.liyifan.oneframe.data.undo.UndoRepository
+import com.liyifan.oneframe.data.undo.UndoRowKey
+import com.liyifan.oneframe.data.undo.UndoScope
+import com.liyifan.oneframe.data.undo.UndoSnapshotKind
+import com.liyifan.oneframe.data.undo.UndoTable
 import com.liyifan.oneframe.domain.FolderInput
 import com.liyifan.oneframe.domain.FolderTotalsInput
 import com.liyifan.oneframe.domain.ImportSummary
@@ -26,6 +31,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MediaRepository(
     private val folderDao: ImportedFolderDao,
@@ -38,7 +44,16 @@ class MediaRepository(
     private val mediaAccessChecker: MediaAccessChecker? = null,
     private val resumeStateDao: MediaResumeStateDao? = null,
     private val associationDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val undoRepository: UndoRepository? = null,
+    private val undoSummaryStrings: UndoSummaryStrings? = null,
+    private val removedMediaAssociationStore: RemovedMediaAssociationAccess? = null,
 ) {
+    init {
+        require((undoRepository == null) == (undoSummaryStrings == null)) {
+            "撤销仓库与撤销文案提供者必须同时注入"
+        }
+    }
+
     /** 标签读写边界：摘要与关联对观察、标签校验与合并、媒体批量关联。 */
     val tags: MediaTagRepository = MediaTagRepository(tagDao)
 
@@ -59,6 +74,8 @@ class MediaRepository(
     private val folderOrganization = MediaFolderOrganizationDelegate(
         folderDao = folderDao,
         mediaItemDao = mediaItemDao,
+        undoRepository = undoRepository,
+        summaryStrings = undoSummaryStrings,
     )
     private val searchDelegate = MediaSearchDelegate(mediaItemDao = mediaItemDao)
     private val importDelegate = MediaImportDelegate(
@@ -66,6 +83,23 @@ class MediaRepository(
         mediaItemDao = mediaItemDao,
         resumeLedger = resumeLedger,
         externalScope = externalScope,
+    )
+    private val progressUndo = MediaProgressUndoDelegate(mediaItemDao, undoRepository, undoSummaryStrings)
+    private val hiddenUndo = MediaHiddenUndoDelegate(mediaItemDao, undoRepository, undoSummaryStrings)
+    private val removalCleanupDone = AtomicBoolean(false)
+    private val removalSideEffects = MediaRemovalSideEffects(
+        thumbnailStore,
+        subtitleAssociationStore,
+        lyricsAssociationStore,
+        removedMediaAssociationStore,
+        associationDispatcher,
+    )
+    private val removalUndo = MediaRemovalUndoDelegate(
+        mediaItemDao,
+        resumeLedger,
+        undoRepository,
+        undoSummaryStrings,
+        removalSideEffects,
     )
 
     /** 后台导入任务状态：进行中、成功汇总与来源路径或失败详情；终态保留到页面消费。 */
@@ -79,6 +113,9 @@ class MediaRepository(
 
     /** 仅当状态仍等于 expected 时把终态清回 Idle，返回是否消费成功。 */
     fun consumeImportTaskState(expected: ImportTaskState): Boolean = importDelegate.consume(expected)
+
+    /** 向当前运行中的导入任务写入取消标记并返回 true；当前没有运行中的导入时返回 false。 */
+    fun cancelImportFolders(): Boolean = importDelegate.cancel()
 
     /**
      * 扫描媒体库中无法访问的条目（含隐藏媒体），只读不写库。
@@ -219,31 +256,34 @@ class MediaRepository(
     /**
      * 标记为已看完：按 id 查条目，时长未知返回 DurationUnknown；
      * 仅写入 positionMs = durationMs，保持 lastPlayedAt 与 isFavorite 不变。
+     * 直接写库，不写撤销日志、不发撤销提示。
      */
-    suspend fun markAsWatched(mediaId: Long): PlaybackProgressResult {
-        if (mediaId <= 0L) return PlaybackProgressResult.NotFound
-        val item = mediaItemDao.getById(mediaId) ?: return PlaybackProgressResult.NotFound
-        if (item.durationMs <= 0L) return PlaybackProgressResult.DurationUnknown
-        return writePosition(mediaId, item.durationMs)
+    suspend fun markAsWatched(mediaId: Long): PlaybackProgressResult = progressUndo.markAsWatched(mediaId)
+
+    /** 目录页可逆标记为已看完：注入撤销仓库时在单事务内捕获前像并写撤销日志，已处于该进度时短路；失败记录 AppLog 返回 Failure。 */
+    suspend fun markAsWatchedReversible(mediaId: Long): PlaybackProgressResult = try {
+        progressUndo.markAsWatchedReversible(mediaId)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        AppLog.w(TAG, "标记已看完失败 mediaId=$mediaId", error)
+        PlaybackProgressResult.Failure
     }
 
     /**
      * 重置观看进度：按 id 查条目后写入 positionMs = 0 且 lastPlayedAt 置空，
      * 不改变 isFavorite；条目移出播放历史并在媒体库中恢复为未观看。
+     * 直接写库，不写撤销日志、不发撤销提示。
      */
-    suspend fun resetPlaybackProgress(mediaId: Long): PlaybackProgressResult {
-        if (mediaId <= 0L) return PlaybackProgressResult.NotFound
-        mediaItemDao.getById(mediaId) ?: return PlaybackProgressResult.NotFound
-        return if (mediaItemDao.resetPlaybackProgress(mediaId) > 0) {
-            PlaybackProgressResult.Success
-        } else {
-            PlaybackProgressResult.Failure
-        }
-    }
+    suspend fun resetPlaybackProgress(mediaId: Long): PlaybackProgressResult = progressUndo.resetPlaybackProgress(mediaId)
 
-    private suspend fun writePosition(mediaId: Long, positionMs: Long): PlaybackProgressResult = if (mediaItemDao.updatePosition(id = mediaId, positionMs = positionMs) > 0) {
-        PlaybackProgressResult.Success
-    } else {
+    /** 目录页可逆重置观看进度：注入撤销仓库时在单事务内捕获前像并写撤销日志，已重置时短路；失败记录 AppLog 返回 Failure。 */
+    suspend fun resetPlaybackProgressReversible(mediaId: Long): PlaybackProgressResult = try {
+        progressUndo.resetPlaybackProgressReversible(mediaId)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        AppLog.w(TAG, "重置观看进度失败 mediaId=$mediaId", error)
         PlaybackProgressResult.Failure
     }
 
@@ -260,16 +300,12 @@ class MediaRepository(
         }
     }
 
-    /** 批量标记为未观看：进度归零并移出历史，去重后按 ITEM_QUERY_CHUNK_SIZE 分块 UPDATE 并汇总受影响行数。 */
+    /** 批量标记为未观看：进度归零并移出历史，去重后按 ITEM_QUERY_CHUNK_SIZE 分块 UPDATE 并汇总受影响行数，不写撤销日志。 */
     suspend fun resetWatchedBatch(ids: Collection<Long>): Int {
         val distinct = ids.distinct()
         if (distinct.isEmpty()) return 0
         return try {
-            var affected = 0
-            for (chunk in distinct.chunked(ITEM_QUERY_CHUNK_SIZE)) {
-                affected += mediaItemDao.resetWatchedBatch(chunk)
-            }
-            affected
+            progressUndo.resetWatchedBatch(distinct)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -278,16 +314,22 @@ class MediaRepository(
         }
     }
 
-    /** 批量标记为已看完，去重后分块 UPDATE 并汇总受影响行数（时长未知条目跳过）。 */
+    /** 目录页可逆批量标记为未观看：注入撤销仓库时由其捕获变化前像并写撤销日志，无变化短路；失败记录 AppLog 返回 0。 */
+    suspend fun resetWatchedBatchReversible(ids: Collection<Long>): Int = try {
+        progressUndo.resetWatchedBatchReversible(ids)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        AppLog.w(TAG, "批量重置观看进度失败 count=${ids.distinct().size}", error)
+        0
+    }
+
+    /** 批量标记为已看完：去重后分块 UPDATE 并汇总受影响行数（时长未知条目跳过），不写撤销日志。 */
     suspend fun setWatchedBatch(ids: Collection<Long>): Int {
         val distinct = ids.distinct()
         if (distinct.isEmpty()) return 0
         return try {
-            var affected = 0
-            for (chunk in distinct.chunked(ITEM_QUERY_CHUNK_SIZE)) {
-                affected += mediaItemDao.setWatchedBatch(chunk)
-            }
-            affected
+            progressUndo.setWatchedBatch(distinct)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -296,16 +338,22 @@ class MediaRepository(
         }
     }
 
-    /** 批量设置隐藏标记，去重后按 ITEM_QUERY_CHUNK_SIZE 分块 UPDATE 并汇总受影响行数。 */
+    /** 目录页可逆批量标记为已看完：注入撤销仓库时跳过时长未知条目并捕获变化前像写日志，无变化短路；失败记录 AppLog 返回 0。 */
+    suspend fun setWatchedBatchReversible(ids: Collection<Long>): Int = try {
+        progressUndo.setWatchedBatchReversible(ids)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        AppLog.w(TAG, "批量标记已看完失败 count=${ids.distinct().size}", error)
+        0
+    }
+
+    /** 批量设置隐藏标记：去重后按 ITEM_QUERY_CHUNK_SIZE 分块 UPDATE 并汇总受影响行数，不写撤销日志。 */
     suspend fun setHiddenBatch(ids: Collection<Long>, hidden: Boolean): Int {
         val distinct = ids.distinct()
         if (distinct.isEmpty()) return 0
         return try {
-            var affected = 0
-            for (chunk in distinct.chunked(ITEM_QUERY_CHUNK_SIZE)) {
-                affected += mediaItemDao.setHiddenBatch(ids = chunk, hidden = hidden)
-            }
-            affected
+            hiddenUndo.setHiddenBatch(distinct, hidden)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -314,11 +362,34 @@ class MediaRepository(
         }
     }
 
-    /** 单条设置隐藏标记，返回是否成功写入。 */
+    /** 目录页可逆批量设置隐藏标记：注入撤销仓库时捕获变化前像并写撤销日志，目标状态未变化时短路；失败记录 AppLog 返回 0。 */
+    suspend fun setHiddenBatchReversible(ids: Collection<Long>, hidden: Boolean): Int = try {
+        hiddenUndo.setHiddenBatchReversible(ids, hidden)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        AppLog.w(TAG, "批量设置隐藏失败 hidden=$hidden count=${ids.distinct().size}", error)
+        0
+    }
+
+    /** 单条设置隐藏标记，返回是否成功写入；直接写库，不写撤销日志、不发撤销提示。 */
     suspend fun setHidden(mediaId: Long, hidden: Boolean): Boolean {
         if (mediaId <= 0L) return false
         return try {
-            mediaItemDao.setHidden(id = mediaId, hidden = hidden) > 0
+            hiddenUndo.setHidden(mediaId, hidden)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.w(TAG, "设置隐藏失败 mediaId=$mediaId hidden=$hidden", error)
+            false
+        }
+    }
+
+    /** 目录页可逆单条设置隐藏标记：注入撤销仓库时捕获前像并写撤销日志，目标状态未变化时短路；失败记录 AppLog 返回 false。 */
+    suspend fun setHiddenReversible(mediaId: Long, hidden: Boolean): Boolean {
+        if (mediaId <= 0L) return false
+        return try {
+            hiddenUndo.setHiddenReversible(mediaId, hidden)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -448,11 +519,21 @@ class MediaRepository(
     /**
      * 把同一父路径下的已导入文件夹合并到父级文件夹：创建/复用父级 folder，把子文件夹条目的
      * relativePath/parentPath 加上前缀后迁入父级，仅删除子文件夹记录，不触碰原始文件与进度。
+     * 直接写库，不写撤销日志、不发撤销提示。
      */
     suspend fun mergeGroupIntoParent(
         parentSourcePath: String,
         nowMs: Long = System.currentTimeMillis(),
     ): FolderOrganizationResult = folderOrganization.mergeGroupIntoParent(parentSourcePath, nowMs)
+
+    /**
+     * 目录页可逆合并到父级：注入撤销仓库时于单次事务内捕获子文件夹、迁移条目与新建父级下的标签前像并写撤销日志，
+     * 合并结果可通过全局提示撤销；没有子文件夹或目标不可用时短路不写日志；未注入时走直写路径。
+     */
+    suspend fun mergeGroupIntoParentReversible(
+        parentSourcePath: String,
+        nowMs: Long = System.currentTimeMillis(),
+    ): FolderOrganizationResult = folderOrganization.mergeGroupIntoParentReversible(parentSourcePath, nowMs)
 
     /**
      * 把已导入父文件夹按第一层子目录拆分为多个独立导入文件夹：每个子目录复用/新建文件夹并迁入其条目，
@@ -503,24 +584,204 @@ class MediaRepository(
         if (uniqueIds.isEmpty()) {
             return MediaRemovalResult(requestedCount = 0, removedCount = 0)
         }
+        cleanupExpiredRemovalsOnFirstAccess(System.currentTimeMillis())
         val items = getItemsByIds(uniqueIds)
         if (items.isEmpty()) {
             return MediaRemovalResult(requestedCount = uniqueIds.size, removedCount = 0)
         }
+        val result = removeMediaItemsFromDatabase(uniqueIds, items)
+        cleanupRemovedMediaExternalState(items)
+        return result
+    }
+
+    /**
+     * 在单个撤销事务内移除指定媒体条目：事务内只做捕获（媒体行、标签关联、恢复账本前像/新增主键与外挂字幕/歌词关联快照）
+     * 与纯数据库核心删除；写 undo_log 与 Room 事务提交成功返回之后，才清理缩略图缓存与外挂字幕/歌词关联等不可回滚副作用，
+     * 失败或中途崩溃只留下无害的陈旧关联。summary 为界面本地化后的撤销提示文案；无条目可移除时不捕获也不写撤销日志
+     * 并返回 removedCount = 0；事务内异常整体回滚并向上抛出；设备原始文件不动。
+     */
+    suspend fun removeMediaByIdsUndoable(
+        undoRepository: UndoRepository,
+        ids: Collection<Long>,
+        summary: String,
+        action: String = ACTION_REMOVE_MISSING_MEDIA,
+    ): MediaRemovalResult {
+        val uniqueIds = ids.distinct()
+        if (uniqueIds.isEmpty()) return MediaRemovalResult(requestedCount = 0, removedCount = 0)
+        val result = undoRepository.perform(summary = summary, action = action) {
+            val items = getItemsByIds(uniqueIds)
+            if (items.isEmpty()) {
+                return@perform MediaRemovalResult(requestedCount = uniqueIds.size, removedCount = 0)
+            }
+            val itemIds = items.map { item -> item.id }
+            captureDeletedByIds(UndoTable.MEDIA_ITEMS, "id", itemIds)
+            captureDeletedByIds(UndoTable.MEDIA_TAGS, "mediaId", itemIds)
+            captureResumeLedgerChanges(items)
+            captureSnapshot(UndoSnapshotKind.MEDIA_ASSOCIATIONS, captureMediaAssociationsSnapshot(items))
+            val removal = removeMediaItemsFromDatabase(uniqueIds, items)
+            check(removal.removedCount > 0) { "移除操作未删除任何条目" }
+            removal
+        }
+        if (result.removedItems.isNotEmpty()) {
+            runCatching { cleanupRemovedMediaExternalState(result.removedItems) }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    AppLog.w(TAG, "清理已移除媒体的外部状态失败", error)
+                }
+        }
+        return result
+    }
+
+    /** 纯数据库核心：持久化恢复账本并删除媒体行（标签关联随外键级联删除），不触碰缩略图与外挂关联存储。 */
+    private suspend fun removeMediaItemsFromDatabase(
+        uniqueIds: List<Long>,
+        items: List<MediaItemEntity>,
+    ): MediaRemovalResult {
         resumeLedger.persistResumeStates(items, System.currentTimeMillis())
         var removedCount = 0
         for (chunk in items.map { it.id }.chunked(ITEM_QUERY_CHUNK_SIZE)) {
             removedCount += mediaItemDao.deleteByIds(chunk)
         }
-        val removedUris = items.map { it.uri }.distinct()
-        thumbnailStore?.remove(removedUris)
-        subtitleAssociationStore?.removeAll(removedUris)
-        lyricsAssociationStore?.removeAll(removedUris)
         return MediaRemovalResult(
             requestedCount = uniqueIds.size,
             removedCount = removedCount,
             removedItems = if (removedCount > 0) items else emptyList(),
         )
+    }
+
+    /**
+     * 事务外清理已移除条目的外挂字幕/歌词关联（含自动匹配关闭标记）与缩略图缓存。
+     * 外挂关联清理（快速 SharedPreferences 操作）必须先于可能较慢的缩略图删除：事务提交后撤销提示立即出现，
+     * 若用户立刻撤销，先完成的关联写回不会被随后迟到执行的 removeAll 再次删除。
+     */
+    private suspend fun cleanupRemovedMediaExternalState(removedItems: List<MediaItemEntity>) {
+        val removedUris = removedItems.map { it.uri }.distinct()
+        subtitleAssociationStore?.removeAll(removedUris)
+        lyricsAssociationStore?.removeAll(removedUris)
+        thumbnailStore?.remove(removedUris)
+    }
+
+    /**
+     * 按 MEDIA_ASSOCIATIONS 快照写回外挂字幕/歌词关联与自动匹配关闭标记；载荷格式非法、存储未注入或写入失败时抛出异常，
+     * 使撤销事务整体回滚。
+     */
+    fun restoreMediaAssociationsSnapshot(payload: String) {
+        val entries = MediaAssociationSnapshotCodec.decode(payload)
+        entries.forEach(::restoreMediaAssociationEntry)
+    }
+
+    private suspend fun UndoScope.captureDeletedByIds(
+        table: UndoTable,
+        column: String,
+        ids: List<Long>,
+    ) {
+        ids.distinct().chunked(ITEM_QUERY_CHUNK_SIZE).forEach { chunk ->
+            val placeholders = chunk.joinToString(", ") { "?" }
+            captureDeleted(table = table, whereSql = "$column IN ($placeholders)", args = chunk)
+        }
+    }
+
+    private suspend fun UndoScope.captureResumeLedgerChanges(items: List<MediaItemEntity>) {
+        val pathKeys = resumeLedger.resolvePersistPathKeys(items)
+        if (pathKeys.isEmpty()) return
+        val existingKeys = resumeLedger.existingPathKeys(pathKeys)
+        if (existingKeys.isNotEmpty()) {
+            captureUpdatedByKeys(
+                UndoTable.MEDIA_RESUME_STATES,
+                existingKeys.map { key -> UndoRowKey.ofText("pathKey", key) },
+            )
+        }
+        pathKeys.filterNot { key -> key in existingKeys }.forEach { key ->
+            noteInsertedByKey(UndoTable.MEDIA_RESUME_STATES, UndoRowKey.ofText("pathKey", key))
+        }
+    }
+
+    private fun captureMediaAssociationsSnapshot(items: List<MediaItemEntity>): String {
+        val entries = items.map { item ->
+            MediaAssociationSnapshotEntry(
+                mediaId = item.id,
+                mediaUri = item.uri,
+                subtitle = subtitleAssociationStore?.get(item.uri),
+                lyricsUri = lyricsAssociationStore?.get(item.uri),
+                subtitleAutoMatchDismissed = subtitleAssociationStore?.isAutoMatchDismissed(item.uri) == true,
+                lyricsAutoMatchDismissed = lyricsAssociationStore?.isAutoMatchDismissed(item.uri) == true,
+            )
+        }
+        return MediaAssociationSnapshotCodec.encode(entries)
+    }
+
+    private fun restoreMediaAssociationEntry(entry: MediaAssociationSnapshotEntry) {
+        entry.subtitle?.let { subtitle ->
+            val store = checkNotNull(subtitleAssociationStore) { "未注入外挂字幕存储，无法恢复字幕关联" }
+            check(store.put(entry.mediaUri, subtitle)) { "恢复外挂字幕关联失败 mediaId=${entry.mediaId}" }
+        }
+        if (entry.subtitleAutoMatchDismissed) {
+            val store = checkNotNull(subtitleAssociationStore) { "未注入外挂字幕存储，无法恢复字幕自动匹配关闭标记" }
+            store.dismissAutoMatch(entry.mediaUri)
+        }
+        entry.lyricsUri?.let { lyricsUri ->
+            val store = checkNotNull(lyricsAssociationStore) { "未注入外挂歌词存储，无法恢复歌词关联" }
+            check(store.put(entry.mediaUri, lyricsUri)) { "恢复外挂歌词关联失败 mediaId=${entry.mediaId}" }
+        }
+        if (entry.lyricsAutoMatchDismissed) {
+            val store = checkNotNull(lyricsAssociationStore) { "未注入外挂歌词存储，无法恢复歌词自动匹配关闭标记" }
+            store.dismissAutoMatch(entry.mediaUri)
+        }
+    }
+
+    /**
+     * 目录页批量可逆移除：由 MediaRemovalUndoDelegate 在单次撤销事务内分块捕获 media_tags 与 media_items 前像、
+     * 写入 media_resume_states 恢复账本并删除条目，提交后清理缩略图缓存并记录被移除 URI 的移除时间。
+     * 外挂字幕与歌词关联原地保留，超过 24 小时且条目仍不在媒体库时由 cleanupExpiredRemovedAssociations 清理。
+     * 空列表或无匹配条目时短路不写撤销记录；写库失败整体回滚并向上抛出，由调用方提示失败。
+     */
+    suspend fun removeMediaByIdsReversible(
+        ids: Collection<Long>,
+        nowMs: Long = System.currentTimeMillis(),
+    ): MediaRemovalResult {
+        val uniqueIds = ids.distinct()
+        if (uniqueIds.isEmpty()) return MediaRemovalResult(requestedCount = 0, removedCount = 0)
+        cleanupExpiredRemovalsOnFirstAccess(nowMs)
+        val result = removalUndo.removeMediaByIdsReversible(uniqueIds, nowMs)
+        if (result.removedCount > 0) {
+            val removedUris = result.removedItems.map { item -> item.uri }.distinct()
+            try {
+                removalSideEffects.applyRemoved(removedUris, nowMs)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppLog.w(TAG, "移除媒体副作用失败 count=${removedUris.size}", error)
+            }
+        }
+        return result
+    }
+
+    /**
+     * 清理超过撤销窗口（24 小时）且条目仍不在 media_items 中的移除媒体关联：删除其外挂字幕/歌词关联，
+     * 并移除已恢复或已清理 URI 的账本记录。无账本、读取或写库失败记录 AppLog 后安全降级。
+     */
+    suspend fun cleanupExpiredRemovedAssociations(nowMs: Long = System.currentTimeMillis()) {
+        try {
+            removalUndo.cleanupExpiredRemovedAssociations(nowMs)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.w(TAG, "清理移除媒体关联失败", error)
+        }
+    }
+
+    private suspend fun cleanupExpiredRemovalsOnFirstAccess(nowMs: Long) {
+        if (removedMediaAssociationStore == null) return
+        if (!removalCleanupDone.compareAndSet(false, true)) return
+        try {
+            removalUndo.cleanupExpiredRemovedAssociations(nowMs)
+        } catch (cancelled: CancellationException) {
+            removalCleanupDone.set(false)
+            throw cancelled
+        } catch (error: Exception) {
+            removalCleanupDone.set(false)
+            AppLog.w(TAG, "首次清理移除媒体关联失败", error)
+        }
     }
 
     /**
@@ -549,5 +810,6 @@ class MediaRepository(
         private const val DEFAULT_RECENT_HISTORY_LIMIT = 20
         private const val MAX_RECENT_HISTORY_LIMIT = 50
         const val ITEM_QUERY_CHUNK_SIZE = 400
+        const val ACTION_REMOVE_MISSING_MEDIA: String = "remove_missing_media"
     }
 }

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/components 共享媒体行/卡片与目录、首页源码
-[OUTPUT]: 导出 AppMediaCardConvergenceGateTest（DSAD-08 源码门禁：AppMediaCard 统一缩略图/时长角标/进度条/标题/元信息，目录网格卡与首页轨道卡复用；目录媒体行复用共享 MediaListRow 且不再保留私有正文/缩略图实现；共享媒体行保留 48dp、形状焦点环与长按/选中/前导/尾部插槽语义，2 个用例）
+[OUTPUT]: 导出 AppMediaCardConvergenceGateTest（DSAD-08 源码门禁：AppMediaCard 统一缩略图/时长角标/进度条/标题/元信息，目录网格卡与首页轨道卡复用且网格卡锁定 palette.accent 选中边框与 SelectionMarker；目录媒体行复用共享 MediaListRow 且不再保留私有正文/缩略图实现；共享媒体行保留 48dp、形状焦点环与长按/选中/前导/尾部插槽（leadingSlot/trailingSlot/metadataSlot）语义，2 个用例）
 [POS]: test/ui/components 的媒体行与媒体卡收敛门禁。锁定目录媒体行与首页轨道卡统一经由共享组件渲染，防止六页重复实现回流，同时保持既有 48dp 触达与无障碍语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -45,12 +45,16 @@ class AppMediaCardConvergenceGateTest {
         )
         val grid = codeOf("ui/folder/FolderMediaGridTile.kt")
         assertTrue(
-            "目录媒体网格卡必须复用 AppMediaCard 并保留选中边框与收藏/更多操作行",
+            "目录媒体网格卡必须复用 AppMediaCard 并保留选中表达（palette.accent 边框与 SelectionMarker）及收藏/更多操作行",
             grid.contains("AppMediaCard(") &&
-                grid.contains("if (isSelected) {") &&
-                grid.contains("Modifier.border(AppComponentTokens.SelectionBorderWidth, appColors.accent, shape)") &&
+                grid.contains("visible = isSelected") &&
+                grid.contains(".border(AppComponentTokens.SelectionBorderWidth, appDesignPalette.accent, shape)") &&
                 grid.contains("FavoriteToggleButton(") &&
                 grid.contains("MediaMoreActionsButton("),
+        )
+        assertFalse(
+            "目录媒体网格卡不得回退旧 appColors 访问器或静态常态描边",
+            grid.contains("appColors."),
         )
         assertFalse(
             "目录媒体网格卡不得再直接重复缩略图/时长/进度条组合",

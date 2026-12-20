@@ -72,7 +72,7 @@
     <string name="import_names_separator">、</string>
     <string name="import_selected_folder_remove">移除</string>
     <string name="import_selected_folder_remove_description">取消选择「%1$s」</string>
-    <string name="import_selected_folders_manage">查看或移除</string>
+    <string name="import_selected_folders_manage">管理</string>
     <string name="import_close">关闭</string>
     <string name="import_folder_select_content_description">选择「%1$s」</string>
     <string name="import_search_path_separator"> › </string>
@@ -154,4 +154,13 @@
     </plurals>
     <string name="import_scan_cancelled_title">已取消扫描</string>
     <string name="import_scan_cancelled_description">尚未扫描本机媒体。重新扫描后即可选择要导入的文件夹。</string>
+    <string name="import_limited_access_title">仅能读取部分媒体</string>
+    <string name="import_permission_needed_title">需要媒体权限</string>
+    <string name="import_cancel_import">取消导入</string>
+    <string name="import_import_cancelled">已取消导入</string>
+    <string name="import_importing_progress_format">正在导入 %1$d / %2$d 个文件夹</string>
+    <plurals name="import_selection_summary_format">
+        <item quantity="one">已选 %1$d 个文件夹 · %2$d 项媒体 · %3$s</item>
+        <item quantity="other">已选 %1$d 个文件夹 · %2$d 项媒体 · %3$s</item>
+    </plurals>
 </resources>

@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、java.net（ConnectException、SocketTimeoutException、UnknownHostException）、暂时目录；依赖主源码 update（UpdateInstallPolicy、ApkValidation、UpdateErrorPolicy、UpdateErrorKind）
-[OUTPUT]: 导出 UpdateInstallPolicyTest（APK 路径校验、检查异常归类与可重试判定测试，锁定未映射异常主文案使用中文模板且原始 message 仅存详情）
+[INPUT]: 依赖 JUnit 4、java.io.File、java.net（ConnectException、SocketTimeoutException、UnknownHostException）、暂时目录；依赖主源码 update（UpdateInstallPolicy、ApkValidation、UpdateApkVerifier、UpdateErrorPolicy、UpdateErrorKind）
+[OUTPUT]: 导出 UpdateInstallPolicyTest（APK 路径校验、APK versionName 空值/不一致拒绝判定、检查异常归类与可重试判定测试，锁定未映射异常主文案使用中文模板且原始 message 仅存详情）
 [POS]: update 层安装校验与错误归类纯规则的单元测试。锁定缺失/越界/合法 APK 判定、网络类检查异常可重试与未知异常不重试，以及结构化错误文案与详情字段。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -62,6 +62,25 @@ class UpdateInstallPolicyTest {
         } finally {
             directory.deleteRecursively()
         }
+    }
+
+    @Test
+    fun archive_version_name_null_or_mismatch_is_rejected_and_match_is_accepted() {
+        assertEquals(
+            "APK versionName 为 null 必须判定为版本名不匹配",
+            UpdateErrorKind.VERSION_NAME_MISMATCH,
+            UpdateApkVerifier.versionNameErrorKind(null, "1.2.0"),
+        )
+        assertEquals(
+            "APK versionName 为空串必须判定为版本名不匹配",
+            UpdateErrorKind.VERSION_NAME_MISMATCH,
+            UpdateApkVerifier.versionNameErrorKind("", "1.2.0"),
+        )
+        assertEquals(
+            UpdateErrorKind.VERSION_NAME_MISMATCH,
+            UpdateApkVerifier.versionNameErrorKind("1.2.1", "1.2.0"),
+        )
+        assertNull(UpdateApkVerifier.versionNameErrorKind("1.2.0", "1.2.0"))
     }
 
     @Test

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsPlaybackPage.kt
 [OUTPUT]: 导出 SettingsPlaybackSwitchCardTest（播放页自动下一集与常驻标题两个开关合卡并以分割线分隔的源码门禁，1 个用例）
-[POS]: test/ui/settings 的播放页开关分组门禁。锁定相邻同类开关合于同一个 SettingsCard item，且两项之间使用 1dp borderSubtle HorizontalDivider。
+[POS]: test/ui/settings 的播放页开关分组门禁。锁定相邻同类开关合于同一个 SettingsCard item，且两项之间使用 1dp appDesignPalette.borderHairline HorizontalDivider。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,7 +34,7 @@ class SettingsPlaybackSwitchCardTest {
         val nextItem = block.indexOf("item(key =", cardStart + 1)
         val cardBlock = block.substring(cardStart, if (nextItem < 0) block.length else nextItem)
         val autoIndex = cardBlock.indexOf("R.string.settings_auto_play_next_title")
-        val dividerIndex = cardBlock.indexOf("HorizontalDivider(color = appColors.borderSubtle)")
+        val dividerIndex = cardBlock.indexOf("HorizontalDivider(color = appDesignPalette.borderHairline)")
         val chromeIndex = cardBlock.indexOf("R.string.settings_persistent_chrome_title")
         assertTrue(
             "同一卡片内按自动下一集、分割线、常驻标题顺序排列",

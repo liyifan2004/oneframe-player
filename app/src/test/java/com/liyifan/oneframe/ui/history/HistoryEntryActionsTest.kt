@@ -1,13 +1,12 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 data.PlaybackProgressResult 与 ui.history（isHistoryFinished、canMarkWatched、canResetProgress、rowProgressKind、rowStateDescription、historyStats、markWatchedResultMessage、resetProgressResultMessage、HistoryRowProgressKind 与提示文案常量）；依赖 domain（HistoryRecord、MediaType）
-[OUTPUT]: 导出 HistoryEntryActionsTest（片尾已播完判定、菜单禁用态、行进度分组与状态描述、统计摘要归一化与操作结果提示文案测试）
-[POS]: ui/history 的纯规则单元测试。锁定标记已播完与重置进度后的进度分组、菜单可用性、统计汇总与 Snackbar 文案。
+[INPUT]: 依赖 JUnit 4；依赖主源码 ui.history（isHistoryFinished、canMarkWatched、canResetProgress、rowProgressKind、historyStats、statsRecords 与 HistoryRowProgressKind）；依赖 domain（HistoryRecord、MediaType）
+[OUTPUT]: 导出 HistoryEntryActionsTest（片尾已播完判定、菜单禁用态、行进度分组、统计摘要归一化测试）
+[POS]: ui/history 的纯规则单元测试。锁定标记已播完与重置进度后的进度分组、菜单可用性与统计汇总；行状态描述与提示文案由界面层资源解析，不再在此测试硬编码中文。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.history
 
-import com.liyifan.oneframe.data.PlaybackProgressResult
 import com.liyifan.oneframe.domain.HistoryRecord
 import com.liyifan.oneframe.domain.HistoryStats
 import com.liyifan.oneframe.domain.MediaType
@@ -64,14 +63,6 @@ class HistoryEntryActionsTest {
     }
 
     @Test
-    fun rowStateDescription_matches_row_progress_kind() {
-        assertEquals("已播完", rowStateDescription(positionMs = 60_000L, durationMs = 60_000L))
-        assertEquals("未播完", rowStateDescription(positionMs = 1L, durationMs = 60_000L))
-        assertEquals("已播完", rowStateDescription(positionMs = 0L, durationMs = 60_000L))
-        assertEquals("已播放", rowStateDescription(positionMs = 0L, durationMs = 0L))
-    }
-
-    @Test
     fun historyStats_counts_marked_watched_as_finished_and_reset_as_unwatched() {
         val records = listOf(
             HistoryRecord(
@@ -110,6 +101,7 @@ class HistoryEntryActionsTest {
                 isFavorite = false,
             ),
         )
+        assertEquals(records, statsRecords(records))
         assertEquals(
             HistoryStats(
                 totalCount = 5,
@@ -119,46 +111,6 @@ class HistoryEntryActionsTest {
                 watchedDurationMs = 158_000L,
             ),
             historyStats(records),
-        )
-    }
-
-    @Test
-    fun markWatched_result_messages_cover_success_duration_unknown_and_failure() {
-        assertEquals(
-            "已标记为已播完",
-            markWatchedResultMessage(PlaybackProgressResult.Success),
-        )
-        assertEquals(
-            "无法标记：时长未知",
-            markWatchedResultMessage(PlaybackProgressResult.DurationUnknown),
-        )
-        assertEquals(
-            "操作失败，请重试",
-            markWatchedResultMessage(PlaybackProgressResult.NotFound),
-        )
-        assertEquals(
-            "操作失败，请重试",
-            markWatchedResultMessage(PlaybackProgressResult.Failure),
-        )
-    }
-
-    @Test
-    fun resetProgress_result_messages_cover_success_and_failure() {
-        assertEquals(
-            "已重置观看进度",
-            resetProgressResultMessage(PlaybackProgressResult.Success),
-        )
-        assertEquals(
-            "操作失败，请重试",
-            resetProgressResultMessage(PlaybackProgressResult.DurationUnknown),
-        )
-        assertEquals(
-            "操作失败，请重试",
-            resetProgressResultMessage(PlaybackProgressResult.NotFound),
-        )
-        assertEquals(
-            "操作失败，请重试",
-            resetProgressResultMessage(PlaybackProgressResult.Failure),
         )
     }
 }

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 java.net.HttpURLConnection/URL、java.net.URLDecoder、kotlinx.coroutines.Dispatchers/withContext 与 domain.AppVersion
-[OUTPUT]: 导出 GitHubReleaseSource（读取 releases/latest 重定向解析最新 tag 并拼装固定资产 APK 地址）与 parseLatestReleaseLocation 纯解析函数
+[OUTPUT]: 导出 UpdateReleaseSource 接口（fetchLatest）、GitHubReleaseSource（读取 releases/latest 重定向解析最新 tag 并拼装固定资产 APK 地址）与 parseLatestReleaseLocation 纯解析函数
 [POS]: update 包的更新信息源。直接访问公开仓库网页端 releases/latest，由 302 Location 解析 tag，再按固定资产名 app-release.apk 构造下载地址；不使用 GitHub REST API，不受匿名 60 次/小时限流影响，也无需内置任何密钥。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,10 +15,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLDecoder
 
+interface UpdateReleaseSource {
+    suspend fun fetchLatest(): ReleaseInfo?
+}
+
 class GitHubReleaseSource(
     private val repository: String = DEFAULT_REPOSITORY,
-) {
-    suspend fun fetchLatest(): ReleaseInfo? = withContext(Dispatchers.IO) {
+) : UpdateReleaseSource {
+    override suspend fun fetchLatest(): ReleaseInfo? = withContext(Dispatchers.IO) {
         val url = URL("https://github.com/$repository/releases/latest")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"

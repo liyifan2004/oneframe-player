@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt、ui/folder/FolderContent.kt 并调用 FolderGridPolicy 纯规则
-[OUTPUT]: 导出 FolderGridTileHeightTest（子文件夹网格卡标题两行最小高度预留与禁用态无手写透明度门禁、大字号计数两行与同行等高、目录网格大字号降列纯规则与源码接线，5 个用例）
-[POS]: test/ui/folder 的子文件夹网格卡同行等高、禁用外观与大字号完整可读门禁。标题按 titleMedium 两行行高预留最小高度，≥1.3× 时计数允许两行并预留两行高度，字体倍率 ≥1.5 时目录网格按倍率降列保证 360dp 2.0× 完整可读；媒体网格卡拆出后仍校验 FolderMediaItems.kt 内子文件夹卡与列表行的标题预留。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt、FolderMediaGridTile.kt、FolderContent.kt 并调用 FolderGridPolicy 纯规则与常量
+[OUTPUT]: 导出 FolderGridTileHeightTest（子文件夹网格卡单行标题与禁用态无手写透明度门禁、大字号计数两行与同行等高、网格卡片媒体比例 FOLDER_GRID_CARD_ASPECT_RATIO 16:10 统一门禁、目录网格大字号降列纯规则与源码接线，6 个用例）
+[POS]: test/ui/folder 的子文件夹网格卡同行等高、禁用外观、统一卡片比例与大字号完整可读门禁。标题使用 AppTextStyles.item 单行，≥1.3× 时计数允许两行并预留两行高度，文件夹封面与媒体缩略图共用 FOLDER_GRID_CARD_ASPECT_RATIO（16:10），字体倍率 ≥1.5 时目录网格按倍率降列保证 360dp 2.0× 完整可读；媒体网格卡拆出后仍校验 FolderMediaItems.kt 内子文件夹卡与列表行的标题预留。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -43,7 +43,7 @@ class FolderGridTileHeightTest {
         assertFalse("子文件夹条目禁用态不得再叠加手写 alpha", code.contains(".alpha("))
         assertTrue(
             "子文件夹条目禁用态切换 textTertiary 文本色",
-            code.contains("if (enabled) appColors.textPrimary else appColors.textTertiary"),
+            code.contains("if (enabled) appDesignPalette.textPrimary else appDesignPalette.textTertiary"),
         )
     }
 
@@ -63,11 +63,32 @@ class FolderGridTileHeightTest {
                 tile.contains("maxLines = if (wrapMetaText) 2 else 1") &&
                 tile.contains("metaLineHeight + metaLineHeight") &&
                 tile.contains("heightIn(min = metaMinHeight)") &&
-                tile.contains("bodySmall.tabular()"),
+                tile.contains("AppTextStyles.caption.tabular()"),
         )
         assertTrue("1.0× 不允许换行", !shouldWrapSubfolderMetaText(1.0f))
         assertTrue("1.3× 起允许两行", shouldWrapSubfolderMetaText(1.3f))
         assertTrue("2.0× 允许两行", shouldWrapSubfolderMetaText(2.0f))
+    }
+
+    @Test
+    fun grid_card_aspect_ratio_is_shared_16_10_between_folder_cover_and_media_thumbnail() {
+        assertEquals("网格卡片媒体比例统一为 16:10", 16f / 10f, FOLDER_GRID_CARD_ASPECT_RATIO, 0f)
+        val items = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderMediaItems.kt"
+        }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+        assertTrue(
+            "文件夹封面必须使用共享比例常量",
+            items.contains("aspectRatio(FOLDER_GRID_CARD_ASPECT_RATIO)") &&
+                !items.contains("16f / 9f"),
+        )
+        val grid = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderMediaGridTile.kt"
+        }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+        assertTrue(
+            "媒体缩略图必须使用同一共享比例常量",
+            grid.contains("thumbnailAspectRatio = FOLDER_GRID_CARD_ASPECT_RATIO") &&
+                !grid.contains("16f / 10f"),
+        )
     }
 
     @Test

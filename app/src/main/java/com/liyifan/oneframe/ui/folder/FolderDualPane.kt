@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、focusGroup、LazyColumn/items、rememberLazyListState、rememberScrollState、verticalScroll、PaddingValues 与布局）、Material3（Icon/Text/MaterialTheme）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 folder_* 资源、ui.platform.LocalLayoutDirection/LocalDensity 与 DrawScope.scale；依赖同包 FolderUiState、FolderUiActions、SubfolderListRow、FolderGridContent、FolderListContent、FolderGridPolicy.shouldWrapSubfolderMetaText 与 ui.components（AppClickableSurface、BreadcrumbBar、EmptyState、SectionHeader）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、Spacing、appColors）、domain.Breadcrumb 与 data.MediaItemEntity
-[OUTPUT]: 导出 internal FolderDualPane（展开宽度子文件夹导航双窗格容器，左栏 FolderSubfolderPane 复用 SubfolderListRow 导航语义与面包屑/返回上级，右栏复用 FolderGridContent/FolderListContent 渲染当前目录直属媒体并透传 initialScroll、anchorMediaId 与 onSaveScroll）与 internal FolderSubfolderPane；文件内私有 FolderBackToParentRow、FolderNoDirectMediaEmpty 与双窗格左栏宽度常量（常规 280dp，大字号 ≥1.3× 加宽 56dp）
-[POS]: ui/folder 的展开宽度子文件夹导航双窗格布局层，仅由 FolderScreen 在 shouldUseFolderDualPane(widthClass) 为真、当前目录有子文件夹且非搜索态时挂载。左栏为当前目录子文件夹导航列表（非多选态展示 BreadcrumbBar 与返回上级行，SubfolderListRow clickable/Role.Button 48dp 触达与共享焦点环，点击经 onNavigate 调用与单栏相同的 openDirectory 进入该目录；currentPath 相对上一次组合发生变化才重置左栏滚动到顶部，配置重建与返回页面保留已存位置；多选态隐藏面包屑与返回上级并禁用子文件夹行），右侧 1dp borderSubtle 分隔线。右栏经 uiState.copy(subfolders = emptyList()) 复用现有网格/列表媒体渲染与筛选 header，列表分支传 contentAlignment = Alignment.TopStart 起始对齐并保留 840dp 可读行宽，媒体数据源与单栏同为 uiState.items；左栏已消费起始安全区，右栏 contentPadding 的 start 归零只承接结束安全区，分隔线两侧左右栅格间距对称（AppSpacing.screenHorizontal）；有子文件夹但当前目录无直属媒体且非搜索/筛选态时展示引导空态；两栏 focusGroup 配合既有方向键焦点遍历。不持有业务状态。
+[INPUT]: 依赖 Compose animation.core.animateFloatAsState、foundation（background、focusGroup、LazyColumn/items、rememberLazyListState、rememberScrollState、verticalScroll、PaddingValues 与布局）、Material3（Icon/Text/MaterialTheme shapes）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 folder_* 资源、ui.platform.LocalLayoutDirection/LocalDensity 与 DrawScope.scale；依赖同包 FolderUiState、FolderUiActions、SubfolderListRow、FolderGridContent、FolderListContent、FolderGridPolicy.shouldWrapSubfolderMetaText 与 ui.components（AppClickableSurface、BreadcrumbBar、EmptyState、SectionHeader）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、AppTextStyles、Motion、Spacing、appDesignPalette）、domain.Breadcrumb 与 data.MediaItemEntity
+[OUTPUT]: 导出 internal FolderDualPane（展开宽度子文件夹导航双窗格容器，左栏 FolderSubfolderPane 复用 SubfolderListRow 导航语义与面包屑/返回上级，右栏复用 FolderGridContent/FolderListContent 渲染当前目录直属媒体并透传 initialScroll、anchorMediaId 与 onSaveScroll；新增可选 leftPaneVisible 参数默认 true，左栏宽度与分隔线以 Motion.medium / Motion.short spring 过渡）与 internal FolderSubfolderPane（叶目录无子文件夹时仍保留祖先路径、返回上级导航与无子文件夹说明）；文件内私有 FolderBackToParentRow、FolderNoDirectMediaEmpty 与双窗格左栏宽度常量（常规 280dp，大字号 ≥1.3× 加宽 56dp）
+[POS]: ui/folder 的展开宽度子文件夹导航双窗格布局层，仅由 FolderScreen 在 shouldUseFolderDualPane(widthClass) 为真且非搜索态时挂载；叶目录（无子文件夹）下左栏不消失，继续展示 BreadcrumbBar、返回上级行与无子文件夹说明，右栏渲染当前目录直属媒体，避免进入叶目录时内容区宽度突变。左栏为当前目录子文件夹导航列表（非多选态展示 BreadcrumbBar 与返回上级行，SubfolderListRow clickable/Role.Button 48dp 触达与共享焦点环，点击经 onNavigate 调用与单栏相同的 openDirectory 进入该目录；currentPath 相对上一次组合发生变化才重置左栏滚动到顶部，配置重建与返回页面保留已存位置；多选态隐藏面包屑与返回上级并禁用子文件夹行），右侧 1dp borderHairline 分隔线；leftPaneVisible 为 false 时左栏宽度以 Motion.medium spring 收拢到 0 并淡出分隔线，归位同理。右栏经 uiState.copy(subfolders = emptyList()) 复用现有网格/列表媒体渲染与筛选 header，列表分支传 contentAlignment = Alignment.TopStart 起始对齐并保留 840dp 可读行宽，媒体数据源与单栏同为 uiState.items；左栏已消费起始安全区，右栏 contentPadding 的 start 归零只承接结束安全区，分隔线两侧左右栅格间距对称（AppSpacing.screenHorizontal）；有子文件夹但当前目录无直属媒体且非搜索/筛选态时展示引导空态；两栏 focusGroup 配合既有方向键焦点遍历。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +41,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
@@ -57,9 +60,11 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.AppThreshold
+import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 private val FolderDualPaneListWidth = AppThreshold.FolderDualPaneListMinWidth
 private val FolderDualPaneLargeFontListWidth = AppThreshold.FolderDualPaneLargeFontListMinWidth
@@ -76,6 +81,7 @@ internal fun FolderDualPane(
     onSaveScroll: (String, Int, Int, Long?) -> Unit,
     innerPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    leftPaneVisible: Boolean = true,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val rightPanePadding = PaddingValues(
@@ -90,28 +96,48 @@ internal fun FolderDualPane(
     } else {
         FolderDualPaneListWidth
     }
+    val leftPaneFraction by animateFloatAsState(
+        targetValue = if (leftPaneVisible) 1f else 0f,
+        animationSpec = Motion.medium,
+        label = "folderDualPaneLeftWidth",
+    )
+    val dividerFraction by animateFloatAsState(
+        targetValue = if (leftPaneVisible) 1f else 0f,
+        animationSpec = Motion.short,
+        label = "folderDualPaneDivider",
+    )
     val showNoDirectMediaEmpty = uiState.subfolders.isNotEmpty() &&
         uiState.items.isEmpty() &&
         uiState.mediaInDirectoryCount == 0 &&
         !uiState.hasActiveFilters &&
         !uiState.isSearchActive
     Row(modifier = modifier) {
-        FolderSubfolderPane(
-            uiState = uiState,
-            crumbs = crumbs,
-            onNavigate = actions.onOpenDirectory,
-            onNavigateUp = actions.onNavigateUp,
-            innerPadding = innerPadding,
-            modifier = Modifier
-                .width(listWidth)
-                .fillMaxHeight(),
-        )
-        Box(
-            modifier = Modifier
-                .width(AppComponentTokens.ProgressSeparatorWidth)
-                .fillMaxHeight()
-                .background(appColors.borderSubtle),
-        )
+        if (leftPaneVisible || leftPaneFraction > 0f) {
+            Box(
+                modifier = Modifier
+                    .width(listWidth * leftPaneFraction)
+                    .fillMaxHeight()
+                    .clipToBounds(),
+            ) {
+                FolderSubfolderPane(
+                    uiState = uiState,
+                    crumbs = crumbs,
+                    onNavigate = actions.onOpenDirectory,
+                    onNavigateUp = actions.onNavigateUp,
+                    innerPadding = innerPadding,
+                    modifier = Modifier
+                        .width(listWidth)
+                        .fillMaxHeight(),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .graphicsLayer { alpha = dividerFraction }
+                    .width(AppComponentTokens.ProgressSeparatorWidth)
+                    .fillMaxHeight()
+                    .background(appDesignPalette.borderHairline),
+            )
+        }
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -239,6 +265,17 @@ internal fun FolderSubfolderPane(
                     onClick = { onNavigate(subfolder.path) },
                 )
             }
+        } else if (uiState.subfolders.isEmpty() && !uiState.selectionMode) {
+            item(key = "dual-no-subfolders", contentType = "empty-hint") {
+                Text(
+                    text = stringResource(R.string.folder_dual_pane_no_subfolders),
+                    style = AppTextStyles.caption,
+                    color = appDesignPalette.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = Spacing.s4),
+                )
+            }
         }
     }
 }
@@ -277,7 +314,7 @@ private fun FolderBackToParentRow(onClick: () -> Unit) {
     AppClickableSurface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
-        color = appColors.surface,
+        color = appDesignPalette.surface,
         onClickLabel = label,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -291,16 +328,16 @@ private fun FolderBackToParentRow(onClick: () -> Unit) {
             Icon(
                 imageVector = AppIcons.ArrowBack,
                 contentDescription = null,
-                tint = appColors.textSecondary,
+                tint = appDesignPalette.textSecondary,
                 modifier = Modifier
-                    .size(AppIconSize.s22)
+                    .size(AppIconSize.control)
                     .scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
             )
             Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
             Text(
                 text = label,
-                style = MaterialTheme.typography.titleSmall,
-                color = appColors.textPrimary,
+                style = AppTextStyles.item,
+                color = appDesignPalette.textPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

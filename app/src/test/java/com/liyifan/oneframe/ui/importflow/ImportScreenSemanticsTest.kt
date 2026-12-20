@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.importflow.folderSelectionStateDescription 与 ImportScreen.kt、ImportComponents.kt、ImportViewModel.kt 源码
-[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例、系统返回经 PredictiveBackHandler 优先关闭搜索的 importBackAction 纯规则 1 个用例、权限快照编解码与 rememberSaveable 恢复 2 个用例，以及权限脚手架 safeDrawing、空态唯一救援动作统一 AppPrimaryButton 且多动作并存才用 AppSecondaryButton、受限空态补授权入口、全屏空态可滚动且不重复叠加 IME padding、扫描失败错误条对称 16dp 栅格、首次扫描取消按钮承接 TV/键盘初始焦点并交接内容首项、扫描进度阶段与已读取数量展示及回调接线、受限横幅 FlowRow 布局、当前文件夹卡动效与形状焦点环、底部栏计数等宽数字、文件夹行选中背景缓动、导入跳过单复数文案、瞬时异常中性状态提示与选择变更静默清除导入失败、AppTextButton 内联文字按钮继承共享 labelLarge 样式、文件夹主点击行共享焦点环源码门禁 21 个用例）
-[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，系统返回在搜索态先关闭搜索而非跳上级目录，并锁定权限快照编码可经 rememberSaveable 跨旋转/进程重建还原、PermissionContent 消费 safeDrawing 与可滚动、空态唯一救援动作统一 AppPrimaryButton 且存在主次多动作才用 AppSecondaryButton 并保持全宽等宽或单按钮紧凑、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格、全屏空态/错误态不再叠加重复 imePadding，扫描中 TV/键盘焦点落在取消扫描按钮并在扫描结束交接内容首项、扫描态展示视频/音频阶段与已读取数量且 ViewModel 在 IO 扫描回调中按代际写入进度并在完成/失败/取消清空，以及受限横幅按钮下移换行、当前文件夹卡与文件夹行 Emphasized 动画、焦点环对齐形状、计数等宽数字、导入跳过文案单复数区分、扫描/导入失败与权限永久拒绝中性状态提示（无 error 红色）且选择变化静默清除旧导入失败错误、AppTextButton 内联文字按钮不显式覆盖标签字号字重并继承共享 labelLarge、文件夹行主进入区经共享 MutableInteractionSource 与 appFocusRing 绘制焦点环。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.importflow.folderSelectionStateDescription、ui.importflow 的进度/底栏/顶栏刷新纯规则与 ImportScreen.kt、ImportComponents.kt、ImportSearchBar.kt、ImportSearchResults.kt、ImportViewModel.kt 源码
+[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例、系统返回经 PredictiveBackHandler 优先关闭搜索的 importBackAction 纯规则与搜索框接入 AppSearchField 1 个用例、权限快照编解码与 rememberSaveable 恢复 2 个用例，以及安全区/可滚动空态/空态单一主操作与受限空态主操作加次级链接/扫描失败条对称栅格/扫描取消焦点/扫描进度与 ViewModel 回调/受限横幅 AppStatusBanner 警告档 + 双动作/当前文件夹与文件夹行字阶及 Motion spring 与 SELECT/TAP 触觉/底栏单行摘要等宽数字/导入跳过单复数文案/错误语义条 AppStatusBanner Error 档/文件夹主点击行共享焦点环、AppTextButton 继承共享样式与搜索无结果 SearchOff 源码门禁）
+[POS]: ui/importflow 的单元测试。锁定导入页交互纯规则与实现契约：状态描述互不混淆、系统返回优先关闭搜索、权限快照可跨重建还原、空态可滚动且不重复 IME 留白、受限横幅与错误状态条语义分档、层级字阶与 spring 动效、触觉接入与搜索无结果图标语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -215,60 +215,81 @@ class ImportScreenSemanticsTest {
     }
 
     @Test
-    fun limited_access_banner_moves_actions_below_message_in_flow_row() {
+    fun limited_access_banner_uses_warning_status_and_two_actions() {
         val code = componentsCode()
         val start = code.indexOf("internal fun LimitedAccessBanner(")
         val end = code.indexOf("private val GroupedCornerRadius", start)
         assertTrue("应找到 LimitedAccessBanner", start >= 0 && end > start)
         val body = code.substring(start, end)
         assertTrue(
-            "受限横幅必须把动作按钮移到文案下方并以 FlowRow 换行",
-            body.contains("Column(") &&
+            "受限横幅使用 AppStatusBanner 警告档承载说明，并由 FlowRow 放置主操作与次级链接",
+            body.contains("AppStatusBanner(") &&
+                body.contains("AppStatusBannerTone.Warning") &&
+                body.contains("R.string.import_limited_access_title") &&
+                body.contains("R.string.import_limited_access_message") &&
                 body.contains("FlowRow(") &&
                 body.contains("Arrangement.spacedBy(Spacing.s8, Alignment.End)") &&
-                body.contains("R.string.import_limited_access_message") &&
                 body.contains("R.string.import_select_more_videos") &&
                 body.contains("R.string.import_go_to_settings"),
         )
         assertFalse(
-            "受限横幅不得再把按钮与文案并排压挤",
-            body.contains("Column(horizontalAlignment = Alignment.End)"),
+            "受限横幅不得使用描边",
+            body.contains("BorderStroke") || body.contains("border ="),
+        )
+        assertFalse(
+            "受限横幅不得保留旧 surfaceElevated 或中性旧提示组件",
+            body.contains("surfaceElevated") || body.contains("ImportNeutralStatusMessage"),
         )
     }
 
     @Test
-    fun current_folder_card_uses_emphasized_easing_and_shape_focus_ring() {
+    fun current_folder_card_uses_page_title_spring_and_shape_focus_ring() {
         val code = componentsCode()
         val start = code.indexOf("internal fun CurrentFolderCard(")
-        val end = code.indexOf("internal fun FolderNodeRow(", start)
+        val end = code.indexOf("private fun ImportedFolderMarkerLabel(", start)
         assertTrue("应找到 CurrentFolderCard", start >= 0 && end > start)
         val body = code.substring(start, end)
         assertTrue(
-            "当前文件夹卡背景动画必须使用 MotionEasing.Emphasized",
-            body.contains("tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)"),
+            "当前文件夹卡标题使用页面级 title 字阶且选区背景使用 Motion spring",
+            body.contains("style = AppTextStyles.title") &&
+                body.contains("animationSpec = ImportColorMotionSpec") &&
+                !body.contains("tween("),
         )
         assertTrue(
-            "当前文件夹卡焦点环必须经 rememberAppFocusIndicationForShape 对齐 shapes.medium",
-            body.contains("val cardShape = MaterialTheme.shapes.medium") &&
+            "当前文件夹卡焦点环经 rememberAppFocusIndicationForShape 对齐 AppRadii.card 圆角",
+            body.contains("val cardShape: Shape = RoundedCornerShape(AppRadii.card)") &&
                 body.contains("rememberAppFocusIndicationForShape(") &&
                 body.contains("CompositionLocalProvider(LocalIndication provides focusIndication)"),
+        )
+        assertTrue(
+            "当前文件夹卡自定义 toggleable 触发 SELECT 触觉",
+            body.contains("haptics.perform(HapticTier.SELECT)"),
         )
     }
 
     @Test
-    fun folder_row_background_animation_uses_emphasized_easing() {
+    fun folder_row_uses_item_caption_hierarchy_and_motion_spring() {
         val code = componentsCode()
         val start = code.indexOf("internal fun FolderNodeRow(")
         val end = code.indexOf("internal fun DirectMediaRow(", start)
         assertTrue("应找到 FolderNodeRow", start >= 0 && end > start)
         val body = code.substring(start, end)
         assertTrue(
-            "文件夹行选中背景动画必须使用 MotionEasing.Emphasized",
-            body.contains("tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)"),
+            "文件夹行标题使用 item 15/500、说明与计数使用 caption 13/400，背景动画使用 Motion spring 而非 tween",
+            body.contains("style = AppTextStyles.item") &&
+                body.contains("style = AppTextStyles.caption") &&
+                body.contains("AppTextStyles.caption.tabular()") &&
+                body.contains("animationSpec = ImportColorMotionSpec") &&
+                !body.contains("tween("),
         )
-        assertFalse(
-            "文件夹行背景动画不得省略 easing",
-            body.contains("tween(MotionDuration.Fast)"),
+        assertTrue(
+            "文件夹行复选框使用 W0 AppCheckbox 并支持搜索路径说明放在标题下方",
+            body.contains("AppCheckbox(") &&
+                body.contains("pathLabel: String? = null"),
+        )
+        assertTrue(
+            "文件夹行进入区使用 TAP 触觉",
+            body.contains("haptics.perform(HapticTier.TAP)"),
         )
     }
 
@@ -299,17 +320,20 @@ class ImportScreenSemanticsTest {
     }
 
     @Test
-    fun selected_folder_count_uses_tabular_numbers() {
+    fun selected_folder_summary_uses_single_line_tabular_numbers() {
         val code = componentsCode()
         val raw = componentsSource()
         assertTrue(
-            "底部栏已选文件夹计数必须使用等宽数字",
-            code.contains("MaterialTheme.typography.titleSmall.tabular()") &&
-                Regex(
-                    """R\.plurals\.import_selected_folders_format[\s\S]{0,220}titleSmall\.tabular\(\)""",
-                ).containsMatchIn(code),
+            "底部栏已选摘要使用单行复合复数资源与等宽数字",
+            code.contains("R.plurals.import_selection_summary_format") &&
+                code.contains("AppTextStyles.caption.tabular()") &&
+                raw.contains("import_selection_summary_format"),
         )
-        assertTrue(raw.contains("import_selected_folders_format"))
+        assertFalse(
+            "底部栏不再保留已选名称预览",
+            code.contains("selectedFolderNames") ||
+                code.contains("import_selected_names_preview_format"),
+        )
     }
 
     private fun importScreenSource(): String = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
@@ -459,10 +483,13 @@ class ImportScreenSemanticsTest {
         val limitedBranch = noMediaBranch.substring(limitedStart, limitedEnd)
         val singleBranch = noMediaBranch.substring(limitedEnd)
         assertTrue(
-            "受限访问空态存在主次多动作用 AppPrimaryButton 主救援 + 全宽等宽 AppSecondaryButton 次动作",
+            "受限空态只保留一个主操作与一个次级链接，不再提供第三个重新扫描按钮",
             limitedBranch.contains("AppPrimaryButton(") &&
-                Regex("""AppSecondaryButton\(""").findAll(limitedBranch).count() == 2 &&
-                Regex("""\.fillMaxWidth\(\)""").findAll(limitedBranch).count() >= 3,
+                limitedBranch.contains("R.string.import_select_more_videos") &&
+                limitedBranch.contains("AppTextButton(") &&
+                limitedBranch.contains("R.string.import_go_to_settings") &&
+                !limitedBranch.contains("AppSecondaryButton(") &&
+                !limitedBranch.contains("R.string.import_rescan"),
         )
         assertTrue(
             "非受限无媒体空态唯一重新扫描救援动作使用 AppPrimaryButton 且保持单按钮紧凑",
@@ -478,15 +505,19 @@ class ImportScreenSemanticsTest {
         assertTrue("应找到搜索结果无结果空态", emptyStateStart >= 0)
         val emptyStateBlock = searchResults.substring(emptyStateStart)
         assertTrue(
-            "搜索结果无结果空态唯一清除搜索救援动作使用 AppPrimaryButton 且不混用次按钮",
-            emptyStateBlock.contains("AppPrimaryButton(") &&
+            "搜索结果无结果空态使用 SearchOff 图标与唯一清除搜索主按钮",
+            emptyStateBlock.contains("AppIcons.SearchOff") &&
+                emptyStateBlock.contains("AppPrimaryButton(") &&
                 emptyStateBlock.contains("R.string.import_clear_search") &&
                 !emptyStateBlock.contains("AppSecondaryButton("),
         )
         val components = componentsCode()
+        val bannerStart = components.indexOf("internal fun LimitedAccessBanner(")
+        val bannerEnd = components.indexOf("private val GroupedCornerRadius", bannerStart)
+        val banner = components.substring(bannerStart, bannerEnd)
         assertFalse(
-            "ImportComponents 不得为空/错态救助动作引入 AppSecondaryButton",
-            components.contains("AppSecondaryButton("),
+            "受限横幅不得使用 AppSecondaryButton",
+            banner.contains("AppSecondaryButton("),
         )
     }
 
@@ -509,43 +540,49 @@ class ImportScreenSemanticsTest {
     }
 
     @Test
-    fun transient_import_failures_use_neutral_status_without_error_red() {
+    fun import_failures_use_semantic_status_banners_by_tone() {
         val screen = importScreenCode()
         val components = componentsCode()
         assertFalse(
-            "导入页扫描失败与权限永久拒绝不得使用 error 红色状态提示",
+            "导入页不得使用旧 error 红色状态提示组件",
             screen.contains("AppMessageSeverity.ERROR"),
         )
         assertFalse(
-            "导入底栏失败提示不得使用 error 红色状态提示",
-            components.contains("AppMessageSeverity.ERROR"),
+            "导入页不得保留中性 Info 状态提示组件",
+            screen.contains("ImportNeutralStatusMessage(") ||
+                components.contains("ImportNeutralStatusMessage(") ||
+                screen.contains("ImportNeutralStatusMessage"),
+        )
+        val permissionStart = screen.indexOf("private fun PermissionContent(")
+        val permissionEnd = screen.indexOf("private fun scanProgressText(", permissionStart)
+        val permission = screen.substring(permissionStart, permissionEnd)
+        assertTrue(
+            "权限永久拒绝使用 AppStatusBanner Error 档",
+            permission.contains("permanentlyDenied") &&
+                permission.contains("AppStatusBannerTone.Error") &&
+                permission.contains("R.string.import_permission_denied_message"),
         )
         assertTrue(
-            "权限永久拒绝使用中性状态提示",
-            screen.contains("ImportNeutralStatusMessage(") &&
-                screen.contains("R.string.import_permission_denied_message"),
+            "权限软拒绝使用 AppStatusBanner Warning 档",
+            permission.contains("AppStatusBannerTone.Warning") &&
+                permission.contains("R.string.import_permission_denied_soft_message"),
         )
         val scanFailedAnchor = screen.indexOf("if (errorMessage is ImportError.ScanFailed)")
         assertTrue("应找到扫描失败状态条分支", scanFailedAnchor >= 0)
-        val scanFailedBlock = screen.substring(scanFailedAnchor, (scanFailedAnchor + 1200).coerceAtMost(screen.length))
-        assertTrue("扫描失败状态条使用中性状态提示", scanFailedBlock.contains("ImportNeutralStatusMessage("))
+        val scanFailedBlock = screen.substring(scanFailedAnchor, (scanFailedAnchor + 1600).coerceAtMost(screen.length))
+        assertTrue(
+            "扫描失败状态条使用 AppStatusBanner Error 档",
+            scanFailedBlock.contains("AppStatusBanner(") &&
+                scanFailedBlock.contains("AppStatusBannerTone.Error"),
+        )
         val bottomStart = components.indexOf("internal fun ImportBottomBar(")
         val bottomEnd = components.indexOf("internal fun LimitedAccessBanner(", bottomStart)
         assertTrue("应找到 ImportBottomBar", bottomStart >= 0 && bottomEnd > bottomStart)
         val bottom = components.substring(bottomStart, bottomEnd)
-        assertTrue("导入底栏失败提示使用中性状态提示", bottom.contains("ImportNeutralStatusMessage("))
-        val helperStart = components.indexOf("internal fun ImportNeutralStatusMessage(")
-        assertTrue("应找到中性状态提示组件", helperStart >= 0)
-        val helperEnd = components.indexOf("@Composable", helperStart + 9)
-        val helper = components.substring(helperStart, if (helperEnd > helperStart) helperEnd else components.length)
         assertTrue(
-            "中性状态提示使用 Info 图标与 textSecondary 图标/文字并合并 polite liveRegion",
-            helper.contains("AppIcons.Info") &&
-                helper.contains("tint = appColors.textSecondary") &&
-                helper.contains("color = appColors.textSecondary") &&
-                helper.contains("mergeDescendants = true") &&
-                helper.contains("liveRegion = LiveRegionMode.Polite") &&
-                !helper.contains("appColors.error"),
+            "导入底栏失败提示使用 AppStatusBanner Error 档",
+            bottom.contains("AppStatusBanner(") &&
+                bottom.contains("AppStatusBannerTone.Error"),
         )
         val viewModel = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
             KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportViewModel.kt"
@@ -585,7 +622,6 @@ class ImportScreenSemanticsTest {
         assertTrue("ImportComponents 应包含 AppTextButton 调用", blocks.isNotEmpty())
         val inlineLabels = listOf(
             "import_selected_folders_manage",
-            "import_select_more_videos",
             "import_go_to_settings",
         )
         inlineLabels.forEach { label ->

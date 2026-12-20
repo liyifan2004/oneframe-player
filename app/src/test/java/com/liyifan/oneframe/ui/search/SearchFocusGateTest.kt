@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui/search/SearchScreen.kt 源码
-[OUTPUT]: 导出 SearchFocusGateTest（搜索页 lastRequestedKey + 实际焦点状态判定 + 重试一次 + moveFocus 兜底 + LifecycleResume 补焦 + 清空查询统一入口 + 输入模式翻转不重跑首焦/补焦 + 首次组合自动聚焦一次性消费不因键盘切触摸重弹键盘 + 返回清理会话恢复自动聚焦、Snackbar Job 非快照与空库导入直达、多按钮空态全宽等宽与 PredictiveBackHandler 返回门禁，8 个用例）
-[POS]: test/ui/search 的搜索页焦点门禁。锁定首次进入、返回补焦与清空查询统一走 requestFocusVerified 与 onFocusChanged 实际输入焦点状态，禁止旧 consumed 单次请求，锁定首焦与 LifecycleResume 不因输入模式翻转重跑，自动聚焦在首次组合即消费 autoFocusHandled 且以 LaunchedEffect(Unit) 与 rememberUpdatedState 读取输入模式避免键盘切触摸抢焦点弹键盘，并锁定返回清会话、空查询自动聚焦门、Snackbar Job 非快照持有与空库导入直达接线。
+[OUTPUT]: 导出 SearchFocusGateTest（搜索页 lastRequestedKey + 实际焦点状态判定 + 重试一次 + moveFocus 兜底 + LifecycleResume 补焦 + 清空查询统一入口 + 输入模式翻转不重跑首焦/补焦 + 首次组合自动聚焦一次性消费不因键盘切触摸重弹键盘 + 返回清理会话恢复自动聚焦、全局提示 AppNotice 投递且无页面 Snackbar、空库导入直达、多按钮空态全宽等宽与 PredictiveBackHandler 返回门禁，8 个用例）
+[POS]: test/ui/search 的搜索页焦点门禁。锁定首次进入、返回补焦与清空查询统一走 requestFocusVerified 与 onFocusChanged 实际输入焦点状态，禁止旧 consumed 单次请求，锁定首焦与 LifecycleResume 不因输入模式翻转重跑，自动聚焦在首次组合即消费 autoFocusHandled 且以 LaunchedEffect(Unit) 与 rememberUpdatedState 读取输入模式避免键盘切触摸抢焦点弹键盘，并锁定返回清会话、空查询自动聚焦门、全局提示 AppNotice 投递与空库导入直达接线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -145,7 +145,7 @@ class SearchFocusGateTest {
     }
 
     @Test
-    fun search_route_clears_session_on_back_and_snackbar_job_is_not_snapshot_state() {
+    fun search_route_clears_session_on_back_and_messages_use_global_notice_queue() {
         val source = rawCode()
         val code = KotlinSourceScanner.maskNonCode(source)
         val stripped = KotlinSourceScanner.stripComments(source)
@@ -162,15 +162,20 @@ class SearchFocusGateTest {
                 stripped.contains("key = \"search-input\""),
         )
         assertTrue(
-            "Snackbar 展示 Job 必须由非快照 holder 保存，取消/替换不触发重组",
-            code.contains("SearchSnackbarJobHolder") &&
-                code.contains("val snackbarJobHolder = remember { SearchSnackbarJobHolder() }") &&
-                code.contains("snackbarJobHolder.job?.cancel()") &&
-                code.contains("snackbarJobHolder.job = snackbarScope.launch"),
+            "搜索页消息必须经全局提示控制器投递 AppNotice，历史撤销使用 AppNoticeAction",
+            code.contains("LocalAppNoticeController") &&
+                code.contains("noticeController.post(") &&
+                code.contains("AppNotice.plain(") &&
+                code.contains("AppNoticeAction(label = undoLabel)") &&
+                code.contains("is SearchMessage.HistoryCleared ->") &&
+                code.contains("onMessageShown()"),
         )
         assertFalse(
-            "不得再把 Snackbar Job 存入 mutableStateOf 触发快照写入与整屏重组",
-            code.contains("mutableStateOf<Job?>") || code.contains("var snackbarJob by remember"),
+            "页面不得再自建 Snackbar 宿主或私有 Snackbar 展示协程",
+            code.contains("SnackbarHostState") ||
+                code.contains("AppSnackbarHost") ||
+                code.contains("SearchSnackbarJobHolder") ||
+                code.contains("showSnackbar("),
         )
     }
 

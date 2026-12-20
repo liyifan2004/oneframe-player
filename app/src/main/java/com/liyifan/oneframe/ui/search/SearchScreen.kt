@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（SnackbarHost、SnackbarDuration/SnackbarResult）、ui.focus（FocusDirection、FocusManager、FocusRequester、focusRestorer、focusRequester、onFocusChanged）、ui.input.key（Key/KeyEventType/onPreviewKeyEvent 消费硬件 Enter）、foundation（clickable、interaction.MutableInteractionSource、含 layout BoxWithConstraints/WindowInsets/safeDrawing/consumeWindowInsets、PaddingValues 起止内边距扩展与 verticalScroll/rememberScrollState）、LocalLayoutDirection、图标（含 Close/Search/Refresh/SearchOff/ErrorOutline）、lifecycle-runtime-compose；ui.components 的 AppOutlinedTextField 统一输入框与 AppUiMessage/AppUiUndoAction/appUiResource/asComposableText 统一消息模型；ui.player.PlaybackQueueHandoff 写入可见结果队列；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchMessage（含 toUiMessage 薄映射）、SearchError、SearchResultItem、SearchResultList、FilterChips、mediaSearchFilterLabel；依赖 ui.components（AppTopBar、AppSortMenu、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、initialFocusGroup）、ui.theme（含 rememberAppFocusIndicationForShape）、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、ScreenLayoutPolicy、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
-[OUTPUT]: 导出 SearchRoute 可组合函数（接收 onImportClick 与 onOpenHidden 并在返回时调用 SearchViewModel.clearSessionOnLeave 清会话；内部含 SearchScreen、SearchInput、RecentSearches（LazyColumn 挂 focusRestorer、标题复用 SectionHeader、主区域（右侧留 8dp 内边距）与删除按钮为兄弟节点且间隔 8dp、主点击行经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.small) 接入共享焦点环）、清空历史确认 AppAlertDialog（rememberSaveable 保留可见性、默认聚焦取消并归还清空按钮焦点）、EmptySearchResults、StateMessage 与 searchErrorMessage）
-[POS]: ui/search 的搜索页。SearchRoute 在返回时清除会话使再次进入搜索页从空查询空闲态自动聚焦输入框，在打开结果前记录当前查询，并传递删除搜索历史的撤销回调；Snackbar 展示协程 Job 经非快照私有 holder 保存避免写快照触发整屏重组；AppNavigationBackHandler 消费完整返回进度后统一走返回入口先记录当前查询；点击结果时把当前可见筛选结果经 PlaybackQueueHandoff 作为播放队列；Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并设置页面 paneTitle，内边距保留顶部与横向、底部经 RecentSearches/SearchResultList bottomInset 进入 contentPadding，宽屏内容限宽居中；顶栏 Column 消费横向 safeDrawing 安全区避免输入框被横屏刘海/侧边导航遮挡且不与 AppTopBar 重复留白；AppTopBar（标题「搜索」、返回与查询非空时的共享排序菜单 AppSortMenu）下方为搜索输入框（AppOutlinedTextField 持久可见 label「搜索媒体」、清除按钮、IME 搜索动作与消费硬件 Enter 按键避免退出搜索），自动聚焦仅以首次组合（LaunchedEffect(Unit)）执行一次并在进入 effect 时立即消费 autoFocusHandled（无论输入模式，输入模式经 rememberUpdatedState 读取最新值），仅在查询为空且空闲且触屏输入时聚焦并弹键盘；输入模式由键盘切回触摸不重跑自动聚焦、不抢焦点不弹键盘，TV/键盘首焦仍由 rememberFirstEntryFocusRequester 承担，从播放器返回或已有恢复会话时不抢占焦点与键盘；所有聚焦请求经统一 requestFocusVerified（实际焦点状态判定、失败重试一次、moveFocus(Next) 兜底）与 lastRequestedKey 记忆，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式避免硬件键盘首键重跑，LifecycleResume（以稳定 key 注册并经 rememberUpdatedState 读取输入模式）页面无焦点时补焦输入框，进入/返回/清空查询（输入框清除按钮与无结果空态共用 clearQueryAndFocusInput）保持一致；一次性消息先复制并消费再展示 Snackbar，新消息先关闭当前 Snackbar 并取消上一条展示协程防止排队与旧撤销错配；200ms 防抖期间即进入加载态，不展示旧结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除后带「撤销」恢复、底部清空确认，Lazy key 使用 Locale.ROOT 小写）；结果上方 FilterChips 换行筛选行（标签筛选固定行首），结果数量使用等宽数字、筛选空态说明使用复数资源并以 polite liveRegion 播报，最近搜索行带 Role.Button、48dp 触控高度、主行右侧 8dp 内边距与共享焦点环，主行与 48dp 删除按钮间隔 8dp 避免误触，结果列表交由 SearchResultList 高亮；隐藏结果与删除搜索历史经带「撤销」长时 Snackbar 分派对应目标媒体 id 或查询恢复动作；空查询、空媒体库引导（hiddenCount 大于 0 时以 VisibilityOff 展示隐藏说明与前往隐藏媒体页主按钮经 onOpenHidden 跳转，否则主按钮「导入文件夹」经 onImportClick 直达导入路由）、加载、无结果、筛选无结果（双按钮空态动作容器与按钮全宽等宽，单按钮空态保持紧凑居中）与错误（ErrorOutline + EmptyState 默认中性图标样式与统一友好提示，不直接拼接异常原文）均给出明确状态与救援动作，状态消息与空结果容器接收 bottomInset 并垂直滚动避免键盘遮挡按钮，标题说明由 EmptyState 统一播报 polite liveRegion；收藏成功/失败、隐藏恢复等一次性消息经资源化 Snackbar 展示；输入框清除与搜索历史删除图标按钮提供 tooltip 悬停/焦点提示；全部文案取自字符串资源（values 默认中文、values-en 英文）。文件尾经 SearchScreenPreview 无状态回调接缝组合真实 SearchScreen，附最近搜索/加载/结果/1.4 倍大字号错误 4 个页面级 @Preview。
+[INPUT]: 依赖 Compose foundation（clickable、interaction.MutableInteractionSource、layout/WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、键盘选项与动作）、Material3（Icon/Scaffold/Text）、ui.focus、ui.input.key（消费硬件 Enter）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 资源、lifecycle-runtime-compose、runtime（LaunchedEffect/rememberSaveable/rememberUpdatedState）、ui.components（AppTopBar、AppSortMenu、AppSearchField、AppSearchFieldOptions、AppIconButton、AppIconButtonOptions、AppPrimaryButton、AppSecondaryButton、AppTextButton、DelayedLoadingIndicator、EmptyState、SectionHeader、HapticTier、appHaptic、rememberTelevisionOrKeyboardInput、initialFocusGroup）、ui.notice（AppNotice、AppNoticeAction、LocalAppNoticeController）、ui.player.PlaybackQueueHandoff、ui.theme（appDesignPalette、AppTextStyles、AppRadii、AppSpacing、AppIconSize、AppIcons、appFocusIndication 等）与同包 SearchViewModel、SearchUiState、SearchPhase、SearchMessage（toUiMessage 薄映射）、SearchError、SearchResultItem、SearchResultList、FilterChips、mediaSearchFilterLabel、visibleSearchPlaybackIds
+[OUTPUT]: 导出 SearchRoute（含 onBack、onPlayItem、onImportClick、onOpenHidden；返回前 clearSessionOnLeave）与 internal SearchMessage.toUiMessage；文件内私有 SearchScreen、SearchInput、RecentSearches、EmptySearchResults、StateMessage、rememberFirstEntryFocusRequester 与页面级 @Preview
+[POS]: ui/search 的搜索页。SearchRoute 在返回时清理会话、打开结果前记录当前查询并写入 PlaybackQueueHandoff；SearchScreen 把一次性消息解析为文案后经 LocalAppNoticeController 投递全局 AppNotice，历史删除与清空携带撤销动作 AppNoticeAction（调用 undoRemoveHistory/undoClearHistory），不再自建 Snackbar 宿主或取消旧 Snackbar；隐藏结果的成功反馈与撤销由持久化撤销仓库与全局提示宿主承接。搜索输入使用 AppSearchField（clearHint 必填、清除回焦、IME 搜索与硬件 Enter 处理），保留首次进入触屏自动聚焦、lastRequestedKey、onFocusChanged 实际焦点验证、LifecycleResume 补焦与 clearQueryAndFocusInput 统一入口；最近搜索行保留共享焦点环与 TAP 触觉，删除按钮使用 AppIconButton + DeleteOutline，清空历史直接执行不弹确认；结果上方 FilterChips，结果计数使用 micro 等宽 liveRegion，空查询/空库/隐藏引导/加载/无结果/筛选无结果/错误 EmptyState（错误重试使用 Replay 图标）状态完整，Scaffold safeDrawing 内边距与宽屏限宽居中。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,15 +35,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,7 +75,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -99,37 +96,41 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.TagSummary
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.AppIconButton
+import com.liyifan.oneframe.ui.components.AppIconButtonOptions
 import com.liyifan.oneframe.ui.components.AppNavigationBackHandler
-import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppSearchField
+import com.liyifan.oneframe.ui.components.AppSearchFieldOptions
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
-import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppSortMenu
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.AppUiMessage
-import com.liyifan.oneframe.ui.components.AppUiUndoAction
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
+import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.SectionHeader
+import com.liyifan.oneframe.ui.components.appHaptic
 import com.liyifan.oneframe.ui.components.appUiResource
 import com.liyifan.oneframe.ui.components.asComposableText
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.notice.AppNotice
+import com.liyifan.oneframe.ui.notice.AppNoticeAction
+import com.liyifan.oneframe.ui.notice.LocalAppNoticeController
 import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -142,21 +143,14 @@ internal fun SearchMessage.toUiMessage(): AppUiMessage = when (this) {
     } else {
         appUiResource(R.string.search_favorite_removed_format, args = listOf(title))
     }
-    is SearchMessage.Hidden -> appUiResource(
-        R.string.search_message_hidden_format,
-        args = listOf(title),
-        undoAction = AppUiUndoAction.of(kind = "HIDE", id = mediaId),
-    )
-    is SearchMessage.Restored ->
-        appUiResource(R.string.search_message_restored_format, args = listOf(title))
     SearchMessage.HideFailed ->
         appUiResource(R.string.search_message_hide_failed)
-    SearchMessage.UndoFailed ->
-        appUiResource(R.string.search_message_undo_failed)
-    is SearchMessage.HistoryRemoved -> appUiResource(
-        R.string.search_message_history_removed_format,
-        args = listOf(query),
-        undoAction = AppUiUndoAction.of(kind = "REMOVE_HISTORY", text = query),
+    is SearchMessage.HistoryRemoved ->
+        appUiResource(R.string.search_message_history_removed_format, args = listOf(query))
+    is SearchMessage.HistoryCleared -> appUiResource(
+        R.plurals.search_message_history_cleared,
+        args = listOf(count),
+        quantity = count,
     )
 }
 
@@ -202,8 +196,8 @@ fun SearchRoute(
         onClearHistory = viewModel::clearHistory,
         onToggleFavorite = viewModel::toggleFavorite,
         onHideItem = viewModel::hideResult,
-        onUndoHide = { mediaId -> viewModel.undoHide(mediaId) },
         onUndoRemoveHistory = { query -> viewModel.undoRemoveHistory(query) },
+        onUndoClearHistory = viewModel::undoClearHistory,
         onMessageShown = viewModel::consumeMessage,
     )
 }
@@ -230,10 +224,11 @@ private fun SearchScreen(
     onClearHistory: () -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
     onHideItem: (MediaItemEntity) -> Unit,
-    onUndoHide: (Long) -> Unit,
     onUndoRemoveHistory: (String) -> Unit,
+    onUndoClearHistory: () -> Unit,
     onMessageShown: () -> Unit,
 ) {
+    val palette = appDesignPalette
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     var rootHasFocus by remember { mutableStateOf(false) }
     var inputHasFocus by remember { mutableStateOf(false) }
@@ -291,9 +286,8 @@ private fun SearchScreen(
     AppNavigationBackHandler(enabled = true) {
         onBack()
     }
-    val snackbarHostState = remember { SnackbarHostState() }
-    var showClearHistoryDialog by rememberSaveable { mutableStateOf(false) }
-    val clearHistoryTriggerRequester = remember { FocusRequester() }
+    val noticeController = LocalAppNoticeController.current
+    val noticeSequence = remember { LongArray(1) }
     var autoFocusHandled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (autoFocusHandled) return@LaunchedEffect
@@ -312,35 +306,28 @@ private fun SearchScreen(
         currentMessage.toUiMessage().asComposableText()
     }
     val undoLabel = stringResource(R.string.search_undo)
-    val snackbarScope = rememberCoroutineScope()
-    val snackbarJobHolder = remember { SearchSnackbarJobHolder() }
     LaunchedEffect(uiState.message) {
         val message = uiState.message ?: return@LaunchedEffect
         val text = messageText ?: return@LaunchedEffect
         onMessageShown()
-        snackbarHostState.currentSnackbarData?.dismiss()
-        snackbarJobHolder.job?.cancel()
-        snackbarJobHolder.job = snackbarScope.launch {
-            val undoable = message is SearchMessage.Hidden || message is SearchMessage.HistoryRemoved
-            val undoRequested = if (undoable) {
-                val result = snackbarHostState.showSnackbar(
-                    message = text,
-                    actionLabel = undoLabel,
-                    duration = SnackbarDuration.Long,
-                )
-                result == SnackbarResult.ActionPerformed
-            } else {
-                snackbarHostState.showSnackbar(text)
-                false
+        val next = noticeSequence[0] + 1L
+        noticeSequence[0] = next
+        val action = when (message) {
+            is SearchMessage.HistoryRemoved -> AppNoticeAction(label = undoLabel) {
+                onUndoRemoveHistory(message.query)
             }
-            if (undoRequested) {
-                when (message) {
-                    is SearchMessage.Hidden -> onUndoHide(message.mediaId)
-                    is SearchMessage.HistoryRemoved -> onUndoRemoveHistory(message.query)
-                    else -> Unit
-                }
+            is SearchMessage.HistoryCleared -> AppNoticeAction(label = undoLabel) {
+                onUndoClearHistory()
             }
+            else -> null
         }
+        noticeController.post(
+            AppNotice.plain(
+                id = "search-$next",
+                text = text,
+                action = action,
+            ),
+        )
     }
     val normalizedQuery = MediaSearchPolicy.normalizeQuery(uiState.query)
     val screenTitle = stringResource(R.string.search_title)
@@ -349,9 +336,8 @@ private fun SearchScreen(
         modifier = Modifier
             .semantics { paneTitle = screenTitle }
             .onFocusChanged { rootHasFocus = it.hasFocus },
-        containerColor = appColors.background,
+        containerColor = palette.bg,
         contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
         topBar = {
             Column(
                 modifier = Modifier.windowInsetsPadding(
@@ -445,8 +431,7 @@ private fun SearchScreen(
                                     }
                                 },
                                 onRemove = onRemoveHistoryItem,
-                                onClear = { showClearHistoryDialog = true },
-                                clearFocusRequester = clearHistoryTriggerRequester,
+                                onClear = onClearHistory,
                                 bottomInset = padding.calculateBottomPadding(),
                             )
                         } else if (uiState.libraryEmpty && uiState.hiddenCount > 0) {
@@ -503,7 +488,7 @@ private fun SearchScreen(
                                 AppPrimaryButton(
                                     text = stringResource(R.string.search_retry),
                                     onClick = retryWithListFocus,
-                                    leadingIcon = AppIcons.Refresh,
+                                    leadingIcon = AppIcons.Replay,
                                 )
                             },
                             bottomInset = padding.calculateBottomPadding(),
@@ -534,8 +519,8 @@ private fun SearchScreen(
                                         phase.items.size,
                                         phase.items.size,
                                     ),
-                                    style = MaterialTheme.typography.labelSmall.tabular(),
-                                    color = appColors.textTertiary,
+                                    style = AppTextStyles.micro.tabular(),
+                                    color = palette.textTertiary,
                                     modifier = Modifier
                                         .padding(
                                             start = AppSpacing.screenHorizontal,
@@ -569,52 +554,6 @@ private fun SearchScreen(
             }
         }
     }
-
-    if (showClearHistoryDialog) {
-        AppAlertDialog(
-            onDismissRequest = { showClearHistoryDialog = false },
-            initialFocus = AlertDialogInitialFocus.DISMISS,
-            returnFocusRequester = clearHistoryTriggerRequester,
-            shape = MaterialTheme.shapes.extraLarge,
-            containerColor = appColors.surfaceElevated,
-            titleContentColor = appColors.textPrimary,
-            textContentColor = appColors.textSecondary,
-            title = {
-                Text(
-                    text = stringResource(R.string.search_clear_history_dialog_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() },
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.search_clear_history_dialog_message),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            confirmButton = {
-                AppTextButton(
-                    onClick = {
-                        onClearHistory()
-                        showClearHistoryDialog = false
-                    },
-                ) {
-                    Text(
-                        text = stringResource(R.string.search_clear_history_confirm),
-                        color = appColors.error,
-                    )
-                }
-            },
-            dismissButton = {
-                AppTextButton(onClick = { showClearHistoryDialog = false }) {
-                    Text(
-                        text = stringResource(R.string.search_cancel),
-                        color = appColors.textSecondary,
-                    )
-                }
-            },
-        )
-    }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -624,10 +563,10 @@ private fun RecentSearches(
     onSelect: (String) -> Unit,
     onRemove: (String) -> Unit,
     onClear: () -> Unit,
-    clearFocusRequester: FocusRequester? = null,
     bottomInset: Dp = Spacing.none,
 ) {
-    val rowShape = MaterialTheme.shapes.small
+    val palette = appDesignPalette
+    val rowShape = RoundedCornerShape(AppRadii.small)
     val rowFocusIndication = rememberAppFocusIndicationForShape(
         shape = rowShape,
         drawPressOverlay = true,
@@ -668,6 +607,7 @@ private fun RecentSearches(
                         .weight(1f)
                         .heightIn(min = AppComponentTokens.TouchTarget)
                         .clip(rowShape)
+                        .appHaptic(HapticTier.TAP)
                         .clickable(
                             interactionSource = rowInteractionSource,
                             indication = rowFocusIndication,
@@ -685,32 +625,29 @@ private fun RecentSearches(
                     Icon(
                         imageVector = AppIcons.Search,
                         contentDescription = null,
-                        tint = appColors.textTertiary,
-                        modifier = Modifier.size(AppIconSize.s18),
+                        tint = palette.textTertiary,
+                        modifier = Modifier.size(AppIconSize.inline),
                     )
                     Spacer(Modifier.width(AppSpacing.controlGap))
                     Text(
                         text = query,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = appColors.textPrimary,
+                        style = AppTextStyles.body,
+                        color = palette.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                 }
                 Spacer(Modifier.width(AppSpacing.controlGap))
-                AppFocusIconButton(
+                AppIconButton(
+                    icon = AppIcons.DeleteOutline,
+                    hint = stringResource(R.string.search_history_delete_format, query),
                     onClick = { onRemove(query) },
-                    modifier = Modifier.size(AppComponentTokens.IconButtonSize),
-                    tooltip = stringResource(R.string.search_history_delete_format, query),
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Close,
-                        contentDescription = stringResource(R.string.search_history_delete_format, query),
-                        tint = appColors.textTertiary,
-                        modifier = Modifier.size(AppIconSize.s18),
-                    )
-                }
+                    options = AppIconButtonOptions(
+                        iconSize = AppIconSize.control,
+                        tint = palette.textTertiary,
+                    ),
+                )
             }
         }
         item {
@@ -722,26 +659,15 @@ private fun RecentSearches(
             ) {
                 AppTextButton(
                     onClick = onClear,
-                    modifier = if (clearFocusRequester != null) {
-                        Modifier.focusRequester(clearFocusRequester)
-                    } else {
-                        Modifier
-                    },
                 ) {
                     Text(
                         text = stringResource(R.string.search_clear_history),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = appColors.textSecondary,
+                        color = palette.textSecondary,
                     )
                 }
             }
         }
     }
-}
-
-/** 非快照的 Snackbar 展示协程持有器：仅取消/替换 Job，不触发 Compose 重组。 */
-private class SearchSnackbarJobHolder {
-    var job: Job? = null
 }
 
 @Composable
@@ -758,9 +684,17 @@ private fun SearchInput(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    AppOutlinedTextField(
+    val inputAccessibilityLabel = stringResource(R.string.search_input_accessibility)
+    AppSearchField(
         value = query,
-        onValueChange = onQueryChange,
+        onValueChange = { newValue ->
+            if (newValue.isEmpty() && query.isNotEmpty()) {
+                onClearQuery()
+            } else {
+                onQueryChange(newValue)
+            }
+        },
+        clearHint = stringResource(R.string.search_clear_query),
         modifier = modifier
             .fillMaxWidth()
             .padding(
@@ -781,40 +715,22 @@ private fun SearchInput(
                 }
             }
             .onFocusChanged { onInputFocusChanged(it.hasFocus) }
+            .semantics { contentDescription = inputAccessibilityLabel }
             .focusRequester(focusRequester),
-        label = stringResource(R.string.search_input_accessibility),
-        placeholder = stringResource(R.string.search_input_placeholder),
-        leadingIcon = AppIcons.Search,
-        leadingIconContentDescription = null,
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                AppFocusIconButton(
-                    onClick = onClearQuery,
-                    tooltip = stringResource(R.string.search_clear_query),
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Close,
-                        contentDescription = stringResource(R.string.search_clear_query),
-                        tint = appColors.textSecondary,
-                        modifier = Modifier.size(AppIconSize.s20),
-                    )
-                }
-            }
-        },
-        singleLine = true,
-        shape = MaterialTheme.shapes.small,
-        textStyle = MaterialTheme.typography.bodyMedium,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(
-            onSearch = {
-                onSearchAction()
-                keyboardController?.hide()
-                if (!televisionOrKeyboardInput) {
-                    focusManager.clearFocus()
-                } else {
-                    onRequestFocus()
-                }
-            },
+        options = AppSearchFieldOptions(
+            placeholder = stringResource(R.string.search_input_placeholder),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(
+                onSearch = {
+                    onSearchAction()
+                    keyboardController?.hide()
+                    if (!televisionOrKeyboardInput) {
+                        focusManager.clearFocus()
+                    } else {
+                        onRequestFocus()
+                    }
+                },
+            ),
         ),
     )
 }
@@ -1027,8 +943,8 @@ private fun SearchScreenPreview(
             onClearHistory = {},
             onToggleFavorite = {},
             onHideItem = {},
-            onUndoHide = {},
             onUndoRemoveHistory = {},
+            onUndoClearHistory = {},
             onMessageShown = {},
         )
     }

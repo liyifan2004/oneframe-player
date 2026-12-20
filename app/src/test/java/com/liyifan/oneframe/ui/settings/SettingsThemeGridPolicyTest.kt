@@ -124,13 +124,13 @@ class SettingsThemeGridPolicyTest {
         assertTrue(
             "选中徽标使用强调色底与勾选图标",
             badgeBlock.contains("AppIcons.Check") &&
-                badgeBlock.contains("appColors.accent") &&
-                badgeBlock.contains("appColors.onAccent"),
+                badgeBlock.contains("appDesignPalette.accent") &&
+                badgeBlock.contains("appDesignPalette.onAccent"),
         )
         assertTrue(
-            "主题卡下方只显示主题名并使用字符串资源",
+            "主题卡下方只显示主题名并使用 item 字阶与字符串资源",
             cardBlock.contains("text = title") &&
-                cardBlock.contains("MaterialTheme.typography.labelMedium") &&
+                cardBlock.contains("AppTextStyles.item") &&
                 cardBlock.contains("maxLines = 2") &&
                 source.contains("stringResource(themeTitleRes(theme))"),
         )

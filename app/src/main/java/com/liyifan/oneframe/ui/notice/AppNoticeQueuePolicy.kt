@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 AppNotice、AppNoticeAction
-[OUTPUT]: 导出 NOTICE_QUEUE_MAX_SIZE(3)、AppNoticeQueueState（current、waiting、currentShownAtMillis 与 all/size/containsId）、AppNoticeActionClaim（state 与一次性认领的 action）、AppNoticeQueuePolicy（durationMillis、deadlineMillis、enqueue、dismiss、expire、consumeAction 纯规则）
-[POS]: ui/notice 的纯队列规则，不依赖 Compose 与 Android，供 JVM 单测与 DefaultAppNoticeController 复用。同一时刻仅 current 可见；全部提示排队；队列上限 3 条，超出时只淘汰最旧无动作提示；带动作提示永不丢弃，无普通提示可淘汰时允许超出上限；同 id 去重；同一提示的动作只认领一次；到期自动出队并提升下一条。
+[OUTPUT]: 导出 NOTICE_QUEUE_MAX_SIZE(3)、AppNoticeQueueState（current、waiting、currentShownAtMillis 与 all/size/containsId）、AppNoticeActionClaim（state 与一次性认领的 action）、AppNoticeQueuePolicy（durationMillis、deadlineMillis、onHostMounted、shouldRunExpiry、enqueue、dismiss、expire、consumeAction 纯规则）
+[POS]: ui/notice 的纯队列规则，不依赖 Compose 与 Android，供 JVM 单测与 DefaultAppNoticeController 复用。同一时刻仅 current 可见；全部提示排队；队列上限 3 条，超出时只淘汰最旧无动作提示；带动作提示永不丢弃，无普通提示可淘汰时允许超出上限；同 id 去重；同一提示的动作只认领一次；到期自动出队并提升下一条；仅宿主已挂载且存在当前提示时运行过期定时器，宿主挂载时当前提示重新按完整时长计时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,6 +48,22 @@ class AppNoticeQueuePolicy(
     fun deadlineMillis(state: AppNoticeQueueState): Long? = state.current?.let { current ->
         state.currentShownAtMillis + durationMillis(current)
     }
+
+    /** 宿主挂载时当前提示重新按完整时长计时；无当前提示原样返回。 */
+    fun onHostMounted(
+        state: AppNoticeQueueState,
+        nowMillis: Long,
+    ): AppNoticeQueueState = if (state.current == null) {
+        state
+    } else {
+        state.copy(currentShownAtMillis = nowMillis)
+    }
+
+    /** 过期定时器只在宿主已挂载且存在当前提示时运行。 */
+    fun shouldRunExpiry(
+        state: AppNoticeQueueState,
+        hostMounted: Boolean,
+    ): Boolean = hostMounted && state.current != null
 
     /** 入队：同 id 去重；超过上限时从最旧到最新淘汰无动作提示，带动作提示永不丢弃。 */
     fun enqueue(

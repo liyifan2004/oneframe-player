@@ -87,7 +87,7 @@ class DesignPrincipleSeparationGateTest {
             "LimitedAccessBanner 不得描边",
             bannerBody.contains("BorderStroke") || bannerBody.contains("border ="),
         )
-        assertTrue("LimitedAccessBanner 保留底色分层", bannerBody.contains("appColors.surfaceElevated"))
+        assertTrue("LimitedAccessBanner 保留底色分层", bannerBody.contains("appDesignPalette.surfaceSunken"))
 
         val updateCode = codeOf("ui/update/UpdatePrompt.kt")
         assertFalse(
@@ -114,9 +114,9 @@ class DesignPrincipleSeparationGateTest {
         assertTrue(
             "FolderGroupHeader 以留白与标题层级分组并保留 heading 语义",
             body.contains(".padding(vertical = AppSpacing.tightGap)") &&
-                body.contains("titleSmall") &&
+                body.contains("AppTextStyles.heading") &&
                 body.contains(".semantics { heading() }") &&
-                body.contains("AppTextButton("),
+                body.contains("AppButton("),
         )
         assertFalse(
             "FolderGroupHeader 合并操作不再单独占用下一行",

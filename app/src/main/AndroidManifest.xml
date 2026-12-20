@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-[INPUT]: 依赖 Android 清单权限声明（媒体读取、前台播放服务、前台屏幕录制服务的 mediaProjection 类型、通知、网络、安装更新与均衡器所需的 MODIFY_AUDIO_SETTINGS）、外部打开/分享媒体查询 queries（VIEW/SEND 覆盖 video/*、audio/* 与 mkv/m3u8 三个扩展 MIME，并为 VIEW 声明 http/https BROWSABLE 以便 Android 11+ resolveActivity 识别浏览器）、FileProvider 资源 update_file_paths、TV 横幅 drawable/tv_banner 与磁贴图标/标签资源 ic_tile_playback、tile_playback_label
-[OUTPUT]: 声明应用权限、非必需 leanback 与 touchscreen 特性并注册 MainActivity（adjustResize 软键盘适配；android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" 使旋转与窗口尺寸变化不重建 Activity；VIEW/深链/分享/搜索、导入与继续观看快捷方式入口）与三个 LAUNCHER/LEANBACK_LAUNCHER activity-alias（应用级 icon/roundIcon 与默认启用的别名均为黑框白芯图标，浅色原版与反色深色别名默认停用）以及 android:banner、导出的 PlaybackService（mediaPlayback，保留 androidx.media3.session.MediaSessionService intent-filter，信任边界在 PlaybackService.onGetSession 与 onConnect 的受控白名单，系统媒体会话与通知控制经 MediaSession 令牌回调处理）、非导出 PlaybackMediaButtonReceiver（系统 ACTION_MEDIA_BUTTON 广播冷启动转发，拒绝第三方显式 Intent）、PlaybackTileService（BIND_QUICK_SETTINGS_TILE 快速设置磁贴）、ScreenRecordingService（仅 mediaProjection）、UpdateNotificationActionReceiver（更新通知取消下载、重试下载与关闭动作，导出关闭）与更新用 FileProvider，通过 localeConfig 声明支持语言（中文、英文）
-[POS]: 应用清单单一真相源。特性声明决定电视与触屏设备均可安装；权限声明供系统安装与运行时请求读取，组件声明供系统启动播放服务、快速设置磁贴、屏幕录制服务与更新安装器（桌面挂件 receiver 不导出，仅接收系统广播与自身显式 PendingIntent，杜绝第三方应用唤醒或伪造播放广播）；PlaybackService 声明 exported=true 且不设服务级签名权限，使 Android Auto/语音助手等可信 MediaBrowser 控制器可绑定，控制命令信任边界由 PlaybackService.onGetSession 与 onConnect 按 Media3 受信任控制器白名单把关，任意第三方绑定被拒绝，应用内启动统一使用 PlaybackService.createCommandIntent 携带私有进程令牌，PlaybackMediaButtonReceiver 声明 exported=false 仅接收系统媒体按键广播并经私有令牌转发，Media3 MediaSession 与通知/锁屏/蓝牙控制通过 MediaSession 系统回调正常工作，localeConfig 指向 res/xml/locales_config.xml 供系统语言选择读取。MainActivity 的 VIEW intent-filter 匹配 content/file 协议的常见音视频 MIME（DEFAULT + BROWSABLE），另有独立 VIEW intent-filter 仅匹配 oneframe 协议的 player/folder 主机（DEFAULT + BROWSABLE）；MainActivity 自定义动作 intent-filter 同时声明 SEARCH、IMPORT 与 CONTINUE_WATCHING，使三个静态快捷方式动作经隐式解析均落到 MainActivity；SEND 与 SEND_MULTIPLE intent-filter 仅匹配音视频 MIME（DEFAULT），承载系统「打开方式」与分享入口。ScreenRecordingService 仅声明 mediaProjection 前台服务类型，内部声音采集经 MediaProjection 与 AudioPlaybackCapture 完成，不声明 RECORD_AUDIO、FOREGROUND_SERVICE_MICROPHONE 或麦克风特性。
+[INPUT]: 依赖 Android 清单权限声明（媒体读取、前台播放服务、前台屏幕录制服务的 mediaProjection 类型、前台下载更新的 FOREGROUND_SERVICE_DATA_SYNC 类型、通知、网络、安装更新与均衡器所需的 MODIFY_AUDIO_SETTINGS）、外部打开/分享媒体查询 queries（VIEW/SEND 覆盖 video/*、audio/* 与 mkv/m3u8 三个扩展 MIME，并为 VIEW 声明 http/https BROWSABLE 以便 Android 11+ resolveActivity 识别浏览器）、FileProvider 资源 update_file_paths、TV 横幅 drawable/tv_banner 与磁贴图标/标签资源 ic_tile_playback、tile_playback_label
+[OUTPUT]: 声明应用权限、非必需 leanback 与 touchscreen 特性并注册 MainActivity（adjustResize 软键盘适配；android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" 使旋转与窗口尺寸变化不重建 Activity；VIEW/深链/分享/搜索、导入与继续观看快捷方式入口）与三个 LAUNCHER/LEANBACK_LAUNCHER activity-alias（应用级 icon/roundIcon 与默认启用的别名均为黑框白芯图标，浅色原版与反色深色别名默认停用）以及 android:banner、导出的 PlaybackService（mediaPlayback，保留 androidx.media3.session.MediaSessionService intent-filter，信任边界在 PlaybackService.onGetSession 与 onConnect 的受控白名单，系统媒体会话与通知控制经 MediaSession 令牌回调处理）、非导出 PlaybackMediaButtonReceiver（系统 ACTION_MEDIA_BUTTON 广播冷启动转发，拒绝第三方显式 Intent）、PlaybackTileService（BIND_QUICK_SETTINGS_TILE 快速设置磁贴）、ScreenRecordingService（仅 mediaProjection）、UpdateNotificationActionReceiver（更新通知取消下载、重试下载与关闭动作，导出关闭）、经 tools:node="merge" 为 WorkManager SystemForegroundService 声明 dataSync 前台服务类型的清单合并项与更新用 FileProvider，通过 localeConfig 声明支持语言（中文、英文）
+[POS]: 应用清单单一真相源。特性声明决定电视与触屏设备均可安装；权限声明供系统安装与运行时请求读取，组件声明供系统启动播放服务、快速设置磁贴、屏幕录制服务与更新安装器（桌面挂件 receiver 不导出，仅接收系统广播与自身显式 PendingIntent，杜绝第三方应用唤醒或伪造播放广播）；PlaybackService 声明 exported=true 且不设服务级签名权限，使 Android Auto/语音助手等可信 MediaBrowser 控制器可绑定，控制命令信任边界由 PlaybackService.onGetSession 与 onConnect 按 Media3 受信任控制器白名单把关，任意第三方绑定被拒绝，应用内启动统一使用 PlaybackService.createCommandIntent 携带私有进程令牌，PlaybackMediaButtonReceiver 声明 exported=false 仅接收系统媒体按键广播并经私有令牌转发，Media3 MediaSession 与通知/锁屏/蓝牙控制通过 MediaSession 系统回调正常工作，localeConfig 指向 res/xml/locales_config.xml 供系统语言选择读取。MainActivity 的 VIEW intent-filter 匹配 content/file 协议的常见音视频 MIME（DEFAULT + BROWSABLE），另有独立 VIEW intent-filter 仅匹配 oneframe 协议的 player/folder 主机（DEFAULT + BROWSABLE）；MainActivity 自定义动作 intent-filter 同时声明 SEARCH、IMPORT 与 CONTINUE_WATCHING，使三个静态快捷方式动作经隐式解析均落到 MainActivity；SEND 与 SEND_MULTIPLE intent-filter 仅匹配音视频 MIME（DEFAULT），承载系统「打开方式」与分享入口。ScreenRecordingService 仅声明 mediaProjection 前台服务类型，内部声音采集经 MediaProjection 与 AudioPlaybackCapture 完成，不声明 RECORD_AUDIO、FOREGROUND_SERVICE_MICROPHONE 或麦克风特性。更新下载 Worker 以前台 dataSync 服务运行，清单声明 FOREGROUND_SERVICE_DATA_SYNC 权限并经 tools:node="merge" 给 WorkManager 的 SystemForegroundService 叠加 foregroundServiceType="dataSync"；FileProvider 与 update_file_paths.xml 语义不变。MainActivity 的 configChanges 列表使旋转与窗口尺寸变化不重建 Activity，屏幕旋转过渡由应用内 Compose 动画承接。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -78,6 +78,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -255,6 +256,11 @@
         <receiver
             android:name=".update.UpdateNotificationActionReceiver"
             android:exported="false" />
+
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

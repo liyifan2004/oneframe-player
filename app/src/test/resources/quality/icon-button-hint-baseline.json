@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "app/src/test/java/com/liyifan/oneframe/ui/components/IconButtonHintGateTest.kt",
   "metric": "legacy_icon_button_missing_tooltip",
-  "legacy_missing_tooltip_baseline": 26,
-  "legacy_total_calls_at_baseline": 47,
-  "legacy_covered_calls_at_baseline": 21,
-  "coverage_percent_at_baseline": 44.7
+  "legacy_missing_tooltip_baseline": 7,
+  "legacy_total_calls_at_baseline": 20,
+  "legacy_covered_calls_at_baseline": 13,
+  "coverage_percent_at_baseline": 65.0
 }

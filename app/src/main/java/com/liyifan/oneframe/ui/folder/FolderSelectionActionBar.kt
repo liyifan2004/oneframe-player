@@ -1,62 +1,45 @@
 /*
-[INPUT]: 依赖 Compose foundation/layout/FlowRow、Material3（Icon/Text）、ui.components（AppFocusIconButton、AppPrimaryButton、AppTextButton、AppDropdownMenu、AppDropdownMenuItem）、semantics（contentDescription/liveRegion/stateDescription）、pluralStringResource/stringResource、ui.formatDuration、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、Spacing、appColors、tabular）与 R.string/R.plurals 的 folder_* 资源；依赖 domain.MediaSelectionSummary
-[OUTPUT]: 导出 internal 可组合 SelectionActionBar
-[POS]: ui/folder 的多选批量操作栏。以独立 contentDescription（已选数量）加 liveRegion 播报，保留全选文字按钮、等宽数字总时长 48dp 居中容器、收藏、编辑标题、标签与更多操作菜单（标记已播完/未播放与隐藏），移除按钮固定行尾始终可见；操作区在权重 FlowRow 内自动换行并保持 8dp 间距，菜单与弹窗关闭后经 returnFocusRequester 归还触发焦点。
+[INPUT]: 依赖 Compose foundation（layout.Box/Modifier/size/semantics）、Compose runtime（Immutable）、Material3（Icon/Text）、ui.components（SelectionActionBar、SelectionActionBarButton、AppIconButton、AppIconButtonOptions、AppDropdownMenu、AppDropdownMenuItem）、semantics（stateDescription）、pluralStringResource/stringResource、ui.graphics.vector（ImageVector）、ui.theme（AppIconSize、AppIcons、AppTextStyles、appDesignPalette）与 R.string/R.plurals 的 folder_* 资源；依赖 domain.MediaSelectionSummary
+[OUTPUT]: 导出 internal 可组合 FolderSelectionActionBar（基于 W0 SelectionActionBar 的目录多选底栏）
+[POS]: ui/folder 的多选批量操作底栏。经 W0 SelectionActionBar 固定底部（高 56dp + 导航栏安全区，surface 底 + 顶部发丝线，数量 label 等宽数字 polite liveRegion 播报），主操作直出：收藏（SelectionActionBarButton）、标签（Sell 图标 AppIconButton 带说明与 stateDescription）、更多（MoreVert 触发器 + AppDropdownMenu）与移除（DeleteOutline danger 图标 AppIconButton）；低频操作收进更多菜单：单条重命名、全选/取消全选、标记为已播完（CheckCircle）、标记为未播放（RotateCcw）与隐藏（VisibilityOff），菜单关闭经 returnFocusRequester 归还焦点。所有图标按钮均经 W0 AppIconButton 携带必填 hint 与内建 TAP 触觉，栏高固定不随选择状态换行抖动。内部按职责拆为 SelectionFavoriteButton、SelectionTagsButton、SelectionMoreActionsMenu（持有菜单展开状态，经 SelectionMenuItems、SelectionOverflowActions 与各操作菜单项组合）、SelectionRemoveButton 与共享 SelectionMenuItem，FolderSelectionActionBar 只编排直出顺序。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaSelectionSummary
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
-import com.liyifan.oneframe.ui.components.AppPrimaryButton
-import com.liyifan.oneframe.ui.components.AppTextButton
-import com.liyifan.oneframe.ui.formatDuration
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.components.AppIconButton
+import com.liyifan.oneframe.ui.components.AppIconButtonOptions
+import com.liyifan.oneframe.ui.components.SelectionActionBar
+import com.liyifan.oneframe.ui.components.SelectionActionBarButton
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.tabular
+import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SelectionActionBar(
+internal fun FolderSelectionActionBar(
     summary: MediaSelectionSummary,
     desiredFavorite: Boolean?,
     onToggleSelectAll: () -> Unit,
@@ -67,281 +50,292 @@ internal fun SelectionActionBar(
     onRequestMarkUnwatched: () -> Unit,
     onRequestHide: () -> Unit,
     onRequestRemove: () -> Unit,
-    selectAllFocusRequester: FocusRequester? = null,
     tagsFocusRequester: FocusRequester? = null,
     moreActionsFocusRequester: FocusRequester? = null,
-    removeFocusRequester: FocusRequester? = null,
-    renameFocusRequester: FocusRequester? = null,
 ) {
-    val renameStateDescription = stringResource(R.string.folder_rename_selected_state_description)
-    val renameContentDescription = stringResource(R.string.folder_rename_title_content_description)
-    val tagsStateDescription = pluralStringResource(
-        R.plurals.folder_tags_selected_state_description,
-        summary.selectedCount,
-        summary.selectedCount,
-    )
-    val tagsContentDescription = stringResource(R.string.folder_tags_content_description)
-    val watchedStateDescription = pluralStringResource(
-        R.plurals.folder_mark_watched_selected_state_description,
-        summary.selectedCount,
-        summary.selectedCount,
-    )
-    val watchedContentDescription = stringResource(R.string.folder_mark_watched_content_description)
-    val unwatchedStateDescription = pluralStringResource(
-        R.plurals.folder_mark_unwatched_selected_state_description,
-        summary.selectedCount,
-        summary.selectedCount,
-    )
-    val unwatchedContentDescription = stringResource(R.string.folder_mark_unwatched_content_description)
-    val hideStateDescription = pluralStringResource(
-        R.plurals.folder_hide_selected_state_description,
-        summary.selectedCount,
-        summary.selectedCount,
-    )
-    val hideContentDescription = stringResource(R.string.folder_hide_content_description)
-    val removeStateDescription = pluralStringResource(
-        R.plurals.folder_remove_selected_state_description,
-        summary.selectedCount,
-        summary.selectedCount,
-    )
-    val removeContentDescription = stringResource(R.string.folder_remove_content_description)
-    val moreActionsContentDescription = stringResource(R.string.folder_more_actions)
-    val selectionCountDescription = pluralStringResource(
+    val hasSelection = summary.selectedCount > 0
+    val selectionCountTitle = pluralStringResource(
         R.plurals.folder_selected_count_title,
         summary.selectedCount,
         summary.selectedCount,
     )
-    var moreExpanded by remember { mutableStateOf(false) }
     val moreMenuTriggerRequester = moreActionsFocusRequester ?: remember { FocusRequester() }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = AppSpacing.screenHorizontal,
-                end = AppSpacing.screenHorizontal,
-                bottom = Spacing.s8,
-            )
-            .semantics {
-                contentDescription = selectionCountDescription
-                liveRegion = LiveRegionMode.Polite
-            },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppTextButton(
-            onClick = onToggleSelectAll,
-            modifier = Modifier
-                .heightIn(min = AppComponentTokens.TouchTarget)
-                .then(
-                    if (selectAllFocusRequester != null) {
-                        Modifier.focusRequester(selectAllFocusRequester)
-                    } else {
-                        Modifier
-                    },
-                ),
-        ) {
-            Text(
-                text = if (summary.allSelected) {
-                    stringResource(R.string.folder_deselect_all)
-                } else {
-                    stringResource(R.string.folder_select_all)
-                },
-                color = appColors.accent,
-            )
-        }
-        Spacer(Modifier.width(AppSpacing.controlGap))
-        FlowRow(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-        ) {
-            if (summary.totalDurationMs > 0L) {
-                Box(
-                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(
-                            R.string.folder_selected_total_duration,
-                            formatDuration(summary.totalDurationMs),
-                        ),
-                        style = MaterialTheme.typography.labelMedium.tabular(),
-                        color = appColors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (desiredFavorite != null) {
-                AppPrimaryButton(
-                    text = if (desiredFavorite) {
-                        stringResource(R.string.folder_favorite_selected)
-                    } else {
-                        stringResource(R.string.folder_unfavorite_selected)
-                    },
-                    leadingIcon = if (desiredFavorite) AppIcons.Star else AppIcons.StarBorder,
-                    onClick = { onSetFavorite(desiredFavorite) },
-                )
-            }
-            if (summary.selectedCount == 1) {
-                AppFocusIconButton(
-                    onClick = onRequestRename,
-                    modifier = Modifier
-                        .size(AppComponentTokens.IconButtonSize)
-                        .then(
-                            if (renameFocusRequester != null) {
-                                Modifier.focusRequester(renameFocusRequester)
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .semantics {
-                            stateDescription = renameStateDescription
-                        },
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Edit,
-                        contentDescription = renameContentDescription,
-                        tint = appColors.textPrimary,
-                    )
-                }
-            }
-            AppFocusIconButton(
-                onClick = onRequestTags,
-                enabled = summary.selectedCount > 0,
-                modifier = Modifier
-                    .then(
-                        if (tagsFocusRequester != null) {
-                            Modifier.focusRequester(tagsFocusRequester)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .semantics {
-                        stateDescription = tagsStateDescription
-                    },
-            ) {
-                Icon(
-                    imageVector = AppIcons.Sell,
-                    contentDescription = tagsContentDescription,
-                    tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
-                )
-            }
-            Box {
-                val hasSelection = summary.selectedCount > 0
-                AppFocusIconButton(
-                    onClick = { moreExpanded = true },
-                    enabled = hasSelection,
-                    modifier = Modifier.focusRequester(moreMenuTriggerRequester),
-                ) {
-                    Icon(
-                        imageVector = AppIcons.MoreVert,
-                        contentDescription = moreActionsContentDescription,
-                        tint = if (hasSelection) appColors.textPrimary else appColors.textTertiary,
-                    )
-                }
-                AppDropdownMenu(
-                    expanded = moreExpanded,
-                    onDismissRequest = { moreExpanded = false },
-                    returnFocusRequester = moreMenuTriggerRequester,
-                ) {
-                    AppDropdownMenuItem(
-                        enabled = hasSelection,
-                        modifier = Modifier
-                            .heightIn(min = AppComponentTokens.TouchTarget)
-                            .semantics { stateDescription = watchedStateDescription },
-                        text = {
-                            Text(
-                                text = watchedContentDescription,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (hasSelection) appColors.textPrimary else appColors.textTertiary,
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = AppIcons.CheckCircle,
-                                contentDescription = null,
-                                tint = if (hasSelection) appColors.textSecondary else appColors.textTertiary,
-                                modifier = Modifier.size(AppIconSize.s20),
-                            )
-                        },
-                        onClick = {
-                            moreExpanded = false
-                            onRequestMarkWatched()
-                        },
-                    )
-                    AppDropdownMenuItem(
-                        enabled = hasSelection,
-                        modifier = Modifier
-                            .heightIn(min = AppComponentTokens.TouchTarget)
-                            .semantics { stateDescription = unwatchedStateDescription },
-                        text = {
-                            Text(
-                                text = unwatchedContentDescription,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (hasSelection) appColors.textPrimary else appColors.textTertiary,
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = AppIcons.Replay,
-                                contentDescription = null,
-                                tint = if (hasSelection) appColors.textSecondary else appColors.textTertiary,
-                                modifier = Modifier.size(AppIconSize.s20),
-                            )
-                        },
-                        onClick = {
-                            moreExpanded = false
-                            onRequestMarkUnwatched()
-                        },
-                    )
-                    AppDropdownMenuItem(
-                        enabled = hasSelection,
-                        modifier = Modifier
-                            .heightIn(min = AppComponentTokens.TouchTarget)
-                            .semantics { stateDescription = hideStateDescription },
-                        text = {
-                            Text(
-                                text = hideContentDescription,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (hasSelection) appColors.textPrimary else appColors.textTertiary,
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = AppIcons.VisibilityOff,
-                                contentDescription = null,
-                                tint = if (hasSelection) appColors.textSecondary else appColors.textTertiary,
-                                modifier = Modifier.size(AppIconSize.s20),
-                            )
-                        },
-                        onClick = {
-                            moreExpanded = false
-                            onRequestHide()
-                        },
-                    )
-                }
-            }
-        }
-        AppFocusIconButton(
+    SelectionActionBar(countText = selectionCountTitle) {
+        SelectionFavoriteButton(
+            desiredFavorite = desiredFavorite,
+            enabled = hasSelection,
+            onSetFavorite = onSetFavorite,
+        )
+        SelectionTagsButton(
+            selectedCount = summary.selectedCount,
+            enabled = hasSelection,
+            onClick = onRequestTags,
+            focusRequester = tagsFocusRequester,
+        )
+        SelectionMoreActionsMenu(
+            summary = summary,
+            moreMenuTriggerRequester = moreMenuTriggerRequester,
+            actions = SelectionOverflowActions(
+                onRequestRename = onRequestRename,
+                onToggleSelectAll = onToggleSelectAll,
+                onRequestMarkWatched = onRequestMarkWatched,
+                onRequestMarkUnwatched = onRequestMarkUnwatched,
+                onRequestHide = onRequestHide,
+            ),
+        )
+        SelectionRemoveButton(
+            selectedCount = summary.selectedCount,
+            enabled = hasSelection,
             onClick = onRequestRemove,
-            enabled = summary.selectedCount > 0,
-            modifier = Modifier
-                .then(
-                    if (removeFocusRequester != null) {
-                        Modifier.focusRequester(removeFocusRequester)
-                    } else {
-                        Modifier
-                    },
-                )
-                .semantics {
-                    stateDescription = removeStateDescription
+        )
+    }
+}
+
+@Composable
+private fun SelectionFavoriteButton(
+    desiredFavorite: Boolean?,
+    enabled: Boolean,
+    onSetFavorite: (Boolean) -> Unit,
+) {
+    if (desiredFavorite != null) {
+        SelectionActionBarButton(
+            icon = if (desiredFavorite) AppIcons.StarBorder else AppIcons.Star,
+            hint = if (desiredFavorite) {
+                stringResource(R.string.folder_favorite_selected)
+            } else {
+                stringResource(R.string.folder_unfavorite_selected)
+            },
+            onClick = { onSetFavorite(desiredFavorite) },
+            enabled = enabled,
+        )
+    }
+}
+
+@Composable
+private fun SelectionTagsButton(
+    selectedCount: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    focusRequester: FocusRequester?,
+) {
+    val tagsContentDescription = stringResource(R.string.folder_tags_content_description)
+    val tagsStateDescription = pluralStringResource(
+        R.plurals.folder_tags_selected_state_description,
+        selectedCount,
+        selectedCount,
+    )
+    AppIconButton(
+        icon = AppIcons.Sell,
+        hint = tagsContentDescription,
+        onClick = onClick,
+        modifier = Modifier
+            .semantics { stateDescription = tagsStateDescription }
+            .then(
+                if (focusRequester != null) {
+                    Modifier.focusRequester(focusRequester)
+                } else {
+                    Modifier
                 },
+            ),
+        options = AppIconButtonOptions(
+            enabled = enabled,
+            iconSize = AppIconSize.control,
+        ),
+    )
+}
+
+@Immutable
+private data class SelectionOverflowActions(
+    val onRequestRename: () -> Unit,
+    val onToggleSelectAll: () -> Unit,
+    val onRequestMarkWatched: () -> Unit,
+    val onRequestMarkUnwatched: () -> Unit,
+    val onRequestHide: () -> Unit,
+)
+
+@Composable
+private fun SelectionMoreActionsMenu(
+    summary: MediaSelectionSummary,
+    moreMenuTriggerRequester: FocusRequester,
+    actions: SelectionOverflowActions,
+) {
+    var moreExpanded by remember { mutableStateOf(false) }
+    Box {
+        AppIconButton(
+            icon = AppIcons.MoreVert,
+            hint = stringResource(R.string.folder_more_actions),
+            onClick = { moreExpanded = true },
+            modifier = Modifier.focusRequester(moreMenuTriggerRequester),
+            options = AppIconButtonOptions(iconSize = AppIconSize.control),
+        )
+        AppDropdownMenu(
+            expanded = moreExpanded,
+            onDismissRequest = { moreExpanded = false },
+            returnFocusRequester = moreMenuTriggerRequester,
         ) {
-            Icon(
-                imageVector = AppIcons.DeleteOutline,
-                contentDescription = removeContentDescription,
-                tint = if (summary.selectedCount > 0) appColors.error else appColors.textTertiary,
+            SelectionMenuItems(
+                summary = summary,
+                onDismiss = { moreExpanded = false },
+                actions = actions,
             )
         }
     }
+}
+
+/** 更多菜单项的展示规格：菜单项由它统一渲染，不再为每项单独写一个组合函数。 */
+private data class SelectionMenuItemSpec(
+    val text: String,
+    val icon: ImageVector,
+    val stateDescriptionText: String?,
+    val enabled: Boolean,
+    val onClick: () -> Unit,
+)
+
+@Composable
+private fun SelectionMenuItems(
+    summary: MediaSelectionSummary,
+    onDismiss: () -> Unit,
+    actions: SelectionOverflowActions,
+) {
+    val hasSelection = summary.selectedCount > 0
+    val selectAllLabel = stringResource(
+        if (summary.allSelected) R.string.folder_deselect_all else R.string.folder_select_all,
+    )
+    val renameItem = if (hasSelection && summary.selectedCount == 1) {
+        SelectionMenuItemSpec(
+            text = stringResource(R.string.folder_rename_title_content_description),
+            icon = AppIcons.Edit,
+            stateDescriptionText = null,
+            enabled = true,
+            onClick = {
+                onDismiss()
+                actions.onRequestRename()
+            },
+        )
+    } else {
+        null
+    }
+    val items = listOfNotNull(
+        renameItem,
+        SelectionMenuItemSpec(
+            text = selectAllLabel,
+            icon = if (summary.allSelected) AppIcons.CheckBoxOutlineBlank else AppIcons.CheckBox,
+            stateDescriptionText = selectAllLabel,
+            enabled = summary.selectableCount > 0,
+            onClick = {
+                onDismiss()
+                actions.onToggleSelectAll()
+            },
+        ),
+    ) + selectionStateMenuItemSpecs(summary.selectedCount, hasSelection, onDismiss, actions)
+    items.forEach { spec -> SelectionMenuItem(spec) }
+}
+
+/** 标记已播完、标记未播放与隐藏三项菜单规格：共用「文案 + 数量状态描述 + 动作」结构。 */
+@Composable
+private fun selectionStateMenuItemSpecs(
+    selectedCount: Int,
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+    actions: SelectionOverflowActions,
+): List<SelectionMenuItemSpec> {
+    val watchedStateDescription = pluralStringResource(
+        R.plurals.folder_mark_watched_selected_state_description,
+        selectedCount,
+        selectedCount,
+    )
+    val unwatchedStateDescription = pluralStringResource(
+        R.plurals.folder_mark_unwatched_selected_state_description,
+        selectedCount,
+        selectedCount,
+    )
+    val hideStateDescription = pluralStringResource(
+        R.plurals.folder_hide_selected_state_description,
+        selectedCount,
+        selectedCount,
+    )
+    return listOf(
+        SelectionMenuItemSpec(
+            text = stringResource(R.string.folder_mark_watched_content_description),
+            icon = AppIcons.CheckCircle,
+            stateDescriptionText = watchedStateDescription,
+            enabled = enabled,
+            onClick = {
+                onDismiss()
+                actions.onRequestMarkWatched()
+            },
+        ),
+        SelectionMenuItemSpec(
+            text = stringResource(R.string.folder_mark_unwatched_content_description),
+            icon = AppIcons.RotateCcw,
+            stateDescriptionText = unwatchedStateDescription,
+            enabled = enabled,
+            onClick = {
+                onDismiss()
+                actions.onRequestMarkUnwatched()
+            },
+        ),
+        SelectionMenuItemSpec(
+            text = stringResource(R.string.folder_hide_content_description),
+            icon = AppIcons.VisibilityOff,
+            stateDescriptionText = hideStateDescription,
+            enabled = enabled,
+            onClick = {
+                onDismiss()
+                actions.onRequestHide()
+            },
+        ),
+    )
+}
+
+@Composable
+private fun SelectionMenuItem(spec: SelectionMenuItemSpec) {
+    val stateDescriptionText = spec.stateDescriptionText
+    AppDropdownMenuItem(
+        enabled = spec.enabled,
+        modifier = if (stateDescriptionText != null) {
+            Modifier.semantics { stateDescription = stateDescriptionText }
+        } else {
+            Modifier
+        },
+        text = {
+            Text(
+                text = spec.text,
+                style = AppTextStyles.body,
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = spec.icon,
+                contentDescription = null,
+                modifier = Modifier.size(AppIconSize.control),
+            )
+        },
+        onClick = spec.onClick,
+    )
+}
+
+@Composable
+private fun SelectionRemoveButton(
+    selectedCount: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = appDesignPalette
+    val removeStateDescription = pluralStringResource(
+        R.plurals.folder_remove_selected_state_description,
+        selectedCount,
+        selectedCount,
+    )
+    AppIconButton(
+        icon = AppIcons.DeleteOutline,
+        hint = stringResource(R.string.folder_remove_content_description),
+        onClick = onClick,
+        modifier = Modifier.semantics { stateDescription = removeStateDescription },
+        options = AppIconButtonOptions(
+            enabled = enabled,
+            iconSize = AppIconSize.control,
+            tint = palette.danger,
+        ),
+    )
 }

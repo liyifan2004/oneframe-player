@@ -1,17 +1,13 @@
 /*
-[INPUT]: 依赖 android.content.Context、PackageInfo、PackageManager、Build、BuildConfig、java.io（File/FileOutputStream/InputStream）、java.net（HttpURLConnection/URL/SocketTimeoutException/SocketException/ConnectException）、java.util.concurrent.atomic.AtomicReference、util.AppLog、kotlinx.coroutines（Dispatchers、delay、withContext、coroutineScope、currentCoroutineContext、ensureActive、awaitCancellation、launch、CancellationException）、同包 UpdateVerification 与 UpdateModels（UpdateErrorKind/UpdateDownloadException）
-[OUTPUT]: 导出 UpdateDownloader.download(release, onProgress)（4 次自动重试、30s 连接 / 60s 读取超时、HTTP Range 断点续传且 206 校验 Content-Range 起点匹配请求偏移、不匹配或 416 丢弃临时文件重新全量下载、读循环每块检查取消并经取消监听关闭连接与输入流、取消时清理临时与目标文件、按字节节流进度、GitHub HTTPS 白名单与重定向校验、APK 包名/版本/签名校验与旧包清理；超时映射 DOWNLOAD_TIMEOUT；重试、失败与重定向解析异常记录 AppLog）与内部纯函数 shouldReportProgress、parseContentRangeTotal、parseContentRangeStart
-[POS]: update 包的 APK 下载器。UpdateManager 在后台协程或 WorkManager 中调用它并订阅下载进度；网络超时、连接失败与 5xx 自动退避重试并从已下载字节续传，206 起点不匹配时重新全量下载，取消时立即中断阻塞读取并清理半成品；校验失败抛出结构化错误类型供 UI 映射本地化资源。
+[INPUT]: 依赖 android.content.Context、java.io（File/FileOutputStream/InputStream/IOException）、java.net（SocketTimeoutException/SocketException/ConnectException）、java.util.concurrent.atomic.AtomicReference、util.AppLog、kotlinx.coroutines（Dispatchers、delay、withContext、coroutineScope、currentCoroutineContext、ensureActive、awaitCancellation、launch、CancellationException）、同包 UpdateVerification、UpdateDownloadSession.kt 的 UpdateDownloadFiles/UpdateResumeRules/UpdateDownloadSession、UpdateHttpConnection（可注入传输层）、UpdateApkVerifier 与 UpdateModels（UpdateErrorKind/UpdateDownloadException）；本文件声明 UpdateTransferRequest 与 UpdateTransferResult
+[OUTPUT]: 导出 UpdateDownloader.download(release, session, onProgress, onResponseMetadata)（4 次自动重试、30s 连接 / 60s 读取超时、经可注入 UpdateHttpTransport 发起请求并带 Range 与 If-Range、按 206/200/416/412 分类安全追加/重写/直接校验/从头重下且只重启一次（未知状态码返回 Unsupported 并报 HTTP 错误，206 校验子与本地不一致按 RestartFromScratch），execute 之后取消/缺 Location/非法最终地址等异常路径断开响应，已知总长前正常 EOF 抛可重试 IOException 保留断点，200 chunked 不沿用旧会话期望总长，取消与最终失败保留临时文件供续传、仅校验失败（超长/串包）删除临时文件、期望总长与文件长度校验、APK 校验与旧包清理、GitHub HTTPS 白名单与重定向校验）、内部 transferToFile(request) 与纯函数 shouldReportProgress、parseContentRangeTotal、parseContentRangeStart
+[POS]: update 包的 APK 下载器。UpdateManager 在 WorkManager Worker 中调用它并订阅进度与响应元数据（期望总长、ETag/Last-Modified 校验子）以持久化下载会话；网络超时、连接失败与 5xx 自动退避重试并从本地临时文件断点续传，取消或最终失败时不删除半成品，校验失败才丢弃损坏文件；校验失败抛出结构化错误类型供 UI 映射本地化资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.update
 
 import android.content.Context
-import android.content.pm.PackageInfo
-import android.content.pm.PackageManager
-import android.os.Build
-import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -27,240 +23,336 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.ConnectException
-import java.net.HttpURLConnection
 import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.util.concurrent.atomic.AtomicReference
 
-class UpdateDownloader(private val context: Context) {
+class UpdateDownloader internal constructor(
+    context: Context,
+    private val transport: UpdateHttpTransport,
+) {
+    constructor(context: Context) : this(context, HttpUrlConnectionTransport())
+
     private val appContext = context.applicationContext
+    private val apkVerifier = UpdateApkVerifier(appContext)
 
     suspend fun download(
         release: ReleaseInfo,
+        session: UpdateDownloadSession? = null,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+        onResponseMetadata: (expectedTotalBytes: Long, resumeValidator: String) -> Unit = { _, _ -> },
     ): File = withContext(Dispatchers.IO) {
         val directory = updatesDirectory().apply { mkdirs() }
-        val tempFile = File(directory, "download-${release.versionName}.tmp")
-        val targetFile = File(directory, "update-${release.versionName}.apk")
-        try {
-            var lastError: Exception? = null
-            for (attempt in 1..MAX_ATTEMPTS) {
-                try {
-                    currentCoroutineContext().ensureActive()
-                    downloadToFile(release.apkUrl, tempFile, onProgress)
-                    validateDownloadedApk(tempFile, release.versionName)
-                    if (targetFile.exists()) targetFile.delete()
-                    if (!tempFile.renameTo(targetFile)) {
-                        tempFile.copyTo(targetFile, overwrite = true)
-                        tempFile.delete()
-                    }
-                    cleanupOldFiles(directory, targetFile)
-                    return@withContext targetFile
-                } catch (error: Exception) {
-                    if (error is CancellationException) throw error
-                    // 取消可能让阻塞读取以 IOException 形式返回，先确认协程状态再进入重试。
-                    currentCoroutineContext().ensureActive()
-                    lastError = error
-                    if (!isRetryable(error) || attempt == MAX_ATTEMPTS) {
-                        AppLog.e(TAG, "下载更新失败 version=${release.versionName} attempt=$attempt", error)
-                        tempFile.delete()
-                        throw normalizeFinalError(error)
-                    }
-                    AppLog.w(
-                        TAG,
-                        "下载更新暂失败将重试 version=${release.versionName} attempt=$attempt",
-                        error,
-                    )
-                    delay(RETRY_BASE_DELAY_MS * attempt)
+        val tempFile = UpdateDownloadFiles.tempFile(directory, release.versionName)
+        val targetFile = UpdateDownloadFiles.targetFile(directory, release.versionName)
+        val sameVersionSession = session?.takeIf { it.versionName == release.versionName }
+        var expectedTotalBytes = sameVersionSession?.expectedTotalBytes ?: 0L
+        var resumeValidator = sameVersionSession?.resumeValidator.orEmpty()
+        var lastError: Exception? = null
+        for (attempt in 1..MAX_ATTEMPTS) {
+            try {
+                currentCoroutineContext().ensureActive()
+                val result = transferToFile(
+                    UpdateTransferRequest(
+                        apkUrl = release.apkUrl,
+                        destination = tempFile,
+                        resumeValidator = resumeValidator,
+                        expectedTotalBytes = expectedTotalBytes,
+                        onProgress = onProgress,
+                        onResponseMetadata = { total, validator ->
+                            expectedTotalBytes = total
+                            resumeValidator = validator
+                            onResponseMetadata(total, validator)
+                        },
+                    ),
+                )
+                expectedTotalBytes = result.expectedTotalBytes
+                validateOrDiscard(tempFile, release.versionName, expectedTotalBytes)
+                publishTarget(tempFile, targetFile)
+                cleanupOldFiles(directory, targetFile)
+                return@withContext targetFile
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                // 取消可能让阻塞读取以 IOException 形式返回，先确认协程状态再进入重试。
+                currentCoroutineContext().ensureActive()
+                lastError = error
+                if (!isRetryable(error) || attempt == MAX_ATTEMPTS) {
+                    AppLog.e(TAG, "下载更新失败 version=${release.versionName} attempt=$attempt", error)
+                    throw normalizeFinalError(error)
                 }
+                AppLog.w(
+                    TAG,
+                    "下载更新暂失败将重试 version=${release.versionName} attempt=$attempt",
+                    error,
+                )
+                delay(RETRY_BASE_DELAY_MS * attempt)
             }
-            tempFile.delete()
-            throw normalizeFinalError(lastError ?: IOException("下载失败"))
-        } catch (cancelled: CancellationException) {
-            runCatching { tempFile.delete() }
-            runCatching { targetFile.delete() }
-            throw cancelled
         }
+        throw normalizeFinalError(lastError ?: IOException("下载失败"))
     }
 
     private fun updatesDirectory(): File = File(appContext.filesDir, UPDATES_DIRECTORY)
 
-    private suspend fun downloadToFile(
-        url: String,
-        destination: File,
-        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
-    ) {
-        var currentUrl = url
-        var redirects = 0
-        while (true) {
-            currentCoroutineContext().ensureActive()
-            if (!UpdateVerification.isAllowedDownloadUrl(currentUrl)) {
+    private fun validateOrDiscard(tempFile: File, versionName: String, expectedTotalBytes: Long) {
+        try {
+            if (!UpdateResumeRules.isExpectedLengthSatisfied(tempFile.length(), expectedTotalBytes)) {
                 throw UpdateDownloadException(
-                    kind = UpdateErrorKind.DOWNLOAD_URL_INSECURE,
-                    message = "更新下载地址不安全：仅支持 GitHub HTTPS 链接",
+                    kind = UpdateErrorKind.DOWNLOAD_APK_EMPTY,
+                    message = "下载的更新包长度与预期不一致",
                 )
             }
-            val existingBytes = if (destination.exists()) destination.length().coerceAtLeast(0L) else 0L
-            val connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "oneframe-player-updater")
-                setRequestProperty("Accept", "application/octet-stream")
-                setRequestProperty("Accept-Encoding", "identity")
-                if (existingBytes > 0L) {
-                    setRequestProperty("Range", "bytes=$existingBytes-")
-                }
-            }
-            try {
-                connection.connect()
-                currentCoroutineContext().ensureActive()
-                val finalUrl = connection.url?.toString().orEmpty()
-                if (!UpdateVerification.isAllowedDownloadUrl(finalUrl)) {
-                    throw UpdateDownloadException(
-                        kind = UpdateErrorKind.DOWNLOAD_REDIRECT_INSECURE,
-                        message = "更新下载被重定向到不安全地址",
-                    )
-                }
-                val code = connection.responseCode
-                if (code in 300..399) {
-                    val location = connection.getHeaderField("Location")
-                        ?: throw UpdateDownloadException(
-                            kind = UpdateErrorKind.DOWNLOAD_REDIRECT_MISSING,
-                            message = "下载服务器未返回跳转地址",
-                        )
-                    redirects++
-                    if (redirects > MAX_REDIRECTS) {
-                        throw UpdateDownloadException(
-                            kind = UpdateErrorKind.DOWNLOAD_TOO_MANY_REDIRECTS,
-                            message = "更新下载重定向次数过多",
-                        )
-                    }
-                    currentUrl = try {
-                        URL(URL(currentUrl), location).toString()
-                    } catch (error: Exception) {
-                        AppLog.w(
-                            TAG,
-                            "解析更新下载重定向地址失败 currentUrl=$currentUrl location=$location",
-                            error,
-                        )
-                        throw UpdateDownloadException(
-                            kind = UpdateErrorKind.DOWNLOAD_REDIRECT_INVALID,
-                            message = "更新下载跳转地址无效",
-                        )
-                    }
-                    continue
-                }
-                if (code == 416 && existingBytes > 0L) {
-                    // 本地临时文件长度超出服务器资源，丢弃后从头下载。
-                    destination.delete()
-                    continue
-                }
-                if (code !in 200..299) {
-                    throw UpdateDownloadException(
-                        kind = UpdateErrorKind.DOWNLOAD_HTTP_STATUS,
-                        message = "下载服务器返回 HTTP $code",
-                        detail = code.toString(),
-                    )
-                }
-                if (code == 206 &&
-                    existingBytes > 0L &&
-                    !isPartialContentRangeValid(connection.getHeaderField("Content-Range"), existingBytes)
-                ) {
-                    AppLog.w(
-                        TAG,
-                        "续传响应 Content-Range 起点不匹配，改为重新全量下载 expected=$existingBytes",
-                    )
-                    destination.delete()
-                    continue
-                }
-                val isPartial = code == 206 && existingBytes > 0L
-                val contentLength = connection.contentLengthLong
-                val totalBytes = when {
-                    isPartial -> {
-                        val rangeTotal = parseContentRangeTotal(connection.getHeaderField("Content-Range"))
-                        when {
-                            rangeTotal != null -> rangeTotal
-                            contentLength >= 0L -> existingBytes + contentLength
-                            else -> -1L
-                        }
-                    }
-                    else -> contentLength
-                }
-                val downloadedBytes = readBody(
-                    connection = connection,
-                    destination = destination,
-                    isPartial = isPartial,
-                    totalBytes = totalBytes,
-                    initialDownloadedBytes = if (isPartial) existingBytes else 0L,
-                    onProgress = onProgress,
+            apkVerifier.validate(tempFile, versionName)
+        } catch (error: Exception) {
+            runCatching { tempFile.delete() }
+            throw error
+        }
+    }
+
+    private fun publishTarget(tempFile: File, targetFile: File) {
+        if (targetFile.exists()) targetFile.delete()
+        if (!tempFile.renameTo(targetFile)) {
+            tempFile.copyTo(targetFile, overwrite = true)
+            tempFile.delete()
+        }
+    }
+
+    /**
+     * 将 APK 内容写入 destination（测试可直接调用）：
+     * 续传带 Range/If-Range；响应按 206/200/416/412 纯规则分类，最多从头重启一次；
+     * 取消与网络异常均保留 destination，由上层决定是否删除。
+     */
+    internal suspend fun transferToFile(request: UpdateTransferRequest): UpdateTransferResult {
+        var currentValidator = request.resumeValidator
+        var currentExpectedTotal = request.expectedTotalBytes
+        for (restartRound in 0..MAX_RESUME_RESTARTS) {
+            currentCoroutineContext().ensureActive()
+            val existingBytes = request.destination.length().coerceAtLeast(0L)
+            val response = openFinalResponse(request.apkUrl, existingBytes, currentValidator)
+            val outcome = try {
+                handleResponse(
+                    request = request,
+                    response = response,
+                    existingBytes = existingBytes,
+                    resumeState = ResumeState(currentValidator, currentExpectedTotal),
                 )
-                onProgress(downloadedBytes, totalBytes)
-                if (totalBytes > 0L && downloadedBytes < totalBytes) {
-                    throw IOException("下载不完整：$downloadedBytes/$totalBytes")
-                }
-                return
             } finally {
-                connection.disconnect()
+                response.disconnect()
+            }
+            when (outcome) {
+                is TransferOutcome.Completed -> return UpdateTransferResult(
+                    expectedTotalBytes = outcome.expectedTotalBytes,
+                    resumeValidator = outcome.resumeValidator,
+                )
+                is TransferOutcome.Restart -> {
+                    if (restartRound == MAX_RESUME_RESTARTS) {
+                        throw UpdateDownloadException(
+                            kind = UpdateErrorKind.DOWNLOAD_HTTP_STATUS,
+                            message = "下载服务器响应不一致",
+                            detail = outcome.statusCode.toString(),
+                        )
+                    }
+                    request.destination.delete()
+                    currentValidator = ""
+                    currentExpectedTotal = 0L
+                    request.onResponseMetadata(0L, "")
+                }
             }
         }
+        throw UpdateDownloadException(
+            kind = UpdateErrorKind.DOWNLOAD_HTTP_STATUS,
+            message = "下载服务器响应不一致",
+        )
+    }
+
+    private suspend fun handleResponse(
+        request: UpdateTransferRequest,
+        response: UpdateHttpResponse,
+        existingBytes: Long,
+        resumeState: ResumeState,
+    ): TransferOutcome {
+        currentCoroutineContext().ensureActive()
+        val code = response.statusCode
+        val decision = UpdateResumeRules.classifyResponse(
+            statusCode = code,
+            contentRangeHeader = response.header("Content-Range"),
+            localBytes = existingBytes,
+        )
+        if (decision == UpdateResumeDecision.Append &&
+            existingBytes > 0L &&
+            resumeState.validator.isNotEmpty()
+        ) {
+            val responseValidator = UpdateResumeRules.resolveResumeValidator(
+                response.header("ETag"),
+                response.header("Last-Modified"),
+            )
+            if (responseValidator.isNotEmpty() && responseValidator != resumeState.validator) {
+                return TransferOutcome.Restart(code)
+            }
+        }
+        return when (decision) {
+            UpdateResumeDecision.AlreadyComplete -> {
+                request.onProgress(existingBytes, existingBytes)
+                request.onResponseMetadata(existingBytes, resumeState.validator)
+                TransferOutcome.Completed(existingBytes, resumeState.validator)
+            }
+            UpdateResumeDecision.RestartFromScratch -> TransferOutcome.Restart(code)
+            UpdateResumeDecision.FullBody,
+            UpdateResumeDecision.Append,
+            -> receiveBody(
+                request = request,
+                response = response,
+                existingBytes = existingBytes,
+                isPartial = decision == UpdateResumeDecision.Append && existingBytes > 0L,
+                resumeState = resumeState,
+            )
+            UpdateResumeDecision.Unsupported -> throw UpdateDownloadException(
+                kind = UpdateErrorKind.DOWNLOAD_HTTP_STATUS,
+                message = "下载服务器返回 HTTP $code",
+                detail = code.toString(),
+            )
+        }
+    }
+
+    private suspend fun receiveBody(
+        request: UpdateTransferRequest,
+        response: UpdateHttpResponse,
+        existingBytes: Long,
+        isPartial: Boolean,
+        resumeState: ResumeState,
+    ): TransferOutcome.Completed {
+        val computedTotal = UpdateResumeRules.resolveExpectedTotalBytes(
+            isPartial = isPartial,
+            contentLength = response.contentLength,
+            contentRangeHeader = response.header("Content-Range"),
+            localBytes = existingBytes,
+        )
+        val totalBytes = if (isPartial) {
+            if (computedTotal > 0L) computedTotal else resumeState.expectedTotalBytes
+        } else {
+            computedTotal
+        }
+        val headerValidator = UpdateResumeRules.resolveResumeValidator(
+            response.header("ETag"),
+            response.header("Last-Modified"),
+        )
+        val validator = if (isPartial && headerValidator.isEmpty()) resumeState.validator else headerValidator
+        request.onResponseMetadata(totalBytes, validator)
+        val initialDownloadedBytes = if (isPartial) existingBytes else 0L
+        val downloadedBytes = readBody(
+            BodyReadSpec(
+                response = response,
+                destination = request.destination,
+                totalBytes = totalBytes,
+                initialDownloadedBytes = initialDownloadedBytes,
+                onProgress = request.onProgress,
+            ),
+        )
+        request.onProgress(downloadedBytes, totalBytes)
+        if (totalBytes > 0L && downloadedBytes < totalBytes) {
+            throw IOException("下载不完整：$downloadedBytes/$totalBytes")
+        }
+        return TransferOutcome.Completed(totalBytes, validator)
+    }
+
+    private fun failDownload(kind: UpdateErrorKind, message: String, detail: String? = null): Nothing = throw UpdateDownloadException(kind = kind, message = message, detail = detail)
+
+    private suspend fun openFinalResponse(
+        startUrl: String,
+        existingBytes: Long,
+        resumeValidator: String,
+    ): UpdateHttpResponse {
+        var currentUrl = startUrl
+        val headers = UpdateResumeRules.buildResumeHeaders(existingBytes, resumeValidator)
+        for (hop in 0..MAX_REDIRECTS) {
+            currentCoroutineContext().ensureActive()
+            if (!UpdateVerification.isAllowedDownloadUrl(currentUrl)) {
+                failDownload(UpdateErrorKind.DOWNLOAD_URL_INSECURE, "更新下载地址不安全：仅支持 GitHub HTTPS 链接")
+            }
+            val response = transport.execute(
+                UpdateHttpRequest(
+                    url = currentUrl,
+                    headers = headers,
+                    connectTimeoutMs = CONNECT_TIMEOUT_MS,
+                    readTimeoutMs = READ_TIMEOUT_MS,
+                ),
+            )
+            val location = try {
+                currentCoroutineContext().ensureActive()
+                val finalUrl = response.url.orEmpty()
+                if (!UpdateVerification.isAllowedDownloadUrl(finalUrl)) {
+                    failDownload(UpdateErrorKind.DOWNLOAD_REDIRECT_INSECURE, "更新下载被重定向到不安全地址")
+                }
+                redirectLocation(currentUrl, response)
+            } catch (error: Exception) {
+                response.disconnect()
+                throw error
+            }
+            if (location == null) return response
+            response.disconnect()
+            currentUrl = location
+            if (hop == MAX_REDIRECTS) {
+                failDownload(UpdateErrorKind.DOWNLOAD_TOO_MANY_REDIRECTS, "更新下载重定向次数过多")
+            }
+        }
+        failDownload(UpdateErrorKind.DOWNLOAD_TOO_MANY_REDIRECTS, "更新下载重定向次数过多")
+    }
+
+    /** 非 3xx 返回 null；3xx 校验并解析 Location 为下一个绝对地址。 */
+    private fun redirectLocation(currentUrl: String, response: UpdateHttpResponse): String? {
+        val code = response.statusCode
+        if (code !in REDIRECT_STATUS_FIRST..REDIRECT_STATUS_LAST) return null
+        val location = response.header("Location")
+            ?: throw UpdateDownloadException(
+                kind = UpdateErrorKind.DOWNLOAD_REDIRECT_MISSING,
+                message = "下载服务器未返回跳转地址",
+            )
+        return try {
+            URL(URL(currentUrl), location).toString()
+        } catch (error: Exception) {
+            AppLog.w(
+                TAG,
+                "解析更新下载重定向地址失败 currentUrl=$currentUrl location=$location",
+                error,
+            )
+            throw UpdateDownloadException(
+                kind = UpdateErrorKind.DOWNLOAD_REDIRECT_INVALID,
+                message = "更新下载跳转地址无效",
+            )
+        }
+    }
+
+    private data class BodyReadSpec(
+        val response: UpdateHttpResponse,
+        val destination: File,
+        val totalBytes: Long,
+        val initialDownloadedBytes: Long,
+        val onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
+    ) {
+        val isPartial: Boolean get() = initialDownloadedBytes > 0L
     }
 
     /**
      * 读取响应体并写入目标文件；读循环每块检查协程取消状态，
      * 同时在取消时由监听协程关闭输入流并断开连接，立即唤醒阻塞读取。
      */
-    private suspend fun readBody(
-        connection: HttpURLConnection,
-        destination: File,
-        isPartial: Boolean,
-        totalBytes: Long,
-        initialDownloadedBytes: Long,
-        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
-    ): Long = coroutineScope {
+    private suspend fun readBody(spec: BodyReadSpec): Long = coroutineScope {
         val activeInput = AtomicReference<InputStream?>(null)
         val cancellationCloser = launch {
             try {
                 awaitCancellation()
             } finally {
                 runCatching { activeInput.getAndSet(null)?.close() }
-                runCatching { connection.disconnect() }
+                runCatching { spec.response.disconnect() }
             }
         }
         try {
             currentCoroutineContext().ensureActive()
-            val input = connection.inputStream
+            val input = spec.response.inputStream()
             activeInput.set(input)
             input.use { stream ->
-                FileOutputStream(destination, isPartial).use { output ->
-                    var downloadedBytes = initialDownloadedBytes
-                    var lastReportedBytes = downloadedBytes
-                    var lastReportedAtMs = System.nanoTime() / NANOS_PER_MILLI
-                    if (isPartial) {
-                        onProgress(downloadedBytes, totalBytes)
-                    }
-                    val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val read = stream.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        downloadedBytes += read
-                        val nowMs = System.nanoTime() / NANOS_PER_MILLI
-                        if (shouldReportProgress(
-                                downloadedBytes = downloadedBytes,
-                                lastReportedBytes = lastReportedBytes,
-                                elapsedSinceLastReportMs = nowMs - lastReportedAtMs,
-                            )
-                        ) {
-                            onProgress(downloadedBytes, totalBytes)
-                            lastReportedBytes = downloadedBytes
-                            lastReportedAtMs = nowMs
-                        }
-                    }
-                    downloadedBytes
+                FileOutputStream(spec.destination, spec.isPartial).use { output ->
+                    writeStream(stream, output, spec)
                 }
             }
         } finally {
@@ -269,67 +361,47 @@ class UpdateDownloader(private val context: Context) {
         }
     }
 
-    private fun validateDownloadedApk(file: File, expectedVersionName: String) {
-        if (file.length() <= 0L) {
-            throw UpdateDownloadException(
-                kind = UpdateErrorKind.DOWNLOAD_APK_EMPTY,
-                message = "下载的更新包为空",
-            )
+    private suspend fun writeStream(
+        stream: InputStream,
+        output: FileOutputStream,
+        spec: BodyReadSpec,
+    ): Long {
+        var downloadedBytes = spec.initialDownloadedBytes
+        var lastReportedBytes = downloadedBytes
+        var lastReportedAtMs = System.nanoTime() / NANOS_PER_MILLI
+        if (spec.isPartial) {
+            spec.onProgress(downloadedBytes, spec.totalBytes)
         }
-        val archiveInfo = loadArchiveInfo(file) ?: throw UpdateDownloadException(
-            kind = UpdateErrorKind.DOWNLOAD_APK_UNPARSEABLE,
-            message = "下载的更新包无法解析",
-        )
-        if (archiveInfo.packageName != appContext.packageName) {
-            throw UpdateDownloadException(
-                kind = UpdateErrorKind.PACKAGE_NAME_MISMATCH,
-                message = "更新包与应用包名不匹配",
-            )
+        val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val read = stream.read(buffer)
+            if (read < 0) break
+            output.write(buffer, 0, read)
+            downloadedBytes += read
+            val nowMs = System.nanoTime() / NANOS_PER_MILLI
+            if (shouldReportProgress(
+                    downloadedBytes = downloadedBytes,
+                    lastReportedBytes = lastReportedBytes,
+                    elapsedSinceLastReportMs = nowMs - lastReportedAtMs,
+                )
+            ) {
+                spec.onProgress(downloadedBytes, spec.totalBytes)
+                lastReportedBytes = downloadedBytes
+                lastReportedAtMs = nowMs
+            }
         }
-        val archiveVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            archiveInfo.longVersionCode
-        } else {
-            @Suppress("DEPRECATION")
-            archiveInfo.versionCode.toLong()
-        }
-        if (archiveVersionCode <= BuildConfig.VERSION_CODE.toLong()) {
-            throw UpdateDownloadException(
-                kind = UpdateErrorKind.VERSION_CODE_NOT_NEWER,
-                message = "更新包 versionCode 不高于当前版本",
-            )
-        }
-        if (archiveInfo.versionName != null && archiveInfo.versionName != expectedVersionName) {
-            throw UpdateDownloadException(
-                kind = UpdateErrorKind.VERSION_NAME_MISMATCH,
-                message = "更新包版本名与发布标签不一致",
-            )
-        }
-        val archiveSignatures = signingDigests(archiveInfo)
-        if (archiveSignatures.isEmpty()) {
-            throw UpdateDownloadException(
-                kind = UpdateErrorKind.READ_PACKAGE_SIGNATURE_FAILED,
-                message = "无法读取更新包签名",
-            )
-        }
-        val installedSignatures = installedSigningDigests()
-        if (installedSignatures.isEmpty()) {
-            throw UpdateDownloadException(
-                kind = UpdateErrorKind.READ_INSTALLED_SIGNATURE_FAILED,
-                message = "无法读取当前应用签名",
-            )
-        }
-        if (archiveSignatures != installedSignatures) {
-            throw UpdateDownloadException(
-                kind = UpdateErrorKind.SIGNATURE_MISMATCH,
-                message = "更新包签名与应用不一致",
-            )
-        }
+        return downloadedBytes
     }
 
     private fun isRetryable(error: Exception): Boolean = when (error) {
         is UpdateDownloadException ->
             error.kind == UpdateErrorKind.DOWNLOAD_HTTP_STATUS &&
-                error.detail?.toIntOrNull()?.let { it == 408 || it == 429 || it in 500..599 } == true
+                error.detail?.toIntOrNull()?.let { code ->
+                    code == HTTP_REQUEST_TIMEOUT ||
+                        code == HTTP_TOO_MANY_REQUESTS ||
+                        code in HTTP_SERVER_ERROR_FIRST..HTTP_SERVER_ERROR_LAST
+                } == true
         is SocketTimeoutException,
         is ConnectException,
         is SocketException,
@@ -358,52 +430,6 @@ class UpdateDownloader(private val context: Context) {
         return error
     }
 
-    private fun loadArchiveInfo(file: File): PackageInfo? {
-        val packageManager = appContext.packageManager
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.getPackageArchiveInfo(
-                file.absolutePath,
-                PackageManager.PackageInfoFlags.of(signatureFlag().toLong()),
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            packageManager.getPackageArchiveInfo(file.absolutePath, signatureFlag())
-        }
-    }
-
-    private fun installedSigningDigests(): Set<String> {
-        val packageManager = appContext.packageManager
-        val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.getPackageInfo(
-                appContext.packageName,
-                PackageManager.PackageInfoFlags.of(signatureFlag().toLong()),
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            packageManager.getPackageInfo(appContext.packageName, signatureFlag())
-        }
-        return signingDigests(packageInfo)
-    }
-
-    @Suppress("DEPRECATION")
-    private fun signatureFlag(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        PackageManager.GET_SIGNING_CERTIFICATES
-    } else {
-        PackageManager.GET_SIGNATURES
-    }
-
-    @Suppress("DEPRECATION")
-    private fun signingDigests(packageInfo: PackageInfo): Set<String> {
-        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            packageInfo.signingInfo?.apkContentsSigners
-        } else {
-            packageInfo.signatures
-        } ?: return emptySet()
-        return signatures.mapNotNull { signature ->
-            signature?.toByteArray()?.let(UpdateVerification::sha256Hex)
-        }.toSet()
-    }
-
     private fun cleanupOldFiles(directory: File, keepFile: File) {
         val keepTemp = File(directory, "download-${keepFile.name.removePrefix("update-").removeSuffix(".apk")}.tmp")
         directory.listFiles()?.forEach { file ->
@@ -416,11 +442,26 @@ class UpdateDownloader(private val context: Context) {
         }
     }
 
+    private data class ResumeState(
+        val validator: String,
+        val expectedTotalBytes: Long,
+    )
+
+    private sealed interface TransferOutcome {
+        data class Completed(
+            val expectedTotalBytes: Long,
+            val resumeValidator: String,
+        ) : TransferOutcome
+
+        data class Restart(val statusCode: Int) : TransferOutcome
+    }
+
     companion object {
         private const val TAG = "UpdateDownloader"
         const val UPDATES_DIRECTORY = "updates"
         private const val MAX_REDIRECTS = 5
         private const val MAX_ATTEMPTS = 4
+        private const val MAX_RESUME_RESTARTS = 1
         private const val CONNECT_TIMEOUT_MS = 30_000
         private const val READ_TIMEOUT_MS = 60_000
         private const val RETRY_BASE_DELAY_MS = 1_000L
@@ -428,6 +469,12 @@ class UpdateDownloader(private val context: Context) {
         private const val PROGRESS_THROTTLE_MS = 100L
         private const val PROGRESS_THROTTLE_BYTES = 64L * 1024L
         private const val NANOS_PER_MILLI = 1_000_000L
+        private const val REDIRECT_STATUS_FIRST = 300
+        private const val REDIRECT_STATUS_LAST = 399
+        private const val HTTP_REQUEST_TIMEOUT = 408
+        private const val HTTP_TOO_MANY_REQUESTS = 429
+        private const val HTTP_SERVER_ERROR_FIRST = 500
+        private const val HTTP_SERVER_ERROR_LAST = 599
 
         internal fun shouldReportProgress(
             downloadedBytes: Long,
@@ -454,8 +501,19 @@ class UpdateDownloader(private val context: Context) {
             val end = range.substring(dash + 1).trim().toLongOrNull() ?: return null
             return start.takeIf { it >= 0L && end >= it }
         }
-
-        /** 206 续传响应必须携带与请求偏移一致的 Content-Range 起点，否则需重新全量下载。 */
-        internal fun isPartialContentRangeValid(header: String?, requestedOffset: Long): Boolean = parseContentRangeStart(header) == requestedOffset
     }
 }
+
+internal data class UpdateTransferRequest(
+    val apkUrl: String,
+    val destination: File,
+    val resumeValidator: String,
+    val expectedTotalBytes: Long,
+    val onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
+    val onResponseMetadata: (expectedTotalBytes: Long, resumeValidator: String) -> Unit,
+)
+
+internal data class UpdateTransferResult(
+    val expectedTotalBytes: Long,
+    val resumeValidator: String,
+)

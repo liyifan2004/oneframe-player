@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、data.ThumbnailCacheUsage、kotlinx.coroutines（CompletableDeferred、ExperimentalCoroutinesApi）、kotlinx-coroutines-test（advanceUntilIdle、runCurrent、runTest）与 testing.MainDispatcherRule；依赖主源码 ui.settings.SettingsCacheViewModel、CacheClearOutcome 与 ThumbnailCacheUiState
 [OUTPUT]: 导出 SettingsCacheViewModelTest（刷新加载占用、读取失败置 readFailed 且重试恢复、清除中保留 clearing 并在完成后刷新占用与发出结果事件、清除失败保留旧占用并提示失败、进行中重复清除被忽略与刷新暂停、结果事件跨收集者保留直到消费，6 个用例）
-[POS]: ui/settings 缩略图与进度预览缓存 ViewModel 的 JVM 单元测试。使用注入的占用读取/清除回调与测试调度器驱动 viewModelScope，验证旋转后状态与 Snackbar 事件保留及 IO 协作，不依赖 Android。
+[POS]: ui/settings 缩略图与进度预览缓存 ViewModel 的 JVM 单元测试。使用注入的占用读取/清除回调与测试调度器驱动 viewModelScope，验证旋转后状态与全局提示事件保留及 isFailure 标记与 IO 协作，不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -118,6 +118,7 @@ class SettingsCacheViewModelTest {
         assertFalse(state.cache.readFailed)
         assertEquals(ThumbnailCacheUsage(bytes = 0L, fileCount = 0), state.cache.usage)
         assertEquals(listOf("size:4096"), state.events.map { it.message })
+        assertEquals(listOf(false), state.events.map { it.isFailure })
         assertEquals(2, reads)
     }
 
@@ -138,6 +139,7 @@ class SettingsCacheViewModelTest {
         assertFalse(state.cache.readFailed)
         assertEquals(sampleUsage, state.cache.usage)
         assertEquals(listOf("fail"), state.events.map { it.message })
+        assertEquals(listOf(true), state.events.map { it.isFailure })
     }
 
     @Test
@@ -161,6 +163,7 @@ class SettingsCacheViewModelTest {
         assertNull(state.cache.usage)
         assertFalse(state.cache.clearing)
         assertEquals(listOf("fail"), state.events.map { it.message })
+        assertEquals(listOf(true), state.events.map { it.isFailure })
     }
 
     @Test

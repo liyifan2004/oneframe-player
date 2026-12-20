@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui.search 源码
-[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏复用共享 AppSortMenu 并删除私有 SearchSortMenu、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与导入路由直达接线、收藏星标与成功/失败 Snackbar 及错误态中性 EmptyState 样式、最近搜索行共享焦点环与主行/删除按钮 8dp 间隔源码检查 9 个用例）
-[POS]: test/ui/search 的搜索布局约束测试。锁定搜索结果复用共享无描边媒体行与共享高亮组件、顶栏输入区横向安全区、结果计数等宽数字、收藏星标与 Snackbar 反馈以及错误态中性 EmptyState 样式。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/search 源码与中英搜索/共享组件资源
+[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏复用共享 AppSortMenu、顶栏横向安全区与 micro 等宽计数、筛选芯片 8dp 间距、空库按钮文案与导入路由直达接线、收藏星标/成功失败消息映射与错误态中性 EmptyState 样式、最近搜索行共享焦点环/TAP 触觉/DeleteOutline 删除按钮与 8dp 间隔、隐藏空态跳转，10 个用例）
+[POS]: test/ui/search 的搜索布局约束测试。锁定搜索结果复用共享无描边媒体行与共享高亮组件、顶栏输入区横向安全区、结果计数等宽数字、收藏星标与全局提示消息映射、最近搜索操作按钮语义与错误态中性 EmptyState 样式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -72,7 +72,7 @@ class SearchRowLayoutPolicyTest {
         val code = codeOf("ui/search/SearchScreen.kt")
         assertTrue(code.contains("WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)"))
         assertTrue(code.contains("windowInsetsPadding("))
-        assertTrue(code.contains("labelSmall.tabular()"))
+        assertTrue(code.contains("micro.tabular()"))
     }
 
     @Test
@@ -134,7 +134,7 @@ class SearchRowLayoutPolicyTest {
     fun recent_search_rows_use_shared_focus_ring_and_keep_semantics() {
         val code = codeOf("ui/search/SearchScreen.kt")
         val recentStart = code.indexOf("private fun RecentSearches(")
-        val recentEnd = code.indexOf("private class SearchSnackbarJobHolder", recentStart)
+        val recentEnd = code.indexOf("@Composable\nprivate fun SearchInput(", recentStart)
         assertTrue("应找到 RecentSearches", recentStart >= 0 && recentEnd > recentStart)
         val recent = code.substring(recentStart, recentEnd)
         assertTrue(
@@ -145,12 +145,13 @@ class SearchRowLayoutPolicyTest {
                 recent.contains("indication = rowFocusIndication"),
         )
         assertTrue(
-            "最近搜索行必须保留 Role.Button、onClickLabel 与 48dp 触达",
+            "最近搜索行必须保留 Role.Button、onClickLabel、48dp 触达与 TAP 触觉",
             recent.contains("role = Role.Button") &&
                 recent.contains("onClickLabel = stringResource(R.string.search_history_click_label)") &&
-                recent.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
+                recent.contains("heightIn(min = AppComponentTokens.TouchTarget)") &&
+                recent.contains(".appHaptic(HapticTier.TAP)"),
         )
-        val deleteButtonStart = recent.indexOf("AppFocusIconButton(")
+        val deleteButtonStart = recent.indexOf("AppIconButton(")
         val gapSpacerIndex = recent.lastIndexOf(
             "Spacer(Modifier.width(AppSpacing.controlGap))",
             deleteButtonStart,
@@ -161,6 +162,11 @@ class SearchRowLayoutPolicyTest {
                 gapSpacerIndex in 0 until deleteButtonStart &&
                 recent.substring(0, gapSpacerIndex).contains("end = Spacing.s8"),
         )
+        assertTrue(
+            "删除搜索历史使用 DeleteOutline 图标并保留删除说明",
+            recent.contains("icon = AppIcons.DeleteOutline") &&
+                recent.contains("R.string.search_history_delete_format"),
+        )
     }
 
     @Test
@@ -170,7 +176,7 @@ class SearchRowLayoutPolicyTest {
             "已收藏搜索结果行必须在标题旁显示共享 Star 图标与收藏描述",
             results.contains("imageVector = AppIcons.Star") &&
                 results.contains("R.string.search_favorite_indicator") &&
-                results.contains("Modifier.size(AppIconSize.s16)"),
+                results.contains("Modifier.size(AppIconSize.inline)"),
         )
         val screen = codeOf("ui/search/SearchScreen.kt")
         assertTrue(

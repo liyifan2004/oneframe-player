@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、主源码 ui.player 的 PlayerKeyboardShortcut 与映射/步进/静音纯规则、Compose ui.input.key.Key
-[OUTPUT]: 导出 PlayerKeyboardShortcutsTest（硬件键盘快捷键映射与修饰键透传、根焦点/控制层隐藏/D-pad 冲突准入矩阵、隐藏控制层非电视硬件键盘快捷键先于唤出分支消费且 F/M/DirectionCenter 回退不被吞纯规则、音量/亮度步进与静音切换纯规则，以及 PlayerScreenLayout 抢占分支条件/播放暂停与音量静音 HUD（含 VolumeX 静音图标）/touchControls 反馈、AppTooltip 自建气泡长按 400ms/悬停 500ms 与不使用 TooltipBox/PlainTooltip、interactivePointerIcon 手型指针与图标按钮 tooltip 源码门禁）
+[OUTPUT]: 导出 PlayerKeyboardShortcutsTest（硬件键盘快捷键映射与修饰键透传、根焦点/控制层隐藏/D-pad 冲突准入矩阵、隐藏控制层非电视硬件键盘快捷键先于唤出分支消费且 F/M/DirectionCenter 回退不被吞纯规则、音量/亮度步进与静音切换纯规则，以及 PlayerScreenLayout 抢占分支条件/播放暂停与音量静音 HUD（含 VolumeX 静音图标）/touchControls 反馈、AppTooltip 自建气泡长按 400ms/悬停 500ms 与不使用 TooltipBox/PlainTooltip、interactivePointerIcon 手型指针与图标按钮 hint（含 AppSearchField clearHint）源码门禁）
 [POS]: test/ui/player 的桌面输入纯规则与源码门禁。锁定快捷键只在 TV/键盘且非模态下经 onPreviewKeyEvent 消费、不抢占控制按钮的 D-pad/Enter 语义，并锁定悬停提示与指针类型接线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -589,16 +589,18 @@ class PlayerKeyboardShortcutsTest {
 
     private fun assertPageTooltipLabels() {
         val search = codeOf("ui/search/SearchScreen.kt")
+        val searchField = codeOf("ui/components/AppSearchField.kt")
         val folder = codeOf("ui/folder/FolderScreen.kt")
         val home = codeOf("ui/home/HomeScreen.kt")
         assertTrue(
-            "搜索清除、目录视图切换/搜索与首页搜索/导入/网络媒体图标按钮必须提供 tooltip 标签",
-            search.contains("tooltip = stringResource(R.string.search_clear_query)") &&
-                folder.contains("tooltip = folderSearchLabel") &&
-                folder.contains("tooltip = viewModeLabel") &&
-                home.contains("tooltip = stringResource(R.string.home_search_media)") &&
-                home.contains("tooltip = importAction.label") &&
-                home.contains("tooltip = networkAction.label"),
+            "搜索清除、目录视图切换/搜索图标按钮提供 hint，首页搜索/导入/网络媒体 AppIconButton 提供 hint 说明",
+            search.contains("clearHint = stringResource(R.string.search_clear_query)") &&
+                searchField.contains("hint = state.clearHint") &&
+                folder.contains("hint = folderSearchLabel") &&
+                folder.contains("hint = viewModeLabel") &&
+                home.contains("hint = stringResource(R.string.home_search_media)") &&
+                home.contains("hint = stringResource(R.string.home_import_folder)") &&
+                home.contains("hint = stringResource(R.string.home_network_media)"),
         )
     }
 

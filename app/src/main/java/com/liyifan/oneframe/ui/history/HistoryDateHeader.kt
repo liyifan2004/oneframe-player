@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation.layout（Column、Row、Spacer、fillMaxWidth、padding、width）、material3（MaterialTheme、Text）、platform.LocalDensity、ui.Modifier、semantics（heading、semantics）、text.style.TextOverflow、ui.res.pluralStringResource 与 R.string/R.plurals 的 history_date_header_* 字符串资源；依赖 domain.HistoryDateLabel（结构化日期标题）与 java.util.Locale；依赖 ui.theme（appColors、AppSpacing、tabular）
+[INPUT]: 依赖 Compose foundation.layout（Column、Row、Spacer、fillMaxWidth、padding、width）、Material3.Text、platform.LocalDensity、ui.Modifier、semantics（heading、semantics）、text.style.TextOverflow、ui.res.pluralStringResource 与 R.plurals.history_date_header_count；依赖 domain.HistoryDateLabel 与 java.util.Locale；依赖 ui.theme（AppSpacing、AppTextStyles、appDesignPalette、tabular）
 [OUTPUT]: 导出 HistoryDateHeader 可组合函数（日期分组标题：标签文本 + 复数条数说明，保留 heading 语义，字体倍率 ≥1.3× 时条数下移独占一行且日期允许两行省略）与 formatHistoryDateLabel 纯格式化函数（把 HistoryDateLabel 按调用方传入的中英文案与格式串渲染）与 internal shouldStackHistoryDateHeaderCount(fontScale) 纯规则
-[POS]: ui/history 的播放历史日期分组标题行。HistoryScreen 的 HistoryList 在每个日期组条目之前插入该组件，并用资源文案经 formatHistoryDateLabel 生成日期标签；标签采用 titleMedium textPrimary、最多两行省略，复数条数 bodySmall 等宽 textTertiary，与 SectionHeader titleMedium 层级一致；字体倍率 ≥1.3× 时条数下移到日期下方独占整行避免 320dp 2.0× 中文完整日期被截断。
+[POS]: ui/history 的播放历史日期分组标题行。HistoryScreen 的 HistoryList 在每个日期组条目之前插入该组件，并用资源文案经 formatHistoryDateLabel 生成日期标签；标签采用 AppTextStyles.heading 与 textPrimary、最多两行省略，复数条数采用 AppTextStyles.caption 等宽数字与 textSecondary；字体倍率 ≥1.3× 时条数下移到日期下方独占整行避免 320dp 2.0× 中文完整日期被截断。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,7 +25,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.HistoryDateLabel
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
 import java.util.Locale
 
@@ -70,6 +70,7 @@ internal fun HistoryDateHeader(
     count: Int,
     modifier: Modifier = Modifier,
 ) {
+    val palette = appDesignPalette
     val countText = pluralStringResource(
         R.plurals.history_date_header_count,
         count,
@@ -87,15 +88,15 @@ internal fun HistoryDateHeader(
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.titleMedium,
-                color = appColors.textPrimary,
+                style = AppTextStyles.heading,
+                color = palette.textPrimary,
                 maxLines = HISTORY_DATE_HEADER_MAX_LABEL_LINES,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = countText,
-                style = MaterialTheme.typography.bodySmall.tabular(),
-                color = appColors.textTertiary,
+                style = AppTextStyles.caption.tabular(),
+                color = palette.textSecondary,
                 maxLines = HISTORY_DATE_HEADER_MAX_COUNT_LINES,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = AppSpacing.tightGap),
@@ -113,8 +114,8 @@ internal fun HistoryDateHeader(
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.titleMedium,
-                color = appColors.textPrimary,
+                style = AppTextStyles.heading,
+                color = palette.textPrimary,
                 maxLines = HISTORY_DATE_HEADER_MAX_LABEL_LINES,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -122,8 +123,8 @@ internal fun HistoryDateHeader(
             Spacer(Modifier.width(AppSpacing.inlineGap))
             Text(
                 text = countText,
-                style = MaterialTheme.typography.bodySmall.tabular(),
-                color = appColors.textTertiary,
+                style = AppTextStyles.caption.tabular(),
+                color = palette.textSecondary,
                 maxLines = 1,
             )
         }

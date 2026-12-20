@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedContent、SizeTransform、fadeIn/fadeOut、slideInVertically/slideOutVertically、togetherWith、SpringSpec、animate、Offset.VectorConverter、snap）、foundation（background、border、clickable、detectDragGestures、offset、WindowInsets.safeDrawing）、material3（Icon、Text）、runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState）、lifecycle.compose.collectAsStateWithLifecycle、LocalDensity、stringResource、semantics.liveRegion；依赖 ui.components（HapticTier、Modifier.appHaptic）、ui.theme（appDesignPalette、AppTextStyles、AppIconSize、AppIcons、AppRadii、AppComponentTokens、Spacing、Motion）、R 字符串资源与同包 AppNotice、AppNoticeText.asString、AppNoticeController、LocalAppNoticeController、UndoOfferSource、UndoOfferUi
-[OUTPUT]: 导出 AppNoticeHost(modifier, controller, undoOfferSource) 全局唯一提示宿主组合函数；内部组合 NoticeCard、NoticeActionButton、NoticeCloseButton 与滑出目标计算
-[POS]: ui/notice 的唯一渲染宿主，挂载在 MainActivity 根 Box 内 AppNavHost 之后。同一时刻只渲染 controller.current 一条提示，进入淡入 + Y 8dp→0（Motion.short），退出淡出 + Y 0→4dp（Motion.micro）；卡片 surface 底 + 1dp borderHairline + radiusControl 12dp，最小高 48dp，左右 16dp、上下 12dp，距底部 16dp + 安全区、左右各 20dp；支持上滑与左右滑动跟手拖动后 spring 飞出/归位（归位 Motion.micro 无过冲）、关闭按钮 16dp（热区 48dp）、动作文字 label + accent、正文 liveRegion 播报；同时收集 UndoOfferSource.offers 并在首帧消费一次 pendingRecovery 投递带撤销动作的提示。
+[INPUT]: 依赖 Compose animation（AnimatedContent、SizeTransform、fadeIn/fadeOut、slideInVertically/slideOutVertically、togetherWith、SpringSpec、animate、Offset.VectorConverter、snap）、foundation（background、border、clickable、detectDragGestures、offset、WindowInsets.safeDrawing）、material3（Text）、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberCoroutineScope、rememberSaveable、rememberUpdatedState、setValue）、lifecycle（Lifecycle、LifecycleEventObserver）、lifecycle.compose（LocalLifecycleOwner、collectAsStateWithLifecycle）、LocalDensity、stringResource、semantics.liveRegion；依赖 ui.components（AppIconButton、AppIconButtonOptions、HapticTier、Modifier.appHaptic）、ui.theme（appDesignPalette、AppTextStyles、AppIconSize、AppIcons、AppRadii、AppComponentTokens、Spacing、Motion）、R 字符串资源与同包 AppNotice、AppNoticeText.asString、AppNoticeController、LocalAppNoticeController、NOTICE_QUEUE_MAX_SIZE、UndoOfferSource、UndoOfferUi
+[OUTPUT]: 导出 AppNoticeHost(modifier, controller, undoOfferSource) 全局唯一提示宿主组合函数；内部组合 NoticeCard、NoticeActionButton、NoticeCloseButton、HostLifecycleEffect、PostedOfferState/PostedOfferStateSaver 与滑出目标计算
+[POS]: ui/notice 的唯一渲染宿主，挂载在 MainActivity 根 Box 内 AppNavHost 之后。同一时刻只渲染 controller.current 一条提示，进入淡入 + Y 8dp→0（Motion.short），退出淡出 + Y 0→4dp（Motion.micro）；卡片 surface 底 + 1dp borderHairline + radiusControl 12dp，最小高 48dp，左右 16dp、上下 12dp，距底部 16dp + 安全区、左右各 20dp；支持上滑与左右滑动跟手拖动后经 Motion.shortSpring/microSpring<T>() 工厂 spring 飞出/归位（飞出 short、归位 micro，阻尼比 1.0 无过冲）、关闭按钮复用 AppIconButton（热区 48dp、视觉 40dp、radiusControl、Close 16dp）、动作文字 label + accent、正文 liveRegion 播报；HostLifecycleEffect 经 DisposableEffect 订阅 ON_START/ON_STOP/ON_DESTROY 向 controller 上报活跃宿主挂载与卸载，组合存在但未 STARTED 时不计时，退后台暂停倒计时；收集 UndoOfferSource.offers 并在首帧消费最多 NOTICE_QUEUE_MAX_SIZE 条 pendingRecoveries，已投 offer id 集合附带 AppNoticeBus.processSessionId 经 rememberSaveable 跨配置重建保留，恢复时进程标识不一致则丢弃旧集合使待撤销记录重新投递，按 id 去重逐条投递带撤销动作的提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,19 +36,21 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,8 +66,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.ui.components.AppIconButton
+import com.liyifan.oneframe.ui.components.AppIconButtonOptions
 import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.appHaptic
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -83,26 +90,20 @@ import kotlin.math.roundToInt
 
 private const val UNDO_NOTICE_ID_PREFIX: String = "undo-offer-"
 
-/** 将 Motion 三档 Float spring 的阻尼比与刚度适配为 IntOffset 位移规格，保持无回弹。 */
-private val NoticeEnterSlideSpec: SpringSpec<IntOffset> = SpringSpec(
-    dampingRatio = Motion.Enter.spec.dampingRatio,
-    stiffness = Motion.Enter.spec.stiffness,
+/** 已投撤销提示状态：附带生成它的进程标识，跨进程恢复时据此丢弃旧 id 集合。 */
+private data class PostedOfferState(
+    val processSessionId: String,
+    val offerIds: LongArray,
 )
 
-private val NoticeExitSlideSpec: SpringSpec<IntOffset> = SpringSpec(
-    dampingRatio = Motion.Exit.spec.dampingRatio,
-    stiffness = Motion.Exit.spec.stiffness,
-)
-
-/** 滑出动画沿用 Motion.short 无过冲弹簧；松手归位沿用 Motion.micro。 */
-private val NoticeSwipeFlyOutSpec: SpringSpec<Offset> = SpringSpec(
-    dampingRatio = Motion.short.dampingRatio,
-    stiffness = Motion.short.stiffness,
-)
-
-private val NoticeSwipeSettleSpec: SpringSpec<Offset> = SpringSpec(
-    dampingRatio = Motion.micro.dampingRatio,
-    stiffness = Motion.micro.stiffness,
+private val PostedOfferStateSaver: Saver<PostedOfferState, Any> = listSaver(
+    save = { state -> listOf(state.processSessionId) + state.offerIds.map { id -> id.toString() } },
+    restore = { saved ->
+        PostedOfferState(
+            processSessionId = saved.firstOrNull().orEmpty(),
+            offerIds = saved.drop(1).mapNotNull { id -> id.toLongOrNull() }.toLongArray(),
+        )
+    },
 )
 
 /** 非快照可变持有器：仅在菜单/提示动画的挂起块中保存当前归位任务。 */
@@ -124,15 +125,31 @@ fun AppNoticeHost(
     val scope = rememberCoroutineScope()
     val undoLabel = stringResource(R.string.notice_undo_action)
     val latestUndoLabel = rememberUpdatedState(undoLabel)
-    val postedOfferIds = remember(undoOfferSource, controller) { mutableSetOf<Long>() }
+    var postedOfferState by rememberSaveable(controller, stateSaver = PostedOfferStateSaver) {
+        mutableStateOf(PostedOfferState(AppNoticeBus.processSessionId, longArrayOf()))
+    }
     var hostSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
     val enterOffsetPx = remember(density) { with(density) { Motion.Enter.offsetY.roundToPx() } }
     val exitOffsetPx = remember(density) { with(density) { Motion.Exit.offsetY.roundToPx() } }
 
     LaunchedEffect(undoOfferSource, controller) {
+        fun isOfferPosted(id: Long): Boolean {
+            val state = postedOfferState
+            return state.processSessionId == AppNoticeBus.processSessionId && id in state.offerIds
+        }
+        fun markOfferPosted(id: Long) {
+            val state = postedOfferState
+            val existing = if (state.processSessionId == AppNoticeBus.processSessionId) {
+                state.offerIds
+            } else {
+                longArrayOf()
+            }
+            postedOfferState = PostedOfferState(AppNoticeBus.processSessionId, existing + id)
+        }
         fun enqueueOffer(offer: UndoOfferUi) {
-            if (!postedOfferIds.add(offer.id)) return
+            if (isOfferPosted(offer.id)) return
+            markOfferPosted(offer.id)
             controller.post(
                 AppNotice(
                     id = "$UNDO_NOTICE_ID_PREFIX${offer.id}",
@@ -143,9 +160,11 @@ fun AppNoticeHost(
                 ),
             )
         }
-        undoOfferSource.pendingRecovery()?.let(::enqueueOffer)
+        undoOfferSource.pendingRecoveries(NOTICE_QUEUE_MAX_SIZE).forEach(::enqueueOffer)
         undoOfferSource.offers.collect { offer -> enqueueOffer(offer) }
     }
+
+    HostLifecycleEffect(controller = controller)
 
     Box(modifier = modifier.fillMaxSize().onSizeChanged { hostSize = it }) {
         AnimatedContent(
@@ -158,9 +177,9 @@ fun AppNoticeHost(
                 .padding(start = Spacing.s20, end = Spacing.s20, bottom = Spacing.s16),
             transitionSpec = {
                 val enter = fadeIn(animationSpec = Motion.Enter.spec) +
-                    slideInVertically(animationSpec = NoticeEnterSlideSpec) { enterOffsetPx }
+                    slideInVertically(animationSpec = Motion.shortSpring<IntOffset>()) { enterOffsetPx }
                 val exit = fadeOut(animationSpec = Motion.Exit.spec) +
-                    slideOutVertically(animationSpec = NoticeExitSlideSpec) { exitOffsetPx }
+                    slideOutVertically(animationSpec = Motion.microSpring<IntOffset>()) { exitOffsetPx }
                 (enter togetherWith exit) using SizeTransform(clip = false) { _, _ -> snap() }
             },
             contentAlignment = Alignment.BottomCenter,
@@ -174,6 +193,40 @@ fun AppNoticeHost(
                     onAction = controller::performAction,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun HostLifecycleEffect(controller: AppNoticeController) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(controller, lifecycleOwner) {
+        val lifecycle = lifecycleOwner.lifecycle
+        var registered = false
+        fun activate() {
+            if (registered) return
+            registered = true
+            controller.onHostMounted()
+        }
+        fun deactivate() {
+            if (!registered) return
+            registered = false
+            controller.onHostUnmounted()
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> activate()
+                Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> deactivate()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            activate()
+        }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            deactivate()
         }
     }
 }
@@ -219,7 +272,7 @@ private fun NoticeCard(
                         -released.y >= dismissThresholdPx
                     }
                     val target = if (passed) flyOutTarget(released, hostSize, horizontal) else Offset.Zero
-                    val spec = if (passed) NoticeSwipeFlyOutSpec else NoticeSwipeSettleSpec
+                    val spec = if (passed) Motion.shortSpring<Offset>() else Motion.microSpring<Offset>()
                     settleJob.job = scope.launch {
                         animateNoticeOffset(released, target, spec) { value -> dragOffset = value }
                         if (passed) latestOnDismiss.value(notice.id)
@@ -228,7 +281,7 @@ private fun NoticeCard(
                 onDragCancel = {
                     val released = dragOffset
                     settleJob.job = scope.launch {
-                        animateNoticeOffset(released, Offset.Zero, NoticeSwipeSettleSpec) { value ->
+                        animateNoticeOffset(released, Offset.Zero, Motion.microSpring<Offset>()) { value ->
                             dragOffset = value
                         }
                     }
@@ -322,29 +375,13 @@ private fun NoticeActionButton(
 
 @Composable
 private fun NoticeCloseButton(onClick: () -> Unit) {
-    val palette = appDesignPalette
     val dismissLabel = stringResource(R.string.components_dismiss)
-    val interactionSource = remember { MutableInteractionSource() }
-    val indication = LocalIndication.current
-    Box(
-        modifier = Modifier
-            .size(AppComponentTokens.TouchTarget)
-            .appHaptic(HapticTier.TAP)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = indication,
-                role = Role.Button,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = AppIcons.Close,
-            contentDescription = dismissLabel,
-            tint = palette.textSecondary,
-            modifier = Modifier.size(AppIconSize.inline),
-        )
-    }
+    AppIconButton(
+        icon = AppIcons.Close,
+        hint = dismissLabel,
+        onClick = onClick,
+        options = AppIconButtonOptions(iconSize = AppIconSize.inline),
+    )
 }
 
 private fun flyOutTarget(

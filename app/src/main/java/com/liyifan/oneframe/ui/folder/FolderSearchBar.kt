@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（MaterialTheme/Icon/Text）、图标（Search/Close）、focus、platform（LocalDensity/LocalFocusManager）、saveable（rememberSaveable）、semantics（Role/liveRegion/stateDescription）、TextOverflow、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖 ui.components（AppFocusIconButton、AppOutlinedTextField、ChoiceChip、rememberTelevisionOrKeyboardInput、Modifier.releaseFocusOnBack、requestFocusBestEffort、moveFocusOrClear）与共享 FilterToggleChip、domain.ScreenLayoutPolicy、ui.theme（AppSpacing/Spacing/AppIconSize/appColors/tabular）
-[OUTPUT]: 导出内部 FolderSearchInput（仅在 autoFocus 由用户点击搜索图标展开且未处理、搜索词为空、触屏输入时下一帧经 requestFocusBestEffort 聚焦并弹软键盘，失败 moveFocusOrClear 兜底，处理状态经 rememberSaveable 保留使旋转恢复/已有搜索词不自动弹键盘；TV/键盘输入不自动弹 IME 且 Back/Escape 先释放输入焦点；持久 label「搜索当前文件夹中的媒体」、前置搜索图标、48dp 清除按钮、IME 搜索动作）、纯规则 shouldAutoFocusFolderSearch、shouldStackFolderSearchOptionsMeta 与 FolderSearchOptionsRow（「包含子文件夹」ChoiceChip 与结果计数）
-[POS]: ui/folder 的目录内搜索控件层。FolderScreen 在展开搜索时挂载搜索输入框与搜索选项行，仅点击展开传 autoFocus = true 并在处理后回调清除；搜索输入框统一走 AppOutlinedTextField；触屏自动聚焦经下一帧重试避免静默失败，清除与 TV/键盘提交回焦统一走 requestFocusBestEffort + moveFocusOrClear 兜底，IME 搜索提交仅触屏清焦点并隐藏键盘、TV/键盘保持输入框焦点；「包含子文件夹」开关芯片复用共享 FilterToggleChip（toggleable Role.Switch，不重复 stateDescription），结果计数使用复数资源，仅在正结果数时播报 polite liveRegion，零结果交给空态单一播报；字体倍率 ≥1.3× 时结果计数经 shouldStackFolderSearchOptionsMeta 下移到开关芯片下一行独占整行并允许两行省略，360dp 2.0× 中英完整可读。
+[INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3 Text、focus、platform（LocalDensity/LocalFocusManager/LocalSoftwareKeyboardController）、saveable（rememberSaveable）、semantics（LiveRegionMode/liveRegion/semantics）、TextOverflow、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖 ui.components（AppSearchField、AppSearchFieldOptions、FilterToggleChip、rememberTelevisionOrKeyboardInput、Modifier.releaseFocusOnBack、requestFocusBestEffort、moveFocusOrClear）、domain.ScreenLayoutPolicy 与 ui.theme（AppSpacing/Spacing/AppTextStyles/appDesignPalette/tabular）
+[OUTPUT]: 导出内部 FolderSearchInput（基于 W0 AppSearchField：清除按钮与前置搜索图标由组件内置并携带 clearHint，自动聚焦仅在 autoFocus 由用户点击展开且未处理、搜索词为空、触屏输入时下一帧经 requestFocusBestEffort 聚焦并弹软键盘，失败 moveFocusOrClear 兜底，处理状态经 rememberSaveable 保留使旋转恢复/已有搜索词不自动弹键盘；TV/键盘输入不自动弹 IME 且 Back/Escape 先释放输入焦点；IME 搜索提交经 AppSearchFieldOptions.keyboardActions 清焦隐藏键盘或保持 TV/键盘焦点）、纯规则 shouldAutoFocusFolderSearch、shouldStackFolderSearchOptionsMeta 与 FolderSearchOptionsRow（「包含子文件夹」ChoiceChip 与结果计数）
+[POS]: ui/folder 的目录内搜索控件层。FolderScreen 在展开搜索时挂载搜索输入框与搜索选项行，仅点击展开传 autoFocus = true 并在处理后回调清除；搜索输入框复用 W0 AppSearchField（surfaceSunken 底、focusRing 聚焦描边、内置清除 AppIconButton 带说明），FolderSearchInput 只保留自动聚焦与焦点归还胶水逻辑；「包含子文件夹」开关芯片复用共享 FilterToggleChip（toggleable Role.Switch，不重复 stateDescription），结果计数使用复数资源，仅在正结果数时播报 polite liveRegion，零结果交给空态单一播报；字体倍率 ≥1.3× 时结果计数经 shouldStackFolderSearchOptionsMeta 下移到开关芯片下一行独占整行并允许两行省略，360dp 2.0× 中英完整可读。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,11 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,18 +41,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
-import com.liyifan.oneframe.ui.components.AppOutlinedTextField
+import com.liyifan.oneframe.ui.components.AppSearchField
+import com.liyifan.oneframe.ui.components.AppSearchFieldOptions
 import com.liyifan.oneframe.ui.components.FilterToggleChip
 import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.releaseFocusOnBack
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.requestFocusBestEffort
-import com.liyifan.oneframe.ui.theme.AppIconSize
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.launch
 
@@ -106,9 +102,16 @@ internal fun FolderSearchInput(
             if (focused) keyboardController?.show()
         }
     }
-    AppOutlinedTextField(
+    AppSearchField(
         value = query,
-        onValueChange = onQueryChange,
+        onValueChange = { newValue ->
+            if (newValue.isEmpty()) {
+                onClearQuery()
+            } else {
+                onQueryChange(newValue)
+            }
+        },
+        clearHint = stringResource(R.string.folder_search_clear),
         modifier = modifier
             .fillMaxWidth()
             .padding(
@@ -123,39 +126,19 @@ internal fun FolderSearchInput(
                 keyboardController = keyboardController,
             )
             .focusRequester(focusRequester),
-        label = stringResource(R.string.folder_search_input_label),
-        placeholder = stringResource(R.string.folder_search_placeholder),
-        leadingIcon = AppIcons.Search,
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                AppFocusIconButton(
-                    onClick = {
-                        onClearQuery()
+        options = AppSearchFieldOptions(
+            placeholder = stringResource(R.string.folder_search_placeholder),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(
+                onSearch = {
+                    keyboardController?.hide()
+                    if (!televisionOrKeyboardInput) {
+                        focusManager.clearFocus()
+                    } else {
                         requestInputFocus()
-                        if (!televisionOrKeyboardInput) keyboardController?.show()
-                    },
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Close,
-                        contentDescription = stringResource(R.string.folder_search_clear),
-                        tint = appColors.textSecondary,
-                        modifier = Modifier.size(AppIconSize.s20),
-                    )
-                }
-            }
-        },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(
-            onSearch = {
-                keyboardController?.hide()
-                if (!televisionOrKeyboardInput) {
-                    focusManager.clearFocus()
-                } else {
-                    requestInputFocus()
-                }
-            },
+                    }
+                },
+            ),
         ),
     )
 }
@@ -194,8 +177,8 @@ internal fun FolderSearchOptionsRow(
             )
             Text(
                 text = resultCountText,
-                style = MaterialTheme.typography.bodySmall.tabular(),
-                color = appColors.textTertiary,
+                style = AppTextStyles.caption.tabular(),
+                color = appDesignPalette.textSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -228,10 +211,11 @@ internal fun FolderSearchOptionsRow(
             )
             Text(
                 text = resultCountText,
-                style = MaterialTheme.typography.bodySmall.tabular(),
-                color = appColors.textTertiary,
+                style = AppTextStyles.caption.tabular(),
+                color = appDesignPalette.textSecondary,
                 textAlign = TextAlign.End,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
                     .then(

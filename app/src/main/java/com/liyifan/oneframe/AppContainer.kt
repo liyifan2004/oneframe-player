@@ -1,21 +1,24 @@
 /*
-[INPUT]: 依赖 android.content.Context、kotlinx.coroutines、同包的 data.MediaLibraryDatabase、data.MediaRepository、data.MediaAccessChecker、data.ContentResolverMediaAccessChecker、data.SubtitleAssociationStore、data.undo.UndoRepository 与数据层 DAO
+[INPUT]: 依赖 android.content.Context、kotlinx.coroutines、同包的 data.MediaLibraryDatabase、data.MediaRepository、data.MediaAccessChecker、data.ContentResolverMediaAccessChecker、data.SubtitleAssociationStore、data.RemovedMediaAssociationStore、data.AndroidUndoSummaryStrings、data.undo（UndoRepository、UndoSnapshotKind）与数据层 DAO
 [OUTPUT]: 导出 AppDependencies 接口（repository、thumbnailStore、settingsRepository、playbackEngine）与实现它的 AppContainer 手动依赖注入容器（额外暴露 lazy undoRepository、updateManager、warmUpRepository 后台预热入口与 internal isRepositoryWarmedUp 状态）；全部重型依赖按首次访问延迟初始化
-[POS]: 应用根部的对象组装点。OneFrameApplication 创建唯一实例；MainActivity 通过它向下传递 MediaRepository，并把 ThumbnailStore 注入 CompositionLocal；MediaRepository 注入 ThumbnailStore 与 SubtitleAssociationStore 用于批量移除后的缓存与字幕关联清理，注入 TagDao 提供标签持久化，并注入 ContentResolverMediaAccessChecker 供设置页扫描失效媒体。持有应用级协程作用域，专用于退出界面后仍需完成的进度写入。未访问播放器/数据库的后台进程不构造 ExoPlayer、Room 与 UpdateManager，各 lazy 字段首次访问线程安全；MainActivity 在后台 IO 调用 warmUpRepository 完成 repository（含数据库与关联存储 SharedPreferences）首次构造并经 isRepositoryWarmedUp 确认后再进入组合；undoRepository 与 database 共享同一 Room 实例，供页面撤销操作与启动清理复用。
+[POS]: 应用根部的对象组装点。OneFrameApplication 创建唯一实例；MainActivity 通过它向下传递 MediaRepository，并把 ThumbnailStore 注入 CompositionLocal；MediaRepository 注入 ThumbnailStore 与 SubtitleAssociationStore 用于批量移除后的缓存与字幕关联清理，注入 TagDao 提供标签持久化，并注入 ContentResolverMediaAccessChecker 供设置页扫描失效媒体；同时把同一 undoRepository 实例、AndroidUndoSummaryStrings 与 RemovedMediaAssociationStore 注入 MediaRepository 供数据层可逆操作写撤销日志与软删除关联账本。持有应用级协程作用域，专用于退出界面后仍需完成的进度写入。未访问播放器/数据库的后台进程不构造 ExoPlayer、Room 与 UpdateManager，各 lazy 字段首次访问线程安全；MainActivity 在后台 IO 调用 warmUpRepository 完成 repository（含数据库与关联存储 SharedPreferences）首次构造并经 isRepositoryWarmedUp 确认后再进入组合；undoRepository 与 database 共享同一 Room 实例，并在构造时向 UndoRepository 注册 APP_SETTINGS 快照恢复器（延迟委托到 settingsRepository.restoreRawSnapshot）与 MEDIA_ASSOCIATIONS 快照恢复器（延迟委托到 repository.restoreMediaAssociationsSnapshot），供页面撤销操作与启动清理复用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe
 
 import android.content.Context
+import com.liyifan.oneframe.data.AndroidUndoSummaryStrings
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.ContentResolverMediaAccessChecker
 import com.liyifan.oneframe.data.LyricsAssociationStore
 import com.liyifan.oneframe.data.MediaLibraryDatabase
 import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.data.RemovedMediaAssociationStore
 import com.liyifan.oneframe.data.SubtitleAssociationStore
 import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.data.undo.UndoRepository
+import com.liyifan.oneframe.data.undo.UndoSnapshotKind
 import com.liyifan.oneframe.playback.PlaybackEngine
 import com.liyifan.oneframe.update.UpdateManager
 import kotlinx.coroutines.CoroutineScope
@@ -64,6 +67,9 @@ class AppContainer(context: Context) : AppDependencies {
             tagDao = database.tagDao(),
             mediaAccessChecker = ContentResolverMediaAccessChecker(appContext),
             resumeStateDao = database.mediaResumeStateDao(),
+            undoRepository = undoRepository,
+            undoSummaryStrings = AndroidUndoSummaryStrings(appContext),
+            removedMediaAssociationStore = RemovedMediaAssociationStore(appContext),
         ).also { repositoryWarmedUp = true }
     }
 
@@ -81,7 +87,14 @@ class AppContainer(context: Context) : AppDependencies {
     }
 
     val undoRepository: UndoRepository by lazy {
-        UndoRepository(database)
+        UndoRepository(database).also { undo ->
+            undo.registerSnapshotRestorer(UndoSnapshotKind.APP_SETTINGS) { payload ->
+                check(settingsRepository.restoreRawSnapshot(payload)) { "恢复设置快照失败" }
+            }
+            undo.registerSnapshotRestorer(UndoSnapshotKind.MEDIA_ASSOCIATIONS) { payload ->
+                repository.restoreMediaAssociationsSnapshot(payload)
+            }
+        }
     }
 
     override val playbackEngine: PlaybackEngine by lazy {

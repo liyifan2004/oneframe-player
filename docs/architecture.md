@@ -3,17 +3,17 @@
 ## 分层与依赖方向
 
 ```
-ui (home / settings / importflow / folder / player / navigation / theme / components)
-        │  依赖 MediaRepository、ThumbnailStore、AppSettingsRepository、PlaybackEngine 与 domain 纯规则
+ui (home / settings / importflow / folder / player / navigation / theme / components / notice / update)
+        │  依赖 MediaRepository、UndoRepository、AppNoticeBus、ThumbnailStore、AppSettingsRepository、PlaybackEngine 与 domain 纯规则
         ▼
-data (MediaRepository / MediaTagRepository / MediaBackupRepository → ImportedFolderDao / MediaItemDao / TagDao / MediaResumeStateDao → Room v5)
+data (MediaRepository / MediaTagRepository / MediaBackupRepository / UndoRepository → ImportedFolderDao / MediaItemDao / TagDao / MediaResumeStateDao / UndoLogDao → Room v10)
      (MediaStoreScanner → ContentResolver)
      (ThumbnailStore → MediaMetadataRetriever + LruCache + cacheDir)
      (SubtitleAssociationStore / LyricsAssociationStore → SharedPreferences)
      (AppSettingsRepository → SharedPreferences；AppLanguageStore → 极小 app_language 单键小文件 + 进程内缓存；其他 AppPreferences 保存搜索/网络/导入/更新本地状态)
         │
 playback (PlaybackEngine → ExoPlayer + GainAudioProcessor；PlaybackService → 前台通知 + WakeLock)
-update (GitHubReleaseSource → ReleaseInfo；UpdateDownloader → filesDir/updates APK；UpdateManager → StateFlow/安装引导；UpdateWorkers → WorkManager)
+update (UpdateManager → StateFlow/安装引导；GitHubReleaseSource → ReleaseInfo；UpdateDownloader + UpdateDownloadSession → filesDir/updates APK 与续传会话；UpdateWorkers → WorkManager；UpdateNotification → 4100/4101 通知)
 util (AppLog 统一日志门面，Android 侧捕获异常记录操作名、关键 id 与原始异常；AppLocale 统一按应用语言包装 Context)
         │
         ▼
@@ -24,19 +24,19 @@ domain（纯 Kotlin，无 Android 依赖）
 ```
 
 - **domain**：全部业务规则与设置模型；TDD 驱动，每个规则文件都有对应 JUnit 测试。
-- **data**：数据库、MediaStore、缩略图与设置持久化。
+- **data**：数据库、MediaStore、缩略图、设置持久化与持久化撤销基座（`data/undo/` 的 `undo_log` 表、`UndoRepository` 单事务捕获与恢复、非 Room 快照恢复器注册）。
 - **playback**：应用级 ExoPlayer（含软件增益处理器）与前台播放服务。
 - **util**：`AppLog` 统一日志门面（DEBUG 构建输出 d 级，w/e 始终输出），供 data/playback/update/recording/system/widget 捕获点记录诊断信息；`AppLocale` 经 `withAppLocale()` 按当前应用语言与系统基准 Locale 包装任意 `Context`，供非 Compose 与后台路径读取当前语言资源；domain 保持纯 Kotlin 不引用。
-- **update**：公开 GitHub Releases 重定向检查（不内置密钥、不使用 REST API）、Wi‑Fi 静默下载与 APK 校验、`UpdateManager` 单例状态流、FileProvider 系统安装器引导与 WorkManager 周期/约束任务。
-- **ui**：ViewModel + Screen + `ui/components` 通用组件（统一顶栏、按钮、区块标题、面包屑、空状态、选项芯片、缩略图、时长/进度徽标、进度条、手势层）；颜色通过 `appColors`（`LocalAppColors`）与 MaterialTheme 取色，时间与数值使用 `TextStyle.tabular()`；间距通过 `ui/theme/Spacing.kt` 的 4dp 阶梯 `Spacing` 与语义 `AppSpacing` 取值；播放页由 `PlayerRoute` 分发、`PlayerScreen` 编排，界面装配与副作用位于 `PlayerScreenLayout` / `PlayerScreenEffects` / `PlayerScreenState`，唯一进度条与常驻控件位于 `PlayerBottomChrome` / `PlayerPersistentChrome` / `PlayerControls`，顶栏与标题区位于 `PlayerTopBarControls`，锁定浮层位于 `PlayerLockOverlay`，弹层宿主位于 `PlayerSheetsBinding` / `PlayerSheets`，播放设置单层内联面板位于 `PlayerSettingsSheet`（手势分区 `PlayerSettingsGestureSection`、媒体工具分区 `PlayerSettingsTools`、播放速度分区 `SpeedSheets`）；手势引擎位于 `ui/player/gesture/`（纯 Kotlin 状态机，无 Android 依赖），宿主与 Compose 翻译层位于 `PlayerGestureHost` 与 `ui/components/PlayerGestures.kt`；旋转连续过渡位于 `ui/player/rotation/PlayerRotationTransition.kt`。
+- **update**：公开 GitHub Releases 重定向检查（不内置密钥、不使用 REST API）、`UpdateManager` 单例状态流、WorkManager 每 6 小时周期检查与前台 `dataSync` 续传下载、下载会话持久化、APK 校验与安装前复验、FileProvider 系统安装器引导。
+- **ui**：ViewModel + Screen + `ui/components` 通用组件（统一顶栏、按钮、区块标题、面包屑、空状态、选项芯片、缩略图、时长/进度徽标、进度条、手势层）；颜色通过 `appColors`（`LocalAppColors`）与 MaterialTheme 取色，时间与数值使用 `TextStyle.tabular()`；间距通过 `ui/theme/Spacing.kt` 的 4dp 阶梯 `Spacing` 与语义 `AppSpacing` 取值；播放页由 `PlayerRoute` 分发、`PlayerScreen` 编排，界面装配与副作用位于 `PlayerScreenLayout` / `PlayerScreenEffects` / `PlayerScreenState`，唯一进度条与常驻控件位于 `PlayerBottomChrome` / `PlayerPersistentChrome` / `PlayerControls`，顶栏与标题区位于 `PlayerTopBarControls`，锁定浮层位于 `PlayerLockOverlay`，弹层宿主位于 `PlayerSheetsBinding` / `PlayerSheets`，播放设置单层内联面板位于 `PlayerSettingsSheet`（手势分区 `PlayerSettingsGestureSection`、媒体工具分区 `PlayerSettingsTools`、播放速度分区 `SpeedSheets`）；手势引擎位于 `ui/player/gesture/`（纯 Kotlin 状态机，无 Android 依赖），宿主与 Compose 翻译层位于 `PlayerGestureHost` 与 `ui/components/PlayerGestures.kt`；旋转连续过渡位于 `ui/player/rotation/PlayerRotationTransition.kt`；全局唯一提示宿主 `AppNoticeHost` 位于 `ui/notice`，经 `AppNoticeBus` 接收全应用提示并承接撤销提示；确认类弹层使用可下滑关闭的 `AppBottomSheet` / `AppConfirmSheet`。
 - **依赖注入**：`AppDependencies` 接口暴露 `repository`、`thumbnailStore`、`settingsRepository`、`playbackEngine`；`AppContainer` 实现该接口并装配真实数据层与播放内核；`AppNavHost` 只依赖接口。`MainActivity` 通过 `CompositionLocalProvider` 注入 `LocalThumbnailStore`、`LocalPlaybackEngine`、`LocalAppSettingsRepository`，并订阅设置切换 `OneFrameTheme(themeId)`。
 - **端到端测试缝**：`androidTest/.../flow/AppPlayerFlowTest` 用内存 Room 库与真实 `PlaybackEngine` 构造 `AppDependencies`，直接挂载生产 `AppNavHost` 验证首页→目录→播放器→返回全链路，不读写本机媒体库与设置。
 
 ## 数据与持久化
 
-### Room（version 9）
+### Room（version 10）
 
-数据库 `local_media_library.db` 当前为 v9，导出 schema 见 `app/schemas/com.liyifan.oneframe.data.MediaLibraryDatabase/`（1–9）。五张表与实体字段以 `app/src/main/java/com/liyifan/oneframe/data/` 对应实体类为准：
+数据库 `local_media_library.db` 当前为 v10，导出 schema 见 `app/schemas/com.liyifan.oneframe.data.MediaLibraryDatabase/`（1–10）。六张表与实体字段以 `app/src/main/java/com/liyifan/oneframe/data/` 对应实体类为准：
 
 | 表 | 实体 / DAO | 职责与关键约束 |
 |---|---|---|
@@ -45,8 +45,9 @@ domain（纯 Kotlin，无 Android 依赖）
 | `tags` | `TagEntity` / `TagDao` | 标签：`id`、`name`（唯一）、`createdAt` |
 | `media_tags` | `MediaTagCrossRef` | 媒体与标签多对多：`mediaId` + `tagId` 联合主键，双向外键级联删除 |
 | `media_resume_states` | `MediaResumeStateEntity` / `MediaResumeStateDao` | 按路径保存续播与状态：`pathKey` 主键、`positionMs`、`lastPlayedAt`、`isFavorite`、`isHidden`、`tagNames`、`updatedAt`，重导入/文件夹整理后按路径继承 |
+| `undo_log` | `UndoLogEntity` / `UndoLogDao` | 持久化撤销日志：`id`、`createdAt`、`expiresAt`（索引）、`action`、`summary`、`payloadJson`、`restored`（默认 0），保存行级前像/新增键与非 Room 快照载荷 |
 
-迁移链：`MIGRATION_1_2` 为 `media_items` 增加 `isFavorite`；`MIGRATION_2_3` 新建 `tags` 与 `media_tags`；`MIGRATION_3_4` 增加 `isHidden`；`MIGRATION_4_5` 新建 `media_resume_states` 并从旧条目回填，移除快照账本；`MIGRATION_5_6` 为 `media_items` 新建 `index_last_played_at`、`index_is_favorite`、`index_is_hidden`；`MIGRATION_6_7` 曾新建 `media_items_fts` 虚拟表与四条内容同步触发器并 rebuild 既有条目索引；`MIGRATION_7_8` 删除该四条触发器与 `media_items_fts` 虚拟表，撤回全文索引；`MIGRATION_8_9` 为 `media_items` 新建复合索引 `index_media_items_isHidden_addedAt_id`（`isHidden`, `addedAt`, `id`），使可见条目按 `addedAt DESC, id DESC` 索引顺序返回而无需临时排序。搜索方案决策：曾引入 FTS4（v0.9.41），因前缀匹配丢失子串语义（`man` 命中 `Man` 后不再返回 `Batman`、`art` 丢失 `Star Wars`）且 `REPLACE` 恢复不触发删除触发器导致索引残留，现撤回 FTS。当前搜索为单次多词 `LIKE` 子串扫描（`MediaItemDao.searchIdsByPatterns` 只投影 id，`MediaSearchDelegate` 再分块 `getByIds` 按 id 顺序还原实体：每词标题或文件名任一命中、词间 AND、排除隐藏，词元上限 8），语义与 `MediaSearchPolicy.matchesQuery` 一致，结果由调用方经 `sortSearchResults` 排序；后续若要加速需评估 FTS5 trigram 或 SAF 目录授权。仓储职责拆分：`MediaRepository` 负责导入/查询/更新主入口，`MediaTagRepository` 负责标签关联，`MediaBackupRepository` 负责媒体库备份导出与导入合并。
+迁移链：`MIGRATION_1_2` 为 `media_items` 增加 `isFavorite`；`MIGRATION_2_3` 新建 `tags` 与 `media_tags`；`MIGRATION_3_4` 增加 `isHidden`；`MIGRATION_4_5` 新建 `media_resume_states` 并从旧条目回填，移除快照账本；`MIGRATION_5_6` 为 `media_items` 新建 `index_last_played_at`、`index_is_favorite`、`index_is_hidden`；`MIGRATION_6_7` 曾新建 `media_items_fts` 虚拟表与四条内容同步触发器并 rebuild 既有条目索引；`MIGRATION_7_8` 删除该四条触发器与 `media_items_fts` 虚拟表，撤回全文索引；`MIGRATION_8_9` 为 `media_items` 新建复合索引 `index_media_items_isHidden_addedAt_id`（`isHidden`, `addedAt`, `id`），使可见条目按 `addedAt DESC, id DESC` 索引顺序返回而无需临时排序；`MIGRATION_9_10` 新建 `undo_log` 表与 `index_undo_log_expiresAt` 索引，不改既有表。搜索方案决策：曾引入 FTS4（v0.9.41），因前缀匹配丢失子串语义（`man` 命中 `Man` 后不再返回 `Batman`、`art` 丢失 `Star Wars`）且 `REPLACE` 恢复不触发删除触发器导致索引残留，现撤回 FTS。当前搜索为单次多词 `LIKE` 子串扫描（`MediaItemDao.searchIdsByPatterns` 只投影 id，`MediaSearchDelegate` 再分块 `getByIds` 按 id 顺序还原实体：每词标题或文件名任一命中、词间 AND、排除隐藏，词元上限 8），语义与 `MediaSearchPolicy.matchesQuery` 一致，结果由调用方经 `sortSearchResults` 排序；后续若要加速需评估 FTS5 trigram 或 SAF 目录授权。仓储职责拆分：`MediaRepository` 负责导入/查询/更新主入口，`MediaTagRepository` 负责标签关联，`MediaBackupRepository` 负责媒体库备份导出与导入合并，`data/undo/UndoRepository` 负责持久化撤销日志的捕获与恢复。
 
 ### SharedPreferences（`app_settings` 及其他）
 
@@ -56,11 +57,11 @@ domain（纯 Kotlin，无 Android 依赖）
 
 ## 数据流
 
-### 导入、首页、目录（保持上一版设计）
+### 导入、首页、目录
 
-- 导入：`MediaStoreScanner.scan` → `MediaFolderTree.build` 构树 → 用户勾选（互不嵌套）→ `MediaFolderTree.planImport` → `MediaRepository.importFolders` 事务落库与去重。
+- 导入：`MediaStoreScanner.scan`（IO 线程，`onProgress` 上报 `MediaScanProgress`）→ `MediaFolderTree.build` 构树 → 用户勾选（互不嵌套）→ `MediaFolderTree.planImport` → `ImportTaskRunner` 在应用级作用域调用 `MediaRepository.importFolders`，经 `ImportedFolderDao.runImportTransaction` 单事务落库与去重，事务内按文件夹与条目边界检查 `ImportCancellationSignal` 取消并整体回滚，经 `onProgress` 上报已完成文件夹数/总数。`ImportTaskTracker` 维护 `ImportTaskState`，`ImportViewModel` 观察 `repository.importTaskState` 映射 `ImportProgress` 与终态，`cancelImport()` 调用 `repository.cancelImportFolders()` 写入取消标记；导入页已选清单经 `AppBottomSheet` 展示相对根路径并逐行移除。
 - 首页：`HomeViewModel` 合并文件夹与全部条目，计算 `FolderSummary`（含封面条目）、最近播放与 `ContinueWatchingPolicy` 建议；卡片用 `MediaThumbnail` 展示真实缩略图。
-- 目录：`FolderViewModel` 合并文件夹/条目/当前路径；`RelativeFolderTree.childDirectories` 计算子文件夹；网格列数由 `ScreenLayoutPolicy.gridColumns(宽度, 180dp)` 决定。
+- 目录：`FolderViewModel` 合并文件夹/条目/当前路径，经 `FolderBrowseContent.computeFolderContent` 后台计算子文件夹、过滤排序与标签映射；`RelativeFolderTree.childDirectories` 计算子文件夹；网格列数由 `FolderGridPolicy.folderGridColumns(宽度, 字体倍率, 电视设备)` 决定（普通字号委托 `ScreenLayoutPolicy.gridColumns(宽度, 180dp)`，大字号按倍率降列）。目录页移除、隐藏、重置进度与标记已看/未看直接执行，经 `MediaRepository` 的 `…Reversible` 方法（`removeMediaByIdsReversible`、`setHiddenBatchReversible`、`setWatchedBatchReversible`、`resetWatchedBatchReversible` 等）委托撤销委托，在 `data.undo.UndoRepository.perform` 单事务内捕获前像、完成修改并写 `undo_log`；提交后由 `UndoOfferSource` 驱动全局 `AppNoticeHost` 自动发出撤销提示。旧公开直写方法（`removeMediaByIds`、`setHiddenBatch`、`setWatchedBatch`、`resetWatchedBatch`、`mergeGroupIntoParent` 等）与 `…Reversible` 方法并存，不写撤销日志。可逆移除提交后保留外挂字幕/歌词关联并记录被移除 URI 的移除时间（`RemovedMediaAssociationStore` 账本），超过 24 小时且条目仍不在媒体库时由 `cleanupExpiredRemovedAssociations`（进程启动与首次移除访问触发）删除对应关联并修剪账本；数据层文件夹合并 `mergeGroupIntoParentReversible` 同在单事务内捕获子文件夹、条目与标签前像并登记新增父文件夹主键，首页合并入口当前调用直写 `mergeGroupIntoParent`。目录页非撤销消息经 `LocalAppNoticeController` 投递全局提示通道，页面不自建 Snackbar 宿主。
 
 ### 主题与设置
 
@@ -75,6 +76,13 @@ domain（纯 Kotlin，无 Android 依赖）
 3. `OneFrameApplication.attachBaseContext`、`MainActivity.attachBaseContext`、`PlaybackService`、`ScreenRecordingService` 与 `PlaybackTileService` 统一经 `Context.withAppLocale()` → `AppLocale.localizedContext` 包装资源上下文：从 `AppLanguageStore.current` 取当前语言（进程缓存优先，缺失时读取小文件，首次无小文件才一次性回退旧 `app_settings`），以系统首选 Locale（API 33+ 优先系统每应用语言，否则 `Resources.getSystem()`）为基准调用 `ResourceLocalePolicy.resolveResourceLocaleOverride(locale, appLanguage)`：`CHINESE` 覆盖 `Locale.SIMPLIFIED_CHINESE`，`ENGLISH` 覆盖 `Locale.ENGLISH`，`SYSTEM` 时中/英文保留系统解析、其他系统语言归一为 `Locale.ENGLISH`（避免回退默认中文），再以 `Configuration.setLocale` + `createConfigurationContext` 返回本地化 Context。
 4. 非 Activity 路径与后台存储统一走 `withAppLocale()`：更新通知控制器/更新通知渠道、播放通知渠道、录屏通知与渠道、快速设置磁贴文案与 Toast、桌面挂件文案（内容签名纳入当前语言）、M3U 导出回退文案、Home/Import/SettingsBackup/SettingsMissingMedia ViewModel 与后台截图失败文案均按当前应用语言读取资源；通知渠道同名创建更新本地化名称与描述，不破坏用户既有渠道设置。
 5. 设置页切换应用语言后 `SettingsScreen` 观察到 `settings.appLanguage` 变化，先调用 `updateManager?.refreshLocalization()` 重发更新通知并刷新渠道、`ensurePlaybackNotificationChannel`、`ensureRecordingNotificationChannel` 与 `ContinueWatchingWidgetProvider.updateAll` 刷新非 Activity 表面，再调用宿主 Activity `recreate()` 以新语言重建首帧；`page` 与列表滚动状态经 `rememberSaveable` 保留，Activity 重建触发的 onStop/onResume 同步刷新动态快捷方式与挂件。冷启动在 `attachBaseContext` 只读极小 `app_language` 文件与进程内缓存以确定首帧语言（先于 `onCreate` 安装的 StrictMode 与异步主题预读），旧 `app_settings` 语言键迁移在 `Application.onCreate` 后台 IO 完成。
+
+### 撤销与全局提示
+
+1. **持久化撤销基座**：`UndoRepository.perform(summary, action) { … }` 在单个 Room 事务内通过 `UndoScope` 捕获前像或快照、执行业务修改并写入 `undo_log`；未捕获任何行操作与快照时不写日志、不发提示。`UndoScope` 提供 `captureDeleted`（参数化 WHERE 条件）、`captureUpdated` / `captureUpdatedByKeys`（支持单列 Long、多列与文本主键，键列必须覆盖表全部主键列且键值非空；`media_tags` 为 `mediaId` + `tagId` 复合主键，`media_resume_states` 为文本主键 `pathKey`）、`noteInserted` / `noteInsertedByKey`（记录新增主键）与 `captureSnapshot`（非 Room 状态，仅接受已注册 kind）。`UndoPayloadCodec` 以类型标签无损编码列值并兼容仅含 `primaryKeyColumn` 的旧载荷。
+2. **恢复与跨重启**：`undo(id)` 在单个事务内分两遍恢复：第一遍按父表到子表顺序（`imported_folders → tags → media_items → media_tags → media_resume_states`）先删除与本表前像主键冲突的新增行，再回写前像（DELETE 用 `INSERT OR REPLACE`，UPDATE 命中 0 行时补插入）；第二遍按子表到父表顺序删除其余新增主键行（`media_tags → media_items → tags → imported_folders → media_resume_states`），避免删除新增父行时外键级联删掉仍待回写的子行；随后按 `UndoSnapshotKind` 枚举序调用已注册恢复器（`APP_SETTINGS` → `AppSettingsRepository.restoreRawSnapshot`，`MEDIA_ASSOCIATIONS` → `MediaRepository.restoreMediaAssociationsSnapshot`）并标记 `restored`。`UndoResult` 区分 `Restored` / `NotFound` / `AlreadyRestored` / `Expired` / `Failed`。日志有效期 24 小时（`UNDO_TTL_MILLIS`）；`OneFrameApplication.onCreate` 后台调用 `cleanupExpired()`，`pendingRecoveries(limit)` 按时间倒序读取多条未过期记录供进程重启后恢复提示。
+3. **全局提示通道**：`AppNoticeBus` 是进程级单例入口（`post` / `dismiss` / `performAction`），与 `LocalAppNoticeController` 共用同一个 `DefaultAppNoticeController`。`AppNoticeQueuePolicy` 规则：同一时刻只显示一条、其余排队、上限 `NOTICE_QUEUE_MAX_SIZE = 3`、超限只淘汰最旧无动作提示、带动作提示永不丢弃、同 id 去重；有动作提示停留 6000ms、无动作 4000ms。控制器仅在宿主处于活跃状态时计时，退后台暂停倒计时、重新挂载按完整时长重计。`AppNoticeHost` 是全局唯一提示宿主，挂在 `MainActivity` 根 `Box` 内 `AppNavHost` 之后；提示支持上滑与左右滑动关闭、关闭按钮与动作按钮，正文经 `liveRegion` 播报。
+4. **撤销提示与底部弹层**：`RepositoryUndoOfferSource` 把 `UndoRepository.offers` 映射为带撤销动作的提示，并在撤销返回 `NotFound` / `Expired` / `Failed` 时经 `AppNoticeBus` 投递 DANGER 提示；`AppNoticeHost` 首帧消费最多 `NOTICE_QUEUE_MAX_SIZE` 条 `pendingRecoveries`，以 `AppNoticeBus.processSessionId` 区分跨进程 `rememberSaveable` 恢复的已投 id 集合，按 id 去重逐条投递。`ui/components` 的 `AppBottomSheet` 与 `AppConfirmSheet` 承载可下滑关闭的确认弹层（默认焦点在取消、内容滚动到顶部后仍可下滑关闭、`confirming` 防重复提交）；设置页备份导入与清理缓存确认使用 `AppConfirmSheet(destructive = true)`，恢复默认设置与清理失效媒体直接执行可撤销操作并由全局撤销提示承接。
 
 ### 播放内核、音量增益与后台播放
 
@@ -96,11 +104,13 @@ domain（纯 Kotlin，无 Android 依赖）
 
 ### 应用内自动更新
 
-1. `UpdateScheduler` 在 `OneFrameApplication.onCreate` 注册每约 15 分钟一次的 `UpdateCheckWorker`（联网约束）；`MainActivity` 的 `UpdateLifecycleEffect` 在每次前台恢复时触发 `UpdateManager.onHostResumed()`（60 秒节流检查，并处理安装权限返回后的自动续装）。
-2. `UpdateManager` 在 IO 协程调用 `GitHubReleaseSource.fetchLatest()` 请求公开仓库网页端 `releases/latest`，由 302 Location 解析最新 tag 并按固定资产名 `app-release.apk` 构造下载地址，用 `AppVersion.isNewer` 比较标签版本与 `BuildConfig.VERSION_NAME`。
-3. 发现新版本：不计费网络（Wi‑Fi）下立即用 `UpdateDownloader` 下载到 `filesDir/updates/`；移动网络下通过 `UpdateScheduler.enqueueDownload` 提交 `UNMETERED` 约束的 `UpdateDownloadWorker` 等待 Wi‑Fi。下载后校验 APK 包名、`versionCode` 高于当前版本、`versionName` 与发布标签一致。
-4. 就绪后写入 SharedPreferences `app_update` 并更新 `StateFlow`；`UpdatePromptHost` 弹出「新版本已就绪」对话框，设置页 `UpdateSettingsCard` 同步显示状态与「立即更新」。
-5. 点击更新由 `UpdateManager.startInstall()` 通过 FileProvider 生成 `content://` APK URI 并拉起系统安装器；首次需在系统设置允许本应用安装未知应用，返回页面后自动继续拉起安装器。
+1. `OneFrameApplication.onCreate` 在后台 IO 调用 `UpdateScheduler.schedulePeriodic`，注册每 6 小时执行一次的 `UpdateCheckWorker`（首次延迟 15 分钟、`CONNECTED` 网络约束、`ExistingPeriodicWorkPolicy.UPDATE`）；`MainActivity` 挂载的 `UpdateLifecycleEffect` 在每次前台恢复时调用 `UpdateManager.onHostResumed()`（`checkOnForeground` 60 秒节流，并处理安装权限返回后的自动续装）。设置页「软件更新」卡提供手动检查。
+2. `UpdateManager` 在 IO 协程调用 `GitHubReleaseSource.fetchLatest()` 请求公开仓库网页端 `releases/latest`，由 302 Location 解析最新 tag 并按固定资产名 `app-release.apk` 构造下载地址，用 `AppVersion.isNewer` 比较标签版本与 `BuildConfig.VERSION_NAME`。前台/后台检查只探测版本并经 `UpdateScheduler.enqueueDownload` 提交唯一的 `update_pending_download` 任务，不内联下载；存在进行中下载会话时默认 `ExistingWorkPolicy.KEEP`，仅用户明确动作允许 `REPLACE` 并保留临时文件续传。
+3. 下载由 `UpdateDownloadWorker`（`CoroutineWorker`）执行：下载中以前台服务运行（`getForegroundInfo` / `setForeground` 使用 `createDownloadForegroundInfo`，API 29+ 声明 `FOREGROUND_SERVICE_TYPE_DATA_SYNC`；清单为 WorkManager 的 `SystemForegroundService` 合并 `dataSync` 前台服务类型并声明 `FOREGROUND_SERVICE_DATA_SYNC` 权限），采集 `UpdateManager.state` 按 `shouldReportForegroundProgress` 节流刷新前台通知（首次必报，之后进度变化 ≥1% 或间隔 ≥1s）并经 `setProgressAsync` 上报；临时失败按指数退避（初始 10 分钟）最多重试 3 次，永久失败不重试；Worker 被系统停止且会话仍在进行、非用户取消时重新以 `KEEP` 入队续传。
+4. **会话持久化与断点续传**：`UpdateDownloadSessionStore` 经 `commit` 把下载会话写入 `app_update`（状态 `IN_PROGRESS` / `VERIFIED`、版本、下载地址、期望总长、续传校验子、是否需不计费网络、已校验长度与修改时间）。`UpdateDownloader` 经可注入 `UpdateHttpTransport`（`HttpUrlConnectionTransport`，连接超时 30s / 读取超时 60s，最多 4 次重试且延迟按 `RETRY_BASE_DELAY_MS × attempt` 递增）下载到 `filesDir/updates/` 临时文件；续传请求带 `Range` 与 `If-Range`，校验子强 ETag 优先、弱 ETag 回退 `Last-Modified`，响应经 `UpdateResumeRules.classifyResponse` 分类（206 追加、200 重写、416 已完整或重下、412 重下、其余不支持），校验失败删除损坏临时文件、网络失败保留断点。进程冷启动从进行中会话与临时文件长度恢复下载态并立即以 `KEEP` 补入队续传；离线模式取消下载但保留断点，关闭离线时恢复会话并重新入队；用户取消会持久化被取消版本，自动检查与网络恢复对该版本跳过下载直到手动检查或重新下载。
+5. **完成校验与就绪**：下载完成后经 `UpdateApkVerifier.validate` 校验文件非空可解析、包名一致、`versionCode` 严格大于当前版本、`versionName` 与目标版本一致、签名证书 SHA-256 集合与已安装应用一致；通过后先写 `VERIFIED` 标记（版本、文件长度、修改时间），再以 `commit` 写入就绪状态并更新 `StateFlow`；标记写入失败不写就绪键，就绪键提交失败清理标记。冷启动对无标记的旧就绪包经 `UpdateReadyPackageVerifier.verifyOrMigrate` 现场校验，合格补写标记、失败删除并清理就绪态。
+6. **通知隔离**：状态通知 `UPDATE_NOTIFICATION_ID = 4100` 承载等待 Wi‑Fi / 就绪 / 失败，前台下载通知 `UPDATE_FOREGROUND_NOTIFICATION_ID = 4101` 承载下载中进度；`updateNotificationIdFor` 按状态路由，`UpdateNotificationController` 同步目标通知并取消另一 ID，避免 WorkManager 结束取消前台通知时误清就绪/失败通知。通知提供取消下载、重试下载与关闭动作（不可变 PendingIntent 广播到非导出 `UpdateNotificationActionReceiver`），就绪/安装动作以 `ACTION_INSTALL_READY_UPDATE` 直开 `MainActivity`；Android 13+ 未授予 `POST_NOTIFICATIONS`、通知总开关或渠道关闭时安全跳过。
+7. **界面与安装**：`UpdateStatusBannerHost` 在非画中画且非播放页展示全局更新横幅（含下载进度、移动数据下载确认、取消/重新下载与通知权限引导），`UpdatePromptHost` 在非画中画弹出「新版本已就绪」对话框（播放页暂缓，就绪与错误并存时优先展示错误），设置页与关于页 `UpdateSettingsCard` 同步显示状态与「立即更新」。点击更新由 `UpdateManager.startInstall()` / `continuePendingInstall()` 委托 `UpdateInstallCoordinator`：拉起权限设置或系统安装器前经 `UpdateReadyPackageVerifier` 复验 `VERIFIED` 标记并重跑 `UpdateApkVerifier`（包名 / `versionCode` / `versionName` / 签名），不一致或失败时删除损坏文件、清除就绪态并提示、不拉起安装器；校验通过后经 FileProvider 生成 `content://` APK URI 拉起系统安装器，首次需在系统设置允许本应用安装未知应用，返回页面后自动继续拉起安装器。
 
 ## 关键决策
 

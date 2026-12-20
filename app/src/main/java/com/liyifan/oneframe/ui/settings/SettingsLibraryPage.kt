@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局（Arrangement、Box、Column、ExperimentalLayoutApi、FlowRow、PaddingValues、Spacer、fillMaxWidth、height）、foundation.lazy.LazyListScope、foundation.selection.selectableGroup、Material3（HorizontalDivider、MaterialTheme）、ui.Modifier、ui.focus.focusRequester、ui.res.stringResource、ui.semantics（contentDescription、semantics）与 R.string 的 settings_language_group_*、settings_app_language_*、settings_preferred_*、settings_resume_rewind_*、settings_off、settings_seconds_format、settings_ab_repeat_*、settings_incognito_*、settings_offline_mode_* 资源；依赖 domain.SettingsCodec、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors）与同包 SettingsScreenState、SettingsActions、SettingsPageFocus、settingsPageFocusTarget、SettingsPage、SettingsCard、SettingsGroupHeading、AppLanguageSection、LanguagePreferenceSection、SettingLabel、SwitchRow、SettingsResetSection、TagsEntryRow、HiddenMediaEntryRow、LibraryStatsSection、MissingMediaSection、ThumbnailCacheSection
+[INPUT]: 依赖 Compose foundation 布局（Arrangement、Box、Column、ExperimentalLayoutApi、FlowRow、PaddingValues、Spacer、fillMaxWidth、height）、foundation.lazy.LazyListScope、foundation.selection.selectableGroup、Material3（HorizontalDivider、MaterialTheme）、ui.Modifier、ui.res.stringResource、ui.semantics（contentDescription、semantics）与 R.string 的 settings_language_group_*、settings_app_language_*、settings_preferred_*、settings_resume_rewind_*、settings_off、settings_seconds_format、settings_ab_repeat_*、settings_incognito_*、settings_offline_mode_* 资源；依赖 domain.SettingsCodec、ui.components.ChoiceChip、ui.theme（Spacing、appDesignPalette）与同包 SettingsScreenState、SettingsActions、SettingsPageFocus、settingsPageFocusTarget、SettingsPage、SettingsCard、SettingsGroupHeading、AppLanguageSection、LanguagePreferenceSection、SettingLabel、SwitchRow、SettingsResetSection、TagsEntryRow、HiddenMediaEntryRow、LibraryStatsSection、MissingMediaSection、ThumbnailCacheSection
 [OUTPUT]: 导出 LazyListScope.settingsLibraryItems 媒体库（并入原高级设置）页 Lazy 列表渲染函数
-[POS]: ui/settings 的媒体库页渲染层。长按倍速档位已迁移到播放设置面板；本页按标签/隐藏媒体入口、媒体库统计（状态非空时）、失效媒体清理（控制器非空时）、缩略图缓存管理、界面语言与媒体轨道语言分组卡、续播回退卡、A-B 循环/无痕/仅离线开关卡与恢复默认设置卡顺序声明 Lazy item；失效媒体扫描按钮接 focus 的扫描触发 FocusRequester，恢复按钮接重置触发 FocusRequester，回调经 SettingsActions 与各控制器写回。
+[POS]: ui/settings 的媒体库页渲染层。长按倍速档位已迁移到播放设置面板；本页按标签/隐藏媒体入口、媒体库统计（状态非空时）、失效媒体清理（控制器非空时）、缩略图缓存管理、界面语言与媒体轨道语言分组卡、续播回退卡、A-B 循环/无痕/仅离线开关卡与恢复默认设置卡顺序声明 Lazy item；卡片内以 appDesignPalette.borderHairline 发丝分割线分层；失效媒体清理卡直接传递 onRemoveMissing 与 onOpenSettings 回调，恢复默认设置卡直接传递 onReset 回调，回调经 SettingsActions 与各控制器写回。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,7 +21,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -30,7 +29,7 @@ import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 @OptIn(ExperimentalLayoutApi::class)
 internal fun LazyListScope.settingsLibraryItems(
@@ -46,7 +45,7 @@ internal fun LazyListScope.settingsLibraryItems(
             SettingsCard(contentPadding = PaddingValues(vertical = Spacing.s4)) {
                 Column {
                     TagsEntryRow(tagCount = state.tagCount, onClick = actions.onTagsClick)
-                    HorizontalDivider(color = appColors.borderSubtle)
+                    HorizontalDivider(color = appDesignPalette.borderHairline)
                     HiddenMediaEntryRow(hiddenCount = state.hiddenCount, onClick = actions.onHiddenClick)
                 }
             }
@@ -65,8 +64,8 @@ internal fun LazyListScope.settingsLibraryItems(
                 MissingMediaSection(
                     state = controls.state,
                     onScan = controls.onScan,
+                    onRemoveMissing = controls.onRemoveMissing,
                     onOpenSettings = controls.onOpenSettings,
-                    scanButtonModifier = Modifier.focusRequester(focus.missingScanTriggerRequester),
                 )
             }
         }
@@ -93,7 +92,7 @@ internal fun LazyListScope.settingsLibraryItems(
                 onSelect = actions.onAppLanguageSelect,
             )
             Spacer(Modifier.height(Spacing.s12))
-            HorizontalDivider(color = appColors.borderSubtle)
+            HorizontalDivider(color = appDesignPalette.borderHairline)
             Spacer(Modifier.height(Spacing.s12))
             SettingsGroupHeading(
                 title = stringResource(R.string.settings_language_group_media),
@@ -106,7 +105,7 @@ internal fun LazyListScope.settingsLibraryItems(
                 onSelect = actions.onPreferredAudioLanguageSelect,
             )
             Spacer(Modifier.height(Spacing.s12))
-            HorizontalDivider(color = appColors.borderSubtle)
+            HorizontalDivider(color = appDesignPalette.borderHairline)
             Spacer(Modifier.height(Spacing.s12))
             LanguagePreferenceSection(
                 title = stringResource(R.string.settings_preferred_subtitle_title),
@@ -151,14 +150,14 @@ internal fun LazyListScope.settingsLibraryItems(
                 checked = settings.abRepeatEnabled,
                 onCheckedChange = actions.onAbRepeatEnabledChange,
             )
-            HorizontalDivider(color = appColors.borderSubtle)
+            HorizontalDivider(color = appDesignPalette.borderHairline)
             SwitchRow(
                 title = stringResource(R.string.settings_incognito_title),
                 subtitle = stringResource(R.string.settings_incognito_subtitle),
                 checked = settings.incognitoPlayback,
                 onCheckedChange = actions.onIncognitoPlaybackChange,
             )
-            HorizontalDivider(color = appColors.borderSubtle)
+            HorizontalDivider(color = appDesignPalette.borderHairline)
             SwitchRow(
                 title = stringResource(R.string.settings_offline_mode_title),
                 subtitle = stringResource(R.string.settings_offline_mode_subtitle),
@@ -171,8 +170,7 @@ internal fun LazyListScope.settingsLibraryItems(
         SettingsCard {
             SettingsResetSection(
                 state = state.resetControls.state,
-                onRequestReset = state.resetControls.onRequestReset,
-                triggerModifier = Modifier.focusRequester(focus.resetTriggerRequester),
+                onReset = state.resetControls.onReset,
             )
         }
     }

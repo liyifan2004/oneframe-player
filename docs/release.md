@@ -7,14 +7,15 @@
   - `versionName` 唯一来源是 `gradle/libs.versions.toml` 的 `appVersionName`，`app/build.gradle.kts` 只通过 `libs.versions.appVersionName.get()` 读取；`versionCode` 位于 `app/build.gradle.kts`。`scripts/release.sh` 只改写这两处，`scripts/preflight.sh` 校验唯一来源未被绕过。
   - GitHub Release 的 `tag_name` 为 `v<versionName>`（如 `v0.2.1`），其中 `<versionName>` 必须与 APK 的 `versionName` 完全一致。
   - Release 至少包含一个 `.apk` 资产（本仓库固定上传 `app-release.apk`）。
-  - `versionCode` 必须严格大于上一版本；应用下载后会校验 APK 的包名、`versionCode` 与 `versionName`，不合法则拒绝。
+  - `versionCode` 必须严格大于上一版本；应用下载后会校验 APK 的包名、`versionCode`、`versionName` 与签名证书 SHA-256，不合法则拒绝。
 - **检查时机**：
   - 应用每次回到前台（带 60 秒节流）立即检查；
-  - WorkManager 周期任务每约 15 分钟检查一次（需联网；系统可能因省电策略延后）；
+  - WorkManager 周期任务每 6 小时检查一次（需联网；系统可能因省电策略延后）；
   - 设置页「软件更新」卡可手动「检查更新」。
 - **下载策略**：
   - 当前网络为不计费网络（Wi‑Fi 等 `NOT_METERED`）时立即静默下载到 `filesDir/updates/`；
   - 移动网络下仅登记待下载，交给 WorkManager 的 `UNMETERED` 约束任务，在连接 Wi‑Fi 后自动下载；
+  - 下载由 WorkManager 前台任务（`dataSync` 通知显示进度）在后台执行，退出应用或进程被杀后仍从本地临时文件断点续传（带 `Range` 与 `If-Range`，校验 `ETag`/`Last-Modified`）；下载完成校验长度与 APK 的包名、`versionCode`、`versionName` 与签名后，以 `commit` 写入就绪状态与「已校验」标记，安装前再次复验文件长度与标记，并重跑 `UpdateApkVerifier` 校验包名、版本与签名；
   - 下载完成后写入本地状态，应用内弹出「新版本已就绪」对话框，设置页同时显示「立即更新到 vX」。
 - **安装**：
   - 点击「立即更新」通过 `FileProvider` + 系统安装器安装（`ACTION_VIEW` + `application/vnd.android.package-archive`）。

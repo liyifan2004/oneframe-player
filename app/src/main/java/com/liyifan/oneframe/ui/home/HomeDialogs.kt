@@ -1,9 +1,9 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、verticalScroll、imePadding、键盘选项/动作）、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、platform.LocalFocusManager、semantics（liveRegion/heading）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals.home_* 首页资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（appColors、Spacing）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）；焦点控件复用 ui.components 的 AppTextButton
-[OUTPUT]: 导出 internal 可组合 ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog、FolderOrganizeConfirmDialog 与 homeMessageText
-[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹、重命名文件夹或整理文件夹请求时渲染；显示名在根目录空路径与空白路径时使用本地化根名/未命名回退名；移除确认文案说明收藏/标签/隐藏记录一并移除、原文件不删除且移除后可在提示条中撤销或重新导入恢复，媒体数量取 FolderSummary.mediaCount（含隐藏条目）并使用复数资源，数量为 0 时确认按钮回退通用 home_remove_folder_confirm 文案避免出现「移除 0 项」；确认弹窗仅正文保留单一 liveRegion；重命名弹窗使用 AppOutlinedTextField 并经 errorMessage 统一错误槽展示校验与服务端错误，错误态附加 mergeDescendants polite liveRegion 播报，LocalFocusManager 在 AppAlertDialog 内容 lambda 内读取以操作弹窗窗口焦点树，首焦点经 withFrameNanos 等待并以输入框 onFocusChanged 实际焦点状态判定成功、失败重试一次并 moveFocus(Next) 兜底，校验或服务端失败时聚焦输入框，支持一键恢复默认名称，内容可滚动并 imePadding 避让键盘；整理确认弹窗统一经 AppAlertDialog 并默认聚焦取消；禁用态取消/确认文字按 enabled 取 textTertiary；AppTextButton 内文案继承共享 labelLarge 样式不显式覆盖字号字重；四个弹窗标题均带 heading 语义、支持 returnFocusRequester 归还触发控件焦点。
+[INPUT]: 依赖 Compose foundation（布局、verticalScroll、imePadding、键盘选项/动作）、Material3.Text、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、platform.LocalFocusManager、semantics（liveRegion/heading）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals.home_* 首页资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（AppSize、AppTextStyles、Spacing、appDesignPalette）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）
+[OUTPUT]: 导出 internal 可组合 DeleteFolderDialog、RenameFolderDialog、FolderOrganizeConfirmDialog 与 homeMessageText
+[POS]: ui/home 的文件夹整理与重命名弹窗层。HomeRoute 在移除文件夹、重命名文件夹或整理文件夹请求时渲染；所有弹窗经 AppAlertDialog 默认 surface 底色与 radiusCard 形状呈现，标题 heading 字阶带 heading 语义、正文 body 字阶、辅助说明 caption 字阶；显示名在根目录空路径与空白路径时使用本地化根名/未命名回退名；移除确认文案说明收藏/标签/隐藏记录一并移除、原文件不删除且移除后可在提示条中撤销或重新导入恢复，媒体数量取 FolderSummary.mediaCount（含隐藏条目）并使用复数资源，数量为 0 时确认按钮回退通用 home_remove_folder_confirm 文案避免出现「移除 0 项」；确认弹窗仅正文保留单一 liveRegion；重命名弹窗使用 AppOutlinedTextField 并经 errorMessage 统一错误槽展示校验与服务端错误，错误态附加 mergeDescendants polite liveRegion 播报，LocalFocusManager 在 AppAlertDialog 内容 lambda 内读取以操作弹窗窗口焦点树，首焦点经 withFrameNanos 等待并以输入框 onFocusChanged 实际焦点状态判定成功、失败重试一次并 moveFocus(Next) 兜底，校验或服务端失败时聚焦输入框，支持一键恢复默认名称，内容可滚动并 imePadding 避让键盘；整理确认弹窗默认聚焦取消；禁用态取消/确认文字按 enabled 取 textTertiary；AppTextButton 内文案继承共享 label 样式；弹窗支持 returnFocusRequester 归还触发控件焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
+*/
 
 package com.liyifan.oneframe.ui.home
 
@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,8 +48,9 @@ import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.folder.folderAliasErrorMessage
 import com.liyifan.oneframe.ui.theme.AppSize
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 /** 按当前语言资源解析首页消息文案。 */
 @Composable
@@ -61,58 +61,13 @@ internal fun homeMessageText(message: HomeMessage): String = if (message.args.is
 }
 
 @Composable
-internal fun ClearRecentDialog(
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    returnFocusRequester: FocusRequester? = null,
-) {
-    AppAlertDialog(
-        onDismissRequest = onDismiss,
-        initialFocus = AlertDialogInitialFocus.DISMISS,
-        returnFocusRequester = returnFocusRequester,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = appColors.surfaceElevated,
-        titleContentColor = appColors.textPrimary,
-        textContentColor = appColors.textSecondary,
-        title = {
-            Text(
-                text = stringResource(R.string.home_clear_recent_dialog_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.home_clear_recent_dialog_message),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        },
-        confirmButton = {
-            AppTextButton(onClick = onConfirm) {
-                Text(
-                    stringResource(R.string.home_clear_confirm),
-                    color = appColors.error,
-                )
-            }
-        },
-        dismissButton = {
-            AppTextButton(onClick = onDismiss) {
-                Text(
-                    stringResource(R.string.home_cancel),
-                    color = appColors.textSecondary,
-                )
-            }
-        },
-    )
-}
-
-@Composable
 internal fun DeleteFolderDialog(
     summary: FolderSummary,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     returnFocusRequester: FocusRequester? = null,
 ) {
+    val palette = appDesignPalette
     val mediaCount = summary.mediaCount
     val unnamedFolderFallback = stringResource(R.string.settings_stats_unnamed_folder)
     val displayName = if (MediaFolderTree.normalizePath(summary.folder.sourcePath).isEmpty()) {
@@ -128,14 +83,10 @@ internal fun DeleteFolderDialog(
         onDismissRequest = onDismiss,
         initialFocus = AlertDialogInitialFocus.DISMISS,
         returnFocusRequester = returnFocusRequester,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = appColors.surfaceElevated,
-        titleContentColor = appColors.textPrimary,
-        textContentColor = appColors.textSecondary,
         title = {
             Text(
                 text = stringResource(R.string.home_delete_folder_dialog_title),
-                style = MaterialTheme.typography.titleLarge,
+                style = AppTextStyles.heading,
                 modifier = Modifier.semantics { heading() },
             )
         },
@@ -147,7 +98,7 @@ internal fun DeleteFolderDialog(
                     displayName,
                     mediaCount,
                 ),
-                style = MaterialTheme.typography.bodyMedium,
+                style = AppTextStyles.body,
             )
         },
         confirmButton = {
@@ -162,7 +113,7 @@ internal fun DeleteFolderDialog(
                             mediaCount,
                         )
                     },
-                    color = appColors.error,
+                    color = palette.danger,
                 )
             }
         },
@@ -170,7 +121,7 @@ internal fun DeleteFolderDialog(
             AppTextButton(onClick = onDismiss) {
                 Text(
                     stringResource(R.string.home_cancel),
-                    color = appColors.textSecondary,
+                    color = palette.textSecondary,
                 )
             }
         },
@@ -185,6 +136,7 @@ internal fun RenameFolderDialog(
     onDismiss: () -> Unit,
     returnFocusRequester: FocusRequester? = null,
 ) {
+    val palette = appDesignPalette
     var name by rememberSaveable(summary.folder.id) { mutableStateOf(summary.folder.name) }
     var resultError by remember(summary.folder.id) { mutableStateOf<HomeMessage?>(null) }
     val validation = FolderAliasPolicy.validateAlias(name)
@@ -214,14 +166,10 @@ internal fun RenameFolderDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         initialFocus = AlertDialogInitialFocus.NONE,
         returnFocusRequester = returnFocusRequester,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = appColors.surfaceElevated,
-        titleContentColor = appColors.textPrimary,
-        textContentColor = appColors.textSecondary,
         title = {
             Text(
                 text = stringResource(R.string.home_rename_dialog_title),
-                style = MaterialTheme.typography.titleLarge,
+                style = AppTextStyles.heading,
                 modifier = Modifier.semantics { heading() },
             )
         },
@@ -272,7 +220,7 @@ internal fun RenameFolderDialog(
                     errorMessage = errorMessage,
                     label = stringResource(R.string.home_rename_label),
                     placeholder = stringResource(R.string.home_rename_placeholder),
-                    textStyle = MaterialTheme.typography.bodyMedium,
+                    textStyle = AppTextStyles.body,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(
                         onDone = {
@@ -288,8 +236,8 @@ internal fun RenameFolderDialog(
                 Spacer(Modifier.height(Spacing.s8))
                 Text(
                     text = stringResource(R.string.home_rename_helper),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
+                    style = AppTextStyles.caption,
+                    color = palette.textTertiary,
                 )
                 val unnamedFolderFallback = stringResource(R.string.settings_stats_unnamed_folder)
                 val defaultFolderName = FolderAliasPolicy.displayName(
@@ -311,7 +259,7 @@ internal fun RenameFolderDialog(
                     ) {
                         Text(
                             text = stringResource(R.string.home_rename_use_default),
-                            color = if (busy) appColors.textTertiary else appColors.accent,
+                            color = if (busy) palette.textTertiary else palette.accent,
                         )
                     }
                 }
@@ -327,7 +275,7 @@ internal fun RenameFolderDialog(
                     text = stringResource(
                         if (busy) R.string.home_rename_saving else R.string.home_rename_save,
                     ),
-                    color = if (canSubmit) appColors.accent else appColors.textTertiary,
+                    color = if (canSubmit) palette.accent else palette.textTertiary,
                 )
             }
         },
@@ -339,7 +287,7 @@ internal fun RenameFolderDialog(
             ) {
                 Text(
                     stringResource(R.string.home_cancel),
-                    color = if (busy) appColors.textTertiary else appColors.textSecondary,
+                    color = if (busy) palette.textTertiary else palette.textSecondary,
                 )
             }
         },
@@ -355,25 +303,22 @@ internal fun FolderOrganizeConfirmDialog(
     onDismiss: () -> Unit,
     returnFocusRequester: FocusRequester? = null,
 ) {
+    val palette = appDesignPalette
     AppAlertDialog(
         onDismissRequest = onDismiss,
         initialFocus = AlertDialogInitialFocus.DISMISS,
         returnFocusRequester = returnFocusRequester,
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = appColors.surfaceElevated,
-        titleContentColor = appColors.textPrimary,
-        textContentColor = appColors.textSecondary,
         title = {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = AppTextStyles.heading,
                 modifier = Modifier.semantics { heading() },
             )
         },
         text = {
             Text(
                 text = message,
-                style = MaterialTheme.typography.bodyMedium,
+                style = AppTextStyles.body,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
@@ -384,7 +329,7 @@ internal fun FolderOrganizeConfirmDialog(
             ) {
                 Text(
                     text = confirmLabel,
-                    color = appColors.accent,
+                    color = palette.accent,
                 )
             }
         },
@@ -395,7 +340,7 @@ internal fun FolderOrganizeConfirmDialog(
             ) {
                 Text(
                     text = stringResource(R.string.home_cancel),
-                    color = appColors.textSecondary,
+                    color = palette.textSecondary,
                 )
             }
         },

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、ComponentActivity、performKeyInput、pressKey、assertIsFocused/assertIsNotFocused、SemanticsMatcher、hasText/hasClickAction、onRoot、performClick）、CompositionLocalProvider、LocalInputModeManager/InputModeManager/InputMode.Keyboard、ui.input.key.Key、OneFrameTheme、ui.components（AppPrimaryButton、AppTextButton、AppAlertDialog、AlertDialogInitialFocus、rememberInitialScreenFocusRequester）
-[OUTPUT]: 导出 TvFocusTest（首焦点落在首个操作、D-pad 上下方向键在列表间移动焦点、D-pad 中心键激活聚焦按钮、二级弹窗打开后聚焦确认按钮且关闭归还触发按钮焦点，4 个 TV/遥控器焦点仪器测试）
-[POS]: androidTest 的 TV 焦点与遥控器按键套件。经 ComponentActivity 宿主与 Keyboard 输入模式提供确定性键盘/TV 语义，验证共享初始焦点辅助、方向遍历、按键激活与 AppAlertDialog 焦点归还。
+[INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、ComponentActivity、performKeyInput、pressKey、assertIsFocused/assertIsNotFocused、SemanticsMatcher、hasText/hasClickAction、onRoot、performClick）、InstrumentationRegistry、UiDevice、Before、CompositionLocalProvider、LocalInputModeManager/InputModeManager/InputMode.Keyboard、ui.input.key.Key、OneFrameTheme、ui.components（AppPrimaryButton、AppTextButton、AppAlertDialog、AlertDialogInitialFocus、rememberInitialScreenFocusRequester）
+[OUTPUT]: 导出 TvFocusTest（首焦点落在首个操作、D-pad 上下方向键在列表间移动焦点、D-pad 中心键激活聚焦按钮、二级弹窗打开后聚焦确认按钮且关闭归还触发按钮焦点，4 个 TV/遥控器焦点仪器测试；每个用例前先唤醒屏幕、解除锁屏并收起通知栏，等待焦点失败时附带设备取证）
+[POS]: androidTest 的 TV 焦点与遥控器按键套件。经 ComponentActivity 宿主与 Keyboard 输入模式提供确定性键盘/TV 语义，验证共享初始焦点辅助、方向遍历、按键激活与 AppAlertDialog 焦点归还；用例显式建立窗口焦点前提，不依赖模拟器 ambient 状态；等待焦点失败时附带焦点窗口、顶层 Activity 与 logcat 尾部取证。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,6 +41,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -48,12 +50,23 @@ import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
 class TvFocusTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    /** 唤醒屏幕、解除锁屏并收起通知栏：息屏或通知栏持有窗口焦点时，弹层拿不到窗口焦点，初始焦点不会落下。 */
+    @Before
+    fun ensureInteractiveDevice() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.wakeUp()
+        device.executeShellCommand("wm dismiss-keyguard")
+        device.executeShellCommand("cmd statusbar collapse")
+        device.waitForIdle()
+    }
 
     @Test
     fun initial_focus_lands_on_first_action() {
@@ -198,12 +211,43 @@ class TvFocusTest {
     }
 
     private fun awaitFocused(matcher: SemanticsMatcher) {
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodes(matcher).fetchSemanticsNodes().any { node ->
-                node.config.getOrNull(SemanticsProperties.Focused) == true
+        try {
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                composeRule.onAllNodes(matcher).fetchSemanticsNodes().any { node ->
+                    node.config.getOrNull(SemanticsProperties.Focused) == true
+                }
             }
+            composeRule.onNode(matcher).assertIsFocused()
+        } catch (failure: Throwable) {
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            throw AssertionError("${failure.message}\n${deviceStateDump(device)}", failure)
         }
-        composeRule.onNode(matcher).assertIsFocused()
+    }
+
+    /** 失败取证：当前焦点窗口、锁屏状态、顶层 Activity 与 logcat 尾部（崩溃、ANR、与本应用相关的窗口日志）。 */
+    private fun deviceStateDump(device: UiDevice): String {
+        fun lines(command: String): List<String> = device.executeShellCommand(command).lineSequence().toList()
+        fun List<String>.matching(vararg keys: String): List<String> = filter { line -> keys.any { key -> line.contains(key) } }.map { line -> line.take(300) }
+        return buildString {
+            appendLine("== focused window ==")
+            lines("dumpsys window")
+                .matching("mCurrentFocus", "mFocusedApp", "mDreamingLockscreen", "mShowingLockscreen")
+                .takeLast(6).forEach(::appendLine)
+            appendLine("== top activity ==")
+            lines("dumpsys activity activities")
+                .matching("topResumedActivity", "mResumedActivity")
+                .take(4).forEach(::appendLine)
+            appendLine("== events (anr / crash / process) ==")
+            lines("logcat -d -b events -t 400")
+                .matching("am_anr", "am_crash", "am_proc_died")
+                .takeLast(20).forEach(::appendLine)
+            appendLine("== crash buffer (tail) ==")
+            lines("logcat -d -b crash -t 40").takeLast(20).forEach(::appendLine)
+            appendLine("== main (oneframe / ANR / FATAL) ==")
+            lines("logcat -d -t 1500")
+                .matching("oneframe", "ANR", "FATAL", "AndroidRuntime", "not responding")
+                .takeLast(40).forEach(::appendLine)
+        }
     }
 
     private fun hasNode(matcher: SemanticsMatcher): Boolean = composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()

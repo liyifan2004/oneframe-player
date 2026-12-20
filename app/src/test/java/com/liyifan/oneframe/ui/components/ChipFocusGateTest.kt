@@ -195,7 +195,7 @@ class ChipFocusGateTest {
     }
 
     @Test
-    fun favorites_filter_row_wraps_and_history_filter_row_scrolls() {
+    fun favorites_filter_row_wraps_and_history_filter_row_wraps() {
         val favorites = codeOnly("ui/favorites/FavoritesComponents.kt")
         assertTrue(
             "收藏筛选行必须经 FlowRow 换行并保留相邻可点控件 8dp 间距",
@@ -211,10 +211,16 @@ class ChipFocusGateTest {
         assertTrue("收藏筛选行不得保留窄条横向滑动", !favorites.contains("horizontalScroll"))
         val history = codeOnly("ui/history/HistoryFilterControls.kt")
         assertTrue(
-            "历史筛选类型芯片必须单行横向滚动并保留 selectableGroup 语义",
-            history.contains(".horizontalScroll(rememberScrollState())") &&
+            "历史筛选类型芯片必须经 FlowRow 换行并保留 selectableGroup 语义",
+            history.contains("FlowRow(") &&
                 history.contains(".selectableGroup()") &&
-                history.contains("ChoiceChip("),
+                history.contains("ChoiceChip(") &&
+                Regex("""Arrangement\.spacedBy\(Spacing\.s8\)""").containsMatchIn(history),
+        )
+        assertTrue(
+            "历史筛选行不得再使用单行横向滚动",
+            !history.contains("horizontalScroll") &&
+                !history.contains("rememberScrollState"),
         )
     }
 

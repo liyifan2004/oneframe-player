@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle（ViewModel、viewModelScope）、android.content.Context、kotlinx.coroutines（CancellationException、CoroutineDispatcher、Dispatchers、launch、withContext）、flow（MutableStateFlow、StateFlow、asStateFlow、update）、data.AppSettingsRepository、R.string 的 settings_reset_* 资源、同包 SettingsOperationEvent 与 util（AppLog、withAppLocale）
-[OUTPUT]: 导出 SettingsResetState（confirming、resetting、events）与 SettingsResetViewModel（requestReset、confirmReset、dismissDialog、consumeEvent、clearEvents）
-[POS]: ui/settings 的恢复默认设置状态持有者。确认弹窗与重置任务在 viewModelScope + IO 调度器执行，旋转或重置应用语言触发的 Activity 重建不取消在途任务且保留 confirming/resetting 与一次性结果事件；结果文案经 applicationContext.withAppLocale() 按当前应用语言读取，事件由页面展示 Snackbar 后按 id 消费，离开页面非配置变更时清空。
+[INPUT]: 依赖 androidx.lifecycle（ViewModel、viewModelScope）、android.content.Context、kotlinx.coroutines（CancellationException、CoroutineDispatcher、Dispatchers、launch、withContext）、flow（MutableStateFlow、StateFlow、asStateFlow、update）、data.AppSettingsRepository、data.undo.UndoRepository、R.string 的 settings_reset_* 资源、同包 SettingsOperationEvent 与 util（AppLog、withAppLocale）
+[OUTPUT]: 导出 SettingsResetState（resetting、events）与 SettingsResetViewModel（reset、consumeEvent、clearEvents）
+[POS]: ui/settings 的恢复默认设置状态持有者。点击即直接执行可撤销重置：在 viewModelScope + IO 调度器调用 AppSettingsRepository.resetToDefaultsUndoable 并传入本地化摘要（成功时由 RepositoryUndoOfferSource 投递 6 秒带撤销提示），旋转或重置应用语言触发的 Activity 重建不取消在途任务且保留 resetting 与一次性结果事件；失败事件带 isFailure = true 经页面投递 DANGER 提示后按 id 消费，离开页面非配置变更时清空；结果文案经 applicationContext.withAppLocale() 按当前应用语言读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
+import com.liyifan.oneframe.data.undo.UndoRepository
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.withAppLocale
 import kotlinx.coroutines.CancellationException
@@ -25,13 +26,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal data class SettingsResetState(
-    val confirming: Boolean = false,
     val resetting: Boolean = false,
     val events: List<SettingsOperationEvent> = emptyList(),
 )
 
 internal class SettingsResetViewModel(
-    private val resetSettings: suspend () -> Boolean,
+    private val resetSettings: suspend (summary: String) -> Boolean,
     private val successMessage: () -> String,
     private val failureMessage: () -> String,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -39,15 +39,20 @@ internal class SettingsResetViewModel(
     constructor(
         context: Context,
         repository: AppSettingsRepository,
+        undoRepositoryProvider: () -> UndoRepository?,
         dispatcher: CoroutineDispatcher = Dispatchers.IO,
     ) : this(
-        resetSettings = { repository.resetToDefaults() },
-        successMessage = {
-            context.applicationContext.withAppLocale().getString(R.string.settings_reset_success)
+        resetSettings = { summary ->
+            val undoRepository = undoRepositoryProvider()
+            if (undoRepository == null) {
+                AppLog.w("SettingsResetViewModel", "缺少撤销仓库，无法执行恢复默认设置")
+                false
+            } else {
+                repository.resetToDefaultsUndoable(undoRepository, summary)
+            }
         },
-        failureMessage = {
-            context.applicationContext.withAppLocale().getString(R.string.settings_reset_failure)
-        },
+        successMessage = { context.applicationContext.withAppLocale().getString(R.string.settings_reset_success) },
+        failureMessage = { context.applicationContext.withAppLocale().getString(R.string.settings_reset_failure) },
         ioDispatcher = dispatcher,
     )
 
@@ -55,33 +60,26 @@ internal class SettingsResetViewModel(
     val state: StateFlow<SettingsResetState> = _state.asStateFlow()
     private var nextEventId = 0L
 
-    fun requestReset() {
-        val current = _state.value
-        if (current.resetting || current.confirming) return
-        _state.update { it.copy(confirming = true) }
-    }
-
-    fun dismissDialog() {
-        val current = _state.value
-        if (current.resetting || !current.confirming) return
-        _state.update { it.copy(confirming = false) }
-    }
-
-    fun confirmReset() {
-        val current = _state.value
-        if (current.resetting || !current.confirming) return
+    /** 直接执行可撤销重置；进行中忽略重复点击，成功不额外发提示（撤销提示由撤销仓库投递），失败发 DANGER 结果事件。 */
+    fun reset() {
+        if (_state.value.resetting) return
         _state.update { it.copy(resetting = true) }
         viewModelScope.launch {
+            val summary = successMessage()
             val success = try {
-                withContext(ioDispatcher) { resetSettings() }
+                withContext(ioDispatcher) { resetSettings(summary) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 AppLog.w(TAG, "恢复默认设置失败", error)
                 false
             }
-            _state.update { it.copy(confirming = false, resetting = false) }
-            emitEvent(if (success) successMessage() else failureMessage())
+            if (success) {
+                _state.update { it.copy(resetting = false) }
+                return@launch
+            }
+            val event = SettingsOperationEvent(id = nextEventId++, message = failureMessage(), isFailure = true)
+            _state.update { it.copy(resetting = false, events = it.events + event) }
         }
     }
 
@@ -93,11 +91,6 @@ internal class SettingsResetViewModel(
 
     fun clearEvents() {
         _state.update { it.copy(events = emptyList()) }
-    }
-
-    private fun emitEvent(message: String) {
-        val event = SettingsOperationEvent(id = nextEventId++, message = message)
-        _state.update { current -> current.copy(events = current.events + event) }
     }
 
     private companion object {
