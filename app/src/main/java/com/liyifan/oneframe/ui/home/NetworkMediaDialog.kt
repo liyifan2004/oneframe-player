@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、clickable、MutableInteractionSource、imePadding、键盘选项/动作、shape.RoundedCornerShape）、Material3.Text、ui.components（AppBottomSheet、AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppIconButton、AppButton、AppTextButton、AppStatusMessage、requestFocusBestEffort、moveFocusOrClear）、ui.notice（AppNotice、AppNoticeAction、AppNoticeBus）、runtime（含 withFrameNanos、DisposableEffect、SideEffect）、focus（FocusManager、FocusRequester）、draw.clip、semantics、ui.platform.LocalContext/LocalResources、ui.res.stringResource 与 R.string.home_network_* 资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）、ui.theme（appDesignPalette、AppTextStyles、AppIconSize、AppIcons、AppSpacing、Spacing、AppRadii、rememberAppFocusIndication）、同包 NetworkMediaHistoryPolicy/SharedPreferencesNetworkMediaHistoryStore/persistNetworkMediaHistorySuspending 与 kotlinx.coroutines（Dispatchers.IO、withContext、Mutex、withLock、launch、CoroutineStart、Job、ensureActive）
 [OUTPUT]: 导出 internal 可组合 NetworkMediaDialog（AppBottomSheet 底部弹层，历史删除与清空最近改走会话内撤销提示；onPlay 回传完整 NetworkMediaEntry；主链接失焦错误经 polite liveRegion 播报；编辑弹窗 IME 完成键保存并收起键盘；主表单与历史行播放带 submitting 防重与弹层关闭取消）、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes 与 internal shouldAutoFocusNetworkMediaInput
-[POS]: ui/home 的网络媒体入口底部弹层。以 visible 驱动 AppBottomSheet 宿主，主表单与历史列表在同一可滚动弹层列内呈现，历史列表用外层 Column 铺开不嵌套限高；主标题 title 字阶、历史标题 heading 字阶并带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField，校验与服务端错误统一经 errorMessage 错误槽展示与关联语义，存在错误时输入框声明 polite liveRegion 播报失焦校验失败原因；主表单与编辑弹窗链接校验错误均延迟到输入框失焦或提交/保存尝试后才展示，输入过程清除且暂不报错，保存按钮始终按实时校验禁用；编辑弹窗链接输入框 IME 完成键绑定保存（合法校验后经 persistNetworkMediaHistorySuspending 在挂起协程写盘，成功关闭并收起键盘，写盘失败回滚条目、以内联错误提示并回焦链接输入框，校验失败标记展示错误并聚焦回链接输入框）；historyStore 经 SharedPreferencesNetworkMediaHistoryStore 的懒获取 SharedPreferences 句柄在组合期不解析磁盘 XML，历史加载与所有写盘均在 IO 线程执行，写盘操作经 rememberCoroutineScope 启动并由 Mutex 串行化，挂起结果回到主线程后检查写盘结果、失败时回滚 entries 并经全局提示 AppNoticeBus 提示（编辑弹窗为内联错误），不静默吞掉；操作按钮 FlowRow 仅以 spacedBy 控制间距并随行对齐，不叠加额外 Spacer 与起始内边距；历史行编辑/收藏/删除三个图标操作使用 AppIconButton（48dp 热区、20dp 图标）并以 AppSpacing.controlGap 8dp 间距；LocalFocusManager.current 在 AppBottomSheet 内容 lambda 与编辑 AppAlertDialog 内容 lambda 内读取并经 DialogFocusManagerHolder 透传异步回焦，使 clearFocus/moveFocus 操作弹层窗口焦点树；聚焦统一经 requestFocusBestEffort + moveFocusOrClear 判定与兜底；编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，仅在弹窗首次打开时决定聚焦（TV/键盘输入始终聚焦主输入框，触屏仅首次打开且当时确无历史才聚焦；删除条目不会重复抢焦点）；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；主表单与历史行播放共用 submitting 状态（防双击重复派发，Play 按钮 loading 禁用并显示进行中），提交协程以 LAZY Job 持有并在弹层 dismissed、visible 变 false 或组合销毁时取消，写盘完成与 onPlay 前经 ensureActive 校验确保关闭后不再跳转且保留写盘失败回滚与提示；历史播放行经共享 MutableInteractionSource + rememberAppFocusIndication 绘制焦点环并带 Role.Button 与播放 onClickLabel 及 48dp 热区，播放点击触发 TAP 触觉，编辑/收藏/删除按钮 hint 为带条目标题的说明文案，支持编辑链接/标题、收藏、会话内撤销的删除（按原索引插回当前列表，已存在忽略）与直接执行的清空最近（快照整表后经全局提示提供撤销，保留收藏）；收藏行删除入口文案为「删除收藏」并保留原行为；主输入框再次播放已保存 URL 时复用原标题与媒体类型（仅新条目推导）；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/全局提示；编辑弹窗经 AppAlertDialog。
+[POS]: ui/home 的网络媒体入口底部弹层。以 visible 驱动 AppBottomSheet 宿主，主表单与历史列表在同一可滚动弹层列内呈现，历史列表用外层 Column 铺开不嵌套限高；主标题 title 字阶、历史标题 heading 字阶并带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField，校验与服务端错误统一经 errorMessage 错误槽展示与关联语义，存在错误时输入框声明 polite liveRegion 播报失焦校验失败原因；主表单与编辑弹窗链接校验错误均延迟到输入框失焦或提交/保存尝试后才展示，输入过程清除且暂不报错，保存按钮始终按实时校验禁用；编辑弹窗链接输入框 IME 完成键绑定保存（合法校验后经 persistNetworkMediaHistorySuspending 在挂起协程写盘，成功关闭并收起键盘，写盘失败回滚条目、以内联错误提示并回焦链接输入框，校验失败标记展示错误并聚焦回链接输入框）；historyStore 经 SharedPreferencesNetworkMediaHistoryStore 的懒获取 SharedPreferences 句柄在组合期不解析磁盘 XML，历史加载与所有写盘均在 IO 线程执行，写盘操作经 rememberCoroutineScope 启动并由 Mutex 串行化，挂起结果回到主线程后检查写盘结果、失败时回滚 entries 并经全局提示 AppNoticeBus 提示（编辑弹窗为内联错误），不静默吞掉；操作按钮 FlowRow 仅以 spacedBy 控制间距并随行对齐，不叠加额外 Spacer 与起始内边距；历史行编辑/收藏/删除三个图标操作使用 AppIconButton（48dp 热区、20dp 图标）并以 AppSpacing.controlGap 8dp 间距；LocalFocusManager.current 在 AppBottomSheet 内容 lambda 与编辑 AppAlertDialog 内容 lambda 内读取并经 DialogFocusManagerHolder 透传异步回焦，使 clearFocus/moveFocus 操作弹层窗口焦点树；聚焦统一经 requestFocusBestEffort + moveFocusOrClear 判定与兜底；编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，仅在弹窗首次打开时决定聚焦（TV/键盘输入始终聚焦主输入框，触屏仅首次打开且当时确无历史才聚焦；删除条目不会重复抢焦点）；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；主表单与历史行播放共用 submitting 状态（防双击重复派发，Play 按钮 loading 禁用并显示进行中），提交协程以 LAZY Job 持有并在弹层 dismissed、visible 变 false 或组合销毁时取消，写盘完成与 onPlay 前经 ensureActive 校验确保关闭后不再跳转且保留写盘失败回滚与提示；历史播放行经共享 MutableInteractionSource + rememberAppFocusIndication 绘制焦点环并带 Role.Button 与播放 onClickLabel 及 48dp 热区，播放点击触发 TAP 触觉，编辑/收藏/删除按钮 hint 为带条目标题的说明文案，支持编辑链接/标题、收藏、会话内撤销的删除（按原索引插回当前列表，已存在忽略）与先经 AppConfirmSheet 破坏性确认弹层确认再清空最近（快照整表后经全局提示提供撤销，保留收藏）；收藏行删除入口文案为「删除收藏」并保留原行为；主输入框再次播放已保存 URL 时复用原标题与媒体类型（仅新条目推导）；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/全局提示；编辑弹窗经 AppAlertDialog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -73,6 +73,9 @@ import com.liyifan.oneframe.ui.components.AppBottomSheet
 import com.liyifan.oneframe.ui.components.AppButton
 import com.liyifan.oneframe.ui.components.AppButtonOptions
 import com.liyifan.oneframe.ui.components.AppButtonVariant
+import com.liyifan.oneframe.ui.components.AppConfirmSheet
+import com.liyifan.oneframe.ui.components.AppConfirmSheetOptions
+import com.liyifan.oneframe.ui.components.AppConfirmSheetTexts
 import com.liyifan.oneframe.ui.components.AppIconButton
 import com.liyifan.oneframe.ui.components.AppIconButtonOptions
 import com.liyifan.oneframe.ui.components.AppMessageSeverity
@@ -172,6 +175,7 @@ internal fun NetworkMediaDialog(
     var limitNotice by rememberSaveable { mutableStateOf<String?>(null) }
     var editingEntryUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var editingTriggerRequester by remember { mutableStateOf<FocusRequester?>(null) }
+    var showClearRecentConfirm by rememberSaveable { mutableStateOf(false) }
     val editingEntry = editingEntryUrl?.let { url ->
         entries.firstOrNull { entry -> NetworkMediaHistoryPolicy.urlKey(entry.url) == NetworkMediaHistoryPolicy.urlKey(url) }
     }
@@ -525,7 +529,7 @@ internal fun NetworkMediaDialog(
                             if (hasRecent) {
                                 AppButton(
                                     text = stringResource(R.string.home_network_clear_recent),
-                                    onClick = clearRecent,
+                                    onClick = { showClearRecentConfirm = true },
                                     variant = AppButtonVariant.Destructive,
                                 )
                             }
@@ -596,6 +600,22 @@ internal fun NetworkMediaDialog(
                 }
             }
         }
+    }
+    if (showClearRecentConfirm) {
+        AppConfirmSheet(
+            texts = AppConfirmSheetTexts(
+                title = stringResource(R.string.home_network_clear_recent_confirm_title),
+                message = stringResource(R.string.home_network_clear_recent_confirm_message),
+                confirmText = stringResource(R.string.home_network_clear_recent),
+                dismissText = stringResource(R.string.home_cancel),
+            ),
+            onConfirm = {
+                showClearRecentConfirm = false
+                clearRecent()
+            },
+            onDismiss = { showClearRecentConfirm = false },
+            options = AppConfirmSheetOptions(destructive = true),
+        )
     }
     editingEntry?.let { original ->
         var editUrl by rememberSaveable(original.url) { mutableStateOf(original.url) }

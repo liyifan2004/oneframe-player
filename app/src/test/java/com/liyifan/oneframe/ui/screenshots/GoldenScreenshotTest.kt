@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、cancelAndJoinScope、cancelViewModelScopeAndJoin）、kotlinx.coroutines（CoroutineScope、Dispatchers.Main、SupervisorJob、launch）、kotlinx-coroutines-test.UnconfinedTestDispatcher、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
-[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 112 张 golden 截图）
+[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 116 张 golden 截图）
 [POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（浅色默认无标记、深色带 _dark，12 组合矩阵带 mode_accent）、宽度与字体倍率；播放页夹具传入已导入文件夹名以覆盖含文件夹名的路径行与根目录音频路径。截图用的 SearchViewModel 与其仓库外部作用域注入共享 TestCoroutineScheduler 的 UnconfinedTestDispatcher 保持同步渲染，用例结束前在主线程协程发起 viewModelScope 与外部作用域取消并等待完成，循环 idle Robolectric 主线程消息避免 runBlocking 阻塞死锁。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -38,6 +38,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
@@ -100,6 +101,9 @@ import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appDesignPalette
+import com.liyifan.oneframe.ui.update.UpdateStatusBanner
+import com.liyifan.oneframe.update.UpdateGlobalBannerKind
+import com.liyifan.oneframe.update.UpdateUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -237,6 +241,70 @@ class GoldenScreenshotTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun capture_update_banner_states() {
+        var kind by mutableStateOf(UpdateGlobalBannerKind.DOWNLOADING)
+        var uiState by mutableStateOf(
+            UpdateUiState(
+                currentVersionName = "0.11.4",
+                availableVersionName = "0.11.5",
+                downloading = true,
+                downloadProgress = 0.23f,
+            ),
+        )
+        val lightAppearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)
+        val darkAppearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)
+        var appearance by mutableStateOf(darkAppearance)
+        composeRule.setContent {
+            OneFrameTheme(appearance = appearance, fontScale = 1f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(appColors.background)
+                        .padding(horizontal = AppSpacing.screenHorizontal, vertical = 56.dp),
+                ) {
+                    UpdateStatusBanner(
+                        kind = kind,
+                        state = uiState,
+                        onRetry = {},
+                        onInstall = {},
+                        onDownloadOnMobile = {},
+                        onCancelAutoDownload = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+        fun captureBanner(name: String, newKind: UpdateGlobalBannerKind, state: UpdateUiState, newAppearance: AppAppearance) {
+            composeRule.runOnUiThread {
+                kind = newKind
+                uiState = state
+                appearance = newAppearance
+            }
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(filePath = name, roborazziOptions = roborazziOptions)
+        }
+        val downloading = UpdateUiState(
+            currentVersionName = "0.11.4",
+            availableVersionName = "0.11.5",
+            downloading = true,
+            downloadProgress = 0.23f,
+        )
+        val waitingWifi = UpdateUiState(
+            currentVersionName = "0.11.4",
+            availableVersionName = "0.11.5",
+            waitingForWifi = true,
+        )
+        val ready = UpdateUiState(
+            currentVersionName = "0.11.4",
+            readyVersionName = "0.11.5",
+        )
+        captureBanner("update_banner_downloading_dark_w400dp.png", UpdateGlobalBannerKind.DOWNLOADING, downloading, darkAppearance)
+        captureBanner("update_banner_downloading_light_w400dp.png", UpdateGlobalBannerKind.DOWNLOADING, downloading, lightAppearance)
+        captureBanner("update_banner_waiting_wifi_dark_w400dp.png", UpdateGlobalBannerKind.WAITING_WIFI, waitingWifi, darkAppearance)
+        captureBanner("update_banner_ready_dark_w400dp.png", UpdateGlobalBannerKind.READY_SUSPENDED, ready, darkAppearance)
     }
 
     private fun captureScreenMatrix(widthDp: Int) {

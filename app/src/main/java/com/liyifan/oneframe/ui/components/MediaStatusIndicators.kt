@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（border、background、clickable、clip、布局 FlowRow/Box/Row/Spacer/padding/size/width/widthIn）、Material3（Icon、MaterialTheme、Text、minimumInteractiveComponentSize）、语义（Role、contentDescription、semantics）、runtime.Composable、ui.res.stringResource、R.string 的 media_* 与 components_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（tabular、AppComponentTokens、AppIconSize、AppIcons、AppRadii、AppTextStyles、Spacing、appDesignPalette）与同包 HapticTier、LocalAppHaptics
-[OUTPUT]: 导出 WatchStatusBadge（micro 等宽单行徽标：已完看 Check + accentSoft/onAccentSoft，播放中仅文本 + surfaceSunken/textPrimary，不借 PlayArrow）、MediaTagChips（accentSoft/onAccentSoft 标签芯片、Sell 标签图标与最多 2 个标签 +N、FlowRow 窄列自动换行、点击 tap 触觉）、watchStatusLabel 可组合函数与 internal resolveWatchStatusBadgeStatus 纯规则（均接受可选 lastPlayedAt 委托 MediaWatchStatusPolicy）
-[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「播放中 N%/已播完」等宽数字徽标与最多 2 个自定义标签：未看为默认态由 resolveWatchStatusBadgeStatus 返回 null 不渲染徽标以降低视觉噪音；已完看使用 accentSoft 容器 + onAccentSoft 文字与 Check 图标；播放中为 surfaceSunken + textPrimary 纯文本，不再借 PlayArrow 表达状态；非交互状态徽标仅用底色 + 图标不描边；可点击标签与添加入口保留 borderControl 1dp 描边标识可操作性；徽标文字统一 micro 字阶单行 Ellipsis；标签行经 FlowRow 在窄列换行不裁切；可点击标签的 onClickLabel 说明「编辑标签：{标签名}」，已有标签时添加入口使用 AppIcons.Add 图标且可访问名称为「添加标签」，外层热区 ≥48dp 且相邻可点控件间距 8dp。
+[OUTPUT]: 导出 WatchStatusBadge（micro 等宽单行徽标：已完看 Check + accentSoft/onAccentSoft，播放中仅文本 + surfaceSunken/textPrimary，不借 PlayArrow）、MediaTagChips（surfaceSunken/textSecondary 中性标签芯片、Sell 标签图标与最多 2 个标签 +N、FlowRow 窄列自动换行、点击 tap 触觉）、watchStatusLabel 可组合函数与 internal resolveWatchStatusBadgeStatus 纯规则（均接受可选 lastPlayedAt 委托 MediaWatchStatusPolicy）
+[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「播放中 N%/已播完」等宽数字徽标与最多 2 个自定义标签：未看为默认态由 resolveWatchStatusBadgeStatus 返回 null 不渲染徽标以降低视觉噪音；已完看使用中性 surfaceSunken 容器 + textPrimary 文字与 Check 图标；播放中为 surfaceSunken + textPrimary 纯文本，不再借 PlayArrow 表达状态；非交互状态徽标仅用底色 + 图标不描边；可点击标签与添加入口保留 borderControl 1dp 描边标识可操作性；徽标文字统一 micro 字阶单行 Ellipsis；标签行经 FlowRow 在窄列换行不裁切；可点击标签的 onClickLabel 说明「编辑标签：{标签名}」，已有标签时添加入口使用 AppIcons.Add 图标且可访问名称为「添加标签」，外层热区 ≥48dp 且相邻可点控件间距 8dp。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -83,12 +83,12 @@ fun WatchStatusBadge(
     val status = resolveWatchStatusBadgeStatus(positionMs, durationMs, lastPlayedAt) ?: return
     val label = watchStatusLabel(positionMs, durationMs, lastPlayedAt)
     val container = when (status) {
-        MediaWatchStatus.WATCHED -> palette.accentSoft
+        MediaWatchStatus.WATCHED -> palette.surfaceSunken
         MediaWatchStatus.IN_PROGRESS -> palette.surfaceSunken
         MediaWatchStatus.UNWATCHED -> return
     }
     val content = when (status) {
-        MediaWatchStatus.WATCHED -> palette.onAccentSoft
+        MediaWatchStatus.WATCHED -> palette.textPrimary
         MediaWatchStatus.IN_PROGRESS -> palette.textPrimary
         MediaWatchStatus.UNWATCHED -> return
     }
@@ -147,7 +147,7 @@ fun MediaTagChips(
                 Row(
                     modifier = Modifier
                         .clip(shape)
-                        .background(palette.accentSoft)
+                        .background(palette.surfaceSunken)
                         .widthIn(max = AppComponentTokens.BadgeMaxWidth)
                         .padding(horizontal = Spacing.s4, vertical = AppComponentTokens.BadgePaddingVertical),
                     verticalAlignment = Alignment.CenterVertically,
@@ -155,14 +155,14 @@ fun MediaTagChips(
                     Icon(
                         imageVector = AppIcons.Sell,
                         contentDescription = null,
-                        tint = palette.onAccentSoft,
+                        tint = palette.textSecondary,
                         modifier = Modifier.size(AppIconSize.inline),
                     )
                     Spacer(Modifier.width(AppComponentTokens.BadgeContentGap))
                     Text(
                         text = tag.name,
                         style = AppTextStyles.micro,
-                        color = palette.onAccentSoft,
+                        color = palette.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

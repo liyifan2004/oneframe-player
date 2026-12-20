@@ -59,11 +59,11 @@ class AppFocusDefaultsTest {
     fun app_radii_and_shapes_share_the_new_radius_ladder() {
         assertEquals(8.dp, AppRadii.small)
         assertEquals(12.dp, AppRadii.control)
-        assertEquals(18.dp, AppRadii.card)
+        assertEquals(16.dp, AppRadii.card)
         assertEquals(24.dp, AppRadii.sheet)
         assertEquals(RoundedCornerShape(8.dp), AppShapes.extraSmall)
         assertEquals(RoundedCornerShape(12.dp), AppShapes.small)
-        assertEquals(RoundedCornerShape(18.dp), AppShapes.medium)
+        assertEquals(RoundedCornerShape(16.dp), AppShapes.medium)
         assertEquals(RoundedCornerShape(24.dp), AppShapes.large)
         assertEquals(RoundedCornerShape(24.dp), AppShapes.extraLarge)
         assertEquals(AppRadii.small, AppComponentTokens.ShapeCornerRadiusExtraSmall)

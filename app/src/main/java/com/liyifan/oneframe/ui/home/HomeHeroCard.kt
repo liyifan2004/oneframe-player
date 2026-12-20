@@ -1,12 +1,13 @@
 /*
 [INPUT]: 依赖 Compose foundation（Brush/布局/FlowRow）、Material3（Icon、Text）、ui.platform.LocalDensity、ui.res.stringResource 与 R.string.home_* 资源；依赖同包 ContinueCardState、WIDE_HERO_ASPECT_RATIO、wideHeroMinHeight、heroProgressStacksVertically；依赖 ui.components（MediaThumbnail、PlaybackProgressBar、AppIconButton、AppIconButtonOptions、AppClickableSurface）、ui.formatDuration、ui.theme（AppRadii、Spacing、AppSpacing、AppComponentTokens、AppIconSize、AppIcons、AppHomeLayout、AppLayout、AppTextStyles、AppTransparent、MediaOverlayTokens、tabular）、data.progressFraction 与 domain.MediaItemEntity
 [OUTPUT]: 导出 internal 可组合 ContinueHeroCard；文件内私有可组合 HeroPrimaryButton
-[POS]: ui/home 的继续观看 Hero 卡片。展示当前主媒体封面与四段渐变遮罩、继续观看/接下来观看标签、display 字阶标题与 caption 等宽数字观看进度（大字号 ≥1.3× 改为上下两行）、主播放按钮与可选的下一项次级按钮；宽屏 ≥840dp 经 BoxWithConstraints 以可用宽与 AppLayout.bannerMaxWidth 限制并按 maxOf(w / 16:9, wideHeroMinHeight(fontScale)) 显式定高；卡片圆角与按钮圆角取 AppRadii.card / AppRadii.control；封面经 MediaThumbnail 隐藏占位图标（showPlaceholderIcon=false）直接露出生成封面；目录按钮为带必填 hint 的 AppIconButton（overlayTextPrimary 图标色），主按钮接收 primaryActionModifier 供初始焦点直达，次级按钮取 AppTransparent 底与 overlayText 文字，按钮图标 16dp。
+[POS]: ui/home 的继续观看 Hero 卡片。展示当前主媒体封面与四段渐变遮罩、继续观看/接下来观看标签、display 字阶标题与 caption 等宽数字观看进度（大字号 ≥1.3× 改为上下两行）、主播放按钮与可选的下一项次级按钮；宽屏 ≥840dp 经 BoxWithConstraints 以可用宽与 AppLayout.bannerMaxWidth 限制并按 maxOf(w / 16:9, wideHeroMinHeight(fontScale)) 显式定高；卡片圆角与按钮圆角取 AppRadii.card / AppRadii.control；封面经 MediaThumbnail 隐藏占位图标（showPlaceholderIcon=false）直接露出生成封面；目录按钮为带必填 hint 的 AppIconButton（overlayTextPrimary 图标色），主按钮使用主题 accent 实底 + onAccent 文字与 12dp 圆角并接收 primaryActionModifier 供初始焦点直达，次级按钮取 AppTransparent 底 + 1dp OverlayHairline 描边与 overlayText 文字，按钮图标 16dp。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
 
 package com.liyifan.oneframe.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,7 @@ import com.liyifan.oneframe.data.progressFraction
 import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppIconButton
 import com.liyifan.oneframe.ui.components.AppIconButtonOptions
+import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
 import com.liyifan.oneframe.ui.formatDuration
@@ -57,6 +59,7 @@ import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.AppTransparent
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -258,6 +261,10 @@ internal fun ContinueHeroCard(
                                 shape = secondaryButtonShape,
                                 color = AppTransparent,
                                 contentColor = MediaOverlayTokens.overlayText,
+                                border = BorderStroke(
+                                    AppComponentTokens.HairlineWidth,
+                                    MediaOverlayTokens.OverlayHairline,
+                                ),
                                 focusCornerRadius = AppRadii.control,
                                 modifier = Modifier.heightIn(min = AppComponentTokens.ButtonHeight),
                             ) {
@@ -294,12 +301,14 @@ private fun HeroPrimaryButton(
     leadingIcon: ImageVector,
     modifier: Modifier = Modifier,
 ) {
+    val palette = appDesignPalette
     AppClickableSurface(
         onClick = onClick,
         shape = RoundedCornerShape(AppRadii.control),
-        color = MediaOverlayTokens.OverlayPrimaryBackground,
-        contentColor = MediaOverlayTokens.OverlayPrimaryContent,
+        color = palette.accent,
+        contentColor = palette.onAccent,
         focusCornerRadius = AppRadii.control,
+        hapticTier = HapticTier.PRIMARY,
         modifier = modifier.heightIn(min = AppComponentTokens.ButtonHeight),
     ) {
         Row(
@@ -310,14 +319,14 @@ private fun HeroPrimaryButton(
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                tint = MediaOverlayTokens.OverlayPrimaryContent,
+                tint = palette.onAccent,
                 modifier = Modifier.size(AppIconSize.inline),
             )
             Spacer(Modifier.width(Spacing.s8))
             Text(
                 text = text,
                 style = AppTextStyles.label,
-                color = MediaOverlayTokens.OverlayPrimaryContent,
+                color = palette.onAccent,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

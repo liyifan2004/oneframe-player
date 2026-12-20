@@ -180,6 +180,9 @@ object MediaOverlayTokens {
     val OverlayPrimaryBackground = Color.White
     val OverlayPrimaryContent = PlayIconInk
 
+    /** 媒体暗遮罩上次操作按钮的 1dp 发丝描边：中性半透明白，不引入强调色。 */
+    val OverlayHairline = Color.White.copy(alpha = 0.40f)
+
     /**
      * 首页继续观看 Hero 的四段黑遮罩色标（位置 0..1 → alpha），取自 scrimStrong 与 scrimDense。
      * 顶部 0.78、正文区 0.78 且自顶向下单调加深；在纯白/中灰/纯黑缩略图合成后，
