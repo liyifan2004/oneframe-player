@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 BottomSheetDefaults/ModalBottomSheet/SheetState、foundation（focusGroup、layout.Box/fillMaxWidth/imePadding）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui.focus（FocusDirection、LocalFocusManager）、ui.theme（appColors 与 controlBorder）、ui.components.appSheetWindowInsets、ui.notice.AppNoticeHost、domain（EqualizerPreset、InteractionTiming、RepeatMode、SleepTimerOption、TrackChoice）、data.MediaItemEntity、util.AppLog、同包各弹层内容组件与 kotlinx.coroutines.delay
-[OUTPUT]: 导出 internal PlayerBottomSheetHost 与五个按弹层拆分的独立宿主（PlayerVolumeSheetHost、PlayerTimerSheetHost、PlayerTracksSheetHost、PlayerQueueSheetHost、PlayerSettingsSheetHost）；音轨弹层宿主在内容组合时订阅授权目录状态流
-[POS]: ui/player 弹层层级的宿主集合。PlayerBottomSheetHost 统一 surface 底、extraLarge 圆角、controlBorder 拖拽条（与首页网络媒体及标签弹层一致）与 appSheetWindowInsets，内容包裹 focusGroup 与 imePadding，并在同一弹层内容 Box 内以 matchParentSize 叠放默认参数的 AppNoticeHost()（controller 取 LocalAppNoticeController.current、undoOfferSource 取 UndoOfferSource.None，撤销来源只由根部唯一宿主消费；根宿主投出的 AppNotice 含撤销动作经控制器同时出现在两个窗口，弹层窗口那份可见可点且 TV/键盘可聚焦），显式关闭先以 sheetState.hide() 播放动画再移出组合，仅在 TV/键盘输入下打开后聚焦首个可操作控件（触屏不请求焦点，失败按 InteractionTiming.SheetInitialFocusRetryDelayMs 重试一次并记录日志）；五个独立宿主只接收本弹层数据 provider 与回调；音轨弹层宿主额外透传外挂字幕编码/偏移、切换失败回调与目录授权自动匹配回调，provider 仅在渲染期间读取；倍速与亮度不再拥有独立弹层，播放速度与亮度内联在 PlayerSettingsSheetHost 的播放设置面板中。
+[OUTPUT]: 导出 internal PlayerBottomSheetHost 与六个按弹层拆分的独立宿主（PlayerVolumeSheetHost、PlayerTimerSheetHost、PlayerTracksSheetHost、PlayerQueueSheetHost、PlayerSettingsSheetHost、PlayerSpeedSheetHost）；音轨弹层宿主在内容组合时订阅授权目录状态流
+[POS]: ui/player 弹层层级的宿主集合。PlayerBottomSheetHost 统一 surface 底、extraLarge 圆角、controlBorder 拖拽条（与首页网络媒体及标签弹层一致）与 appSheetWindowInsets，内容包裹 focusGroup 与 imePadding，并在同一弹层内容 Box 内以 matchParentSize 叠放默认参数的 AppNoticeHost()（controller 取 LocalAppNoticeController.current、undoOfferSource 取 UndoOfferSource.None，撤销来源只由根部唯一宿主消费；根宿主投出的 AppNotice 含撤销动作经控制器同时出现在两个窗口，弹层窗口那份可见可点且 TV/键盘可聚焦），显式关闭先以 sheetState.hide() 播放动画再移出组合，仅在 TV/键盘输入下打开后聚焦首个可操作控件（触屏不请求焦点，失败按 InteractionTiming.SheetInitialFocusRetryDelayMs 重试一次并记录日志）；五个独立宿主只接收本弹层数据 provider 与回调；音轨弹层宿主额外透传外挂字幕编码/偏移、切换失败回调与目录授权自动匹配回调，provider 仅在渲染期间读取；倍速拥有只负责调速的 PlayerSpeedSheetHost 独立弹层；亮度内联在 PlayerSettingsSheetHost 的播放设置面板中。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -267,4 +267,19 @@ internal fun PlayerSettingsSheetHost(
     content: @Composable () -> Unit,
 ) {
     PlayerBottomSheetHost(visible, sheetState, onSettingsDismiss, content)
+}
+
+@Composable
+internal fun PlayerSpeedSheetHost(
+    visible: Boolean,
+    sheetState: SheetState,
+    state: PlayerSpeedSheetState,
+) {
+    PlayerBottomSheetHost(visible, sheetState, state.onSpeedDismiss) {
+        PlayerSpeedSheetContent(
+            currentSpeed = state.currentSpeed(),
+            onSpeedPreview = state.onSpeedPreview,
+            onSpeedCommit = state.onSpeedCommit,
+        )
+    }
 }

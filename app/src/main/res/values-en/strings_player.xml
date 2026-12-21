@@ -386,7 +386,10 @@
     <string name="player_settings_section_gesture">Gestures</string>
     <string name="player_settings_section_other">Other</string>
     <string name="player_settings_speed_current">Current speed</string>
-    <string name="player_settings_speed_current_desc">Drag to change playback speed, 0.25x–4x</string>
+    <string name="player_settings_speed_current_desc">Tap to open the speed panel, 0.25×–4.0×</string>
+    <string name="player_speed_step_decrease">Decrease speed by 0.05×</string>
+    <string name="player_speed_step_increase">Increase speed by 0.05×</string>
+    <string name="player_speed_reset_one">Reset to 1.0×</string>
     <string name="player_settings_speed_preserve_pitch">Preserve pitch</string>
     <string name="player_settings_speed_preserve_pitch_desc">Keep the original pitch when changing speed; turn off to let pitch follow speed</string>
     <string name="player_settings_gesture_step_seek_title">Press and hold after tap to step seek</string>

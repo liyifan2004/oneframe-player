@@ -1,23 +1,32 @@
 /*
-[INPUT]: 依赖 Compose runtime（Composable、getValue、mutableFloatStateOf、remember、setValue）、ui.res.stringResource、domain（AppSettings、PlaybackSpeedPolicy、SpeedApplyScope）、ui.components.AppSliderOptions、同包 PlayerSettingsSection、PlayerSettingsDivider、PlayerSettingsSliderRow、PlayerSettingsSegmentedRow、PlayerSettingsSwitchRow 与 R.string 的 player_playback_speed、player_settings_speed_*、player_speed_slider_description、settings_speed_scope_* 资源
-[OUTPUT]: 导出 internal 可组合 PlayerSpeedSection（播放设置面板的播放速度分区：当前倍速滑杆、倍速生效范围分段与保持音高开关）
-[POS]: ui/player 播放设置面板的首个分区 PlayerSettingsSpeedSection，由 PlayerSettingsSheetContent 调用。倍速生效范围只在播放设置面板出现；滑杆沿用 PlaybackSpeedPolicy 范围与预设吸附，松手提交回调。
+[INPUT]: 依赖 Compose foundation.layout（Row、Spacer、size、width）、Material3.Icon/Text、runtime.Composable、ui（Alignment、Modifier、res.stringResource、semantics.heading/semantics）、domain（AppSettings、PlaybackSpeedPolicy、SpeedApplyScope）、ui.components.AppIcons、ui.theme（AppIconSize、AppSpacing、AppTextStyles、appDesignPalette、tabular）、同包 PlayerSettingsSection、PlayerSettingsDivider、PlayerSettingsRowFrame、PlayerSettingsRowSlots、PlayerSettingsRowClick、PlayerSettingsSegmentedRow、PlayerSettingsSwitchRow 与 R.string 的 player_playback_speed、player_settings_speed_current、player_settings_speed_current_desc、player_settings_speed_preserve_pitch、settings_speed_scope_* 资源
+[OUTPUT]: 导出 internal 可组合 PlayerSpeedSection（播放设置面板的播放速度分区：当前倍速入口行、倍速生效范围分段与保持音高开关）
+[POS]: ui/player 播放设置面板的首个分区 PlayerSettingsSpeedSection，由 PlayerSettingsSheetContent 调用。当前倍速行点击经 onOpenSpeedSheet 打开倍速专属面板，滑杆与精细微调只在面板内；倍速生效范围与保持音高仍留在本分区。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.SpeedApplyScope
-import com.liyifan.oneframe.ui.components.AppSliderOptions
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.appDesignPalette
+import com.liyifan.oneframe.ui.theme.tabular
 
 @Composable
 internal fun PlayerSpeedSection(
@@ -25,8 +34,6 @@ internal fun PlayerSpeedSection(
     settings: AppSettings,
     callbacks: PlayerSettingsCallbacks,
 ) {
-    var draftSpeed by remember(currentSpeed) { mutableFloatStateOf(currentSpeed) }
-    val sliderDescription = stringResource(R.string.player_speed_slider_description)
     val scopeDescription = stringResource(
         if (settings.speedScope == SpeedApplyScope.CURRENT_MEDIA) {
             R.string.settings_speed_scope_current_subtitle
@@ -35,23 +42,9 @@ internal fun PlayerSpeedSection(
         },
     )
     PlayerSettingsSection(title = stringResource(R.string.player_playback_speed)) {
-        PlayerSettingsSliderRow(
-            spec = PlayerSettingsSliderSpec(
-                title = stringResource(R.string.player_settings_speed_current),
-                description = stringResource(R.string.player_settings_speed_current_desc),
-                valueLabel = PlaybackSpeedPolicy.format(draftSpeed),
-                value = draftSpeed,
-                options = AppSliderOptions(
-                    valueRange = PlaybackSpeedPolicy.MIN_SPEED..PlaybackSpeedPolicy.MAX_SPEED,
-                    contentDescription = sliderDescription,
-                    onValueChangeFinished = { callbacks.onSpeedCommit(draftSpeed) },
-                ),
-            ),
-            onValueChange = { raw ->
-                val snapped = PlaybackSpeedPolicy.snapToPreset(raw)
-                draftSpeed = snapped
-                callbacks.onSpeedPreview(snapped)
-            },
+        SpeedEntryRow(
+            speedLabel = PlaybackSpeedPolicy.formatDisplay(currentSpeed),
+            onOpenSpeedSheet = callbacks.onOpenSpeedSheet,
         )
         PlayerSettingsDivider()
         PlayerSettingsSegmentedRow(
@@ -78,4 +71,40 @@ internal fun PlayerSpeedSection(
             onCheckedChange = callbacks.onPreservePitchChange,
         )
     }
+}
+
+@Composable
+private fun SpeedEntryRow(
+    speedLabel: String,
+    onOpenSpeedSheet: () -> Unit,
+) {
+    val palette = appDesignPalette
+    val entryTitle = stringResource(R.string.player_settings_speed_current)
+    PlayerSettingsRowFrame(
+        title = entryTitle,
+        description = stringResource(R.string.player_settings_speed_current_desc),
+        click = PlayerSettingsRowClick(
+            onClick = onOpenSpeedSheet,
+            onClickLabel = entryTitle,
+            stateDescription = speedLabel,
+        ),
+        slots = PlayerSettingsRowSlots(
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = speedLabel,
+                        style = AppTextStyles.item.tabular(),
+                        color = palette.textPrimary,
+                    )
+                    Spacer(Modifier.width(AppSpacing.controlGap))
+                    Icon(
+                        imageVector = AppIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = palette.textTertiary,
+                        modifier = Modifier.size(AppIconSize.control),
+                    )
+                }
+            },
+        ),
+    )
 }

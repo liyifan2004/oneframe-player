@@ -174,7 +174,8 @@ internal fun PlayerScreenLayout(
         ui.timerSheetVisible ||
         ui.tracksSheetVisible ||
         ui.queueSheetVisible ||
-        ui.settingsSheetVisible
+        ui.settingsSheetVisible ||
+        ui.speedSheetVisible
     // 底部弹层与标签弹层共享同一模态可见状态：统一驱动自动隐藏、系统栏、字幕安全区、HUD 与表面重建。
     val modalVisible = anySheetVisible || tagDialogVisible
     val surfaceHost = remember { PlayerSurfaceHost() }

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.PlaybackSpeedPolicy
-[OUTPUT]: 导出 PlaybackSpeedPolicyTest（倍速范围、细调步进、预设磁吸、长按临时倍速、保持音高播放参数与格式化测试）
+[OUTPUT]: 导出 PlaybackSpeedPolicyTest（倍速范围、细调步进、0.05 吸附、快捷档位、预设磁吸、长按临时倍速、保持音高播放参数与格式化测试）
 [POS]: domain 层播放速度规则的单元测试。锁定 0.25x–4x 范围、0.05x 微调、预设磁吸、长按 2x 与恢复原速。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,6 +25,32 @@ class PlaybackSpeedPolicyTest {
         assertEquals(0.95f, PlaybackSpeedPolicy.stepDown(1f), 0.0001f)
         assertEquals(4f, PlaybackSpeedPolicy.stepUp(4f), 0.0001f)
         assertEquals(0.25f, PlaybackSpeedPolicy.stepDown(0.25f), 0.0001f)
+    }
+
+    @Test
+    fun snapToFineStep_rounds_to_nearest_five_hundredths_within_range() {
+        assertEquals(1.25f, PlaybackSpeedPolicy.snapToFineStep(1.23f), 0.0001f)
+        assertEquals(1.25f, PlaybackSpeedPolicy.snapToFineStep(1.27f), 0.0001f)
+        assertEquals(1.05f, PlaybackSpeedPolicy.snapToFineStep(1.049f), 0.0001f)
+        assertEquals(0.25f, PlaybackSpeedPolicy.snapToFineStep(0.01f), 0.0001f)
+        assertEquals(4f, PlaybackSpeedPolicy.snapToFineStep(4.4f), 0.0001f)
+        assertEquals(1f, PlaybackSpeedPolicy.snapToFineStep(Float.NaN), 0.0001f)
+    }
+
+    @Test
+    fun quickPresets_cover_requested_common_speeds() {
+        assertEquals(listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f), PlaybackSpeedPolicy.QUICK_PRESETS)
+    }
+
+    @Test
+    fun formatDisplay_uses_multiplication_sign_with_one_or_two_decimals() {
+        assertEquals("1.0×", PlaybackSpeedPolicy.formatDisplay(1f))
+        assertEquals("2.0×", PlaybackSpeedPolicy.formatDisplay(2f))
+        assertEquals("0.5×", PlaybackSpeedPolicy.formatDisplay(0.5f))
+        assertEquals("0.75×", PlaybackSpeedPolicy.formatDisplay(0.75f))
+        assertEquals("1.25×", PlaybackSpeedPolicy.formatDisplay(1.25f))
+        assertEquals("1.05×", PlaybackSpeedPolicy.formatDisplay(1.05f))
+        assertEquals("4.0×", PlaybackSpeedPolicy.formatDisplay(8f))
     }
 
     @Test

@@ -130,6 +130,7 @@ class PlayerSeventhRoundStructureTest {
         val sheetFiles = listOf(
             "PlayerSettingsSheet.kt",
             "PlayerSettingsSpeedSection.kt",
+            "PlayerSpeedSheet.kt",
             "VolumeSheets.kt",
             "QueueSheet.kt",
             "TrackSelectionSheet.kt",

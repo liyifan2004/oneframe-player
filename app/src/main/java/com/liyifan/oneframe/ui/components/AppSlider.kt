@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、gestures.awaitEachGesture/awaitFirstDown/drag、layout.fillMaxWidth/height）、runtime（Composable、State、getValue、mutableIntStateOf、remember、rememberUpdatedState、setValue）、ui（Modifier、geometry.CornerRadius/Offset/Size、graphics.drawscope.DrawScope/Stroke、input.pointer.PointerInputScope/pointerInput、layout.onSizeChanged、platform.LocalDensity、semantics.ProgressBarRangeInfo/contentDescription/progressBarRangeInfo/semantics/setProgress）、ui.theme（AppComponentTokens、AppDesignPalette、AppIconSize、appDesignPalette）与同包（AppHapticsController、HapticTier、LocalAppHaptics）
 [OUTPUT]: 导出 AppSliderOptions(valueRange, steps, enabled, onValueChangeFinished, contentDescription) 与 AppSlider(value, onValueChange, modifier, options) 自绘滑杆（触摸热区 48dp、轨道 4dp radiusPill surfaceSunken、已播 accent、滑块 16dp 圆形 accent + 2dp surface 边、只在校验步进起步与松手各一次 TAP 触觉、progressBarRangeInfo 与 setProgress 语义）及 internal 纯规则 sliderFractionOf、snapAppSliderFraction、appSliderFractionForPosition
-[POS]: ui/components 的新设计滑杆唯一实现。不使用 M3 Slider 外观，手势经 awaitEachGesture + drag 独占处理并支持 steps 离散吸附与无障碍 setProgress；禁用态用 textTertiary 且不响应手势，不投影。
+[POS]: ui/components 的新设计滑杆唯一实现。不使用 M3 Slider 外观，手势经 awaitEachGesture + drag 独占处理并支持 steps 离散吸附与无障碍 setProgress；pointerInput 以 Unit 为键经 rememberUpdatedState 读取最新 spec，避免拖动中数值重组取消手势；禁用态用 textTertiary 且不响应手势，不投影。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -132,11 +132,16 @@ private fun Modifier.appSliderSemantics(
     }
 }
 
-private suspend fun PointerInputScope.appSliderDrag(spec: AppSliderGestureSpec) {
-    if (!spec.options.enabled) return
-    val span = spec.span
-    val start = spec.options.valueRange.start
+private suspend fun PointerInputScope.appSliderDrag(specProvider: () -> AppSliderGestureSpec) {
     awaitEachGesture {
+        val spec = specProvider()
+        if (!spec.options.enabled) {
+            val blocked = awaitFirstDown(requireUnconsumed = false)
+            blocked.consume()
+            return@awaitEachGesture
+        }
+        val span = spec.span
+        val start = spec.options.valueRange.start
         val down = awaitFirstDown()
         val downFraction = snapAppSliderFraction(
             appSliderFractionForPosition(down.position.x, spec.widthPx.toFloat(), spec.thumbRadiusPx),
@@ -145,15 +150,18 @@ private suspend fun PointerInputScope.appSliderDrag(spec: AppSliderGestureSpec) 
         spec.latestOnValueChange.value(start + downFraction * span)
         spec.latestHaptics.value.perform(HapticTier.TAP)
         drag(down.id) { change ->
+            // 每次移动读取最新 spec：拖动中数值重组不会取消 pointerInput 协程，回调与宽度始终为最新值。
+            val latest = specProvider()
             val dragFraction = snapAppSliderFraction(
-                appSliderFractionForPosition(change.position.x, spec.widthPx.toFloat(), spec.thumbRadiusPx),
-                spec.options.steps,
+                appSliderFractionForPosition(change.position.x, latest.widthPx.toFloat(), latest.thumbRadiusPx),
+                latest.options.steps,
             )
-            spec.latestOnValueChange.value(start + dragFraction * span)
+            latest.latestOnValueChange.value(latest.options.valueRange.start + dragFraction * latest.span)
             change.consume()
         }
-        spec.latestHaptics.value.perform(HapticTier.TAP)
-        spec.latestOnFinished.value?.invoke()
+        val latest = specProvider()
+        latest.latestHaptics.value.perform(HapticTier.TAP)
+        latest.latestOnFinished.value?.invoke()
     }
 }
 
@@ -216,13 +224,16 @@ fun AppSlider(
         latestOnFinished = latestOnFinished,
         latestHaptics = latestHaptics,
     )
+    // pointerInput 的 key 固定为 Unit：spec 每次重组都是新实例，作为 key 会在数值变化触发重组时
+    // 取消拖动协程，表现为只识别第一次按下位置。手势全程经 provider 读取最新 spec。
+    val latestSpec = rememberUpdatedState(spec)
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(AppComponentTokens.TouchTarget)
             .onSizeChanged { widthPx = it.width }
             .appSliderSemantics(fraction = fraction, options = options, onValueChange = onValueChange)
-            .pointerInput(spec) { appSliderDrag(spec) },
+            .pointerInput(Unit) { appSliderDrag { latestSpec.value } },
     ) {
         drawAppSlider(fraction = fraction, visual = visual, thumbRadiusPx = thumbRadiusPx)
     }

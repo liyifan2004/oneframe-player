@@ -386,7 +386,10 @@
     <string name="player_settings_section_gesture">手势</string>
     <string name="player_settings_section_other">其他</string>
     <string name="player_settings_speed_current">当前倍速</string>
-    <string name="player_settings_speed_current_desc">拖动调节当前播放速度，范围 0.25x–4x</string>
+    <string name="player_settings_speed_current_desc">点按打开倍速面板，范围 0.25×–4.0×</string>
+    <string name="player_speed_step_decrease">降低倍速 0.05×</string>
+    <string name="player_speed_step_increase">提高倍速 0.05×</string>
+    <string name="player_speed_reset_one">恢复 1.0×</string>
     <string name="player_settings_speed_preserve_pitch">保持音高</string>
     <string name="player_settings_speed_preserve_pitch_desc">改变倍速时保持原始音高，关闭后音调随倍速变化</string>
     <string name="player_settings_gesture_step_seek_title">单击后长按逐秒位移</string>

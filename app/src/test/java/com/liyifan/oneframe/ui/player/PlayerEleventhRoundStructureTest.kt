@@ -276,13 +276,20 @@ class PlayerEleventhRoundStructureTest {
 
     @Test
     fun stepButtonsExposeDynamicStateDescriptions() {
-        val speed = source("ui/player/PlayerSettingsSpeedSection.kt")
+        val speedPanel = source("ui/player/PlayerSpeedSheet.kt")
         assertTrue(
-            "播放速度分区改用 W0 滑杆并把预设吸附后的倍速在松手时提交",
-            speed.contains("AppSliderOptions(") &&
-                speed.contains("contentDescription = sliderDescription") &&
-                speed.contains("PlaybackSpeedPolicy.snapToPreset(raw)") &&
-                speed.contains("onValueChangeFinished = { callbacks.onSpeedCommit(draftSpeed) }"),
+            "倍速专属面板经 W0 滑杆按 0.05 吸附并在松手时提交当前倍速",
+            speedPanel.contains("AppSliderOptions(") &&
+                speedPanel.contains("contentDescription = sliderDescription") &&
+                speedPanel.contains("PlaybackSpeedPolicy.snapToFineStep(") &&
+                speedPanel.contains("selectSpeed(raw, commit = false)") &&
+                speedPanel.contains("onValueChangeFinished = { onSpeedCommit(draftSpeed) }"),
+        )
+        val speedSection = source("ui/player/PlayerSettingsSpeedSection.kt")
+        assertTrue(
+            "播放设置速度分区的当前倍速入口只打开倍速专属面板",
+            speedSection.contains("callbacks.onOpenSpeedSheet") &&
+                !speedSection.contains("AppSlider("),
         )
         val timer = source("ui/player/BrightnessTimerSheets.kt")
         assertTrue(
@@ -470,8 +477,13 @@ class PlayerEleventhRoundStructureTest {
     fun settingsPanelIsSingleLayerWithoutSecondarySheetNavigation() {
         val actions = source("ui/player/PlayerScreenActions.kt")
         assertTrue(
-            "播放设置面板不再经 switchSheetAfterCurrentCloses 切换到二级弹页",
-            !actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.") &&
+            "播放设置面板仅当前倍速入口可先关旧再开倍速专属面板，其余项不得切换到二级弹页",
+            actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.SPEED)") &&
+                !actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.SETTINGS)") &&
+                !actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.VOLUME)") &&
+                !actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.TIMER)") &&
+                !actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.TRACKS)") &&
+                !actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.QUEUE)") &&
                 !actions.contains("openBrightnessSheetFromSettings") &&
                 !actions.contains("openTimerSheetFromSettings"),
         )
