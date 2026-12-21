@@ -25,5 +25,5 @@ members:
   MotionSpringFactoryTest.kt: Motion 泛型弹簧工厂测试（microSpring/shortSpring/mediumSpring 三档共享阻尼比 1.0 与 1200/700/420 刚度并支持 Color、Dp、IntOffset 等非 Float 值、与 Motion.micro/short/medium 及进出预设一致，2 个用例）
   DesignPaletteTest.kt: 新色板工厂与兼容契约单测（工厂确定性、accentSoft/dangerSoft compositeOver 合成、SYSTEM 解析永不进入 BLACK、AppDesignPalette.accentId/resolvedMode 与工厂一致、AppAppearancePolicy 九旧主题 9 × 2 迁移表与非法值回退、AppColors 19 字段与派生扩展指向新 token（inactiveTrack→controlTrack、surfaceHigh→surfaceSunken）、强调色 deepColor、四档图标尺寸与旧 13 档、三档 spring 阻尼 1.0 与进出预设，9 个用例）
   SurfaceSeparationTest.kt: 三层表面层级门禁（遍历 3 模式 × 3 强调色断言 bg/surface/surfaceSunken 互不相同且明度按模式有序）
-  PlaceholderCoverPaletteTest.kt: 无缩略图生成封面色板测试（forSeed 以强调色 deepColor 与暖墨派生的四档同色相 ≤12°、四档两两不同且同 seed 确定、白图标对每档底色 ≥4.5:1、三强调色色相差 ≥30° 且 hex 互异，2 个用例）
+  PlaceholderCoverPaletteTest.kt: 无缩略图生成封面色板测试（三模式 forSeed 四档中性灰阶 R=G=B、四档两两不同且第二色更暗、textTertiary 图标对每档底色 ≥3:1、同 seed 确定、配色不随强调色变化、三强调色色相差 ≥30° 且 hex 互异，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

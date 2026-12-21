@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3（ColorScheme、darkColorScheme、lightColorScheme）、androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color、domain.AppAccentId、domain.AppThemeMode 与同包 DesignTokens（AppDesignPalette、appDesignPalette、withHighContrast、controlTrack、deepColor、mixColors）
-[OUTPUT]: 导出兼容层 AppColors（19 个 legacy 字段 + isLight，逐字段重指向 AppDesignPalette 语义 token，全部标注 legacy，W1–W4 迁移后删除）、LocalAppColors/appColors、派生扩展 widgetProgressTrack（挂件进度底轨，textTertiary 以 75% 叠 surface）、controlBorder/inactiveTrackSeparator/playerAudioSeekBarColors/thumbnailPlaceholderIcon/hiddenLabelSlotColor/themePreviewPrimaryLine/themePreviewSecondaryLine/errorContainerColor/scrim/overlayAccent/overlayWarning/withHighContrast、toColorScheme、AppTransparent、PlaceholderCoverTokens（forSeed 同色系 4 档双色封面）与 MediaOverlayTokens
-[POS]: ui/theme 的旧颜色兼容边界。唯一配色真相源已迁移至 DesignTokens.appDesignPalette；本文件只做旧名字到新语义 token 的重指向与 Material3 ColorScheme 桥接，派生色仍在 Color.kt 统一构造（界面禁止就地 copy(alpha)）。legacy inactiveTrack 重指向 controlTrack，surfaceHigh 重指向 surfaceSunken；LocalAppColors 默认值由工厂 LIGHT + AMBER 生成。PlaceholderCoverTokens 以主题强调色 deepColor 与暖墨按 4 档混色派生同色系封面，白图标对最浅档 ≥5.7:1。
+[OUTPUT]: 导出兼容层 AppColors（19 个 legacy 字段 + isLight，逐字段重指向 AppDesignPalette 语义 token，全部标注 legacy，W1–W4 迁移后删除）、LocalAppColors/appColors、派生扩展 widgetProgressTrack（挂件进度底轨，textTertiary 以 75% 叠 surface）、controlBorder/inactiveTrackSeparator/playerAudioSeekBarColors/thumbnailPlaceholderIcon/hiddenLabelSlotColor/themePreviewPrimaryLine/themePreviewSecondaryLine/errorContainerColor/scrim/overlayAccent/overlayWarning/withHighContrast、toColorScheme、AppTransparent、PlaceholderCoverTokens（forSeed 按模式取中性灰阶 4 档双色封面）与 MediaOverlayTokens
+[POS]: ui/theme 的旧颜色兼容边界。唯一配色真相源已迁移至 DesignTokens.appDesignPalette；本文件只做旧名字到新语义 token 的重指向与 Material3 ColorScheme 桥接，派生色仍在 Color.kt 统一构造（界面禁止就地 copy(alpha)）。legacy inactiveTrack 重指向 controlTrack，surfaceHigh 重指向 surfaceSunken；LocalAppColors 默认值由工厂 LIGHT + AMBER 生成。PlaceholderCoverTokens 按 resolvedMode 取浅深中性灰阶 4 档「底色 + 更暗一档的斜切第二色」，与强调色无关，颜色 R=G=B 无彩度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -82,27 +82,62 @@ internal fun AppDesignPalette.toLegacyAppColors(isLight: Boolean): AppColors = A
 val AppTransparent: Color = Color.Transparent
 
 /**
- * 无缩略图时的生成封面配色：以主题强调色 deepColor 与暖墨按 4 档比例混出的同色系「底色 + 斜切第二色」。
- * 覆盖层白图标对最浅档对比度 ≥5.7:1；同一强调色与名称始终得到同一组颜色。
+ * 无缩略图时的生成封面配色：按主题模式取中性灰阶 4 档「底色 + 极弱斜切第二色」，与强调色无关。
+ * 所有颜色 R=G=B 无彩度；同一模式与名称始终得到同一组颜色。
  */
 object PlaceholderCoverTokens {
-    private const val TIER_LIGHTEST: Float = 0.10f
-    private const val TIER_LIGHT: Float = 0.28f
-    private const val TIER_MEDIUM: Float = 0.46f
-    private const val TIER_DARK: Float = 0.62f
-    private val tintTiers: List<Float> = listOf(TIER_LIGHTEST, TIER_LIGHT, TIER_MEDIUM, TIER_DARK)
-    private const val SECOND_TIER_DELTA: Float = 0.16f
-    private const val MAX_SECOND_TIER: Float = 0.80f
-    private const val PLACEHOLDER_INK: Long = 0xFF1C1B19
+    private const val LIGHT_T0_BASE: Long = 0xFFEFEFEF
+    private const val LIGHT_T0_SECOND: Long = 0xFFE5E5E5
+    private const val LIGHT_T1_BASE: Long = 0xFFE9E9E9
+    private const val LIGHT_T1_SECOND: Long = 0xFFDFDFDF
+    private const val LIGHT_T2_BASE: Long = 0xFFE3E3E3
+    private const val LIGHT_T2_SECOND: Long = 0xFFD9D9D9
+    private const val LIGHT_T3_BASE: Long = 0xFFDDDDDD
+    private const val LIGHT_T3_SECOND: Long = 0xFFD3D3D3
+    private const val DARK_T0_BASE: Long = 0xFF3C3C3C
+    private const val DARK_T0_SECOND: Long = 0xFF333333
+    private const val DARK_T1_BASE: Long = 0xFF383838
+    private const val DARK_T1_SECOND: Long = 0xFF2F2F2F
+    private const val DARK_T2_BASE: Long = 0xFF343434
+    private const val DARK_T2_SECOND: Long = 0xFF2B2B2B
+    private const val DARK_T3_BASE: Long = 0xFF303030
+    private const val DARK_T3_SECOND: Long = 0xFF272727
+    private const val BLACK_T0_BASE: Long = 0xFF262626
+    private const val BLACK_T0_SECOND: Long = 0xFF1F1F1F
+    private const val BLACK_T1_BASE: Long = 0xFF232323
+    private const val BLACK_T1_SECOND: Long = 0xFF1C1C1C
+    private const val BLACK_T2_BASE: Long = 0xFF202020
+    private const val BLACK_T2_SECOND: Long = 0xFF191919
+    private const val BLACK_T3_BASE: Long = 0xFF1D1D1D
+    private const val BLACK_T3_SECOND: Long = 0xFF161616
+    private val LIGHT_PAIRS: List<Pair<Long, Long>> = listOf(
+        LIGHT_T0_BASE to LIGHT_T0_SECOND,
+        LIGHT_T1_BASE to LIGHT_T1_SECOND,
+        LIGHT_T2_BASE to LIGHT_T2_SECOND,
+        LIGHT_T3_BASE to LIGHT_T3_SECOND,
+    )
+    private val DARK_PAIRS: List<Pair<Long, Long>> = listOf(
+        DARK_T0_BASE to DARK_T0_SECOND,
+        DARK_T1_BASE to DARK_T1_SECOND,
+        DARK_T2_BASE to DARK_T2_SECOND,
+        DARK_T3_BASE to DARK_T3_SECOND,
+    )
+    private val BLACK_PAIRS: List<Pair<Long, Long>> = listOf(
+        BLACK_T0_BASE to BLACK_T0_SECOND,
+        BLACK_T1_BASE to BLACK_T1_SECOND,
+        BLACK_T2_BASE to BLACK_T2_SECOND,
+        BLACK_T3_BASE to BLACK_T3_SECOND,
+    )
 
-    /** 按 seed 的稳定哈希在 4 档中选一档，返回同色系底色与更深一档的第二色。 */
-    fun forSeed(accentId: AppAccentId, seed: String): Pair<Color, Color> {
-        val tierIndex = (seed.hashCode() and Int.MAX_VALUE) % tintTiers.size
-        val baseTier = tintTiers[tierIndex]
-        val secondTier = (baseTier + SECOND_TIER_DELTA).coerceAtMost(MAX_SECOND_TIER)
-        val deep = accentId.deepColor
-        val ink = Color(PLACEHOLDER_INK)
-        return mixColors(deep, ink, baseTier) to mixColors(deep, ink, secondTier)
+    /** 按 mode 选灰阶表，再按 seed 的稳定哈希在 4 档中选一档，返回底色与更暗一档的第二色。 */
+    fun forSeed(mode: AppThemeMode, seed: String): Pair<Color, Color> {
+        val pairs = when (mode) {
+            AppThemeMode.LIGHT, AppThemeMode.SYSTEM -> LIGHT_PAIRS
+            AppThemeMode.DARK -> DARK_PAIRS
+            AppThemeMode.BLACK -> BLACK_PAIRS
+        }
+        val (base, second) = pairs[(seed.hashCode() and Int.MAX_VALUE) % pairs.size]
+        return Color(base) to Color(second)
     }
 }
 

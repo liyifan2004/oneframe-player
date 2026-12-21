@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Compose ui.graphics.Color、domain.AppAccentId 与 ui.theme（PlaceholderCoverTokens.forSeed、deepColor）
-[OUTPUT]: 导出 PlaceholderCoverPaletteTest（三强调色 forSeed 四档同色相 ≤12°、四档两两不同且每对底色与第二色不同、白图标对每档底色 ≥4.5:1、同 seed 结果确定、三强调色色相差 ≥30° 且 hex 互异，2 个用例）
-[POS]: ui/theme 的无缩略图生成封面色板门禁。锁定封面以强调色 deepColor 与暖墨混出的同色系四档，保证不同强调色封面可区分且白图标对比度达标。
+[INPUT]: 依赖 JUnit 4、Compose ui.graphics.Color、domain.AppAccentId、domain.AppThemeMode 与 ui.theme（PlaceholderCoverTokens.forSeed、appDesignPalette）
+[OUTPUT]: 导出 PlaceholderCoverPaletteTest（三模式 forSeed 四档中性灰阶 R=G=B、四档两两不同且每对第二色比底色更暗、textTertiary 图标对每档底色 ≥3:1、同 seed 结果确定、三强调色 deepColor 色相差 ≥30° 且 hex 互异，2 个用例）
+[POS]: ui/theme 的无缩略图生成封面色板门禁。锁定封面为与强调色无关的中性灰阶四档，保证图标对比度达标且不引入强调色与高饱和色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -59,41 +59,56 @@ class PlaceholderCoverPaletteTest {
 
     private fun hexOf(color: Color): String = "%06X".format(color.toArgb() and 0xFFFFFF)
 
+    private fun assertNeutral(label: String, color: Color) {
+        assertEquals("$label 红绿通道必须相等（中性灰）", color.red, color.green, 0f)
+        assertEquals("$label 红蓝通道必须相等（中性灰）", color.red, color.blue, 0f)
+        assertEquals("$label 色相必须为中性", 0f, hueDegrees(color), 0f)
+    }
+
     @Test
-    fun forSeed_covers_four_distinct_same_hue_tiers_with_white_icon_contrast() {
+    fun forSeed_covers_four_neutral_grayscale_tiers_with_icon_contrast() {
         val seeds = (0 until 256).map { "seed-$it" }
-        AppAccentId.entries.forEach { accent ->
-            val deepHue = hueDegrees(accent.deepColor)
-            val pairs = seeds.map { seed -> seed to PlaceholderCoverTokens.forSeed(accent, seed) }
+        val modes = listOf(AppThemeMode.LIGHT, AppThemeMode.DARK, AppThemeMode.BLACK)
+        modes.forEach { mode ->
+            val palette = appDesignPalette(mode, AppAccentId.AMBER)
+            val pairs = seeds.map { seed -> seed to PlaceholderCoverTokens.forSeed(mode, seed) }
             val bases = pairs.map { (_, pair) -> pair.first }.toSet()
-            assertEquals("$accent 应恰好覆盖 4 档底色", 4, bases.size)
+            assertEquals("$mode 应恰好覆盖 4 档底色", 4, bases.size)
             pairs.forEach { (seed, pair) ->
                 val (base, second) = pair
                 assertEquals(
-                    "$accent/$seed 同 seed 必须得到同一组颜色",
+                    "$mode/$seed 同 seed 必须得到同一组颜色",
                     pair,
-                    PlaceholderCoverTokens.forSeed(accent, seed),
+                    PlaceholderCoverTokens.forSeed(mode, seed),
                 )
-                assertNotEquals("$accent/$seed 底色与第二色不得相同", base, second)
+                assertNotEquals("$mode/$seed 底色与第二色不得相同", base, second)
                 listOf("底色" to base, "第二色" to second).forEach { (label, color) ->
-                    val distance = hueDistance(hueDegrees(color), deepHue)
-                    assertTrue(
-                        "$accent/$seed $label 色相差 ${"%.1f".format(distance)}° > 12°",
-                        distance <= 12f,
-                    )
+                    assertNeutral("$mode/$seed $label", color)
                 }
-                val whiteContrast = contrast(Color.White, base)
                 assertTrue(
-                    "$accent/$seed 白图标对底色对比 ${"%.2f".format(whiteContrast)} < 4.5",
-                    whiteContrast >= 4.5,
+                    "$mode/$seed 第二色必须比底色更暗",
+                    relativeLuminance(second) < relativeLuminance(base),
+                )
+                val iconContrast = contrast(palette.textTertiary, base)
+                assertTrue(
+                    "$mode/$seed 图标对底色对比 ${"%.2f".format(iconContrast)} < 3.0",
+                    iconContrast >= 3.0,
                 )
             }
-            assertTrue("$accent 四档底色 hex 必须互异", bases.map { hexOf(it) }.toSet().size == 4)
+            assertTrue("$mode 四档底色 hex 必须互异", bases.map { hexOf(it) }.toSet().size == 4)
         }
     }
 
     @Test
-    fun three_accents_are_hue_separated_and_have_distinct_deep_colors() {
+    fun placeholder_colors_ignore_accent_and_three_accents_stay_hue_separated() {
+        val seed = "seed-0"
+        val modes = listOf(AppThemeMode.LIGHT, AppThemeMode.DARK, AppThemeMode.BLACK)
+        modes.forEach { mode ->
+            val pairs = AppAccentId.entries.map { accent ->
+                appDesignPalette(mode, accent).resolvedMode to PlaceholderCoverTokens.forSeed(mode, seed)
+            }
+            assertEquals("$mode 封面配色不得随强调色变化", 1, pairs.toSet().size)
+        }
         val accents = AppAccentId.entries
         assertEquals(3, accents.size)
         accents.forEachIndexed { index, first ->
