@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、cancelAndJoinScope、cancelViewModelScopeAndJoin）、kotlinx.coroutines（CoroutineScope、Dispatchers.Main、SupervisorJob、launch）、kotlinx-coroutines-test.UnconfinedTestDispatcher、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
-[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 116 张 golden 截图）
+[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 118 张 golden 截图（含倍速面板浅深两张））
 [POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（浅色默认无标记、深色带 _dark，12 组合矩阵带 mode_accent）、宽度与字体倍率；播放页夹具传入已导入文件夹名以覆盖含文件夹名的路径行与根目录音频路径。截图用的 SearchViewModel 与其仓库外部作用域注入共享 TestCoroutineScheduler 的 UnconfinedTestDispatcher 保持同步渲染，用例结束前在主线程协程发起 viewModelScope 与外部作用域取消并等待完成，循环 idle Robolectric 主线程消息避免 runBlocking 阻塞死锁。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,10 +13,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -80,6 +83,7 @@ import com.liyifan.oneframe.ui.player.PlayerCenterControls
 import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackStack
 import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackState
 import com.liyifan.oneframe.ui.player.PlayerSpeedLockRing
+import com.liyifan.oneframe.ui.player.PlayerSpeedSheetContent
 import com.liyifan.oneframe.ui.player.PlayerTemporarySpeedHud
 import com.liyifan.oneframe.ui.player.SubtitleEncodingOption
 import com.liyifan.oneframe.ui.player.TopBarOverlay
@@ -96,11 +100,13 @@ import com.liyifan.oneframe.ui.settings.SettingsCard
 import com.liyifan.oneframe.ui.settings.SettingsOverviewPreviewContent
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
+import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appDesignPalette
+import com.liyifan.oneframe.ui.theme.controlTrack
 import com.liyifan.oneframe.ui.update.UpdateStatusBanner
 import com.liyifan.oneframe.update.UpdateGlobalBannerKind
 import com.liyifan.oneframe.update.UpdateUiState
@@ -367,6 +373,7 @@ class GoldenScreenshotTest {
                                         GoldenScreen.VIDEO_CONTROLS -> VideoPlayerControlsSample(videoItem, videoFolderName)
                                         GoldenScreen.SPEED_HUD_GUIDE -> SpeedHudSample(lockInProgress = false)
                                         GoldenScreen.SPEED_HUD_LOCK -> SpeedHudSample(lockInProgress = true)
+                                        GoldenScreen.SPEED_SHEET -> SpeedSheetSample()
                                         GoldenScreen.SEARCH -> SearchSample(searchViewModel)
                                         GoldenScreen.FOLDER_EMPTY -> FolderEmptySample(folderEmptyState)
                                         GoldenScreen.HOME_ERROR -> HomeSample(HomeUiState.Error)
@@ -476,6 +483,18 @@ class GoldenScreenshotTest {
                     fileName = "home_error_w400dp_font$fontLabel.png",
                 )
             }
+            capture(
+                screen = GoldenScreen.SPEED_SHEET,
+                appearance = lightAppearance,
+                fontScale = 1f,
+                fileName = "player_speed_sheet_w400dp.png",
+            )
+            capture(
+                screen = GoldenScreen.SPEED_SHEET,
+                appearance = darkAppearance,
+                fontScale = 1f,
+                fileName = "player_speed_sheet_dark_w400dp.png",
+            )
         }
         cleanupSearchFixture()
     }
@@ -776,6 +795,42 @@ class GoldenScreenshotTest {
                 darkOverlay = true,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
+        }
+    }
+
+    @Composable
+    private fun SpeedSheetSample() {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(appDesignPalette.scrim),
+        ) {
+            val sheetShape = androidx.compose.foundation.shape.RoundedCornerShape(
+                topStart = AppRadii.sheet,
+                topEnd = AppRadii.sheet,
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .clip(sheetShape)
+                    .background(appDesignPalette.surface)
+                    .padding(top = AppSpacing.blockGap),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(32.dp)
+                        .height(4.dp)
+                        .background(appDesignPalette.controlTrack, AppRadii.pill),
+                )
+                Spacer(Modifier.height(AppSpacing.blockGap))
+                PlayerSpeedSheetContent(
+                    currentSpeed = 1.25f,
+                    onSpeedPreview = {},
+                    onSpeedCommit = {},
+                )
+            }
         }
     }
 
@@ -1163,6 +1218,7 @@ class GoldenScreenshotTest {
         VIDEO_CONTROLS("player_video_controls"),
         SPEED_HUD_GUIDE("player_speed_hud_guide"),
         SPEED_HUD_LOCK("player_speed_hud_lock"),
+        SPEED_SHEET("player_speed_sheet"),
         SEARCH("search"),
         FOLDER_EMPTY("folder_empty"),
         HOME_ERROR("home_error"),
