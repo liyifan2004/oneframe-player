@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.10
+  version: 3.11
 
 palette:
   modes: [system, light, dark, black]
@@ -229,7 +229,7 @@ omitted: []
 | `scrim`（M3 `Color.Black`） | `scrim` | 改为模式相关 token：浅 40%、深 60%、纯黑 70%。 |
 | `themePreviewPrimaryLine` / `themePreviewSecondaryLine` | 删除 | 主题样张改用 4 模式 × 3 强调色语义 token 渲染。 |
 | `hiddenLabelSlotColor` / `thumbnailPlaceholderIcon` / `playerAudioSeekBarColors` | 删除 | 由 `surfaceSunken`、`textTertiary`、新进度 token 直接表达。 |
-| `MediaOverlayTokens` / `PlaceholderCoverTokens` | 保留 | 组件层 token；生成封面由强调色的浅色形态与暖墨按 4 档混色派生，随强调色变化，不得含冷蓝。 |
+| `MediaOverlayTokens` / `PlaceholderCoverTokens` | 保留 | 组件层 token；生成封面按主题模式取中性灰阶 4 档（R=G=B，底色加更暗一档斜切第二色），与强调色无关，不得含彩度。 |
 | 旧九套 `*Palette` | 已删除 | 由 `appDesignPalette(mode, accent)` 生成，不再保留兼容别名。 |
 
 **兼容过渡（W0）**：W0 期间旧的公开名字（`AppColors` 旧字段、`AppTypography` 旧角色、`AppShapes` 旧槽位、`AppIconSize` 旧档位、`MotionDuration` / `MotionEasing`）全部保留为指向新 token 的兼容别名，保证业务页面继续编译；统一标注 `legacy`，待 W1–W4 迁完后由 W5 删除。本规范中的「删除」指界面不再使用，不是立刻删符号。
@@ -701,7 +701,8 @@ omitted: []
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
-| 3.10 | active | W9 视觉走查与重做并入：更新卡片、按钮体系（主按钮 `radiusControl` 12dp，破坏与幽灵按钮改为无实底文字按钮）、图标线宽 1.5dp；占位封面按 W8 拍板保留随强调色变化的同色系四档，不采用中性灰方案。 |
+| 3.11 | active | 占位封面改为中性灰阶：按浅/深/纯黑三模式取 4 档无彩度灰阶（底色加更暗一档斜切第二色），图标用 `textTertiary` 弱化，与强调色无关；强调色只保留在主按钮填充、进度条、选中指示、激活图标四处。 |
+| 3.10 | active | W9 视觉走查与重做并入：更新卡片、按钮体系（主按钮 `radiusControl` 12dp，破坏与幽灵按钮改为无实底文字按钮）、图标线宽 1.5dp。 |
 | 3.9 | active | 播放设置去重的取舍理由成文：§10「设置不重复」补理由，§17 第 12 条记录拍板。 |
 | 3.8 | active | 单击判定改为全区域统一延迟 250ms：窗口内第二次点击判双击并取消单击动作，窗口内第二次按下并保持转入序列手势或长按，超时单击生效后该次点击永久失去双击资格（不取消 600ms 逐秒位移序列窗口）；按下瞬间给一次极轻触觉反馈。 |
 | 3.7 | active | 九套主题收敛为 4 模式 × 3 强调色并接入生产：外观页改为预览卡 + 四档模式 + 三张强调色卡，模式与强调色独立落库；生成封面改随强调色变化的同色系四档；新增派生 token `controlTrack`；琥珀浅色 accent 改 `#B05008`、`onAccentSoft` 改 `#7C2D12`；`AppButton` 破坏按钮改为无实底文字按钮，区块标题里的破坏操作不再铺红色实底；旧九套调色板与旧主题映射表删除，迁移收口到 `domain.AppAppearancePolicy`。 |

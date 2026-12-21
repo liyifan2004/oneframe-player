@@ -7,7 +7,7 @@
 ## 自动门禁（跑测试即可）
 
 - 卡片表面与页面背景的明度差 ≥ 2.5（`SurfaceSeparationTest`）。
-- 生成封面配色不含蓝色系（`PlaceholderCoverPaletteTest`）。
+- 生成封面为中性灰阶、不含强调色与高饱和色（`PlaceholderCoverPaletteTest`）。
 - 缩略图取帧避开黑场与纯色帧（`ThumbnailFramePolicyTest`）。
 - 主题选择器只列与当前明暗一致的主题，切换明暗保持主题族（`SettingsThemeGridPolicyTest`、`AppearanceModePolicyTest`）。
 - 文件夹封面排布：没有视频用生成封面，少数视频用首张，三个及以上拼 2x2（`HomeVisualModernizationTest`）。
