@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose animation.core.animateFloatAsState、foundation（background、border、clickable、focusable、gestures.detectTapGestures、interaction.MutableInteractionSource、layout（Arrangement、Box、Column、Row、Spacer、height、heightIn、padding、size、width、WindowInsets/safeDrawing/windowInsetsPadding）、shape.CircleShape）、Material3（Icon、MaterialTheme、Text）、runtime（Composable、LaunchedEffect、getValue、remember、rememberUpdatedState）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusProperties、graphics.Color/graphicsLayer、platform.LocalFocusManager、input.key Key/KeyEventType/key/onPreviewKeyEvent/type、input.pointer.pointerInput、res.stringResource、semantics（Role/contentDescription/onClick/role/semantics/stateDescription））、ui.components（AppFocusIconButton、rememberTelevisionOrKeyboardInput）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、MediaOverlayTokens、Motion）、R.string.player_* 资源、domain.InteractionTiming、kotlinx.coroutines.delay
+[INPUT]: 依赖 Compose animation.core.animateFloatAsState、foundation（background、border、clickable、focusable、gestures.detectTapGestures、interaction.MutableInteractionSource、layout（Arrangement、Box、Column、Row、Spacer、height、heightIn、padding、size、width、WindowInsets/safeDrawing/windowInsetsPadding）、shape.CircleShape）、Material3（Icon、Text）、runtime（Composable、LaunchedEffect、getValue、remember、rememberUpdatedState）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusProperties、graphics.Color/graphicsLayer、platform.LocalFocusManager、input.key Key/KeyEventType/key/onPreviewKeyEvent/type、input.pointer.pointerInput、res.stringResource、semantics（Role/contentDescription/onClick/role/semantics/stateDescription））、ui.components（AppFocusIconButton、rememberTelevisionOrKeyboardInput）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、AppTextStyles、MediaOverlayTokens、Motion）、R.string.player_* 资源、domain.InteractionTiming、kotlinx.coroutines.delay
 [OUTPUT]: 导出 PlayerLockOverlay（BoxScope 透明锁定点击捕获、角落 48dp 低调闭锁图标与展开态「屏幕已锁定 + 解锁」小控件、3 秒自动收起）与 PlayerLockEntryButton（控制层 48dp 锁定入口按钮，图标 18dp 与底栏工具行一致，支持 focusUpRequester），以及 internal 纯规则 shouldAutoHideLockOverlay(keyboardOrTelevisionInput, touchExplorationEnabled)
 [POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay 并对底层内容做语义与指针模态隔离；锁定后画面完全可见、无全屏遮罩与居中大锁徽标：角落固定 48dp 热区内的闭锁图标默认 40% 不透明度，单击图标或锁定画面任一位置展开小控件（提示「屏幕已锁定」与「解锁」按钮，图标同步变亮），单击其他区域或小控件外部收起回低调态，仅点击「解锁」按钮解除锁定；全屏捕获层与解锁按钮经 FocusRequestTarget 记录实际焦点，焦点请求统一交 requestFocusWithRetry（等一帧、失败 80ms 重试、仍失败记录 AppLog 并经 moveFocus(Next)/clearFocus 兜底）；解锁按钮可见时聚焦解锁按钮，收起时聚焦全屏捕获层；捕获层声明 Role.Button、「显示解锁控件」contentDescription 与 onClick 动作；小控件使用 MediaOverlayTokens.scrimStrong 圆底、overlayText 描边与 OverlayTextPrimary 图标/文字确保亮/暗画面可见；全部提示与无障碍文案取自 R.string.player_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +65,7 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -223,7 +223,7 @@ internal fun BoxScope.PlayerLockOverlay(
             ) {
                 Text(
                     text = lockedHintLabel,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = AppTextStyles.label,
                     color = MediaOverlayTokens.overlayText,
                     modifier = Modifier.padding(
                         start = AppSpacing.blockGap,
@@ -254,7 +254,7 @@ internal fun BoxScope.PlayerLockOverlay(
                         Spacer(Modifier.width(Spacing.s4))
                         Text(
                             text = unlockActionLabel,
-                            style = MaterialTheme.typography.labelLarge,
+                            style = AppTextStyles.label,
                             color = MediaOverlayTokens.OverlayTextPrimary,
                         )
                     }
