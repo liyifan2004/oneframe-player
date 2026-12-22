@@ -10,7 +10,7 @@ members:
   PlaybackTransportPolicyTest.kt: 播放传输纯规则测试：HTTP/HTTPS 判定网络传输、content/file/android.resource/裸路径/ftp/null/空白判定本地、超时/重试/缓冲阈值正数与顺序约束（3 个用例）
   PlaybackShufflePolicyTest.kt: 播放队列洗牌纯规则测试：空/单/越界、当前项索引保留、元素完整性、注入随机源确定性与越界夹取、重复调用、originalIndexOf 与关闭洗牌恢复定位（12 个用例）
   QueuePlaybackPolicyTest.kt: 整目录播放队列纯规则测试：过滤非法/去重保序、空输入、顺序不调用随机源、Fisher-Yates 注入随机源确定性/越界/完整置换/首项可变、起始媒体解析与下标（17 个用例）
-  PlaybackQueuePolicyTest.kt: 播放队列顺序规则测试：手动下一首、播放结束自动前进、OFF/ALL/ONE 循环、单条目、空队列、越界索引与本地化标签（经 DomainStringsTestRule 注入中文资源）；resolveEndAction 与 autoPlayNext 组合；removeQueueItem 移除当前项/前后项/单条目/越界/下标调整与 restoreQueueItem 撤销恢复（36 个用例）
+  PlaybackQueuePolicyTest.kt: 播放队列顺序规则测试：手动下一首、播放结束自动前进、OFF/ALL/ONE 循环、单条目、空队列、越界索引与本地化标签（经 DomainStringsTestRule 注入中文资源）；resolveEndAction 与 autoPlayNext 组合；removeQueueItem 移除当前项/前后项/单条目/越界/下标调整与 restoreQueueItem 撤销恢复；moveQueueItem 拖动排序重算当前下标与非法规格拒绝（39 个用例）
   ContinueWatchingShortcutPolicyTest.kt: 继续观看快捷方式目标选择测试：空/无效时间戳/乱序/跳过已看完与零进度/未知时长/片尾 3 秒边界/同 id 去重/并列 id 兜底/全看完返回 null（10 个用例）
   ContinueWatchingPolicyTest.kt: 首页继续观看建议规则测试（11 个用例：手动标记已播完与片尾阈值推进下一项、已看完回退未看完、目录隔离与自然排序）
   HomeLibraryPolicyTest.kt: 首页区块顺序、可见区块过滤、空态判断、最近播放排序截断与兜底、收藏目录/类型标签与按文件夹分组、收藏筛选与类型计数、标签过滤与叠加、组内排序升降序与稳定兜底、按位置分组测试（29 个用例）

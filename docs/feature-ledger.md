@@ -98,7 +98,7 @@
 | 播放器横屏视频控制层与弹层限宽 | 本轮需求 1 | 🧪 | 模拟器横屏播放与播完弹层验证 | 横屏底部弹层分栏布局 |
 | 音频竖屏居中 / 横屏左侧封面信息栏 | 本轮需求 1 | 🧪 | 模拟器横屏音频验证（封面左置、控制居中） | 超宽屏歌词占位（无歌词功能） |
 | 播放页旋转不重建与连续过渡：`MainActivity` 声明 `configChanges="orientation|screenSize|screenLayout|keyboardHidden"`，播放器实例与播放状态跨配置保留；画面与控件约 400–600ms 连续过渡（旋转过渡：即时 / 平滑），系统栏切换延后到过渡结束，不做倒计时 | 播放交互决策 v2 | 🧪 | `ui/player/rotation/MainActivityRotationConfigTest`、`PlayerRotationTransitionTest`、`PlayerGestureHostRulesTest`、`PlayerRotationSurfaceContinuityTest`（1，容器竖横翻转时 PlayerView 实例与播放位置连续）；待真机旋转与折叠屏回归 | 真机旋转、折叠与多窗口体验验证 |
-| 320dp 窄屏底栏工具行：每按钮保持 ≥48dp 热区，前五个入口首屏可见，播放队列左滑可达；实测溢出量默认 53dp、1.3× 字号 65dp、英文 53dp | 播放交互决策 v2 + W5 验收 | 🧪 | `PlayerUtilityButtonRowWidthTest`（3，溢出阈值 56/72/56dp）；待真机滚动手感 | 真机 320dp 与大字号滚动手感 |
+| 底栏工具行：播放队列/音轨字幕/倍速/定时/锁定固定在首屏（FlowRow，任何宽度每按钮 ≥48dp），音量等低频项进入带右侧渐隐提示的横向滚动区；队列图标 PlaylistPlay + 长按说明；队列面板支持拖动排序、当前播放/即将播放标记 | 维护期第 4 件（2026-12-22） | ✅ | `PlayerUtilityButtonRowWidthTest`、`PlaybackQueuePolicyTest`、golden 截图 | 真机拖动排序手感 |
 
 ## 7. 测试、文档与设计系统
 

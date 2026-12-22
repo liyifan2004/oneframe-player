@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose BoxWithConstraints/布局/语义/焦点/图形、runtime（derivedStateOf/getValue）、domain.AbRepeatPolicy/AbRepeatState/VolumeGainPolicy、ui.components（AppFocusIconButton、AppTooltip、rememberAppWindowSize、rememberTelevisionDevice/Overscan）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、Spacing、MediaOverlayTokens、appColors、playerAudioSeekBarColors、overlayAccent、rememberAppFocusIndicationForShape、tabular）、同包 PlayerBottomChromeState/LocalPlayerBottomChromeState/AlwaysExpandedChromeExpansion/PlayerUnifiedSeekBar/PlayerUtilityButtonRow/playerChromeSectionCollapse/playerChromeExpansionPaddings、PlayerLockEntryButton、PlayerHaptics、formatPlaybackTime、formatPlaybackSpeed、bottomBarUsableWidthDp、shouldStackBottomControls、formatPlaybackDurationLabel、playerUtilityButtonDescription 与 R.string.player_* 资源
+[INPUT]: 依赖 Compose BoxWithConstraints/布局（含 FlowRowScope）/语义/焦点/图形、runtime（derivedStateOf/getValue）、domain.AbRepeatPolicy/AbRepeatState/VolumeGainPolicy、ui.components（AppFocusIconButton、AppTooltip、rememberAppWindowSize、rememberTelevisionDevice/Overscan）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、Spacing、MediaOverlayTokens、appColors、playerAudioSeekBarColors、overlayAccent、rememberAppFocusIndicationForShape、tabular）、同包 PlayerBottomChromeState/LocalPlayerBottomChromeState/AlwaysExpandedChromeExpansion/PlayerUnifiedSeekBar/PlayerUtilityButtonRow/playerChromeSectionCollapse/playerChromeExpansionPaddings、PlayerLockEntryButton、PlayerHaptics、formatPlaybackTime、formatPlaybackSpeed、bottomBarUsableWidthDp、shouldStackBottomControls、formatPlaybackDurationLabel、playerUtilityButtonDescription 与 R.string.player_* 资源
 [OUTPUT]: 导出 PlayerBottomControls、internal PlayerBottomControlsLive；文件内私有可组合 PlayerIconUtilityButton、PlayerVolumeUtilityButton、PlayerSpeedUtilityButton、BottomTimerLabelRow、LivePlaybackTimeTexts 与 PlayerUtilityButton
-[POS]: ui/player 的底栏控制层组件。PlayerBottomControlsLive 以 provider lambda 延迟读取位置/缓冲/时长/定时/音量/倍速并在叶子组件重组，经 BoxWithConstraints 实测宽度并由 shouldStackBottomControls 在大字号或窄宽时拆行；经 LocalPlayerBottomChromeState 读取展开分数，唯一进度条 PlayerUnifiedSeekBar 承载常驻细条与完整进度条的同一元素展开收回，定时状态行与时间/工具行用 playerChromeSectionCollapse 同步收放高度与透明度；工具行经 PlayerUtilityButtonRow 横向滚动并居中，顺序为音轨与字幕、定时、音量、倍速、锁定（仅视频深色遮罩且非电视）与播放队列，任何宽度不压缩 48dp 热区；视频深色遮罩进度条使用固定白填充，音频页使用 playerAudioSeekBarColors；时间文本时长未知时经资源分隔符显示「当前时间 · 时长未知」。
+[POS]: ui/player 的底栏控制层组件。PlayerBottomControlsLive 以 provider lambda 延迟读取位置/缓冲/时长/定时/音量/倍速并在叶子组件重组，经 BoxWithConstraints 实测宽度并由 shouldStackBottomControls 在大字号或窄宽时拆行；经 LocalPlayerBottomChromeState 读取展开分数，唯一进度条 PlayerUnifiedSeekBar 承载常驻细条与完整进度条的同一元素展开收回，定时状态行与时间/工具行用 playerChromeSectionCollapse 同步收放高度与透明度；工具行经 PlayerUtilityButtonRow 分为固定首屏区与横向滚动区：固定区顺序为播放队列（播放列表图标、长按说明）、音轨与字幕、倍速、定时、锁定（仅视频深色遮罩且非电视），滚动区仅放音量等低频按钮，任何宽度不压缩 48dp 热区；视频深色遮罩进度条使用固定白填充，音频页使用 playerAudioSeekBarColors；时间文本时长未知时经资源分隔符显示「当前时间 · 时长未知」。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -181,29 +182,26 @@ internal fun PlayerBottomControlsLive(
     val abLoopActive = abRepeatEnabled && AbRepeatPolicy.isActive(abRepeatState)
     val fontScale = LocalDensity.current.fontScale
     val horizontalPadding = AppSpacing.screenHorizontal + tvOverscanHorizontal
-    val utilityButtons: @Composable RowScope.() -> Unit = {
+    val utilityButtons: @Composable FlowRowScope.() -> Unit = {
         val iconTint = if (darkOverlay) MediaOverlayTokens.overlayText else appColors.textSecondary
         PlayerIconUtilityButton(
+            icon = AppIcons.PlaylistPlay,
+            tooltip = PlayerIconTooltip(
+                label = stringResource(R.string.player_playback_queue),
+                description = stringResource(R.string.player_queue_hint),
+            ),
+            tint = iconTint,
+            upFocusRequester = upFocusRequester,
+            onClick = onQueueClick,
+        )
+        PlayerIconUtilityButton(
             icon = AppIcons.Subtitles,
-            contentDescription = stringResource(R.string.player_tracks_and_subtitles),
+            tooltip = PlayerIconTooltip(
+                label = stringResource(R.string.player_tracks_and_subtitles),
+            ),
             tint = iconTint,
             upFocusRequester = upFocusRequester,
             onClick = onTracksClick,
-        )
-        PlayerIconUtilityButton(
-            icon = AppIcons.Timer,
-            contentDescription = stringResource(R.string.player_sleep_timer_title),
-            tint = iconTint,
-            upFocusRequester = upFocusRequester,
-            onClick = onTimerClick,
-        )
-        PlayerVolumeUtilityButton(
-            volumeLevel = volumeLevel,
-            darkOverlay = darkOverlay,
-            primaryText = primaryText,
-            upFocusRequester = upFocusRequester,
-            triggerModifier = volumeTriggerModifier,
-            onClick = onVolumeClick,
         )
         PlayerSpeedUtilityButton(
             speed = speed,
@@ -213,6 +211,15 @@ internal fun PlayerBottomControlsLive(
             triggerModifier = speedTriggerModifier,
             onClick = onSpeedClick,
         )
+        PlayerIconUtilityButton(
+            icon = AppIcons.Timer,
+            tooltip = PlayerIconTooltip(
+                label = stringResource(R.string.player_sleep_timer_title),
+            ),
+            tint = iconTint,
+            upFocusRequester = upFocusRequester,
+            onClick = onTimerClick,
+        )
         if (!televisionUi && darkOverlay) {
             PlayerLockEntryButton(
                 tint = MediaOverlayTokens.overlayText,
@@ -220,12 +227,15 @@ internal fun PlayerBottomControlsLive(
                 onClick = onLockClick,
             )
         }
-        PlayerIconUtilityButton(
-            icon = AppIcons.QueueMusic,
-            contentDescription = stringResource(R.string.player_playback_queue),
-            tint = iconTint,
+    }
+    val scrollableUtilityButtons: @Composable RowScope.() -> Unit = {
+        PlayerVolumeUtilityButton(
+            volumeLevel = volumeLevel,
+            darkOverlay = darkOverlay,
+            primaryText = primaryText,
             upFocusRequester = upFocusRequester,
-            onClick = onQueueClick,
+            triggerModifier = volumeTriggerModifier,
+            onClick = onVolumeClick,
         )
     }
     val fallbackWindowWidthDp = rememberAppWindowSize().widthDp
@@ -310,7 +320,8 @@ internal fun PlayerBottomControlsLive(
                         Spacer(Modifier.height(Spacing.s4))
                         PlayerUtilityButtonRow(
                             modifier = Modifier.fillMaxWidth(),
-                            content = utilityButtons,
+                            pinnedContent = utilityButtons,
+                            scrollableContent = scrollableUtilityButtons,
                         )
                     } else {
                         Row(
@@ -326,7 +337,8 @@ internal fun PlayerBottomControlsLive(
                             Spacer(Modifier.width(Spacing.s8))
                             PlayerUtilityButtonRow(
                                 modifier = Modifier.weight(1f, fill = false),
-                                content = utilityButtons,
+                                pinnedContent = utilityButtons,
+                                scrollableContent = scrollableUtilityButtons,
                             )
                         }
                     }
@@ -336,11 +348,17 @@ internal fun PlayerBottomControlsLive(
     }
 }
 
-/** 底栏纯图标工具按钮：音轨与字幕、定时、播放队列。 */
+/** 底栏纯图标工具按钮的说明文案：label 作可访问名称与气泡标题，description 作长按说明。 */
+private data class PlayerIconTooltip(
+    val label: String,
+    val description: String? = null,
+)
+
+/** 底栏纯图标工具按钮：播放队列、音轨与字幕、定时。 */
 @Composable
 private fun PlayerIconUtilityButton(
     icon: ImageVector,
-    contentDescription: String,
+    tooltip: PlayerIconTooltip,
     tint: Color,
     upFocusRequester: FocusRequester?,
     onClick: () -> Unit,
@@ -358,11 +376,12 @@ private fun PlayerIconUtilityButton(
                 },
             ),
         focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
-        tooltip = contentDescription,
+        tooltip = tooltip.label,
+        tooltipDescription = tooltip.description,
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = contentDescription,
+            contentDescription = tooltip.label,
             tint = tint,
             modifier = Modifier.size(AppIconSize.s18),
         )

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player.PlaybackServiceSyncGate、ui.theme.AppSpacing/Spacing；读取主源码 ui/player（PlayerScreen、PlayerScreenEffects、PlayerScreenLayout、PlayerSheets、PlayerSheetsBinding、PlayerLockOverlay、PlayerControls、QueueMediaInfoSection、QueueAbRepeatSection、QueueSheet、PlayerAudioLayout）
-[OUTPUT]: 导出 PlayerFourteenthRoundStructureTest（前台服务回前台/开播重建与去重纯规则、弹层窗口默认参数全局 AppNoticeHost 与播放页无自建 Snackbar 宿主、锁定透明捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距与播放器对话框弹层化、底栏工具行横向滚动居中、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 纯规则与水平内边距/歌词行数/ token 门禁）
+[OUTPUT]: 导出 PlayerFourteenthRoundStructureTest（前台服务回前台/开播重建与去重纯规则、弹层窗口默认参数全局 AppNoticeHost 与播放页无自建 Snackbar 宿主、锁定透明捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距与播放器对话框弹层化、底栏工具行 8dp 间距与带渐隐提示的横向滚动区分、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 纯规则与水平内边距/歌词行数/ token 门禁）
 [POS]: test/ui/player 的第十四轮复验结构门禁与纯规则。锁定本轮修复的接线与状态转换，防止服务停止后不重建、弹层提示宿主回退、空焦点节点、过密触控间距、缺 contentType 与裸 dp 预留回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -293,11 +293,13 @@ class PlayerFourteenthRoundStructureTest {
         assertSourceNone("底栏工具按钮行不得使用 4dp 间距", utilityButtons, "Spacing.s4")
         assertSourceAll("底栏工具按钮行复用 PlayerUtilityButtonRow", controls, "PlayerUtilityButtonRow(")
         assertSourceAll(
-            "底栏工具按钮行经 Row 间距 AppSpacing.controlGap 横向滚动居中",
+            "底栏工具按钮行经 Row 间距 AppSpacing.controlGap，首屏固定区与带渐隐提示的横向滚动区分离",
             bottomChrome,
             "horizontalArrangement = Arrangement.spacedBy(",
             "space = AppSpacing.controlGap",
-            "horizontalScroll(rememberScrollState())",
+            "val scrollState = rememberScrollState()",
+            "horizontalScrollFadeEdge(scrollState)",
+            "horizontalScroll(scrollState)",
         )
     }
 
