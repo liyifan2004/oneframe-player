@@ -198,8 +198,12 @@ internal fun PlayerScreenLayout(
         animationSpec = Motion.medium,
         label = "player-bottom-chrome-expansion",
     )
-    val bottomChromeState = remember(bottomChromeExpansion, bottomChromeExpanded) {
-        PlayerBottomChromeState(expansion = bottomChromeExpansion, expanded = bottomChromeExpanded)
+    val bottomChromeState = remember(bottomChromeExpansion, bottomChromeExpanded, ui) {
+        PlayerBottomChromeState(
+            expansion = bottomChromeExpansion,
+            expanded = bottomChromeExpanded,
+            onSeekBarPositioned = { topYPx -> ui.updateSeekBarTopYPx(topYPx) },
+        )
     }
     // 返回手势进度只在绘制阶段读取，不触发整页重组。
     val controlsGestureModifier = Modifier.graphicsLayer { alpha = 1f - backHideControlsProgress().coerceIn(0f, 1f) }

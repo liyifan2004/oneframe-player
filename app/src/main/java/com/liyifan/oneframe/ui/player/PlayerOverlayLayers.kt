@@ -295,7 +295,7 @@ internal fun BoxScope.PlayerLockOverlayHost(
         unlockOverlayVisible = ui.lockOverlayVisible,
         touchExplorationEnabled = ui.touchExplorationEnabled,
         lockOverlayRevision = ui.lockOverlayRevision,
-        onTapLockedScreen = actions.showLockUnlockOverlay,
+        onTapLockedScreen = actions.toggleLockUnlockOverlay,
         onHideUnlockOverlay = actions.hideLockUnlockOverlay,
         onUnlock = { actions.unlockControls() },
     )

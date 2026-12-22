@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、cancelAndJoinScope、cancelViewModelScopeAndJoin）、kotlinx.coroutines（CoroutineScope、Dispatchers.Main、SupervisorJob、launch）、kotlinx-coroutines-test.UnconfinedTestDispatcher、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
-[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层（宽屏折叠切行）、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 126 张 golden 截图（含倍速面板浅深两张与视频页常驻标题/常驻进度条圆角裁切、兜底缩短、呼出态各浅深共 6 张，更新横幅下载中/等待网络/可安装三态浅深共 6 张））
+[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层（宽屏折叠切行）、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 132 张 golden 截图（含倍速面板浅深两张与视频页常驻标题/常驻进度条圆角裁切、兜底缩短、呼出态各浅深共 6 张，更新横幅下载中/等待网络/可安装三态浅深共 6 张，锁定态低调闭锁图标/展开解锁小控件/解锁后各浅深共 6 张））
 [POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（浅色默认无标记、深色带 _dark，12 组合矩阵带 mode_accent）、宽度与字体倍率；播放页夹具传入已导入文件夹名以覆盖含文件夹名的路径行与根目录音频路径。截图用的 SearchViewModel 与其仓库外部作用域注入共享 TestCoroutineScheduler 的 UnconfinedTestDispatcher 保持同步渲染，用例结束前在主线程协程发起 viewModelScope 与外部作用域取消并等待完成，循环 idle Robolectric 主线程消息避免 runBlocking 阻塞死锁。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -90,6 +90,7 @@ import com.liyifan.oneframe.ui.player.PlayerBottomControls
 import com.liyifan.oneframe.ui.player.PlayerCenterControls
 import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackStack
 import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackState
+import com.liyifan.oneframe.ui.player.PlayerLockOverlay
 import com.liyifan.oneframe.ui.player.PlayerScreenState
 import com.liyifan.oneframe.ui.player.PlayerSpeedLockRing
 import com.liyifan.oneframe.ui.player.PlayerSpeedSheetContent
@@ -358,6 +359,9 @@ class GoldenScreenshotTest {
                                 screenCornerRadius = null,
                             )
                             PlayerChromeShot.EXPANDED -> VideoPlayerControlsSample(videoItem, videoFolderName)
+                            PlayerChromeShot.LOCKED_COLLAPSED -> VideoLockOverlaySample(unlockOverlayVisible = false)
+                            PlayerChromeShot.LOCKED_EXPANDED -> VideoLockOverlaySample(unlockOverlayVisible = true)
+                            PlayerChromeShot.UNLOCKED -> VideoPlayerControlsSample(videoItem, videoFolderName)
                         }
                     }
                 }
@@ -370,6 +374,12 @@ class GoldenScreenshotTest {
             PlayerChromeCapture(PlayerChromeShot.PERSISTENT_FALLBACK, darkAppearance, "player_video_persistent_fallback_dark_w400dp.png"),
             PlayerChromeCapture(PlayerChromeShot.EXPANDED, lightAppearance, "player_video_expanded_light_w400dp.png"),
             PlayerChromeCapture(PlayerChromeShot.EXPANDED, darkAppearance, "player_video_expanded_dark_w400dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.LOCKED_COLLAPSED, lightAppearance, "player_video_locked_collapsed_light_w400dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.LOCKED_COLLAPSED, darkAppearance, "player_video_locked_collapsed_dark_w400dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.LOCKED_EXPANDED, lightAppearance, "player_video_locked_expanded_light_w400dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.LOCKED_EXPANDED, darkAppearance, "player_video_locked_expanded_dark_w400dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.UNLOCKED, lightAppearance, "player_video_unlocked_light_w400dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.UNLOCKED, darkAppearance, "player_video_unlocked_dark_w400dp.png"),
         )
         captures.forEach { shot ->
             composeRule.runOnUiThread {
@@ -856,6 +866,30 @@ class GoldenScreenshotTest {
     }
 
     @Composable
+    private fun VideoLockOverlaySample(unlockOverlayVisible: Boolean) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MediaOverlayTokens.SubtitlePreviewBackground),
+        ) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(MediaOverlayTokens.scrimSoft),
+            )
+            PlayerLockOverlay(
+                locked = true,
+                unlockOverlayVisible = unlockOverlayVisible,
+                touchExplorationEnabled = false,
+                lockOverlayRevision = 0,
+                onTapLockedScreen = {},
+                onHideUnlockOverlay = {},
+                onUnlock = {},
+            )
+        }
+    }
+
+    @Composable
     private fun VideoPlayerControlsSample(item: MediaItemEntity, folderName: String) {
         Box(
             modifier = Modifier
@@ -1335,6 +1369,9 @@ class GoldenScreenshotTest {
         PERSISTENT_ROUNDED,
         PERSISTENT_FALLBACK,
         EXPANDED,
+        LOCKED_COLLAPSED,
+        LOCKED_EXPANDED,
+        UNLOCKED,
     }
 
     private enum class GoldenScreen(val filePrefix: String) {

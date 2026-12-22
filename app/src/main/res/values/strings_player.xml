@@ -48,6 +48,8 @@
     <string name="player_lock_state_locked_tap_unlock">已锁定，点击解锁</string>
     <string name="player_hud_locked">已锁定 · 点击屏幕显示解锁按钮</string>
     <string name="player_show_unlock_button">显示解锁按钮</string>
+    <string name="player_lock_screen_hint">屏幕已锁定</string>
+    <string name="player_unlock_action">解锁</string>
     <string name="player_playback_ended">播放完毕</string>
     <string name="player_ended_announcement">播放结束，可重新播放</string>
     <string name="player_ended_announcement_with_next">播放结束，可播放下一个或重新播放</string>

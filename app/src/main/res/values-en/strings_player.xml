@@ -48,6 +48,8 @@
     <string name="player_lock_state_locked_tap_unlock">Locked, tap to unlock</string>
     <string name="player_hud_locked">Locked · tap screen to show unlock button</string>
     <string name="player_show_unlock_button">Show unlock button</string>
+    <string name="player_lock_screen_hint">Screen locked</string>
+    <string name="player_unlock_action">Unlock</string>
     <string name="player_playback_ended">Playback finished</string>
     <string name="player_ended_announcement">Playback ended. You can replay.</string>
     <string name="player_ended_announcement_with_next">Playback ended. Play next or replay.</string>
