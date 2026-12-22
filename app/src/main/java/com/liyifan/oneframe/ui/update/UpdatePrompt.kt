@@ -15,11 +15,15 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,6 +55,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -60,7 +67,10 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -75,6 +85,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -86,7 +97,6 @@ import com.liyifan.oneframe.ui.components.AppButtonVariant
 import com.liyifan.oneframe.ui.components.AppCardContainer
 import com.liyifan.oneframe.ui.components.AppConfirmSheet
 import com.liyifan.oneframe.ui.components.AppConfirmSheetTexts
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppLinearProgress
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
@@ -128,8 +138,11 @@ import com.liyifan.oneframe.update.resolveUpdateRetryNetworkAction
 import com.liyifan.oneframe.update.shouldAnnounceUpdateStatusInCard
 import com.liyifan.oneframe.update.shouldShowPrompt
 import com.liyifan.oneframe.update.shouldShowUpdateNotificationPermissionGuide
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 val LocalUpdateManager = staticCompositionLocalOf<UpdateManager?> { null }
@@ -350,9 +363,7 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
         if (currentKey == null) dismissedKey = null
     }
     val bannerKind = kind
-    val visible = resolveGlobalBannerVisible(currentRoute, bannerKind) &&
-        currentKey != null &&
-        dismissedKey != currentKey
+    val visible = isUpdateBannerVisible(currentRoute, bannerKind, currentKey, dismissedKey)
     var confirmMobileDownload by rememberSaveable { mutableStateOf(false) }
     var confirmMobileRetry by rememberSaveable { mutableStateOf(false) }
     rememberFocusReturnOnDismiss(
@@ -418,22 +429,27 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
                 UpdateStatusBanner(
                     kind = bannerKind,
                     state = state,
-                    onRetry = requestRetry,
-                    onInstall = updateManager::startInstall,
-                    onDownloadOnMobile = { confirmMobileDownload = true },
-                    onCancelAutoDownload = cancelAutoDownload,
-                    actionFocusRequester = bannerActionFocusRequester,
-                    onDismiss = {
-                        if (televisionOrKeyboardInput) {
-                            val moved = focusManager.moveFocus(FocusDirection.Previous) ||
-                                focusManager.moveFocus(FocusDirection.Next)
-                            if (!moved) focusManager.clearFocus()
-                        }
-                        updateManager.clearTransientError()
-                        dismissedKey = currentKey
-                    },
-                    showNotificationPermissionHint = showNotificationPermissionHint,
-                    onOpenNotificationSettings = { openUpdateNotificationSettings(context) },
+                    callbacks = UpdateBannerCallbacks(
+                        onRetry = requestRetry,
+                        onInstall = updateManager::startInstall,
+                        onDownloadOnMobile = { confirmMobileDownload = true },
+                        onCancelAutoDownload = cancelAutoDownload,
+                        onDismiss = {
+                            if (televisionOrKeyboardInput) {
+                                val moved = focusManager.moveFocus(FocusDirection.Previous) ||
+                                    focusManager.moveFocus(FocusDirection.Next)
+                                if (!moved) focusManager.clearFocus()
+                            }
+                            updateManager.clearTransientError()
+                            dismissedKey = currentKey
+                        },
+                        onOpenNotificationSettings = { openUpdateNotificationSettings(context) },
+                    ),
+                    presentation = UpdateBannerPresentation(
+                        actionFocusRequester = bannerActionFocusRequester,
+                        showNotificationPermissionHint = showNotificationPermissionHint,
+                        dragKey = currentKey,
+                    ),
                 )
             }
         }
@@ -451,6 +467,45 @@ internal fun resolveGlobalBannerVisible(
     if (kind == null) return false
     if (route == Routes.PLAYER || route?.startsWith("player/") == true) return false
     return true
+}
+
+/** 全局横幅可见性：横幅类型与路由允许，且当前横幅键未被滑动收起。 */
+internal fun isUpdateBannerVisible(
+    route: String?,
+    kind: UpdateGlobalBannerKind?,
+    currentKey: String?,
+    dismissedKey: String?,
+): Boolean = resolveGlobalBannerVisible(route, kind) && currentKey != null && dismissedKey != currentKey
+
+/** 横幅滑动位移限制：横向自由跟手，纵向只允许上滑（下滑位移归零）。 */
+internal fun clampUpdateBannerDrag(current: Offset, delta: Offset): Offset = Offset(
+    x = current.x + delta.x,
+    y = (current.y + delta.y).coerceAtMost(0f),
+)
+
+/**
+ * 判定横幅滑动是否达到收起阈值：左、右、上三个方向越过阈值收起；
+ * 下滑永远不收起；阈值非正或位移非法时不收起。
+ */
+internal fun shouldDismissUpdateBannerBySwipe(offset: Offset, thresholdPx: Float): Boolean {
+    if (!thresholdPx.isFinite() || thresholdPx <= 0f) return false
+    if (!offset.x.isFinite() || !offset.y.isFinite()) return false
+    return if (abs(offset.x) >= abs(offset.y)) {
+        abs(offset.x) >= thresholdPx
+    } else {
+        -offset.y >= thresholdPx
+    }
+}
+
+/** 横幅滑出目标位移：横向朝滑动方向飞出，纵向向上飞出，附 1px 余量确保完全移出卡片。 */
+internal fun updateBannerFlyOutTarget(offset: Offset, bannerSize: IntSize, horizontal: Boolean): Offset {
+    if (horizontal) {
+        val direction = if (offset.x >= 0f) 1f else -1f
+        val width = bannerSize.width.toFloat().coerceAtLeast(abs(offset.x))
+        return Offset(direction * (width + abs(offset.x) + 1f), offset.y)
+    }
+    val height = bannerSize.height.toFloat().coerceAtLeast(abs(offset.y))
+    return Offset(offset.x, -(height + abs(offset.y) + 1f))
 }
 
 /** 全局横幅需避让的当前路由顶栏结构：搜索含输入框、目录含副标题顶栏与第二操作行、标签含副标题顶栏。 */
@@ -600,7 +655,7 @@ private fun openUpdateNotificationSettings(context: Context) {
     }
 }
 
-private fun bannerKey(kind: UpdateGlobalBannerKind, state: UpdateUiState): String {
+internal fun bannerKey(kind: UpdateGlobalBannerKind, state: UpdateUiState): String {
     val version = state.readyVersionName ?: state.availableVersionName.orEmpty()
     return when (kind) {
         UpdateGlobalBannerKind.ERROR ->
@@ -658,10 +713,19 @@ private fun updateBannerMessage(
     }
 }
 
-private data class UpdateBannerCallbacks(
+internal data class UpdateBannerCallbacks(
     val onRetry: () -> Unit,
     val onInstall: () -> Unit,
     val onDownloadOnMobile: () -> Unit,
+    val onCancelAutoDownload: () -> Unit,
+    val onDismiss: () -> Unit,
+    val onOpenNotificationSettings: () -> Unit = {},
+)
+
+internal data class UpdateBannerPresentation(
+    val actionFocusRequester: FocusRequester? = null,
+    val showNotificationPermissionHint: Boolean = false,
+    val dragKey: String? = null,
 )
 
 @Composable
@@ -747,10 +811,9 @@ private fun UpdateBannerProgressRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun UpdateBannerActionButton(
-    action: UpdateBannerAction,
-    actionFocusRequester: FocusRequester?,
-) {
+private fun UpdateBannerActions(view: UpdateBannerViewState) {
+    val action = view.action
+    if (action == null && !view.showCancelDownload) return
     val installPermissionStateDescription = stringResource(R.string.update_install_permission_state)
     FlowRow(
         modifier = Modifier
@@ -759,24 +822,37 @@ private fun UpdateBannerActionButton(
         horizontalArrangement = Arrangement.spacedBy(Spacing.s8, Alignment.End),
         verticalArrangement = Arrangement.spacedBy(Spacing.s8),
     ) {
-        AppTextButton(
-            onClick = action.onClick,
-            modifier = Modifier
-                .heightIn(min = AppComponentTokens.TouchTarget)
-                .then(
-                    if (actionFocusRequester != null) {
-                        Modifier.focusRequester(actionFocusRequester)
-                    } else {
-                        Modifier
+        if (action != null) {
+            AppTextButton(
+                onClick = action.onClick,
+                modifier = Modifier
+                    .heightIn(min = AppComponentTokens.TouchTarget)
+                    .then(
+                        if (view.actionFocusRequester != null) {
+                            Modifier.focusRequester(view.actionFocusRequester)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .semantics {
+                        if (action.needsInstallPermission) {
+                            stateDescription = installPermissionStateDescription
+                        }
                     },
+            ) {
+                Text(text = action.label, color = appColors.textPrimary)
+            }
+        }
+        if (view.showCancelDownload) {
+            AppTextButton(
+                onClick = view.onCancelAutoDownload,
+                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+            ) {
+                Text(
+                    text = stringResource(R.string.update_banner_cancel_download),
+                    color = appColors.textSecondary,
                 )
-                .semantics {
-                    if (action.needsInstallPermission) {
-                        stateDescription = installPermissionStateDescription
-                    }
-                },
-        ) {
-            Text(text = action.label, color = appColors.textPrimary)
+            }
         }
     }
 }
@@ -789,11 +865,9 @@ private data class UpdateBannerViewState(
     val progressPercentText: String?,
     val actionFocusRequester: FocusRequester?,
     val showNotificationPermissionHint: Boolean,
-    val closeCancelsDownload: Boolean,
-    val closeLabel: String,
+    val showCancelDownload: Boolean,
     val onOpenNotificationSettings: () -> Unit,
     val onCancelAutoDownload: () -> Unit,
-    val onDismiss: () -> Unit,
 )
 
 @Composable
@@ -845,28 +919,88 @@ private fun UpdateBannerTextColumn(
                 progressPercentText = view.progressPercentText,
             )
         }
-        if (view.action != null) {
-            UpdateBannerActionButton(
-                action = view.action,
-                actionFocusRequester = view.actionFocusRequester,
-            )
-        }
+        UpdateBannerActions(view = view)
     }
 }
 
 @Composable
-private fun UpdateBannerCard(view: UpdateBannerViewState) {
+private fun rememberUpdateBannerSwipeModifier(
+    dragKey: String?,
+    bannerSize: IntSize,
+    onMeasured: (IntSize) -> Unit,
+    onSwipeDismiss: () -> Unit,
+): Modifier {
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val dismissThresholdPx = remember(density) { with(density) { AppComponentTokens.TouchTarget.toPx() } }
+    var dragOffset by remember(dragKey) { mutableStateOf(Offset.Zero) }
+    val settleJob = remember(dragKey) { SettleJobHolder() }
+    val latestSwipeDismiss = rememberUpdatedState(onSwipeDismiss)
+    return Modifier
+        .onSizeChanged(onMeasured)
+        .offset { IntOffset(dragOffset.x.roundToInt(), dragOffset.y.roundToInt()) }
+        .pointerInput(dragKey, bannerSize, dismissThresholdPx) {
+            detectDragGestures(
+                onDragStart = {
+                    settleJob.job?.cancel()
+                    settleJob.job = null
+                },
+                onDrag = { change, dragAmount ->
+                    change.consume()
+                    dragOffset = clampUpdateBannerDrag(dragOffset, dragAmount)
+                },
+                onDragEnd = {
+                    val released = dragOffset
+                    val horizontal = abs(released.x) >= abs(released.y)
+                    val passed = shouldDismissUpdateBannerBySwipe(released, dismissThresholdPx)
+                    val target = if (passed) {
+                        updateBannerFlyOutTarget(released, bannerSize, horizontal)
+                    } else {
+                        Offset.Zero
+                    }
+                    val spec = if (passed) Motion.shortSpring<Offset>() else Motion.microSpring<Offset>()
+                    settleJob.job = scope.launch {
+                        animateBannerOffset(released, target, spec) { value -> dragOffset = value }
+                        if (passed) latestSwipeDismiss.value()
+                    }
+                },
+                onDragCancel = {
+                    val released = dragOffset
+                    settleJob.job = scope.launch {
+                        animateBannerOffset(released, Offset.Zero, Motion.microSpring<Offset>()) { value ->
+                            dragOffset = value
+                        }
+                    }
+                },
+            )
+        }
+}
+
+@Composable
+private fun UpdateBannerCard(
+    view: UpdateBannerViewState,
+    dragKey: String?,
+    onSwipeDismiss: () -> Unit,
+) {
+    var bannerSize by remember { mutableStateOf(IntSize.Zero) }
+    val swipeModifier = rememberUpdateBannerSwipeModifier(
+        dragKey = dragKey,
+        bannerSize = bannerSize,
+        onMeasured = { bannerSize = it },
+        onSwipeDismiss = onSwipeDismiss,
+    )
     Surface(
         shape = RoundedCornerShape(AppRadii.card),
         color = appColors.surfaceElevated,
         modifier = Modifier
             .widthIn(max = AppLayout.bannerMaxWidth)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .then(swipeModifier),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = Spacing.s16, end = Spacing.s8, top = Spacing.s8, bottom = Spacing.s12),
+                .padding(start = Spacing.s16, end = Spacing.s16, top = Spacing.s8, bottom = Spacing.s12),
             verticalAlignment = Alignment.Top,
         ) {
             Icon(
@@ -878,34 +1012,36 @@ private fun UpdateBannerCard(view: UpdateBannerViewState) {
                     .size(AppIconSize.s20),
             )
             UpdateBannerTextColumn(view = view, modifier = Modifier.weight(1f))
-            AppFocusIconButton(
-                onClick = if (view.closeCancelsDownload) view.onCancelAutoDownload else view.onDismiss,
-                modifier = Modifier.size(AppComponentTokens.IconButtonSize),
-                tooltip = view.closeLabel,
-            ) {
-                Icon(
-                    imageVector = AppIcons.Close,
-                    contentDescription = view.closeLabel,
-                    tint = appColors.textSecondary,
-                    modifier = Modifier.size(AppIconSize.s20),
-                )
-            }
         }
     }
+}
+
+/** 非快照可变持有器：仅保存横幅滑出/归位的挂起任务。 */
+private class SettleJobHolder {
+    var job: Job? = null
+}
+
+private suspend fun animateBannerOffset(
+    initial: Offset,
+    target: Offset,
+    spec: SpringSpec<Offset>,
+    onValue: (Offset) -> Unit,
+) {
+    animate(
+        typeConverter = Offset.VectorConverter,
+        initialValue = initial,
+        targetValue = target,
+        animationSpec = spec,
+        block = { value, _ -> onValue(value) },
+    )
 }
 
 @Composable
 internal fun UpdateStatusBanner(
     kind: UpdateGlobalBannerKind,
     state: UpdateUiState,
-    onRetry: () -> Unit,
-    onInstall: () -> Unit,
-    onDownloadOnMobile: () -> Unit,
-    onCancelAutoDownload: () -> Unit,
-    actionFocusRequester: FocusRequester? = null,
-    onDismiss: () -> Unit,
-    showNotificationPermissionHint: Boolean = false,
-    onOpenNotificationSettings: () -> Unit = {},
+    callbacks: UpdateBannerCallbacks,
+    presentation: UpdateBannerPresentation = UpdateBannerPresentation(),
 ) {
     val version = state.readyVersionName ?: state.availableVersionName.orEmpty()
     val progress = state.downloadProgress?.coerceIn(0f, 1f)
@@ -920,7 +1056,7 @@ internal fun UpdateStatusBanner(
     val readyWithError = kind == UpdateGlobalBannerKind.ERROR && state.readyVersionName != null
     val readyNeedsPermission = readyUpdateNeedsInstallPermission(state)
     val readyPermissionMessage = stringResource(R.string.update_banner_ready_permission, version)
-    val closeCancelsDownload = kind == UpdateGlobalBannerKind.WAITING_WIFI ||
+    val showCancelDownload = kind == UpdateGlobalBannerKind.WAITING_WIFI ||
         kind == UpdateGlobalBannerKind.DOWNLOADING
     val view = UpdateBannerViewState(
         kind = kind,
@@ -930,21 +1066,21 @@ internal fun UpdateStatusBanner(
             state = state,
             readyNeedsPermission = readyNeedsPermission,
             readyWithError = readyWithError,
-            callbacks = UpdateBannerCallbacks(onRetry, onInstall, onDownloadOnMobile),
+            callbacks = callbacks,
         ),
         progress = progress,
         progressPercentText = progressPercentText,
-        actionFocusRequester = actionFocusRequester,
-        showNotificationPermissionHint = showNotificationPermissionHint,
-        closeCancelsDownload = closeCancelsDownload,
-        closeLabel = stringResource(
-            if (closeCancelsDownload) R.string.update_cancel_download else R.string.update_banner_dismiss,
-        ),
-        onOpenNotificationSettings = onOpenNotificationSettings,
-        onCancelAutoDownload = onCancelAutoDownload,
-        onDismiss = onDismiss,
+        actionFocusRequester = presentation.actionFocusRequester,
+        showNotificationPermissionHint = presentation.showNotificationPermissionHint,
+        showCancelDownload = showCancelDownload,
+        onOpenNotificationSettings = callbacks.onOpenNotificationSettings,
+        onCancelAutoDownload = callbacks.onCancelAutoDownload,
     )
-    UpdateBannerCard(view = view)
+    UpdateBannerCard(
+        view = view,
+        dragKey = presentation.dragKey,
+        onSwipeDismiss = callbacks.onDismiss,
+    )
 }
 
 @Composable

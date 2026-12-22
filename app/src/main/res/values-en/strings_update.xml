@@ -85,7 +85,7 @@
     <string name="update_skip_confirm_action">Skip</string>
     <string name="update_cancel">Cancel</string>
     <string name="update_unskip_version">Unskip and check again</string>
-    <string name="update_banner_dismiss">Dismiss update notice</string>
+    <string name="update_banner_cancel_download">Cancel download</string>
     <string name="update_cancel_download">Cancel auto-download</string>
     <string name="update_redownload">Download again</string>
     <string name="update_banner_download_cancelled">Auto-download of new version %1$s was cancelled</string>

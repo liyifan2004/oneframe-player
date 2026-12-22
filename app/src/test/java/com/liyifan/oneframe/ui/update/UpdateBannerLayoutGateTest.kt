@@ -287,8 +287,9 @@ class UpdateBannerLayoutGateTest {
         )
         val update = codeOf("ui/update/UpdatePrompt.kt")
         assertTrue(
-            "UpdateStatusBannerHost 必须经 resolveGlobalBannerVisible 读取当前路由控制可见性且保留路由变化清理瞬时错误",
-            update.contains("resolveGlobalBannerVisible(currentRoute, bannerKind)") &&
+            "UpdateStatusBannerHost 必须经 isUpdateBannerVisible（调用 resolveGlobalBannerVisible）读取当前路由控制可见性且保留路由变化清理瞬时错误",
+            update.contains("isUpdateBannerVisible(currentRoute, bannerKind, currentKey, dismissedKey)") &&
+                update.contains("resolveGlobalBannerVisible(route, kind)") &&
                 update.contains("route == Routes.PLAYER") &&
                 update.contains("startsWith(") &&
                 Regex(
@@ -367,7 +368,7 @@ class UpdateBannerLayoutGateTest {
     fun update_error_ui_uses_neutral_tokens_and_clears_transient_errors_on_leave() {
         val update = codeOf("ui/update/UpdatePrompt.kt")
         val bannerTint = Regex(
-            """Icon\([^)]*tint = appColors\.(\w+)""",
+            """updateBannerIcon\(view\.kind\),\s*contentDescription = null,\s*tint = appColors\.(\w+)""",
             RegexOption.DOT_MATCHES_ALL,
         ).find(update)?.groupValues?.get(1)
         assertEquals("横幅图标统一使用中性 textSecondary，不得使用红色 error 或强调色", "textSecondary", bannerTint)

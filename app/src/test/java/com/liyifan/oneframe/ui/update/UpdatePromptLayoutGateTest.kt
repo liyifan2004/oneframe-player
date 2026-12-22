@@ -85,18 +85,25 @@ class UpdatePromptLayoutGateTest {
     }
 
     @Test
-    fun banner_has_single_close_entry_and_compact_progress_row() {
+    fun banner_has_no_close_icon_uses_text_cancel_and_swipe_dismiss() {
         val code = code()
-        assertTrue(
-            "下载与等待 Wi-Fi 时右上角关闭按钮统一承担取消自动下载，不再重复文字按钮",
-            code.contains("closeCancelsDownload") &&
-                code.contains("if (view.closeCancelsDownload) view.onCancelAutoDownload else view.onDismiss") &&
-                !code.contains("val hasCancel ="),
-        )
         assertFalse(
-            "横幅操作区不得保留取消自动下载文字按钮",
-            code.contains("R.string.update_cancel_download,\n                                    color") ||
-                Regex("""if \(hasAction \|\| hasCancel\)""").containsMatchIn(code),
+            "横幅不得再渲染右上角关闭图标",
+            code.contains("AppIcons.Close") || code.contains("AppFocusIconButton"),
+        )
+        assertTrue(
+            "下载与等待 Wi-Fi 时以明确文字按钮「取消下载」提供取消操作",
+            code.contains("showCancelDownload") &&
+                code.contains("R.string.update_banner_cancel_download") &&
+                code.contains("onCancelAutoDownload"),
+        )
+        assertTrue(
+            "横幅支持左、右、上滑动收起，滑动收起只调用 onDismiss 而不触发取消下载",
+            code.contains("detectDragGestures(") &&
+                code.contains("clampUpdateBannerDrag(") &&
+                code.contains("shouldDismissUpdateBannerBySwipe(") &&
+                code.contains("dragKey = presentation.dragKey") &&
+                code.contains("onSwipeDismiss = callbacks.onDismiss"),
         )
         assertTrue(
             "进度条与百分比在同一行，百分比不再挤占消息文本行",

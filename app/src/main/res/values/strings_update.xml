@@ -85,7 +85,7 @@
     <string name="update_skip_confirm_action">忽略</string>
     <string name="update_cancel">取消</string>
     <string name="update_unskip_version">取消忽略并重新检查</string>
-    <string name="update_banner_dismiss">关闭更新提示</string>
+    <string name="update_banner_cancel_download">取消下载</string>
     <string name="update_cancel_download">取消自动下载</string>
     <string name="update_redownload">重新下载</string>
     <string name="update_banner_download_cancelled">已取消自动下载新版本 v%1$s</string>
