@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime（Composable、Stable）、android.os.Build；依赖 data（MediaItemEntity、AppSettingsRepository）、domain（AppSettings、MediaType、SleepTimerState、SubtitleAutoMatchPolicy.isAuthorizedTreeScanSupported）、ui.settings.LocalAppSettingsRepository；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerTrackUiState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerScreenActions、PlayerSettingsState、PlayerSettingsCallbacks 与五个独立弹层宿主
 [OUTPUT]: 导出 PlayerSheetsBinding 可组合函数、PlayerSheetsBindingState 与 PlayerSheetsBindingContext 状态组，以及 PlayerSheetsCallbacks 回调对象（合并队列、录制/截图/分享、导航与偏好回调参数）
-[POS]: ui/player 的弹层绑定层。PlayerScreen 将状态与上下文分组传入 PlayerSheetsBinding；只装配音量/均衡器、定时停止、音轨字幕、播放队列与播放设置五个宿主，隐藏时零状态订阅；弹层提示宿主由 PlayerSheets.kt 的 PlayerBottomSheetHost 在各自弹层窗口内直接挂载默认参数 AppNoticeHost()，绑定层不再持有或经 CompositionLocal 提供 SnackbarHostState；播放设置宿主把 AppSettings 与设置仓库回调映射为单个播放设置面板（倍速、画面比例、亮度、手势开关/档位、旋转过渡、重置引导、标签/目录/全局设置、A-B 与媒体工具，当前倍速取播放器实际倍速以在锁定倍速期间显示一致），倍速与亮度独立弹层及其宿主已删除。
+[POS]: ui/player 的弹层绑定层。PlayerScreen 将状态与上下文分组传入 PlayerSheetsBinding；只装配音量/均衡器、定时停止、音轨字幕、播放队列与播放设置五个宿主，隐藏时零状态订阅；弹层提示宿主由 PlayerSheets.kt 的 PlayerBottomSheetHost 在各自弹层窗口内直接挂载默认参数 AppNoticeHost()，绑定层不再持有或经 CompositionLocal 提供 SnackbarHostState；播放设置宿主把 AppSettings 与设置仓库回调映射为单个播放设置面板（倍速、画面比例、亮度、手势开关/档位、旋转过渡、重置引导、标签/目录/全局设置、A-B 与媒体工具，当前倍速取播放器实际倍速以在锁定倍速期间显示一致），队列宿主透传 onMoveQueueIndex 供拖动排序，倍速与亮度独立弹层及其宿主已删除。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,6 +26,7 @@ internal class PlayerSheetsCallbacks(
     val shuffleEnabled: Boolean = false,
     val onShuffleToggle: () -> Unit = {},
     val onRemoveQueueIndex: (Int) -> Unit = {},
+    val onMoveQueueIndex: (Int, Int) -> Unit = { _, _ -> },
     val onUndoQueueRemove: () -> Unit = {},
     val isRecording: Boolean = false,
     val onToggleScreenRecording: (() -> Unit)? = null,
@@ -188,6 +189,7 @@ private fun PlayerQueueSheetBinding(
         onQueueDismiss = actions.closeQueueSheet,
         onSelectQueueIndex = actions.onSelectQueueIndex,
         onRemoveQueueIndex = callbacks.onRemoveQueueIndex,
+        onMoveQueueIndex = callbacks.onMoveQueueIndex,
         onUndoRemove = callbacks.onUndoQueueRemove,
     )
 }

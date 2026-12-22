@@ -1043,6 +1043,7 @@ internal fun PlayerScreen(
         shuffleEnabled = state.shuffleEnabled,
         onShuffleToggle = viewModel::toggleShuffle,
         onRemoveQueueIndex = viewModel::removeQueueIndex,
+        onMoveQueueIndex = viewModel::moveQueueIndex,
         onUndoQueueRemove = viewModel::undoQueueRemoval,
         isRecording = screenRecording.isRecording.value,
         onToggleScreenRecording = onToggleScreenRecording,

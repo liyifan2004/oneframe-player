@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
-[OUTPUT]: 导出 RepeatMode（含经 UserFacingText 读取资源的本地化 label）、PlaybackEndAction（ADVANCE/REPLAY_CURRENT/SHOW_ENDED）、QueueRemovalRejection（INVALID_QUEUE/OUT_OF_RANGE/ONLY_ITEM/CURRENT_ITEM）、QueueRemovalResult（Removed/Unchanged）、QueueRestoreRejection（INVALID_QUEUE）、QueueRestoreResult（Restored/Unchanged）、PlaybackQueuePolicy（resolveNextIndex、resolvePreviousIndex、resolveEndAction、removeQueueItem、canRemoveQueueItem、restoreQueueItem）
-[POS]: domain 层的播放队列顺序规则。PlayerViewModel 依据用户手动上一首/下一首计算目标索引，并依据 removeQueueItem 校验从当前播放队列移除条目并调整 currentIndex，依据 restoreQueueItem 把撤销移除的条目夹取插入位置并调整 currentIndex；PlayerScreenActions 依据播放结束动作规则决定自动前进、重播当前项或停在结束页；PlayerSheets 与 PlayerScreen 使用 RepeatMode 与本地化标签。
+[OUTPUT]: 导出 RepeatMode（含经 UserFacingText 读取资源的本地化 label）、PlaybackEndAction（ADVANCE/REPLAY_CURRENT/SHOW_ENDED）、QueueRemovalRejection（INVALID_QUEUE/OUT_OF_RANGE/ONLY_ITEM/CURRENT_ITEM）、QueueRemovalResult（Removed/Unchanged）、QueueRestoreRejection（INVALID_QUEUE）、QueueRestoreResult（Restored/Unchanged）、QueueMoveRejection（INVALID_QUEUE/OUT_OF_RANGE/SAME_INDEX）、QueueMoveResult（Moved/Unchanged）、PlaybackQueuePolicy（resolveNextIndex、resolvePreviousIndex、resolveEndAction、removeQueueItem、canRemoveQueueItem、restoreQueueItem、moveQueueItem）
+[POS]: domain 层的播放队列顺序规则。PlayerViewModel 依据用户手动上一首/下一首计算目标索引，并依据 removeQueueItem 校验从当前播放队列移除条目并调整 currentIndex，依据 restoreQueueItem 把撤销移除的条目夹取插入位置并调整 currentIndex，依据 moveQueueItem 校验队列内拖动排序并重算当前播放条目下标；PlayerScreenActions 依据播放结束动作规则决定自动前进、重播当前项或停在结束页；PlayerSheets 与 PlayerScreen 使用 RepeatMode 与本地化标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,6 +47,19 @@ sealed interface QueueRemovalResult {
 /** 将条目恢复到播放队列被拒绝的原因。 */
 enum class QueueRestoreRejection {
     INVALID_QUEUE,
+}
+
+/** 在播放队列内移动条目被拒绝的原因。 */
+enum class QueueMoveRejection {
+    INVALID_QUEUE,
+    OUT_OF_RANGE,
+    SAME_INDEX,
+}
+
+/** 在播放队列内移动条目纯规则的结果。 */
+sealed interface QueueMoveResult {
+    data class Moved(val newCurrentIndex: Int) : QueueMoveResult
+    data class Unchanged(val reason: QueueMoveRejection) : QueueMoveResult
 }
 
 /** 将条目恢复到播放队列纯规则的结果；restoredIndex 为夹取后的插入下标。 */
@@ -184,5 +197,35 @@ object PlaybackQueuePolicy {
             restoredIndex = insertIndex,
             newCurrentIndex = newCurrentIndex,
         )
+    }
+
+    /**
+     * 计算把队列条目从 fromIndex 拖动到 toIndex 后的当前条目新下标。
+     * size <= 0、currentIndex 越界或 fromIndex/toIndex 越界返回 Unchanged(INVALID_QUEUE/OUT_OF_RANGE)。
+     * fromIndex == toIndex 返回 Unchanged(SAME_INDEX)。
+     * 当前条目自身被移动时 newCurrentIndex = toIndex；其他条目跨过当前条目时当前下标随其位移 ±1。
+     */
+    fun moveQueueItem(
+        currentIndex: Int,
+        size: Int,
+        fromIndex: Int,
+        toIndex: Int,
+    ): QueueMoveResult {
+        if (size <= 0 || currentIndex !in 0 until size) {
+            return QueueMoveResult.Unchanged(QueueMoveRejection.INVALID_QUEUE)
+        }
+        if (fromIndex !in 0 until size || toIndex !in 0 until size) {
+            return QueueMoveResult.Unchanged(QueueMoveRejection.OUT_OF_RANGE)
+        }
+        if (fromIndex == toIndex) {
+            return QueueMoveResult.Unchanged(QueueMoveRejection.SAME_INDEX)
+        }
+        val newCurrentIndex = when {
+            currentIndex == fromIndex -> toIndex
+            fromIndex < currentIndex && toIndex >= currentIndex -> currentIndex - 1
+            fromIndex > currentIndex && toIndex <= currentIndex -> currentIndex + 1
+            else -> currentIndex
+        }
+        return QueueMoveResult.Moved(newCurrentIndex = newCurrentIndex)
     }
 }

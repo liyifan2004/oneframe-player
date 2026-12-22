@@ -234,6 +234,9 @@ object AppPlayerLayout {
     /** 中心控制组五键常规排布所需宽度（48 + 52 + 72 + 52 + 48 + 4×8 = 304dp）。 */
     val centerControlsRequiredWidth: Dp = 304.dp
 
+    /** 底栏横向滚动区右侧渐隐提示宽度（24dp）。 */
+    val utilityScrollFadeWidth: Dp = 24.dp
+
     /** 可用宽度不足 304dp 时的中心控制组紧凑按钮尺寸与圆角（五键基础总宽 256dp，大字号步长按钮自适应增长仍可容纳于 320dp 屏）。 */
     val compactCenterSecondaryButtonSize: Dp = 48.dp
     val compactCenterStepButtonSize: Dp = 48.dp

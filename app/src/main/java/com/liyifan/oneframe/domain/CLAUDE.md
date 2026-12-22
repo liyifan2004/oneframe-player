@@ -52,7 +52,7 @@ members:
   NetworkMediaPolicy.kt: 网络媒体 HTTPS 直链校验与音视频类型推断；回退标题与 URL 错误文案经 UserFacingText 读取资源
   PipAspectPolicy.kt: PiP 宽高比约分、范围夹取与 16:9 回退
   PlaybackErrorPolicy.kt: 播放错误分类、友好文案、isRetryable 重试准入与详情截断规则（FILE_UNAVAILABLE/UNSUPPORTED_FORMAT 两类不可重试，其余五类可重试；MESSAGE_* 经 UserFacingText 读取 player_error_* 资源，关键词表为内部匹配键）
-  PlaybackQueuePolicy.kt: 播放队列上一首/下一首、循环、移除与撤销顺序规则；RepeatMode.label 经 UserFacingText 读取 player_repeat_* 资源
+  PlaybackQueuePolicy.kt: 播放队列上一首/下一首、循环、移除、撤销与拖动排序下标重算规则（moveQueueItem 返回 QueueMoveResult/QueueMoveRejection）；RepeatMode.label 经 UserFacingText 读取 player_repeat_* 资源
   PlaybackRestartPolicy.kt: 播放器播放前准备纯规则（PlaybackRestartAction NONE/PREPARE/SEEK_TO_START，resolve(isIdle, isEnded) 空闲优先 prepare、结束态回到开头、其余无需准备），供挂件与磁贴在非播放态调用 play() 前使用
   PlayerLaunchRoutePolicy.kt: 挂件/磁贴回退打开页面路由与会话通知路由纯规则（PlayerLaunchRoute：LibraryMedia(mediaId)/ExternalMedia(uri)/AppHome；resolve(mediaId, mediaUri) 正 id 优先库内深链，null/外部媒体才取受支持外部 URI，否则首页；sessionActivityDeepLink 正 id 走库内深链、外部/空 id 走 oneframe://player/external；deepLinkForLibraryMedia 委托 DynamicShortcutPolicy.deepLinkFor，mediaIdFromPlayerString 仅解析正库内 id）
   ResourceLocalePolicy.kt: 资源语言解析纯规则（resolveResourceLocaleOverride(locale, appLanguage)：CHINESE→Locale.SIMPLIFIED_CHINESE、ENGLISH→Locale.ENGLISH，SYSTEM 维持非 zh/en 系统语言返回 Locale.ENGLISH 覆盖、中/英返回 null 保留系统解析，供 Application 与 MainActivity attachBaseContext 使用）

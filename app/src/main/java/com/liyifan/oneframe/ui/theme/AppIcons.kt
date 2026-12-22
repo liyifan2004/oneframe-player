@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.ui.graphics（Color、SolidColor、StrokeCap、StrokeJoin）、androidx.compose.ui.graphics.vector（ImageVector、PathParser）与 androidx.compose.ui.unit.dp
-[OUTPUT]: 导出 AppIcons（73 个 Lucide ISC 图标 ImageVector：导航、媒体控制、列表操作、状态与工具图标；含新增 Library、MicVocal、RotateCcw、Download、Hand、Palette，已删除 Delete 与 MicOff）
-[POS]: ui/theme 的界面图标唯一来源。路径以 lucide-static v0.468.0 的 24×24 SVG 路径为基准（Library、MicVocal、RotateCcw、Download 于 2026-12-19、Hand 与 Palette 于 2026-12-20 从 lucide-static@0.468.0 官方 SVG 取得；几何规约：24dp 视口、1.5dp 描边、Round 线帽与圆角连接；Star 为实心变体），少量图标为按同一规约手写的等价路径；属性名按界面语义以 UpperCamelCase 命名，部分沿用既有 Material 风格语义名（如 ArrowBack、PlayArrow、MoreVert），已发布名称固定不变，新增图标不得单独换风格。res/drawable 下的系统表面图标（ic_notification_oneframe、ic_tile_*、ic_widget_*）共用同一 24dp/1.5dp 圆角描边几何并由各自表面着色；界面通过 AppIcons.X 引用并接受主题 tint 着色。
+[OUTPUT]: 导出 AppIcons（74 个 Lucide ISC 图标 ImageVector：导航、媒体控制、列表操作、状态与工具图标；含新增 Library、MicVocal、RotateCcw、Download、Hand、Palette、GripVertical，已删除 Delete 与 MicOff）
+[POS]: ui/theme 的界面图标唯一来源。路径以 lucide-static v0.468.0 的 24×24 SVG 路径为基准（Library、MicVocal、RotateCcw、Download 于 2026-12-19、Hand 与 Palette 于 2026-12-20、GripVertical 于 2026-12-22 从 lucide-static@0.468.0 官方 SVG 取得；几何规约：24dp 视口、1.5dp 描边、Round 线帽与圆角连接；Star 为实心变体），少量图标为按同一规约手写的等价路径；属性名按界面语义以 UpperCamelCase 命名，部分沿用既有 Material 风格语义名（如 ArrowBack、PlayArrow、MoreVert），已发布名称固定不变，新增图标不得单独换风格。res/drawable 下的系统表面图标（ic_notification_oneframe、ic_tile_*、ic_widget_*）共用同一 24dp/1.5dp 圆角描边几何并由各自表面着色；界面通过 AppIcons.X 引用并接受主题 tint 着色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,6 +40,7 @@ object AppIcons {
     val FilterList: ImageVector by lazy { lucide("FilterList", listOf("M3 6h18", "M7 12h10", "M10 18h4"), filled = false) }
     val FolderOpen: ImageVector by lazy { lucide("FolderOpen", listOf("m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"), filled = false) }
     val GridView: ImageVector by lazy { lucide("GridView", listOf("M4,3 H9 A1,1 0 0 1 10,4 V9 A1,1 0 0 1 9,10 H4 A1,1 0 0 1 3,9 V4 A1,1 0 0 1 4,3 Z", "M15,3 H20 A1,1 0 0 1 21,4 V9 A1,1 0 0 1 20,10 H15 A1,1 0 0 1 14,9 V4 A1,1 0 0 1 15,3 Z", "M15,14 H20 A1,1 0 0 1 21,15 V20 A1,1 0 0 1 20,21 H15 A1,1 0 0 1 14,20 V15 A1,1 0 0 1 15,14 Z", "M4,14 H9 A1,1 0 0 1 10,15 V20 A1,1 0 0 1 9,21 H4 A1,1 0 0 1 3,20 V15 A1,1 0 0 1 4,14 Z"), filled = false) }
+    val GripVertical: ImageVector by lazy { lucide("GripVertical", listOf("M8,12 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z", "M8,5 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z", "M8,19 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z", "M14,12 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z", "M14,5 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z", "M14,19 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z"), filled = false) }
     val Hand: ImageVector by lazy {
         lucide(
             "Hand",

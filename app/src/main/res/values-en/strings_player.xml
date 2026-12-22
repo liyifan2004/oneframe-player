@@ -186,6 +186,10 @@
     <string name="player_queue_empty">Queue is empty</string>
     <string name="player_queue_play_this">Play this item</string>
     <string name="player_queue_now_playing">Now playing</string>
+    <string name="player_queue_up_next">Up next</string>
+    <string name="player_queue_drag_named_format">Drag to reorder “%1$s”</string>
+    <string name="player_queue_move_up">Move up</string>
+    <string name="player_queue_move_down">Move down</string>
     <string name="player_queue_remove">Remove from queue</string>
     <string name="player_queue_remove_named_format">Remove “%1$s” from queue</string>
     <string name="player_queue_remove_state">Removes from this playback queue only; media library files are kept</string>
@@ -439,6 +443,7 @@
     <string name="player_volume_hint">Adjust volume and equalizer</string>
     <string name="player_speed_hint">Adjust playback speed and scope</string>
     <string name="player_lock_hint">Hide controls to prevent accidental touches</string>
+    <string name="player_queue_hint">View and reorder the playback queue</string>
     <string name="player_pip_hint">Continue in a floating window</string>
     <string name="player_force_landscape_hint">Switch between landscape and portrait for this session only</string>
     <string name="player_play_pause_hint">Play or pause the current media</string>
