@@ -71,4 +71,6 @@ members:
   gesture/CLAUDE.md: 手势引擎单元测试子包（事件驱动封装、区域/点击/累加/逐秒位移/倍速/锁定/拖动/开关重置与纯计算测试）
   rotation/CLAUDE.md: 旋转过渡单元测试子包（PlayerRotationTransition 行为测试与 MainActivity 旋转不重建配置验证）
   PlayerSettingsRowContainerGateTest.kt: 播放设置行容器门禁（播放设置行只在面板文件声明；全部行必须走 PlayerSettingsRowFrame，未走容器的行必须为空集，2 个用例）
+  PlayerPersistentChromeAdaptationTest.kt: 常驻进度条圆角适配与常驻标题弱化纯规则与源码门禁（底部圆角像素取最大正半径与非法输入、圆角可用走裁切/不可用走缩短的路径参数化、兜底 16dp 缩短量与 2dp 端点圆点及淡出、常驻 item 15sp/0.60/0.45 与呼出 display 28sp/1.0/0.88 两态字号与不透明度、圆角读取/裁切形状/端点绘制/标题宿主接线，8 个用例）
+  PlayerPersistentChromeRenderTest.kt: 常驻进度条与常驻标题 Robolectric + Compose 渲染测试（圆角可用与兜底模式渲染常驻进度条并切换展开分数、默认读取系统圆角路径、控制层隐藏时渲染小字号标题与含文件夹名路径，4 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

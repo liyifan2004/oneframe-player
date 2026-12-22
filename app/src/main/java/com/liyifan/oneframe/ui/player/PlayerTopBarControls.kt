@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose 布局/背景/焦点/图标与文本、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、MediaOverlayTokens、AppTextStyles、AppSpacing、domain.MediaType、data.MediaItemEntity、同包 canApplyPlayerOrientation 与 R.string.player_* 资源
+[INPUT]: 依赖 Compose 布局/背景/焦点/图标与文本（TextStyle）、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、MediaOverlayTokens、AppTextStyles、AppSpacing、domain.MediaType、data.MediaItemEntity、同包 canApplyPlayerOrientation 与 R.string.player_* 资源
 [OUTPUT]: 导出 TopBarOverlay、MediaItemEntity.displayDirectory、PlayerTitleHeader 与 playerTitleText/playerPathText/externalMediaDirectory 纯规则；文件内私有可组合 TopBarActionParams、TopBarActionButtons、TopBarBackButton、TopBarTitleBlock 与 overlayScrimBrush
-[POS]: ui/player 的顶栏控制层组件。TopBarOverlay 统一横竖屏标题布局与返回/全屏/画中画/设置操作行，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏、多窗口或电视，全屏图标旋转经 animateFloatAsState 与 Motion.microSpring 快速切换；返回与操作按钮统一 48dp 触达、24dp 图标且操作行间距取 AppSpacing.controlGap；PlayerTitleHeader 为顶栏与常驻标题共用标题组件：主行取文件名去扩展名用 AppTextStyles.display 单行省略并声明 heading，副行优先取 已导入文件夹名/相对路径（含根目录文件）用 AppTextStyles.caption 单行省略，文件夹名缺失或空白时退回仅相对路径且根目录文件与文件名相等时不重复显示副行，外部媒体（relativePath 为空）回退 URI 所在目录；playerPathText 接收可选 folderName；遮罩经 overlayScrimBrush 由 MediaOverlayTokens.scrimColors 构造。
+[POS]: ui/player 的顶栏控制层组件。TopBarOverlay 统一横竖屏标题布局与返回/全屏/画中画/设置操作行，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏、多窗口或电视，全屏图标旋转经 animateFloatAsState 与 Motion.microSpring 快速切换；返回与操作按钮统一 48dp 触达、24dp 图标且操作行间距取 AppSpacing.controlGap；PlayerTitleHeader 为顶栏与常驻标题共用标题组件：默认呼出控件态（ExpandedPlayerTitleTypography）主行取文件名去扩展名用 AppTextStyles.display 单行省略并声明 heading，副行优先取 已导入文件夹名/相对路径（含根目录文件）用 AppTextStyles.caption 单行省略；typography 可注入常驻态排版，文件夹名缺失或空白时退回仅相对路径且根目录文件与文件名相等时不重复显示副行，外部媒体（relativePath 为空）回退 URI 所在目录；playerPathText 接收可选 folderName；遮罩经 overlayScrimBrush 由 MediaOverlayTokens.scrimColors 构造。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -54,7 +54,6 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -106,13 +105,14 @@ internal fun PlayerTitleHeader(
 ) {
     val title = playerTitleText(item)
     val path = playerPathText(item, folderName)
+    val typography = LocalPlayerTitleTypography.current
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
             text = title,
-            style = AppTextStyles.display,
+            style = typography.titleStyle,
             color = foreground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -122,7 +122,7 @@ internal fun PlayerTitleHeader(
             Spacer(Modifier.height(AppSpacing.tightGap))
             Text(
                 text = path,
-                style = AppTextStyles.caption,
+                style = typography.pathStyle,
                 color = secondaryForeground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
