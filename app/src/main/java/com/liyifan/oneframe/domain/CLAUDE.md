@@ -52,7 +52,7 @@ members:
   NetworkMediaPolicy.kt: 网络媒体 HTTPS 直链校验与音视频类型推断；回退标题与 URL 错误文案经 UserFacingText 读取资源
   PipAspectPolicy.kt: PiP 宽高比约分、范围夹取与 16:9 回退
   PlaybackErrorPolicy.kt: 播放错误分类、友好文案、isRetryable 重试准入与详情截断规则（FILE_UNAVAILABLE/UNSUPPORTED_FORMAT 两类不可重试，其余五类可重试；MESSAGE_* 经 UserFacingText 读取 player_error_* 资源，关键词表为内部匹配键）
-  PlaybackQueuePolicy.kt: 播放队列上一首/下一首、循环、移除与撤销顺序规则；RepeatMode.label 经 UserFacingText 读取 player_repeat_* 资源
+  PlaybackQueuePolicy.kt: 播放队列上一首/下一首、循环、移除、撤销与拖动排序下标重算规则（moveQueueItem 返回 QueueMoveResult/QueueMoveRejection）；RepeatMode.label 经 UserFacingText 读取 player_repeat_* 资源
   PlaybackRestartPolicy.kt: 播放器播放前准备纯规则（PlaybackRestartAction NONE/PREPARE/SEEK_TO_START，resolve(isIdle, isEnded) 空闲优先 prepare、结束态回到开头、其余无需准备），供挂件与磁贴在非播放态调用 play() 前使用
   PlayerLaunchRoutePolicy.kt: 挂件/磁贴回退打开页面路由与会话通知路由纯规则（PlayerLaunchRoute：LibraryMedia(mediaId)/ExternalMedia(uri)/AppHome；resolve(mediaId, mediaUri) 正 id 优先库内深链，null/外部媒体才取受支持外部 URI，否则首页；sessionActivityDeepLink 正 id 走库内深链、外部/空 id 走 oneframe://player/external；deepLinkForLibraryMedia 委托 DynamicShortcutPolicy.deepLinkFor，mediaIdFromPlayerString 仅解析正库内 id）
   ResourceLocalePolicy.kt: 资源语言解析纯规则（resolveResourceLocaleOverride(locale, appLanguage)：CHINESE→Locale.SIMPLIFIED_CHINESE、ENGLISH→Locale.ENGLISH，SYSTEM 维持非 zh/en 系统语言返回 Locale.ENGLISH 覆盖、中/英返回 null 保留系统解析，供 Application 与 MainActivity attachBaseContext 使用）
@@ -70,7 +70,7 @@ members:
   ScreenLayoutPolicy.kt: 横竖屏与宽度分级纯规则（ScreenWidthClass COMPACT<600/MEDIUM 600–840/EXPANDED≥840；contentMaxWidthDp 宽屏 840dp；recentCardWidthDp 随字体倍率放大；themeGridColumns(widthDp, fontScale) 默认 2 列/expanded 4 列、字体倍率 ≥ THEME_GRID_LARGE_FONT_SCALE(1.5f) 降为单列避免英文标题截断；gridColumns(widthDp, minTileWidthDp, horizontalPaddingDp, spacingDp, fontScale) 按字体倍率放大最小瓦片宽度，常规字号最少两列、字体倍率 ≥ GRID_LARGE_FONT_SCALE(1.3f) 允许降为单列；audioArtworkSizeDp）
   SeekPreviewPolicy.kt: 进度条缩略图时间桶与预加载采样规则
   SleepTimerPolicy.kt: 定时停止截止、倒计时、渐弱与自定义分钟规则
-  SpeedScopePolicy.kt: 倍速作用域与持久化规则
+  SpeedScopePolicy.kt: 倍速作用域与持久化规则（新媒体初始倍速与手动调速即时持久化裁决 ManualSpeedUpdate）
   StartupThemePolicy.kt: 启动主题纯规则，按 AppAppearance 与系统明暗经 AppThemeMode.resolve 解析出启动期生效外观（SYSTEM 解析为 LIGHT 或 DARK，强调色不变）
   SubtitleAutoMatchPolicy.kt: 同目录同名外挂字幕/歌词自动匹配纯规则（路径坐标统一为存储根相对目录：storageRelativeDirectory 合成导入文件夹 sourcePath 与条目 parentPath、normalizeDirectory 统一斜杠并丢弃首尾斜杠/空段/`.` 段（根目录为空串）、directoryKey 规范化后小写供策略与扫描器共用；MAX_SUBTITLE_DIRECTORY_SCAN_SDK_INT=29 与 isSubtitleDirectoryScanSupported 仅放行 API ≤ 29 的 MediaStore.Files 非媒体扫描，MIN_AUTHORIZED_TREE_SCAN_SDK_INT=30 与 isAuthorizedTreeScanSupported 仅放行 API ≥ 30 的 SAF 目录树扫描，treeRootDirectory 从目录树文档 ID 剥离卷前缀得到存储根相对目录，relativeDirectoryWithinTree 按目录段大小写不敏感判定媒体目录是否在授权树内并返回树内相对层级（树外返回 null）；mediaStem 去目录去扩展名；select 按大小写不敏感媒体主干匹配候选并严格比较目录键（根目录空键仅匹配根目录候选，目录不符跳过），接受 `.zh`/`.forced`/`.sdh` 等语言与标记后缀组合，字幕扩展名白名单 srt/ass/ssa/vtt/ttml 与歌词 lrc 分池，确定性优先级为语言后缀优先于纯标记后缀优先于无后缀、同后缀下 srt 优先于其余字幕格式、再以名称与 URI 字典序兜底保证输入顺序无关；返回 SubtitleAutoMatchSelection（subtitle/lyrics/skipped）并给出 MISSING_MEDIA_NAME/EMPTY_FILE_NAME/DIRECTORY_MISMATCH/UNSUPPORTED_EXTENSION/NOT_SAME_NAME 跳过原因，selectFromFileNames 将同目录文件名列表包装为候选并复用 select），供 data.SubtitleCandidateScanner 与播放页字幕/歌词自动附加使用；另提供 isPrimaryVolumeTree
   SubtitleFilePolicy.kt: 外挂字幕 MIME/语言/标签、关联编解码、BOM/UTF-8/UTF-16/GB18030 内容解码与 SRT/VTT/SSA/TTML 结构校验；displayLabel 回退与语言标签经 UserFacingText/PlaybackTrackPolicy 本地化

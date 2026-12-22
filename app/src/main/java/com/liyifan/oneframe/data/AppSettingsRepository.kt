@@ -234,7 +234,19 @@ class AppSettingsRepository private constructor(
 
     fun setSpeedScope(speedScope: SpeedApplyScope) = update { it.copy(speedScope = speedScope) }
 
-    fun setRememberedSpeed(speed: Float) = update { it.copy(rememberedSpeed = SettingsCodec.sanitizeSpeed(speed)) }
+    /**
+     * 只写入 remembered_speed 单键并同步 StateFlow，值未变化时直接返回：
+     * 全局记住档在滑杆每次手动调整时都会调用，避免整份设置全键重写。
+     */
+    fun setRememberedSpeed(speed: Float) {
+        val next = SettingsCodec.sanitizeSpeed(speed)
+        val current = _settings.value
+        if (next == current.rememberedSpeed) return
+        preferences.edit("保存应用设置失败")
+            .putFloat(KEY_REMEMBERED_SPEED, next)
+            .apply()
+        _settings.value = current.copy(rememberedSpeed = next)
+    }
 
     fun setDoubleTapStepMs(stepMs: Long) = update { it.copy(doubleTapSeekStepMs = SettingsCodec.parseDoubleTapStep(stepMs)) }
 

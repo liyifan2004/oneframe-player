@@ -186,6 +186,10 @@
     <string name="player_queue_empty">当前队列为空</string>
     <string name="player_queue_play_this">播放此条</string>
     <string name="player_queue_now_playing">正在播放</string>
+    <string name="player_queue_up_next">即将播放</string>
+    <string name="player_queue_drag_named_format">拖动排序「%1$s」</string>
+    <string name="player_queue_move_up">上移</string>
+    <string name="player_queue_move_down">下移</string>
     <string name="player_queue_remove">从队列移除</string>
     <string name="player_queue_remove_named_format">从队列移除「%1$s」</string>
     <string name="player_queue_remove_state">仅从本次播放队列移除，不删除媒体库文件</string>
@@ -442,6 +446,7 @@
     <string name="player_volume_hint">调整播放音量与均衡器</string>
     <string name="player_speed_hint">调整播放速度与作用范围</string>
     <string name="player_lock_hint">隐藏控制按钮，防止误触</string>
+    <string name="player_queue_hint">查看并调整播放队列</string>
     <string name="player_pip_hint">缩小为悬浮小窗继续播放</string>
     <string name="player_force_landscape_hint">切换横屏与竖屏显示（仅本次，不改设置中的屏幕方向）</string>
     <string name="player_play_pause_hint">播放或暂停当前媒体</string>

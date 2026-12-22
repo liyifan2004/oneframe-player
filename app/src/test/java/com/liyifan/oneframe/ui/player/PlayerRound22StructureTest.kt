@@ -170,7 +170,8 @@ class PlayerRound22StructureTest {
             "窄宽拆行时将时间行与工具按钮行上下分排",
             live.contains("if (stackControls) {") &&
                 live.contains("LivePlaybackTimeTexts(") &&
-                live.contains("content = utilityButtons"),
+                live.contains("pinnedContent = utilityButtons") &&
+                live.contains("scrollableContent = scrollableUtilityButtons"),
         )
     }
 

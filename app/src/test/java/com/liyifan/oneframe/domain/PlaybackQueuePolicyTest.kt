@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4 与同主源码包 domain.PlaybackQueuePolicy、domain.RepeatMode、domain.QueueRemovalResult、domain.QueueRemovalRejection、domain.QueueRestoreResult、domain.QueueRestoreRejection、domain.PlaybackShufflePolicy
-[OUTPUT]: 导出 PlaybackQueuePolicyTest（手动/自动下一首、上一首、循环模式、越界与中文标签，resolveEndAction 播完自动下一集开关在 OFF/ALL/ONE、单条目与越界下的动作判定，removeQueueItem/canRemoveQueueItem 移除条目边界与随机播放移除后 originalIndexOf 一致性，以及 restoreQueueItem 撤销恢复插入位置夹取与当前下标调整的 36 个用例）
+[INPUT]: 依赖 JUnit 4 与同主源码包 domain.PlaybackQueuePolicy、domain.RepeatMode、domain.QueueRemovalResult、domain.QueueRemovalRejection、domain.QueueRestoreResult、domain.QueueRestoreRejection、domain.QueueMoveResult、domain.QueueMoveRejection、domain.PlaybackShufflePolicy
+[OUTPUT]: 导出 PlaybackQueuePolicyTest（手动/自动下一首、上一首、循环模式、越界与中文标签，resolveEndAction 播完自动下一集开关在 OFF/ALL/ONE、单条目与越界下的动作判定，removeQueueItem/canRemoveQueueItem 移除条目边界与随机播放移除后 originalIndexOf 一致性，restoreQueueItem 撤销恢复插入位置夹取与当前下标调整，moveQueueItem 拖动排序下标移动与当前条目下标重算，共 39 个用例）
 [POS]: domain 层的单元测试。锁定播放队列在 OFF/ALL/ONE 三种循环模式下手动与自动切换的目标索引、播完结束动作、移除与恢复条目后的 currentIndex 调整与随机播放原始队列定位行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -423,5 +423,53 @@ class PlaybackQueuePolicyTest {
         val restored = remaining.toMutableList().also { it.add(restore.restoredIndex, removed) }
         assertEquals(original, restored)
         assertEquals(original[currentIndex], restored[restore.newCurrentIndex])
+    }
+
+    @Test
+    fun moveQueueItem_reordersAndAdjustsCurrentIndex() {
+        assertEquals(
+            QueueMoveResult.Moved(newCurrentIndex = 1),
+            PlaybackQueuePolicy.moveQueueItem(currentIndex = 2, size = 4, fromIndex = 0, toIndex = 3),
+        )
+        assertEquals(
+            QueueMoveResult.Moved(newCurrentIndex = 3),
+            PlaybackQueuePolicy.moveQueueItem(currentIndex = 2, size = 4, fromIndex = 3, toIndex = 0),
+        )
+        assertEquals(
+            QueueMoveResult.Moved(newCurrentIndex = 3),
+            PlaybackQueuePolicy.moveQueueItem(currentIndex = 1, size = 4, fromIndex = 1, toIndex = 3),
+        )
+        assertEquals(
+            QueueMoveResult.Moved(newCurrentIndex = 1),
+            PlaybackQueuePolicy.moveQueueItem(currentIndex = 3, size = 4, fromIndex = 3, toIndex = 1),
+        )
+        assertEquals(
+            QueueMoveResult.Moved(newCurrentIndex = 2),
+            PlaybackQueuePolicy.moveQueueItem(currentIndex = 2, size = 4, fromIndex = 0, toIndex = 1),
+        )
+    }
+
+    @Test
+    fun moveQueueItem_rejectsInvalidRangeAndSameIndex() {
+        assertEquals(
+            QueueMoveResult.Unchanged(QueueMoveRejection.INVALID_QUEUE),
+            PlaybackQueuePolicy.moveQueueItem(currentIndex = -1, size = 3, fromIndex = 0, toIndex = 1),
+        )
+        assertEquals(
+            QueueMoveResult.Unchanged(QueueMoveRejection.INVALID_QUEUE),
+            PlaybackQueuePolicy.moveQueueItem(currentIndex = 0, size = 0, fromIndex = 0, toIndex = 0),
+        )
+        assertEquals(
+            QueueMoveResult.Unchanged(QueueMoveRejection.OUT_OF_RANGE),
+            PlaybackQueuePolicy.moveQueueItem(currentIndex = 1, size = 3, fromIndex = 0, toIndex = 3),
+        )
+        assertEquals(
+            QueueMoveResult.Unchanged(QueueMoveRejection.OUT_OF_RANGE),
+            PlaybackQueuePolicy.moveQueueItem(currentIndex = 1, size = 3, fromIndex = -1, toIndex = 1),
+        )
+        assertEquals(
+            QueueMoveResult.Unchanged(QueueMoveRejection.SAME_INDEX),
+            PlaybackQueuePolicy.moveQueueItem(currentIndex = 1, size = 3, fromIndex = 2, toIndex = 2),
+        )
     }
 }

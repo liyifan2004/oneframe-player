@@ -236,6 +236,7 @@ internal fun PlayerQueueSheetHost(
     onQueueDismiss: () -> Unit,
     onSelectQueueIndex: (Int) -> Unit,
     onRemoveQueueIndex: (Int) -> Unit,
+    onMoveQueueIndex: (Int, Int) -> Unit = { _, _ -> },
     onUndoRemove: () -> Unit,
 ) {
     PlayerBottomSheetHost(visible, sheetState, onQueueDismiss) {
@@ -251,6 +252,7 @@ internal fun PlayerQueueSheetHost(
                 onSelectQueueIndex(index)
             },
             onRemoveIndex = onRemoveQueueIndex,
+            onMoveIndex = onMoveQueueIndex,
             canUndoRemove = canUndoRemove(),
             undoRemoveTitle = undoRemoveTitle(),
             onUndoRemove = onUndoRemove,

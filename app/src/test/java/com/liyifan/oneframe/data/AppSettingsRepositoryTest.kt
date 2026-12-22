@@ -150,6 +150,50 @@ class AppSettingsRepositoryTest {
     }
 
     @Test
+    fun speed_scope_persistence_global_survives_reopen_and_current_media_does_not() {
+        val file = FakePreferenceFile()
+        val repository = repository(file)
+        assertEquals(1f, repository.snapshot().rememberedSpeed, 0.0001f)
+        repository.setSpeedScope(SpeedApplyScope.REMEMBER_GLOBALLY)
+        val globalUpdate = com.liyifan.oneframe.domain.SpeedScopePolicy.resolveManualSpeedUpdate(
+            scope = SpeedApplyScope.REMEMBER_GLOBALLY,
+            requestedSpeed = 1.75f,
+        )
+        globalUpdate.rememberedSpeed?.let(repository::setRememberedSpeed)
+        assertEquals(1.75f, repository.snapshot().rememberedSpeed, 0.0001f)
+        assertEquals(1.75f, file.values[AppSettingsRepository.KEY_REMEMBERED_SPEED] as Float, 0.0001f)
+
+        // 重开 App：用同一偏好文件重建仓库仍读回全局倍速，并用于下一个视频。
+        val reopened = repository(file)
+        assertEquals(1.75f, reopened.snapshot().rememberedSpeed, 0.0001f)
+        assertEquals(
+            1.75f,
+            com.liyifan.oneframe.domain.SpeedScopePolicy.speedForNewMedia(
+                reopened.snapshot().speedScope,
+                reopened.snapshot().rememberedSpeed,
+            ),
+            0.0001f,
+        )
+
+        // 仅当前媒体：调整只作用于当前项，不覆盖持久值；切到下一个视频回到 1x。
+        reopened.setSpeedScope(SpeedApplyScope.CURRENT_MEDIA)
+        val currentUpdate = com.liyifan.oneframe.domain.SpeedScopePolicy.resolveManualSpeedUpdate(
+            scope = SpeedApplyScope.CURRENT_MEDIA,
+            requestedSpeed = 0.5f,
+        )
+        currentUpdate.rememberedSpeed?.let(reopened::setRememberedSpeed)
+        assertEquals(1.75f, reopened.snapshot().rememberedSpeed, 0.0001f)
+        assertEquals(
+            1f,
+            com.liyifan.oneframe.domain.SpeedScopePolicy.speedForNewMedia(
+                reopened.snapshot().speedScope,
+                reopened.snapshot().rememberedSpeed,
+            ),
+            0.0001f,
+        )
+    }
+
+    @Test
     fun invalid_persisted_values_fall_back_and_valid_values_are_restored() {
         val file = FakePreferenceFile()
         file.values[AppAppearancePolicy.KEY_THEME_MODE] = "legacy_unknown"
