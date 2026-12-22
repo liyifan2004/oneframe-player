@@ -800,7 +800,7 @@ class GoldenScreenshotTest {
 
     @Composable
     private fun SpeedSheetSample() {
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(appDesignPalette.scrim),
