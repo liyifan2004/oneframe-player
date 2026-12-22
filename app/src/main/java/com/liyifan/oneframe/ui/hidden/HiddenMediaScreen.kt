@@ -646,7 +646,7 @@ private fun HiddenMediaSearchField(
                         imageVector = AppIcons.Close,
                         contentDescription = stringResource(R.string.hidden_search_clear),
                         tint = appColors.textSecondary,
-                        modifier = Modifier.size(AppIconSize.s20),
+                        modifier = Modifier.size(AppIconSize.nav),
                     )
                 }
             }

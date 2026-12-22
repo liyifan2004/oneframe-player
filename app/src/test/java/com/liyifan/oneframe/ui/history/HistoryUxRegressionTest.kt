@@ -95,7 +95,7 @@ class HistoryUxRegressionTest {
                 menu.contains("HistoryMenuItemTone.ACCENT") &&
                 menu.contains("AppIconButton(") &&
                 menu.contains("hint = moreActionsLabel") &&
-                menu.contains("AppIconButtonOptions(iconSize = AppIconSize.control)"),
+                !menu.contains("iconSize ="),
         )
     }
 

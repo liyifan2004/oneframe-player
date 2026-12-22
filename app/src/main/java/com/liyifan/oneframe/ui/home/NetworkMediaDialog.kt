@@ -91,7 +91,6 @@ import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.notice.AppNotice
 import com.liyifan.oneframe.ui.notice.AppNoticeAction
 import com.liyifan.oneframe.ui.notice.AppNoticeBus
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSize
@@ -944,14 +943,13 @@ private fun NetworkMediaHistoryActions(
             hint = editLabel,
             onClick = onEdit,
             modifier = Modifier.focusRequester(editTriggerRequester),
-            options = AppIconButtonOptions(iconSize = AppIconSize.control),
+            options = AppIconButtonOptions(),
         )
         AppIconButton(
             icon = if (entry.isFavorite) AppIcons.Star else AppIcons.StarBorder,
             hint = favoriteLabel,
             onClick = onToggleFavorite,
             options = AppIconButtonOptions(
-                iconSize = AppIconSize.control,
                 tint = if (entry.isFavorite) palette.accent else palette.textSecondary,
             ),
         )
@@ -959,7 +957,7 @@ private fun NetworkMediaHistoryActions(
             icon = AppIcons.DeleteOutline,
             hint = removeLabel,
             onClick = onRemove,
-            options = AppIconButtonOptions(iconSize = AppIconSize.control, tint = palette.textSecondary),
+            options = AppIconButtonOptions(tint = palette.textSecondary),
         )
     }
 }

@@ -217,7 +217,6 @@ internal fun MediaMoreActionsButton(
             modifier
         },
         options = AppIconButtonOptions(
-            iconSize = AppIconSize.control,
             tint = appDesignPalette.textTertiary,
         ),
     )
@@ -245,7 +244,6 @@ internal fun FavoriteToggleButton(
         modifier = modifier,
         options = AppIconButtonOptions(
             selected = isFavorite,
-            iconSize = AppIconSize.control,
             tint = if (isFavorite) appDesignPalette.accent else appDesignPalette.textTertiary,
         ),
     )

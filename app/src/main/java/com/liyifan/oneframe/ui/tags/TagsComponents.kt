@@ -92,7 +92,7 @@ internal fun TagsSearchField(
                         imageVector = AppIcons.Close,
                         contentDescription = stringResource(R.string.tags_clear_search),
                         tint = appColors.textSecondary,
-                        modifier = Modifier.size(AppIconSize.s20),
+                        modifier = Modifier.size(AppIconSize.nav),
                     )
                 }
             }
@@ -193,6 +193,7 @@ internal fun TagRow(
                         tag.name,
                     ),
                     tint = if (enabled) appColors.textSecondary else appColors.textTertiary,
+                    modifier = Modifier.size(AppIconSize.nav),
                 )
             }
             AppFocusIconButton(
@@ -208,6 +209,7 @@ internal fun TagRow(
                         tag.name,
                     ),
                     tint = if (enabled) appColors.textSecondary else appColors.textTertiary,
+                    modifier = Modifier.size(AppIconSize.nav),
                 )
             }
         }

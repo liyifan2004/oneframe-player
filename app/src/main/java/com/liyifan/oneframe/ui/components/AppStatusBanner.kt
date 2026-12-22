@@ -111,7 +111,7 @@ fun AppStatusBanner(
                 icon = AppIcons.Close,
                 hint = options.dismissHint ?: stringResource(R.string.components_dismiss),
                 onClick = options.onDismiss,
-                options = AppIconButtonOptions(iconSize = AppIconSize.control),
+                options = AppIconButtonOptions(),
             )
         }
     }
