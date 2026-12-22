@@ -7,7 +7,9 @@
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -608,6 +610,7 @@ private fun LivePlaybackTimeTexts(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PlayerUtilityButton(
     icon: ImageVector,
@@ -640,11 +643,14 @@ private fun PlayerUtilityButton(
                 .clip(shape)
                 .then(upFocusModifier)
                 .semantics { this.contentDescription = accessibleName }
-                .clickable(
+                .combinedClickable(
                     interactionSource = interactionSource,
                     indication = focusIndication,
                     role = Role.Button,
                     onClickLabel = contentDescription,
+                    onLongClick = {
+                        // 长按说明由外层 AppTooltip 统一展示；非空 onLongClick 使长按后松手不触发 onClick。
+                    },
                     onClick = onClick,
                 )
                 .defaultMinSize(minWidth = AppComponentTokens.TouchTarget, minHeight = AppComponentTokens.TouchTarget)
