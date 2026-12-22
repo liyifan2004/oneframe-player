@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、cancelAndJoinScope、cancelViewModelScopeAndJoin）、kotlinx.coroutines（CoroutineScope、Dispatchers.Main、SupervisorJob、launch）、kotlinx-coroutines-test.UnconfinedTestDispatcher、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
-[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层（宽屏折叠切行）、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 124 张 golden 截图（含倍速面板浅深两张与视频页常驻标题/常驻进度条圆角裁切、兜底缩短、呼出态各浅深共 6 张））
+[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层（宽屏折叠切行）、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 126 张 golden 截图（含倍速面板浅深两张与视频页常驻标题/常驻进度条圆角裁切、兜底缩短、呼出态各浅深共 6 张，更新横幅下载中/等待网络/可安装三态浅深共 6 张））
 [POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（浅色默认无标记、深色带 _dark，12 组合矩阵带 mode_accent）、宽度与字体倍率；播放页夹具传入已导入文件夹名以覆盖含文件夹名的路径行与根目录音频路径。截图用的 SearchViewModel 与其仓库外部作用域注入共享 TestCoroutineScheduler 的 UnconfinedTestDispatcher 保持同步渲染，用例结束前在主线程协程发起 viewModelScope 与外部作用域取消并等待完成，循环 idle Robolectric 主线程消息避免 runBlocking 阻塞死锁。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -118,6 +118,7 @@ import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.controlTrack
+import com.liyifan.oneframe.ui.update.UpdateBannerCallbacks
 import com.liyifan.oneframe.ui.update.UpdateStatusBanner
 import com.liyifan.oneframe.update.UpdateGlobalBannerKind
 import com.liyifan.oneframe.update.UpdateUiState
@@ -285,11 +286,13 @@ class GoldenScreenshotTest {
                     UpdateStatusBanner(
                         kind = kind,
                         state = uiState,
-                        onRetry = {},
-                        onInstall = {},
-                        onDownloadOnMobile = {},
-                        onCancelAutoDownload = {},
-                        onDismiss = {},
+                        callbacks = UpdateBannerCallbacks(
+                            onRetry = {},
+                            onInstall = {},
+                            onDownloadOnMobile = {},
+                            onCancelAutoDownload = {},
+                            onDismiss = {},
+                        ),
                     )
                 }
             }
@@ -321,7 +324,9 @@ class GoldenScreenshotTest {
         captureBanner("update_banner_downloading_dark_w400dp.png", UpdateGlobalBannerKind.DOWNLOADING, downloading, darkAppearance)
         captureBanner("update_banner_downloading_light_w400dp.png", UpdateGlobalBannerKind.DOWNLOADING, downloading, lightAppearance)
         captureBanner("update_banner_waiting_wifi_dark_w400dp.png", UpdateGlobalBannerKind.WAITING_WIFI, waitingWifi, darkAppearance)
+        captureBanner("update_banner_waiting_wifi_light_w400dp.png", UpdateGlobalBannerKind.WAITING_WIFI, waitingWifi, lightAppearance)
         captureBanner("update_banner_ready_dark_w400dp.png", UpdateGlobalBannerKind.READY_SUSPENDED, ready, darkAppearance)
+        captureBanner("update_banner_ready_light_w400dp.png", UpdateGlobalBannerKind.READY_SUSPENDED, ready, lightAppearance)
     }
 
     @Test
