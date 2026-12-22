@@ -7,7 +7,8 @@ members:
   AppAlertDialogTest.kt: AppAlertDialog 滑动关闭 Robolectric + Compose UI 行为测试（上滑/左滑/右滑超过 48dp 阈值在退出动画结束后回调、MotionDurationScale 为 0 时同步回调、未过阈值回弹后仍可再滑关闭、下滑不关闭、可滚动正文拖动只滚动不关闭、SelectionContainer 内子组件消费的文本选择/光标拖拽不关闭、按钮点击与遮罩点击照旧、两个关闭属性都为 false 时滑动不关闭、退出动画进行中再次滑动只回调一次、cancelDrag 回弹不回调、47dp/48dp 阈值两侧边界、忙碌守卫拒绝关闭只回调一次且归位后可再次滑动，14 个用例）
   AppBottomSheetTest.kt: AppBottomSheet Robolectric + Compose UI 行为测试（拖柄下滑超阈值关闭、内容在顶部时下滑关闭、内容未到顶部时只滚动不关闭、内容滚回顶部后继续下滑关闭、未过阈值回弹不关闭、点遮罩关闭、退出动画结束后才回调 onDismissRequest、拖拽发起退出动画同样先播后回调、dismissEnabled=false 忽略拖拽与遮罩、系统动效缩放为 0 时同步复位并回调、退出位移从拖拽偏移开始且单调不减，11 个用例）
   AppControlsTest.kt: AppSwitch 与 AppCheckbox Robolectric + Compose UI 测试（开关切换、三态语义、Role、SELECT 触觉、禁用不触发与颜色解析纯规则 token 断言）
-  AppIconButtonTest.kt: AppIconButton Robolectric + Compose UI 测试（hint 必填源码断言、hint 同时作 contentDescription 与 Role.Button、点击触发 TAP 触觉、长按 400ms 显示 AppHintBubble、禁用不点击不触觉）
+  AppIconButtonTest.kt: AppIconButton Robolectric + Compose UI 测试（hint 必填源码断言、hint 同时作 contentDescription 与 Role.Button、点击触发 TAP 触觉、长按 400ms 显示 AppHintBubble、禁用不点击不触觉、48dp 触达/40dp 视觉/24dp 图标统一网格）
+  IconButtonOpticalGridGateTest.kt: 图标按钮光学网格源码门禁（AppIconButton 与 AppFocusIconButton 共用 40dp IconButtonVisualSize + 8dp IconButtonIconInset + 24dp 图标，非播放器页面禁止覆写 iconSize 或 AppFocusIconButton 内非 24dp 图标，2 个用例）
   AppTextFieldTest.kt: AppTextField Robolectric + Compose UI 测试（聚焦态、错误态与错误语义、输入回调、禁用态及视觉状态/描边/底色/文字色纯规则 token 断言）
   EmptyStateTest.kt: EmptyState Robolectric + Compose UI 语义与 token 测试（空态图标 32dp 与容器 token 56dp、标题 AppTextStyles.heading 带 heading 语义、说明 AppTextStyles.caption、错误图标 danger 与警告图标 warning 纯规则映射，5 个用例）
   FoundationComponentsUiTest.kt: 设计基座交互测试（AppTopBar 自绘标题与 56dp 高度、AppButtons 主/次/禁用高度 44dp 与 PRIMARY/TAP 触觉、ChoiceChip 选中态与 SELECT 触觉、AppAlertDialog 自绘标题 heading 与确认动作、AppTooltip 长按 400ms 显示气泡、松手后 1.5 秒内仍可见且超过后淡出消失），以语义节点与 token 值断言新组件行为，不依赖截图

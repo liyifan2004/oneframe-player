@@ -71,7 +71,7 @@ internal fun HistoryRowMenu(
             modifier = Modifier
                 .focusRequester(triggerFocusRequester)
                 .semantics { stateDescription = progressStateLabel },
-            options = AppIconButtonOptions(iconSize = AppIconSize.control),
+            options = AppIconButtonOptions(),
         )
         AppDropdownMenu(
             expanded = expanded,

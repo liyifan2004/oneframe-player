@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose foundation（ExperimentalFoundationApi、background、combinedClickable、hoverable、interaction.MutableInteractionSource、collectIsPressedAsState、layout.Box/size）、animation.core.animateFloatAsState、Material3.Icon、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color/Shape/graphicsLayer、graphics.vector.ImageVector、semantics.Role/contentDescription/selected/semantics、unit.Dp）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、Motion、appDesignPalette、rememberAppFocusIndication）与同包（LocalAppHaptics、HapticTier、rememberHintVisibilityState、ProvideHintLongPressTimeout、HintBubblePopup、hideHintOnPointerMove）
-[OUTPUT]: 导出 AppIconButtonOptions(enabled, selected, circular, iconSize, tint) 与 AppIconButton(icon, hint 必填, onClick, modifier, options) 图标按钮：48dp 热区、40dp 视觉、radiusControl 12dp（圆形变体 radiusPill）、按下 surfaceSunken + 0.98 缩放、颜色 textSecondary/textPrimary/textTertiary，长按 400ms 弹 AppHintBubble 并给一次 TAP 轻触觉、悬停 500ms 弹气泡，长按后松手不触发点击、移动超过触摸容差隐藏气泡，hint 同时作为 contentDescription
+[INPUT]: 依赖 Compose foundation（ExperimentalFoundationApi、background、combinedClickable、hoverable、interaction.MutableInteractionSource、collectIsPressedAsState、layout.Box/padding/size）、animation.core.animateFloatAsState、Material3.Icon、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color/Shape/graphicsLayer、graphics.vector.ImageVector、semantics.Role/contentDescription/selected/semantics、unit.Dp、platform.testTag）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、Motion、appDesignPalette、rememberAppFocusIndication）与同包（LocalAppHaptics、HapticTier、rememberHintVisibilityState、ProvideHintLongPressTimeout、HintBubblePopup、hideHintOnPointerMove）
+[OUTPUT]: 导出 AppIconButtonOptions(enabled, selected, circular, iconSize 兼容保留, tint) 与 AppIconButton(icon, hint 必填, onClick, modifier, options) 图标按钮：48dp 热区、40dp 视觉容器、统一 24dp 图标与四周 8dp 留白（光学网格对齐）、radiusControl 12dp（圆形变体 radiusPill）、按下 surfaceSunken + 0.98 缩放、颜色 textSecondary/textPrimary/textTertiary，长按 400ms 弹 AppHintBubble 并给一次 TAP 轻触觉、悬停 500ms 弹气泡，长按后松手不触发点击、移动超过触摸容差隐藏气泡，hint 同时作为 contentDescription
 [POS]: ui/components 的新设计图标按钮唯一入口。替代旧 AppFocusIconButton 供顶栏、列表行与播放器图标操作使用；说明参数必填杜绝无语义图标按钮，内置 TAP 触觉与 rememberAppFocusIndication 焦点环/按压覆盖层（无 ripple）、不投影。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,6 +15,7 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -43,12 +45,19 @@ import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 
 private const val PRESSED_SCALE: Float = 0.98f
 
+/** 测试标签：40dp 视觉容器（24dp 图标 + 四周 8dp 留白）。 */
+internal const val APP_ICON_BUTTON_GLYPH_TEST_TAG: String = "app_icon_button_glyph"
+
+/** 测试标签：24dp 光学网格图标。 */
+internal const val APP_ICON_BUTTON_ICON_TEST_TAG: String = "app_icon_button_icon"
+
 private val ControlShape: Shape = RoundedCornerShape(AppRadii.control)
 
 data class AppIconButtonOptions(
     val enabled: Boolean = true,
     val selected: Boolean = false,
     val circular: Boolean = false,
+    /** 保留字段兼容播放器调用；图标按钮统一渲染 AppIconSize.nav（24dp 光学网格）。 */
     val iconSize: Dp = AppIconSize.nav,
     val tint: Color? = null,
 )
@@ -81,13 +90,13 @@ private fun AppIconButtonGlyph(
     icon: ImageVector,
     tint: Color,
     pressed: Boolean,
-    iconSize: Dp,
     shape: Shape,
 ) {
     val palette = appDesignPalette
     Box(
         modifier = Modifier
-            .size(AppIconSize.s40)
+            .size(AppComponentTokens.IconButtonVisualSize)
+            .testTag(APP_ICON_BUTTON_GLYPH_TEST_TAG)
             .clip(shape)
             .then(
                 if (pressed) {
@@ -95,14 +104,17 @@ private fun AppIconButtonGlyph(
                 } else {
                     Modifier
                 },
-            ),
+            )
+            .padding(AppComponentTokens.IconButtonIconInset),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(iconSize),
+            modifier = Modifier
+                .size(AppIconSize.nav)
+                .testTag(APP_ICON_BUTTON_ICON_TEST_TAG),
         )
     }
 }
@@ -161,7 +173,6 @@ fun AppIconButton(
                 icon = icon,
                 tint = visual.tint,
                 pressed = pressed && options.enabled,
-                iconSize = options.iconSize,
                 shape = visual.shape,
             )
             if (hintState.visible && hint.isNotBlank()) {

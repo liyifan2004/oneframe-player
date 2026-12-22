@@ -76,7 +76,6 @@ import com.liyifan.oneframe.ui.components.AppIconButtonOptions
 import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.appHaptic
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppTextStyles
@@ -380,7 +379,7 @@ private fun NoticeCloseButton(onClick: () -> Unit) {
         icon = AppIcons.Close,
         hint = dismissLabel,
         onClick = onClick,
-        options = AppIconButtonOptions(iconSize = AppIconSize.inline),
+        options = AppIconButtonOptions(),
     )
 }
 

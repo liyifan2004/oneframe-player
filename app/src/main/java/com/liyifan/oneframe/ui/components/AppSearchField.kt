@@ -108,7 +108,7 @@ private fun AppSearchFieldDecoration(
                 icon = AppIcons.Close,
                 hint = state.clearHint,
                 onClick = { onValueChange("") },
-                options = AppIconButtonOptions(iconSize = AppIconSize.control),
+                options = AppIconButtonOptions(),
             )
         }
     }
