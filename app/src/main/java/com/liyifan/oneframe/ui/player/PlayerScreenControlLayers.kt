@@ -125,7 +125,7 @@ internal fun playerBottomControlsContent(
             actions.touchControls()
         },
         onSpeedClick = {
-            ui.recordSheetTriggerFocus(PlayerSheet.SETTINGS, speedTriggerFocusTarget)
+            ui.recordSheetTriggerFocus(PlayerSheet.SPEED, speedTriggerFocusTarget)
             actions.openSpeedSheet()
         },
         onVolumeClick = {

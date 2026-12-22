@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖同包 InteractionTiming；仅使用 Kotlin 标准库与 java.lang.Math
-[OUTPUT]: 导出 DoubleTapAction 与 PlayerControlMath（双击区域判定、手势进度拖动、进度边缘磁吸、亮度与音量调节、步长键长按连续跳转时序纯计算规则与常量）
+[OUTPUT]: 导出 DoubleTapAction 与 PlayerControlMath（双击区域判定、手势进度拖动、进度边缘磁吸、亮度与音量调节、步长键长按连续跳转与倍速微调键加速重复时序纯计算规则与常量）
 [POS]: domain 层的播放器手势计算规则。PlayerScreen 的手势层、PlayerSeekBar 与 PlayerPressRepeat 把位移或按住时长换算后调用它；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -29,6 +29,17 @@ object PlayerControlMath {
     fun stepsAfterHold(heldMs: Long): Long {
         if (heldMs < PRESS_REPEAT_DELAY_MS) return 0L
         return 1L + (heldMs - PRESS_REPEAT_DELAY_MS) / PRESS_REPEAT_INTERVAL_MS
+    }
+
+    /** 倍速微调键长按：进入连续调整前的等待毫秒数。 */
+    const val SPEED_STEP_REPEAT_DELAY_MS: Long = InteractionTiming.SpeedStepRepeatDelayMs
+
+    /** 倍速微调键长按：第 repeatIndex 次重复后的等待间隔，随按住时间逐步加快并夹取到最短间隔。 */
+    fun speedStepRepeatIntervalMs(repeatIndex: Int): Long {
+        val safeIndex = repeatIndex.coerceAtLeast(0)
+        val interval = InteractionTiming.SpeedStepRepeatInitialIntervalMs -
+            safeIndex * InteractionTiming.SpeedStepRepeatDecrementMs
+        return interval.coerceAtLeast(InteractionTiming.SpeedStepRepeatMinIntervalMs)
     }
 
     /** 双击位置判定：左侧 25% 快退、右侧 25% 快进、中间 50% 切换播放暂停。 */

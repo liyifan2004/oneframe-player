@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf、getValue/setValue、saveable.listSaver）；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、AudioEqualizerPolicy、EqualizerPreset、PlaybackErrorCategory、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
 [OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerBottomChromeState、LocalPlayerBottomChromeState、AlwaysExpandedChromeExpansion、PlayerScreenState、PlayerItemState、PlayerSheetStates 状态类、PlayerScreenState.displayedPositionMs 扩展、PlayerSheetStates.anySheetVisible 扩展、savePlayerScreenState/restorePlayerScreenState 保存恢复纯函数与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState(itemId, itemUri, initialSpeed)、rememberPlayerSheetStates
-[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet（五个弹层：音量/定时/音轨/队列/播放设置）与先关旧再开的 pendingSheet、弹层触发焦点（FocusRequestTarget）记录与消费、HUD、手势、锁定（锁定即显示解锁入口并递增重绘代际）、旋转过渡进行中标志（beginRotationTransition/finishRotationTransition 供根容器与系统栏效果协调）与错误意图方法；PlayerBottomChromeState/LocalPlayerBottomChromeState/AlwaysExpandedChromeExpansion 为底部控制层提供常驻细条 ↔ 完整控件展开分数与目标展开态；条目级 PlayerItemState 以 playerMediaAssociationKey(itemId, itemUri) 为 rememberSaveable 键在切集或网络直链换 URI 时重建；错误态（类别、截断详情与关联 playRequestId）、定时播完停止标志 endedBySleepTimer、打开中的 activeSheet 与旋转过渡进行中标志随 listSaver 保存并在旋转/返回时恢复（避免定时停止结束页恢复可播放下一个、弹层预览旋转丢失），保存与恢复经 savePlayerScreenState/restorePlayerScreenState 供单测直接覆盖；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器、错误、定时停止、activeSheet 与旋转过渡 UI 状态；条目级 PlayerItemState 按 itemId+itemUri 媒体键重建并经方法更新倍速、轨道覆盖与 A-B 循环；画面比例经 advanceResizeIndex 循环或 selectResizeIndex 直接选择下标（越界保持现值）；睡眠定时状态由 PlayerViewModel 持有的 PlayerSleepTimerCoordinator 承担。
+[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet（六个弹层：音量/定时/音轨/队列/播放设置/倍速专属面板）与先关旧再开的 pendingSheet、弹层触发焦点（FocusRequestTarget）记录与消费、HUD、手势、锁定（锁定即显示解锁入口并递增重绘代际）、旋转过渡进行中标志（beginRotationTransition/finishRotationTransition 供根容器与系统栏效果协调）与错误意图方法；PlayerBottomChromeState/LocalPlayerBottomChromeState/AlwaysExpandedChromeExpansion 为底部控制层提供常驻细条 ↔ 完整控件展开分数与目标展开态；条目级 PlayerItemState 以 playerMediaAssociationKey(itemId, itemUri) 为 rememberSaveable 键在切集或网络直链换 URI 时重建；错误态（类别、截断详情与关联 playRequestId）、定时播完停止标志 endedBySleepTimer、打开中的 activeSheet 与旋转过渡进行中标志随 listSaver 保存并在旋转/返回时恢复（避免定时停止结束页恢复可播放下一个、弹层预览旋转丢失），保存与恢复经 savePlayerScreenState/restorePlayerScreenState 供单测直接覆盖；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器、错误、定时停止、activeSheet 与旋转过渡 UI 状态；条目级 PlayerItemState 按 itemId+itemUri 媒体键重建并经方法更新倍速、轨道覆盖与 A-B 循环；画面比例经 advanceResizeIndex 循环或 selectResizeIndex 直接选择下标（越界保持现值）；睡眠定时状态由 PlayerViewModel 持有的 PlayerSleepTimerCoordinator 承担。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,7 +35,7 @@ import com.liyifan.oneframe.playback.PlaybackEngine
 
 internal enum class VerticalMode { NONE, BRIGHTNESS, VOLUME }
 
-internal enum class PlayerSheet { VOLUME, TIMER, TRACKS, QUEUE, SETTINGS }
+internal enum class PlayerSheet { VOLUME, TIMER, TRACKS, QUEUE, SETTINGS, SPEED }
 
 /** 底部控制层展开状态：expansion 为 0（常驻细条）..1（完整控件）的动画分数，expanded 为目标展开态。 */
 internal class PlayerBottomChromeState(
@@ -97,6 +97,7 @@ internal class PlayerScreenState(
     val tracksSheetVisible: Boolean get() = activeSheet == PlayerSheet.TRACKS
     val queueSheetVisible: Boolean get() = activeSheet == PlayerSheet.QUEUE
     val settingsSheetVisible: Boolean get() = activeSheet == PlayerSheet.SETTINGS
+    val speedSheetVisible: Boolean get() = activeSheet == PlayerSheet.SPEED
     var volumeLevel by mutableFloatStateOf(initialVolumeLevel)
         private set
     var equalizerSupported by mutableStateOf(equalizerSupportedInitially)
@@ -605,6 +606,7 @@ internal class PlayerSheetStates(
     val tracks: SheetState,
     val queue: SheetState,
     val settings: SheetState,
+    val speed: SheetState,
 )
 
 /** 将播放页 UI 状态编码为 listSaver 列表；末尾包含定时播完停止标志、打开中的 activeSheet 与旋转过渡进行中标志。 */
@@ -750,13 +752,15 @@ internal fun rememberPlayerSheetStates(): PlayerSheetStates {
     val tracks = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val queue = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val settings = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    return remember(volume, timer, tracks, queue, settings) {
+    val speed = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    return remember(volume, timer, tracks, queue, settings, speed) {
         PlayerSheetStates(
             volume = volume,
             timer = timer,
             tracks = tracks,
             queue = queue,
             settings = settings,
+            speed = speed,
         )
     }
 }
@@ -766,4 +770,5 @@ internal fun PlayerSheetStates.anySheetVisible(): Boolean = volume.isVisible ||
     timer.isVisible ||
     tracks.isVisible ||
     queue.isVisible ||
-    settings.isVisible
+    settings.isVisible ||
+    speed.isVisible
