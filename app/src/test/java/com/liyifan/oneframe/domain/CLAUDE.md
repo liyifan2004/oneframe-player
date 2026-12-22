@@ -53,7 +53,7 @@ members:
   VolumeGainPolicyTest.kt: 应用内音量 0–300% 映射、拖拽、关键档位磁吸、1x 采样原样直通、0 增益静音、PCM16/PCM Float 线性区与软限幅、softLimit 单调不硬削波与非有限值保护测试（11 个用例）
   AudioEqualizerPolicyTest.kt: 音频均衡器纯规则测试：六种预设固定 5 段增益表与范围、5 个中心频率升序、增益格式化、默认与自定义边界夹取及上下界颠倒、归一化越界夹取与错长度/null 回退、5 段范围校验、预设解析大小写与非法回退 FLAT、资源化预设标签、可选项不含 CUSTOM、默认常量、5→3/1/10 段与非法段数映射、resetCustom/normalizeBandValues/updateBand 编辑夹取与非法长度回退、assignedPresetAfterManualEdit 归属识别为预设或 CUSTOM、frequencyLabel/customLabel 频段标签（20 个用例）
   SleepTimerPolicyTest.kt: 定时停止截止、到期判断、倒计时格式、播完停止、自定义分钟夹取上下界/0/负数/超大值、startCustom 截止时间与 customMinutes、CUSTOM 不触发播完停止与渐弱因子线性/越界夹取/单调性/暂停判定/常量一致性测试（12 个用例）
-  SpeedScopePolicyTest.kt: 倍速作用域切换与持久化规则测试（2 个用例）
+  SpeedScopePolicyTest.kt: 倍速作用域切换、手动调速即时持久化裁决、默认倍速 1.0 与临时/锁定倍速不写持久设置门禁测试（5 个用例）
   PlaybackTrackPolicyTest.kt: 语言代码本地化映射与未知回退、语言标签归一、等价与偏好匹配（空偏好不覆盖默认）、偏好标签（含 zh/en/ja/ko/fr/de/es/ru/pt/it 别名）、声道标签、音轨/字幕标签组合、排序去重与重名后缀、关闭字幕选项、设置语言偏好解析与 id 解析测试（16 个用例）
   SubtitleFilePolicyTest.kt: 外挂字幕文件规则测试：MIME/语言/标签推断、关联编解码边界、UTF-8/UTF-16/GB18030 编码识别与 SRT/VTT/SSA/TTML 结构校验（23 个用例）
   SubtitleAutoMatchPolicyTest.kt: 同目录同名字幕/歌词自动匹配纯规则测试：同名大小写不敏感与语言/标记后缀接受、语言后缀优先于标记与无后缀、srt 优先于其余字幕格式、候选顺序无关确定性、字幕/歌词分池与不支持扩展名跳过、异名/非法后缀/目录不符/空文件名/缺媒体名跳过原因、mediaStem 去目录去扩展名、存储根相对目录键与规范化/合成（根目录空键仅匹配根目录）、API ≤ 29 目录扫描能力矩阵、SAF 目录树文档 ID 卷前缀剥离与根目录、媒体目录在授权树内/树外相对层级判定、selectFromFileNames 复用 select 与跳过原因、API ≥ 30 授权树扫描能力矩阵（19 个用例）
