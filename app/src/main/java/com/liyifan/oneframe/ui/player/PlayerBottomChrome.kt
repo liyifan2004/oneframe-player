@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（Canvas、horizontalScroll、rememberScrollState、layout、Box/BoxWithConstraints/Row/RowScope、fillMaxWidth/widthIn）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment、Modifier、draw.clipToBounds、geometry、graphics.Color/ImageBitmap/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、AppSpacing、MediaOverlayTokens）、domain（AbRepeatPolicy、AbRepeatState）
+[INPUT]: 依赖 Compose foundation（Canvas、horizontalScroll、rememberScrollState、layout、Box/BoxWithConstraints/Row/RowScope、fillMaxWidth/widthIn）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment、Modifier、draw.clipToBounds、geometry、graphics.Color/ImageBitmap/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、AppSpacing、MediaOverlayTokens）、同包 PlayerSeekBarCornerTreatment（rememberSeekBarCornerAdaptation、seekBarScreenCornerClip）、domain（AbRepeatPolicy、AbRepeatState）
 [OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、PlayerUnifiedSeekBar 与 PlayerUtilityButtonRow
-[POS]: ui/player 的底部控制层唯一进度条与展开载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，不渲染第二个进度条；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；PlayerUtilityButtonRow 在任何宽度下保持每个按钮 ≥48dp 热区，宽度不足时横向滚动并居中，首屏优先展示锁定、字幕/音轨、定时、音量、倍速，播放队列置于末尾滚动可达。
+[POS]: ui/player 的底部控制层唯一进度条与展开载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，不渲染第二个进度条；常驻细条按系统底部圆角自适应：API 31+ 读到圆角半径时用底部两角圆角形状裁切容器（半径随展开分数归零），读不到圆角（API 26–30 或半径为零）时两端各缩短 16dp 由 PlayerSeekBar 绘制端点圆点并随展开淡出；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；PlayerUtilityButtonRow 在任何宽度下保持每个按钮 ≥48dp 热区，宽度不足时横向滚动并居中，首屏优先展示锁定、字幕/音轨、定时、音量、倍速，播放队列置于末尾滚动可达。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
+import com.liyifan.oneframe.ui.components.LocalSeekBarCollapsedEndStyle
 import com.liyifan.oneframe.ui.components.LocalSeekBarExpansion
 import com.liyifan.oneframe.ui.components.PlayerSeekBar
 import com.liyifan.oneframe.ui.components.SeekBarExpansionState
@@ -136,12 +137,13 @@ internal fun PlayerUnifiedSeekBar(
     markerColor: Color,
 ) {
     val totalDurationMs = durationMs()
-    val expansionState = remember(expansion, expanded) {
-        SeekBarExpansionState(fraction = expansion, interactive = expanded)
-    }
+    val expansionState = remember(expansion, expanded) { SeekBarExpansionState(fraction = expansion, interactive = expanded) }
+    val cornerAdaptation = rememberSeekBarCornerAdaptation()
+    val collapsedEndStyle = remember(cornerAdaptation) { cornerAdaptation.collapsedEndStyle }
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .seekBarScreenCornerClip(cornerAdaptation, expansion)
             .layout { measurable, constraints ->
                 if (!constraints.hasBoundedWidth) {
                     val placeable = measurable.measure(constraints)
@@ -159,7 +161,10 @@ internal fun PlayerUnifiedSeekBar(
                 }
             },
     ) {
-        CompositionLocalProvider(LocalSeekBarExpansion provides expansionState) {
+        CompositionLocalProvider(
+            LocalSeekBarExpansion provides expansionState,
+            LocalSeekBarCollapsedEndStyle provides collapsedEndStyle,
+        ) {
             PlayerSeekBar(
                 positionMs = positionMs(),
                 bufferedPositionMs = bufferedPositionMs(),

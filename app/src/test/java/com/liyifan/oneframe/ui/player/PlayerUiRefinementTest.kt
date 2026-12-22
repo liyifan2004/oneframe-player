@@ -157,8 +157,8 @@ class PlayerUiRefinementTest {
         val titleHeader = controls.substringAfter("internal fun PlayerTitleHeader(")
         assertTrue(
             "共用标题组件大字取 AppTextStyles.display、小字取 AppTextStyles.caption 且两行均单行省略",
-            titleHeader.contains("style = AppTextStyles.display") &&
-                titleHeader.contains("style = AppTextStyles.caption") &&
+            titleHeader.contains("LocalPlayerTitleTypography.current") &&
+                titleHeader.contains("style = typography.pathStyle") &&
                 Regex("""maxLines = 1,""").findAll(titleHeader).count() >= 2 &&
                 !titleHeader.contains("maxLines = 2"),
         )
@@ -195,11 +195,11 @@ class PlayerUiRefinementTest {
         val titleBlock = topBarControls.substringAfter("internal fun PlayerTitleHeader(")
         assertTrue(
             "顶栏与常驻标题共用大字 display 形成清晰标题层级",
-            titleBlock.contains("style = AppTextStyles.display"),
+            titleBlock.contains("LocalPlayerTitleTypography.current"),
         )
         assertTrue(
             "顶栏与常驻标题共用小字 caption 形成清晰副标题层级",
-            titleBlock.contains("style = AppTextStyles.caption"),
+            titleBlock.contains("style = typography.pathStyle"),
         )
         val center = centerControls.substringAfter("fun PlayerCenterControls")
             .substringBefore("fun PlayerBottomControls(")

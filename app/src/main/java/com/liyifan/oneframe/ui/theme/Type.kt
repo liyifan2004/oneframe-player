@@ -35,8 +35,6 @@ internal fun computeCombinedFontScale(
         .coerceAtMost(MAX_COMBINED_FONT_SCALE)
 }
 
-private val AppFontFamily = FontFamily.SansSerif
-
 /** 等宽数字特性：防止播放时间、时长与倍速数值在刷新时左右跳动。 */
 const val TabularNumberFeature: String = "tnum"
 
@@ -44,24 +42,29 @@ fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = TabularNumberFea
 
 private const val LINE_HEIGHT_RATIO = 1.35f
 
-private fun appTextStyle(sizeSp: Int, weight: FontWeight): TextStyle = TextStyle(
-    fontFamily = AppFontFamily,
-    fontWeight = weight,
-    fontSize = sizeSp.sp,
-    lineHeight = (sizeSp * LINE_HEIGHT_RATIO).roundToInt().sp,
-    letterSpacing = 0.sp,
-)
-
-/** 八个语义字体角色唯一入口；不内置颜色，由调用方按语义选择前景 token。 */
+/**
+ * 八个语义字体角色唯一入口；不内置颜色，由调用方按语义选择前景 token。
+ * 字体构造逻辑收在本对象内，避免其初始化反向触发 TypeKt 静态块提前创建 AppTypography 并读到空的文字样式。
+ */
 object AppTextStyles {
-    val display: TextStyle = appTextStyle(sizeSp = 28, weight = FontWeight.SemiBold)
-    val title: TextStyle = appTextStyle(sizeSp = 22, weight = FontWeight.SemiBold)
-    val heading: TextStyle = appTextStyle(sizeSp = 17, weight = FontWeight.SemiBold)
-    val item: TextStyle = appTextStyle(sizeSp = 15, weight = FontWeight.Medium)
-    val body: TextStyle = appTextStyle(sizeSp = 15, weight = FontWeight.Normal)
-    val caption: TextStyle = appTextStyle(sizeSp = 13, weight = FontWeight.Normal)
-    val label: TextStyle = appTextStyle(sizeSp = 13, weight = FontWeight.Medium)
-    val micro: TextStyle = appTextStyle(sizeSp = 11, weight = FontWeight.Medium)
+    private val fontFamily: FontFamily = FontFamily.SansSerif
+
+    private fun create(sizeSp: Int, weight: FontWeight): TextStyle = TextStyle(
+        fontFamily = fontFamily,
+        fontWeight = weight,
+        fontSize = sizeSp.sp,
+        lineHeight = (sizeSp * LINE_HEIGHT_RATIO).roundToInt().sp,
+        letterSpacing = 0.sp,
+    )
+
+    val display: TextStyle = create(sizeSp = 28, weight = FontWeight.SemiBold)
+    val title: TextStyle = create(sizeSp = 22, weight = FontWeight.SemiBold)
+    val heading: TextStyle = create(sizeSp = 17, weight = FontWeight.SemiBold)
+    val item: TextStyle = create(sizeSp = 15, weight = FontWeight.Medium)
+    val body: TextStyle = create(sizeSp = 15, weight = FontWeight.Normal)
+    val caption: TextStyle = create(sizeSp = 13, weight = FontWeight.Normal)
+    val label: TextStyle = create(sizeSp = 13, weight = FontWeight.Medium)
+    val micro: TextStyle = create(sizeSp = 11, weight = FontWeight.Medium)
 }
 
 /**
