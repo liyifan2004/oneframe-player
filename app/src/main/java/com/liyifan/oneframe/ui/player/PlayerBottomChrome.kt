@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（Canvas、horizontalScroll、rememberScrollState、ScrollState、layout（Box/BoxWithConstraints/FlowRow/FlowRowScope/Row/RowScope、fillMaxWidth/widthIn）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment、Modifier、draw.clipToBounds/drawWithContent、geometry、graphics.BlendMode/Brush/Color/CompositingStrategy/ImageBitmap/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、AppSpacing、MediaOverlayTokens）、domain（AbRepeatPolicy、AbRepeatState）
+[INPUT]: 依赖 Compose foundation（Canvas、horizontalScroll、rememberScrollState、ScrollState、layout（Box/BoxWithConstraints/FlowRow/FlowRowScope/Row/RowScope、fillMaxWidth/widthIn）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment、Modifier、draw.clipToBounds/drawWithContent、geometry、graphics.BlendMode/Brush/Color/CompositingStrategy/ImageBitmap/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、AppSpacing、AppTransparent、MediaOverlayTokens）、domain（AbRepeatPolicy、AbRepeatState）
 [OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、PlayerUnifiedSeekBar 与 PlayerUtilityButtonRow
 [POS]: ui/player 的底部控制层唯一进度条与展开载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，不渲染第二个进度条；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；PlayerUtilityButtonRow 将首屏高频按钮经 FlowRow 固定在滚动区之外（任何宽度不压缩 48dp 热区，极窄大字号允许换行），剩余低频按钮在右侧横向滚动区显示并在可继续滚动时以右侧透明度渐隐提示，剩余宽度不足以容纳单个 48dp 热区时不组合滚动区。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -53,6 +53,7 @@ import com.liyifan.oneframe.ui.components.seekBarTrackCenterY
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTransparent
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.lerp as lerpDp
@@ -308,7 +309,7 @@ private fun Modifier.horizontalScrollFadeEdge(scrollState: ScrollState): Modifie
             val fadeStart = (size.width - fadeWidthPx).coerceAtLeast(0f)
             drawRect(
                 brush = Brush.horizontalGradient(
-                    colors = listOf(Color.Transparent, Color.Black),
+                    colors = listOf(AppTransparent, MediaOverlayTokens.VideoBackground),
                     startX = fadeStart,
                     endX = size.width,
                 ),
