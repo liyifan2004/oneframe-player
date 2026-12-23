@@ -34,6 +34,8 @@ members:
   PlayerBrightnessPersistenceTest.kt: 播放亮度持久化纯规则与写入时序单测（夹取/跟随系统、编解码损坏回退、系统亮度换算、写入协调器代际丢弃过期在途写入与乱序旧写入不覆盖最新值，5 个用例）
   PlayerTrackPreferencesTest.kt: 单媒体手动轨道选择纯规则单测（指纹匹配、编解码转义往返、轨道存在校验与关闭字幕互斥 4 个用例）
   PlayerPlaybackPoliciesTest.kt: 播放页纯规则单测（字幕安全区/方向键 RTL/AB 回环/配置重建复用与后台准备失效重准备/紧凑设备与方向判定/队列命令准备/切集落盘/字幕 fraction/错误恢复/时长分隔/媒体键/恢复完成置位与选择快照校验/焦点追踪/加载失败主操作与本地-网络缺失分流/无痕徽标布局，以及定时播完 HUD 保留、离开播放页停播原因、ViewModel 清理释放会话判定、恢复起点库进度优先与续播回退实时读取、画面比例仅视频、底栏大字号或窄宽拆行与可用宽度扣除内边距阈值 360dp、seekIconScaleX RTL 镜像，35 个用例）
+  QueueSheetDismissStateTest.kt: 队列下拉关闭与拖动触觉纯规则单测（列表滚动起点关闭锁存、下拉消耗条件、阻尼位移递减阻力与向上 1:1 收回、阈值边界、滚动态手势不消耗不关闭、顶部态累积过阈值触发唯一关闭回调、触觉跟踪器拿起/越过/落下各一次与取消静默、PRIMARY/TAP/SELECT 三档分档，8 个用例）
+  QueueSheetInteractionTest.kt: 队列面板 Robolectric + Compose UI 真实触摸行为测试（列表滚动后下拉不关闭、列表位于顶部下拉关闭、右上角关闭图标触发关闭回调、拖动排序触发拿起 PRIMARY→越过 TAP→落下 SELECT 且各一次、PlayerQueueSheetHost 弹层宿主渲染并经关闭图标回调 onQueueDismiss，5 个用例）
   QueueItemRowSemanticsTest.kt: 队列条目语义结构门禁（经 KotlinSourceScanner 遮蔽后花括号配对验证移除按钮位于整行 clickable lambda 之外为独立语义兄弟节点、可点击主体保留 weight(1f) 与最小行高、移除按钮保持 48dp IconButtonSize 与 contentDescription/stateDescription 2 个用例）
   SleepTimerPersistenceTest.kt: 睡眠定时持久化纯规则单测（elapsed/wall 截止时间往返换算、过期返回 null、过去截止时间剩余夹取、SharedPreferencesSleepTimerStorage 经 DeferredSharedPreferences（AppPreferences 薄适配）惰性获取句柄与构造期不读盘源码门禁，4 个用例）
   PlayerSessionDeepLinkTest.kt: MediaSession 会话通知深链纯规则测试（正 id 库内深链、外部/空 id 走 oneframe://player/external 会话深链、PlayerSession 解析与非法路径拒绝，3 个用例）

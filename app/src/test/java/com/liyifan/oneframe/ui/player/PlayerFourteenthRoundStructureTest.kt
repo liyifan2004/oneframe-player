@@ -359,7 +359,7 @@ class PlayerFourteenthRoundStructureTest {
     fun queueLazyColumnDeclaresStableContentTypeForEveryItem() {
         val raw = rawSource("ui/player/QueueSheet.kt")
         val itemBlocks = KotlinSourceScanner.callBlocks(raw, "item")
-        assertEquals("队列弹层应保留五个固定 item 区块", 5, itemBlocks.size)
+        assertEquals("队列弹层应保留四个固定 item 区块（标题与关闭图标固定在列表外）", 4, itemBlocks.size)
         assertTrue(
             "每个 item 必须声明 contentType",
             itemBlocks.all { it.text.contains("contentType =") },

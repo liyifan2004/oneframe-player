@@ -1,0 +1,212 @@
+/*
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、Config、GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、Compose foundation（Box、BoxWithConstraints、Column、background、clip、fillMaxSize/fillMaxWidth、height/heightIn、size）、Material3.MaterialTheme、runtime（mutableStateOf/getValue/setValue）、ui（Alignment、Modifier、unit.dp）、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、data.MediaItemEntity、domain（MediaType、RepeatMode）、ui.player.QueueSheetContent 与 ui.theme（AppComponentTokens、AppIconSize、AppRadii、appColors、controlBorder）
+[OUTPUT]: 导出 QueueSheetScreenshotTest（队列面板长队列/短队列/空队列 × 浅色/深色 × 竖屏 400dp/横屏 800dp 共 12 张 golden 截图，输出到 app/src/test/screenshots）
+[POS]: test/ui/screenshots 的队列面板 Roborazzi 截图回归测试。仅在 Roborazzi record/verify/compare 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设跳过；在 90% 最大高度、surface 底与拖柄的弹层舞台中渲染 QueueSheetContent。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.screenshots
+
+import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.dropbox.differ.SimpleImageComparator
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
+import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.RepeatMode
+import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
+import com.liyifan.oneframe.ui.player.QueueSheetContent
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppRadii
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
+import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import org.junit.runner.RunWith
+import org.junit.runners.model.Statement
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = Application::class)
+class QueueSheetScreenshotTest {
+    private val composeRule = createComposeRule()
+
+    private val roborazziTaskGate = TestRule { base, _ ->
+        object : Statement() {
+            override fun evaluate() {
+                val enabled = ROBORAZZI_TASK_PROPERTIES.any { property ->
+                    System.getProperty(property) == "true"
+                }
+                assumeTrue(
+                    "队列面板 golden 截图仅在 Roborazzi record/verify/compare 任务下执行",
+                    enabled,
+                )
+                base.evaluate()
+            }
+        }
+    }
+
+    @get:Rule
+    val ruleChain: RuleChain = RuleChain.outerRule(DebugVariantComposeUiRule)
+        .around(roborazziTaskGate)
+        .around(composeRule)
+
+    private val roborazziOptions = RoborazziOptions(
+        compareOptions = RoborazziOptions.CompareOptions(
+            imageComparator = SimpleImageComparator(maxDistance = 0.02F),
+            changeThreshold = 0.0001F,
+        ),
+    )
+
+    private val lightAppearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)
+    private val darkAppearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-port-xhdpi")
+    fun capture_queue_sheet_portrait_variants() {
+        captureAllVariants(widthLabel = "w400dp")
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w800dp-h400dp-land-xhdpi")
+    fun capture_queue_sheet_landscape_variants() {
+        captureAllVariants(widthLabel = "w800dp_land")
+    }
+
+    private fun captureAllVariants(widthLabel: String) {
+        var variant by mutableStateOf(QueueVariant.LONG)
+        var appearance by mutableStateOf(lightAppearance)
+        composeRule.setContent {
+            OneFrameTheme(appearance = appearance, fontScale = 1f) {
+                QueueSheetStage(variant = variant)
+            }
+        }
+        composeRule.waitForIdle()
+        val shots = listOf(
+            Triple(QueueVariant.LONG, lightAppearance, "light"),
+            Triple(QueueVariant.LONG, darkAppearance, "dark"),
+            Triple(QueueVariant.SHORT, lightAppearance, "light"),
+            Triple(QueueVariant.SHORT, darkAppearance, "dark"),
+            Triple(QueueVariant.EMPTY, lightAppearance, "light"),
+            Triple(QueueVariant.EMPTY, darkAppearance, "dark"),
+        )
+        shots.forEach { (nextVariant, nextAppearance, themeLabel) ->
+            composeRule.runOnUiThread {
+                variant = nextVariant
+                appearance = nextAppearance
+            }
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(
+                filePath = "queue_sheet_${nextVariant.fileName}_${themeLabel}_$widthLabel.png",
+                roborazziOptions = roborazziOptions,
+            )
+        }
+    }
+
+    private enum class QueueVariant(val fileName: String) {
+        LONG("long"),
+        SHORT("short"),
+        EMPTY("empty"),
+    }
+
+    @Composable
+    private fun QueueSheetStage(variant: QueueVariant) {
+        val items = when (variant) {
+            QueueVariant.LONG -> (1..24).map { index -> sampleQueueItem(index.toLong(), "第 $index 集") }
+            QueueVariant.SHORT -> (1..3).map { index -> sampleQueueItem(index.toLong(), "第 $index 集") }
+            QueueVariant.EMPTY -> emptyList()
+        }
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(appColors.background),
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .heightIn(max = maxHeight * 0.9f)
+                    .clip(MaterialTheme.shapes.extraLarge)
+                    .background(appColors.surface),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(AppComponentTokens.TouchTarget),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(
+                                    width = AppIconSize.s32,
+                                    height = AppComponentTokens.ProgressHeight,
+                                )
+                                .clip(AppRadii.pill)
+                                .background(appColors.controlBorder),
+                        )
+                    }
+                    QueueSheetContent(
+                        items = items,
+                        currentMediaId = if (items.size > 1) items[1].id else items.firstOrNull()?.id ?: -1L,
+                        repeatMode = RepeatMode.OFF,
+                        onRepeatModeChange = {},
+                        onSelectIndex = {},
+                    )
+                }
+            }
+        }
+    }
+
+    private fun sampleQueueItem(id: Long, title: String): MediaItemEntity = MediaItemEntity(
+        id = id,
+        folderId = 1L,
+        uri = "file:///test/$id.mp3",
+        title = title,
+        fileName = "$title.mp3",
+        mediaType = MediaType.AUDIO,
+        durationMs = (60_000L + id * 15_000L),
+        sizeBytes = 1024L,
+        relativePath = "$title.mp3",
+        parentPath = "",
+        addedAt = 0L,
+    )
+
+    private companion object {
+        val ROBORAZZI_TASK_PROPERTIES: List<String> = listOf(
+            "roborazzi.test.record",
+            "roborazzi.test.verify",
+            "roborazzi.test.compare",
+        )
+    }
+}
