@@ -30,12 +30,16 @@ gradle.taskGraph.whenReady {
     val runsRoborazzi = allTasks.any { task ->
         roborazziTaskPrefixes.any { prefix -> task.name.startsWith(prefix) }
     }
+    val screenshotTests = listOf(
+        "com.liyifan.oneframe.ui.screenshots.GoldenScreenshotTest",
+        "com.liyifan.oneframe.ui.screenshots.QueueSheetScreenshotTest",
+    )
     tasks.withType<Test>().configureEach {
         filter {
             if (runsRoborazzi) {
-                includeTestsMatching("com.liyifan.oneframe.ui.screenshots.GoldenScreenshotTest")
+                screenshotTests.forEach { includeTestsMatching(it) }
             } else {
-                excludeTestsMatching("com.liyifan.oneframe.ui.screenshots.GoldenScreenshotTest")
+                screenshotTests.forEach { excludeTestsMatching(it) }
             }
         }
     }
