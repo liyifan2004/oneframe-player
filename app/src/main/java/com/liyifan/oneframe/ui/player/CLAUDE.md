@@ -96,5 +96,5 @@ members:
   StepSeekPlaybackController.kt: 逐秒位移播放控制（onStepSeekEnter 记录进入前播放状态并在播放中暂停，onStepSeekExit 仅对进入前正在播放恢复，进入前已暂停保持暂停，isResumePending 查询；由 PlayerGestureHost 持有并在 StepSeekEnter/StepSeekExit 效果上调用）
   gesture/CLAUDE.md: 区域 + 序列手势引擎子包（纯 Kotlin 状态机、事件/效果/调参常量与逐秒位移节奏表，由 ui.components.PlayerGestureLayer 驱动并经 PlayerGestureHost 映射到播放器动作）
   rotation/CLAUDE.md: 全屏旋转连续过渡子包（Modifier.playerRotationTransition 以 Motion.medium 同参弹簧在竖 ↔ 横翻转时连续过渡到新尺寸并居中裁剪，ROTATION_SPRING 与 isOrientationFlip）
-protocol: 变更时更新此头部，然后检查 CLAUDE.md
   PlayerChromeLayout.kt: 横竖屏独立布局度量唯一来源（PlayerChromeOrientation 与 PlayerChromeMetrics 分别定义竖屏/横屏顶部与底部内边距、工具行间距、行距、中线控制组间距与横屏单行控制条开关；resolvePlayerBottomBarLayout 决定 InlineStrip/Stacked/SingleRow；shouldUseLandscapeControlStrip 宽度与字号阈值；resolvePlayerCalloutHeights 估算呼出控件上下合计高度并计入竖屏窄宽拆行；resolveFullscreenOrientationRequest 生成横屏全屏↔竖屏请求；PLAYER_UTILITY_ICON_SIZE 统一底栏图标 18dp；PlayerTopBarTransitionState/LocalPlayerTopBarTransition、LocalPlayerPersistentTitle 与顶部调色/极弱渐变绘制助手）
+protocol: 变更时更新此头部，然后检查 CLAUDE.md
