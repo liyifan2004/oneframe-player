@@ -171,7 +171,7 @@ class PlayerRound22StructureTest {
             live.contains("if (stackControls) {") &&
                 live.contains("LivePlaybackTimeTexts(") &&
                 live.contains("pinnedContent = utilityButtons") &&
-                live.contains("scrollableContent = scrollableUtilityButtons"),
+                !live.contains("scrollableUtilityButtons"),
         )
     }
 

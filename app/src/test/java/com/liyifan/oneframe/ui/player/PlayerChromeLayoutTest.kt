@@ -272,4 +272,33 @@ class PlayerChromeLayoutTest {
         )
         assertTrue(AppComponentTokens.TouchTarget.value >= 48f)
     }
+
+    @Test
+    fun volumeButtonStaysInFixedFirstScreenRowAfterLockAndPanelExposesEqualizer() {
+        val controls = source("ui/player/PlayerControls.kt")
+        val utilityButtons = controls.substringAfter("val utilityButtons")
+            .substringBefore("val windowSize")
+        val order = listOf(
+            "AppIcons.PlaylistPlay",
+            "AppIcons.Subtitles",
+            "PlayerSpeedUtilityButton(",
+            "AppIcons.Timer",
+            "PlayerLockEntryButton(",
+            "PlayerVolumeUtilityButton(",
+        ).map { token ->
+            utilityButtons.indexOf(token).also { index ->
+                assertTrue("固定首屏工具行缺少 $token", index >= 0)
+            }
+        }
+        assertTrue("固定首屏工具行必须按 队列→音轨字幕→倍速→定时→锁定→音量 排序：$order", order == order.sorted())
+        assertFalse("音量不得再放进需左滑才可见的横向滚动区", controls.contains("scrollableUtilityButtons"))
+        assertFalse("横屏单行控制条不得重复渲染音量按钮", controls.contains("PlayerVolumeUtilityButton(\n                            volumeLevel"))
+        val volumeSheet = source("ui/player/VolumeSheets.kt")
+        assertTrue(
+            "音量面板固定展示音量滑杆、软件增益与均衡器分区",
+            volumeSheet.contains("EqualizerSection(") &&
+                volumeSheet.contains("R.string.player_volume_software_gain") &&
+                volumeSheet.contains("R.string.player_equalizer_title"),
+        )
+    }
 }
