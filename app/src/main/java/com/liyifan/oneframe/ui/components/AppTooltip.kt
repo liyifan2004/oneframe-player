@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility、EnterTransition.None、MutableTransitionState、fadeOut）、foundation（border、hoverable、gestures.awaitEachGesture/awaitFirstDown/detectTapGestures、interaction.MutableInteractionSource、collectIsHoveredAsState、layout（Arrangement、Box、Column、padding、widthIn）、background、clip）、Material3（MaterialTheme、Text）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、ui（Modifier、focus.onFocusChanged、graphics.Shape? 无、input.pointer.PointerEventPass、platform.LocalDensity、unit.IntOffset）、window（Popup、PopupPositionProvider、PopupProperties）、ui.geometry.IntRect/IntSize、ui.unit.LayoutDirection、kotlinx.coroutines（delay、withTimeoutOrNull）；依赖 ui.theme（AppComponentTokens、AppLayout、AppSpacing、AppTextStyles、Motion、Spacing、appDesignPalette）
-[OUTPUT]: 导出 internal AppTooltip(label, description, content)、internal 常量 APP_TOOLTIP_LONG_PRESS_MS（400ms）、APP_TOOLTIP_LONG_PRESS_HOLD_MS（1500ms）与 APP_TOOLTIP_HOVER_MS（500ms），内部组合 TooltipPopup 与 TooltipBubble 及手势辅助 detectTooltipLongPress/awaitReleaseEvent
-[POS]: ui/components 的统一提示气泡。自建气泡取代 Material3 PlainTooltip：surface 底 + 1dp borderHairline + radiusSmall 8dp、caption 字、无投影；长按 400ms 显示、松手或取消后继续显示 1500ms 再经 Motion.micro 淡出，气泡显示期间触摸屏幕任意位置经 Popup 外部点击立即隐藏；鼠标悬停 500ms 或焦点进入时在锚点下方居中显示名称与可选说明；退出淡出遵循系统移除动画设置，不改变子组件点击行为。
+[INPUT]: 依赖 Compose animation（AnimatedVisibility、EnterTransition.None、MutableTransitionState、fadeOut）、foundation（border、hoverable、gestures.awaitEachGesture/awaitFirstDown/detectTapGestures、interaction.MutableInteractionSource、collectIsHoveredAsState、layout（Arrangement、Box、Column、padding、widthIn）、background、clip）、Material3（MaterialTheme、Text）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、ui（Modifier、focus.onFocusChanged、graphics.Shape? 无、input.pointer.PointerEventPass/PointerId/PointerInputChange、platform.LocalDensity、unit.IntOffset）、window（Popup、PopupPositionProvider、PopupProperties）、ui.geometry.IntRect/IntSize、ui.unit.LayoutDirection、kotlinx.coroutines（delay、withTimeoutOrNull）；依赖 ui.theme（AppComponentTokens、AppLayout、AppSpacing、AppTextStyles、Motion、Spacing、appDesignPalette）与同包 ProvideHintLongPressTimeout、LocalAppHaptics、HapticTier
+[OUTPUT]: 导出 internal AppTooltip(label, description, content)、internal 常量 APP_TOOLTIP_LONG_PRESS_MS（400ms）、APP_TOOLTIP_LONG_PRESS_HOLD_MS（1500ms）与 APP_TOOLTIP_HOVER_MS（500ms），内部组合 TooltipPopup 与 TooltipBubble 及手势辅助 detectTooltipLongPress/awaitReleaseOrMove
+[POS]: ui/components 的统一提示气泡。自建气泡取代 Material3 PlainTooltip：surface 底 + 1dp borderHairline + radiusSmall 8dp、caption 字、无投影；长按 400ms 显示并触发一次轻触觉，手指移动超过触摸容差立即取消且不显示，松手或取消后继续显示 1500ms 再经 Motion.micro 淡出，气泡显示期间触摸屏幕任意位置经 Popup 外部点击立即隐藏；鼠标悬停 500ms 或焦点进入时在锚点下方居中显示名称与可选说明；内容提供 400ms 长按超时，包裹的按钮须经 combinedClickable（非空 onLongClick）承载点击，使长按后松手不触发点击；退出淡出遵循系统移除动画设置。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,8 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
-import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -73,6 +74,7 @@ internal fun AppTooltip(
         return
     }
     val palette = appDesignPalette
+    val haptics = LocalAppHaptics.current
     val hoverInteractionSource = remember { MutableInteractionSource() }
     val hovered by hoverInteractionSource.collectIsHoveredAsState()
     var focused by remember { mutableStateOf(false) }
@@ -101,35 +103,54 @@ internal fun AppTooltip(
         longPressReleased = false
         hoverVisible = false
     }
+    val longPressInput = Modifier.pointerInput(label) {
+        detectTooltipLongPress(
+            onPressStart = dismissBubble,
+            onLongPressShown = {
+                haptics.perform(HapticTier.TAP)
+                longPressVisible = true
+            },
+            onLongPressEnded = { longPressReleased = true },
+            onLongPressCancelled = dismissBubble,
+        )
+    }
     Box(
         modifier = Modifier
             .hoverable(hoverInteractionSource)
             .onFocusChanged { focused = it.hasFocus }
-            .pointerInput(label) {
-                detectTooltipLongPress(
-                    onPressStart = dismissBubble,
-                    onLongPressShown = { longPressVisible = true },
-                    onLongPressEnded = { longPressReleased = true },
-                )
-            },
+            .then(longPressInput),
     ) {
-        content()
-        if (bubbleTransition.currentState || bubbleTransition.targetState) {
-            TooltipPopup(
-                label = label,
-                description = description,
-                palette = palette,
-                transitionState = bubbleTransition,
-                onDismiss = dismissBubble,
-            )
-        }
+        ProvideHintLongPressTimeout { content() }
+        TooltipBubbleHost(label, description, palette, bubbleTransition, dismissBubble)
     }
 }
+
+@Composable
+private fun TooltipBubbleHost(
+    label: String,
+    description: String?,
+    palette: AppDesignPalette,
+    transitionState: MutableTransitionState<Boolean>,
+    onDismiss: () -> Unit,
+) {
+    if (transitionState.currentState || transitionState.targetState) {
+        TooltipPopup(
+            label = label,
+            description = description,
+            palette = palette,
+            transitionState = transitionState,
+            onDismiss = onDismiss,
+        )
+    }
+}
+
+private enum class TooltipGestureOutcome { Released, Cancelled }
 
 private suspend fun PointerInputScope.detectTooltipLongPress(
     onPressStart: () -> Unit,
     onLongPressShown: () -> Unit,
     onLongPressEnded: () -> Unit,
+    onLongPressCancelled: () -> Unit,
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(
@@ -137,32 +158,37 @@ private suspend fun PointerInputScope.detectTooltipLongPress(
             pass = PointerEventPass.Initial,
         )
         onPressStart()
-        val upEvent = withTimeoutOrNull(APP_TOOLTIP_LONG_PRESS_MS) {
-            awaitReleaseEvent()
+        val beforeTimeout = withTimeoutOrNull(APP_TOOLTIP_LONG_PRESS_MS) {
+            awaitReleaseOrMove(down.id, down)
         }
-        val heldLongEnough = upEvent == null ||
-            (upEvent.changes.firstOrNull()?.let { it.uptimeMillis - down.uptimeMillis } ?: 0L) >=
-            APP_TOOLTIP_LONG_PRESS_MS
-        if (!heldLongEnough) return@awaitEachGesture
+        if (beforeTimeout != null) return@awaitEachGesture
         onLongPressShown()
-        if (upEvent == null) {
-            try {
-                awaitReleaseEvent()
-            } finally {
+        var settled = false
+        try {
+            val outcome = awaitReleaseOrMove(down.id, down)
+            settled = true
+            if (outcome == TooltipGestureOutcome.Cancelled) {
+                onLongPressCancelled()
+            } else {
                 onLongPressEnded()
             }
-        } else {
-            onLongPressEnded()
+        } finally {
+            if (!settled) onLongPressCancelled()
         }
     }
 }
 
-private suspend fun AwaitPointerEventScope.awaitReleaseEvent(): PointerEvent {
-    var event = awaitPointerEvent(PointerEventPass.Initial)
-    while (event.changes.any { it.pressed }) {
-        event = awaitPointerEvent(PointerEventPass.Initial)
+private suspend fun AwaitPointerEventScope.awaitReleaseOrMove(
+    downId: PointerId,
+    down: PointerInputChange,
+): TooltipGestureOutcome {
+    val slop = viewConfiguration.touchSlop
+    while (true) {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        val change = event.changes.firstOrNull { it.id == downId } ?: return TooltipGestureOutcome.Cancelled
+        if (!change.pressed) return TooltipGestureOutcome.Released
+        if ((change.position - down.position).getDistance() > slop) return TooltipGestureOutcome.Cancelled
     }
-    return event
 }
 
 @Composable

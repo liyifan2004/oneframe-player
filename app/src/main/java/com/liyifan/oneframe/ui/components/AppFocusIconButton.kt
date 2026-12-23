@@ -1,15 +1,16 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、clickable、interaction.MutableInteractionSource、interaction.collectIsPressedAsState、layout.Box、clip、fillMaxSize、padding、size）、animation.core.animateFloatAsState、graphics.graphicsLayer、Material3（LocalContentColor、MaterialTheme、minimumInteractiveComponentSize）、runtime（Composable、CompositionLocalProvider、getValue、remember）、ui（Alignment、Modifier）、ui.unit.Dp、semantics.Role；依赖 ui.theme（AppComponentTokens、AppTransparent、Motion、appDesignPalette、rememberAppFocusIndication）与同包 AppTooltip、InputDeviceFocus.interactivePointerIcon、LocalAppHaptics、HapticTier
-[OUTPUT]: 导出 internal 的 AppFocusIconButton(onClick, modifier, enabled, focusCornerRadius, tooltip, tooltipDescription, content) 组合函数（热区 48dp、视觉 40dp、radiusControl 焦点圆角、按下 surfaceSunken 底与 0.98 缩放、触觉 TAP、tooltip 可空且走 AppTooltip 自建气泡）
-[POS]: ui/components 的图标按钮统一实现。以 48dp 触达容器经 foundation clickable 与共享 AppFocusIndication（drawPressOverlay = true）统一绘制焦点环与按压覆盖层且不叠加 Material3 ripple；内部 40dp 视觉容器在按下时铺 surfaceSunken 底并裁切 radiusControl；外层经 Motion.micro 缩放至 0.98 并经 interactivePointerIcon 在桌面鼠标悬停时显示手型指针；禁用态内容色取 textTertiary，显式 tint 保持优先；tooltip 为空时行为不变，非空时经 AppTooltip 长按 400ms 或悬停 500ms 显示气泡；供全部页面顶栏、行内图标操作与播放器按钮复用，是 ui/ 下唯一允许的图标按钮实现。
+[INPUT]: 依赖 Compose foundation（ExperimentalFoundationApi、background、combinedClickable、interaction.MutableInteractionSource、interaction.collectIsPressedAsState、layout.Box、clip、fillMaxSize、padding、size）、animation.core.animateFloatAsState、graphics.graphicsLayer、Material3（LocalContentColor、MaterialTheme、minimumInteractiveComponentSize）、runtime（Composable、CompositionLocalProvider、getValue、remember）、ui（Alignment、Modifier）、ui.unit.Dp、semantics.Role；依赖 ui.theme（AppComponentTokens、AppTransparent、Motion、appDesignPalette、rememberAppFocusIndication）与同包 AppTooltip、InputDeviceFocus.interactivePointerIcon、LocalAppHaptics、HapticTier
+[OUTPUT]: 导出 internal 的 AppFocusIconButton(onClick, modifier, enabled, focusCornerRadius, tooltip, tooltipDescription, content) 组合函数（热区 48dp、视觉 40dp、radiusControl 焦点圆角、按下 surfaceSunken 底与 0.98 缩放、触觉 TAP、tooltip 可空且走 AppTooltip 自建气泡；点击经 combinedClickable 承载，长按后松手不触发点击）
+[POS]: ui/components 的图标按钮统一实现。以 48dp 触达容器经 foundation combinedClickable 与共享 AppFocusIndication（drawPressOverlay = true）统一绘制焦点环与按压覆盖层且不叠加 Material3 ripple；内部 40dp 视觉容器在按下时铺 surfaceSunken 底并裁切 radiusControl；外层经 Motion.micro 缩放至 0.98 并经 interactivePointerIcon 在桌面鼠标悬停时显示手型指针；禁用态内容色取 textTertiary，显式 tint 保持优先；tooltip 为空时行为不变，非空时经 AppTooltip 长按 400ms 或悬停 500ms 显示气泡；供全部页面顶栏、行内图标操作与播放器按钮复用，是 ui/ 下唯一允许的图标按钮实现。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 
 private const val ICON_BUTTON_PRESS_SCALE = 0.98f
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AppFocusIconButton(
     onClick: () -> Unit,
@@ -73,11 +75,14 @@ internal fun AppFocusIconButton(
                     .interactivePointerIcon()
                     .minimumInteractiveComponentSize()
                     .size(AppComponentTokens.IconButtonSize)
-                    .clickable(
+                    .combinedClickable(
                         interactionSource = interactionSource,
                         indication = focusIndication,
                         enabled = enabled,
                         role = Role.Button,
+                        onLongClick = {
+                            // 长按说明由外层 AppTooltip 统一展示；非空 onLongClick 使长按后松手不触发 onClick。
+                        },
                         onClick = {
                             haptics.perform(HapticTier.TAP)
                             onClick()

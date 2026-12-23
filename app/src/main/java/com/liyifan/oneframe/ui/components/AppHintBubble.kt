@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、border、hoverable、interaction.MutableInteractionSource、collectIsHoveredAsState、PressInteraction）、layout.Box、Material3.Text、runtime（Composable、CompositionLocalProvider、LaunchedEffect、Stable、getValue、mutableStateOf、remember、setValue）、ui（Modifier、platform.LocalDensity、platform.LocalViewConfiguration、ViewConfiguration、unit.Dp/IntOffset/IntRect/IntSize/LayoutDirection）、window（Popup、PopupPositionProvider、PopupProperties）、kotlinx.coroutines.delay 与 ui.theme（AppIconSize、AppComponentTokens、AppRadii、AppTextStyles、appDesignPalette）
-[OUTPUT]: 导出 AppHintBubble 提示气泡组件（surface 底 + 1dp borderHairline + radiusSmall，caption 文字）与 internal 共享提示基础设施 HintVisibilityState、rememberHintVisibilityState、ProvideHintLongPressTimeout、HintBubblePopup 及长按/悬停延迟常量
-[POS]: ui/components 的提示气泡唯一实现。供 AppIconButton 与 AppHudPill 等图标/胶囊控件在长按 400ms 或悬停 500ms 后以无投影、非聚焦 Popup 展示说明；气泡视觉引用新语义 token，定位居中于锚点上方或下方并夹取在窗口内。
+[INPUT]: 依赖 Compose foundation（background、border、gestures.awaitEachGesture/awaitFirstDown、hoverable、interaction.MutableInteractionSource、collectIsHoveredAsState、PressInteraction）、layout.Box、Material3.Text、runtime（Composable、CompositionLocalProvider、LaunchedEffect、Stable、getValue、mutableStateOf、remember、setValue）、ui（Modifier、pointerInput、input.pointer.PointerEventPass、platform.LocalDensity、platform.LocalViewConfiguration、ViewConfiguration、unit.Dp/IntOffset/IntRect/IntSize/LayoutDirection）、window（Popup、PopupPositionProvider、PopupProperties）、kotlinx.coroutines.delay 与 ui.theme（AppIconSize、AppComponentTokens、AppRadii、AppTextStyles、appDesignPalette）
+[OUTPUT]: 导出 AppHintBubble 提示气泡组件（surface 底 + 1dp borderHairline + radiusSmall，caption 文字）与 internal 共享提示基础设施 HintVisibilityState（showFromLongPress 内置轻触觉）、rememberHintVisibilityState、ProvideHintLongPressTimeout、HintBubblePopup、Modifier.hideHintOnPointerMove 及长按/悬停延迟常量
+[POS]: ui/components 的提示气泡唯一实现。供 AppIconButton 与 AppHudPill 等图标/胶囊控件在长按 400ms 或悬停 500ms 后以无投影、非聚焦 Popup 展示说明；气泡视觉引用新语义 token，定位居中于锚点上方或下方并夹取在窗口内；长按显示触发一次轻触觉并由 hideHintOnPointerMove 在手指移动超过触摸容差时立即隐藏。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,8 @@ package com.liyifan.oneframe.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -27,6 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
@@ -84,8 +90,32 @@ internal class HintVisibilityState {
         visible = true
     }
 
+    fun showFromLongPress(haptics: AppHapticsController) {
+        haptics.perform(HapticTier.TAP)
+        visible = true
+    }
+
     fun hide() {
         visible = false
+    }
+}
+
+internal fun Modifier.hideHintOnPointerMove(hintState: HintVisibilityState): Modifier = pointerInput(hintState) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (awaitPointerMovedBeyondSlop(down)) {
+            hintState.hide()
+        }
+    }
+}
+
+private suspend fun AwaitPointerEventScope.awaitPointerMovedBeyondSlop(down: PointerInputChange): Boolean {
+    val slop = viewConfiguration.touchSlop
+    while (true) {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        val change = event.changes.firstOrNull { it.id == down.id } ?: return false
+        if (!change.pressed) return false
+        if ((change.position - down.position).getDistance() > slop) return true
     }
 }
 

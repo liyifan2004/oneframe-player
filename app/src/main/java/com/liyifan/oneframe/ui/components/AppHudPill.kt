@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose foundation（ExperimentalFoundationApi、background、border、BorderStroke、combinedClickable、hoverable、interaction.MutableInteractionSource、collectIsPressedAsState、layout.Arrangement/Row/heightIn/widthIn/padding/size）、animation.core.animateFloatAsState、Material3（Icon、Text）、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Shape/graphicsLayer、graphics.vector.ImageVector、semantics.Role/contentDescription/semantics）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppTextStyles、Motion、Spacing、appDesignPalette、rememberAppFocusIndication、tabular）与同包（LocalAppHaptics、HapticTier、rememberHintVisibilityState、ProvideHintLongPressTimeout、HintBubblePopup）
-[OUTPUT]: 导出 AppHudPill(text, hint, onClick, modifier, icon) 播放器 HUD 胶囊（surface 底 + 1dp borderHairline + radiusPill、label 等宽数字、48dp 触觉热区、点击取消锁定、长按 400ms 或悬停 500ms 弹 AppHintBubble、hint 同时作为 contentDescription）
+[INPUT]: 依赖 Compose foundation（ExperimentalFoundationApi、background、border、BorderStroke、combinedClickable、hoverable、interaction.MutableInteractionSource、collectIsPressedAsState、layout.Arrangement/Row/heightIn/widthIn/padding/size）、animation.core.animateFloatAsState、Material3（Icon、Text）、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Shape/graphicsLayer、graphics.vector.ImageVector、semantics.Role/contentDescription/semantics）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppTextStyles、Motion、Spacing、appDesignPalette、rememberAppFocusIndication、tabular）与同包（LocalAppHaptics、HapticTier、rememberHintVisibilityState、ProvideHintLongPressTimeout、HintBubblePopup、hideHintOnPointerMove）
+[OUTPUT]: 导出 AppHudPill(text, hint, onClick, modifier, icon) 播放器 HUD 胶囊（surface 底 + 1dp borderHairline + radiusPill、label 等宽数字、48dp 触觉热区、点击取消锁定、长按 400ms 弹 AppHintBubble 并给一次 TAP 轻触觉、悬停 500ms 弹气泡，长按后松手不触发点击、移动超过触摸容差隐藏气泡、hint 同时作为 contentDescription）
 [POS]: ui/components 的播放器 HUD 胶囊唯一实现。用于锁定倍速等可点击取消的常驻胶囊提示；不投影、无 ripple，点击触发 TAP 触觉，焦点环为圆形，视觉尺寸紧凑而非 HUD 瞬时浮层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -116,12 +116,13 @@ fun AppHudPill(
                     scaleY = scale
                 }
                 .hoverable(interactionSource)
+                .hideHintOnPointerMove(hintState)
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = focusIndication,
                     role = Role.Button,
                     onLongClick = {
-                        if (hint.isNotBlank()) hintState.show()
+                        if (hint.isNotBlank()) hintState.showFromLongPress(haptics)
                     },
                     onClick = {
                         haptics.perform(HapticTier.TAP)

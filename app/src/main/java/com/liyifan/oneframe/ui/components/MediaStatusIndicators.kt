@@ -259,7 +259,7 @@ private fun TagChipHitTarget(
     val onLongClick: (() -> Unit)? = if (hint.isNullOrBlank()) {
         null
     } else {
-        { hintState.show() }
+        { hintState.showFromLongPress(haptics) }
     }
     ProvideHintLongPressTimeout {
         Box(
@@ -273,6 +273,7 @@ private fun TagChipHitTarget(
                     },
                 )
                 .hoverable(interactionSource)
+                .hideHintOnPointerMove(hintState)
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = indication,
