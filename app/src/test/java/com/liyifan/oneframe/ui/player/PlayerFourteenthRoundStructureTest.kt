@@ -293,10 +293,11 @@ class PlayerFourteenthRoundStructureTest {
         assertSourceNone("底栏工具按钮行不得使用 4dp 间距", utilityButtons, "Spacing.s4")
         assertSourceAll("底栏工具按钮行复用 PlayerUtilityButtonRow", controls, "PlayerUtilityButtonRow(")
         assertSourceAll(
-            "底栏工具按钮行经 Row 间距 AppSpacing.controlGap，首屏固定区与带渐隐提示的横向滚动区分离",
+            "底栏工具按钮行经 Row 间距默认取 AppSpacing.controlGap 并支持方向化 spacing，首屏固定区与带渐隐提示的横向滚动区分离",
             bottomChrome,
             "horizontalArrangement = Arrangement.spacedBy(",
-            "space = AppSpacing.controlGap",
+            "spacing: Dp = AppSpacing.controlGap",
+            "space = spacing",
             "val scrollState = rememberScrollState()",
             "horizontalScrollFadeEdge(scrollState)",
             "horizontalScroll(scrollState)",

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、horizontalScroll、rememberScrollState、ScrollState、layout（Box/BoxWithConstraints/FlowRow/FlowRowScope/Row/RowScope、fillMaxWidth/widthIn）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment、Modifier、draw.clipToBounds/drawWithContent、geometry、graphics.BlendMode/Brush/Color/CompositingStrategy/ImageBitmap/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、AppSpacing、AppTransparent、MediaOverlayTokens）、同包 PlayerSeekBarCornerTreatment（rememberSeekBarCornerAdaptation、seekBarScreenCornerClip）、domain（AbRepeatPolicy、AbRepeatState）
 [OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、PlayerUnifiedSeekBar 与 PlayerUtilityButtonRow
-[POS]: ui/player 的底部控制层唯一进度条与展开载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，不渲染第二个进度条，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；常驻细条按系统底部圆角自适应：API 31+ 读到圆角半径时用底部两角圆角形状裁切容器（半径随展开分数归零），读不到圆角（API 26–30 或半径为零）时两端各缩短 16dp 由 PlayerSeekBar 绘制端点圆点并随展开淡出；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；PlayerUtilityButtonRow 将首屏高频按钮（播放队列、音轨与字幕、倍速、定时、锁定）经 FlowRow 固定在横向滚动区之外（任何宽度不压缩 48dp 热区，极窄大字号允许换行），音量在右侧横向滚动区显示并在可继续滚动时以右侧透明度渐隐提示，剩余宽度不足以容纳单个 48dp 热区时不组合滚动区。
+[POS]: ui/player 的底部控制层唯一进度条与展开载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，不渲染第二个进度条，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；常驻细条按系统底部圆角自适应：API 31+ 读到圆角半径时用底部两角圆角形状裁切容器（半径随展开分数归零），读不到圆角（API 26–30 或半径为零）时两端各缩短 16dp 由 PlayerSeekBar 绘制端点圆点并随展开淡出；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；PlayerUtilityButtonRow 支持方向间距参数并将首屏高频按钮（播放队列、音轨与字幕、倍速、定时、锁定）经 FlowRow 固定在横向滚动区之外（任何宽度不压缩 48dp 热区，极窄大字号允许换行），音量在右侧横向滚动区显示并在可继续滚动时以右侧透明度渐隐提示，剩余宽度不足以容纳单个 48dp 热区时不组合滚动区。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -264,7 +263,8 @@ private fun AbRepeatMarkerOverlay(
 @Composable
 internal fun PlayerUtilityButtonRow(
     modifier: Modifier = Modifier,
-    pinnedContent: @Composable FlowRowScope.() -> Unit,
+    spacing: Dp = AppSpacing.controlGap,
+    pinnedContent: @Composable () -> Unit,
     scrollableContent: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -273,16 +273,16 @@ internal fun PlayerUtilityButtonRow(
     ) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(
-                space = AppSpacing.controlGap,
+                space = spacing,
                 alignment = Alignment.CenterHorizontally,
             ),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            content = pinnedContent,
+            verticalArrangement = Arrangement.spacedBy(spacing),
+            content = { pinnedContent() },
         )
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = AppSpacing.controlGap),
+                .padding(start = spacing),
         ) {
             val viewportWidth = maxWidth
             if (viewportWidth >= AppComponentTokens.TouchTarget) {
@@ -296,7 +296,7 @@ internal fun PlayerUtilityButtonRow(
                     Row(
                         modifier = Modifier.widthIn(min = viewportWidth),
                         horizontalArrangement = Arrangement.spacedBy(
-                            space = AppSpacing.controlGap,
+                            space = spacing,
                             alignment = Alignment.CenterHorizontally,
                         ),
                         verticalAlignment = Alignment.CenterVertically,

@@ -10,7 +10,6 @@ package com.liyifan.oneframe.ui.player
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Context
-import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.util.Rational
@@ -141,11 +140,7 @@ internal class PlayerScreenActions(
             touchControls()
             return
         }
-        val requestedOrientation = if (isLandscape) {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        }
+        val requestedOrientation = resolveFullscreenOrientationRequest(isLandscape)
         onSessionOrientationChange(requestedOrientation)
         activity?.requestedOrientation = requestedOrientation
         showHud(

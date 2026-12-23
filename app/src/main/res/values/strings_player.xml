@@ -8,7 +8,7 @@
     <string name="player_timer_active">定时停止（进行中）</string>
     <string name="player_tracks_and_subtitles">音轨与字幕</string>
     <string name="player_playback_queue">播放队列</string>
-    <string name="player_force_landscape">横屏放大</string>
+    <string name="player_force_landscape">全屏播放</string>
     <string name="player_cycle_aspect_ratio">切换画面比例</string>
     <string name="player_picture_in_picture">画中画</string>
     <string name="player_previous">上一个</string>
@@ -385,7 +385,7 @@
     <string name="player_notification_allow_state">将打开系统通知权限请求</string>
 
     <string name="player_player_settings">播放设置</string>
-    <string name="player_exit_fullscreen">退出横屏</string>
+    <string name="player_exit_fullscreen">退出全屏</string>
     <string name="player_settings_title">播放设置</string>
     <string name="player_settings_section_picture">画面</string>
     <string name="player_settings_section_tools">媒体工具</string>
@@ -450,7 +450,7 @@
     <string name="player_lock_hint">隐藏控制按钮，防止误触</string>
     <string name="player_queue_hint">查看并调整播放队列</string>
     <string name="player_pip_hint">缩小为悬浮小窗继续播放</string>
-    <string name="player_force_landscape_hint">切换横屏与竖屏显示（仅本次，不改设置中的屏幕方向）</string>
+    <string name="player_force_landscape_hint">进入横屏全屏或退出全屏回到竖屏（仅本次，不改设置中的屏幕方向）</string>
     <string name="player_play_pause_hint">播放或暂停当前媒体</string>
     <string name="player_previous_hint">切换到上一个媒体</string>
     <string name="player_next_hint">切换到下一个媒体</string>

@@ -279,8 +279,9 @@ class PlayerTwelfthRoundStructureTest {
         )
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
-            "视频控制层遮罩取 scrimSoft",
-            layout.contains("MediaOverlayTokens.scrimSoft") &&
+            "视频表面不得叠加整屏压暗遮罩（已改为顶栏/底栏两段极弱渐变）",
+            !layout.contains("MediaOverlayTokens.scrimSoft") &&
+                !layout.contains("VideoControlsScrim") &&
                 !layout.contains("Color.Black.copy(alpha = 0.3f)"),
         )
         val stateViews = source("ui/player/PlayerStateViews.kt")

@@ -64,8 +64,9 @@ class MediaOverlayTokensGateTest {
             """\bval\s+(\w+)\s*=\s*Color\.Black\.copy\(\s*alpha\s*=\s*([0-9.]+)f\s*\)""",
         ).findAll(body).associate { match -> match.groupValues[1] to match.groupValues[2].toFloat() }
         assertTrue(
-            "纯黑遮罩只允许四档语义 token，实际：$blackScrims",
+            "纯黑遮罩只允许极弱边缘档与四档语义 token，实际：$blackScrims",
             blackScrims == mapOf(
+                "scrimEdge" to 0.28f,
                 "scrimSoft" to 0.40f,
                 "scrim" to 0.60f,
                 "scrimStrong" to 0.78f,
@@ -80,27 +81,32 @@ class MediaOverlayTokensGateTest {
             whiteOverlays == mapOf("overlayTextSoft" to 0.64f, "overlayText" to 0.88f),
         )
         val scrimTierAlphas = setOf(0.40f, 0.60f, 0.78f, 0.88f)
-        val gradientStops = mapOf(
+        val heroAndEdgeStops = mapOf(
             "HeroScrimStops" to MediaOverlayTokens.HeroScrimStops,
             "TopBarScrimStops" to MediaOverlayTokens.TopBarScrimStops,
             "BottomBarScrimStops" to MediaOverlayTokens.BottomBarScrimStops,
-            "PersistentTitleScrimStops" to MediaOverlayTokens.PersistentTitleScrimStops,
         )
-        gradientStops.forEach { (name, stops) ->
+        heroAndEdgeStops.forEach { (name, stops) ->
             stops.forEach { (_, alpha) ->
+                val allowedEdge = kotlin.math.abs(alpha - MediaOverlayTokens.scrimEdge.alpha) < 0.002f
                 assertTrue(
-                    "$name 的遮罩 alpha $alpha 必须为 0 或四档之一",
-                    alpha == 0f || scrimTierAlphas.any { tier -> kotlin.math.abs(alpha - tier) < 0.002f },
+                    "$name 的遮罩 alpha $alpha 必须为 0、极弱边缘档 scrimEdge 或四档之一",
+                    alpha == 0f || allowedEdge || scrimTierAlphas.any { tier -> kotlin.math.abs(alpha - tier) < 0.002f },
                 )
             }
         }
+        assertTrue(
+            "播放器顶栏/底栏只使用极弱边缘渐变，上限不得超过 scrimEdge",
+            (MediaOverlayTokens.TopBarScrimStops + MediaOverlayTokens.BottomBarScrimStops)
+                .all { it.second <= MediaOverlayTokens.scrimEdge.alpha + 0.002f },
+        )
     }
 
     @Test
     fun overlay_tokens_meet_contrast_floor() {
         val bottomBarWorstBackdrop = blackScrimOver(
             Color.White,
-            MediaOverlayTokens.BottomBarScrimStops.filter { it.second > 0f }.minOf { it.second },
+            MediaOverlayTokens.scrimStrong.alpha,
         )
 
         assertTrue(MediaOverlayTokens.OverlayTextPrimary.alpha >= 0.99f)

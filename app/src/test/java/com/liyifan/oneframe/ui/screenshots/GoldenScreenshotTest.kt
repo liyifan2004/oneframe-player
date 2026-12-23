@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、cancelAndJoinScope、cancelViewModelScopeAndJoin）、kotlinx.coroutines（CoroutineScope、Dispatchers.Main、SupervisorJob、launch）、kotlinx-coroutines-test.UnconfinedTestDispatcher、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
-[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层（宽屏折叠切行）、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 132 张 golden 截图（含倍速面板浅深两张与视频页常驻标题/常驻进度条圆角裁切、兜底缩短、呼出态各浅深共 6 张，更新横幅下载中/等待网络/可安装三态浅深共 6 张，锁定态低调闭锁图标/展开解锁小控件/解锁后各浅深共 6 张））
+[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、竖屏/横屏独立布局的视频播放控制层（横屏单行控制条）、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 138 张 golden 截图（含倍速面板浅深两张与视频页常驻标题/常驻进度条圆角裁切、兜底缩短、呼出态各浅深共 6 张，更新横幅下载中/等待网络/可安装三态浅深共 6 张，锁定态低调闭锁图标/展开解锁小控件/解锁后各浅深共 6 张，以及横屏全屏 800×400dp 常驻/呼出/锁定各浅深 6 张））
 [POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（浅色默认无标记、深色带 _dark，12 组合矩阵带 mode_accent）、宽度与字体倍率；播放页夹具传入已导入文件夹名以覆盖含文件夹名的路径行与根目录音频路径。截图用的 SearchViewModel 与其仓库外部作用域注入共享 TestCoroutineScheduler 的 UnconfinedTestDispatcher 保持同步渲染，用例结束前在主线程协程发起 viewModelScope 与外部作用域取消并等待完成，循环 idle Robolectric 主线程消息避免 runBlocking 阻塞死锁。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,6 +8,7 @@
 package com.liyifan.oneframe.ui.screenshots
 
 import android.app.Application
+import android.content.res.Configuration
 import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -59,7 +61,6 @@ import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.AppThemeMode
-import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.TrackChoice
@@ -83,23 +84,25 @@ import com.liyifan.oneframe.ui.player.AudioPlayerLayout
 import com.liyifan.oneframe.ui.player.AutoMatchDirectoryState
 import com.liyifan.oneframe.ui.player.LocalPlayerBottomChromeState
 import com.liyifan.oneframe.ui.player.LocalPlayerMediaType
+import com.liyifan.oneframe.ui.player.LocalPlayerTopBarTransition
 import com.liyifan.oneframe.ui.player.LocalScreenCornerRadiusOverride
-import com.liyifan.oneframe.ui.player.PersistentChromeHost
 import com.liyifan.oneframe.ui.player.PlayerBottomChromeState
 import com.liyifan.oneframe.ui.player.PlayerBottomControls
 import com.liyifan.oneframe.ui.player.PlayerCenterControls
+import com.liyifan.oneframe.ui.player.PlayerChromeOrientation
 import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackStack
 import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackState
 import com.liyifan.oneframe.ui.player.PlayerLockOverlay
-import com.liyifan.oneframe.ui.player.PlayerScreenState
 import com.liyifan.oneframe.ui.player.PlayerSpeedLockRing
 import com.liyifan.oneframe.ui.player.PlayerSpeedSheetContent
 import com.liyifan.oneframe.ui.player.PlayerTemporarySpeedHud
+import com.liyifan.oneframe.ui.player.PlayerTopBarTransitionState
 import com.liyifan.oneframe.ui.player.PlayerUnifiedSeekBar
 import com.liyifan.oneframe.ui.player.ScreenCornerRadiusOverride
 import com.liyifan.oneframe.ui.player.SubtitleEncodingOption
 import com.liyifan.oneframe.ui.player.TopBarOverlay
 import com.liyifan.oneframe.ui.player.TrackSelectionSheetContent
+import com.liyifan.oneframe.ui.player.resolvePlayerCalloutHeights
 import com.liyifan.oneframe.ui.search.SearchHistoryStore
 import com.liyifan.oneframe.ui.search.SearchRoute
 import com.liyifan.oneframe.ui.search.SearchSession
@@ -380,6 +383,61 @@ class GoldenScreenshotTest {
             PlayerChromeCapture(PlayerChromeShot.LOCKED_EXPANDED, darkAppearance, "player_video_locked_expanded_dark_w400dp.png"),
             PlayerChromeCapture(PlayerChromeShot.UNLOCKED, lightAppearance, "player_video_unlocked_light_w400dp.png"),
             PlayerChromeCapture(PlayerChromeShot.UNLOCKED, darkAppearance, "player_video_unlocked_dark_w400dp.png"),
+        )
+        captures.forEach { shot ->
+            composeRule.runOnUiThread {
+                currentShot = shot.shot
+                currentAppearance = shot.appearance
+            }
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(filePath = shot.fileName, roborazziOptions = roborazziOptions)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w800dp-h400dp-land-xhdpi")
+    fun capture_player_landscape_fullscreen_chrome() {
+        val videoItem = sampleVideoItem()
+        val videoFolderName = "电影收藏"
+        val lightAppearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)
+        val darkAppearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)
+        var currentAppearance by mutableStateOf(darkAppearance)
+        var currentShot by mutableStateOf(PlayerChromeShot.PERSISTENT_ROUNDED)
+        composeRule.setContent {
+            OneFrameTheme(appearance = currentAppearance, fontScale = 1f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MediaOverlayTokens.VideoBackground),
+                ) {
+                    key(currentShot) {
+                        when (currentShot) {
+                            PlayerChromeShot.PERSISTENT_ROUNDED -> VideoPersistentChromeSample(
+                                item = videoItem,
+                                folderName = videoFolderName,
+                                screenCornerRadius = 36.dp,
+                            )
+                            PlayerChromeShot.PERSISTENT_FALLBACK -> VideoPersistentChromeSample(
+                                item = videoItem,
+                                folderName = videoFolderName,
+                                screenCornerRadius = null,
+                            )
+                            PlayerChromeShot.EXPANDED -> VideoPlayerControlsSample(videoItem, videoFolderName)
+                            PlayerChromeShot.LOCKED_COLLAPSED -> VideoLockOverlaySample(unlockOverlayVisible = false)
+                            PlayerChromeShot.LOCKED_EXPANDED -> VideoLockOverlaySample(unlockOverlayVisible = true)
+                            PlayerChromeShot.UNLOCKED -> VideoPlayerControlsSample(videoItem, videoFolderName)
+                        }
+                    }
+                }
+            }
+        }
+        val captures = listOf(
+            PlayerChromeCapture(PlayerChromeShot.PERSISTENT_ROUNDED, lightAppearance, "player_landscape_persistent_light_w800dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.PERSISTENT_ROUNDED, darkAppearance, "player_landscape_persistent_dark_w800dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.EXPANDED, lightAppearance, "player_landscape_expanded_light_w800dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.EXPANDED, darkAppearance, "player_landscape_expanded_dark_w800dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.LOCKED_COLLAPSED, lightAppearance, "player_landscape_locked_light_w800dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.LOCKED_COLLAPSED, darkAppearance, "player_landscape_locked_dark_w800dp.png"),
         )
         captures.forEach { shot ->
             composeRule.runOnUiThread {
@@ -821,21 +879,35 @@ class GoldenScreenshotTest {
         folderName: String,
         screenCornerRadius: Dp?,
     ) {
-        val screenState = remember {
-            PlayerScreenState(
-                initialDurationMs = 2_700_000L,
-                initialVolumeLevel = 0.5f,
-                equalizerSupportedInitially = false,
-                equalizerEnabledInitially = false,
-                equalizerPresetInitially = EqualizerPreset.FLAT,
-            ).apply { hideControls() }
-        }
         val expansion = remember { mutableFloatStateOf(0f) }
         val chromeState = remember { PlayerBottomChromeState(expansion = expansion, expanded = false) }
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(Modifier.matchParentSize().background(MediaOverlayTokens.SubtitlePreviewBackground))
-            Box(Modifier.matchParentSize().background(MediaOverlayTokens.scrimSoft))
-            PersistentChromeHost(item = item, folderName = folderName, ui = screenState)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MediaOverlayTokens.SubtitlePreviewBackground),
+        ) {
+            Box(modifier = Modifier.align(Alignment.TopCenter)) {
+                CompositionLocalProvider(
+                    LocalPlayerTopBarTransition provides PlayerTopBarTransitionState(
+                        actionsVisible = false,
+                        actionsAlpha = 0f,
+                        titleExpansionFraction = 0f,
+                        scrimAlpha = 0f,
+                    ),
+                ) {
+                    TopBarOverlay(
+                        item = item,
+                        folderName = folderName,
+                        onBack = {},
+                        withScrim = true,
+                        showTitle = true,
+                        showPipButton = true,
+                        showFullscreenButton = true,
+                        showSettingsButton = true,
+                        isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE,
+                    )
+                }
+            }
             CompositionLocalProvider(
                 LocalPlayerBottomChromeState provides chromeState,
                 LocalScreenCornerRadiusOverride provides ScreenCornerRadiusOverride.Fixed(screenCornerRadius),
@@ -872,11 +944,6 @@ class GoldenScreenshotTest {
                 .fillMaxSize()
                 .background(MediaOverlayTokens.SubtitlePreviewBackground),
         ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(MediaOverlayTokens.scrimSoft),
-            )
             PlayerLockOverlay(
                 locked = true,
                 unlockOverlayVisible = unlockOverlayVisible,
@@ -891,27 +958,39 @@ class GoldenScreenshotTest {
 
     @Composable
     private fun VideoPlayerControlsSample(item: MediaItemEntity, folderName: String) {
+        val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MediaOverlayTokens.SubtitlePreviewBackground),
         ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(MediaOverlayTokens.scrimSoft),
-            )
             Box(modifier = Modifier.align(Alignment.TopCenter)) {
-                TopBarOverlay(
-                    item = item, folderName = folderName,
-                    onBack = {},
-                    withScrim = true,
-                    showTitle = true,
-                    showPipButton = true,
-                    showFullscreenButton = true,
-                    showSettingsButton = true,
-                    isLandscape = false,
-                )
+                CompositionLocalProvider(
+                    LocalPlayerTopBarTransition provides PlayerTopBarTransitionState(titleExpansionFraction = 1f),
+                ) {
+                    TopBarOverlay(
+                        item = item, folderName = folderName,
+                        onBack = {},
+                        withScrim = true,
+                        showTitle = true,
+                        showPipButton = true,
+                        showFullscreenButton = true,
+                        showSettingsButton = true,
+                        isLandscape = isLandscape,
+                    )
+                }
+            }
+            val centerModifier = if (isLandscape) {
+                Modifier.align(Alignment.Center)
+            } else {
+                val bottomBarHeight = resolvePlayerCalloutHeights(
+                    orientation = PlayerChromeOrientation.Portrait,
+                    withTimerLabel = true,
+                    layoutWidthDp = 400f,
+                ).bottom
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = bottomBarHeight + AppSpacing.blockGap)
             }
             PlayerCenterControls(
                 isPlaying = true,
@@ -926,28 +1005,31 @@ class GoldenScreenshotTest {
                 controlBackground = Color.Transparent,
                 foreground = MediaOverlayTokens.OverlayTextPrimary,
                 transparentBackground = true,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = AppSpacing.sectionGap),
+                modifier = centerModifier.padding(horizontal = AppSpacing.sectionGap),
             )
-            PlayerBottomControls(
-                displayedPositionMs = 754_000L,
-                bufferedPositionMs = 1_200_000L,
-                durationMs = 2_700_000L,
-                speed = 1.0f,
-                volumeLevel = 1.0f,
-                timerLabel = "15:00",
-                isScrubbing = false,
-                onScrubStart = {},
-                onScrub = {},
-                onScrubEnd = {},
-                onSpeedClick = {},
-                onVolumeClick = {},
-                onTimerClick = {},
-                darkOverlay = true,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            PlayerBottomControlsSample(modifier = Modifier.align(Alignment.BottomCenter))
         }
+    }
+
+    @Composable
+    private fun PlayerBottomControlsSample(modifier: Modifier = Modifier) {
+        PlayerBottomControls(
+            displayedPositionMs = 754_000L,
+            bufferedPositionMs = 1_200_000L,
+            durationMs = 2_700_000L,
+            speed = 1.0f,
+            volumeLevel = 1.0f,
+            timerLabel = "15:00",
+            isScrubbing = false,
+            onScrubStart = {},
+            onScrub = {},
+            onScrubEnd = {},
+            onSpeedClick = {},
+            onVolumeClick = {},
+            onTimerClick = {},
+            darkOverlay = true,
+            modifier = modifier,
+        )
     }
 
     @Composable

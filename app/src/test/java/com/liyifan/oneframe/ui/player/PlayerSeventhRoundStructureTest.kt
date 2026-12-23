@@ -182,7 +182,8 @@ class PlayerSeventhRoundStructureTest {
         val controls = source("ui/player/PlayerControls.kt")
         assertTrue(
             "底栏必须按字号与宽度决定上下拆行",
-            controls.contains("shouldStackBottomControls(") &&
+            source("ui/player/PlayerChromeLayout.kt").contains("shouldStackBottomControls(") &&
+                controls.contains("resolvePlayerBottomBarLayout(") &&
                 controls.contains("if (stackControls)"),
         )
         assertTrue(

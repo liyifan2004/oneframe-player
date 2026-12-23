@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation.core.animateFloatAsState、foundation（ExperimentalFoundationApi、background、combinedClickable、hoverable、interaction.MutableInteractionSource/collectIsPressedAsState、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Text）、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color/graphicsLayer/vector.ImageVector、platform.LocalLayoutDirection、res.stringResource、semantics.Role/contentDescription/semantics、unit.Dp/LayoutDirection/dp）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、Motion、appColors、mediaPrimaryButtonColors、rememberAppFocusIndication、tabular、seekIconScaleX）、ui.components（AppTooltip、HapticTier、HintBubblePopup、LocalAppHaptics、ProvideHintLongPressTimeout、interactivePointerIcon、rememberHintVisibilityState、hideHintOnPointerMove）、PlayerPressRepeat.seekPressRepeat 与同包 resolvePlayerCenterControlsLayout、R.string.player_* 资源
 [OUTPUT]: 导出 PlayerCenterControls；文件内私有可组合 PlayerCircleButton（整体按压缩放 0.98 + 整体透明度 0.72，Motion.micro，无 ripple 无内层方形压感底，保留 contentDescription、长按 400ms 或悬停 500ms 的 HintBubblePopup 说明气泡、TV/键盘焦点环、interactivePointerIcon 与可注入触觉档位）、PlayerIconButton 与 SeekStepButton
-[POS]: ui/player 的中心播放控制组。PlayerCenterControls 经 BoxWithConstraints 与 resolvePlayerCenterControlsLayout 在可用宽度不足 304dp 时切换紧凑按钮与 4dp 间距，支持 primaryOnly 仅渲染紧凑主播放键；整个圆（72dp，紧凑 48dp）即主播放/暂停可点击节点，视频覆盖层主键为 scrimStrong 半透明深色圆盘 + OverlayTextPrimary 32dp 线性图标（不描边、不投影、无 88% 白圆），音频主题表面主键沿用 accent/onAccent；次级图标按钮共用 PlayerCircleButton 整体按压，步进按钮为 widthIn(min)/heightIn(min) 自适应胶囊并在 RTL 镜像图标。
+[POS]: ui/player 的中心播放控制组。PlayerCenterControls 经 BoxWithConstraints 与 resolvePlayerCenterControlsLayout 在可用宽度不足 304dp 时切换紧凑按钮与 4dp 间距，常规间距按 playerChromeMetrics 区分竖屏 8dp 与横屏 16dp，支持 primaryOnly 仅渲染紧凑主播放键；整个圆（72dp，紧凑 48dp）即主播放/暂停可点击节点，视频覆盖层主键为 scrimStrong 半透明深色圆盘 + OverlayTextPrimary 32dp 线性图标（不描边、不投影、无 88% 白圆），音频主题表面主键沿用 accent/onAccent；次级图标按钮共用 PlayerCircleButton 整体按压，步进按钮为 widthIn(min)/heightIn(min) 自适应胶囊并在 RTL 镜像图标。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -52,6 +52,7 @@ import com.liyifan.oneframe.ui.components.LocalAppHaptics
 import com.liyifan.oneframe.ui.components.ProvideHintLongPressTimeout
 import com.liyifan.oneframe.ui.components.hideHintOnPointerMove
 import com.liyifan.oneframe.ui.components.interactivePointerIcon
+import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.components.rememberHintVisibilityState
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -262,6 +263,7 @@ fun PlayerCenterControls(
     primaryButtonModifier: Modifier = Modifier,
     primaryOnly: Boolean = false,
 ) {
+    val orientation = resolvePlayerChromeOrientation(rememberAppWindowSize().isLandscape)
     val stepSeconds = stepMs / 1000L
     // 视频透明控制组为次级控制按钮加圆形深色底，亮画面上白图标与步长文字保持 WCAG AA 对比。
     val buttonBackground = if (transparentBackground) {
@@ -276,7 +278,7 @@ fun PlayerCenterControls(
             normalSecondaryButtonDp = AppComponentTokens.IconButtonSize.value,
             normalStepButtonDp = AppPlayerLayout.stepButtonSize.value,
             normalPrimaryButtonDp = AppPlayerLayout.primaryButtonSize.value,
-            normalGapDp = AppSpacing.controlGap.value,
+            normalGapDp = playerChromeMetrics(orientation).centerControlGap.value,
             compactSecondaryButtonDp = AppPlayerLayout.compactCenterSecondaryButtonSize.value,
             compactStepButtonDp = AppPlayerLayout.compactCenterStepButtonSize.value,
             compactPrimaryButtonDp = AppPlayerLayout.compactCenterPrimaryButtonSize.value,

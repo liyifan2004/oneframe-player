@@ -86,7 +86,8 @@ class PlayerUiRefinementTest {
             "手势提示图层必须保留 gestureHint 插槽并渲染在顶栏标题流下方",
             source("ui/player/PlayerOverlays.kt").let { overlays ->
                 overlays.contains("gestureHint: (@Composable () -> Unit)? = null") &&
-                    overlays.contains("gestureHint()")
+                    overlays.contains("gestureHint?.let {") &&
+                    overlays.contains("hint()")
             },
         )
         val resDir = resolveResDir()
@@ -232,8 +233,8 @@ class PlayerUiRefinementTest {
         val utility = controls.substringAfter("private fun PlayerUtilityButton")
             .substringBefore("internal fun formatBrightnessPercent")
         assertTrue(
-            "底栏工具图标统一 18dp 与标签对齐",
-            utility.contains("AppIconSize.s18") &&
+            "底栏工具图标统一取 PLAYER_UTILITY_ICON_SIZE（18dp）与标签对齐",
+            utility.contains("PLAYER_UTILITY_ICON_SIZE") &&
                 utility.contains("MaterialTheme.typography.labelMedium.tabular()"),
         )
         assertTrue(
@@ -241,7 +242,7 @@ class PlayerUiRefinementTest {
             source("ui/player/PlayerLockOverlay.kt").let { lock ->
                 val entry = lock.substringAfter("internal fun PlayerLockEntryButton")
                     .substringBefore("internal fun BoxScope.PlayerLockOverlay")
-                entry.contains("AppIconSize.s18")
+                entry.contains("PLAYER_UTILITY_ICON_SIZE")
             },
         )
     }

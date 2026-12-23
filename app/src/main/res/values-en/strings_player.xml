@@ -8,7 +8,7 @@
     <string name="player_timer_active">Sleep timer (active)</string>
     <string name="player_tracks_and_subtitles">Audio &amp; subtitles</string>
     <string name="player_playback_queue">Playback queue</string>
-    <string name="player_force_landscape">Force landscape</string>
+    <string name="player_force_landscape">Fullscreen</string>
     <string name="player_cycle_aspect_ratio">Switch aspect ratio</string>
     <string name="player_picture_in_picture">Picture-in-picture</string>
     <string name="player_previous">Previous</string>
@@ -385,7 +385,7 @@
     <string name="player_notification_allow_state">Opens the system notification permission request</string>
 
     <string name="player_player_settings">Player settings</string>
-    <string name="player_exit_fullscreen">Exit landscape</string>
+    <string name="player_exit_fullscreen">Exit fullscreen</string>
     <string name="player_settings_title">Player settings</string>
     <string name="player_settings_section_picture">Picture</string>
     <string name="player_settings_section_tools">Media tools</string>
@@ -450,7 +450,7 @@
     <string name="player_lock_hint">Hide controls to prevent accidental touches</string>
     <string name="player_queue_hint">View and reorder the playback queue</string>
     <string name="player_pip_hint">Continue in a floating window</string>
-    <string name="player_force_landscape_hint">Switch between landscape and portrait for this session only</string>
+    <string name="player_force_landscape_hint">Enter landscape fullscreen or exit back to portrait for this session only</string>
     <string name="player_play_pause_hint">Play or pause the current media</string>
     <string name="player_previous_hint">Switch to the previous item</string>
     <string name="player_next_hint">Switch to the next item</string>

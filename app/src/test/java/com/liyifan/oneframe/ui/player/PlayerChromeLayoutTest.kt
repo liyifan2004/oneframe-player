@@ -1,0 +1,275 @@
+/*
+[INPUT]: 依赖 JUnit 4、android.content.pm.ActivityInfo、ui.graphics.Color?（无）、testing.KotlinSourceScanner、ui.player 纯规则（PlayerChromeOrientation、playerChromeMetrics、resolvePlayerChromeOrientation、shouldUseLandscapeControlStrip、resolvePlayerCalloutHeights、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、resolveSeekBarCornerClipRadius、resolvePlayerTitleTypography、resolveAnimatedPlayerTitleTypography 等）与 ui.theme（AppComponentTokens、AppIconSize、MediaOverlayTokens）
+[OUTPUT]: 导出 PlayerChromeLayoutTest（横竖屏独立度量、呼出控件高度占比上限、全屏可回竖屏、常驻进度条圆角贴合与兜底、标题字号与不透明度、极弱渐变与无整屏压暗、统一图标尺寸、横屏中线居中与底栏贴底，8 个用例）
+[POS]: test/ui/player 的 G1 布局批次回归门禁，覆盖 F-01/F-08/F-10/F-12/F-13/F-14/F-15/F-16/F-17/F-18/F-22。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import android.content.pm.ActivityInfo
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class PlayerChromeLayoutTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun source(relativePath: String): String {
+        val file = File(mainJavaDir, "com/liyifan/oneframe/$relativePath")
+        assertTrue("找不到源码：$relativePath", file.isFile)
+        return KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+    }
+
+    private fun resolveResDir(): File {
+        val candidates = listOf(
+            File(workingDir, "src/main/res"),
+            File(workingDir, "app/src/main/res"),
+        )
+        return candidates.firstOrNull { it.isDirectory }
+            ?: throw AssertionError("找不到 res 目录：${workingDir.absolutePath}")
+    }
+
+    @Test
+    fun portraitAndLandscapeUseIndependentMetrics() {
+        val portrait = playerChromeMetrics(PlayerChromeOrientation.Portrait)
+        val landscape = playerChromeMetrics(PlayerChromeOrientation.Landscape)
+        assertEquals(PlayerChromeOrientation.Portrait, resolvePlayerChromeOrientation(isLandscape = false))
+        assertEquals(PlayerChromeOrientation.Landscape, resolvePlayerChromeOrientation(isLandscape = true))
+        assertNotEquals("横竖屏底栏工具间距必须独立设定", portrait.utilityButtonSpacing, landscape.utilityButtonSpacing)
+        assertNotEquals("横竖屏中线控制组间距必须独立设定", portrait.centerControlGap, landscape.centerControlGap)
+        assertNotEquals("横竖屏顶部内边距必须独立设定", portrait.topBarVerticalPadding, landscape.topBarVerticalPadding)
+        assertNotEquals("横竖屏底栏上下内边距必须独立设定", portrait.bottomBarBottomPadding, landscape.bottomBarBottomPadding)
+        assertFalse(portrait.inlineControlStrip)
+        assertTrue(landscape.inlineControlStrip)
+        assertTrue(landscape.utilityButtonSpacing.value > portrait.utilityButtonSpacing.value)
+        assertTrue(landscape.centerControlGap.value > portrait.centerControlGap.value)
+        assertTrue(shouldUseLandscapeControlStrip(availableWidthDp = 768f, fontScale = 1f))
+        assertFalse("大字号回落两行", shouldUseLandscapeControlStrip(availableWidthDp = 768f, fontScale = 1.3f))
+        assertFalse("过窄横屏回落两行", shouldUseLandscapeControlStrip(availableWidthDp = 480f, fontScale = 1f))
+    }
+
+    @Test
+    fun calloutHeightsStayWithinFortyPercentAndLandscapeIsLowerThanPortrait() {
+        val portrait = resolvePlayerCalloutHeights(PlayerChromeOrientation.Portrait, layoutWidthDp = 400f)
+        val landscape = resolvePlayerCalloutHeights(PlayerChromeOrientation.Landscape, layoutWidthDp = 800f)
+        val portraitRatio = portrait.total.value / 800f
+        val landscapeRatio = landscape.total.value / 400f
+        assertTrue("竖屏呼出控件上下合计 $portraitRatio 必须 ≤ 40%", portraitRatio <= 0.40f + 0.0001f)
+        assertTrue("横屏呼出控件上下合计 $landscapeRatio 必须 ≤ 40%", landscapeRatio <= 0.40f + 0.0001f)
+        assertTrue("横屏占比 $landscapeRatio 必须低于竖屏 $portraitRatio", landscapeRatio < portraitRatio)
+        val portraitWithTimer = resolvePlayerCalloutHeights(
+            PlayerChromeOrientation.Portrait,
+            withTimerLabel = true,
+            layoutWidthDp = 400f,
+        )
+        val landscapeWithTimer = resolvePlayerCalloutHeights(
+            PlayerChromeOrientation.Landscape,
+            withTimerLabel = true,
+            layoutWidthDp = 800f,
+        )
+        assertTrue(portraitWithTimer.total.value / 800f <= 0.40f + 0.0001f)
+        assertTrue(landscapeWithTimer.total.value / 400f <= 0.40f + 0.0001f)
+        assertTrue(
+            "带定时行时横屏占比 ${landscapeWithTimer.total.value / 400f} 仍低于竖屏 ${portraitWithTimer.total.value / 800f}",
+            landscapeWithTimer.total.value / 400f < portraitWithTimer.total.value / 800f,
+        )
+        val layout = source("ui/player/PlayerScreenLayout.kt")
+        val controls = source("ui/player/PlayerControls.kt")
+        assertTrue(
+            "底栏实际按横屏单行控制条与方向度量排版",
+            controls.contains("resolvePlayerBottomBarLayout(") &&
+                controls.contains("PlayerBottomBarLayout.InlineStrip") &&
+                controls.contains("playerChromeMetrics(orientation)"),
+        )
+    }
+
+    @Test
+    fun fullscreenButtonReturnsToPortraitFromLandscape() {
+        assertEquals(
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT,
+            resolveFullscreenOrientationRequest(isLandscape = true),
+        )
+        assertEquals(
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+            resolveFullscreenOrientationRequest(isLandscape = false),
+        )
+        val topBar = source("ui/player/PlayerTopBarControls.kt")
+        val actions = topBar.substringAfter("private fun TopBarActionButtons(").substringBefore("private fun TopBarBackButton(")
+        assertTrue(
+            "横屏全屏按钮图标切换为退出全屏四角图标并可回到竖屏",
+            actions.contains("AppIcons.ExitFullscreen") &&
+                actions.contains("AppIcons.Fullscreen") &&
+                actions.contains("R.string.player_exit_fullscreen"),
+        )
+        val overlays = source("ui/player/PlayerOverlays.kt")
+        assertTrue(
+            "点击全屏按钮按当前方向切换并回到竖屏",
+            overlays.contains("actions.toggleFullscreenOrientation(isLandscape)"),
+        )
+        val screenActions = source("ui/player/PlayerScreenActions.kt")
+        assertTrue(
+            "方向切换请求统一经 resolveFullscreenOrientationRequest 生成",
+            screenActions.contains("resolveFullscreenOrientationRequest(isLandscape)") &&
+                !screenActions.contains("SCREEN_ORIENTATION_SENSOR_PORTRAIT") &&
+                !screenActions.contains("SCREEN_ORIENTATION_SENSOR_LANDSCAPE"),
+        )
+        val zh = File(resolveResDir(), "values/strings_player.xml").readText(Charsets.UTF_8)
+        val en = File(resolveResDir(), "values-en/strings_player.xml").readText(Charsets.UTF_8)
+        assertTrue(zh.contains("name=\"player_exit_fullscreen\">退出全屏"))
+        assertTrue(en.contains("name=\"player_exit_fullscreen\">Exit fullscreen"))
+    }
+
+    @Test
+    fun persistentSeekBarCornersMatchScreenEdgesAndKeepFallback() {
+        val layers = source("ui/player/PlayerScreenControlLayers.kt")
+        assertTrue(
+            "底部控制层内边距随展开分数缩放，常驻细条贴底横贯全宽让真实屏幕圆角裁切与屏幕重合",
+            layers.contains("rememberSeekBarCornerAdaptation()") &&
+                layers.contains("playerBottomChromeInsets(insetExpansion)") &&
+                layers.contains("SeekBarCornerTreatment.ScreenCornerClip") &&
+                layers.contains("navigationBars.getBottom(density) * fraction") &&
+                layers.contains("horizontalCutout.getLeft(density, layoutDirection)") &&
+                layers.contains("BottomBarScrimStops"),
+        )
+        val corner = source("ui/player/PlayerSeekBarCornerTreatment.kt")
+        assertTrue(
+            "圆角裁切只在完全收起时生效，展开后取消裁切避免屏幕内出现奇怪弧线",
+            corner.contains("resolveSeekBarCornerClipRadius(") &&
+                corner.contains("if (expansionFraction <= CORNER_CLIP_EXPANSION_EPSILON) clip.cornerRadius else Spacing.none") &&
+                corner.contains("class BottomCornerClipShape") &&
+                corner.contains("rememberScreenBottomCornerRadiusDp()"),
+        )
+        val clipTreatment = resolveSeekBarCornerTreatment(36.dp)
+        assertEquals(36.dp, resolveSeekBarCornerClipRadius(clipTreatment, expansionFraction = 0f))
+        assertEquals(0.dp, resolveSeekBarCornerClipRadius(clipTreatment, expansionFraction = 0.01f))
+        val fallback = resolveSeekBarCornerTreatment(null)
+        assertTrue(fallback is SeekBarCornerTreatment.ShortenedEnds)
+        assertEquals(16.dp, resolveSeekBarCollapsedEndInset(fallback, expansionFraction = 0f))
+        assertEquals(1f, resolveSeekBarEndpointMarkerAlpha(fallback, expansionFraction = 0f), 0f)
+        val chrome = source("ui/player/PlayerBottomChrome.kt")
+        assertTrue(
+            "唯一进度条继续接线圆角裁切与兜底端点样式",
+            chrome.contains("seekBarScreenCornerClip(cornerAdaptation, expansion)") &&
+                chrome.contains("LocalSeekBarCollapsedEndStyle provides collapsedEndStyle"),
+        )
+    }
+
+    @Test
+    fun titleFontSizeStaysWithinSixteenToEighteenSpWithAnimatedStateTransition() {
+        val persistent = resolvePlayerTitleTypography(controlsVisible = false)
+        val expanded = resolvePlayerTitleTypography(controlsVisible = true)
+        assertEquals(15.sp, persistent.titleStyle.fontSize)
+        assertEquals(17.sp, expanded.titleStyle.fontSize)
+        assertTrue(expanded.titleStyle.fontSize.value in 16f..18f)
+        assertEquals(1f, expanded.titleAlpha, 0.0001f)
+        assertEquals(0.60f, persistent.titleAlpha, 0.0001f)
+        assertEquals(0.45f, persistent.pathAlpha, 0.0001f)
+        assertEquals(MediaOverlayTokens.overlayText.alpha, expanded.pathAlpha, 0.0001f)
+        val frame = resolveAnimatedPlayerTitleTypography(0.5f)
+        assertTrue(frame.titleStyle.fontSize.value in 15f..17f)
+        assertTrue(frame.titleAlpha in 0.60f..1f)
+        val overlays = source("ui/player/PlayerOverlays.kt")
+        assertTrue(
+            "标题作为同一元素由呼出进度驱动字号、不透明度与操作区显隐",
+            overlays.contains("PlayerTopBarTransitionState(") &&
+                overlays.contains("animateFloatAsState(") &&
+                overlays.contains("actionsAlpha = actionsAlpha") &&
+                overlays.contains("scrimAlpha = scrimAlpha") &&
+                source("ui/player/PlayerTopBarControls.kt").contains("LocalPlayerTopBarTransition.current"),
+        )
+    }
+
+    @Test
+    fun chromeUsesWeakEdgeGradientsWithoutFullScreenDimOrPersistentTitleShadow() {
+        assertTrue(MediaOverlayTokens.scrimEdge.alpha <= 0.32f)
+        listOf(
+            MediaOverlayTokens.TopBarScrimStops,
+            MediaOverlayTokens.BottomBarScrimStops,
+        ).forEach { stops ->
+            assertTrue(stops.any { it.second == 0f })
+            assertTrue(stops.all { it.second <= MediaOverlayTokens.scrimEdge.alpha + 0.002f })
+        }
+        val surface = source("ui/player/PlayerVideoSurfaceLayer.kt")
+        assertFalse(
+            "视频表面不得叠加整屏压暗遮罩",
+            surface.contains("VideoControlsScrim") || surface.contains("MediaOverlayTokens.scrimSoft"),
+        )
+        val layout = source("ui/player/PlayerScreenLayout.kt")
+        assertFalse("播放页不得再挂整屏压暗遮罩", layout.contains("MediaOverlayTokens.scrimSoft"))
+        val persistent = source("ui/player/PlayerPersistentChrome.kt")
+        assertFalse(
+            "常驻标题不得带整宽阴影",
+            persistent.contains("overlayScrimBrush") || persistent.contains("ScrimStops"),
+        )
+        val topBar = source("ui/player/PlayerTopBarControls.kt")
+        assertTrue(
+            "顶栏/底栏弱渐变随呼出态渐显并在常驻收起时消失",
+            topBar.contains("TopBarScrimLayer(") &&
+                source("ui/player/PlayerChromeLayout.kt").let { chromeLayout ->
+                    chromeLayout.contains("overlayScrimBrush(MediaOverlayTokens.TopBarScrimStops)") &&
+                        chromeLayout.contains("graphicsLayer { alpha = scrimAlpha.coerceIn(0f, 1f) }")
+                } &&
+                source("ui/player/PlayerScreenControlLayers.kt").contains("graphicsLayer { alpha = expansion.value }"),
+        )
+    }
+
+    @Test
+    fun lockIconAndUtilityIconsShareOneOpticalSize() {
+        assertEquals(AppIconSize.s18, PLAYER_UTILITY_ICON_SIZE)
+        val controls = source("ui/player/PlayerControls.kt")
+        assertTrue(
+            "底栏纯图标与带文字工具按钮统一引用 PLAYER_UTILITY_ICON_SIZE",
+            controls.contains("modifier = Modifier.size(PLAYER_UTILITY_ICON_SIZE),") &&
+                Regex("""PLAYER_UTILITY_ICON_SIZE""").findAll(controls).count() >= 2,
+        )
+        val lock = source("ui/player/PlayerLockOverlay.kt")
+        val entry = lock.substringAfter("internal fun PlayerLockEntryButton")
+            .substringBefore("internal fun BoxScope.PlayerLockOverlay")
+        assertTrue("锁定入口与其他工具图标使用同一尺寸常量", entry.contains("PLAYER_UTILITY_ICON_SIZE"))
+        val portrait = playerChromeMetrics(PlayerChromeOrientation.Portrait)
+        val landscape = playerChromeMetrics(PlayerChromeOrientation.Landscape)
+        assertEquals(portrait.horizontalPadding, landscape.horizontalPadding)
+    }
+
+    @Test
+    fun landscapeCenterControlsStayVerticallyCenteredAndBottomChromeAnchorsToBottom() {
+        val layers = source("ui/player/PlayerScreenControlLayers.kt")
+        val centerLayer = layers.substringAfter("internal fun BoxScope.PlayerVideoCenterControlsLayer(")
+            .substringBefore("internal fun BoxScope.PlayerVideoBottomControlsLayer(")
+        assertTrue(
+            "横屏中线控件在完整画面垂直居中，不与顶部标题区重合",
+            centerLayer.contains("Modifier.align(Alignment.Center)") &&
+                centerLayer.contains("navigationBarsPadding()") &&
+                centerLayer.contains("portraitCenterControlsBottomPaddingDp("),
+        )
+        val bottomLayer = layers.substringAfter("internal fun BoxScope.PlayerVideoBottomControlsLayer(")
+        assertTrue(
+            "底栏锚定屏幕底部",
+            bottomLayer.contains("Modifier.align(Alignment.BottomCenter)"),
+        )
+        val controls = source("ui/player/PlayerControls.kt")
+        assertTrue(
+            "横屏单行控制条把时间、进度条与工具按钮并排贴底",
+            controls.contains("if (inlineControlStrip)") &&
+                controls.contains("Arrangement.spacedBy(metrics.utilityButtonSpacing)") &&
+                controls.contains("Arrangement.spacedBy(metrics.bottomRowGap)"),
+        )
+        val center = source("ui/player/PlayerCenterControls.kt")
+        assertTrue(
+            "中线控制组间距按方向取 metrics.centerControlGap",
+            center.contains("playerChromeMetrics(orientation).centerControlGap.value"),
+        )
+        assertTrue(AppComponentTokens.TouchTarget.value >= 48f)
+    }
+}

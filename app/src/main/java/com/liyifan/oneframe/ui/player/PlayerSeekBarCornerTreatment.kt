@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Android（Build、RoundedCorner、View、ViewTreeObserver、WindowInsets、RequiresApi）、Compose runtime（Composable、DisposableEffect、State、compositionLocalOf、getValue/mutableStateOf/remember/setValue）、ui（Modifier、geometry Offset/Rect/Size、graphics Outline/Path/Shape、graphicsLayer、platform.LocalView、unit Density/Dp/LayoutDirection）、ui.theme.Spacing 与 ui.components.SeekBarCollapsedEndStyle/LocalSeekBarCollapsedEndStyle
 [OUTPUT]: 导出 internal SeekBarCornerTreatment、FallbackCornerSafeInset、resolveBottomCornerRadiusDp、resolveSeekBarCornerTreatment、resolveSeekBarCornerClipRadius、resolveSeekBarCollapsedEndInset、resolveSeekBarEndpointMarkerAlpha、BottomCornerClipShape、ScreenCornerRadiusOverride、LocalScreenCornerRadiusOverride、SeekBarCornerAdaptation、rememberSeekBarCornerAdaptation、rememberScreenBottomCornerRadiusDp 与 Modifier.seekBarScreenCornerClip
-[POS]: ui/player 的常驻进度条圆角适配层。API 31+ 经 WindowInsets.getRoundedCorner 读取底部两角半径并用 BottomCornerClipShape 按真实圆弧裁切常驻细条容器，半径随展开分数线性归零；API 26–30 或读不到圆角时返回 ShortenedEnds(16dp) 由 PlayerSeekBar 两端内缩并绘制 2dp 端点圆点。LocalScreenCornerRadiusOverride 仅供截图与渲染测试固定圆角模式。
+[POS]: ui/player 的常驻进度条圆角适配层。API 31+ 经 WindowInsets.getRoundedCorner 读取底部两角半径并用 BottomCornerClipShape 按真实圆弧裁切贴住屏幕底边、横贯全屏宽度的常驻细条容器，只在完全收起时裁切、一旦展开即取消裁切避免出现屏幕内弧线；API 26–30 或读不到圆角时返回 ShortenedEnds(16dp) 由 PlayerSeekBar 两端内缩并绘制 2dp 端点圆点。LocalScreenCornerRadiusOverride 仅供截图与渲染测试固定圆角模式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -75,13 +75,18 @@ internal fun resolveSeekBarCornerTreatment(screenCornerRadius: Dp?): SeekBarCorn
     SeekBarCornerTreatment.ShortenedEnds(FallbackCornerSafeInset)
 }
 
-/** 按圆角裁切模式的裁切半径：随展开分数线性归零，呼出控件态不裁切。 */
+/**
+ * 按圆角裁切模式的裁切半径：仅在完全收起（贴住屏幕底边）时按真实屏幕圆角半径裁切；
+ * 一旦开始展开（细条离开屏幕底边并内缩）立即取消裁切，避免在屏幕内部留下错误弧线。
+ */
 internal fun resolveSeekBarCornerClipRadius(
     treatment: SeekBarCornerTreatment,
     expansionFraction: Float,
 ): Dp? = (treatment as? SeekBarCornerTreatment.ScreenCornerClip)?.let { clip ->
-    clip.cornerRadius * (1f - expansionFraction.coerceIn(0f, 1f))
+    if (expansionFraction <= CORNER_CLIP_EXPANSION_EPSILON) clip.cornerRadius else Spacing.none
 }
+
+private const val CORNER_CLIP_EXPANSION_EPSILON: Float = 0.0001f
 
 /** 常驻细条两端缩短量：仅兜底模式生效，随展开分数线性归零。 */
 internal fun resolveSeekBarCollapsedEndInset(

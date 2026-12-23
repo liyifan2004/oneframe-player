@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -185,7 +184,7 @@ internal fun PlayerBottomControlsLive(
     val abLoopActive = abRepeatEnabled && AbRepeatPolicy.isActive(abRepeatState)
     val fontScale = LocalDensity.current.fontScale
     val horizontalPadding = AppSpacing.screenHorizontal + tvOverscanHorizontal
-    val utilityButtons: @Composable FlowRowScope.() -> Unit = {
+    val utilityButtons: @Composable () -> Unit = {
         val iconTint = if (darkOverlay) MediaOverlayTokens.overlayText else appColors.textSecondary
         PlayerIconUtilityButton(
             icon = AppIcons.PlaylistPlay,
@@ -241,20 +240,52 @@ internal fun PlayerBottomControlsLive(
             onClick = onVolumeClick,
         )
     }
-    val fallbackWindowWidthDp = rememberAppWindowSize().widthDp
+    val windowSize = rememberAppWindowSize()
+    val fallbackWindowWidthDp = windowSize.widthDp
+    val orientation = resolvePlayerChromeOrientation(windowSize.isLandscape)
+    val metrics = playerChromeMetrics(orientation)
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val layoutWidthDp = maxWidth.value.takeIf { it.isFinite() }
             ?: fallbackWindowWidthDp
         val usableWidthDp = bottomBarUsableWidthDp(layoutWidthDp, horizontalPadding.value)
-        val stackControls = shouldStackBottomControls(
-            fontScale = fontScale,
+        val bottomBarLayout = resolvePlayerBottomBarLayout(
+            orientation = orientation,
             availableWidthDp = usableWidthDp,
+            fontScale = fontScale,
         )
+        val stackControls = bottomBarLayout == PlayerBottomBarLayout.Stacked
+        val inlineControlStrip = bottomBarLayout == PlayerBottomBarLayout.InlineStrip
         val chromeState = LocalPlayerBottomChromeState.current
         val expansion = chromeState?.expansion ?: AlwaysExpandedChromeExpansion
         val expanded = chromeState?.expanded ?: true
         val expansionVisible by remember(expansion) { derivedStateOf { expansion.value > 0f } }
         val showChromeControls = expanded || expansionVisible
+        val seekBarContent: @Composable () -> Unit = {
+            CompositionLocalProvider(
+                LocalHapticFeedback provides seekBarHaptic,
+                LocalAppColors provides seekBarColors,
+            ) {
+                PlayerUnifiedSeekBar(
+                    expanded = expanded,
+                    expansion = expansion,
+                    positionMs = positionMs,
+                    bufferedPositionMs = bufferedPositionMs,
+                    durationMs = durationMs,
+                    isScrubbing = isScrubbing,
+                    onScrubStart = onScrubStart,
+                    onScrub = onScrub,
+                    onScrubEnd = onScrubEnd,
+                    darkOverlay = darkOverlay,
+                    onScrubCancel = onScrubCancel,
+                    onAccessibilitySeek = onAccessibilitySeek,
+                    scrubPreview = scrubPreview,
+                    keyboardSeekStepMs = keyboardSeekStepMs,
+                    abRepeatState = abRepeatState,
+                    abRepeatEnabled = abRepeatEnabled,
+                    markerColor = overlayAccent,
+                )
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -262,8 +293,8 @@ internal fun PlayerBottomControlsLive(
                 .playerChromeExpansionPaddings(
                     expansion = expansion,
                     horizontal = Spacing.none,
-                    top = Spacing.s4,
-                    bottom = AppSpacing.inlineGap,
+                    top = metrics.bottomBarTopPadding,
+                    bottom = metrics.bottomBarBottomPadding,
                 )
                 .padding(bottom = tvOverscanVertical),
         ) {
@@ -271,7 +302,7 @@ internal fun PlayerBottomControlsLive(
             PlayerChromeCollapsibleSection(
                 visible = showChromeControls,
                 expansion = expansion,
-                modifier = Modifier.padding(horizontal = AppSpacing.screenHorizontal),
+                modifier = Modifier.padding(horizontal = metrics.horizontalPadding),
             ) {
                 BottomTimerLabelRow(
                     timerLabel = timerLabel,
@@ -285,78 +316,92 @@ internal fun PlayerBottomControlsLive(
                     stackControls = stackControls,
                 )
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .playerChromeExpansionPaddings(
-                        expansion = expansion,
-                        horizontal = AppSpacing.screenHorizontal,
-                        top = Spacing.none,
-                        bottom = Spacing.none,
-                    ),
-            ) {
-                CompositionLocalProvider(
-                    LocalHapticFeedback provides seekBarHaptic,
-                    LocalAppColors provides seekBarColors,
+            if (inlineControlStrip) {
+                // 横屏独立单行控制条：时间、进度条与工具按钮并排贴底，纵向占用更低。
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = metrics.horizontalPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(metrics.bottomRowGap),
                 ) {
-                    PlayerUnifiedSeekBar(
-                        expanded = expanded,
-                        expansion = expansion,
+                    LivePlaybackTimeTexts(
                         positionMs = positionMs,
-                        bufferedPositionMs = bufferedPositionMs,
                         durationMs = durationMs,
-                        isScrubbing = isScrubbing,
-                        onScrubStart = onScrubStart,
-                        onScrub = onScrub,
-                        onScrubEnd = onScrubEnd,
-                        darkOverlay = darkOverlay,
-                        onScrubCancel = onScrubCancel,
-                        onAccessibilitySeek = onAccessibilitySeek,
-                        scrubPreview = scrubPreview,
-                        keyboardSeekStepMs = keyboardSeekStepMs,
-                        abRepeatState = abRepeatState,
-                        abRepeatEnabled = abRepeatEnabled,
-                        markerColor = overlayAccent,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
                     )
-                }
-            }
-            PlayerChromeCollapsibleSection(
-                visible = showChromeControls,
-                expansion = expansion,
-                modifier = Modifier.padding(horizontal = AppSpacing.screenHorizontal),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    if (stackControls) {
-                        LivePlaybackTimeTexts(
-                            positionMs = positionMs,
-                            durationMs = durationMs,
+                    Box(modifier = Modifier.weight(1f)) {
+                        seekBarContent()
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(metrics.utilityButtonSpacing),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        utilityButtons()
+                        PlayerVolumeUtilityButton(
+                            volumeLevel = volumeLevel,
+                            darkOverlay = darkOverlay,
                             primaryText = primaryText,
-                            secondaryText = secondaryText,
-                            modifier = Modifier.fillMaxWidth(),
+                            upFocusRequester = upFocusRequester,
+                            triggerModifier = volumeTriggerModifier,
+                            onClick = onVolumeClick,
                         )
-                        Spacer(Modifier.height(Spacing.s4))
-                        PlayerUtilityButtonRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            pinnedContent = utilityButtons,
-                            scrollableContent = scrollableUtilityButtons,
-                        )
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .playerChromeExpansionPaddings(
+                            expansion = expansion,
+                            horizontal = AppSpacing.screenHorizontal,
+                            top = Spacing.none,
+                            bottom = Spacing.none,
+                        ),
+                ) {
+                    seekBarContent()
+                }
+                PlayerChromeCollapsibleSection(
+                    visible = showChromeControls,
+                    expansion = expansion,
+                    modifier = Modifier.padding(horizontal = metrics.horizontalPadding),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        if (stackControls) {
                             LivePlaybackTimeTexts(
                                 positionMs = positionMs,
                                 durationMs = durationMs,
                                 primaryText = primaryText,
                                 secondaryText = secondaryText,
+                                modifier = Modifier.fillMaxWidth(),
                             )
-                            Spacer(Modifier.width(Spacing.s8))
+                            Spacer(Modifier.height(metrics.bottomRowGap))
                             PlayerUtilityButtonRow(
-                                modifier = Modifier.weight(1f, fill = false),
+                                modifier = Modifier.fillMaxWidth(),
+                                spacing = metrics.utilityButtonSpacing,
                                 pinnedContent = utilityButtons,
                                 scrollableContent = scrollableUtilityButtons,
                             )
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(metrics.bottomRowGap),
+                            ) {
+                                LivePlaybackTimeTexts(
+                                    positionMs = positionMs,
+                                    durationMs = durationMs,
+                                    primaryText = primaryText,
+                                    secondaryText = secondaryText,
+                                )
+                                PlayerUtilityButtonRow(
+                                    modifier = Modifier.weight(1f, fill = false),
+                                    spacing = metrics.utilityButtonSpacing,
+                                    pinnedContent = utilityButtons,
+                                    scrollableContent = scrollableUtilityButtons,
+                                )
+                            }
                         }
                     }
                 }
@@ -400,7 +445,7 @@ private fun PlayerIconUtilityButton(
             imageVector = icon,
             contentDescription = tooltip.label,
             tint = tint,
-            modifier = Modifier.size(AppIconSize.s18),
+            modifier = Modifier.size(PLAYER_UTILITY_ICON_SIZE),
         )
     }
 }
@@ -662,7 +707,7 @@ private fun PlayerUtilityButton(
                 imageVector = icon,
                 contentDescription = null,
                 tint = tint,
-                modifier = Modifier.size(AppIconSize.s18),
+                modifier = Modifier.size(PLAYER_UTILITY_ICON_SIZE),
             )
             Spacer(Modifier.width(Spacing.s4))
             Text(

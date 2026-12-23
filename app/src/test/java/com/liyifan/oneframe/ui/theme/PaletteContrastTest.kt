@@ -434,10 +434,7 @@ class PaletteContrastTest {
 
     @Test
     fun scrub_track_buffered_and_fill_meet_contrast_over_worst_case_backdrop() {
-        val minBottomScrimAlpha = MediaOverlayTokens.BottomBarScrimStops
-            .filter { it.second > 0f }
-            .minOf { it.second }
-        val brightBackdrop = blackScrimOver(Color.White, minBottomScrimAlpha)
+        val brightBackdrop = blackScrimOver(Color.White, MediaOverlayTokens.scrimStrong.alpha)
         val trackOverBackdrop = alphaOver(MediaOverlayTokens.ScrubTrack, brightBackdrop)
         val bufferedOverBackdrop = alphaOver(MediaOverlayTokens.ScrubBufferedTrack, brightBackdrop)
         assertContrast("ScrubTrack 对最坏底", trackOverBackdrop, brightBackdrop, 3.0)

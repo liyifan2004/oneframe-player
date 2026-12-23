@@ -146,10 +146,11 @@ object MediaOverlayTokens {
     val VideoBackground = Color.Black
 
     /**
-     * 媒体遮罩四档纯黑半透明色：弱化整幅画面用 scrimSoft，角标与浅层压暗用 scrim，
+     * 媒体遮罩纯黑半透明档位：播放器顶栏/底栏只使用极弱边缘渐变档 scrimEdge（28% 黑），
+     * 弱化整幅画面用 scrimSoft，角标与浅层压暗用 scrim，
      * 锁定浮层、提示胶囊与终态遮罩用 scrimStrong，全屏锁定与加重遮罩用 scrimDense。
-     * 所有离散黑遮罩与渐变遮罩色标只引用这四档，不再新增中间 alpha。
      */
+    val scrimEdge = Color.Black.copy(alpha = 0.28f)
     val scrimSoft = Color.Black.copy(alpha = 0.40f)
     val scrim = Color.Black.copy(alpha = 0.60f)
     val scrimStrong = Color.Black.copy(alpha = 0.78f)
@@ -234,31 +235,21 @@ object MediaOverlayTokens {
     )
 
     /**
-     * 视频顶栏遮罩色标（位置 0..1 → alpha），取自 scrimDense/scrimStrong/scrim：
-     * 最低 0.60 黑，白字与 88% 次级文字在白帧上仍保持 ≥4.5:1 对比度。
+     * 视频顶栏遮罩色标（位置 0..1 → alpha）：顶部一段极弱渐变，贴顶为 scrimEdge（28% 黑）并向下归零，
+     * 只承托顶栏区域、不整屏压暗画面。
      */
     val TopBarScrimStops: List<Pair<Float, Float>> = listOf(
-        0f to scrimDense.alpha,
-        0.80f to scrimStrong.alpha,
-        1f to scrim.alpha,
+        0f to scrimEdge.alpha,
+        1f to 0f,
     )
 
     /**
-     * 视频底部控制栏遮罩色标（位置 0..1 → alpha），取自 scrimStrong/scrimDense：
-     * 上沿 8% 内快速过渡到 0.78 黑，进度条/时间/工具按钮所在区域保持 ≥0.78 黑，白字与白填充均达标。
+     * 视频底部控制栏遮罩色标（位置 0..1 → alpha）：底部一段极弱渐变，上沿归零、贴底为 scrimEdge（28% 黑），
+     * 只承托底栏区域、不整屏压暗画面。
      */
     val BottomBarScrimStops: List<Pair<Float, Float>> = listOf(
         0f to 0f,
-        0.08f to scrimStrong.alpha,
-        0.40f to scrimDense.alpha,
-        1f to scrimDense.alpha,
-    )
-
-    /** 常驻标题遮罩色标（位置 0..1 → alpha），取自 scrimDense/scrimStrong/scrim：文件名与路径区最低 0.60 黑。 */
-    val PersistentTitleScrimStops: List<Pair<Float, Float>> = listOf(
-        0f to scrimDense.alpha,
-        0.80f to scrimStrong.alpha,
-        1f to scrim.alpha,
+        1f to scrimEdge.alpha,
     )
 
     /** 将遮罩色标（位置→alpha）转换为纯黑半透明色标；Hero/顶栏/底栏/常驻标题遮罩统一入口。 */
