@@ -293,11 +293,25 @@ class PlayerChromeLayoutTest {
         assertTrue("固定首屏工具行必须按 队列→音轨字幕→倍速→定时→锁定→音量 排序：$order", order == order.sorted())
         assertFalse("音量不得再放进需左滑才可见的横向滚动区", controls.contains("scrollableUtilityButtons"))
         assertFalse("横屏单行控制条不得重复渲染音量按钮", controls.contains("PlayerVolumeUtilityButton(\n                            volumeLevel"))
+        val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
+        assertFalse(
+            "底栏工具行取消横向滚动区，绝不隐藏任何按钮",
+            bottomChrome.contains("horizontalScroll(") || bottomChrome.contains("scrollableContent"),
+        )
+        assertTrue("底栏工具行改用 FlowRow 换行", bottomChrome.contains("FlowRow("))
+        assertTrue(
+            "底栏根节点挂手势屏障消费指针事件，阻止横向滑动触发视频进度/亮度/音量手势",
+            controls.contains("playerBottomControlsGestureShield()") &&
+                controls.contains("PointerEventPass.Main") &&
+                controls.contains("change.consume()"),
+        )
         val volumeSheet = source("ui/player/VolumeSheets.kt")
         assertTrue(
-            "音量面板固定展示音量滑杆、软件增益与均衡器分区",
-            volumeSheet.contains("EqualizerSection(") &&
+            "音量面板顶部即展示均衡器开关与软件增益，启用后展开预设与频段",
+            volumeSheet.contains("EqualizerHeader(") &&
+                volumeSheet.contains("EqualizerDetails(") &&
                 volumeSheet.contains("R.string.player_volume_software_gain") &&
+                volumeSheet.indexOf("EqualizerHeader(") < volumeSheet.indexOf("Slider(") &&
                 volumeSheet.contains("R.string.player_equalizer_title"),
         )
     }

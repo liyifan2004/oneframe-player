@@ -1,26 +1,18 @@
 /*
-[INPUT]: 依赖 Compose foundation（Canvas、horizontalScroll、rememberScrollState、ScrollState、layout（Box/BoxWithConstraints/FlowRow/FlowRowScope/Row/RowScope、fillMaxWidth/widthIn）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment、Modifier、draw.clipToBounds/drawWithContent、geometry、graphics.BlendMode/Brush/Color/CompositingStrategy/ImageBitmap/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、AppSpacing、AppTransparent、MediaOverlayTokens）、同包 PlayerSeekBarCornerTreatment（rememberSeekBarCornerAdaptation、seekBarScreenCornerClip）、domain（AbRepeatPolicy、AbRepeatState）
+[INPUT]: 依赖 Compose foundation（Canvas、layout（Box/BoxWithConstraints/FlowRow/Row、fillMaxWidth）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment、Modifier、draw.clipToBounds、geometry、graphics.Color/ImageBitmap/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、AppSpacing、MediaOverlayTokens）、同包 PlayerSeekBarCornerTreatment（rememberSeekBarCornerAdaptation、seekBarScreenCornerClip）、domain（AbRepeatPolicy、AbRepeatState）
 [OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、PlayerUnifiedSeekBar 与 PlayerUtilityButtonRow
-[POS]: ui/player 的底部控制层唯一进度条与展开载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，不渲染第二个进度条，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；常驻细条按系统底部圆角自适应：API 31+ 读到圆角半径时用底部两角圆角形状裁切容器（半径随展开分数归零），读不到圆角（API 26–30 或半径为零）时两端各缩短 16dp 由 PlayerSeekBar 绘制端点圆点并随展开淡出；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；PlayerUtilityButtonRow 支持方向间距参数并将首屏高频按钮（播放队列、音轨与字幕、倍速、定时、锁定）经 FlowRow 固定在横向滚动区之外（任何宽度不压缩 48dp 热区，极窄大字号允许换行），音量在右侧横向滚动区显示并在可继续滚动时以右侧透明度渐隐提示，剩余宽度不足以容纳单个 48dp 热区时不组合滚动区。
+[POS]: ui/player 的底部控制层唯一进度条与展开载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，不渲染第二个进度条，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；常驻细条按系统底部圆角自适应：API 31+ 读到圆角半径时用底部两角圆角形状裁切容器（半径随展开分数归零），读不到圆角（API 26–30 或半径为零）时两端各缩短 16dp 由 PlayerSeekBar 绘制端点圆点并随展开淡出；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；PlayerUtilityButtonRow 仅以 FlowRow 呈现全部固定工具按钮（播放队列、音轨与字幕、倍速、定时、锁定、音量），取消横向滚动区；任何宽度不隐藏任何按钮、不压缩 48dp 热区，窄宽或大字号自动换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
@@ -28,13 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -55,7 +43,6 @@ import com.liyifan.oneframe.ui.components.seekBarTrackCenterY
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.AppTransparent
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.lerp as lerpDp
@@ -255,9 +242,8 @@ private fun AbRepeatMarkerOverlay(
 }
 
 /**
- * 底部工具按钮行：首屏高频按钮固定在左侧不参与横向滚动（极窄宽度允许按 FlowRow 换行且每按钮保持 ≥48dp）；
- * 剩余低频按钮放入右侧横向滚动区，可滚动时右侧以透明度渐隐提示还有内容；
- * 剩余宽度不足一个触控热区时不组合滚动区，避免出现 0dp 可点节点。
+ * 底部工具按钮行：全部工具按钮（播放队列、音轨与字幕、倍速、定时、锁定、音量）始终全部显示，
+ * 不设横向滚动区；窄宽或大字号经 FlowRow 自动换行，任何按钮都不隐藏且保持 ≥48dp 热区。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -265,66 +251,14 @@ internal fun PlayerUtilityButtonRow(
     modifier: Modifier = Modifier,
     spacing: Dp = AppSpacing.controlGap,
     pinnedContent: @Composable () -> Unit,
-    scrollableContent: @Composable RowScope.() -> Unit = {},
 ) {
-    Row(
+    FlowRow(
         modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(
-                space = spacing,
-                alignment = Alignment.CenterHorizontally,
-            ),
-            verticalArrangement = Arrangement.spacedBy(spacing),
-            content = { pinnedContent() },
-        )
-        BoxWithConstraints(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = spacing),
-        ) {
-            val viewportWidth = maxWidth
-            if (viewportWidth >= AppComponentTokens.TouchTarget) {
-                val scrollState = rememberScrollState()
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScrollFadeEdge(scrollState)
-                        .horizontalScroll(scrollState),
-                ) {
-                    Row(
-                        modifier = Modifier.widthIn(min = viewportWidth),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            space = spacing,
-                            alignment = Alignment.CenterHorizontally,
-                        ),
-                        verticalAlignment = Alignment.CenterVertically,
-                        content = scrollableContent,
-                    )
-                }
-            }
-        }
-    }
+        horizontalArrangement = Arrangement.spacedBy(
+            space = spacing,
+            alignment = Alignment.CenterHorizontally,
+        ),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        content = { pinnedContent() },
+    )
 }
-
-/** 横向滚动区右侧渐隐：可继续向右滚动时把内容右缘经离屏图层按透明度擦除，背景由下层自行透出。 */
-private fun Modifier.horizontalScrollFadeEdge(scrollState: ScrollState): Modifier = this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        if (scrollState.canScrollForward) {
-            val fadeWidthPx = AppPlayerLayout.utilityScrollFadeWidth.toPx()
-            val fadeStart = (size.width - fadeWidthPx).coerceAtLeast(0f)
-            drawRect(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(AppTransparent, MediaOverlayTokens.VideoBackground),
-                    startX = fadeStart,
-                    endX = size.width,
-                ),
-                topLeft = Offset(fadeStart, 0f),
-                size = Size(size.width - fadeStart, size.height),
-                blendMode = BlendMode.DstOut,
-            )
-        }
-    }

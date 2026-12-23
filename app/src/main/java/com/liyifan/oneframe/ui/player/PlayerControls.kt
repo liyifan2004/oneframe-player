@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose BoxWithConstraints/布局/语义/焦点/图形、runtime（derivedStateOf/getValue）、domain.AbRepeatPolicy/AbRepeatState/VolumeGainPolicy、ui.components（AppFocusIconButton、AppTooltip、rememberAppWindowSize、rememberTelevisionDevice/Overscan）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、Spacing、MediaOverlayTokens、appColors、playerAudioSeekBarColors、overlayAccent、rememberAppFocusIndicationForShape、tabular）、同包 PlayerBottomChromeState/LocalPlayerBottomChromeState/AlwaysExpandedChromeExpansion/PlayerUnifiedSeekBar/PlayerUtilityButtonRow/playerChromeSectionCollapse/playerChromeExpansionPaddings、PlayerLockEntryButton、PlayerHaptics、formatPlaybackTime、formatPlaybackSpeed、bottomBarUsableWidthDp、shouldStackBottomControls、formatPlaybackDurationLabel、playerUtilityButtonDescription 与 R.string.player_* 资源
 [OUTPUT]: 导出 PlayerBottomControls、internal PlayerBottomControlsLive；文件内私有可组合 PlayerIconUtilityButton、PlayerVolumeUtilityButton、PlayerSpeedUtilityButton、BottomTimerLabelRow、LivePlaybackTimeTexts 与 PlayerUtilityButton
-[POS]: ui/player 的底栏控制层组件。PlayerBottomControlsLive 以 provider lambda 延迟读取位置/缓冲/时长/定时/音量/倍速并在叶子组件重组，经 BoxWithConstraints 实测宽度并由 shouldStackBottomControls 在大字号或窄宽时拆行；经 LocalPlayerBottomChromeState 读取展开分数，唯一进度条 PlayerUnifiedSeekBar 承载常驻细条与完整进度条的同一元素展开收回，仅进度条外框随展开分数收放水平内边距，定时状态行与时间/工具行固定展开态水平内边距并用 playerChromeSectionCollapse 同步收放高度与透明度（避免展开动画中工具行宽度变化重排裁切）；工具行经 PlayerUtilityButtonRow 分为固定首屏区与横向滚动区：固定区顺序为播放队列（播放列表图标、长按说明）、音轨与字幕、倍速、定时、锁定（仅视频深色遮罩且非电视）、音量（始终固定首屏，不进入横向滚动区），极窄宽度经 FlowRow 自动换行且任何宽度不压缩 48dp 热区；视频深色遮罩进度条使用固定白填充，音频页使用 playerAudioSeekBarColors；时间文本时长未知时经资源分隔符显示「当前时间 · 时长未知」。
+[POS]: ui/player 的底栏控制层组件。PlayerBottomControlsLive 以 provider lambda 延迟读取位置/缓冲/时长/定时/音量/倍速并在叶子组件重组，底栏根节点挂手势屏障消费指针事件防止滑动透传到视频手势层，经 BoxWithConstraints 实测宽度并由 shouldStackBottomControls 在大字号或窄宽时拆行；经 LocalPlayerBottomChromeState 读取展开分数，唯一进度条 PlayerUnifiedSeekBar 承载常驻细条与完整进度条的同一元素展开收回，仅进度条外框随展开分数收放水平内边距，定时状态行与时间/工具行固定展开态水平内边距并用 playerChromeSectionCollapse 同步收放高度与透明度（避免展开动画中工具行宽度变化重排裁切）；工具行经 PlayerUtilityButtonRow 分为固定首屏区与横向滚动区：固定区顺序为播放队列（播放列表图标、长按说明）、音轨与字幕、倍速、定时、锁定（仅视频深色遮罩且非电视）、音量（始终固定首屏，不进入横向滚动区），极窄宽度经 FlowRow 自动换行且任何宽度不压缩 48dp 热区；视频深色遮罩进度条使用固定白填充，音频页使用 playerAudioSeekBarColors；时间文本时长未知时经资源分隔符显示「当前时间 · 时长未知」。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,6 +41,8 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -241,7 +243,7 @@ internal fun PlayerBottomControlsLive(
     val fallbackWindowWidthDp = windowSize.widthDp
     val orientation = resolvePlayerChromeOrientation(windowSize.isLandscape)
     val metrics = playerChromeMetrics(orientation)
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth().playerBottomControlsGestureShield()) {
         val layoutWidthDp = maxWidth.value.takeIf { it.isFinite() }
             ?: fallbackWindowWidthDp
         val usableWidthDp = bottomBarUsableWidthDp(layoutWidthDp, horizontalPadding.value)
@@ -393,6 +395,20 @@ internal fun PlayerBottomControlsLive(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * 底栏手势屏障：底栏区域自行消费指针事件，阻止事件继续透传到下层全屏手势层，
+ * 因此在底栏任意位置横向/纵向滑动都不会触发视频进度拖动、亮度或音量手势。
+ * 子按钮与进度条先于父级处理 Main 事件，点击与拖动进度条不受影响。
+ */
+private fun Modifier.playerBottomControlsGestureShield(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Main)
+            event.changes.forEach { change -> change.consume() }
         }
     }
 }

@@ -160,7 +160,8 @@ class PlayerRound22StructureTest {
             .substringBefore("private fun PlayerVolumeUtilityButton(")
         assertTrue(
             "底栏经 BoxWithConstraints 实测宽度并扣除水平内边距计算可用宽度后判决拆行",
-            live.contains("BoxWithConstraints(modifier = modifier.fillMaxWidth())") &&
+            live.contains("BoxWithConstraints(") &&
+                live.contains("playerBottomControlsGestureShield()") &&
                 live.contains("bottomBarUsableWidthDp(layoutWidthDp, horizontalPadding.value)") &&
                 live.contains("availableWidthDp = usableWidthDp") &&
                 live.contains("playerChromeExpansionPaddings(") &&
