@@ -54,10 +54,4 @@
     <string name="tags_load_failed_title">Failed to load tags</string>
     <string name="tags_load_failed_description">Could not read the tag list. Try again.</string>
     <string name="tags_retry">Retry</string>
-    <string name="tags_delete_dialog_title">Delete tag?</string>
-    <plurals name="tags_delete_dialog_message_format">
-        <item quantity="one">Removes the “%1$s” tag from %2$d media item without deleting the media.</item>
-        <item quantity="other">Removes the “%1$s” tag from %2$d media items without deleting the media.</item>
-    </plurals>
-    <string name="tags_delete">Delete</string>
 </resources>

@@ -22,10 +22,4 @@
     <string name="hidden_load_failed">无法读取隐藏媒体列表，请重试。</string>
     <string name="hidden_retry">重试</string>
     <string name="hidden_back">返回上一页</string>
-    <string name="hidden_unhide_all_confirm_title">恢复全部隐藏媒体？</string>
-    <plurals name="hidden_unhide_all_confirm_message">
-        <item quantity="one">将恢复显示全部 %1$d 项隐藏媒体，它们会重新出现在文件夹、搜索与收藏中。</item>
-        <item quantity="other">将恢复显示全部 %1$d 项隐藏媒体，它们会重新出现在文件夹、搜索与收藏中。</item>
-    </plurals>
-    <string name="hidden_unhide_all_confirm">全部恢复</string>
 </resources>

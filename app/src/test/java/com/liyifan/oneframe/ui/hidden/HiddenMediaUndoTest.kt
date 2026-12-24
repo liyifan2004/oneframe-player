@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.hidden（HiddenMediaMessage、hiddenMediaNotice、hiddenMediaNoticeTone）、ui.notice（AppNoticeText、AppNoticeTone）与 R 资源；读取 HiddenMediaScreen.kt、HiddenMediaViewModel.kt 与中英 strings_hidden.xml
 [OUTPUT]: 导出 HiddenMediaUndoTest（消息到全局提示的资源/复数/危险语气映射用例、ViewModel 可逆数据层调用与无内存撤销源码门禁、页面经全局提示通道投递且无 Snackbar 宿主与撤销接线源码门禁、中英资源键集与空态纯来源说明文案校验，共 4 个用例）
-[POS]: test/ui/hidden 的隐藏媒体提示与空态文案纯 JVM 测试。锁定隐藏页只经数据层 setHiddenReversible / setHiddenBatchReversible 写入、成功提示与撤销由撤销基座全局发出、页面仅经 LocalAppNoticeController 投递不可撤销失败消息且无自建 Snackbar，并检查全部恢复确认弹窗沿用默认外观、中英资源接线与空态说明只列来源。
+[POS]: test/ui/hidden 的隐藏媒体提示与空态文案纯 JVM 测试。锁定隐藏页只经数据层 setHiddenReversible / setHiddenBatchReversible 写入、成功提示与撤销由撤销基座全局发出、页面仅经 LocalAppNoticeController 投递不可撤销失败消息且无自建 Snackbar，并检查全部恢复无确认弹窗直接执行、中英资源接线与空态说明只列来源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -175,15 +175,12 @@ class HiddenMediaUndoTest {
                 screenCode.contains("private val hiddenNoticeSequence = AtomicLong(0L)"),
         )
         val dialogBlocks = KotlinSourceScanner.callBlocks(screen, "AppAlertDialog")
-        assertEquals("隐藏页应保留唯一的全部恢复确认弹窗", 1, dialogBlocks.size)
-        val dialogCode = KotlinSourceScanner.maskNonCode(dialogBlocks.single().text)
-        listOf(
-            "MaterialTheme.shapes.extraLarge",
-            "appColors.",
-            "MaterialTheme.typography",
-        ).forEach { legacy ->
-            assertFalse("隐藏页确认弹窗不得覆盖 legacy 外观：$legacy", dialogCode.contains(legacy))
-        }
+        assertEquals("隐藏页全部恢复不再弹确认弹窗", 0, dialogBlocks.size)
+        assertFalse("隐藏页不得保留确认弹窗可见性状态", screenCode.contains("showUnhideAllConfirm"))
+        assertTrue(
+            "全部恢复按钮直接调用 viewModel.unhideAll()",
+            screenCode.contains("viewModel.unhideAll()"),
+        )
     }
 
     @Test
@@ -215,17 +212,15 @@ class HiddenMediaUndoTest {
             "hidden_unhide_success",
             "hidden_unhide_all_success",
             "hidden_unhide_all_partial_format",
-        )
-        val zhKeys = resourceKeys("values/strings_hidden.xml")
-        removedKeys.forEach { key ->
-            assertFalse("隐藏页已移除内存撤销提示，不得保留资源 $key", key in zhKeys)
-        }
-        listOf(
             "hidden_unhide_all_confirm_title",
             "hidden_unhide_all_confirm_message",
             "hidden_unhide_all_confirm",
-        ).forEach { key ->
-            assertTrue("全部恢复确认弹窗必须保留资源 $key", key in zhKeys)
+        )
+        val zhKeys = resourceKeys("values/strings_hidden.xml")
+        val enKeys = resourceKeys("values-en/strings_hidden.xml")
+        removedKeys.forEach { key ->
+            assertFalse("隐藏页已移除内存撤销提示与确认弹窗，不得保留资源 $key", key in zhKeys)
+            assertFalse("英文隐藏页不得保留资源 $key", key in enKeys)
         }
     }
 }

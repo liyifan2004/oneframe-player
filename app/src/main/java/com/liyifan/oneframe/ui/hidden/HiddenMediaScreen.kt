@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、Text、Icon）、foundation LazyColumn/布局/键盘动作与选项、ui.focus（FocusRequester、focusRequester、focusRestorer、onFocusChanged）、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform（LocalContext、LocalDensity、LocalFocusManager、LocalSoftwareKeyboardController、LocalLayoutDirection）、ui.semantics（LiveRegionMode、liveRegion）、ui.res.stringResource/pluralStringResource、R.plurals.hidden_search_result_count_format、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.notice（AppNotice、AppNoticeTone、LocalAppNoticeController）、ui.settings.LocalMediaRepository、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppTopBar、AppTextButton、AppFocusIconButton、AppOutlinedTextField、DelayedLoadingIndicator、EmptyState、MediaListRow、MediaRowStackPolicy、initialFocusGroup、AppPrimaryButton、shouldStartInitialScreenFocus、requestFocusBestEffort、moveFocusOrClear、releaseFocusOnBack）、ui.theme（含 tabular、appDesignPalette）、domain（ScreenLayoutPolicy）
+[INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、Text、Icon）、foundation LazyColumn/布局/键盘动作与选项、ui.focus（FocusRequester、focusRequester、focusRestorer、onFocusChanged）、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform（LocalContext、LocalDensity、LocalFocusManager、LocalSoftwareKeyboardController、LocalLayoutDirection）、ui.semantics（LiveRegionMode、liveRegion）、ui.res.stringResource/pluralStringResource、R.plurals.hidden_search_result_count_format与 R.string.hidden_* 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.notice（AppNotice、AppNoticeTone、LocalAppNoticeController）、ui.settings.LocalMediaRepository、ui.components（AppTopBar、AppTextButton、AppFocusIconButton、AppOutlinedTextField、DelayedLoadingIndicator、EmptyState、MediaListRow、MediaRowStackPolicy、initialFocusGroup、AppPrimaryButton、shouldStartInitialScreenFocus、requestFocusBestEffort、moveFocusOrClear、releaseFocusOnBack）、ui.theme（含 tabular）、domain（ScreenLayoutPolicy）
 [OUTPUT]: 导出 HiddenMediaRoute、internal HiddenMediaScreen（内部 HiddenMediaRow 经共享 MediaListRow 渲染，尾部为取消隐藏按钮）与 internal 纯函数 filterHiddenMediaItems（按标题/相对路径过滤隐藏媒体）、hiddenMediaNoticeTone（失败消息取 DANGER）与 hiddenMediaNotice（消息映射为带唯一 id 与语气、不带动作的 AppNotice）
-[POS]: ui/hidden 的唯一页面。错误态与空态全屏容器可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距，底部留白单次叠加（不叠加 imePadding）。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，以 collectLatest 将每条消息经 hiddenMediaNotice 映射为带唯一序号 id 的资源 AppNotice 投递 LocalAppNoticeController（失败消息使用 DANGER 语气，撤销提示由数据层撤销基座经全局 AppNoticeHost 发出），页面不自建 Snackbar 宿主；空态说明为纯来源说明（列出隐藏来源文件夹、搜索、播放历史、收藏，不指引不存在或不可用的恢复操作），HiddenMediaScreen 按加载/错误/空态/列表渲染，各空态/错误态唯一主救援操作统一使用 AppPrimaryButton（重试、返回上一页、清除搜索），非空列表顶部固定 HiddenMediaSearchField（复用 AppOutlinedTextField 样式、清除按钮 48dp、IME 搜索动作、TV/键盘 Back 释放焦点、清除/TV 键盘提交回焦经 requestFocusBestEffort + moveFocusOrClear 兜底），按标题或相对路径大小写不敏感过滤，查询非空白时在结果列表上方显示复数结果数文本（labelSmall tabular，polite liveRegion）与筛选空态（EmptyState 播报与清除搜索动作，可滚动适配 200% 字号/窄屏，清除后 TV/键盘回焦搜索框），搜索词经 rememberSaveable 保留且 LazyListState 提升保持筛选前后内容态；错误态提供重试，取消隐藏按钮在操作中禁用，紧凑标志由页面容器经 MediaRowStackPolicy 计算传入，行经共享 MediaListRow 渲染无描边缩略图、标题、相对路径副标题与尾部取消隐藏按钮（紧凑时按钮移至正文下方），宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留、使用 AppAlertDialog 默认外观（radiusCard、surface、标题 textPrimary、正文 textSecondary，按钮用 appDesignPalette 语义色）、标题带 heading 语义、初始焦点在取消并归还顶栏入口焦点；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，列表 contentPadding 叠加起止横向安全区与底部安全区并与搜索无结果空态容器共同使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供通用返回上一页操作（回调实际返回上一页，文案与导航一致）；错误态 EmptyState 使用默认中性图标样式；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮或搜索无结果时的清除按钮，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式、以 onFocusChanged 实际焦点状态判定并仅成功才记录 lastRequestedKey 使失败后同 key 可补焦，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，返回页面保留焦点记忆且页面无焦点时回落请求初始焦点；数量文案使用复数资源。
+[POS]: ui/hidden 的唯一页面。错误态与空态全屏容器可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距，底部留白单次叠加（不叠加 imePadding）。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，以 collectLatest 将每条消息经 hiddenMediaNotice 映射为带唯一序号 id 的资源 AppNotice 投递 LocalAppNoticeController（失败消息使用 DANGER 语气，撤销提示由数据层撤销基座经全局 AppNoticeHost 发出），页面不自建 Snackbar 宿主；空态说明为纯来源说明（列出隐藏来源文件夹、搜索、播放历史、收藏，不指引不存在或不可用的恢复操作），HiddenMediaScreen 按加载/错误/空态/列表渲染，各空态/错误态唯一主救援操作统一使用 AppPrimaryButton（重试、返回上一页、清除搜索），非空列表顶部固定 HiddenMediaSearchField（复用 AppOutlinedTextField 样式、清除按钮 48dp、IME 搜索动作、TV/键盘 Back 释放焦点、清除/TV 键盘提交回焦经 requestFocusBestEffort + moveFocusOrClear 兜底），按标题或相对路径大小写不敏感过滤，查询非空白时在结果列表上方显示复数结果数文本（labelSmall tabular，polite liveRegion）与筛选空态（EmptyState 播报与清除搜索动作，可滚动适配 200% 字号/窄屏，清除后 TV/键盘回焦搜索框），搜索词经 rememberSaveable 保留且 LazyListState 提升保持筛选前后内容态；错误态提供重试，取消隐藏按钮在操作中禁用，紧凑标志由页面容器经 MediaRowStackPolicy 计算传入，行经共享 MediaListRow 渲染无描边缩略图、标题、相对路径副标题与尾部取消隐藏按钮（紧凑时按钮移至正文下方），宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复按钮直接调用 viewModel.unhideAll() 不弹确认，撤销提示由数据层撤销基座经全局 AppNoticeHost 发出；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，列表 contentPadding 叠加起止横向安全区与底部安全区并与搜索无结果空态容器共同使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供通用返回上一页操作（回调实际返回上一页，文案与导航一致）；错误态 EmptyState 使用默认中性图标样式；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮或搜索无结果时的清除按钮，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式、以 onFocusChanged 实际焦点状态判定并仅成功才记录 lastRequestedKey 使失败后同 key 可补焦，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，返回页面保留焦点记忆且页面无焦点时回落请求初始焦点；数量文案使用复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -60,7 +60,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -76,8 +75,6 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.progressFraction
 import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -106,7 +103,6 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -162,8 +158,6 @@ fun HiddenMediaRoute(onBack: () -> Unit) {
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val noticeController = LocalAppNoticeController.current
-    var showUnhideAllConfirm by rememberSaveable { mutableStateOf(false) }
-    val unhideAllTriggerRequester = remember { FocusRequester() }
 
     LaunchedEffect(viewModel, noticeController) {
         viewModel.messages.collectLatest { message ->
@@ -190,59 +184,10 @@ fun HiddenMediaRoute(onBack: () -> Unit) {
         onUnhide = viewModel::unhide,
         onUnhideAll = {
             if (uiState.items.isNotEmpty() && !uiState.operationBusy) {
-                showUnhideAllConfirm = true
+                viewModel.unhideAll()
             }
         },
-        unhideAllFocusRequester = unhideAllTriggerRequester,
     )
-    if (showUnhideAllConfirm) {
-        val ids = uiState.items.map { it.id }
-        AppAlertDialog(
-            onDismissRequest = { showUnhideAllConfirm = false },
-            initialFocus = AlertDialogInitialFocus.DISMISS,
-            returnFocusRequester = unhideAllTriggerRequester,
-            title = {
-                Text(
-                    text = stringResource(R.string.hidden_unhide_all_confirm_title),
-                    modifier = Modifier.semantics { heading() },
-                )
-            },
-            text = {
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.hidden_unhide_all_confirm_message,
-                        ids.size,
-                        ids.size,
-                    ),
-                )
-            },
-            confirmButton = {
-                AppTextButton(
-                    onClick = {
-                        showUnhideAllConfirm = false
-                        viewModel.unhideAll()
-                    },
-                    modifier = Modifier.heightIn(min = AppSize.TouchTarget),
-                ) {
-                    Text(
-                        text = stringResource(R.string.hidden_unhide_all_confirm),
-                        color = appDesignPalette.accent,
-                    )
-                }
-            },
-            dismissButton = {
-                AppTextButton(
-                    onClick = { showUnhideAllConfirm = false },
-                    modifier = Modifier.heightIn(min = AppSize.TouchTarget),
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_cancel),
-                        color = appDesignPalette.textSecondary,
-                    )
-                }
-            },
-        )
-    }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -256,7 +201,6 @@ internal fun HiddenMediaScreen(
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
     operationBusy: Boolean = false,
-    unhideAllFocusRequester: FocusRequester? = null,
 ) {
     val initialFocusKey = when {
         isLoading -> "loading"
@@ -333,15 +277,7 @@ internal fun HiddenMediaScreen(
                         AppTextButton(
                             onClick = onUnhideAll,
                             enabled = !operationBusy,
-                            modifier = Modifier
-                                .heightIn(min = AppSize.TouchTarget)
-                                .then(
-                                    if (unhideAllFocusRequester != null) {
-                                        Modifier.focusRequester(unhideAllFocusRequester)
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
+                            modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                         ) {
                             Text(
                                 text = stringResource(R.string.hidden_unhide_all),

@@ -22,10 +22,4 @@
     <string name="hidden_load_failed">Could not read the hidden media list. Try again.</string>
     <string name="hidden_retry">Retry</string>
     <string name="hidden_back">Back</string>
-    <string name="hidden_unhide_all_confirm_title">Unhide all hidden media?</string>
-    <plurals name="hidden_unhide_all_confirm_message">
-        <item quantity="one">All %1$d hidden item will be restored and appear again in folders, search, and favorites.</item>
-        <item quantity="other">All %1$d hidden items will be restored and appear again in folders, search, and favorites.</item>
-    </plurals>
-    <string name="hidden_unhide_all_confirm">Unhide all</string>
 </resources>
