@@ -7,9 +7,8 @@
     <string name="settings_state_selected">已选中</string>
     <string name="settings_state_unselected">未选中</string>
 
-    <string name="settings_overview_group_watching">观看/播放</string>
-    <string name="settings_overview_group_library">媒体库</string>
-    <string name="settings_overview_group_other">其他</string>
+    <string name="settings_overview_group_watching">播放与媒体库</string>
+    <string name="settings_overview_group_about_updates">关于与更新</string>
 
     <string name="settings_search_label">搜索设置</string>
     <string name="settings_search_placeholder">搜索设置</string>

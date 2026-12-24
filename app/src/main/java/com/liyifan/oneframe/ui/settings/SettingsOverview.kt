@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 R.string 的 settings_overview_group_* 分组标题资源与 settings_search_keywords_* 关键词资源；依赖同包 SettingsPage 枚举；依赖 java.util.Locale 归一化搜索词
 [OUTPUT]: 导出 SettingsOverviewGroup 枚举、SettingsOverviewGroupSpec 数据类、SettingsOverviewSearchEntry 数据类（含 keywords 关键词文本）、settingsOverviewGroups(includeUpdates) 分组纯规则、filterSettingsOverviewGroups(groups, entries, query) 按空白分词且同入口全覆盖的搜索过滤纯规则、overviewGroupTitleRes(group) 与 overviewSearchKeywordsRes(page) 映射函数
-[POS]: ui/settings 的设置概览分组与搜索过滤纯规则。按任务频率将七个设置入口分为观看/播放（外观/播放/手势与触控/字幕）、媒体库（媒体库/软件更新，更新管理器不可用时省略软件更新）、其他（关于与数据）三组；播放入口关键词覆盖原屏幕与后台条目，媒体库入口关键词覆盖原高级设置条目，关于与数据入口关键词覆盖原帮助与功能说明条目；overviewSearchKeywordsRes 为每个设置入口映射中英文可搜索关键词；filterSettingsOverviewGroups 将查询按空白拆词，要求全部词均命中同一入口的标题/摘要/关键词，无空格 CJK 复合词按入口已有词条切分覆盖（「字幕颜色」「清除缓存」「主题 浅色」），隐藏空分组。不依赖 Compose。
+[POS]: ui/settings 的设置概览分组与搜索过滤纯规则。按任务频率将七个设置入口分为播放与媒体库（外观/播放/手势与触控/字幕/媒体库）与关于与更新（软件更新/关于与数据，更新管理器不可用时省略软件更新）两组；播放入口关键词覆盖原屏幕与后台条目，媒体库入口关键词覆盖原高级设置条目，关于与数据入口关键词覆盖原帮助与功能说明条目；overviewSearchKeywordsRes 为每个设置入口映射中英文可搜索关键词；filterSettingsOverviewGroups 将查询按空白拆词，要求全部词均命中同一入口的标题/摘要/关键词，无空格 CJK 复合词按入口已有词条切分覆盖（「字幕颜色」「清除缓存」「主题 浅色」），隐藏空分组。不依赖 Compose。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,8 +13,7 @@ import java.util.Locale
 
 internal enum class SettingsOverviewGroup {
     WATCHING,
-    LIBRARY,
-    OTHER,
+    ABOUT_UPDATES,
 }
 
 internal data class SettingsOverviewGroupSpec(
@@ -30,29 +29,23 @@ internal fun settingsOverviewGroups(includeUpdates: Boolean): List<SettingsOverv
             SettingsPage.PLAYBACK,
             SettingsPage.GESTURES,
             SettingsPage.SUBTITLES,
+            SettingsPage.LIBRARY,
         ),
     ),
     SettingsOverviewGroupSpec(
-        group = SettingsOverviewGroup.LIBRARY,
+        group = SettingsOverviewGroup.ABOUT_UPDATES,
         pages = buildList {
-            add(SettingsPage.LIBRARY)
             if (includeUpdates) {
                 add(SettingsPage.UPDATES)
             }
+            add(SettingsPage.ABOUT)
         },
-    ),
-    SettingsOverviewGroupSpec(
-        group = SettingsOverviewGroup.OTHER,
-        pages = listOf(
-            SettingsPage.ABOUT,
-        ),
     ),
 )
 
 internal fun overviewGroupTitleRes(group: SettingsOverviewGroup): Int = when (group) {
     SettingsOverviewGroup.WATCHING -> R.string.settings_overview_group_watching
-    SettingsOverviewGroup.LIBRARY -> R.string.settings_overview_group_library
-    SettingsOverviewGroup.OTHER -> R.string.settings_overview_group_other
+    SettingsOverviewGroup.ABOUT_UPDATES -> R.string.settings_overview_group_about_updates
 }
 
 /** 设置概览单个入口的中英文可搜索关键词资源，覆盖入口内的具体功能词。 */

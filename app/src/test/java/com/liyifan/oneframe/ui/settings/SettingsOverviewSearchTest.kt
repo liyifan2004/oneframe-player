@@ -37,7 +37,7 @@ class SettingsOverviewSearchTest {
 
         val subtitleMatch = filterSettingsOverviewGroups(groups, entries, "隐藏")
         assertEquals(
-            listOf(SettingsOverviewGroup.LIBRARY),
+            listOf(SettingsOverviewGroup.WATCHING),
             subtitleMatch.map { it.group },
         )
         assertEquals(listOf(SettingsPage.LIBRARY), subtitleMatch.single().pages)
@@ -54,7 +54,7 @@ class SettingsOverviewSearchTest {
             listOf(SettingsOverviewSearchEntry(SettingsPage.LIBRARY, "X", "Y", "音轨 首选")),
             "音轨",
         )
-        assertEquals(listOf(SettingsOverviewGroup.LIBRARY), keywordOnlyMatch.map { it.group })
+        assertEquals(listOf(SettingsOverviewGroup.WATCHING), keywordOnlyMatch.map { it.group })
         assertEquals(listOf(SettingsPage.LIBRARY), keywordOnlyMatch.single().pages)
 
         val compoundEntryGroups = filterSettingsOverviewGroups(
