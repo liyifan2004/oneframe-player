@@ -7,9 +7,8 @@
     <string name="settings_state_selected">Selected</string>
     <string name="settings_state_unselected">Not selected</string>
 
-    <string name="settings_overview_group_watching">Watching &amp; playback</string>
-    <string name="settings_overview_group_library">Media library</string>
-    <string name="settings_overview_group_other">Other</string>
+    <string name="settings_overview_group_watching">Playback &amp; media library</string>
+    <string name="settings_overview_group_about_updates">About &amp; updates</string>
 
     <string name="settings_search_label">Search settings</string>
     <string name="settings_search_placeholder">Search settings</string>
