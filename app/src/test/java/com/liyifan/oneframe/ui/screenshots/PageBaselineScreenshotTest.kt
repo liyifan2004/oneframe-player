@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、onNodeWithText、assertExists）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、Room.inMemoryDatabaseBuilder、java.time（LocalDate、ZoneId）、kotlinx-coroutines-test.UnconfinedTestDispatcher、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、data（MediaLibraryDatabase、MediaRepository、ImportedFolderEntity、MediaTagCrossRef、TagEntity、AppSettingsRepository）、data.undo.UndoRepository、domain（MediaCandidate、MediaType、ImportFolderTreeNode）、testing（DebugVariantComposeUiRule、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、cancelAndJoinScope、cancelViewModelScopeAndJoin、makeMediaItem）、ui（RootTab、RootTabShell、HistoryRoute、HistoryViewModel、AndroidHistoryTextResources、FavoritesRoute、FavoritesViewModel、AndroidFavoritesTextResources、HiddenMediaScreen、TagsRoute、TagsViewModel、ImportContent、ImportUiState、AboutRoute、LocalAppSettingsRepository、LocalUpdateManager）、update（UpdateManager、UpdateDownloader、CountingReleaseSource、FakeHttpTransport）与 appDesignPalette
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、onNodeWithText、assertExists）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、Room.inMemoryDatabaseBuilder、java.time（LocalDate、ZoneId）、kotlinx-coroutines-test.UnconfinedTestDispatcher、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、data（MediaLibraryDatabase、MediaRepository、ImportedFolderEntity、MediaTagCrossRef、TagEntity、AppSettingsRepository）、data.undo.UndoRepository、domain（MediaCandidate、MediaType、ImportFolderTreeNode）、testing（DebugVariantComposeUiRule、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、cancelAndJoinScope、cancelViewModelScopeAndJoin、makeMediaItem）、ui（RootTab、RootTabShell、HistoryRoute、HistoryViewModel、AndroidHistoryTextResources、FavoritesRoute、FavoritesViewModel、AndroidFavoritesTextResources、HiddenMediaScreen、TagsRoute、TagsViewModel、ImportContent、ImportUiState、AboutRoute、LocalAppSettingsRepository、LocalUpdateManager）、update（UpdateManager、UpdateDownloader、CountingReleaseSource、FakeHttpTransport）、同包 ScreenshotVersionFixture（pinUpdateManagerVersion）与 appDesignPalette
 [OUTPUT]: 导出 PageBaselineScreenshotTest（直播历史页、收藏页、隐藏媒体页、标签管理页、导入页与关于页各浅色/深色 w400dp 共 12 张 golden PNG 到 app/src/test/screenshots）
 [POS]: test/ui/screenshots 的 B5 页面基线扩面 Roborazzi 截图回归测试。直接渲染真实页面组合（历史页与收藏页套真实 RootTabShell 一级页签骨架，导入页与隐藏媒体页直接注入状态，标签页与关于页走真实 Route 与 ViewModel/更新管理器），仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经前置假设跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -69,11 +69,9 @@ import com.liyifan.oneframe.update.CountingReleaseSource
 import com.liyifan.oneframe.update.FakeHttpTransport
 import com.liyifan.oneframe.update.UpdateDownloader
 import com.liyifan.oneframe.update.UpdateManager
-import com.liyifan.oneframe.update.UpdateUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
 import org.junit.Assume.assumeTrue
@@ -241,15 +239,6 @@ class PageBaselineScreenshotTest {
         context.applicationContext,
         MediaLibraryDatabase::class.java,
     ).allowMainThreadQueries().build()
-
-    /** 固定更新卡显示的版本号，避免发版递增 appVersionName 时关于页 golden 漂移。 */
-    @Suppress("UNCHECKED_CAST")
-    private fun pinUpdateManagerVersion(manager: UpdateManager, versionName: String) {
-        val stateField = UpdateManager::class.java.getDeclaredField("_state")
-        stateField.isAccessible = true
-        val stateFlow = stateField.get(manager) as MutableStateFlow<UpdateUiState>
-        stateFlow.value = stateFlow.value.copy(currentVersionName = versionName)
-    }
 
     private fun sampleHistoryItems(): List<com.liyifan.oneframe.data.MediaItemEntity> {
         val zone = ZoneId.systemDefault()
@@ -590,7 +579,7 @@ class PageBaselineScreenshotTest {
             releaseSource = CountingReleaseSource(),
             downloader = UpdateDownloader(context, FakeHttpTransport(emptyList())),
         )
-        pinUpdateManagerVersion(created, "0.0.0")
+        pinUpdateManagerVersion(created)
         manager = created
         var currentAppearance by mutableStateOf(lightAppearance)
         composeRule.setContent {
