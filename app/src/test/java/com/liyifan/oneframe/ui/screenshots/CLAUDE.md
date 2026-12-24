@@ -2,6 +2,7 @@ module: test/ui/screenshots/
 level: L2
 parent: ../CLAUDE.md
 members:
+  PageBaselineScreenshotTest.kt: Roborazzi + Robolectric B5 页面基线 golden 截图回归（播放历史页与收藏页套真实 RootTabShell 一级页签骨架、隐藏媒体页与导入页直接注入真实状态、标签管理页走真实 TagsRoute/TagsViewModel、关于页走真实 AboutRoute 与 UpdateManager/AppSettingsRepository，各浅色/深色 w400dp 共 12 张，历史页今天/昨天相对日期分组与固定过去日期 2025年11月15日）
   AppearanceDistinctnessTest.kt: 外观区分度门禁（纯 JVM 读取已提交的 400dp 外观矩阵 PNG：含强调色首屏首页的强调色系像素占比 ≥1%、同模式三强调色两两像素差占比 ≥1%、首页与目录网格同强调色三模式两两像素差占比 ≥30%，3 个用例）
   NoThumbnailStore.kt: 截图用缩略图桩（ThumbnailStore 子类，peek 与 load 立即返回 null，不触碰磁盘与 IO 调度），让 golden 恒定截到生成封面而不是加载占位
   QueueSheetScreenshotTest.kt: Roborazzi + Robolectric 队列面板 golden 截图回归（长队列/短队列/空队列 × 浅色/深色 × 竖屏 w400dp 与横屏 w800dp_land 共 12 张，输出 90% 最大高度 surface 弹层舞台中的 QueueSheetContent）
