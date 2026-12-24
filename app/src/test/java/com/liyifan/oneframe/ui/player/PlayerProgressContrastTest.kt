@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、Compose ui.graphics.Color、domain（AppThemeMode、AppAccentId）、ui.theme（appDesignPalette、toLegacyAppColors、AppColors.playerAudioSeekBarColors、controlBorder、overlayAccent、MediaOverlayTokens）
 [OUTPUT]: 导出 PlayerProgressContrastTest（三已解析模式 × 三强调色音频页进度条底轨/缓冲/已播/滑块对比度门禁、视频最坏白帧+底栏遮罩下 ScrubTrack/ScrubBufferedTrack/白填充对比度门禁、HUD 24% 白底轨与白填充对比度门禁）
-[POS]: test/ui/player 的播放进度条对比度门禁。锁定第三轮验收的音频进度配色与视频/HUD 遮罩进度 token 不跌破非文本 3:1 对比度。
+[POS]: test/ui/player 的播放进度条对比度门禁。锁定音频进度配色与视频/HUD 进度 token 不跌破非文本 3:1 对比度（视频进度以 scrim 深底验证层级，不依赖已移除的整屏底栏压暗）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -75,10 +75,7 @@ class PlayerProgressContrastTest {
 
     @Test
     fun video_dark_scrub_track_and_buffered_track_meet_three_to_one_on_worst_backdrop() {
-        val minBottomScrimAlpha = MediaOverlayTokens.BottomBarScrimStops
-            .filter { it.second > 0f }
-            .minOf { it.second }
-        val backdrop = blackScrimOver(Color.White, minBottomScrimAlpha)
+        val backdrop = blackScrimOver(Color.White, MediaOverlayTokens.scrimStrong.alpha)
         val track = alphaOver(MediaOverlayTokens.ScrubTrack, backdrop)
         val buffered = alphaOver(MediaOverlayTokens.ScrubBufferedTrack, backdrop)
         val fill = MediaOverlayTokens.OverlayTextPrimary

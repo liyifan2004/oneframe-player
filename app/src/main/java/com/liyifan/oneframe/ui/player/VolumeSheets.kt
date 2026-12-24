@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 Slider/Switch/SwitchDefaults/HorizontalDivider/MaterialTheme、foundation FlowRow/selectableGroup/verticalScroll、foundation.interaction.MutableInteractionSource、runtime（Composable、getValue、mutableIntStateOf、remember、setValue）、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、appSliderColors、tabular）、ui.res.stringResource、semantics（contentDescription、heading、stateDescription、semantics）、domain（VolumeGainPolicy、AudioEqualizerPolicy、EqualizerPreset）、R.string.player_* 资源与同包 PlayerSheetCommon.SheetTextAction
-[OUTPUT]: 导出 VolumeSheetContent（音量弹层内容，含 onBandChange 预览与 onBandChangeFinished 提交回调）与文件内私有 EqualizerSection
-[POS]: ui/player 弹层集合的音量调节层。音量滑杆覆盖 0–300%，使用 appSliderColors() 经 VolumeGainPolicy.snapToKeyLevel 磁吸并带本地化 contentDescription 与百分比 stateDescription，预设芯片为 0/50/100/150/200/250/300%；均衡器开关、预设与 5 段滑杆使用 appSliderColors()，频段频率与增益标签以 widthIn 最小宽度自适应大字号换行，拖动时仅调用 onBandChange 预览、松手调用 onBandChangeFinished 统一提交持久化（本地 pendingLevel 记录最终值），带频段语义；预设与均衡器芯片组均经 selectableGroup 分组，标题带 heading 语义；音量滑杆、频段滑杆与 Switch 均共享 InteractionSource 经 appFocusRing 绘制焦点环并保留 M3 ripple。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
+[OUTPUT]: 导出 VolumeSheetContent（音量弹层内容，含 onBandChange 预览与 onBandChangeFinished 提交回调）与文件内私有 EqualizerHeader/EqualizerDetails/EqualizerBandRow
+[POS]: ui/player 弹层集合的音量调节层。音量滑杆覆盖 0–300%，使用 appSliderColors() 经 VolumeGainPolicy.snapToKeyLevel 磁吸并带本地化 contentDescription 与百分比 stateDescription，预设芯片为 0/50/100/150/200/250/300%；均衡器标题/说明/开关固定紧邻顶部标题区（打开面板即可见），启用后在分隔线下方展开预设与 5 段滑杆，预设与频段使用 appSliderColors()，频段频率与增益标签以 widthIn 最小宽度自适应大字号换行，拖动时仅调用 onBandChange 预览、松手调用 onBandChangeFinished 统一提交持久化（本地 pendingLevel 记录最终值），带频段语义；预设与均衡器芯片组均经 selectableGroup 分组，标题带 heading 语义；音量滑杆、频段滑杆与 Switch 均共享 InteractionSource 经 appFocusRing 绘制焦点环并保留 M3 ripple。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -122,6 +122,13 @@ fun VolumeSheetContent(
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
+        Spacer(Modifier.height(AppSpacing.blockGap))
+        // 均衡器开关固定紧邻标题区，保证打开音量面板即可看到均衡器/增益入口；预设与频段滑杆在其下方按需展开。
+        EqualizerHeader(
+            supported = equalizerSupported,
+            enabled = equalizerEnabled,
+            onEnabledChange = onEqualizerEnabledChange,
+        )
         Spacer(Modifier.height(AppSpacing.sectionGap))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -196,19 +203,18 @@ fun VolumeSheetContent(
                 )
             }
         }
-        Spacer(Modifier.height(AppSpacing.blockGap))
-        HorizontalDivider(color = appColors.borderSubtle)
-        Spacer(Modifier.height(AppSpacing.blockGap))
-        EqualizerSection(
-            supported = equalizerSupported,
-            enabled = equalizerEnabled,
-            onEnabledChange = onEqualizerEnabledChange,
-            selectedPreset = selectedPreset,
-            onPresetSelect = onPresetSelect,
-            bandValues = bandValues,
-            onBandChange = onBandChange,
-            onBandChangeFinished = onBandChangeFinished,
-        )
+        if (equalizerSupported && equalizerEnabled) {
+            Spacer(Modifier.height(AppSpacing.blockGap))
+            HorizontalDivider(color = appColors.borderSubtle)
+            Spacer(Modifier.height(AppSpacing.blockGap))
+            EqualizerDetails(
+                selectedPreset = selectedPreset,
+                onPresetSelect = onPresetSelect,
+                bandValues = bandValues,
+                onBandChange = onBandChange,
+                onBandChangeFinished = onBandChangeFinished,
+            )
+        }
         Spacer(Modifier.height(AppSpacing.blockGap))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -230,17 +236,11 @@ fun VolumeSheetContent(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EqualizerSection(
+private fun EqualizerHeader(
     supported: Boolean,
     enabled: Boolean,
     onEnabledChange: (Boolean) -> Unit,
-    selectedPreset: EqualizerPreset,
-    onPresetSelect: (EqualizerPreset) -> Unit,
-    bandValues: List<Int>?,
-    onBandChange: (Int, Int) -> Unit,
-    onBandChangeFinished: (Int, Int) -> Unit,
 ) {
     val equalizerSwitchDescription = stringResource(R.string.player_equalizer_switch_description)
     val switchInteractionSource = remember { MutableInteractionSource() }
@@ -287,88 +287,113 @@ private fun EqualizerSection(
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
             )
-        } else if (enabled) {
-            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-            FlowRow(
-                modifier = Modifier.selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            ) {
-                (AudioEqualizerPolicy.SELECTABLE_PRESETS + EqualizerPreset.CUSTOM).forEach { preset ->
-                    ChoiceChip(
-                        text = stringResource(equalizerPresetLabelRes(preset)),
-                        selected = preset == selectedPreset,
-                        onClick = { onPresetSelect(preset) },
-                    )
-                }
-            }
-            Spacer(Modifier.height(Spacing.s12))
-            val resolvedValues = bandValues
-                ?.takeIf { it.size == AudioEqualizerPolicy.BAND_COUNT }
-                ?.map { level ->
-                    level.coerceIn(
-                        AudioEqualizerPolicy.MIN_GAIN_DB.toInt(),
-                        AudioEqualizerPolicy.MAX_GAIN_DB.toInt(),
-                    )
-                }
-                ?: AudioEqualizerPolicy.valuesFor(selectedPreset).map { it.toInt() }
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
-                AudioEqualizerPolicy.BAND_CENTER_FREQUENCIES_HZ.forEachIndexed { index, _ ->
-                    val level = resolvedValues.getOrElse(index) { 0 }
-                    val frequencyLabel = AudioEqualizerPolicy.customLabel(index)
-                    val gainLabel = AudioEqualizerPolicy.formatGain(level.toShort())
-                    val bandDescription = stringResource(
-                        R.string.player_equalizer_band_description,
-                        frequencyLabel,
-                    )
-                    val bandInteractionSource = remember { MutableInteractionSource() }
-                    var pendingLevel by remember(index) { mutableIntStateOf(level) }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = AppComponentTokens.TouchTarget),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = frequencyLabel,
-                            style = MaterialTheme.typography.labelSmall.tabular(),
-                            color = appColors.textTertiary,
-                            modifier = Modifier.widthIn(min = AppSize.EqualizerFrequencyLabelMinWidth),
-                        )
-                        Slider(
-                            value = level.toFloat(),
-                            onValueChange = { raw ->
-                                val rounded = raw.roundToInt()
-                                pendingLevel = rounded
-                                onBandChange(index, rounded)
-                            },
-                            onValueChangeFinished = {
-                                onBandChangeFinished(index, pendingLevel)
-                            },
-                            valueRange = AudioEqualizerPolicy.MIN_GAIN_DB.toFloat()..AudioEqualizerPolicy.MAX_GAIN_DB.toFloat(),
-                            enabled = enabled,
-                            colors = appSliderColors(),
-                            interactionSource = bandInteractionSource,
-                            modifier = Modifier
-                                .weight(1f)
-                                .appFocusRing(interactionSource = bandInteractionSource)
-                                .semantics {
-                                    contentDescription = bandDescription
-                                    stateDescription = "$frequencyLabel $gainLabel"
-                                },
-                        )
-                        Spacer(Modifier.width(Spacing.s8))
-                        Text(
-                            text = gainLabel,
-                            style = MaterialTheme.typography.labelMedium.tabular(),
-                            color = appColors.textSecondary,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.widthIn(min = AppSize.EqualizerGainLabelMinWidth),
-                        )
-                    }
-                }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EqualizerDetails(
+    selectedPreset: EqualizerPreset,
+    onPresetSelect: (EqualizerPreset) -> Unit,
+    bandValues: List<Int>?,
+    onBandChange: (Int, Int) -> Unit,
+    onBandChangeFinished: (Int, Int) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        FlowRow(
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        ) {
+            (AudioEqualizerPolicy.SELECTABLE_PRESETS + EqualizerPreset.CUSTOM).forEach { preset ->
+                ChoiceChip(
+                    text = stringResource(equalizerPresetLabelRes(preset)),
+                    selected = preset == selectedPreset,
+                    onClick = { onPresetSelect(preset) },
+                )
             }
         }
+        Spacer(Modifier.height(Spacing.s12))
+        val resolvedValues = bandValues
+            ?.takeIf { it.size == AudioEqualizerPolicy.BAND_COUNT }
+            ?.map { level ->
+                level.coerceIn(
+                    AudioEqualizerPolicy.MIN_GAIN_DB.toInt(),
+                    AudioEqualizerPolicy.MAX_GAIN_DB.toInt(),
+                )
+            }
+            ?: AudioEqualizerPolicy.valuesFor(selectedPreset).map { it.toInt() }
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+            AudioEqualizerPolicy.BAND_CENTER_FREQUENCIES_HZ.forEachIndexed { index, _ ->
+                EqualizerBandRow(
+                    index = index,
+                    level = resolvedValues.getOrElse(index) { 0 },
+                    onBandChange = onBandChange,
+                    onBandChangeFinished = onBandChangeFinished,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EqualizerBandRow(
+    index: Int,
+    level: Int,
+    onBandChange: (Int, Int) -> Unit,
+    onBandChangeFinished: (Int, Int) -> Unit,
+) {
+    val frequencyLabel = AudioEqualizerPolicy.customLabel(index)
+    val gainLabel = AudioEqualizerPolicy.formatGain(level.toShort())
+    val bandDescription = stringResource(
+        R.string.player_equalizer_band_description,
+        frequencyLabel,
+    )
+    val bandInteractionSource = remember { MutableInteractionSource() }
+    var pendingLevel by remember(index) { mutableIntStateOf(level) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = AppComponentTokens.TouchTarget),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = frequencyLabel,
+            style = MaterialTheme.typography.labelSmall.tabular(),
+            color = appColors.textTertiary,
+            modifier = Modifier.widthIn(min = AppSize.EqualizerFrequencyLabelMinWidth),
+        )
+        Slider(
+            value = level.toFloat(),
+            onValueChange = { raw ->
+                val rounded = raw.roundToInt()
+                pendingLevel = rounded
+                onBandChange(index, rounded)
+            },
+            onValueChangeFinished = {
+                onBandChangeFinished(index, pendingLevel)
+            },
+            valueRange = AudioEqualizerPolicy.MIN_GAIN_DB.toFloat()..AudioEqualizerPolicy.MAX_GAIN_DB.toFloat(),
+            enabled = true,
+            colors = appSliderColors(),
+            interactionSource = bandInteractionSource,
+            modifier = Modifier
+                .weight(1f)
+                .appFocusRing(interactionSource = bandInteractionSource)
+                .semantics {
+                    contentDescription = bandDescription
+                    stateDescription = "$frequencyLabel $gainLabel"
+                },
+        )
+        Spacer(Modifier.width(Spacing.s8))
+        Text(
+            text = gainLabel,
+            style = MaterialTheme.typography.labelMedium.tabular(),
+            color = appColors.textSecondary,
+            textAlign = TextAlign.End,
+            modifier = Modifier.widthIn(min = AppSize.EqualizerGainLabelMinWidth),
+        )
     }
 }
 

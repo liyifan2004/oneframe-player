@@ -145,7 +145,7 @@ class PlayerRound19StructureTest {
         assertTrue(
             "底栏定时状态行必须接收 stackControls 与 shouldStackBottomControls 联动",
             controls.contains("stackControls = stackControls,") &&
-                controls.contains("shouldStackBottomControls(") &&
+                source("ui/player/PlayerChromeLayout.kt").contains("shouldStackBottomControls(") &&
                 controls.contains("stackControls: Boolean = false"),
         )
         val row = controls.substringAfter("private fun BottomTimerLabelRow")

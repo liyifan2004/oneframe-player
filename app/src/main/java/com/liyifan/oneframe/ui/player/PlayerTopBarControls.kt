@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose 布局/背景/焦点/图标与文本（TextStyle）、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、MediaOverlayTokens、AppTextStyles、AppSpacing、domain.MediaType、data.MediaItemEntity、同包 canApplyPlayerOrientation 与 R.string.player_* 资源
+[INPUT]: 依赖 Compose 布局/背景/焦点/图标与文本（TextStyle）、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、MediaOverlayTokens、AppTextStyles、AppSpacing、domain.MediaType、data.MediaItemEntity、同包 canApplyPlayerOrientation、playerChromeMetrics、resolvePlayerChromeOrientation、resolveAnimatedPlayerTitleTypography 与 R.string.player_* 资源
 [OUTPUT]: 导出 TopBarOverlay、MediaItemEntity.displayDirectory、PlayerTitleHeader 与 playerTitleText/playerPathText/externalMediaDirectory 纯规则；文件内私有可组合 TopBarActionParams、TopBarActionButtons、TopBarBackButton、TopBarTitleBlock 与 overlayScrimBrush
-[POS]: ui/player 的顶栏控制层组件。TopBarOverlay 统一横竖屏标题布局与返回/全屏/画中画/设置操作行，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏、多窗口或电视，全屏图标旋转经 animateFloatAsState 与 Motion.microSpring 快速切换；返回与操作按钮统一 48dp 触达、24dp 图标且操作行间距取 AppSpacing.controlGap；PlayerTitleHeader 为顶栏与常驻标题共用标题组件：默认呼出控件态（ExpandedPlayerTitleTypography）主行取文件名去扩展名用 AppTextStyles.display 单行省略并声明 heading，副行优先取 已导入文件夹名/相对路径（含根目录文件）用 AppTextStyles.caption 单行省略；typography 可注入常驻态排版，文件夹名缺失或空白时退回仅相对路径且根目录文件与文件名相等时不重复显示副行，外部媒体（relativePath 为空）回退 URI 所在目录；playerPathText 接收可选 folderName；遮罩经 overlayScrimBrush 由 MediaOverlayTokens.scrimColors 构造。
+[POS]: ui/player 的顶栏控制层组件。TopBarOverlay 统一横竖屏标题布局与返回/全屏/画中画/设置操作行，支持操作区按呼出态淡入淡出、标题按 titleExpansionFraction 在常驻与呼出排版间连续过渡、顶部极弱渐变按 scrimAlpha 淡入淡出；全屏按钮经 canApplyPlayerOrientation 隐藏于分屏、多窗口或电视，全屏图标旋转经 animateFloatAsState 与 Motion.microSpring 快速切换；返回与操作按钮统一 48dp 触达、24dp 图标且操作行间距取 AppSpacing.controlGap；PlayerTitleHeader 为顶栏与常驻标题共用标题组件，默认呼出态为 heading 17sp 单行省略并声明 heading，副行优先取 已导入文件夹名/相对路径用 AppTextStyles.caption 单行省略；typography 可注入常驻态排版，文件夹名缺失或空白时退回仅相对路径且根目录文件与文件名相等时不重复显示副行，外部媒体回退 URI 所在目录；遮罩经 overlayScrimBrush 由 MediaOverlayTokens.scrimColors 构造并支持 alphaScale。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,8 +9,8 @@ package com.liyifan.oneframe.ui.player
 
 import android.content.pm.PackageManager
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -24,17 +24,18 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -57,7 +58,6 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
 
 /** 媒体相对路径的所在目录部分；根目录文件返回空字符串。 */
 fun MediaItemEntity.displayDirectory(): String = relativePath.substringBeforeLast('/', missingDelimiterValue = "")
@@ -154,14 +154,17 @@ fun TopBarOverlay(
     settingsTriggerModifier: Modifier = Modifier,
     downFocusRequester: FocusRequester? = null,
 ) {
-    val foreground = if (withScrim) MediaOverlayTokens.OverlayTextPrimary else appColors.textPrimary
-    val secondaryForeground = if (withScrim) MediaOverlayTokens.overlayText else appColors.textSecondary
-    val actionTint = if (withScrim) MediaOverlayTokens.overlayText else appColors.textSecondary
-    val scrimModifier = if (withScrim) {
-        Modifier.background(overlayScrimBrush(MediaOverlayTokens.TopBarScrimStops))
-    } else {
-        Modifier
-    }
+    val transition = LocalPlayerTopBarTransition.current
+    val palette = resolveTopBarPalette(withScrim)
+    val animatedTypography = transition.titleExpansionFraction?.let(::resolveAnimatedPlayerTitleTypography)
+    val titleColors = resolveTopBarTitleColors(
+        typography = animatedTypography,
+        fallbackTitle = palette.foreground,
+        fallbackSecondary = palette.secondaryForeground,
+    )
+    val titleForeground = titleColors.title
+    val titleSecondaryForeground = titleColors.secondary
+    val actionTint = palette.actionTint
     val windowSize = rememberAppWindowSize()
     val context = LocalContext.current
     val televisionUi = rememberTelevisionDevice()
@@ -181,12 +184,7 @@ fun TopBarOverlay(
             isTv = televisionUi,
             isInMultiWindow = isInMultiWindow,
         )
-    val downRequester = downFocusRequester
-    val downFocusModifier = if (downRequester != null) {
-        Modifier.focusProperties { down = downRequester }
-    } else {
-        Modifier
-    }
+    val downFocusModifier = topBarDownFocusModifier(downFocusRequester)
     val fullscreenRotation = animateFloatAsState(
         targetValue = if (isLandscape) 90f else 0f,
         animationSpec = Motion.microSpring(),
@@ -208,63 +206,78 @@ fun TopBarOverlay(
         onSettingsClick = onSettingsClick,
         settingsTriggerModifier = settingsTriggerModifier,
         downFocusModifier = downFocusModifier,
+        actionsVisible = transition.actionsVisible,
+        actionsAlpha = transition.actionsAlpha,
     )
+    val metrics = playerChromeMetrics(resolvePlayerChromeOrientation(windowSize.isLandscape))
     val containerModifier = Modifier
         .fillMaxWidth()
-        .then(scrimModifier)
         .windowInsetsPadding(appTopSafeInsets())
         .padding(
             horizontal = AppSpacing.tightGap + tvOverscanHorizontal,
-            vertical = AppSpacing.tightGap + tvOverscanVertical,
+            vertical = metrics.topBarVerticalPadding + tvOverscanVertical,
         )
-
-    if (stackTitleBelow) {
-        Column(modifier = containerModifier) {
+    val content: @Composable () -> Unit = {
+        if (stackTitleBelow) {
+            Column(modifier = containerModifier) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TopBarBackButton(
+                        televisionUi = televisionUi,
+                        foreground = titleForeground,
+                        downFocusModifier = downFocusModifier,
+                        onBack = onBack,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TopBarActionButtons(actionParams)
+                }
+                CompositionLocalProvider(LocalPlayerTitleTypography provides (animatedTypography ?: LocalPlayerTitleTypography.current)) {
+                    TopBarTitleBlock(
+                        item = item,
+                        folderName = folderName,
+                        foreground = titleForeground,
+                        secondaryForeground = titleSecondaryForeground,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        } else {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = containerModifier,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TopBarBackButton(
                     televisionUi = televisionUi,
-                    foreground = foreground,
+                    foreground = titleForeground,
                     downFocusModifier = downFocusModifier,
                     onBack = onBack,
                 )
-                Spacer(Modifier.weight(1f))
+                if (showTitle) {
+                    CompositionLocalProvider(LocalPlayerTitleTypography provides (animatedTypography ?: LocalPlayerTitleTypography.current)) {
+                        TopBarTitleBlock(
+                            item = item,
+                            folderName = folderName,
+                            foreground = titleForeground,
+                            secondaryForeground = titleSecondaryForeground,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
                 TopBarActionButtons(actionParams)
             }
-            TopBarTitleBlock(
-                item = item,
-                folderName = folderName,
-                foreground = foreground,
-                secondaryForeground = secondaryForeground,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
-    } else {
-        Row(
-            modifier = containerModifier,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TopBarBackButton(
-                televisionUi = televisionUi,
-                foreground = foreground,
-                downFocusModifier = downFocusModifier,
-                onBack = onBack,
-            )
-            if (showTitle) {
-                TopBarTitleBlock(
-                    item = item,
-                    folderName = folderName,
-                    foreground = foreground,
-                    secondaryForeground = secondaryForeground,
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            TopBarActionButtons(actionParams)
-        }
+    }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        TopBarScrimLayer(
+            withScrim = withScrim,
+            scrimAlpha = transition.scrimAlpha,
+            modifier = Modifier.matchParentSize(),
+        )
+        content()
     }
 }
 
@@ -283,11 +296,23 @@ private data class TopBarActionParams(
     val onSettingsClick: () -> Unit,
     val settingsTriggerModifier: Modifier,
     val downFocusModifier: Modifier,
+    val actionsVisible: Boolean,
+    val actionsAlpha: Float,
 )
 
 @Composable
 private fun TopBarActionButtons(params: TopBarActionParams) {
+    val visibilityModifier = Modifier
+        .graphicsLayer { alpha = params.actionsAlpha }
+        .then(
+            if (params.actionsVisible) {
+                Modifier
+            } else {
+                Modifier.clearAndSetSemantics { }
+            },
+        )
     Row(
+        modifier = visibilityModifier,
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -304,6 +329,7 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
                 AppFocusIconButton(
                     onClick = params.onFullscreenClick,
                     modifier = Modifier.size(AppComponentTokens.IconButtonSize).then(params.downFocusModifier),
+                    enabled = params.actionsVisible,
                     tooltip = fullscreenLabel,
                     tooltipDescription = fullscreenHint,
                 ) {
@@ -327,6 +353,7 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
                 AppFocusIconButton(
                     onClick = params.onPipClick,
                     modifier = Modifier.size(AppComponentTokens.IconButtonSize).then(params.downFocusModifier),
+                    enabled = params.actionsVisible,
                     tooltip = pipLabel,
                     tooltipDescription = pipHint,
                 ) {
@@ -347,6 +374,7 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
                     .size(AppComponentTokens.IconButtonSize)
                     .then(params.downFocusModifier)
                     .then(params.settingsTriggerModifier),
+                enabled = params.actionsVisible,
                 tooltip = settingsLabel,
             ) {
                 Icon(
@@ -368,10 +396,16 @@ private fun TopBarBackButton(
     onBack: () -> Unit,
 ) {
     if (televisionUi) return
+    val transition = LocalPlayerTopBarTransition.current
     val backLabel = stringResource(R.string.player_back)
     AppFocusIconButton(
         onClick = onBack,
-        modifier = Modifier.size(AppComponentTokens.IconButtonSize).then(downFocusModifier),
+        modifier = Modifier
+            .size(AppComponentTokens.IconButtonSize)
+            .then(downFocusModifier)
+            .graphicsLayer { alpha = transition.actionsAlpha }
+            .then(if (transition.actionsVisible) Modifier else Modifier.clearAndSetSemantics { }),
+        enabled = transition.actionsVisible,
         tooltip = backLabel,
     ) {
         Icon(

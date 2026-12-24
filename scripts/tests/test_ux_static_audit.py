@@ -644,15 +644,11 @@ class HorizontalScrollCriteriaTests(AuditFixtureTestCase):
             "components/BreadcrumbBar.kt",
             "package demo\nfun f() { Row(Modifier.horizontalScroll(state)) { } }\n",
         )
-        self.fixture.write_ui(
-            "player/PlayerBottomChrome.kt",
-            "package demo\nfun f() { Row(Modifier.horizontalScroll(state)) { } }\n",
-        )
         self.fixture.write_ui("Screen.kt", "package demo\nfun f() { Column(Modifier.verticalScroll(state)) { } }\n")
         result = self.fixture.scan()
-        self.assertEqual(result["metrics"]["horizontal_scroll_usages"], 2)
+        self.assertEqual(result["metrics"]["horizontal_scroll_usages"], 1)
         self.assert_findings(result, "disallowed_horizontal_scroll", 0)
-        self.assertEqual(result["metrics"]["allowlisted_horizontal_scroll_files"], 2)
+        self.assertEqual(result["metrics"]["allowlisted_horizontal_scroll_files"], 1)
 
     def test_allowlists_are_injectable(self) -> None:
         self.fixture.write_ui(

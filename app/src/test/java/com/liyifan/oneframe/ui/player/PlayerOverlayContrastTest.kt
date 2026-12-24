@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4 与 Compose ui.graphics.Color；依赖 ui.theme.MediaOverlayTokens（TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops）
-[OUTPUT]: 导出 PlayerOverlayContrastTest（视频顶栏/底栏/常驻标题遮罩色标在纯白、中灰、纯黑画面合成后白字对比度 ≥4.5:1，顶栏/常驻标题/底栏色标必须取自四档黑遮罩且不低于 scrim、底部工具区 ≥0.75 的 alpha 下限断言，视频中心次级控制按钮 scrim 圆底白图标 ≥3:1 与 overlayText 步长文字 ≥4.5:1 断言，中心主播放键 scrimStrong 深色圆盘白图标 ≥4.5:1 断言）
+[INPUT]: 依赖 JUnit 4 与 Compose ui.graphics.Color；依赖 ui.theme.MediaOverlayTokens（scrimEdge、TopBarScrimStops、BottomBarScrimStops）
+[OUTPUT]: 导出 PlayerOverlayContrastTest（顶栏/底栏极弱边缘渐变上限 scrimEdge 与端点归零、视频表面不得整屏压暗遮罩、中心次级控制按钮 scrim 圆底白图标 ≥3:1 与 overlayText 步长文字 ≥4.5:1、中心主播放键 scrimStrong 深色圆盘白图标 ≥4.5:1）
 [POS]: test/ui/player 的媒体遮罩对比度门禁。锁定 DS-02 顶栏/底部/常驻标题遮罩在亮画面上的可读性，防止后续调整 alpha 时无声跌破 WCAG AA。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,9 +8,11 @@
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.ui.graphics.Color
+import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import kotlin.math.pow
 
 class PlayerOverlayContrastTest {
@@ -21,76 +23,47 @@ class PlayerOverlayContrastTest {
     )
 
     @Test
-    fun top_bar_and_persistent_title_scrims_keep_white_text_readable_over_bright_frames() {
-        val scrimTierAlphas = setOf(
-            MediaOverlayTokens.scrim.alpha,
-            MediaOverlayTokens.scrimStrong.alpha,
-            MediaOverlayTokens.scrimDense.alpha,
-        )
+    fun player_chrome_gradients_are_weak_edge_only_and_never_dim_the_whole_screen() {
         listOf(
             "TopBarScrimStops" to MediaOverlayTokens.TopBarScrimStops,
-            "PersistentTitleScrimStops" to MediaOverlayTokens.PersistentTitleScrimStops,
+            "BottomBarScrimStops" to MediaOverlayTokens.BottomBarScrimStops,
         ).forEach { (name, stops) ->
-            assertTrue("$name 至少需要三段色标", stops.size >= 3)
-            assertTrue("$name 首段位置必须为 0", stops.first().first == 0f)
-            assertTrue("$name 末段位置必须为 1", stops.last().first == 1f)
+            assertTrue("$name 必须包含透明端点", stops.any { it.second == 0f })
             assertTrue(
-                "$name alpha 必须在 0..1 且自顶向下单调不升：$stops",
-                stops.all { it.second in 0f..1f } &&
-                    stops.zipWithNext().all { (upper, lower) -> upper.second >= lower.second },
+                "$name 所有色标 alpha 必须在 0..scrimEdge(28%) 内：$stops",
+                stops.all { it.second in 0f..MediaOverlayTokens.scrimEdge.alpha + 0.002f },
             )
-            stops.forEach { (position, alpha) ->
-                assertTrue(
-                    "$name @$position alpha $alpha 必须取自黑遮罩四档且不低于 scrim",
-                    alpha >= MediaOverlayTokens.scrim.alpha && alpha in scrimTierAlphas,
-                )
-                bases.forEach { (baseName, base) ->
-                    val backdrop = blackScrimOver(base, alpha)
-                    val ratio = contrast(Color.White, backdrop)
-                    assertTrue(
-                        "$name @$position over $baseName 白字对比 $ratio < 4.5",
-                        ratio >= 4.5,
-                    )
-                }
-            }
-        }
-    }
-
-    @Test
-    fun bottom_controls_scrim_keeps_tool_area_readable_over_bright_frames() {
-        val stops = MediaOverlayTokens.BottomBarScrimStops
-        val scrimTierAlphas = setOf(
-            MediaOverlayTokens.scrim.alpha,
-            MediaOverlayTokens.scrimStrong.alpha,
-            MediaOverlayTokens.scrimDense.alpha,
-        )
-        assertTrue("BottomBarScrimStops 至少需要三段色标", stops.size >= 3)
-        assertTrue(
-            "BottomBarScrimStops 非零 alpha 必须取自黑遮罩四档：$stops",
-            stops.filter { it.second > 0f }.all { it.second in scrimTierAlphas },
-        )
-        assertTrue("BottomBarScrimStops 首段位置必须为 0", stops.first().first == 0f)
-        assertTrue("BottomBarScrimStops 末段位置必须为 1", stops.last().first == 1f)
-        assertTrue(
-            "BottomBarScrimStops alpha 必须在 0..1 且自顶向下单调不降：$stops",
-            stops.all { it.second in 0f..1f } &&
-                stops.zipWithNext().all { (upper, lower) -> upper.second <= lower.second },
-        )
-        listOf(0.12f, 0.25f, 0.50f, 0.75f, 1.0f).forEach { fraction ->
-            val alpha = alphaAt(stops, fraction)
             assertTrue(
-                "BottomBarScrimStops @$fraction alpha $alpha < 0.75",
-                alpha >= 0.75f,
+                "$name 必须包含极弱边缘档 scrimEdge：$stops",
+                stops.any { kotlin.math.abs(it.second - MediaOverlayTokens.scrimEdge.alpha) < 0.002f },
             )
-            bases.forEach { (baseName, base) ->
-                val backdrop = blackScrimOver(base, alpha)
-                val ratio = contrast(Color.White, backdrop)
-                assertTrue(
-                    "BottomBarScrimStops @$fraction over $baseName 白字对比 $ratio < 4.5",
-                    ratio >= 4.5,
-                )
-            }
+            assertTrue(
+                "$name 色标位置必须单调且覆盖 0..1：$stops",
+                stops.first().first == 0f &&
+                    stops.last().first == 1f &&
+                    stops.zipWithNext().all { (upper, lower) -> upper.first <= lower.first },
+            )
         }
+        assertTrue(
+            "顶栏渐变自顶部边缘向下归零",
+            MediaOverlayTokens.TopBarScrimStops.first().second == MediaOverlayTokens.scrimEdge.alpha &&
+                MediaOverlayTokens.TopBarScrimStops.last().second == 0f,
+        )
+        assertTrue(
+            "底栏渐变自下沿向上归零",
+            MediaOverlayTokens.BottomBarScrimStops.first().second == 0f &&
+                MediaOverlayTokens.BottomBarScrimStops.last().second == MediaOverlayTokens.scrimEdge.alpha,
+        )
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val surfaceSource = File(mainJavaDir, "com/liyifan/oneframe/ui/player/PlayerVideoSurfaceLayer.kt")
+        val surfaceText = if (surfaceSource.isFile) surfaceSource.readText(Charsets.UTF_8) else ""
+        assertTrue(
+            "视频表面不得叠加整屏压暗遮罩（不得出现 VideoControlsScrim/scrimSoft 全屏层）",
+            surfaceText.isNotEmpty() &&
+                !surfaceText.contains("VideoControlsScrim") &&
+                !surfaceText.contains("MediaOverlayTokens.scrimSoft"),
+        )
     }
 
     @Test
@@ -135,21 +108,6 @@ class PlayerOverlayContrastTest {
             blue = foreground.blue * alpha + background.blue * remaining,
             alpha = 1f,
         )
-    }
-
-    private fun alphaAt(stops: List<Pair<Float, Float>>, fraction: Float): Float {
-        if (fraction <= stops.first().first) return stops.first().second
-        if (fraction >= stops.last().first) return stops.last().second
-        for (index in 0 until stops.lastIndex) {
-            val (startPosition, startAlpha) = stops[index]
-            val (endPosition, endAlpha) = stops[index + 1]
-            if (fraction in startPosition..endPosition) {
-                val span = (endPosition - startPosition).takeIf { it > 0f } ?: return endAlpha
-                val progress = (fraction - startPosition) / span
-                return startAlpha + (endAlpha - startAlpha) * progress
-            }
-        }
-        return stops.last().second
     }
 
     private fun blackScrimOver(base: Color, alpha: Float): Color {

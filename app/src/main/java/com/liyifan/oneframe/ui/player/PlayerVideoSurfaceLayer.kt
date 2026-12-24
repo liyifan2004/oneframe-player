@@ -1,16 +1,12 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility/fadeIn/fadeOut）、foundation（background/layout/semantics）、runtime（Composable/DisposableEffect/SideEffect/getValue/mutableStateOf/remember/rememberUpdatedState/setValue）、ui（Alignment/Modifier/Dp/LocalDensity/graphicsLayer/AndroidView）、Media3（Player/CueGroup/UnstableApi/AspectRatioFrameLayout/CaptionStyleCompat/PlayerView/SubtitleView）、domain（ResolvedSubtitleStyle/SubtitleEdgeType）、ui.theme（AppComponentTokens/MediaOverlayTokens/Motion）与同包 SubtitleSafeAreaPolicy、subtitleViewFractionalTextSize
-[OUTPUT]: 导出 internal VideoSurfaceLayer、VideoControlsScrim、VideoControlsRevealLayer、SubtitleCueSemanticsHost、SubtitleSafeAreaController、PlayerSurfaceHost 与私有 PlayerVideoSurface、SubtitleSemanticsNode
-[POS]: ui/player 的视频表面层：承载 PlayerView 生命周期与释放解绑、字幕样式与安全区比例、视频控制层遮罩（显隐经 Motion.Enter.spec 淡入与 Motion.Exit.spec 淡出）和隐藏态唤出语义层；PlayerScreenLayout 传入窗口/折叠态尺寸并刷新底栏测量高度。
+[INPUT]: 依赖 Compose foundation（layout/semantics）、runtime（Composable/DisposableEffect/SideEffect/getValue/mutableStateOf/remember/rememberUpdatedState/setValue）、ui（Alignment/Modifier/Dp/LocalDensity/AndroidView）、Media3（Player/CueGroup/UnstableApi/AspectRatioFrameLayout/CaptionStyleCompat/PlayerView/SubtitleView）、domain（ResolvedSubtitleStyle/SubtitleEdgeType）、ui.theme.AppComponentTokens与同包 SubtitleSafeAreaPolicy、subtitleViewFractionalTextSize
+[OUTPUT]: 导出 internal VideoSurfaceLayer、VideoControlsRevealLayer、SubtitleCueSemanticsHost、SubtitleSafeAreaController、PlayerSurfaceHost 与私有 PlayerVideoSurface、SubtitleSemanticsNode
+[POS]: ui/player 的视频表面层：承载 PlayerView 生命周期与释放解绑、字幕样式与安全区比例和隐藏态唤出语义层；不得叠加整屏压暗遮罩；PlayerScreenLayout 传入窗口/折叠态尺寸并刷新底栏测量高度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,7 +23,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -48,8 +43,6 @@ import androidx.media3.ui.SubtitleView
 import com.liyifan.oneframe.domain.ResolvedSubtitleStyle
 import com.liyifan.oneframe.domain.SubtitleEdgeType
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
-import com.liyifan.oneframe.ui.theme.Motion
 
 @Composable
 internal fun BoxScope.VideoControlsRevealLayer(
@@ -76,26 +69,6 @@ internal fun BoxScope.VideoControlsRevealLayer(
 }
 
 @Composable
-internal fun BoxScope.VideoControlsScrim(
-    visible: Boolean,
-    alphaProvider: () -> Float = { 1f },
-) {
-    AnimatedVisibility(
-        visible = visible,
-        modifier = Modifier.matchParentSize(),
-        enter = fadeIn(animationSpec = Motion.Enter.spec),
-        exit = fadeOut(animationSpec = Motion.Exit.spec),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MediaOverlayTokens.scrimSoft)
-                .graphicsLayer { alpha = alphaProvider().coerceIn(0f, 1f) },
-        )
-    }
-}
-
-@Composable
 internal fun BoxScope.VideoSurfaceLayer(
     player: Player,
     shouldKeepScreenOn: Boolean,
@@ -110,7 +83,6 @@ internal fun BoxScope.VideoSurfaceLayer(
     surfaceHost: PlayerSurfaceHost,
     onPlayerViewAvailable: (PlayerView?) -> Unit,
     topPaneHeight: Dp? = null,
-    controlsAlphaProvider: () -> Float = { 1f },
 ) {
     val density = LocalDensity.current
     val viewHeightPx = with(density) { viewHeight.toPx() }
@@ -145,7 +117,6 @@ internal fun BoxScope.VideoSurfaceLayer(
             onPlayerViewAvailable = onPlayerViewAvailable,
         )
     }
-    VideoControlsScrim(visible = controlsVisible, alphaProvider = controlsAlphaProvider)
 }
 
 @Composable

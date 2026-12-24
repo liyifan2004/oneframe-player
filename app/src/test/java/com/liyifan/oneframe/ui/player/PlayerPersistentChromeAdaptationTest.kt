@@ -58,7 +58,7 @@ class PlayerPersistentChromeAdaptationTest {
                 assertTrue("有正圆角必须走圆角裁切：${case.radius}", treatment is SeekBarCornerTreatment.ScreenCornerClip)
                 assertEquals(case.radius, (treatment as SeekBarCornerTreatment.ScreenCornerClip).cornerRadius)
                 assertEquals(case.radius, resolveSeekBarCornerClipRadius(treatment, expansionFraction = 0f))
-                assertEquals(case.radius!! / 2f, resolveSeekBarCornerClipRadius(treatment, expansionFraction = 0.5f))
+                assertEquals(0.dp, resolveSeekBarCornerClipRadius(treatment, expansionFraction = 0.5f))
                 assertEquals(0.dp, resolveSeekBarCornerClipRadius(treatment, expansionFraction = 1f))
                 assertEquals(0.dp, resolveSeekBarCollapsedEndInset(treatment, expansionFraction = 0f))
                 assertEquals(0f, resolveSeekBarEndpointMarkerAlpha(treatment, expansionFraction = 0f), 0f)
@@ -84,7 +84,7 @@ class PlayerPersistentChromeAdaptationTest {
     }
 
     @Test
-    fun persistentTitleUsesSmallerDimmedTypographyWhileExpandedRestoresDisplayStyle() {
+    fun persistentTitleUsesSmallerDimmedTypographyWhileExpandedUses17spAndContinuousInterpolation() {
         val persistent = resolvePlayerTitleTypography(controlsVisible = false)
         assertEquals(AppTextStyles.item.fontSize, persistent.titleStyle.fontSize)
         assertEquals(15.sp, persistent.titleStyle.fontSize)
@@ -95,12 +95,28 @@ class PlayerPersistentChromeAdaptationTest {
         assertEquals(0.45f, persistent.pathAlpha, 0.0001f)
 
         val expanded = resolvePlayerTitleTypography(controlsVisible = true)
-        assertEquals(AppTextStyles.display.fontSize, expanded.titleStyle.fontSize)
-        assertEquals(28.sp, expanded.titleStyle.fontSize)
+        assertEquals(AppTextStyles.heading.fontSize, expanded.titleStyle.fontSize)
+        assertEquals(17.sp, expanded.titleStyle.fontSize)
+        assertTrue("呼出态标题字号必须落在 16–18sp", expanded.titleStyle.fontSize.value in 16f..18f)
+        assertTrue("呼出态标题不得回到 28sp display", expanded.titleStyle.fontSize.value < 28f)
         assertEquals(AppTextStyles.caption.fontSize, expanded.pathStyle.fontSize)
         assertEquals(1f, expanded.titleAlpha, 0f)
         assertEquals(MediaOverlayTokens.overlayText.alpha, expanded.pathAlpha, 0.0001f)
         assertTrue(expanded.pathAlpha in 0.87f..0.89f)
+
+        val start = resolveAnimatedPlayerTitleTypography(0f)
+        val middle = resolveAnimatedPlayerTitleTypography(0.5f)
+        val end = resolveAnimatedPlayerTitleTypography(1f)
+        assertEquals(persistent.titleStyle.fontSize, start.titleStyle.fontSize)
+        assertEquals(expanded.titleStyle.fontSize, end.titleStyle.fontSize)
+        assertEquals(persistent.titleAlpha, start.titleAlpha, 0.0001f)
+        assertEquals(expanded.titleAlpha, end.titleAlpha, 0.0001f)
+        assertEquals(persistent.pathAlpha, start.pathAlpha, 0.0001f)
+        assertEquals(expanded.pathAlpha, end.pathAlpha, 0.0001f)
+        assertTrue("中间态字号连续插值在 15–17sp 之间", middle.titleStyle.fontSize.value in 15f..17f)
+        assertTrue(middle.titleStyle.fontSize.value > 15f && middle.titleStyle.fontSize.value < 17f)
+        assertTrue(middle.titleAlpha > PERSISTENT_TITLE_ALPHA && middle.titleAlpha < 1f)
+        assertTrue(middle.pathAlpha > PERSISTENT_PATH_ALPHA && middle.pathAlpha < MediaOverlayTokens.overlayText.alpha)
     }
 
     @Test
@@ -136,24 +152,41 @@ class PlayerPersistentChromeAdaptationTest {
     }
 
     @Test
-    fun persistentTitleHostUsesCompactTypographyAndTopBarKeepsExpandedDefaults() {
+    fun persistentTitleHostUsesCompactTypographyAndUnifiedElementTransition() {
         val persistent = source("ui/player/PlayerPersistentChrome.kt")
+        val persistentTokens = listOf(
+            "resolvePlayerTitleTypography(controlsVisible = false)",
+            "withOverlayAlpha(typography.titleAlpha)",
+            "withOverlayAlpha(typography.pathAlpha)",
+            "LocalPlayerTitleTypography provides typography",
+            "titleStyle = AppTextStyles.heading",
+            "resolveAnimatedPlayerTitleTypography(",
+            "pathStyle = AppTextStyles.caption",
+            "titleAlpha = 1f",
+        )
         assertTrue(
-            "常驻标题按常驻态排版设置小字号与低不透明度",
-            persistent.contains("resolvePlayerTitleTypography(controlsVisible = false)") &&
-                persistent.contains("withOverlayAlpha(typography.titleAlpha)") &&
-                persistent.contains("withOverlayAlpha(typography.pathAlpha)") &&
-                persistent.contains("LocalPlayerTitleTypography provides typography") &&
-                persistent.contains("titleStyle = AppTextStyles.display") &&
-                persistent.contains("pathStyle = AppTextStyles.caption") &&
-                persistent.contains("titleAlpha = 1f"),
+            "常驻标题按常驻态排版设置小字号与低不透明度，呼出态为 heading 17sp 且无整宽阴影：缺少 ${persistentTokens.filterNot(persistent::contains)}",
+            persistentTokens.all(persistent::contains) &&
+                !persistent.contains("PersistentTitleScrimStops") &&
+                !persistent.contains("TopBarScrimStops"),
         )
         val titleHeader = source("ui/player/PlayerTopBarControls.kt")
         assertTrue(
-            "呼出控件态顶栏默认使用 ExpandedPlayerTitleTypography 并消费注入排版",
+            "顶栏消费注入排版并支持按呼出分数连续过渡同一标题元素",
             titleHeader.contains("LocalPlayerTitleTypography.current") &&
                 titleHeader.contains("style = typography.titleStyle") &&
                 titleHeader.contains("style = typography.pathStyle") &&
+                titleHeader.contains("titleExpansionFraction") &&
+                titleHeader.contains("resolveAnimatedPlayerTitleTypography"),
+        )
+        val overlays = source("ui/player/PlayerOverlays.kt")
+        val layout = source("ui/player/PlayerScreenLayout.kt")
+        assertTrue(
+            "常驻与呼出标题由 PlayerTopBarOverlay 同一元素经动画分数驱动，不再分裂为两套标题层",
+            overlays.contains("LocalPlayerPersistentTitle.current") &&
+                overlays.contains("titleExpansionFraction") &&
+                overlays.contains("PlayerTopBarTransitionState(") &&
+                !layout.contains("PersistentChromeHost(") &&
                 persistent.contains("ExpandedPlayerTitleTypography"),
         )
     }
