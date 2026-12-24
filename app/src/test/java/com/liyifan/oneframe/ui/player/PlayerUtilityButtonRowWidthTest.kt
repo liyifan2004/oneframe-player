@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、Context、Configuration、Locale、androidx.test.core.app.ApplicationProvider、Compose runtime（Composable、CompositionLocalProvider、LocalContext/LocalConfiguration/LocalResources）、Compose foundation（Box、width、fillMaxWidth）、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、onNode、getUnclippedBoundsInRoot、assertIsDisplayed、performTouchInput、swipeLeft、longClick、SemanticsMatcher）、Compose ui SemanticsProperties、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、ui.player.PlayerBottomControlsLive 与测试规则 DebugVariantComposeUiRule、formatPlaybackSpeed、playerUtilityButtonDescription、R.string.player_* 资源与 JUnit RuleChain
-[OUTPUT]: 导出 PlayerUtilityButtonRowWidthTest（320dp/1.0×、320dp/1.5×、400dp/1.5× 下六个高频入口首屏可见且按队列/音轨字幕/倍速/定时/锁定/音量顺序排列、每按钮热区 ≥48dp、滚动区内滑动后固定入口不位移、长按播放队列显示说明气泡，4 个用例）
+[OUTPUT]: 导出 PlayerUtilityButtonRowWidthTest（320dp/1.0×、320dp/1.5×、400dp/1.5× 下五个高频入口首屏可见且按队列/倍速/定时/锁定/音量顺序排列、每按钮热区 ≥48dp、滚动区内滑动后固定入口不位移、长按播放队列显示说明气泡，4 个用例）
 [POS]: test/ui/player 的底栏工具行窄屏与长按说明 Robolectric + Compose 渲染测试。经真实 PlayerBottomControlsLive 渲染固定首屏区与滚动区，按 getUnclippedBoundsInRoot 测量每个按钮宽高与排列顺序；滚动区存在时左滑验证固定入口不被滚出。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -76,7 +76,6 @@ class PlayerUtilityButtonRowWidthTest {
         val speedLabel = formatPlaybackSpeed(1f)
         return listOf(
             context.getString(R.string.player_playback_queue),
-            context.getString(R.string.player_tracks_and_subtitles),
             playerUtilityButtonDescription(
                 context.getString(R.string.player_playback_speed),
                 speedLabel,
@@ -160,7 +159,7 @@ class PlayerUtilityButtonRowWidthTest {
                 bound.left >= 0.dp && bound.right <= containerWidthDp.dp + 0.5.dp,
             )
         }
-        // 依次验证渲染顺序为：队列、音轨/字幕、倍速、定时、锁定、音量（同一行从左到右，换行后下一行在下方）。
+        // 依次验证渲染顺序为：队列、倍速、定时、锁定、音量（同一行从左到右，换行后下一行在下方）。
         bounds.zipWithNext().forEachIndexed { index, (first, second) ->
             val sameRowAfter = kotlin.math.abs(first.top.value - second.top.value) < 0.1f &&
                 second.left.value > first.left.value + 0.1f
@@ -178,7 +177,7 @@ class PlayerUtilityButtonRowWidthTest {
         val descriptions = renderControls(Locale.SIMPLIFIED_CHINESE, fontScale = 1f, containerWidthDp = 320f)
         assertTrue(
             "默认中文资源应解析为中文按钮描述",
-            descriptions.first() == "播放队列" && descriptions[1] == "音轨与字幕",
+            descriptions.first() == "播放队列" && descriptions[1].startsWith("播放速度"),
         )
         assertPinnedEntryPointsVisible(descriptions, 320f, "320dp/1.0×")
     }

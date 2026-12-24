@@ -477,27 +477,27 @@ class PlayerEleventhRoundStructureTest {
     fun settingsPanelIsSingleLayerWithoutSecondarySheetNavigation() {
         val actions = source("ui/player/PlayerScreenActions.kt")
         assertTrue(
-            "播放设置面板仅当前倍速入口可先关旧再开倍速专属面板，其余项不得切换到二级弹页",
+            "播放设置面板仅当前倍速与音轨字幕入口可先关旧再开对应弹层，其余项不得切换到其他弹层",
             actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.SPEED)") &&
+                actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.TRACKS)") &&
                 !actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.SETTINGS)") &&
                 !actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.VOLUME)") &&
                 !actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.TIMER)") &&
-                !actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.TRACKS)") &&
                 !actions.contains("switchSheetAfterCurrentCloses(PlayerSheet.QUEUE)") &&
                 !actions.contains("openBrightnessSheetFromSettings") &&
                 !actions.contains("openTimerSheetFromSettings"),
         )
         assertTrue(
-            "播放设置面板不再保留音轨/队列的二级入口",
+            "播放设置面板不再保留队列的二级入口，音轨字幕入口直接复用 openTracksSheet",
             !actions.contains("openTracksSheetFromSettings") &&
                 !actions.contains("openQueueSheetFromSettings"),
         )
         val settings = source("ui/player/PlayerSettingsSheet.kt")
         assertTrue(
-            "播放设置面板单层滚动且不再保留定时/音轨/队列/亮度二级入口",
+            "播放设置面板单层滚动并承载音轨字幕入口，不再保留定时/队列/亮度二级入口",
             settings.contains("verticalScroll(rememberScrollState())") &&
+                settings.contains("onTracksClick") &&
                 !settings.contains("onTimerClick") &&
-                !settings.contains("onTracksClick") &&
                 !settings.contains("onQueueClick") &&
                 !settings.contains("onBrightnessClick"),
         )

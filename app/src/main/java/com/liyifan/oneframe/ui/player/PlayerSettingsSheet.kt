@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、布局、IntrinsicSize、rememberScrollState、selectableGroup、verticalScroll）、Material3（Icon、Text）、runtime（Composable、getValue、mutableStateOf、rememberSaveable、setValue）、ui.res.stringResource、ui.semantics（heading、semantics、stateDescription）、ui.graphics（RectangleShape、graphicsLayer）、R.string 的 player_settings_*、player_follow_system_brightness、player_*、settings_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、RotationTransition、SpeedApplyScope）、ui.components（AppButton、AppButtonVariant、AppCard、AppClickableSurface、AppSlider、AppSliderOptions、AppSwitch、ChoiceChip）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppRadii、AppSpacing、AppTextStyles、Spacing、appDesignPalette、tabular）与同包 PlayerSpeedSection、PlayerGestureSection、PlayerToolsSection、AbRepeatSection、MediaInfoSection、PlayerResizeModes、shouldShowPlayerResizeSetting、isExternalMediaId、formatBrightnessPercent、PlayerTechInfoState
-[OUTPUT]: 导出 PlayerSettingsSheetContent（单层内联播放设置面板）、PlayerSettingsState、PlayerSettingsCallbacks、PlayerSheetSectionTitle，以及 internal 行组件 PlayerSettingsSection/PlayerSettingsDivider/PlayerSettingsRowFrame/PlayerSettingsSwitchRow/PlayerSettingsSliderRow/PlayerSettingsSegmentedRow；媒体工具与手势分区分别由同目录 PlayerSettingsTools.kt 与 PlayerSettingsGestureSection.kt 提供
-[POS]: ui/player 的唯一播放设置面板。分区顺序为播放速度、画面、手势、其他、媒体工具、媒体信息与 A-B 循环；播放速度分区只保留当前倍速入口、倍速生效范围与保持音高，点击当前倍速进入倍速专属面板；开关、分段芯片与滑杆分别承担布尔、枚举与连续值；每行经统一行容器 PlayerSettingsRowFrame 渲染左侧标题 + 说明、可选行尾值、右侧控件或下方控件与 16/12 内边距、hairline 分隔；亮度改为面板内滑杆并在其下提供跟随系统亮度入口（AppButton Ghost 调用 onFollowSystemBrightness），音轨字幕/播放队列/定时停止只保留底部入口；媒体工具分区见 PlayerSettingsTools.kt，手势分区见 PlayerSettingsGestureSection.kt。
+[OUTPUT]: 导出 PlayerSettingsSheetContent（单层内联播放设置面板）、PlayerSettingsState、PlayerSettingsCallbacks、PlayerSheetSectionTitle，以及 internal 行组件 PlayerSettingsSection/PlayerSettingsDivider/PlayerSettingsRowFrame/PlayerSettingsSwitchRow/PlayerSettingsSliderRow/PlayerSettingsSegmentedRow/PlayerSettingsSegmentedGridRow；媒体工具与手势分区分别由同目录 PlayerSettingsTools.kt 与 PlayerSettingsGestureSection.kt 提供
+[POS]: ui/player 的唯一播放设置面板。分区顺序为播放速度、音轨与字幕入口、画面、常驻显示、手势、其他、媒体工具、媒体信息与 A-B 循环；音轨与字幕入口在面板内打开音轨字幕弹层，常驻显示分区提供标题/路径常驻与进度条常驻两个开关；播放速度分区只保留当前倍速入口、倍速生效范围与保持音高，点击当前倍速进入倍速专属面板；开关、分段芯片与滑杆分别承担布尔、枚举与连续值；每行经统一行容器 PlayerSettingsRowFrame 渲染左侧标题 + 说明、可选行尾值、右侧控件或下方控件与 16/12 内边距、hairline 分隔；亮度改为面板内滑杆并在其下提供跟随系统亮度入口（AppButton Ghost 调用 onFollowSystemBrightness），播放队列与定时停止保留底部入口，音轨字幕改由本面板承载；媒体工具分区见 PlayerSettingsTools.kt，手势分区见 PlayerSettingsGestureSection.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -68,6 +68,7 @@ import com.liyifan.oneframe.ui.theme.tabular
 
 private const val BRIGHTNESS_MIN = 0.01f
 private const val BRIGHTNESS_MAX = 1f
+private const val PLAYER_SETTINGS_SEGMENT_GRID_COLUMNS = 3
 
 /** 播放设置面板的全部展示状态与回调；数据类承载组合参数，避免单函数超长参数列表。 */
 data class PlayerSettingsState(
@@ -97,7 +98,11 @@ data class PlayerSettingsCallbacks(
     val onStepSeekChange: (Boolean) -> Unit = {},
     val onLongPressSpeedEnabledChange: (Boolean) -> Unit = {},
     val onLongPressSpeedChange: (Float) -> Unit = {},
-    val onDoubleTapStepSelect: (Long) -> Unit = {},
+    val onSeekBackwardStepSelect: (Long) -> Unit = {},
+    val onSeekForwardStepSelect: (Long) -> Unit = {},
+    val onPersistentTitleChange: (Boolean) -> Unit = {},
+    val onPersistentProgressChange: (Boolean) -> Unit = {},
+    val onTracksClick: (() -> Unit)? = null,
     val onRotationTransitionSelect: (RotationTransition) -> Unit = {},
     val onResetGestureGuide: () -> Unit = {},
     val onTagsClick: (() -> Unit)? = null,
@@ -150,8 +155,14 @@ fun PlayerSettingsSheetContent(
         )
         Spacer(Modifier.height(AppSpacing.sectionGap))
         PlayerSpeedSection(currentSpeed = state.currentSpeed, settings = state.settings, callbacks = callbacks)
+        if (callbacks.onTracksClick != null) {
+            Spacer(Modifier.height(AppSpacing.sectionGap))
+            PlayerTracksSection(onTracksClick = callbacks.onTracksClick)
+        }
         Spacer(Modifier.height(AppSpacing.sectionGap))
         PlayerPictureSection(state = state, callbacks = callbacks)
+        Spacer(Modifier.height(AppSpacing.sectionGap))
+        PlayerPersistentChromeSection(state = state, callbacks = callbacks)
         Spacer(Modifier.height(AppSpacing.sectionGap))
         PlayerGestureSection(state = state, callbacks = callbacks)
         if (hasOtherRows(callbacks)) {
@@ -396,6 +407,53 @@ internal fun <T> PlayerSettingsSegmentedRow(
 }
 
 @Composable
+internal fun <T> PlayerSettingsSegmentedGridRow(
+    title: String,
+    description: String?,
+    options: List<PlayerSettingsSegment<T>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+) {
+    PlayerSettingsRowFrame(
+        title = title,
+        description = description,
+        slots = PlayerSettingsRowSlots(
+            below = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                ) {
+                    options.chunked(PLAYER_SETTINGS_SEGMENT_GRID_COLUMNS).forEach { rowOptions ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                        ) {
+                            rowOptions.forEach { option ->
+                                ChoiceChip(
+                                    text = option.label,
+                                    selected = option.value == selected,
+                                    onClick = { onSelect(option.value) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                )
+                            }
+                            repeat(PLAYER_SETTINGS_SEGMENT_GRID_COLUMNS - rowOptions.size) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            },
+        ),
+    )
+}
+
+@Composable
 private fun PlayerSettingsActionRow(
     title: String,
     description: String,
@@ -417,6 +475,39 @@ private fun PlayerSettingsActionRow(
             },
         ),
     )
+}
+
+@Composable
+private fun PlayerTracksSection(onTracksClick: () -> Unit) {
+    PlayerSettingsSection(title = stringResource(R.string.player_tracks_and_subtitles)) {
+        PlayerSettingsActionRow(
+            title = stringResource(R.string.player_settings_tracks_entry_title),
+            description = stringResource(R.string.player_settings_tracks_entry_hint),
+            onClick = onTracksClick,
+        )
+    }
+}
+
+@Composable
+private fun PlayerPersistentChromeSection(
+    state: PlayerSettingsState,
+    callbacks: PlayerSettingsCallbacks,
+) {
+    PlayerSettingsSection(title = stringResource(R.string.player_settings_section_persistent)) {
+        PlayerSettingsSwitchRow(
+            title = stringResource(R.string.player_settings_persistent_title_title),
+            description = stringResource(R.string.player_settings_persistent_title_hint),
+            checked = state.settings.persistentPlayerTitle,
+            onCheckedChange = callbacks.onPersistentTitleChange,
+        )
+        PlayerSettingsDivider()
+        PlayerSettingsSwitchRow(
+            title = stringResource(R.string.player_settings_persistent_progress_title),
+            description = stringResource(R.string.player_settings_persistent_progress_hint),
+            checked = state.settings.persistentPlayerProgress,
+            onCheckedChange = callbacks.onPersistentProgressChange,
+        )
+    }
 }
 
 @Composable
