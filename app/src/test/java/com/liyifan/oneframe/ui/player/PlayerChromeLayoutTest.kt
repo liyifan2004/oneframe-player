@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、android.content.pm.ActivityInfo、ui.graphics.Color?（无）、testing.KotlinSourceScanner、ui.player 纯规则（PlayerChromeOrientation、playerChromeMetrics、resolvePlayerChromeOrientation、shouldUseLandscapeControlStrip、resolvePlayerCalloutHeights、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、resolveSeekBarCornerClipRadius、resolvePlayerTitleTypography、resolveAnimatedPlayerTitleTypography 等）与 ui.theme（AppComponentTokens、AppIconSize、MediaOverlayTokens）
-[OUTPUT]: 导出 PlayerChromeLayoutTest（横竖屏独立度量、呼出控件高度占比上限、全屏可回竖屏、常驻进度条圆角贴合与兜底、标题字号与不透明度、极弱渐变与无整屏压暗、统一图标尺寸、横屏中线居中与底栏贴底，8 个用例）
+[INPUT]: 依赖 JUnit 4、android.content.pm.ActivityInfo、ui.graphics.Color?（无）、testing.KotlinSourceScanner、ui.player 纯规则（PlayerChromeOrientation、playerChromeMetrics、resolvePlayerChromeOrientation、shouldUseLandscapeControlStrip、resolvePlayerCalloutHeights、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、resolveSeekBarCornerTreatment、resolveSeekBarCollapsedEndInset、resolvePlayerTitleTypography、resolveAnimatedPlayerTitleTypography 等）与 ui.theme（AppComponentTokens、AppIconSize、MediaOverlayTokens）
+[OUTPUT]: 导出 PlayerChromeLayoutTest（横竖屏独立度量、呼出控件高度占比上限、全屏可回竖屏、常驻进度条两端内缩屏幕圆角安全区与兜底、标题字号与不透明度、极弱渐变与无整屏压暗、锁定图标 16dp 光学修正、横屏中线居中与底栏贴底、单行工具行等比缩放，9 个用例）
 [POS]: test/ui/player 的 G1 布局批次回归门禁，覆盖 F-01/F-08/F-10/F-12/F-13/F-14/F-15/F-16/F-17/F-18/F-22。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -131,36 +131,52 @@ class PlayerChromeLayoutTest {
     }
 
     @Test
-    fun persistentSeekBarCornersMatchScreenEdgesAndKeepFallback() {
+    fun persistentSeekBarEndsStayInsideScreenCornerSafeAreaInBothOrientations() {
         val layers = source("ui/player/PlayerScreenControlLayers.kt")
         assertTrue(
-            "底部控制层内边距随展开分数缩放，常驻细条贴底横贯全宽让真实屏幕圆角裁切与屏幕重合",
-            layers.contains("rememberSeekBarCornerAdaptation()") &&
-                layers.contains("playerBottomChromeInsets(insetExpansion)") &&
-                layers.contains("SeekBarCornerTreatment.ScreenCornerClip") &&
+            "底部控制层常驻态保留导航栏与横向开孔安全区，不再把细条贴到屏幕边缘裁切",
+            layers.contains("playerBottomChromeInsets(AlwaysExpandedChromeExpansion)") &&
                 layers.contains("navigationBars.getBottom(density) * fraction") &&
                 layers.contains("horizontalCutout.getLeft(density, layoutDirection)") &&
-                layers.contains("BottomBarScrimStops"),
+                layers.contains("BottomBarScrimStops") &&
+                !layers.contains("SeekBarCornerTreatment.ScreenCornerClip"),
         )
+        // 竖屏与横屏共用同一两端内缩规则：内缩量大于圆角半径，两种方向下端点都在屏幕可见范围内。
+        listOf(PlayerChromeOrientation.Portrait, PlayerChromeOrientation.Landscape).forEach { orientation ->
+            assertTrue("${orientation.name} 必须共用底部控制层装配", playerChromeMetrics(orientation).horizontalPadding.value > 0f)
+        }
         val corner = source("ui/player/PlayerSeekBarCornerTreatment.kt")
         assertTrue(
-            "圆角裁切只在完全收起时生效，展开后取消裁切避免屏幕内出现奇怪弧线",
-            corner.contains("resolveSeekBarCornerClipRadius(") &&
-                corner.contains("if (expansionFraction <= CORNER_CLIP_EXPANSION_EPSILON) clip.cornerRadius else Spacing.none") &&
-                corner.contains("class BottomCornerClipShape") &&
-                corner.contains("rememberScreenBottomCornerRadiusDp()"),
+            "常驻细条始终内缩到屏幕圆角安全区并绘制圆头收尾，不再使用屏幕边缘裁切形状",
+            corner.contains("resolveSeekBarCornerTreatment(") &&
+                corner.contains("resolveSeekBarCollapsedEndInset(") &&
+                corner.contains("resolveSeekBarEndpointMarkerAlpha(") &&
+                corner.contains("rememberScreenBottomCornerRadiusDp()") &&
+                !corner.contains("BottomCornerClipShape") &&
+                !corner.contains("shape = clipShape"),
         )
-        val clipTreatment = resolveSeekBarCornerTreatment(36.dp)
-        assertEquals(36.dp, resolveSeekBarCornerClipRadius(clipTreatment, expansionFraction = 0f))
-        assertEquals(0.dp, resolveSeekBarCornerClipRadius(clipTreatment, expansionFraction = 0.01f))
+        val styled = resolveSeekBarCornerTreatment(36.dp)
+        assertEquals(40.dp, styled.collapsedEndInset)
+        assertEquals(40.dp, resolveSeekBarCollapsedEndInset(styled, expansionFraction = 0f))
+        assertEquals(0.dp, resolveSeekBarCollapsedEndInset(styled, expansionFraction = 1f))
+        val floatDensityBarWidthDp = 400f
+        assertTrue(
+            "400dp 竖屏下两端内缩后轨道仍有可见长度",
+            floatDensityBarWidthDp - 2 * styled.collapsedEndInset.value > 0f,
+        )
+        val landscapeWidthDp = 800f
+        assertTrue(
+            "800dp 横屏下两端内缩后轨道仍有可见长度",
+            landscapeWidthDp - 2 * styled.collapsedEndInset.value > 0f,
+        )
         val fallback = resolveSeekBarCornerTreatment(null)
-        assertTrue(fallback is SeekBarCornerTreatment.ShortenedEnds)
+        assertEquals(16.dp, fallback.collapsedEndInset)
         assertEquals(16.dp, resolveSeekBarCollapsedEndInset(fallback, expansionFraction = 0f))
-        assertEquals(1f, resolveSeekBarEndpointMarkerAlpha(fallback, expansionFraction = 0f), 0f)
+        assertEquals(1f, resolveSeekBarEndpointMarkerAlpha(expansionFraction = 0f), 0f)
         val chrome = source("ui/player/PlayerBottomChrome.kt")
         assertTrue(
-            "唯一进度条继续接线圆角裁切与兜底端点样式",
-            chrome.contains("seekBarScreenCornerClip(cornerAdaptation, expansion)") &&
+            "唯一进度条继续接线圆角安全区内缩与端点样式",
+            chrome.contains("seekBarScreenCornerClip") == false &&
                 chrome.contains("LocalSeekBarCollapsedEndStyle provides collapsedEndStyle"),
         )
     }
@@ -225,8 +241,10 @@ class PlayerChromeLayoutTest {
     }
 
     @Test
-    fun lockIconAndUtilityIconsShareOneOpticalSize() {
+    fun lockIconUsesOpticalCorrectionToMatchUtilityIconWeight() {
         assertEquals(AppIconSize.s18, PLAYER_UTILITY_ICON_SIZE)
+        assertEquals(AppIconSize.s16, PLAYER_LOCK_ICON_SIZE)
+        assertTrue("锁定图标光学修正必须小于常规工具图标", PLAYER_LOCK_ICON_SIZE < PLAYER_UTILITY_ICON_SIZE)
         val controls = source("ui/player/PlayerControls.kt")
         assertTrue(
             "底栏纯图标与带文字工具按钮统一引用 PLAYER_UTILITY_ICON_SIZE",
@@ -236,7 +254,11 @@ class PlayerChromeLayoutTest {
         val lock = source("ui/player/PlayerLockOverlay.kt")
         val entry = lock.substringAfter("internal fun PlayerLockEntryButton")
             .substringBefore("internal fun BoxScope.PlayerLockOverlay")
-        assertTrue("锁定入口与其他工具图标使用同一尺寸常量", entry.contains("PLAYER_UTILITY_ICON_SIZE"))
+        assertTrue(
+            "锁定入口经 PLAYER_LOCK_ICON_SIZE 光学修正，不再与 18dp 工具图标同尺寸",
+            entry.contains("Modifier.size(PLAYER_LOCK_ICON_SIZE)") &&
+                !entry.contains("PLAYER_UTILITY_ICON_SIZE"),
+        )
         val portrait = playerChromeMetrics(PlayerChromeOrientation.Portrait)
         val landscape = playerChromeMetrics(PlayerChromeOrientation.Landscape)
         assertEquals(portrait.horizontalPadding, landscape.horizontalPadding)
@@ -299,7 +321,13 @@ class PlayerChromeLayoutTest {
             "底栏工具行取消横向滚动区，绝不隐藏任何按钮",
             bottomChrome.contains("horizontalScroll(") || bottomChrome.contains("scrollableContent"),
         )
-        assertTrue("底栏工具行改用 FlowRow 换行", bottomChrome.contains("FlowRow("))
+        assertTrue(
+            "底栏工具行改为单行布局，放不下时等比缩小绝不换行",
+            !bottomChrome.contains("FlowRow(") &&
+                bottomChrome.contains("Layout(") &&
+                bottomChrome.contains("scaleX = scale") &&
+                bottomChrome.contains("scaleY = scale"),
+        )
         assertTrue(
             "底栏根节点挂手势屏障消费指针事件，阻止横向滑动触发视频进度/亮度/音量手势",
             controls.contains("playerBottomControlsGestureShield()") &&

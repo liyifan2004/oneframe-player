@@ -57,11 +57,12 @@ class PlayerRound22StructureTest {
             .substringBefore("BoxWithConstraints(")
         val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
         assertTrue(
-            "底栏工具按钮行经 PlayerUtilityButtonRow 以 Arrangement.spacedBy(AppSpacing.controlGap) 统一间距",
+            "底栏工具按钮行经 PlayerUtilityButtonRow 单行排列并以紧凑 4dp 间距布局，不再用 Spacer 或换行 FlowRow",
             utilityButtons.contains("PlayerIconUtilityButton(") &&
                 !utilityButtons.contains("Spacer(") &&
-                bottomChrome.contains("Arrangement.spacedBy(") &&
-                bottomChrome.contains("AppSpacing.controlGap"),
+                bottomChrome.contains("PlayerUtilityButtonRow") &&
+                bottomChrome.contains("spacing: Dp = Spacing.s4") &&
+                !bottomChrome.contains("FlowRow("),
         )
     }
 

@@ -53,7 +53,7 @@ members:
   PlayerReenterUrlSubmitPolicyTest.kt: 重新输入链接弹窗 IME 完成提交判定纯规则（合法 HTTPS 提交、空/不安全/缺主机/格式错误给出具体错误）、非法保留焦点并 error 播报、校验错误输入框 mergeDescendants polite liveRegion 与弹窗窗口 LocalFocusManager 经 text lambda/holder 下沉源码门禁（3 个用例）
   PlayerRecordingPrefsPolicyTest.kt: 录屏结果 HUD 异步去重纯规则（等待异步偏好读取、同 id 只提示一次）、API 26–28 内部声音不支持与权限拒绝提示改 AppConfirmSheet 及调用点 rememberFocusReturnOnDismiss 焦点归还源码门禁、麦克风权限与选择/被拒流程彻底移除门禁、版本提示弹窗焦点归还接入调用方可见主播放键（无 0dp focusTarget 锚点）门禁、player_recording_prefs 仅记录 last_shown_result_id 且读写下沉 IO、初始 saveable 不读盘与 DeferredSharedPreferences 惰性获取源码门禁（5 个用例）
   PlayerRecordingShareTest.kt: 录屏完成下一步分享门禁（保存结果可分享纯规则、结果 shareUris 透传与 FileProvider 路径、结果分流纯规则、全局 AppNotice 分享动作与失败 DANGER 提示接线、多分段 ACTION_SEND_MULTIPLE 与应用内主动启动守卫、中英分享资源，6 个用例）
-  PlayerFourteenthRoundStructureTest.kt: 第十四轮复验结构门禁与纯规则（PlaybackServiceSyncGate 回前台/开播重建与去重及仅 sync 成功提交、弹层窗口默认参数 AppNoticeHost 与播放页无自建 Snackbar 宿主、锁定捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距含录屏通知缺失 AppBottomSheet 纵向按钮与录屏版本提示改 AppConfirmSheet、底栏工具行 8dp 间距与带渐隐提示的横向滚动区分、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 计入标题/目录/字体倍率与歌词行数、横屏中心控制组水平内边距，7 个用例）
+  PlayerFourteenthRoundStructureTest.kt: 第十四轮复验结构门禁与纯规则（PlaybackServiceSyncGate 回前台/开播重建与去重及仅 sync 成功提交、弹层窗口默认参数 AppNoticeHost 与播放页无自建 Snackbar 宿主、锁定捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距含录屏通知缺失 AppBottomSheet 纵向按钮与录屏版本提示改 AppConfirmSheet、底栏工具行压缩 4dp 间距单行等比缩放且无换行与横向滚动、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 计入标题/目录/字体倍率与歌词行数、横屏中心控制组水平内边距，7 个用例）
   PlayerFifteenthRoundStructureTest.kt: 第十五轮复验结构门禁与纯规则（底栏高度非快照持有器布局期读取、PlaybackServiceSyncGate 决策只读成功提交失败重试、播放器动效统一引用 Motion token（布局展开 Motion.medium、控制层 Motion.short/micro、叠加层 Enter/Exit 与 short/microSpring）且禁止 tween/MotionDuration/MotionEasing/MotionSpring/SpringSpec(/CubicBezierEasing(/scaleIn/scaleOut、播放器对话框改 AppBottomSheet/AppConfirmSheet 且删除 legacy 外观覆盖、非破坏性关闭无痕与关闭定时不误用破坏样式、错误视图使用中性表面 token 且不暴露 errorContainerColor/onErrorContainer，5 个用例）
   PlayerCapturePendingPublishTest.kt: 第十五轮截图 MediaStore 发布回归（shouldPublishCapturedMediaStoreEntry 仅在 update 影响行数 >0 时成功，resolver.update 返回值校验后成功、失败记录 AppLog 并删除占位条目的源码门禁，2 个用例）
   PlayerFifteenthRoundMediaActionsTest.kt: 第十五轮复验媒体动作结构门禁（file:// 分享/外部打开改 suspend 并在 IO 转换 MediaStore 且无 runBlocking、后台暂停经 consumeForPauseSuppression 消费短窗口抑制与跨包共享单例及 pauseSuppression 透传、playback 不反向依赖 ui 包，3 个用例）
@@ -63,7 +63,7 @@ members:
   PlayerRound21StructureTest.kt: 第二十一轮验收结构门禁与纯规则（移除当前媒体弹窗 removing 状态/禁用按钮/失败恢复/ViewModel mediaRemovalState 派生与在途去重、移除当前媒体经可逆移除路径执行、播放器可见分隔符模板化、录屏弹窗焦点经调用点 rememberFocusReturnOnDismiss 归还可见主播放键无 0dp 锚点、服务销毁仅在无活跃持有者时清理共享会话、配置重建内存设置构造启动状态与 buildStartupContentState(appearance, fontScale, systemDark) 纯规则，5 个用例）
   BackgroundPlaybackNotificationPromptTest.kt: 后台播放通知权限引导纯规则与接线门禁（shouldMark 仅在 Android 13+ 未授权为真、进程级标记 consume 一次、待引导键经 AppPreferences 异步持久化并在前台恢复消费或用户响应后清除、挂件 PLAY_CURRENT/PLAY_TARGET 与快速设置磁贴在启动播放前调用 markIfNeeded、MainActivity 挂载 BackgroundPlaybackNotificationPromptEffect 按权限缺失展示且复用既有弹窗文案与进程级互斥，5 个用例）
   PlayerGestureHostRulesTest.kt: 手势宿主纯规则单元测试（前 5 次临时倍速引导可见与首用判定、相对位移夹取到时长或非负下限，2 个用例）
-  PlayerUtilityButtonRowWidthTest.kt: 320dp/400dp 底栏工具行固定首屏区与长按说明 Robolectric + Compose 测试（320dp 1.0×/1.5× 与 400dp 1.5× 下队列/音轨字幕/倍速/定时/锁定五个固定入口首屏可见且热区 ≥48dp、顺序正确，滚动低频区左滑不使固定入口位移，长按播放队列显示说明气泡，队列拖放目标下标纯规则，5 个用例）
+  PlayerUtilityButtonRowWidthTest.kt: 320dp/400dp 底栏工具行固定首屏区与长按说明 Robolectric + Compose 测试（320dp 1.0×/1.5× 与 400dp 1.5× 下队列/倍速/定时/锁定/音量五个固定入口首屏可见且热区 ≥48dp、顺序正确，滚动低频区左滑不使固定入口位移，长按播放队列显示说明气泡，队列拖放目标下标纯规则，5 个用例）
   PlayerGestureHudTest.kt: 手势 HUD 纯展示 Robolectric + Compose UI 测试（位移累计 U+2212 负号与正号格式及不可见隐藏、位移 HUD 不声明 liveRegion、临时倍速一位小数、锁定倍速胶囊显隐与点击取消回调、提示文案取资源、纯格式化函数，7 个用例）
   PlayerGestureFixRegressionTest.kt: 手势与播放页缺陷修复回归测试（离开位移相位单次播报、手势位移绕过旧 HUD 与位移 HUD 无 liveRegion 源码门禁、媒体条目变化重置引擎解除锁定、锁定期间保持音高沿用实际倍速、锁定完成相位圆环可见性、窗口尺寸变化重跑方向效果源码门禁，6 个用例）
   PlayerSpeedGuideOverlayTest.kt: 临时倍速引导浮层 Robolectric + Compose UI 测试（不可见不渲染、可见后显示资源文案并在约 2 秒后隐藏、firstTime 停留约 3 秒、系统动画时长缩放为 0 时禁用箭头微动画，4 个用例）
@@ -75,10 +75,11 @@ members:
   PlayerSpeedSheetTest.kt: 倍速专属面板交互测试（滑杆按下后连续拖动实时预览并吸附到 0.05、−/+ 每次 ±0.05 且长按连续加速、常用档位点击即选且高亮、面板不展开其他播放设置项、倍速入口只打开倍速弹层而不打开播放设置，5 个用例）
   PlayerSettingsBatchG2bTest.kt: G2b 批量反馈回归测试（播放设置承载音轨字幕入口且底栏无字幕图标、快退/快进步长双分段行与中心控制按钮显示及跳转一致、常驻标题与常驻进度条开关在播放设置生效且软件设置不重复、双击与按钮共源步长源码门禁，4 个用例）
   PlayerSettingsRowContainerGateTest.kt: 播放设置行容器门禁（播放设置行只在面板文件声明；全部行必须走 PlayerSettingsRowFrame，未走容器的行必须为空集，2 个用例）
-  PlayerPersistentChromeAdaptationTest.kt: 常驻进度条圆角适配与常驻标题弱化纯规则与源码门禁（底部圆角像素取最大正半径与非法输入、圆角可用走裁切/不可用走缩短的路径参数化、兜底 16dp 缩短量与 2dp 端点圆点及淡出、常驻 item 15sp/0.60/0.45 与呼出 heading 17sp/1.0/0.88 两态字号与不透明度及连续插值、圆角仅完全收起裁切、裁切形状/端点绘制/同一标题元素过渡接线，8 个用例）
+  PlayerPersistentChromeAdaptationTest.kt: 常驻进度条圆角安全区适配与常驻标题弱化纯规则与源码门禁（底部圆角像素取最大正半径与非法输入、圆角加 4dp 安全间距与兜底 16dp 的统一内缩参数化、2dp 端点圆点及淡出、常驻 item 15sp/0.60/0.45 与呼出 heading 17sp/1.0/0.88 两态字号与不透明度及连续插值、不再使用屏幕边缘裁切形状、端点绘制与同一标题元素过渡接线，8 个用例）
   PlayerPersistentChromeRenderTest.kt: 常驻进度条与常驻标题 Robolectric + Compose 渲染测试（圆角可用与兜底模式渲染常驻进度条并切换展开分数、默认读取系统圆角路径、控制层隐藏时渲染小字号标题与含文件夹名路径，4 个用例）
   PlayerControlsTapPolicyTest.kt: 单击显隐选区与锁定默认态纯规则测试（未呼出全屏单击呼出、呼出后点工具行或进度条及其以下不收起、呼出后点进度条以上空白收起、位置未测得时不收起、闭锁图标低调不透明度与锁定默认收起状态，6 个用例）
   PlayerLockOverlayTest.kt: 锁定态图标与解除锁定 Robolectric + Compose UI 测试（默认只显示低调闭锁图标、单击图标展开屏幕已锁定提示与解锁按钮、单击其他区域收起、仅解锁按钮解除锁定，4 个用例）
-  PlayerChromeLayoutTest.kt: G1 布局批次回归门禁（横竖屏独立度量、呼出控件高度占比 ≤40% 且横屏更低、横屏全屏可回竖屏、常驻进度条圆角贴底与兜底、标题 16–18sp 与同一元素过渡、极弱渐变无整屏压暗与常驻标题无阴影、锁定与工具图标统一 18dp、横屏中线居中与底栏贴底、音量固定首屏第六位、取消横向滚动区并挂手势屏障、面板顶部露出均衡器与增益，9 个用例）
+  PlayerChromeLayoutTest.kt: G1 布局批次回归门禁（横竖屏独立度量与竖屏 4dp 工具间距、呼出控件高度占比 ≤40% 且横屏更低、横屏全屏可回竖屏、常驻进度条两端内缩屏幕圆角安全区与兜底、标题 16–18sp 与同一元素过渡、极弱渐变无整屏压暗与常驻标题无阴影、锁定图标 16dp 光学修正、横屏中线居中与底栏贴底、音量固定首屏第六位、底栏单行缩放绝不换行并挂手势屏障、面板顶部露出均衡器与增益，9 个用例）
   VolumeSheetVisibilityTest.kt: 音量面板可见性 Robolectric + Compose UI 测试（首屏可见均衡器标题与开关、>100% 时可见软件增益标识，2 个用例）
+  PlayerRegressionsA1ToA4Test.kt: A1–A4 播放器回归 Robolectric + Compose 与纯规则门禁（竖屏 320/360/400dp × 1.0/1.5/2.0 字号底栏工具行恒为单行且音量仅图标、常驻与呼出标题顶部位置一致、锁定图标 16dp 光学尺寸、常驻进度条两端内缩安全区，4 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

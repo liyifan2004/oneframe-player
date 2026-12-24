@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、ui.player 纯规则（resolveBottomCornerRadiusDp、resolveSeekBarCornerTreatment、resolveSeekBarCornerClipRadius、resolveSeekBarCollapsedEndInset、resolveSeekBarEndpointMarkerAlpha、SeekBarCornerTreatment、FallbackCornerSafeInset、resolvePlayerTitleTypography、PERSISTENT_TITLE_ALPHA、PERSISTENT_PATH_ALPHA）、ui.components.SeekBarEndpointMarkerRadius 与 ui.theme.AppTextStyles
-[OUTPUT]: 导出 PlayerPersistentChromeAdaptationTest（底部圆角像素换算与非法输入、圆角可用与不可用两条路径的参数化策略与裁切/缩短/端点标记量、常驻与呼出两态标题字号与不透明度、常驻进度条与标题接线源码门禁，8 个用例）
-[POS]: test/ui/player 的常驻进度条圆角适配与常驻标题弱化纯规则与结构门禁测试，覆盖圆角裁切与兜底缩短两条路径。
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、ui.player 纯规则（resolveBottomCornerRadiusDp、resolveSeekBarCornerTreatment、resolveSeekBarCollapsedEndInset、resolveSeekBarEndpointMarkerAlpha、SeekBarCornerTreatment、FallbackCornerSafeInset、resolvePlayerTitleTypography、PERSISTENT_TITLE_ALPHA、PERSISTENT_PATH_ALPHA）、ui.components.SeekBarEndpointMarkerRadius 与 ui.theme.AppTextStyles
+[OUTPUT]: 导出 PlayerPersistentChromeAdaptationTest（底部圆角像素换算与非法输入、圆角可用与不可用两条路径的统一安全区内缩与端点标记量、常驻与呼出两态标题字号与不透明度、常驻进度条与标题接线源码门禁，8 个用例）
+[POS]: test/ui/player 的常驻进度条圆角适配与常驻标题弱化纯规则与结构门禁测试，覆盖系统圆角安全区内缩与兜底内缩两条路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,28 +45,23 @@ class PlayerPersistentChromeAdaptationTest {
     }
 
     @Test
-    fun cornerTreatmentSelectsClipPathWhenCornerRadiusIsAvailable() {
-        val treatments = listOf(
-            ScreenCornerRadiusCase(radius = 36.dp, expectedClip = true),
-            ScreenCornerRadiusCase(radius = 24.dp, expectedClip = true),
-            ScreenCornerRadiusCase(radius = null, expectedClip = false),
-            ScreenCornerRadiusCase(radius = 0.dp, expectedClip = false),
+    fun cornerTreatmentAlwaysInsesBothEndsOutsideScreenCornerSafeArea() {
+        val cases = listOf(
+            ScreenCornerRadiusCase(radius = 36.dp, expectedInset = 40.dp),
+            ScreenCornerRadiusCase(radius = 24.dp, expectedInset = 28.dp),
+            ScreenCornerRadiusCase(radius = null, expectedInset = FallbackCornerSafeInset),
+            ScreenCornerRadiusCase(radius = 0.dp, expectedInset = FallbackCornerSafeInset),
         )
-        treatments.forEach { case ->
+        cases.forEach { case ->
             val treatment = resolveSeekBarCornerTreatment(case.radius)
-            if (case.expectedClip) {
-                assertTrue("有正圆角必须走圆角裁切：${case.radius}", treatment is SeekBarCornerTreatment.ScreenCornerClip)
-                assertEquals(case.radius, (treatment as SeekBarCornerTreatment.ScreenCornerClip).cornerRadius)
-                assertEquals(case.radius, resolveSeekBarCornerClipRadius(treatment, expansionFraction = 0f))
-                assertEquals(0.dp, resolveSeekBarCornerClipRadius(treatment, expansionFraction = 0.5f))
-                assertEquals(0.dp, resolveSeekBarCornerClipRadius(treatment, expansionFraction = 1f))
-                assertEquals(0.dp, resolveSeekBarCollapsedEndInset(treatment, expansionFraction = 0f))
-                assertEquals(0f, resolveSeekBarEndpointMarkerAlpha(treatment, expansionFraction = 0f), 0f)
-            } else {
-                assertTrue("无圆角必须走端点缩短兜底：${case.radius}", treatment is SeekBarCornerTreatment.ShortenedEnds)
-                assertEquals(FallbackCornerSafeInset, (treatment as SeekBarCornerTreatment.ShortenedEnds).inset)
-                assertNull(resolveSeekBarCornerClipRadius(treatment, expansionFraction = 0f))
-            }
+            assertEquals("收起内缩量必须落在屏幕圆角安全区内：${case.radius}", case.expectedInset, treatment.collapsedEndInset)
+            assertEquals(case.expectedInset, resolveSeekBarCollapsedEndInset(treatment, expansionFraction = 0f))
+            assertEquals(0.dp, resolveSeekBarCollapsedEndInset(treatment, expansionFraction = 1f))
+            val radius = case.radius ?: 0.dp
+            assertTrue(
+                "内缩后的端点必须落在圆角内侧：radius=$radius inset=${treatment.collapsedEndInset}",
+                treatment.collapsedEndInset > radius,
+            )
         }
     }
 
@@ -77,9 +72,9 @@ class PlayerPersistentChromeAdaptationTest {
         assertEquals(16.dp, resolveSeekBarCollapsedEndInset(treatment, expansionFraction = 0f))
         assertEquals(8.dp, resolveSeekBarCollapsedEndInset(treatment, expansionFraction = 0.5f))
         assertEquals(0.dp, resolveSeekBarCollapsedEndInset(treatment, expansionFraction = 1f))
-        assertEquals(1f, resolveSeekBarEndpointMarkerAlpha(treatment, expansionFraction = 0f), 0f)
-        assertEquals(0.5f, resolveSeekBarEndpointMarkerAlpha(treatment, expansionFraction = 0.5f), 0f)
-        assertEquals(0f, resolveSeekBarEndpointMarkerAlpha(treatment, expansionFraction = 1f), 0f)
+        assertEquals(1f, resolveSeekBarEndpointMarkerAlpha(expansionFraction = 0f), 0f)
+        assertEquals(0.5f, resolveSeekBarEndpointMarkerAlpha(expansionFraction = 0.5f), 0f)
+        assertEquals(0f, resolveSeekBarEndpointMarkerAlpha(expansionFraction = 1f), 0f)
         assertEquals(2.dp, SeekBarEndpointMarkerRadius)
     }
 
@@ -130,19 +125,20 @@ class PlayerPersistentChromeAdaptationTest {
                 corner.contains("rememberScreenBottomCornerRadiusDp("),
         )
         assertTrue(
-            "圆角裁切形状按底部两角绘制圆弧且不把半径夹取到高度一半",
-            corner.contains("class BottomCornerClipShape") &&
-                corner.contains("arcTo(") &&
-                corner.contains("size.height - 2f * radius") &&
-                !corner.contains("coerceAtMost(size.height"),
+            "常驻细条不再按屏幕边缘裁切，而是统一按圆角半径加安全间距内缩两端",
+            corner.contains("resolveSeekBarCornerTreatment(") &&
+                corner.contains("ScreenCornerSafeGap") &&
+                corner.contains("collapsedEndInset") &&
+                !corner.contains("BottomCornerClipShape") &&
+                !corner.contains("seekBarScreenCornerClip"),
         )
     }
 
     @Test
-    fun seekBarDrawsEndInsetAndEndpointMarkersOnlyForFallback() {
+    fun seekBarDrawsVisibleEndInsetAndRoundedEndpointMarkers() {
         val seekBar = source("ui/components/PlayerSeekBar.kt")
         assertTrue(
-            "常驻细条两端按 LocalSeekBarCollapsedEndStyle 内缩并在兜底模式绘制端点圆点",
+            "常驻细条两端按 LocalSeekBarCollapsedEndStyle 内缩并绘制圆头端点圆点",
             seekBar.contains("LocalSeekBarCollapsedEndStyle.current") &&
                 seekBar.contains("collapsedEndpointMarkers && expansion < 1f") &&
                 seekBar.contains("SeekBarEndpointMarkerRadius") &&
@@ -198,16 +194,16 @@ class PlayerPersistentChromeAdaptationTest {
         assertTrue(
             "唯一进度条按系统圆角选择裁切或缩短策略并把样式传给 PlayerSeekBar",
             chrome.contains("rememberSeekBarCornerAdaptation()") &&
-                chrome.contains("seekBarScreenCornerClip(cornerAdaptation, expansion)") &&
                 chrome.contains("LocalSeekBarCollapsedEndStyle provides collapsedEndStyle") &&
+                !chrome.contains("seekBarScreenCornerClip") &&
                 corner.contains("resolveSeekBarCornerTreatment(radius)") &&
-                corner.contains("resolveSeekBarCornerClipRadius(") &&
+                corner.contains("resolveSeekBarCollapsedEndInset(") &&
                 corner.contains("LocalScreenCornerRadiusOverride"),
         )
     }
 
     private data class ScreenCornerRadiusCase(
         val radius: androidx.compose.ui.unit.Dp?,
-        val expectedClip: Boolean,
+        val expectedInset: androidx.compose.ui.unit.Dp,
     )
 }

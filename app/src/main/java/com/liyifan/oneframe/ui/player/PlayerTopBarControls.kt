@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose 布局/背景/焦点/图标与文本（TextStyle）、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、MediaOverlayTokens、AppTextStyles、AppSpacing、domain.MediaType、data.MediaItemEntity、同包 canApplyPlayerOrientation、playerChromeMetrics、resolvePlayerChromeOrientation、resolveAnimatedPlayerTitleTypography 与 R.string.player_* 资源
 [OUTPUT]: 导出 TopBarOverlay、MediaItemEntity.displayDirectory、PlayerTitleHeader 与 playerTitleText/playerPathText/externalMediaDirectory 纯规则；文件内私有可组合 TopBarActionParams、TopBarActionButtons、TopBarBackButton、TopBarTitleBlock 与 overlayScrimBrush
-[POS]: ui/player 的顶栏控制层组件。TopBarOverlay 统一横竖屏标题布局与返回/全屏/画中画/设置操作行，支持操作区按呼出态淡入淡出、标题按 titleExpansionFraction 在常驻与呼出排版间连续过渡、顶部极弱渐变按 scrimAlpha 淡入淡出；全屏按钮经 canApplyPlayerOrientation 隐藏于分屏、多窗口或电视，全屏图标旋转经 animateFloatAsState 与 Motion.microSpring 快速切换；返回与操作按钮统一 48dp 触达、24dp 图标且操作行间距取 AppSpacing.controlGap；PlayerTitleHeader 为顶栏与常驻标题共用标题组件，默认呼出态为 heading 17sp 单行省略并声明 heading，副行优先取 已导入文件夹名/相对路径用 AppTextStyles.caption 单行省略；typography 可注入常驻态排版，文件夹名缺失或空白时退回仅相对路径且根目录文件与文件名相等时不重复显示副行，外部媒体回退 URI 所在目录；遮罩经 overlayScrimBrush 由 MediaOverlayTokens.scrimColors 构造并支持 alphaScale。
+[POS]: ui/player 的顶栏控制层组件。TopBarOverlay 统一横竖屏标题布局与返回/全屏/画中画/设置操作行：竖屏标题固定贴顶部安全区并在标题下方排操作行，横屏标题与操作同行，两态标题位置不随呼出上移或下移；支持操作区按呼出态淡入淡出、标题按 titleExpansionFraction 在常驻与呼出排版间连续过渡、顶部极弱渐变按 scrimAlpha 淡入淡出；全屏按钮经 canApplyPlayerOrientation 隐藏于分屏、多窗口或电视，全屏图标旋转经 animateFloatAsState 与 Motion.microSpring 快速切换；返回与操作按钮统一 48dp 触达、24dp 图标且操作行间距取 AppSpacing.controlGap；PlayerTitleHeader 为顶栏与常驻标题共用标题组件，默认呼出态为 heading 17sp 单行省略并声明 heading，副行优先取 已导入文件夹名/相对路径用 AppTextStyles.caption 单行省略；typography 可注入常驻态排版，文件夹名缺失或空白时退回仅相对路径且根目录文件与文件名相等时不重复显示副行，外部媒体回退 URI 所在目录；遮罩经 overlayScrimBrush 由 MediaOverlayTokens.scrimColors 构造并支持 alphaScale。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -219,7 +219,17 @@ fun TopBarOverlay(
         )
     val content: @Composable () -> Unit = {
         if (stackTitleBelow) {
+            // 竖屏标题固定贴顶部安全区，操作行排在标题下方：常驻与呼出两态标题位置一致，只变字号与不透明度。
             Column(modifier = containerModifier) {
+                CompositionLocalProvider(LocalPlayerTitleTypography provides (animatedTypography ?: LocalPlayerTitleTypography.current)) {
+                    TopBarTitleBlock(
+                        item = item,
+                        folderName = folderName,
+                        foreground = titleForeground,
+                        secondaryForeground = titleSecondaryForeground,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -232,15 +242,6 @@ fun TopBarOverlay(
                     )
                     Spacer(Modifier.weight(1f))
                     TopBarActionButtons(actionParams)
-                }
-                CompositionLocalProvider(LocalPlayerTitleTypography provides (animatedTypography ?: LocalPlayerTitleTypography.current)) {
-                    TopBarTitleBlock(
-                        item = item,
-                        folderName = folderName,
-                        foreground = titleForeground,
-                        secondaryForeground = titleSecondaryForeground,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
             }
         } else {

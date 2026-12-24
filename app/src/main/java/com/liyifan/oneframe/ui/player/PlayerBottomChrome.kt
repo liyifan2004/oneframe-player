@@ -1,30 +1,28 @@
 /*
-[INPUT]: 依赖 Compose foundation（Canvas、layout（Box/BoxWithConstraints/FlowRow/Row、fillMaxWidth）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment、Modifier、draw.clipToBounds、geometry、graphics.Color/ImageBitmap/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、AppSpacing、MediaOverlayTokens）、同包 PlayerSeekBarCornerTreatment（rememberSeekBarCornerAdaptation、seekBarScreenCornerClip）、domain（AbRepeatPolicy、AbRepeatState）
+[INPUT]: 依赖 Compose foundation（Canvas、layout（Box/BoxWithConstraints/Layout/Row、fillMaxWidth）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment/Modifier、draw.clipToBounds、geometry、graphics.Color/ImageBitmap/TransformOrigin/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Constraints/Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、MediaOverlayTokens、Spacing）、同包 PlayerSeekBarCornerTreatment（rememberSeekBarCornerAdaptation）、domain（AbRepeatPolicy、AbRepeatState）
 [OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、PlayerUnifiedSeekBar 与 PlayerUtilityButtonRow
-[POS]: ui/player 的底部控制层唯一进度条与展开载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，不渲染第二个进度条，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；常驻细条按系统底部圆角自适应：API 31+ 读到圆角半径时用底部两角圆角形状裁切容器（半径随展开分数归零），读不到圆角（API 26–30 或半径为零）时两端各缩短 16dp 由 PlayerSeekBar 绘制端点圆点并随展开淡出；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；PlayerUtilityButtonRow 仅以 FlowRow 呈现全部工具按钮（播放队列、倍速、定时、锁定、音量），取消横向滚动区；任何宽度不隐藏任何按钮、不压缩 48dp 热区，窄宽或大字号自动换行。
+[POS]: ui/player 的底部控制层唯一进度条与展开载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，不渲染第二个进度条，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；常驻细条两端始终内缩到屏幕圆角安全区并由 PlayerSeekBar 绘制圆头收尾，不延伸到屏幕外；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；PlayerUtilityButtonRow 以单行布局呈现全部工具按钮（播放队列、倍速、定时、锁定、音量），取消横向滚动区；任何宽度不隐藏任何按钮，放不下时整行等比缩小，绝不换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -42,8 +40,8 @@ import com.liyifan.oneframe.ui.components.SeekBarExpansionState
 import com.liyifan.oneframe.ui.components.seekBarTrackCenterY
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
-import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.Spacing
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.lerp as lerpDp
 
@@ -143,7 +141,6 @@ internal fun PlayerUnifiedSeekBar(
         modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { coordinates -> onSeekBarPositioned?.invoke(coordinates.positionInRoot().y) }
-            .seekBarScreenCornerClip(cornerAdaptation, expansion)
             .layout { measurable, constraints ->
                 if (!constraints.hasBoundedWidth) {
                     val placeable = measurable.measure(constraints)
@@ -242,23 +239,47 @@ private fun AbRepeatMarkerOverlay(
 }
 
 /**
- * 底部工具按钮行：全部工具按钮（播放队列、倍速、定时、锁定、音量）始终全部显示，
- * 不设横向滚动区；窄宽或大字号经 FlowRow 自动换行，任何按钮都不隐藏且保持 ≥48dp 热区。
+ * 底部工具按钮行：全部工具按钮（播放队列、倍速、定时、锁定、音量）始终在同一行显示，
+ * 不设横向滚动区；窄宽或大字号放不下时整行围绕中心等比缩小视觉尺寸，绝不换行。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PlayerUtilityButtonRow(
     modifier: Modifier = Modifier,
-    spacing: Dp = AppSpacing.controlGap,
+    spacing: Dp = Spacing.s4,
     pinnedContent: @Composable () -> Unit,
 ) {
-    FlowRow(
+    Layout(
+        content = pinnedContent,
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(
-            space = spacing,
-            alignment = Alignment.CenterHorizontally,
-        ),
-        verticalArrangement = Arrangement.spacedBy(spacing),
-        content = { pinnedContent() },
-    )
+    ) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(Constraints()) }
+        val spacingPx = spacing.roundToPx()
+        val gapsPx = spacingPx * (placeables.size - 1).coerceAtLeast(0)
+        val naturalWidth = placeables.sumOf { it.width } + gapsPx
+        val maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else naturalWidth
+        val scale = if (naturalWidth > maxWidth && naturalWidth > 0) {
+            maxWidth.toFloat() / naturalWidth.toFloat()
+        } else {
+            1f
+        }
+        val maxChildHeight = placeables.maxOfOrNull { it.height } ?: 0
+        val rowHeight = (maxChildHeight * scale).roundToInt().coerceAtLeast(0)
+        val contentWidth = (naturalWidth * scale).roundToInt().coerceAtMost(maxWidth)
+        layout(maxWidth, rowHeight) {
+            var x = ((maxWidth - contentWidth) / 2f).roundToInt()
+            val y = ((rowHeight - maxChildHeight * scale) / 2f).roundToInt()
+            placeables.forEach { placeable ->
+                placeable.placeRelativeWithLayer(
+                    x = x,
+                    y = y,
+                    layerBlock = {
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0f, 0f)
+                    },
+                )
+                x += (placeable.width * scale).roundToInt() + (spacingPx * scale).roundToInt()
+            }
+        }
+    }
 }
