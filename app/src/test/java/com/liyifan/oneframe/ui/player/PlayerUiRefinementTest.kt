@@ -238,11 +238,11 @@ class PlayerUiRefinementTest {
                 utility.contains("MaterialTheme.typography.labelMedium.tabular()"),
         )
         assertTrue(
-            "底栏锁定入口图标与工具行统一直径",
+            "底栏锁定入口图标按 PLAYER_LOCK_ICON_SIZE 光学修正与其他工具图标视觉等重",
             source("ui/player/PlayerLockOverlay.kt").let { lock ->
                 val entry = lock.substringAfter("internal fun PlayerLockEntryButton")
                     .substringBefore("internal fun BoxScope.PlayerLockOverlay")
-                entry.contains("PLAYER_UTILITY_ICON_SIZE")
+                entry.contains("PLAYER_LOCK_ICON_SIZE")
             },
         )
     }

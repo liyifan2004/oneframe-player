@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player.PlaybackServiceSyncGate、ui.theme.AppSpacing/Spacing；读取主源码 ui/player（PlayerScreen、PlayerScreenEffects、PlayerScreenLayout、PlayerSheets、PlayerSheetsBinding、PlayerLockOverlay、PlayerControls、QueueMediaInfoSection、QueueAbRepeatSection、QueueSheet、PlayerAudioLayout）
-[OUTPUT]: 导出 PlayerFourteenthRoundStructureTest（前台服务回前台/开播重建与去重纯规则、弹层窗口默认参数全局 AppNoticeHost 与播放页无自建 Snackbar 宿主、锁定透明捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距与播放器对话框弹层化、底栏工具行 8dp 间距与带渐隐提示的横向滚动区分、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 纯规则与水平内边距/歌词行数/ token 门禁）
+[OUTPUT]: 导出 PlayerFourteenthRoundStructureTest（前台服务回前台/开播重建与去重纯规则、弹层窗口默认参数全局 AppNoticeHost 与播放页无自建 Snackbar 宿主、锁定透明捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距与播放器对话框弹层化、底栏工具行压缩 4dp 间距单行等比缩放且无换行与横向滚动、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 纯规则与水平内边距/歌词行数/ token 门禁）
 [POS]: test/ui/player 的第十四轮复验结构门禁与纯规则。锁定本轮修复的接线与状态转换，防止服务停止后不重建、弹层提示宿主回退、空焦点节点、过密触控间距、缺 contentType 与裸 dp 预留回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -287,22 +287,27 @@ class PlayerFourteenthRoundStructureTest {
 
     private fun assertBottomRowSpacingContract() {
         val controls = source("ui/player/PlayerControls.kt")
-        val utilityButtons = controls.substringAfter("val utilityButtons")
-            .substringBefore("BoxWithConstraints(")
-        val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
-        assertSourceNone("底栏工具按钮行不得使用 4dp 间距", utilityButtons, "Spacing.s4")
+        val orientationMetrics = playerChromeMetrics(PlayerChromeOrientation.Portrait)
+        assertTrue(
+            "底栏工具行间距缩短为 4dp，为单行容纳全部按钮留出宽度",
+            orientationMetrics.utilityButtonSpacing == Spacing.s4 &&
+                orientationMetrics.utilityButtonSpacing < AppSpacing.controlGap,
+        )
         assertSourceAll("底栏工具按钮行复用 PlayerUtilityButtonRow", controls, "PlayerUtilityButtonRow(")
+        val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
         assertSourceAll(
-            "底栏工具按钮行经 FlowRow 全部显示且取消横向滚动区，间距默认取 AppSpacing.controlGap 并支持方向化 spacing",
+            "底栏工具按钮行以单行 Layout 全部显示且取消横向滚动区，放不下时整行等比缩小",
             bottomChrome,
-            "horizontalArrangement = Arrangement.spacedBy(",
-            "spacing: Dp = AppSpacing.controlGap",
-            "space = spacing",
-            "FlowRow(",
+            "Layout(",
+            "spacing: Dp = Spacing.s4",
+            "val scale = ",
+            "scaleX = scale",
+            "scaleY = scale",
         )
         assertSourceNone(
-            "底栏工具行不得保留横向滚动区或隐藏任何按钮",
+            "底栏工具行不得换行、保留横向滚动区或隐藏任何按钮",
             bottomChrome,
+            "FlowRow(",
             "horizontalScroll(",
             "horizontalScrollFadeEdge",
             "rememberScrollState",

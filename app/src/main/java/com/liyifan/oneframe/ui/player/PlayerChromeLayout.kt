@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Android（content.pm.ActivityInfo）、Compose ui.unit.Dp、ui.theme（AppComponentTokens、AppIconSize、AppSpacing、Spacing）
-[OUTPUT]: 导出 PlayerChromeOrientation、PlayerChromeMetrics、playerChromeMetrics、resolvePlayerChromeOrientation、shouldUseLandscapeControlStrip、PlayerBottomBarLayout 与 resolvePlayerBottomBarLayout、PlayerCalloutHeights、resolvePlayerCalloutHeights、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PlayerTopBarTransitionState 与 LocalPlayerTopBarTransition、LocalPlayerPersistentTitle、TopBarPalette 与 resolveTopBarPalette、TopBarTitleColors 与 resolveTopBarTitleColors、topBarDownFocusModifier、TopBarScrimLayer
+[OUTPUT]: 导出 PlayerChromeOrientation、PlayerChromeMetrics、playerChromeMetrics、resolvePlayerChromeOrientation、shouldUseLandscapeControlStrip、PlayerBottomBarLayout 与 resolvePlayerBottomBarLayout、PlayerCalloutHeights、resolvePlayerCalloutHeights、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PlayerTopBarTransitionState 与 LocalPlayerTopBarTransition、LocalPlayerPersistentTitle、TopBarPalette 与 resolveTopBarPalette、TopBarTitleColors 与 resolveTopBarTitleColors、topBarDownFocusModifier、TopBarScrimLayer
 [POS]: ui/player 的横竖屏独立布局度量层。竖屏与横屏各自持有独立的顶栏/底栏内边距、工具行间距与中线控制组间距，并按方向给出呼出控件上下合计高度预算与全屏方向切换请求；所有布局组件与测试共同读取此唯一来源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -44,17 +44,20 @@ internal data class PlayerChromeMetrics(
     val inlineControlStrip: Boolean,
 )
 
-/** 底部工具图标统一尺寸：底栏工具行与锁定入口共用同一常量。 */
+/** 底部工具图标统一尺寸：底栏工具行按钮共用同一常量。 */
 internal val PLAYER_UTILITY_ICON_SIZE: Dp = AppIconSize.s18
 
-/** 竖屏与横屏各自独立的度量表：竖屏宽松贴底，横屏压缩为单行控制条。 */
+/** 锁定图标光学修正尺寸：闭锁字形在 24 画布中占比高于其余工具图标，缩小一档与 18dp 工具图标视觉等重。 */
+internal val PLAYER_LOCK_ICON_SIZE: Dp = AppIconSize.s16
+
+/** 竖屏与横屏各自独立的度量表：竖屏压缩工具行间距保证单行，横屏压缩为单行控制条。 */
 internal fun playerChromeMetrics(orientation: PlayerChromeOrientation): PlayerChromeMetrics = when (orientation) {
     PlayerChromeOrientation.Portrait -> PlayerChromeMetrics(
         horizontalPadding = AppSpacing.screenHorizontal,
         topBarVerticalPadding = Spacing.s4,
         bottomBarTopPadding = Spacing.s4,
         bottomBarBottomPadding = AppSpacing.inlineGap,
-        utilityButtonSpacing = AppSpacing.controlGap,
+        utilityButtonSpacing = Spacing.s4,
         bottomRowGap = Spacing.s4,
         centerControlGap = AppSpacing.controlGap,
         inlineControlStrip = false,
@@ -64,7 +67,7 @@ internal fun playerChromeMetrics(orientation: PlayerChromeOrientation): PlayerCh
         topBarVerticalPadding = Spacing.none,
         bottomBarTopPadding = Spacing.none,
         bottomBarBottomPadding = Spacing.none,
-        utilityButtonSpacing = Spacing.s12,
+        utilityButtonSpacing = Spacing.s8,
         bottomRowGap = AppSpacing.inlineGap,
         centerControlGap = Spacing.s16,
         inlineControlStrip = true,

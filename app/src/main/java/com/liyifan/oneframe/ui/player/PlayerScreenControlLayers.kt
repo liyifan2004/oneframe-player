@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation（AnimatedVisibility/fadeIn/fadeOut）、foundation（background/layout/onSizeChanged）、foundation.layout（WindowInsets/WindowInsetsSides/displayCutout/navigationBars）、runtime（Composable/State）、ui（Alignment/Modifier/Color/ImageBitmap/Density/LayoutDirection/IntOffset/dp/graphicsLayer）、Media3 Player、domain（SleepTimerPolicy/SleepTimerState）、ui.theme（AppPlayerLayout/MediaOverlayTokens/Motion/Spacing）与同包 PlayerCenterControls、PlayerBottomControlsLive、PlayerSheet、LocalPlayerBottomChromeState、AlwaysExpandedChromeExpansion、portraitCenterControlsBottomPaddingDp、overlayScrimBrush、PlayerFoldPosture、TabletopCenterControlsPlacement、SubtitleSafeAreaController
 [OUTPUT]: 导出 internal BottomControlsHeightHolder、playerCenterControlsContent、playerBottomControlsContent、PlayerVideoCenterControlsLayer、PlayerVideoBottomControlsLayer
-[POS]: ui/player 的控制层装配：音频与视频共用的中心控制组和底栏内容建造器（音量与倍速经 provider lambda 下沉读取，底栏透传定时音量倍速锁定与播放队列入口（音轨字幕入口已迁入播放设置面板））、视频中心控制组（横屏垂直居中、竖屏贴底偏移；进 Motion.short 淡入、出 Motion.micro 淡出，无缩放无 tween）与底部控制栏显隐动画、底栏极弱渐变遮罩按 LocalPlayerBottomChromeState 展开分数联动透明度（常驻收起时无背景遮罩且不带导航/开孔内边距，细条贴住屏幕底边横贯全宽）与实测高度回写。
+[POS]: ui/player 的控制层装配：音频与视频共用的中心控制组和底栏内容建造器（音量与倍速经 provider lambda 下沉读取，底栏透传定时音量倍速锁定与播放队列入口（音轨字幕入口已迁入播放设置面板））、视频中心控制组（横屏垂直居中、竖屏贴底偏移；进 Motion.short 淡入、出 Motion.micro 淡出，无缩放无 tween）与底部控制栏显隐动画、底栏极弱渐变遮罩按 LocalPlayerBottomChromeState 展开分数联动透明度（常驻收起时无背景遮罩，底栏始终保留导航栏与横向开孔安全区，细条在安全区内两端内缩）与实测高度回写。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -238,17 +238,11 @@ internal fun BoxScope.PlayerVideoBottomControlsLayer(
     ) {
         val chromeState = LocalPlayerBottomChromeState.current
         val expansion = chromeState?.expansion ?: AlwaysExpandedChromeExpansion
-        // 仅圆角裁切模式让收起细条贴住屏幕底边与真实圆角重合；旧系统兜底保持系统内边距，细条仍在导航栏上方可见。
-        val cornerAdaptation = rememberSeekBarCornerAdaptation()
-        val insetExpansion = if (cornerAdaptation.treatment is SeekBarCornerTreatment.ScreenCornerClip) {
-            expansion
-        } else {
-            AlwaysExpandedChromeExpansion
-        }
+        // 常驻细条始终保留导航栏与横向开孔安全区，两端再按屏幕圆角内缩，任何方向都不延伸到屏幕外。
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .playerBottomChromeInsets(insetExpansion)
+                .playerBottomChromeInsets(AlwaysExpandedChromeExpansion)
                 .onSizeChanged { size ->
                     subtitleSafeArea.updateControlsHeight(size.height)
                     bottomControlsHeight.heightPx = size.height
@@ -275,8 +269,8 @@ internal fun BoxScope.PlayerVideoBottomControlsLayer(
 }
 
 /**
- * 底部控制层系统内边距按展开分数缩放：完全收起时常驻细条贴住屏幕底边并横贯全宽，
- * 让真实屏幕底部圆角裁切与屏幕圆角完全重合；展开后逐步恢复开孔横向与导航栏边距。
+ * 底部控制层系统内边距按给定分数缩放：常驻收起与展开都保留横向开孔与导航栏边距，
+ * 常驻细条始终落在屏幕可见安全区内，由进度条自身两端内缩避开屏幕圆角。
  */
 @Composable
 private fun Modifier.playerBottomChromeInsets(expansion: State<Float>): Modifier {
