@@ -140,7 +140,6 @@ private fun SearchResultRow(
                 onClick = { menuExpanded = true },
                 modifier = Modifier.focusRequester(menuTriggerRequester),
                 options = AppIconButtonOptions(
-                    iconSize = AppIconSize.control,
                     tint = palette.textTertiary,
                 ),
             )

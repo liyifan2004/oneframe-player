@@ -634,7 +634,6 @@ private fun RecentSearches(
                     hint = stringResource(R.string.search_history_delete_format, query),
                     onClick = { onRemove(query) },
                     options = AppIconButtonOptions(
-                        iconSize = AppIconSize.control,
                         tint = palette.textTertiary,
                     ),
                 )

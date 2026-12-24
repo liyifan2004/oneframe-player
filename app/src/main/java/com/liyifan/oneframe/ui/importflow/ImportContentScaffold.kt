@@ -104,7 +104,6 @@ private fun ImportContentTopBarActions(
             modifier = Modifier.focusRequester(local.searchButtonFocusRequester),
             options = AppIconButtonOptions(
                 selected = searchExpanded,
-                iconSize = AppIconSize.nav,
             ),
         )
     }
@@ -139,7 +138,6 @@ private fun ImportContentTopBarProgress(
             onClick = input.actions.onRefresh,
             options = AppIconButtonOptions(
                 enabled = refreshEnabled,
-                iconSize = AppIconSize.nav,
             ),
         )
     }

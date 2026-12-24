@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、cancelAndJoinScope、cancelViewModelScopeAndJoin）、kotlinx.coroutines（CoroutineScope、Dispatchers.Main、SupervisorJob、launch）、kotlinx-coroutines-test.UnconfinedTestDispatcher、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
-[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、竖屏/横屏独立布局的视频播放控制层（横屏单行控制条）、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 140 张 golden 截图（含倍速面板浅深两张与视频页常驻标题/常驻进度条圆角裁切、兜底缩短、呼出态各浅深共 6 张，更新横幅下载中/等待网络/可安装三态浅深共 6 张，锁定态低调闭锁图标/展开解锁小控件/解锁后各浅深共 6 张，以及横屏全屏 800×400dp 常驻/呼出/锁定各浅深 6 张、音量面板含均衡器入口与软件增益浅深 2 张））
+[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、竖屏/横屏独立布局的视频播放控制层（横屏单行控制条）、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 146 张 golden 截图（含倍速面板浅深两张与视频页常驻标题/常驻进度条圆角裁切、兜底缩短、呼出态各浅深共 6 张，更新横幅下载中/等待网络/可安装三态浅深共 6 张，锁定态低调闭锁图标/展开解锁小控件/解锁后各浅深共 6 张，横屏全屏 800×400dp 常驻/呼出/锁定各浅深 6 张、音量面板含均衡器入口与软件增益浅深 2 张，W18 底栏正常/按压态与图标按钮展示浅深共 6 张））
 [POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（浅色默认无标记、深色带 _dark，12 组合矩阵带 mode_accent）、宽度与字体倍率；播放页夹具传入已导入文件夹名以覆盖含文件夹名的路径行与根目录音频路径。截图用的 SearchViewModel 与其仓库外部作用域注入共享 TestCoroutineScheduler 的 UnconfinedTestDispatcher 保持同步渲染，用例结束前在主线程协程发起 viewModelScope 与外部作用域取消并等待完成，循环 idle Robolectric 主线程消息避免 runBlocking 阻塞死锁。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,8 +41,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.center
+import androidx.compose.ui.test.down
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.up
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -70,8 +78,11 @@ import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.cancelAndJoinScope
 import com.liyifan.oneframe.testing.cancelViewModelScopeAndJoin
 import com.liyifan.oneframe.testing.makeMediaItem
+import com.liyifan.oneframe.ui.components.AppIconButton
+import com.liyifan.oneframe.ui.components.AppIconButtonOptions
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
+import com.liyifan.oneframe.ui.components.MediaListRow
 import com.liyifan.oneframe.ui.folder.FolderGridContent
 import com.liyifan.oneframe.ui.folder.FolderScreen
 import com.liyifan.oneframe.ui.folder.FolderUiActions
@@ -80,6 +91,8 @@ import com.liyifan.oneframe.ui.home.ContinueCardState
 import com.liyifan.oneframe.ui.home.FolderSummary
 import com.liyifan.oneframe.ui.home.HomeScreen
 import com.liyifan.oneframe.ui.home.HomeUiState
+import com.liyifan.oneframe.ui.navigation.RootTab
+import com.liyifan.oneframe.ui.navigation.RootTabShell
 import com.liyifan.oneframe.ui.player.AudioPlayerLayout
 import com.liyifan.oneframe.ui.player.AutoMatchDirectoryState
 import com.liyifan.oneframe.ui.player.LocalPlayerBottomChromeState
@@ -113,7 +126,10 @@ import com.liyifan.oneframe.ui.settings.AccentColorSection
 import com.liyifan.oneframe.ui.settings.AppearanceModeSection
 import com.liyifan.oneframe.ui.settings.AppearancePreviewCard
 import com.liyifan.oneframe.ui.settings.SettingsCard
+import com.liyifan.oneframe.ui.settings.SettingsEntryRow
+import com.liyifan.oneframe.ui.settings.SettingsEntryRowContent
 import com.liyifan.oneframe.ui.settings.SettingsOverviewPreviewContent
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppRadii
@@ -1563,5 +1579,110 @@ class GoldenScreenshotTest {
             "roborazzi.test.verify",
             "roborazzi.test.compare",
         )
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-xhdpi")
+    fun capture_w18_bottom_nav_and_icon_buttons() {
+        val lightAppearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)
+        val darkAppearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)
+        var currentAppearance by mutableStateOf(lightAppearance)
+        var currentTab by mutableStateOf(RootTab.LIBRARY)
+        var showcaseIcons by mutableStateOf(false)
+        val thumbnailStore = NoThumbnailStore(ApplicationProvider.getApplicationContext<Application>())
+        composeRule.setContent {
+            CompositionLocalProvider(LocalThumbnailStore provides thumbnailStore) {
+                OneFrameTheme(appearance = currentAppearance, fontScale = 1f) {
+                    if (showcaseIcons) {
+                        W18IconButtonsShowcase()
+                    } else {
+                        RootTabShell(currentTab = currentTab, onTabSelected = { currentTab = it }) {
+                            Box(modifier = Modifier.fillMaxSize().background(appDesignPalette.bg))
+                        }
+                    }
+                }
+            }
+        }
+        listOf(lightAppearance to "light", darkAppearance to "dark").forEach { (appearance, suffix) ->
+            composeRule.runOnUiThread {
+                currentAppearance = appearance
+                showcaseIcons = false
+                currentTab = RootTab.LIBRARY
+            }
+            composeRule.waitForIdle()
+            captureW18BottomNavScreens(suffix)
+            composeRule.runOnUiThread { showcaseIcons = true }
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(
+                filePath = "w18_icon_buttons_${suffix}_w400dp.png",
+                roborazziOptions = roborazziOptions,
+            )
+        }
+    }
+
+    private fun captureW18BottomNavScreens(suffix: String) {
+        composeRule.onRoot().captureRoboImage(
+            filePath = "w18_bottom_nav_${suffix}_w400dp.png",
+            roborazziOptions = roborazziOptions,
+        )
+        val tabMatcher = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        val historyTab = composeRule.onAllNodes(tabMatcher)[1]
+        historyTab.performTouchInput { down(center) }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = "w18_bottom_nav_pressed_${suffix}_w400dp.png",
+            roborazziOptions = roborazziOptions,
+        )
+        historyTab.performTouchInput { up() }
+        composeRule.waitForIdle()
+    }
+}
+
+@Composable
+private fun W18IconButtonsShowcase() {
+    val palette = appDesignPalette
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.bg),
+    ) {
+        AppTopBar(
+            title = "媒体库",
+            subtitle = "12 个文件夹",
+            onBack = {},
+            backContentDescription = "返回",
+            actions = {
+                AppIconButton(icon = AppIcons.Search, hint = "搜索", onClick = {})
+                AppIconButton(icon = AppIcons.Sort, hint = "排序", onClick = {})
+                AppIconButton(icon = AppIcons.MoreVert, hint = "更多", onClick = {})
+            },
+        )
+        MediaListRow(
+            title = "示例视频.mp4",
+            uri = "content://demo/video",
+            mediaType = MediaType.VIDEO,
+            durationMs = 125_000L,
+            progressFraction = 0.35f,
+            trailing = {
+                AppIconButton(icon = AppIcons.StarBorder, hint = "收藏", onClick = {})
+                AppIconButton(icon = AppIcons.MoreVert, hint = "更多操作", onClick = {})
+            },
+        )
+        SettingsEntryRow(
+            content = SettingsEntryRowContent(
+                title = "外观",
+                subtitle = "跟随系统 · 琥珀",
+                leadingIcon = AppIcons.Palette,
+            ),
+            onClick = {},
+        )
+        Row(
+            modifier = Modifier.padding(horizontal = AppLayout.screenHorizontal, vertical = AppSpacing.sectionGap),
+        ) {
+            AppIconButton(icon = AppIcons.Edit, hint = "编辑", onClick = {})
+            AppIconButton(icon = AppIcons.DeleteOutline, hint = "删除", onClick = {}, options = AppIconButtonOptions(tint = palette.danger))
+            AppIconButton(icon = AppIcons.Close, hint = "禁用", onClick = {}, options = AppIconButtonOptions(enabled = false))
+            AppIconButton(icon = AppIcons.Add, hint = "添加", onClick = {}, options = AppIconButtonOptions(circular = true))
+        }
     }
 }

@@ -32,7 +32,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -116,7 +115,6 @@ fun SelectionActionBarButton(
         onClick = onClick,
         options = AppIconButtonOptions(
             enabled = enabled,
-            iconSize = AppIconSize.control,
             tint = if (destructive) palette.danger else null,
         ),
     )

@@ -139,7 +139,6 @@ private fun SelectionTagsButton(
             ),
         options = AppIconButtonOptions(
             enabled = enabled,
-            iconSize = AppIconSize.control,
         ),
     )
 }
@@ -166,7 +165,7 @@ private fun SelectionMoreActionsMenu(
             hint = stringResource(R.string.folder_more_actions),
             onClick = { moreExpanded = true },
             modifier = Modifier.focusRequester(moreMenuTriggerRequester),
-            options = AppIconButtonOptions(iconSize = AppIconSize.control),
+            options = AppIconButtonOptions(),
         )
         AppDropdownMenu(
             expanded = moreExpanded,
@@ -334,7 +333,6 @@ private fun SelectionRemoveButton(
         modifier = Modifier.semantics { stateDescription = removeStateDescription },
         options = AppIconButtonOptions(
             enabled = enabled,
-            iconSize = AppIconSize.control,
             tint = palette.danger,
         ),
     )
