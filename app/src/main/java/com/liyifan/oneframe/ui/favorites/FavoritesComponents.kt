@@ -252,7 +252,7 @@ private fun FavoriteRow(
                 hint = actionsLabel,
                 onClick = { menuExpanded = true },
                 modifier = Modifier.focusRequester(menuTriggerRequester),
-                options = AppIconButtonOptions(iconSize = AppIconSize.control),
+                options = AppIconButtonOptions(),
             )
             AppDropdownMenu(
                 expanded = menuExpanded,
@@ -499,7 +499,6 @@ internal fun FavoritesSelectionActionBar(
                 onClick = onPlaySelected,
                 options = AppIconButtonOptions(
                     enabled = selectedCount > 0,
-                    iconSize = AppIconSize.nav,
                     tint = palette.accent,
                 ),
                 modifier = Modifier.semantics {

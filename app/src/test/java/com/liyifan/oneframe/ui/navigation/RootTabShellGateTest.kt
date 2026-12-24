@@ -8,7 +8,7 @@ import java.io.File
 
 /**
  * 页签骨架门禁：四个一级页签必须共用 RootTabShell，导航项保持自绘（无 Material3 导航项、无 ripple），
- * 底栏无顶部描边，选中态由一级文字色与 4dp accent 圆点共同表达，标签使用 micro 字阶，页签切换触发 SELECT 触觉。
+ * 底栏无顶部描边，选中态由一级文字色与 4dp accent 圆点共同表达，标签使用 micro 字阶，页签切换触发 SELECT 触觉，页签根路由仅淡入淡出不做纵向位移。
  */
 class RootTabShellGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -163,6 +163,28 @@ class RootTabShellGateTest {
         assertTrue("页签根页面必须隐藏返回键", Regex("""showBack = false""").findAll(nav).count() >= 2)
         assertTrue("页签切换必须保存并恢复各页签状态", nav.contains("saveState = true") && nav.contains("restoreState = true"))
         assertTrue("从播放页进入设置仍是带返回键的下钻页", nav.contains("showBack = !settingsAsTab"))
+    }
+
+    @Test
+    fun root_tab_transitions_are_fade_only_without_vertical_shift() {
+        val transitions = codeOf("ui/navigation/PageTransitions.kt")
+        val rootTabStart = transitions.indexOf("internal fun NavGraphBuilder.rootTabComposable(")
+        assertTrue("找不到 rootTabComposable", rootTabStart >= 0)
+        val rootTabBlock = transitions.substring(rootTabStart)
+        assertTrue(
+            "页签根路由必须使用仅淡入淡出的 enterRootTabTransition / exitRootTabTransition",
+            rootTabBlock.contains("transitions.enterRootTabTransition()") &&
+                rootTabBlock.contains("transitions.exitRootTabTransition()") &&
+                transitions.contains("fun enterRootTabTransition(): EnterTransition = fadeIn(") &&
+                transitions.contains("fun exitRootTabTransition(): ExitTransition = fadeOut("),
+        )
+        assertFalse(
+            "页签根路由不得携带纵向位移转场，避免切换页签时底栏整栏抽动",
+            rootTabBlock.contains("slideInVertically") ||
+                rootTabBlock.contains("slideOutVertically") ||
+                rootTabBlock.contains("enterPageTransition") ||
+                rootTabBlock.contains("exitPageTransition"),
+        )
     }
 
     @Test

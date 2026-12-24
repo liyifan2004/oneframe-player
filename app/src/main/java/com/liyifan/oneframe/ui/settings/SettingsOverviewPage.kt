@@ -216,7 +216,7 @@ internal fun SettingsOverviewSearchField(
                         imageVector = AppIcons.Close,
                         contentDescription = stringResource(R.string.settings_search_clear),
                         tint = appDesignPalette.textSecondary,
-                        modifier = Modifier.size(AppIconSize.s20),
+                        modifier = Modifier.size(AppIconSize.nav),
                     )
                 }
             }
