@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 java.io.IOException
-[OUTPUT]: 导出 ReleaseInfo（GitHub Release 更新信息）、UpdateErrorKind（27 种用户可见更新错误类型）、BackgroundCheckOutcome（后台检查与后台下载结果 SUCCESS/RETRY/FAILURE）、UpdateDownloadException（携带错误类型与详情参数的 IOException）、UpdateUiState（含兼容字段 errorMessage、结构化 errorKind/errorDetail/errorDetailKind 与 hasError）及错误写入/清除扩展 withUpdateError/withoutUpdateError 与静默清理下载态扩展 withoutSilentDownloadFailure
+[OUTPUT]: 导出 ReleaseInfo（GitHub Release 更新信息）、UpdateErrorKind（27 种用户可见更新错误类型）、BackgroundCheckOutcome（后台检查与后台下载结果 SUCCESS/RETRY/FAILURE）、UpdateDownloadException（携带错误类型与详情参数的 IOException）、UpdateUiState（含 downloadUserInitiated 手动下载标记、兼容字段 errorMessage、结构化 errorKind/errorDetail/errorDetailKind 与 hasError）及错误写入/清除扩展 withUpdateError/withoutUpdateError 与静默清理下载态扩展 withoutSilentDownloadFailure
 [POS]: update 包的数据模型。GitHubReleaseSource 产出 ReleaseInfo；UpdateManager 暴露 UpdateUiState 给提示弹窗与设置页，downloadProgress 表示 0..1 下载进度（未知总长为 null），skippedVersion 记录被忽略版本，promptSuspended 标记播放页期间暂缓弹窗，offlineMode 标记仅离线模式已开启；errorKind 映射 update_error_* 资源，errorDetail 保存原始异常详情或结构化错误参数，errorDetailKind 标记带模板参数的内层错误类型。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -66,6 +66,8 @@ data class UpdateUiState(
     val checking: Boolean = false,
     val availableVersionName: String? = null,
     val downloading: Boolean = false,
+    /** 当前下载/等待是否由用户主动点击触发：true 显示「取消下载」，false 显示「取消自动下载」。 */
+    val downloadUserInitiated: Boolean = false,
     val waitingForWifi: Boolean = false,
     val readyVersionName: String? = null,
     val readyApkPath: String? = null,

@@ -62,6 +62,8 @@ data class UpdateNotificationSpec(
     val needsInstallPermission: Boolean,
     val ongoing: Boolean,
     val action: UpdateNotificationAction,
+    /** 当前下载是否由用户手动触发：通知取消动作文案据此区分「取消下载」与「取消自动下载」。 */
+    val manualDownload: Boolean = false,
 )
 
 /**
@@ -96,6 +98,7 @@ internal fun resolveUpdateNotification(state: UpdateUiState): UpdateNotification
             needsInstallPermission = false,
             ongoing = true,
             action = UpdateNotificationAction.CANCEL_DOWNLOAD,
+            manualDownload = state.downloadUserInitiated,
         )
     }
     if (state.waitingForWifi) {
@@ -107,6 +110,7 @@ internal fun resolveUpdateNotification(state: UpdateUiState): UpdateNotification
             needsInstallPermission = false,
             ongoing = true,
             action = UpdateNotificationAction.CANCEL_DOWNLOAD,
+            manualDownload = state.downloadUserInitiated,
         )
     }
     if (shouldShowDownloadFailureNotification(state)) {

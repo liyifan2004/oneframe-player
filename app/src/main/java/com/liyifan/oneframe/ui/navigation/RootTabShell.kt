@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 ui.theme 的 appDesignPalette、AppIcons、AppIconSize、AppSize、AppComponentTokens、AppRadii、AppTextStyles、Spacing、rememberAppFocusIndication；依赖 ui.components 的 HapticTier、LocalAppHaptics、interactivePointerIcon、rememberAppWindowSize；依赖 domain 的 ScreenWidthClass 与 FontScaleOption；依赖 R.string 的 home_nav_* 文案
-[OUTPUT]: 导出 RootTabShell 组件（页签根页面共用的常驻底栏或侧栏骨架），依赖同包 RootTab
+[OUTPUT]: 导出 RootTabShell 组件（页签根页面共用的常驻底栏或侧栏骨架，紧凑底栏上沿与展开布局内容区底部挂载 UpdateBottomProgressBar，点击请求 SettingsPageRequest(SettingsPage.UPDATES) 并切到设置页签），依赖同包 RootTab
 [POS]: ui/navigation 的一级页签骨架。四个页签根页面（媒体库、历史、收藏、设置）共用同一套导航条，下钻页面不使用，保证导航条在页签之间常驻、形态一致；底栏与侧栏 surface 底色无顶部描边，页签项使用 AppRadii.control 裁切与焦点环，选中态由一级文字色与 4dp accent 圆点共同表达、未选三级文字色，标签使用 micro 字阶，图标 AppIconSize.nav，页签切换触发 SELECT 触觉，不接入 TV 焦点缩放。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
@@ -54,6 +54,8 @@ import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.LocalAppHaptics
 import com.liyifan.oneframe.ui.components.interactivePointerIcon
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
+import com.liyifan.oneframe.ui.settings.SettingsPage
+import com.liyifan.oneframe.ui.settings.SettingsPageRequest
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppRadii
@@ -62,6 +64,8 @@ import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
+import com.liyifan.oneframe.ui.update.LocalUpdateManager
+import com.liyifan.oneframe.ui.update.UpdateBottomProgressBar
 
 /**
  * 页签根页面骨架：紧凑宽度在底部常驻页签栏，中等及以上宽度在起始侧常驻页签侧栏。
@@ -91,6 +95,14 @@ fun RootTabShell(
                     .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)),
             ) {
                 content()
+                UpdateBottomProgressBar(
+                    updateManager = LocalUpdateManager.current,
+                    onOpenUpdates = {
+                        SettingsPageRequest.request(SettingsPage.UPDATES)
+                        onTabSelected(RootTab.SETTINGS)
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
         }
     } else {
@@ -103,6 +115,13 @@ fun RootTabShell(
             ) {
                 content()
             }
+            UpdateBottomProgressBar(
+                updateManager = LocalUpdateManager.current,
+                onOpenUpdates = {
+                    SettingsPageRequest.request(SettingsPage.UPDATES)
+                    onTabSelected(RootTab.SETTINGS)
+                },
+            )
             RootTabBar(currentTab = currentTab, onTabSelected = onTabSelected)
         }
     }

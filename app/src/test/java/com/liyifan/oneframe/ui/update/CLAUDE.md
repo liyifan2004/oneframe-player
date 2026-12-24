@@ -14,6 +14,8 @@ members:
   UpdateInstallLaunchGuardTest.kt: 更新安装权限设置与安装器启动统一经 markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity(suppressPause = false) 单向守卫（仅抑制自动画中画不抑制后台暂停）、失败保留错误回调、横幅安装委托 startInstall 源码门禁，UpdatePrompt 通知设置与应用详情回退两处单向外部跳转显式传 suppressPause=false 且禁用默认重载，2 个用例
   UpdateNotificationPermissionGuideTest.kt: Android 13+ 未授权通知权限引导规则矩阵、更新卡与下载横幅「开启通知」入口/系统通知设置双回退均 suppressPause=false 守卫与详情回退/播放与更新同权及下载继续文案源码门禁、设置页通知卡文案与启动守卫门禁、中英资源键完备（4 个用例）
   UpdateBannerSwipePolicyTest.kt: 横幅滑动收起语义纯规则与源码门禁（左/右/上越过阈值收起、下滑永不收起、阈值边界与非法阈值、位移纵向仅向上夹取、滑出目标方向；滑动收起只改 dismissedKey 不改下载状态且进度增长期间保持收起、下载完成换 READY_SUSPENDED 键重新出现、宿主 onDismiss 路径不调用 cancelWaitingDownload，5 个用例）
-  UpdateBannerSwipeInteractionTest.kt: Robolectric + Compose 横幅交互行为测试（界面无关闭图标仅「取消下载」文字按钮且点击只触发取消回调；左滑/右滑/上滑只触发收起不触发取消；滑动收起后下载进度继续增长、横幅保持收起、下载完成后提示重新出现，3 个用例）
+  UpdateBannerSwipeInteractionTest.kt: Robolectric + Compose 横幅交互行为测试（界面无关闭图标仅手动「取消下载」文字按钮且点击只触发取消回调；自动下载仅显示「取消自动下载」；左滑/右滑/上滑只触发收起不触发取消；滑动收起后下载进度继续增长、横幅保持收起、下载完成后提示重新出现，4 个用例）
   UpdatePromptLayoutGateTest.kt: 更新弹层与横幅大字号布局门禁：AppBottomSheet 承载与 paneTitle、主操作/稍后/忽略按钮变体、忽略/稍后按钮 FlowRow 自动换行、等待 Wi-Fi 两个全宽按钮间距 8dp、横幅无关闭图标改用「取消下载」文字按钮与三向滑动收起接线、操作 FlowRow 纵向间距 8dp、横幅读取 AppTopBarObstruction.extraHeightDp 及字体倍率搜索框高度接线源码门禁（3 个用例）
+  UpdateW20ExperienceTest.kt: W20 更新体验纯规则与接线门禁（设置软件更新页内抑制弹卡、手动与自动下载取消文案区分、底栏进度条可见性矩阵（收起下载中显示/未收起/键不匹配/完成/取消/等待 Wi-Fi/播放页/离线隐藏）、UpdatePromptHost 读取 CurrentSettingsPage 与 suppressOnUpdatesPage、RootTabShell 挂载 UpdateBottomProgressBar 并经 SettingsPageRequest 跳转软件更新、共享 dismiss 键与 Manager 手动标记源码门禁，6 个用例）
+  UpdateW20InteractionTest.kt: W20 更新体验 Robolectric + Compose 交互测试（底栏细进度条带更新下载进度描述并可点击回调、横幅收起后 RootTabShell 分界处显示进度条且点击切设置页签并请求软件更新页、取消收起键后消失、设置软件更新页内不弹更新提示卡而离开后恢复，3 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

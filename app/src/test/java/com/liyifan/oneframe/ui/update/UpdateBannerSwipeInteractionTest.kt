@@ -57,6 +57,7 @@ class UpdateBannerSwipeInteractionTest {
     fun banner_has_no_close_icon_and_cancel_text_button_only_cancels() {
         var dismissCount = 0
         var cancelCount = 0
+        val manualDownloadingState = downloadingState.copy(downloadUserInitiated = true)
         composeRule.setContent {
             OneFrameTheme(
                 appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER),
@@ -64,7 +65,7 @@ class UpdateBannerSwipeInteractionTest {
             ) {
                 UpdateStatusBanner(
                     kind = UpdateGlobalBannerKind.DOWNLOADING,
-                    state = downloadingState,
+                    state = manualDownloadingState,
                     callbacks = UpdateBannerCallbacks(
                         onRetry = {},
                         onInstall = {},
@@ -85,6 +86,36 @@ class UpdateBannerSwipeInteractionTest {
         composeRule.waitForIdle()
         assertEquals("点击「取消下载」只触发取消下载回调", 1, cancelCount)
         assertEquals("点击「取消下载」不触发收起回调", 0, dismissCount)
+    }
+
+    @Test
+    fun auto_download_shows_cancel_auto_download_copy_only_auto_label() {
+        var cancelCount = 0
+        composeRule.setContent {
+            OneFrameTheme(
+                appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER),
+                fontScale = 1f,
+            ) {
+                UpdateStatusBanner(
+                    kind = UpdateGlobalBannerKind.DOWNLOADING,
+                    state = downloadingState,
+                    callbacks = UpdateBannerCallbacks(
+                        onRetry = {},
+                        onInstall = {},
+                        onDownloadOnMobile = {},
+                        onCancelAutoDownload = { cancelCount++ },
+                        onDismiss = {},
+                    ),
+                    presentation = UpdateBannerPresentation(dragKey = "DOWNLOADING:0.11.5"),
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("取消自动下载").assertExists()
+        composeRule.onNodeWithText("取消下载").assertDoesNotExist()
+        composeRule.onNodeWithText("取消自动下载").performClick()
+        composeRule.waitForIdle()
+        assertEquals("自动下载取消按钮仍只触发取消回调", 1, cancelCount)
     }
 
     @Test

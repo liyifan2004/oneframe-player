@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、java.io（File/FileOutputStream/InputStream/IOException）、java.net（SocketTimeoutException/SocketException/ConnectException）、java.util.concurrent.atomic.AtomicReference、util.AppLog、kotlinx.coroutines（Dispatchers、delay、withContext、coroutineScope、currentCoroutineContext、ensureActive、awaitCancellation、launch、CancellationException）、同包 UpdateVerification、UpdateDownloadSession.kt 的 UpdateDownloadFiles/UpdateResumeRules/UpdateDownloadSession、UpdateHttpConnection（可注入传输层）、UpdateApkVerifier 与 UpdateModels（UpdateErrorKind/UpdateDownloadException）；本文件声明 UpdateTransferRequest 与 UpdateTransferResult
-[OUTPUT]: 导出 UpdateDownloader.download(release, session, onProgress, onResponseMetadata)（4 次自动重试、30s 连接 / 60s 读取超时、经可注入 UpdateHttpTransport 发起请求并带 Range 与 If-Range、按 206/200/416/412 分类安全追加/重写/直接校验/从头重下且只重启一次（未知状态码返回 Unsupported 并报 HTTP 错误，206 校验子与本地不一致按 RestartFromScratch），execute 之后取消/缺 Location/非法最终地址等异常路径断开响应，已知总长前正常 EOF 抛可重试 IOException 保留断点，200 chunked 不沿用旧会话期望总长，取消与最终失败保留临时文件供续传、仅校验失败（超长/串包）删除临时文件、期望总长与文件长度校验、APK 校验与旧包清理、GitHub HTTPS 白名单与重定向校验）、内部 transferToFile(request) 与纯函数 shouldReportProgress、parseContentRangeTotal、parseContentRangeStart
-[POS]: update 包的 APK 下载器。UpdateManager 在 WorkManager Worker 中调用它并订阅进度与响应元数据（期望总长、ETag/Last-Modified 校验子）以持久化下载会话；网络超时、连接失败与 5xx 自动退避重试并从本地临时文件断点续传，取消或最终失败时不删除半成品，校验失败才丢弃损坏文件；校验失败抛出结构化错误类型供 UI 映射本地化资源。
+[OUTPUT]: 导出 UpdateDownloader.download(release, session, onProgress, onResponseMetadata)（5 次自动重试、指数退避 1s→2s→4s→8s 封顶 8s、30s 连接 / 60s 读取超时、优先复用 302 后的 CDN 直链缓存并在 400/401/403/404/410 时回退原始地址、经可注入 UpdateHttpTransport 发起请求并带 Range 与 If-Range、按 206/200/416/412 分类安全追加/重写/直接校验/从头重下且只重启一次（未知状态码返回 Unsupported 并报 HTTP 错误，206 校验子与本地不一致按 RestartFromScratch），execute 之后取消/缺 Location/非法最终地址等异常路径断开响应，已知总长前正常 EOF 抛可重试 IOException 保留断点，200 chunked 不沿用旧会话期望总长，取消与最终失败保留临时文件供续传、仅校验失败（超长/串包）删除临时文件、期望总长与文件长度校验、APK 校验（经 UpdateApkVerifier.validate 仍执行包名/versionCode/versionName/签名 SHA-256）与旧包清理、GitHub HTTPS 白名单与重定向校验）、内部 transferToFile(request) 与纯函数 retryDelayMs、isResolvedAssetLinkExpired、shouldReportProgress、parseContentRangeTotal、parseContentRangeStart
+[POS]: update 包的 APK 下载器。UpdateManager 在 WorkManager Worker 中调用它并订阅进度与响应元数据（期望总长、ETag/Last-Modified 校验子）以持久化下载会话；网络超时、连接失败与 5xx 按指数退避自动重试并从本地临时文件断点续传，302 跳转后的 CDN 直链在同进程内缓存复用、失效时回退原始地址，取消或最终失败时不删除半成品，校验失败才丢弃损坏文件；校验失败抛出结构化错误类型供 UI 映射本地化资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,11 +31,29 @@ import java.util.concurrent.atomic.AtomicReference
 class UpdateDownloader internal constructor(
     context: Context,
     private val transport: UpdateHttpTransport,
+    private val apkValidator: (File, String) -> Unit,
+    private val sleep: suspend (Long) -> Unit,
 ) {
+    internal constructor(context: Context, transport: UpdateHttpTransport) : this(
+        context = context,
+        transport = transport,
+        apkValidator = { file, versionName ->
+            UpdateApkVerifier(context.applicationContext).validate(file, versionName)
+        },
+        sleep = { delay(it) },
+    )
+
     constructor(context: Context) : this(context, HttpUrlConnectionTransport())
 
     private val appContext = context.applicationContext
-    private val apkVerifier = UpdateApkVerifier(appContext)
+
+    /**
+     * 302 跳转后的 CDN 直链缓存（按发布原始地址索引，最多保留 4 条）：
+     * 重试或同进程后续下载直接命中 CDN，省去每次再走一遍 github.com 的跳转往返。
+     */
+    private val resolvedAssetUrls = object : LinkedHashMap<String, String>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > RESOLVED_URL_CACHE_SIZE
+    }
 
     suspend fun download(
         release: ReleaseInfo,
@@ -50,12 +68,15 @@ class UpdateDownloader internal constructor(
         var expectedTotalBytes = sameVersionSession?.expectedTotalBytes ?: 0L
         var resumeValidator = sameVersionSession?.resumeValidator.orEmpty()
         var lastError: Exception? = null
+        val canonicalUrl = release.apkUrl
         for (attempt in 1..MAX_ATTEMPTS) {
+            val startUrl = resolveStartUrl(canonicalUrl)
             try {
                 currentCoroutineContext().ensureActive()
                 val result = transferToFile(
                     UpdateTransferRequest(
-                        apkUrl = release.apkUrl,
+                        apkUrl = startUrl,
+                        canonicalApkUrl = canonicalUrl,
                         destination = tempFile,
                         resumeValidator = resumeValidator,
                         expectedTotalBytes = expectedTotalBytes,
@@ -77,19 +98,63 @@ class UpdateDownloader internal constructor(
                 // 取消可能让阻塞读取以 IOException 形式返回，先确认协程状态再进入重试。
                 currentCoroutineContext().ensureActive()
                 lastError = error
-                if (!isRetryable(error) || attempt == MAX_ATTEMPTS) {
-                    AppLog.e(TAG, "下载更新失败 version=${release.versionName} attempt=$attempt", error)
-                    throw normalizeFinalError(error)
+                when (handleAttemptError(error, startUrl, canonicalUrl, attempt, release.versionName)) {
+                    AttemptErrorAction.RETRY_NOW -> continue
+                    AttemptErrorAction.RETRY_AFTER_DELAY -> sleep(retryDelayMs(attempt))
+                    AttemptErrorAction.FAIL -> throw normalizeFinalError(error)
                 }
-                AppLog.w(
-                    TAG,
-                    "下载更新暂失败将重试 version=${release.versionName} attempt=$attempt",
-                    error,
-                )
-                delay(RETRY_BASE_DELAY_MS * attempt)
             }
         }
         throw normalizeFinalError(lastError ?: IOException("下载失败"))
+    }
+
+    /** 判断一次尝试失败后的动作：CDN 直链失效立即回退原始地址，临时故障退避等待，其余失败终止。 */
+    private fun handleAttemptError(
+        error: Exception,
+        startUrl: String,
+        canonicalUrl: String,
+        attempt: Int,
+        versionName: String,
+    ): AttemptErrorAction {
+        if (startUrl != canonicalUrl && isResolvedAssetLinkExpired(error)) {
+            forgetResolvedAssetUrl(canonicalUrl)
+            AppLog.w(
+                TAG,
+                "CDN 直链失效，回退发布原始地址 version=$versionName attempt=$attempt",
+                error,
+            )
+            return if (attempt < MAX_ATTEMPTS) AttemptErrorAction.RETRY_NOW else AttemptErrorAction.FAIL
+        }
+        if (!isRetryable(error) || attempt == MAX_ATTEMPTS) {
+            AppLog.e(TAG, "下载更新失败 version=$versionName attempt=$attempt", error)
+            return AttemptErrorAction.FAIL
+        }
+        AppLog.w(TAG, "下载更新暂失败将重试 version=$versionName attempt=$attempt", error)
+        return AttemptErrorAction.RETRY_AFTER_DELAY
+    }
+
+    private enum class AttemptErrorAction {
+        RETRY_NOW,
+        RETRY_AFTER_DELAY,
+        FAIL,
+    }
+
+    /** 优先返回已缓存的 CDN 直链（仅 https 白名单域），否则回退发布原始地址。 */
+    private fun resolveStartUrl(canonicalUrl: String): String {
+        if (!UpdateVerification.isAllowedDownloadUrl(canonicalUrl)) return canonicalUrl
+        val direct = synchronized(resolvedAssetUrls) { resolvedAssetUrls[canonicalUrl] }
+        return direct?.takeIf { it != canonicalUrl && UpdateVerification.isAllowedDownloadUrl(it) } ?: canonicalUrl
+    }
+
+    private fun rememberResolvedAssetUrl(canonicalUrl: String, finalUrl: String) {
+        if (canonicalUrl == finalUrl) return
+        if (!UpdateVerification.isAllowedDownloadUrl(canonicalUrl)) return
+        if (!UpdateVerification.isAllowedDownloadUrl(finalUrl)) return
+        synchronized(resolvedAssetUrls) { resolvedAssetUrls[canonicalUrl] = finalUrl }
+    }
+
+    private fun forgetResolvedAssetUrl(canonicalUrl: String) {
+        synchronized(resolvedAssetUrls) { resolvedAssetUrls.remove(canonicalUrl) }
     }
 
     private fun updatesDirectory(): File = File(appContext.filesDir, UPDATES_DIRECTORY)
@@ -102,7 +167,7 @@ class UpdateDownloader internal constructor(
                     message = "下载的更新包长度与预期不一致",
                 )
             }
-            apkVerifier.validate(tempFile, versionName)
+            apkValidator(tempFile, versionName)
         } catch (error: Exception) {
             runCatching { tempFile.delete() }
             throw error
@@ -128,7 +193,7 @@ class UpdateDownloader internal constructor(
         for (restartRound in 0..MAX_RESUME_RESTARTS) {
             currentCoroutineContext().ensureActive()
             val existingBytes = request.destination.length().coerceAtLeast(0L)
-            val response = openFinalResponse(request.apkUrl, existingBytes, currentValidator)
+            val response = openFinalResponse(request.apkUrl, request.canonicalApkUrl, existingBytes, currentValidator)
             val outcome = try {
                 handleResponse(
                     request = request,
@@ -259,6 +324,7 @@ class UpdateDownloader internal constructor(
 
     private suspend fun openFinalResponse(
         startUrl: String,
+        canonicalApkUrl: String,
         existingBytes: Long,
         resumeValidator: String,
     ): UpdateHttpResponse {
@@ -288,7 +354,10 @@ class UpdateDownloader internal constructor(
                 response.disconnect()
                 throw error
             }
-            if (location == null) return response
+            if (location == null) {
+                rememberResolvedAssetUrl(canonicalApkUrl, response.url?.takeIf { it.isNotBlank() } ?: currentUrl)
+                return response
+            }
             response.disconnect()
             currentUrl = location
             if (hop == MAX_REDIRECTS) {
@@ -460,11 +529,13 @@ class UpdateDownloader internal constructor(
         private const val TAG = "UpdateDownloader"
         const val UPDATES_DIRECTORY = "updates"
         private const val MAX_REDIRECTS = 5
-        private const val MAX_ATTEMPTS = 4
+        internal const val MAX_ATTEMPTS = 5
         private const val MAX_RESUME_RESTARTS = 1
+        private const val RESOLVED_URL_CACHE_SIZE = 4
         private const val CONNECT_TIMEOUT_MS = 30_000
         private const val READ_TIMEOUT_MS = 60_000
-        private const val RETRY_BASE_DELAY_MS = 1_000L
+        internal const val RETRY_BASE_DELAY_MS = 1_000L
+        internal const val RETRY_MAX_DELAY_MS = 8_000L
         private const val DOWNLOAD_BUFFER_BYTES = 32 * 1024
         private const val PROGRESS_THROTTLE_MS = 100L
         private const val PROGRESS_THROTTLE_BYTES = 64L * 1024L
@@ -475,6 +546,32 @@ class UpdateDownloader internal constructor(
         private const val HTTP_TOO_MANY_REQUESTS = 429
         private const val HTTP_SERVER_ERROR_FIRST = 500
         private const val HTTP_SERVER_ERROR_LAST = 599
+
+        /**
+         * 指数退避重试间隔：第 1 次失败等 base，第 2 次 2×base，依次翻倍并以 maxMs 封顶。
+         * 非法次数（≤0）按首次处理，避免调用方传入异常值时出现负延迟或溢出。
+         */
+        internal fun retryDelayMs(
+            attempt: Int,
+            baseMs: Long = RETRY_BASE_DELAY_MS,
+            maxMs: Long = RETRY_MAX_DELAY_MS,
+        ): Long {
+            val safeBase = baseMs.coerceAtLeast(0L)
+            val safeMax = maxMs.coerceAtLeast(0L)
+            val shift = (attempt.coerceAtLeast(1) - 1).coerceAtMost(MAX_BACKOFF_SHIFT)
+            val delay = safeBase shl shift
+            return if (delay <= 0L) safeMax else minOf(delay, safeMax)
+        }
+
+        /** CDN 签名直链过期或资源失效（400/401/403/404/410）时回退发布原始地址重新解析。 */
+        internal fun isResolvedAssetLinkExpired(error: Exception): Boolean {
+            if (error !is UpdateDownloadException) return false
+            if (error.kind != UpdateErrorKind.DOWNLOAD_HTTP_STATUS) return false
+            return error.detail?.toIntOrNull() in EXPIRED_ASSET_HTTP_STATUS
+        }
+
+        private val EXPIRED_ASSET_HTTP_STATUS = setOf(400, 401, 403, 404, 410)
+        private const val MAX_BACKOFF_SHIFT = 16
 
         internal fun shouldReportProgress(
             downloadedBytes: Long,
@@ -506,6 +603,7 @@ class UpdateDownloader internal constructor(
 
 internal data class UpdateTransferRequest(
     val apkUrl: String,
+    val canonicalApkUrl: String = apkUrl,
     val destination: File,
     val resumeValidator: String,
     val expectedTotalBytes: Long,

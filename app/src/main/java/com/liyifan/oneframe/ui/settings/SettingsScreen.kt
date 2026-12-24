@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose Material3.Scaffold、foundation LazyColumn/布局（Box、PaddingValues、WindowInsets.safeDrawing、calculateStart/EndPadding、padding、widthIn）、animation（AnimatedContent 横向推入/返回的 fadeIn/fadeOut/slideInHorizontally/slideOutHorizontally）、runtime（remember、rememberUpdatedState、rememberSaveable、rememberSaveableStateHolder、mutableIntStateOf、mutableStateMapOf、withFrameNanos、SideEffect、collectAsStateWithLifecycle、LifecycleResumeEffect）、activity-compose AppNavigationBackHandler、ui.focus（focusRestorer、onFocusChanged）、semantics（paneTitle、semantics）、平台上下文（LocalContext、LocalDensity、LocalLayoutDirection）与 ui.res.stringResource、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、kotlinx.coroutines（Dispatchers、withContext、flow.flowOf）、ui.player（PipModeState、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）；依赖 ui.home.HomeViewModel 在应用语言切换时通知首页刷新本地化名称；依赖 ui.notice（AppNotice、AppNoticeBus、AppNoticeTone）；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SettingsScreenState、SettingsActions、SettingsPageFocus、SettingsOverviewPageState、settingsOverviewItems、settingsAppearanceItems、settingsPlaybackItems、settingsGesturesItems、settingsSubtitlesItems、settingsLibraryItems、settingsUpdatesItems、settingsAboutItems、SettingsOverviewSearchEntry、buildSettingsOverviewCategories、rememberSettingsBackupControls、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、rememberSettingsResetControls、SettingsResetControls、rememberLibraryStatsState、LibraryStatsUiState、ThumbnailCacheUiState、SettingsBackupOperation、isPlayerOrientationApplicable、rememberUpdateUiState、updateSettingsCardHasFocusableAction、AppIconStyleApply 与 ui.update.LocalUpdateManager、ui.components（AppTopBar、LocalThumbnailStore、rememberAppWindowSize、rememberInitialScreenFocusRequester、rememberFocusReturnOnDismiss、requestFocusVerified、requestFocusBestEffort、moveFocusOrClear、rememberTelevisionDevice、rememberTelevisionOrKeyboardInput）、ui.theme（AppLayout、AppSpacing、IntOffset、Motion、Spacing、appDesignPalette）、system.AppIconManager 与 domain（AppIconStyle、ScreenLayoutPolicy、TagSummary）
-[OUTPUT]: 导出 SettingsRoute（含 showBack 是否显示顶栏返回键、onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数、applyAppIconStyleOnIo、SettingsPage 枚举与 shouldRestoreSettingsOverviewFocus 纯规则
+[OUTPUT]: 导出 SettingsRoute（含 showBack 是否显示顶栏返回键、onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数、applyAppIconStyleOnIo、SettingsPage 枚举与 shouldRestoreSettingsOverviewFocus 纯规则；组合期经 SideEffect 写入 CurrentSettingsPage 供更新提示判定软件更新页内抑制，并消费 SettingsPageRequest 跳转指定二级页
 [POS]: ui/settings 的设置页面入口、顶栏与页面切换编排。顶栏返回由 showBack 控制，作为一级页签根页面时隐藏；SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量、隐藏计数、SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调，构造 SettingsScreenState 与 SettingsActions 后传入 SettingsScreen；应用图标切换失败经 AppNoticeBus 投递 AppNotice.resource(id = settings-app-icon-apply-failed-$revision, settings_app_icon_apply_failed, AppNoticeTone.DANGER)，页面不自建 Snackbar 宿主；备份导入确认弹层经 rememberFocusReturnOnDismiss 把焦点归还最近一次设置/媒体库导入触发 requester；SettingsScreen 负责应用语言切换后刷新更新通知/通知渠道/桌面挂件/首页本地化再重建 Activity、离线模式单点同步 UpdateManager、应用图标协调器状态与失败回滚、返回焦点恢复、二级页焦点判定与恢复、概览搜索状态、AnimatedContent 横向推入/返回（Motion.Enter short spring 淡入 + 8dp→0 位移、Motion.Exit micro spring 淡出 + 0→4dp 位移，无 tween）、LazyColumn 内边距与按 page 保存的 rememberLazyListState、页面标题映射，并把状态、动作与焦点目标传给各页面渲染函数；容器底色取 appDesignPalette.bg；本文件仅外挂备份导入 AppConfirmSheet 确认弹层，恢复默认设置与失效媒体清理改为直接执行并由全局撤销提示承接；全部 Compose 文案经 stringResource 读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -305,6 +306,15 @@ private fun SettingsScreen(
     val updateManager = state.updateManager
     var page by rememberSaveable { mutableStateOf(SettingsPage.OVERVIEW) }
     var lastOpenedPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    LaunchedEffect(SettingsPageRequest.pending) {
+        val requested = SettingsPageRequest.consume() ?: return@LaunchedEffect
+        lastOpenedPage = requested
+        page = requested
+    }
+    SideEffect { CurrentSettingsPage.page = page }
+    DisposableEffect(Unit) {
+        onDispose { CurrentSettingsPage.page = null }
+    }
     val televisionDevice = rememberTelevisionDevice()
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
