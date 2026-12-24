@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/tags/TagsScreen.kt、ui/tags/TagsFeedback.kt 与 ui/tags/TagsComponents.kt；依赖同包 TagsMessage 与 ui.notice（AppNoticeText、AppNoticeTone）
-[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数与合并目标媒体计数等宽数字、输入错误统一错误槽与错误态 polite liveRegion、标签行删除图标常态使用 textSecondary 仅删除确认按钮使用 danger 危险色、删除确认显示关联媒体数与经全局提示通道投递无动作的失败消息、标签消息到全局提示的映射、弹窗使用 AppAlertDialog 默认外观与新 token、首焦与 LifecycleResume 不因输入模式翻转重跑、弹窗焦点归还旋转后回退持久锚点、首焦仅验证成功后才记录 lastRequestedKey、新建标签输入行顶对齐与默认 48dp 按钮高度、EditTagDialog 经 holder 使用弹窗窗口焦点管理器的源码门禁，13 个用例）
-[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、命中数与合并目标媒体计数等宽、标签行删除图标常态中性色（仅确认弹窗保留 danger 危险色）、输入错误 polite liveRegion 播报、删除确认关联媒体数文案、全局提示通道唯一 id 与页面无撤销接线、标签消息映射的危险语气与无动作、弹窗改用 AppAlertDialog 默认外观与新色板 token、输入模式翻转不重跑首焦/补焦、旋转后重命名/合并/删除弹窗焦点归还回退页面持久锚点、首焦失败可重试、新建输入行与按钮顶对齐保持一致，以及 EditTagDialog 焦点兜底作用于弹窗窗口而非父窗口。
+[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数与合并目标媒体计数等宽数字、输入错误统一错误槽与错误态 polite liveRegion、标签行删除图标常态使用 textSecondary、删除直接执行无确认弹窗且经全局提示通道投递无动作的失败消息、标签消息到全局提示的映射、弹窗使用 AppAlertDialog 默认外观与新 token、首焦与 LifecycleResume 不因输入模式翻转重跑、弹窗焦点归还旋转后回退持久锚点、首焦仅验证成功后才记录 lastRequestedKey、新建标签输入行顶对齐与默认 48dp 按钮高度、EditTagDialog 经 holder 使用弹窗窗口焦点管理器的源码门禁，13 个用例）
+[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、命中数与合并目标媒体计数等宽、标签行删除图标常态中性色、输入错误 polite liveRegion 播报、删除无确认弹窗直接执行、全局提示通道唯一 id 与页面无撤销接线、标签消息映射的危险语气与无动作、弹窗改用 AppAlertDialog 默认外观与新色板 token、输入模式翻转不重跑首焦/补焦、旋转后重命名/合并弹窗焦点归还回退页面持久锚点、首焦失败可重试、新建输入行与按钮顶对齐保持一致，以及 EditTagDialog 焦点兜底作用于弹窗窗口而非父窗口。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -126,23 +126,16 @@ class TagsScreenStructureTest {
                 Regex("""Row\([\s\S]{0,400}?horizontalArrangement = Arrangement\.spacedBy\(AppSpacing\.controlGap\)""")
                     .containsMatchIn(rowCode),
         )
-        val dialogStart = code.indexOf("private fun DeleteTagDialog(")
-        assertTrue("找不到 DeleteTagDialog 函数块", dialogStart >= 0)
-        val dialogCode = code.substring(dialogStart)
-        assertTrue(
-            "删除确认弹窗确认文字保留新 danger 危险色，不得回退 appColors.error",
-            dialogCode.contains("if (busy) appDesignPalette.textTertiary else appDesignPalette.danger") &&
-                !dialogCode.contains("appColors.error"),
-        )
     }
 
     @Test
-    fun delete_dialog_shows_associated_media_count_and_route_posts_global_notice_without_undo() {
+    fun delete_tag_runs_directly_without_confirm_dialog_and_route_posts_global_notice() {
+        assertFalse("标签删除不再弹确认对话框", code.contains("DeleteTagDialog"))
+        assertFalse("标签删除不再保存待确认的标签 id", code.contains("deletingTagId"))
+        assertFalse("标签页不再引用已移除的删除确认资源", rawSource.contains("tags_delete_dialog"))
         assertTrue(
-            "删除确认弹窗必须使用复数资源展示受影响媒体数",
-            code.contains("pluralStringResource(\n                    R.plurals.tags_delete_dialog_message_format,") &&
-                rawSource.contains("tags_delete_dialog_message_format") &&
-                code.contains("tag.mediaCount"),
+            "点击标签行删除按钮直接调用 onDeleteTag(tag.id)",
+            code.contains("onDelete = { onDeleteTag(tag.id) }"),
         )
         assertContainsAll(
             code,
@@ -213,7 +206,6 @@ class TagsScreenStructureTest {
         val dialogStarts = listOf(
             "private fun EditTagDialog(",
             "private fun MergeTagDialog(",
-            "private fun DeleteTagDialog(",
         )
         val dialogs = dialogStarts.mapIndexed { index, startMarker ->
             val start = code.indexOf(startMarker)
@@ -267,14 +259,13 @@ class TagsScreenStructureTest {
             Regex(Regex.escape("returnFocusRequester = editingTriggerRequester ?: initialFocusRequester"))
                 .findAll(code).count() >= 2,
         )
-        assertTrue(
-            "删除弹窗归还焦点时必须回退初始焦点持久锚点",
-            code.contains("returnFocusRequester = deletingTriggerRequester ?: initialFocusRequester"),
-        )
         assertFalse(
             "不得在旋转重建后直接向丢失的临时触发 requester 请求焦点",
-            code.contains("returnFocusRequester = editingTriggerRequester,") ||
-                code.contains("returnFocusRequester = deletingTriggerRequester,"),
+            code.contains("returnFocusRequester = editingTriggerRequester,"),
+        )
+        assertFalse(
+            "删除不再经确认弹窗，页面不得残留删除触发 FocusRequester",
+            code.contains("deletingTriggerRequester"),
         )
     }
 

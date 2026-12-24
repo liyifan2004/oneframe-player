@@ -147,7 +147,6 @@ class TagsComponentsTest {
         var editCount = 0
         var deleteCount = 0
         var editRequester: FocusRequester? = null
-        var deleteRequester: FocusRequester? = null
         setThemedContent {
             TagRow(
                 tag = TAG,
@@ -156,10 +155,7 @@ class TagsComponentsTest {
                     editCount++
                     editRequester = requester
                 },
-                onDelete = { requester ->
-                    deleteCount++
-                    deleteRequester = requester
-                },
+                onDelete = { deleteCount++ },
             )
         }
         composeRule.onNodeWithText(TAG_NAME).assertExists()
@@ -170,7 +166,6 @@ class TagsComponentsTest {
         assertEquals("点击编辑按钮必须回调 onEdit 一次", 1, editCount)
         assertEquals("点击删除按钮必须回调 onDelete 一次", 1, deleteCount)
         assertNotNull("编辑回调必须携带编辑按钮的 FocusRequester", editRequester)
-        assertNotNull("删除回调必须携带删除按钮的 FocusRequester", deleteRequester)
     }
 
     @Test
