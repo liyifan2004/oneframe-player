@@ -33,6 +33,7 @@ gradle.taskGraph.whenReady {
     val screenshotTests = listOf(
         "com.liyifan.oneframe.ui.screenshots.GoldenScreenshotTest",
         "com.liyifan.oneframe.ui.screenshots.QueueSheetScreenshotTest",
+        "com.liyifan.oneframe.ui.screenshots.PlayerSettingsScreenshotTest",
     )
     tasks.withType<Test>().configureEach {
         filter {

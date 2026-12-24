@@ -40,7 +40,8 @@ internal fun rememberPlayerScreenKeyEventModifier(
     state: PlayerUiState,
     actions: PlayerScreenActions,
     player: Player,
-    seekStepMs: Long,
+    rewindStepMs: Long,
+    forwardStepMs: Long,
     isLandscape: Boolean,
     isVideo: Boolean,
     layoutDirection: LayoutDirection,
@@ -65,7 +66,8 @@ internal fun rememberPlayerScreenKeyEventModifier(
             actions = actions,
             player = player,
             resources = resources,
-            seekStepMs = seekStepMs,
+            rewindStepMs = rewindStepMs,
+            forwardStepMs = forwardStepMs,
             isLandscape = isLandscape,
             mutedHudLabel = mutedHudLabel,
             lastNonZeroVolume = lastNonZeroVolume,
@@ -119,11 +121,11 @@ internal fun rememberPlayerScreenKeyEventModifier(
                         onShowControlsByKey()
                     }
                     Key.MediaFastForward -> {
-                        actions.seekTo(player.currentPosition + seekStepMs, seekStepMs)
+                        actions.seekTo(player.currentPosition + forwardStepMs, forwardStepMs)
                         onShowControlsByKey()
                     }
                     Key.MediaRewind -> {
-                        actions.seekTo(player.currentPosition - seekStepMs, -seekStepMs)
+                        actions.seekTo(player.currentPosition - rewindStepMs, -rewindStepMs)
                         onShowControlsByKey()
                     }
                     Key.Info, Key.Menu -> {
@@ -147,7 +149,8 @@ internal fun rememberPlayerScreenKeyEventModifier(
                 val delta = hiddenControlsSeekDeltaMs(
                     isDirectionLeft = event.key == Key.DirectionLeft,
                     isRtl = layoutDirection == LayoutDirection.Rtl,
-                    seekStepMs = seekStepMs,
+                    rewindStepMs = rewindStepMs,
+                    forwardStepMs = forwardStepMs,
                 ) ?: 0L
                 actions.seekTo(player.currentPosition + delta, delta)
                 revealControlsWithFocus()

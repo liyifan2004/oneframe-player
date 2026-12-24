@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation（AnimatedVisibility/fadeIn/fadeOut）、foundation（background/layout/onSizeChanged）、foundation.layout（WindowInsets/WindowInsetsSides/displayCutout/navigationBars）、runtime（Composable/State）、ui（Alignment/Modifier/Color/ImageBitmap/Density/LayoutDirection/IntOffset/dp/graphicsLayer）、Media3 Player、domain（SleepTimerPolicy/SleepTimerState）、ui.theme（AppPlayerLayout/MediaOverlayTokens/Motion/Spacing）与同包 PlayerCenterControls、PlayerBottomControlsLive、PlayerSheet、LocalPlayerBottomChromeState、AlwaysExpandedChromeExpansion、portraitCenterControlsBottomPaddingDp、overlayScrimBrush、PlayerFoldPosture、TabletopCenterControlsPlacement、SubtitleSafeAreaController
 [OUTPUT]: 导出 internal BottomControlsHeightHolder、playerCenterControlsContent、playerBottomControlsContent、PlayerVideoCenterControlsLayer、PlayerVideoBottomControlsLayer
-[POS]: ui/player 的控制层装配：音频与视频共用的中心控制组和底栏内容建造器（音量与倍速经 provider lambda 下沉读取，底栏透传音轨字幕定时音量倍速锁定与播放队列入口）、视频中心控制组（横屏垂直居中、竖屏贴底偏移；进 Motion.short 淡入、出 Motion.micro 淡出，无缩放无 tween）与底部控制栏显隐动画、底栏极弱渐变遮罩按 LocalPlayerBottomChromeState 展开分数联动透明度（常驻收起时无背景遮罩且不带导航/开孔内边距，细条贴住屏幕底边横贯全宽）与实测高度回写。
+[POS]: ui/player 的控制层装配：音频与视频共用的中心控制组和底栏内容建造器（音量与倍速经 provider lambda 下沉读取，底栏透传定时音量倍速锁定与播放队列入口（音轨字幕入口已迁入播放设置面板））、视频中心控制组（横屏垂直居中、竖屏贴底偏移；进 Motion.short 淡入、出 Motion.micro 淡出，无缩放无 tween）与底部控制栏显隐动画、底栏极弱渐变遮罩按 LocalPlayerBottomChromeState 展开分数联动透明度（常驻收起时无背景遮罩且不带导航/开孔内边距，细条贴住屏幕底边横贯全宽）与实测高度回写。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -54,7 +54,8 @@ internal fun playerCenterControlsContent(
     state: PlayerUiState,
     actions: PlayerScreenActions,
     player: Player,
-    seekStepMs: Long,
+    rewindStepMs: Long,
+    forwardStepMs: Long,
     focusModifier: Modifier,
     primaryButtonModifier: Modifier,
 ): @Composable (Color, Color, Boolean) -> Unit = { controlBackground, foreground, primaryOnly ->
@@ -62,11 +63,12 @@ internal fun playerCenterControlsContent(
         isPlaying = ui.playWhenReady,
         hasPrevious = state.hasPrevious,
         hasNext = state.hasNext,
-        stepMs = seekStepMs,
+        rewindStepMs = rewindStepMs,
+        forwardStepMs = forwardStepMs,
         onPrevious = actions.goPrevious,
-        onRewind = { actions.seekTo(player.currentPosition - seekStepMs, -seekStepMs) },
+        onRewind = { actions.seekTo(player.currentPosition - rewindStepMs, -rewindStepMs) },
         onTogglePlayPause = actions.togglePlayPause,
-        onForward = { actions.seekTo(player.currentPosition + seekStepMs, seekStepMs) },
+        onForward = { actions.seekTo(player.currentPosition + forwardStepMs, forwardStepMs) },
         onNext = actions.goNext,
         controlBackground = controlBackground,
         foreground = foreground,
@@ -87,7 +89,7 @@ internal fun playerBottomControlsContent(
     seekPreview: ImageBitmap?,
     hapticsEnabled: Boolean,
     abRepeatEnabled: Boolean,
-    seekStepMs: Long,
+    forwardStepMs: Long,
     centerPlayFocusTarget: FocusRequestTarget,
     speedTriggerFocusTarget: FocusRequestTarget,
     volumeTriggerFocusTarget: FocusRequestTarget,
@@ -140,7 +142,6 @@ internal fun playerBottomControlsContent(
             ui.recordSheetTriggerFocus(PlayerSheet.TIMER, timerTriggerFocusTarget)
             actions.openTimerSheet()
         },
-        onTracksClick = { actions.openTracksSheet() },
         onQueueClick = { actions.openQueueSheet() },
         onLockClick = actions.toggleControlsLock,
         modifier = controlModifier,
@@ -156,7 +157,7 @@ internal fun playerBottomControlsContent(
         },
         scrubPreview = seekPreview,
         upFocusRequester = centerPlayFocusTarget.requester,
-        keyboardSeekStepMs = seekStepMs,
+        keyboardSeekStepMs = forwardStepMs,
         abRepeatState = itemUi.abRepeatState,
         abRepeatEnabled = abRepeatEnabled,
         onAbClick = {

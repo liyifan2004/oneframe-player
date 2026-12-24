@@ -140,11 +140,13 @@ internal fun resolveTabletopCenterControlsPlacement(
 internal fun hiddenControlsSeekDeltaMs(
     isDirectionLeft: Boolean,
     isRtl: Boolean,
-    seekStepMs: Long,
+    rewindStepMs: Long,
+    forwardStepMs: Long,
 ): Long? {
-    if (seekStepMs <= 0L) return null
     val forward = if (isDirectionLeft) isRtl else !isRtl
-    return if (forward) seekStepMs else -seekStepMs
+    val stepMs = if (forward) forwardStepMs else rewindStepMs
+    if (stepMs <= 0L) return null
+    return if (forward) stepMs else -stepMs
 }
 
 /** 片尾仍处于 A-B 循环区间且非定时播完停止时，返回应回到的 A 点时间（毫秒）；否则返回 null。 */

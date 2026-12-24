@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、layout（Box/BoxWithConstraints/FlowRow/Row、fillMaxWidth）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment、Modifier、draw.clipToBounds、geometry、graphics.Color/ImageBitmap/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、AppSpacing、MediaOverlayTokens）、同包 PlayerSeekBarCornerTreatment（rememberSeekBarCornerAdaptation、seekBarScreenCornerClip）、domain（AbRepeatPolicy、AbRepeatState）
 [OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、PlayerUnifiedSeekBar 与 PlayerUtilityButtonRow
-[POS]: ui/player 的底部控制层唯一进度条与展开载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，不渲染第二个进度条，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；常驻细条按系统底部圆角自适应：API 31+ 读到圆角半径时用底部两角圆角形状裁切容器（半径随展开分数归零），读不到圆角（API 26–30 或半径为零）时两端各缩短 16dp 由 PlayerSeekBar 绘制端点圆点并随展开淡出；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；PlayerUtilityButtonRow 仅以 FlowRow 呈现全部固定工具按钮（播放队列、音轨与字幕、倍速、定时、锁定、音量），取消横向滚动区；任何宽度不隐藏任何按钮、不压缩 48dp 热区，窄宽或大字号自动换行。
+[POS]: ui/player 的底部控制层唯一进度条与展开载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，不渲染第二个进度条，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；常驻细条按系统底部圆角自适应：API 31+ 读到圆角半径时用底部两角圆角形状裁切容器（半径随展开分数归零），读不到圆角（API 26–30 或半径为零）时两端各缩短 16dp 由 PlayerSeekBar 绘制端点圆点并随展开淡出；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；PlayerUtilityButtonRow 仅以 FlowRow 呈现全部工具按钮（播放队列、倍速、定时、锁定、音量），取消横向滚动区；任何宽度不隐藏任何按钮、不压缩 48dp 热区，窄宽或大字号自动换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -242,7 +242,7 @@ private fun AbRepeatMarkerOverlay(
 }
 
 /**
- * 底部工具按钮行：全部工具按钮（播放队列、音轨与字幕、倍速、定时、锁定、音量）始终全部显示，
+ * 底部工具按钮行：全部工具按钮（播放队列、倍速、定时、锁定、音量）始终全部显示，
  * 不设横向滚动区；窄宽或大字号经 FlowRow 自动换行，任何按钮都不隐藏且保持 ≥48dp 热区。
  */
 @OptIn(ExperimentalLayoutApi::class)

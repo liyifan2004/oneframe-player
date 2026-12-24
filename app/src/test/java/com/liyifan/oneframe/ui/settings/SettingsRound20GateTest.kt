@@ -89,15 +89,36 @@ class SettingsRound20GateTest {
         )
         val gestureSection = rawSource("ui/player/PlayerSettingsGestureSection.kt")
         assertTrue(
-            "播放设置手势分区承载手势开关、长按倍速档位、双击步长与旋转过渡分段",
+            "播放设置手势分区承载手势开关、长按倍速档位、快退与快进步长两个分段行与旋转过渡分段",
             gestureSection.contains("R.string.player_settings_gesture_step_seek_title") &&
                 gestureSection.contains("SettingsCodec.LONG_PRESS_SPEED_OPTIONS") &&
-                gestureSection.contains("SettingsCodec.DOUBLE_TAP_STEPS_MS"),
+                gestureSection.contains("SettingsCodec.SEEK_STEPS_MS") &&
+                gestureSection.contains("R.string.player_settings_rewind_step_title") &&
+                gestureSection.contains("R.string.player_settings_forward_step_title") &&
+                gestureSection.contains("settings.seekBackwardStepMs") &&
+                gestureSection.contains("settings.seekForwardStepMs"),
         )
+    }
+
+    @Test
+    fun player_settings_panel_carries_tracks_entry_and_persistent_switches() {
+        val settingsPanel = rawSource("ui/player/PlayerSettingsSheet.kt")
+        val playbackPage = rawSource("ui/settings/SettingsPlaybackPage.kt")
         assertTrue(
-            "手势分区包含旋转过渡与重置引导",
-            gestureSection.contains("RotationTransition.INSTANT") &&
-                gestureSection.contains("R.string.player_settings_gesture_guide_reset_title"),
+            "播放设置面板提供音轨与字幕入口与常驻显示两个开关",
+            settingsPanel.contains("PlayerTracksSection(") &&
+                settingsPanel.contains("R.string.player_tracks_and_subtitles") &&
+                settingsPanel.contains("PlayerPersistentChromeSection(") &&
+                settingsPanel.contains("callbacks.onPersistentTitleChange") &&
+                settingsPanel.contains("callbacks.onPersistentProgressChange") &&
+                settingsPanel.contains("state.settings.persistentPlayerTitle") &&
+                settingsPanel.contains("state.settings.persistentPlayerProgress"),
+        )
+        assertFalse(
+            "软件设置播放页不再承载常驻显示开关（不允许两处各留一份）",
+            playbackPage.contains("persistentPlayerTitle") ||
+                playbackPage.contains("persistentPlayerProgress") ||
+                playbackPage.contains("onPersistentPlayerChromeChange"),
         )
     }
 

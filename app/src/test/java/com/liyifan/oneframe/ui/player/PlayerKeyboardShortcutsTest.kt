@@ -495,8 +495,8 @@ class PlayerKeyboardShortcutsTest {
         assertTrue(
             "快捷键动作接线覆盖播放暂停、快进快退、音量、亮度、全屏与静音",
             layout.contains("actions.togglePlayPause()") &&
-                layout.contains("actions.seekTo(player.currentPosition - seekStepMs, -seekStepMs)") &&
-                layout.contains("actions.seekTo(player.currentPosition + seekStepMs, seekStepMs)") &&
+                layout.contains("actions.seekTo(player.currentPosition - rewindStepMs, -rewindStepMs)") &&
+                layout.contains("actions.seekTo(player.currentPosition + forwardStepMs, forwardStepMs)") &&
                 layout.contains("actions.onVolumeLevelChange(target)") &&
                 layout.contains("actions.onVolumeCommit(target)") &&
                 layout.contains("actions.onBrightnessChange(target)") &&

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppLanguage、AppAppearance、AppThemeMode、AppAccentId、SpeedApplyScope、RotationTransition、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption
 [OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/播完自动下一集/播放手势三个开关/逐秒位移开关/全屏旋转过渡/倍速保持音高/临时倍速引导计数/触觉反馈/字幕大小与背景/字幕位置/字幕文字颜色/字体大小/均衡器开关预设增益/播放器屏幕方向字段、应用语言字段（可选/缺省 SYSTEM/非法回退/类型错误）、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符、超长文件与 BackupDecodeError/fieldName 分类测试、字段特征校验拒绝任意 v1/v2 JSON 与媒体库备份）
-[POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则；播放手势三个字段与 hapticsEnabled 缺失回落 true、autoPlayNext 缺失回落 true 且类型错误报字段类型错误、persistentPlayerChrome 缺失回落 true 且显式 false 保留；逐秒位移开关与倍速保持音高缺失回落 true，旋转过渡缺失或非法回退 SMOOTH，引导计数缺失/非整数/越界/负数回退 0，字段类型不符报字段类型错误；均衡器字段缺失回落关闭/FLAT/全 0，非法值回退默认；屏幕方向字段缺失或非法回退 AUTO，字段类型不符报类型错误。
+[POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则；播放手势三个字段与 hapticsEnabled 缺失回落 true、autoPlayNext 缺失回落 true 且类型错误报字段类型错误、persistentPlayerTitle 与 persistentPlayerProgress 缺失回落 true 且显式 false 保留（兼容旧 persistentPlayerChrome）；逐秒位移开关与倍速保持音高缺失回落 true，旋转过渡缺失或非法回退 SMOOTH，引导计数缺失/非整数/越界/负数回退 0，字段类型不符报字段类型错误；均衡器字段缺失回落关闭/FLAT/全 0，非法值回退默认；屏幕方向字段缺失或非法回退 AUTO，字段类型不符报类型错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,7 +34,8 @@ class AppSettingsBackupTest {
             appearance = AppAppearance(mode = AppThemeMode.SYSTEM, accent = AppAccentId.BERRY),
             speedScope = SpeedApplyScope.CURRENT_MEDIA,
             rememberedSpeed = 1.75f,
-            doubleTapSeekStepMs = 30_000L,
+            seekForwardStepMs = 30_000L,
+            seekBackwardStepMs = 1_000L,
             gestureHorizontalSeekEnabled = false,
             gestureDoubleTapSeekEnabled = false,
             gestureLongPressSpeedEnabled = false,
@@ -50,7 +51,8 @@ class AppSettingsBackupTest {
             incognitoPlayback = true,
             autoPipEnabled = true,
             autoPlayNext = false,
-            persistentPlayerChrome = false,
+            persistentPlayerTitle = false,
+            persistentPlayerProgress = false,
             abRepeatEnabled = true,
             appIconStyle = AppIconStyle.INVERTED,
             subtitleSize = SubtitleSize.XLARGE,
@@ -75,7 +77,10 @@ class AppSettingsBackupTest {
         assertTrue(encoded.contains("\"incognitoPlayback\":true"))
         assertTrue(encoded.contains("\"autoPipEnabled\":true"))
         assertTrue(encoded.contains("\"autoPlayNext\":false"))
-        assertTrue(encoded.contains("\"persistentPlayerChrome\":false"))
+        assertTrue(encoded.contains("\"seekForwardStepMs\":30000"))
+        assertTrue(encoded.contains("\"seekBackwardStepMs\":1000"))
+        assertTrue(encoded.contains("\"persistentPlayerTitle\":false"))
+        assertTrue(encoded.contains("\"persistentPlayerProgress\":false"))
         assertTrue(encoded.contains("\"abRepeatEnabled\":true"))
         assertTrue(encoded.contains("\"appIconStyle\":\"inverted\""))
         assertTrue(encoded.contains("\"subtitleSize\":\"xlarge\""))
@@ -312,7 +317,8 @@ class AppSettingsBackupTest {
         )
         assertEquals(SpeedApplyScope.CURRENT_MEDIA, settings.speedScope)
         assertEquals(1.25f, settings.rememberedSpeed, 0.0001f)
-        assertEquals(15_000L, settings.doubleTapSeekStepMs)
+        assertEquals(15_000L, settings.seekForwardStepMs)
+        assertEquals(5_000L, settings.seekBackwardStepMs)
         assertTrue(settings.gestureHorizontalSeekEnabled)
         assertTrue(settings.gestureDoubleTapSeekEnabled)
         assertTrue(settings.gestureLongPressSpeedEnabled)
@@ -328,7 +334,8 @@ class AppSettingsBackupTest {
         assertFalse(settings.incognitoPlayback)
         assertFalse(settings.autoPipEnabled)
         assertTrue(settings.autoPlayNext)
-        assertTrue(settings.persistentPlayerChrome)
+        assertTrue(settings.persistentPlayerTitle)
+        assertTrue(settings.persistentPlayerProgress)
         assertEquals(SubtitleSize.STANDARD, settings.subtitleSize)
         assertEquals(SubtitleBackground.SEMI, settings.subtitleBackground)
         assertEquals(SubtitleTextColor.WHITE, settings.subtitleTextColor)
@@ -746,22 +753,53 @@ class AppSettingsBackupTest {
     fun missing_fields_use_documented_defaults() {
         assertEquals(AppSettings(), decodeSuccess("""{"version":1,"themeId":"zinc_light"}"""))
         assertEquals(AppSettings(), decodeSuccess("""{"version":2,"themeId":"zinc_light"}"""))
-        assertTrue(decodeSuccess("""{"version":2,"themeId":"zinc_light"}""").persistentPlayerChrome)
+        assertTrue(decodeSuccess("""{"version":2,"themeId":"zinc_light"}""").persistentPlayerTitle)
+        assertTrue(decodeSuccess("""{"version":2,"themeId":"zinc_light"}""").persistentPlayerProgress)
     }
 
     @Test
-    fun persistent_player_chrome_defaults_true_preserves_false_and_rejects_wrong_types() {
+    fun persistent_player_title_and_progress_default_true_preserve_false_and_reject_wrong_types() {
         val defaults = decodeSuccess("""{"version":2,"themeId":"zinc_light"}""")
-        assertTrue(defaults.persistentPlayerChrome)
-        assertTrue(
-            decodeSuccess("""{"version":2,"persistentPlayerChrome":true}""").persistentPlayerChrome,
+        assertTrue(defaults.persistentPlayerTitle)
+        assertTrue(defaults.persistentPlayerProgress)
+        val encoded = decodeSuccess(
+            """{"version":2,"persistentPlayerTitle":false,"persistentPlayerProgress":true}""",
         )
-        assertFalse(
-            decodeSuccess("""{"version":2,"persistentPlayerChrome":false}""").persistentPlayerChrome,
+        assertFalse(encoded.persistentPlayerTitle)
+        assertTrue(encoded.persistentPlayerProgress)
+        // 旧备份只有 persistentPlayerChrome：作为两个新开关的缺失回退。
+        val legacyFalse = decodeSuccess("""{"version":2,"persistentPlayerChrome":false}""")
+        assertFalse(legacyFalse.persistentPlayerTitle)
+        assertFalse(legacyFalse.persistentPlayerProgress)
+        assertTrue(
+            decodeFailure("""{"version":2,"persistentPlayerTitle":"no"}""").message
+                .contains("persistentPlayerTitle"),
         )
         assertTrue(
-            decodeFailure("""{"version":2,"persistentPlayerChrome":"no"}""").message
-                .contains("persistentPlayerChrome"),
+            decodeFailure("""{"version":2,"persistentPlayerProgress":"no"}""").message
+                .contains("persistentPlayerProgress"),
+        )
+    }
+
+    @Test
+    fun seek_steps_parse_new_keys_and_fall_back_to_legacy_forward_key() {
+        val decoded = decodeSuccess(
+            """{"version":2,"seekForwardStepMs":15000,"seekBackwardStepMs":3000}""",
+        )
+        assertEquals(15_000L, decoded.seekForwardStepMs)
+        assertEquals(3_000L, decoded.seekBackwardStepMs)
+        val legacy = decodeSuccess("""{"version":2,"doubleTapSeekStepMs":15000}""")
+        assertEquals(15_000L, legacy.seekForwardStepMs)
+        assertEquals(5_000L, legacy.seekBackwardStepMs)
+        assertEquals(10_000L, decodeSuccess("""{"version":2,"seekForwardStepMs":9000}""").seekForwardStepMs)
+        assertEquals(5_000L, decodeSuccess("""{"version":2,"seekBackwardStepMs":9000}""").seekBackwardStepMs)
+        assertTrue(
+            decodeFailure("""{"version":2,"seekForwardStepMs":"fast"}""").message
+                .contains("seekForwardStepMs"),
+        )
+        assertTrue(
+            decodeFailure("""{"version":2,"seekBackwardStepMs":"slow"}""").message
+                .contains("seekBackwardStepMs"),
         )
     }
 
@@ -780,7 +818,8 @@ class AppSettingsBackupTest {
         val clampedHigh = decodeSuccess(raw)
         assertEquals(SpeedApplyScope.REMEMBER_GLOBALLY, clampedHigh.speedScope)
         assertEquals(4f, clampedHigh.rememberedSpeed, 0.0001f)
-        assertEquals(10_000L, clampedHigh.doubleTapSeekStepMs)
+        assertEquals(10_000L, clampedHigh.seekForwardStepMs)
+        assertEquals(5_000L, clampedHigh.seekBackwardStepMs)
         assertEquals(2f, clampedHigh.longPressSpeed, 0.0001f)
         assertEquals(3f, clampedHigh.appVolumeLevel, 0.0001f)
 
@@ -788,7 +827,8 @@ class AppSettingsBackupTest {
             """{"version":1,"rememberedSpeed":-3,"doubleTapSeekStepMs":0.5,"longPressSpeed":1.0,"appVolumeLevel":-1}""",
         )
         assertEquals(0.25f, low.rememberedSpeed, 0.0001f)
-        assertEquals(10_000L, low.doubleTapSeekStepMs)
+        assertEquals(10_000L, low.seekForwardStepMs)
+        assertEquals(5_000L, low.seekBackwardStepMs)
         assertEquals(2f, low.longPressSpeed, 0.0001f)
         assertEquals(0f, low.appVolumeLevel, 0.0001f)
 

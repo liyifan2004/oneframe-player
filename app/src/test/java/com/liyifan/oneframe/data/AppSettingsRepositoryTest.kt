@@ -145,7 +145,8 @@ class AppSettingsRepositoryTest {
         val repository = repository(file, synced)
 
         assertEquals(AppSettings(), repository.snapshot())
-        assertTrue(repository.snapshot().persistentPlayerChrome)
+        assertTrue(repository.snapshot().persistentPlayerTitle)
+        assertTrue(repository.snapshot().persistentPlayerProgress)
         assertEquals(listOf(AppLanguage.SYSTEM), synced)
     }
 
@@ -200,7 +201,8 @@ class AppSettingsRepositoryTest {
         file.values[AppAppearancePolicy.KEY_ACCENT] = "legacy_unknown"
         file.values[AppSettingsRepository.KEY_SPEED_SCOPE] = "bogus"
         file.values[AppSettingsRepository.KEY_REMEMBERED_SPEED] = 99f
-        file.values[AppSettingsRepository.KEY_DOUBLE_TAP_STEP] = 12_000L
+        file.values[SettingsCodec.KEY_SEEK_FORWARD_STEP_MS] = 12_000L
+        file.values[SettingsCodec.KEY_SEEK_BACKWARD_STEP_MS] = 15_000L
         file.values[SettingsCodec.KEY_GESTURE_HORIZONTAL_SEEK_ENABLED] = false
         file.values[SettingsCodec.KEY_GESTURE_STEP_SEEK_ENABLED] = false
         file.values[SettingsCodec.KEY_ROTATION_TRANSITION] = "instant"
@@ -218,7 +220,8 @@ class AppSettingsRepositoryTest {
         file.values[SettingsCodec.KEY_INCOGNITO_PLAYBACK] = true
         file.values[SettingsCodec.KEY_AUTO_PIP_ENABLED] = true
         file.values[SettingsCodec.KEY_AUTO_PLAY_NEXT] = false
-        file.values[SettingsCodec.KEY_PERSISTENT_PLAYER_CHROME] = true
+        file.values[SettingsCodec.KEY_PERSISTENT_PLAYER_TITLE] = false
+        file.values[SettingsCodec.KEY_PERSISTENT_PLAYER_PROGRESS] = true
         file.values[SettingsCodec.KEY_AB_REPEAT_ENABLED] = true
         file.values[SettingsCodec.KEY_APP_ICON_STYLE] = "inverted"
         file.values[SettingsCodec.KEY_SUBTITLE_SIZE] = "xlarge"
@@ -238,7 +241,8 @@ class AppSettingsRepositoryTest {
         assertEquals(AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER), settings.appearance)
         assertEquals(SpeedApplyScope.REMEMBER_GLOBALLY, settings.speedScope)
         assertEquals(4f, settings.rememberedSpeed, 0.0001f)
-        assertEquals(10_000L, settings.doubleTapSeekStepMs)
+        assertEquals(10_000L, settings.seekForwardStepMs)
+        assertEquals(15_000L, settings.seekBackwardStepMs)
         assertFalse(settings.gestureHorizontalSeekEnabled)
         assertFalse(settings.gestureStepSeekEnabled)
         assertEquals(RotationTransition.INSTANT, settings.rotationTransition)
@@ -258,7 +262,8 @@ class AppSettingsRepositoryTest {
         assertTrue(settings.incognitoPlayback)
         assertTrue(settings.autoPipEnabled)
         assertFalse(settings.autoPlayNext)
-        assertTrue(settings.persistentPlayerChrome)
+        assertFalse(settings.persistentPlayerTitle)
+        assertTrue(settings.persistentPlayerProgress)
         assertTrue(settings.abRepeatEnabled)
         assertEquals(AppIconStyle.INVERTED, settings.appIconStyle)
         assertEquals(SubtitleSize.XLARGE, settings.subtitleSize)
@@ -288,12 +293,14 @@ class AppSettingsRepositoryTest {
         file.values[SettingsCodec.KEY_APP_LANGUAGE] = "klingon"
         file.values[SettingsCodec.KEY_ROTATION_TRANSITION] = "fade"
         file.values[SettingsCodec.KEY_SPEED_GESTURE_GUIDE_COUNT] = -1
-        file.values[SettingsCodec.KEY_PERSISTENT_PLAYER_CHROME] = false
+        file.values[SettingsCodec.KEY_PERSISTENT_PLAYER_TITLE] = false
+        file.values[SettingsCodec.KEY_PERSISTENT_PLAYER_PROGRESS] = false
 
         val settings = repository(file).snapshot()
 
         assertEquals(RotationTransition.SMOOTH, settings.rotationTransition)
-        assertFalse(settings.persistentPlayerChrome)
+        assertFalse(settings.persistentPlayerTitle)
+        assertFalse(settings.persistentPlayerProgress)
         assertEquals(0, settings.speedGestureGuideCount)
         assertEquals(AppIconStyle.BLACK_FRAME, settings.appIconStyle)
         assertEquals(SubtitleSize.STANDARD, settings.subtitleSize)
@@ -315,7 +322,8 @@ class AppSettingsRepositoryTest {
         repository.setAppearance(AppAppearance(AppThemeMode.SYSTEM, AppAccentId.BERRY))
         repository.setSpeedScope(SpeedApplyScope.CURRENT_MEDIA)
         repository.setRememberedSpeed(1.75f)
-        repository.setDoubleTapStepMs(30_000L)
+        repository.setSeekForwardStepMs(30_000L)
+        repository.setSeekBackwardStepMs(1_000L)
         repository.setGestureHorizontalSeekEnabled(false)
         repository.setGestureDoubleTapSeekEnabled(false)
         repository.setGestureLongPressSpeedEnabled(false)
@@ -335,7 +343,8 @@ class AppSettingsRepositoryTest {
         repository.setIncognitoPlayback(true)
         repository.setAutoPipEnabled(true)
         repository.setAutoPlayNext(false)
-        repository.setPersistentPlayerChrome(false)
+        repository.setPersistentPlayerTitle(false)
+        repository.setPersistentPlayerProgress(false)
         repository.setAbRepeatEnabled(true)
         repository.setAppIconStyle(AppIconStyle.DEFAULT)
         repository.setSubtitleSize(SubtitleSize.LARGE)
@@ -355,7 +364,8 @@ class AppSettingsRepositoryTest {
         assertEquals(AppAppearance(AppThemeMode.SYSTEM, AppAccentId.BERRY), settings.appearance)
         assertEquals(SpeedApplyScope.CURRENT_MEDIA, settings.speedScope)
         assertEquals(1.75f, settings.rememberedSpeed, 0.0001f)
-        assertEquals(30_000L, settings.doubleTapSeekStepMs)
+        assertEquals(30_000L, settings.seekForwardStepMs)
+        assertEquals(1_000L, settings.seekBackwardStepMs)
         assertFalse(settings.gestureHorizontalSeekEnabled)
         assertFalse(settings.gestureDoubleTapSeekEnabled)
         assertFalse(settings.gestureLongPressSpeedEnabled)
@@ -375,7 +385,8 @@ class AppSettingsRepositoryTest {
         assertTrue(settings.incognitoPlayback)
         assertTrue(settings.autoPipEnabled)
         assertFalse(settings.autoPlayNext)
-        assertFalse(settings.persistentPlayerChrome)
+        assertFalse(settings.persistentPlayerTitle)
+        assertFalse(settings.persistentPlayerProgress)
         assertTrue(settings.abRepeatEnabled)
         assertEquals(AppIconStyle.DEFAULT, settings.appIconStyle)
         assertEquals(SubtitleSize.LARGE, settings.subtitleSize)
@@ -442,7 +453,8 @@ class AppSettingsRepositoryTest {
                 appearance = AppAppearance(AppThemeMode.SYSTEM, AppAccentId.AMBER),
                 speedScope = SpeedApplyScope.CURRENT_MEDIA,
                 rememberedSpeed = 99f,
-                doubleTapSeekStepMs = 12_000L,
+                seekForwardStepMs = 12_000L,
+                seekBackwardStepMs = 1_000L,
                 gestureHorizontalSeekEnabled = false,
                 gestureStepSeekEnabled = false,
                 rotationTransition = RotationTransition.INSTANT,
@@ -460,7 +472,8 @@ class AppSettingsRepositoryTest {
                 incognitoPlayback = true,
                 autoPipEnabled = true,
                 autoPlayNext = false,
-                persistentPlayerChrome = false,
+                persistentPlayerTitle = false,
+                persistentPlayerProgress = false,
                 abRepeatEnabled = true,
                 appIconStyle = AppIconStyle.INVERTED,
                 subtitleSize = SubtitleSize.XLARGE,
@@ -480,7 +493,8 @@ class AppSettingsRepositoryTest {
         assertEquals(AppAppearance(AppThemeMode.SYSTEM, AppAccentId.AMBER), applied.appearance)
         assertEquals(SpeedApplyScope.CURRENT_MEDIA, applied.speedScope)
         assertEquals(4f, applied.rememberedSpeed, 0.0001f)
-        assertEquals(10_000L, applied.doubleTapSeekStepMs)
+        assertEquals(10_000L, applied.seekForwardStepMs)
+        assertEquals(1_000L, applied.seekBackwardStepMs)
         assertFalse(applied.gestureHorizontalSeekEnabled)
         assertFalse(applied.gestureStepSeekEnabled)
         assertEquals(RotationTransition.INSTANT, applied.rotationTransition)
@@ -498,7 +512,8 @@ class AppSettingsRepositoryTest {
         assertTrue(applied.incognitoPlayback)
         assertTrue(applied.autoPipEnabled)
         assertFalse(applied.autoPlayNext)
-        assertFalse(applied.persistentPlayerChrome)
+        assertFalse(applied.persistentPlayerTitle)
+        assertFalse(applied.persistentPlayerProgress)
         assertTrue(applied.abRepeatEnabled)
         assertEquals(AppIconStyle.INVERTED, applied.appIconStyle)
         assertEquals(SubtitleSize.XLARGE, applied.subtitleSize)

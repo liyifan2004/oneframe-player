@@ -280,7 +280,6 @@ class PlayerChromeLayoutTest {
             .substringBefore("val windowSize")
         val order = listOf(
             "AppIcons.PlaylistPlay",
-            "AppIcons.Subtitles",
             "PlayerSpeedUtilityButton(",
             "AppIcons.Timer",
             "PlayerLockEntryButton(",
@@ -290,7 +289,9 @@ class PlayerChromeLayoutTest {
                 assertTrue("固定首屏工具行缺少 $token", index >= 0)
             }
         }
-        assertTrue("固定首屏工具行必须按 队列→音轨字幕→倍速→定时→锁定→音量 排序：$order", order == order.sorted())
+        assertTrue("固定首屏工具行必须按 队列→倍速→定时→锁定→音量 排序：$order", order == order.sorted())
+        assertFalse("底栏不再保留字幕/音轨图标", utilityButtons.contains("AppIcons.Subtitles"))
+        assertFalse("底栏不再保留音轨点击回调", controls.contains("onTracksClick"))
         assertFalse("音量不得再放进需左滑才可见的横向滚动区", controls.contains("scrollableUtilityButtons"))
         assertFalse("横屏单行控制条不得重复渲染音量按钮", controls.contains("PlayerVolumeUtilityButton(\n                            volumeLevel"))
         val bottomChrome = source("ui/player/PlayerBottomChrome.kt")

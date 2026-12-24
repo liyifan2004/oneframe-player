@@ -73,6 +73,7 @@ members:
   gesture/CLAUDE.md: 手势引擎单元测试子包（事件驱动封装、区域/点击/累加/逐秒位移/倍速/锁定/拖动/开关重置与纯计算测试）
   rotation/CLAUDE.md: 旋转过渡单元测试子包（PlayerRotationTransition 行为测试与 MainActivity 旋转不重建配置验证）
   PlayerSpeedSheetTest.kt: 倍速专属面板交互测试（滑杆按下后连续拖动实时预览并吸附到 0.05、−/+ 每次 ±0.05 且长按连续加速、常用档位点击即选且高亮、面板不展开其他播放设置项、倍速入口只打开倍速弹层而不打开播放设置，5 个用例）
+  PlayerSettingsBatchG2bTest.kt: G2b 批量反馈回归测试（播放设置承载音轨字幕入口且底栏无字幕图标、快退/快进步长双分段行与中心控制按钮显示及跳转一致、常驻标题与常驻进度条开关在播放设置生效且软件设置不重复、双击与按钮共源步长源码门禁，4 个用例）
   PlayerSettingsRowContainerGateTest.kt: 播放设置行容器门禁（播放设置行只在面板文件声明；全部行必须走 PlayerSettingsRowFrame，未走容器的行必须为空集，2 个用例）
   PlayerPersistentChromeAdaptationTest.kt: 常驻进度条圆角适配与常驻标题弱化纯规则与源码门禁（底部圆角像素取最大正半径与非法输入、圆角可用走裁切/不可用走缩短的路径参数化、兜底 16dp 缩短量与 2dp 端点圆点及淡出、常驻 item 15sp/0.60/0.45 与呼出 heading 17sp/1.0/0.88 两态字号与不透明度及连续插值、圆角仅完全收起裁切、裁切形状/端点绘制/同一标题元素过渡接线，8 个用例）
   PlayerPersistentChromeRenderTest.kt: 常驻进度条与常驻标题 Robolectric + Compose 渲染测试（圆角可用与兜底模式渲染常驻进度条并切换展开分数、默认读取系统圆角路径、控制层隐藏时渲染小字号标题与含文件夹名路径，4 个用例）

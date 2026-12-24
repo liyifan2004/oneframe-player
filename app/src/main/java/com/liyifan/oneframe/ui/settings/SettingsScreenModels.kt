@@ -62,7 +62,6 @@ internal data class SettingsActions(
     val onIncognitoPlaybackChange: (Boolean) -> Unit,
     val onAutoPipEnabledChange: (Boolean) -> Unit,
     val onAutoPlayNextChange: (Boolean) -> Unit,
-    val onPersistentPlayerChromeChange: (Boolean) -> Unit,
     val onAbRepeatEnabledChange: (Boolean) -> Unit,
     val onSubtitleSizeSelect: (SubtitleSize) -> Unit,
     val onSubtitlePositionSelect: (SubtitlePosition) -> Unit,

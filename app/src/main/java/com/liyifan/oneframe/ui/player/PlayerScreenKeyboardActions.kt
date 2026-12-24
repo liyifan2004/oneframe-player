@@ -20,7 +20,8 @@ internal fun performPlayerKeyboardShortcut(
     actions: PlayerScreenActions,
     player: Player,
     resources: Resources,
-    seekStepMs: Long,
+    rewindStepMs: Long,
+    forwardStepMs: Long,
     isLandscape: Boolean,
     mutedHudLabel: String,
     lastNonZeroVolume: MutableFloatState,
@@ -44,11 +45,11 @@ internal fun performPlayerKeyboardShortcut(
             actions.touchControls()
         }
         PlayerKeyboardShortcut.SEEK_BACKWARD -> {
-            actions.seekTo(player.currentPosition - seekStepMs, -seekStepMs)
+            actions.seekTo(player.currentPosition - rewindStepMs, -rewindStepMs)
             actions.touchControls()
         }
         PlayerKeyboardShortcut.SEEK_FORWARD -> {
-            actions.seekTo(player.currentPosition + seekStepMs, seekStepMs)
+            actions.seekTo(player.currentPosition + forwardStepMs, forwardStepMs)
             actions.touchControls()
         }
         PlayerKeyboardShortcut.VOLUME_UP,

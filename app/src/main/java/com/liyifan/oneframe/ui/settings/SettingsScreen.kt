@@ -270,7 +270,6 @@ fun SettingsRoute(
             onIncognitoPlaybackChange = repository::setIncognitoPlayback,
             onAutoPipEnabledChange = repository::setAutoPipEnabled,
             onAutoPlayNextChange = repository::setAutoPlayNext,
-            onPersistentPlayerChromeChange = repository::setPersistentPlayerChrome,
             onAbRepeatEnabledChange = repository::setAbRepeatEnabled,
             onSubtitleSizeSelect = repository::setSubtitleSize,
             onSubtitlePositionSelect = repository::setSubtitlePosition,

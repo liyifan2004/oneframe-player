@@ -388,6 +388,17 @@
     <string name="player_exit_fullscreen">退出全屏</string>
     <string name="player_settings_title">播放设置</string>
     <string name="player_settings_section_picture">画面</string>
+    <string name="player_settings_section_persistent">常驻显示</string>
+    <string name="player_settings_tracks_entry_title">选择音轨与字幕</string>
+    <string name="player_settings_tracks_entry_hint">切换音轨与字幕轨道，加载外挂字幕与歌词</string>
+    <string name="player_settings_rewind_step_title">快退步长</string>
+    <string name="player_settings_rewind_step_desc">双击左侧或快退按钮每次后退的时长</string>
+    <string name="player_settings_forward_step_title">快进步长</string>
+    <string name="player_settings_forward_step_desc">双击右侧或快进按钮每次前进的时长</string>
+    <string name="player_settings_persistent_title_title">常驻显示标题与路径</string>
+    <string name="player_settings_persistent_title_hint">播放时始终在画面上方显示标题与路径</string>
+    <string name="player_settings_persistent_progress_title">常驻显示进度条</string>
+    <string name="player_settings_persistent_progress_hint">播放时在屏幕底部显示细进度条</string>
     <string name="player_settings_section_tools">媒体工具</string>
     <string name="player_settings_section_gesture">手势</string>
     <string name="player_settings_section_other">其他</string>

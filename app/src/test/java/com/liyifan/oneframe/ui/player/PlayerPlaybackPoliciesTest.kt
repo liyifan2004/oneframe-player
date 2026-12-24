@@ -85,11 +85,11 @@ class PlayerPlaybackPoliciesTest {
 
     @Test
     fun hiddenControlsSeekRespectsRtlAndStep() {
-        assertEquals(-10_000L, hiddenControlsSeekDeltaMs(true, false, 10_000L))
-        assertEquals(10_000L, hiddenControlsSeekDeltaMs(false, false, 10_000L))
-        assertEquals(10_000L, hiddenControlsSeekDeltaMs(true, true, 10_000L))
-        assertEquals(-10_000L, hiddenControlsSeekDeltaMs(false, true, 10_000L))
-        assertNull(hiddenControlsSeekDeltaMs(true, false, 0L))
+        assertEquals(-5_000L, hiddenControlsSeekDeltaMs(true, false, 5_000L, 10_000L))
+        assertEquals(10_000L, hiddenControlsSeekDeltaMs(false, false, 5_000L, 10_000L))
+        assertEquals(10_000L, hiddenControlsSeekDeltaMs(true, true, 5_000L, 10_000L))
+        assertEquals(-5_000L, hiddenControlsSeekDeltaMs(false, true, 5_000L, 10_000L))
+        assertNull(hiddenControlsSeekDeltaMs(true, false, 0L, 10_000L))
     }
 
     @Test
