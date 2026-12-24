@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出纯规则函数 shouldShowPrompt（按就绪版本、稍后版本、忽略版本与播放页暂缓判定弹窗可见性）、shouldKeepPromptDismissed 与 DISMISS_REMIND_INTERVAL_MS（稍后提醒间隔与到期判定）、shouldNotifyAvailable（按最新版本与忽略版本判定是否提示新版本）、resolveSkippedVersionForCheck（手动检查清除忽略、后台检查尊重忽略）、isSkippedUpdate（就绪或可用目标版本是否已被忽略，离线模式不算）、readyUpdateNeedsInstallPermission（就绪版本是否需先开启安装权限）、canCancelAutoDownload（下载中且非离线时可取消自动下载）、shouldApplyOfflineMode（仅状态/持久化与目标不一致时才同步离线模式）、shouldWaitForWifiOnRetry（重试下载是否须等待不计费网络）、UpdateRetryNetworkAction 与 resolveUpdateRetryNetworkAction（按无网络/不计费网络/计费网络区分立即重试、移动数据确认与网络不可用）、UpdateGlobalBannerKind 与 resolveGlobalUpdateBanner（按更新状态决定全局顶部提示条内容类型）、shouldAnnounceUpdateStatusInCard（仅全局横幅不可见时设置卡状态播报 liveRegion）、shouldShowUpdateNotificationPermissionGuide（Android 13+ 未授予 POST_NOTIFICATIONS 时展示通知权限引导）、DownloadCancellationReset 与 resolveCancelledDownloadReset（下载任务取消时按离线/需不计费网络场景重置下载态并决定回到等待 Wi-Fi 或空闲）、shouldSkipDownloadForCancelledVersion（取消自动下载后自动检查对同一目标版本跳过下载，手动检查或用户主动重新下载解除）
+[OUTPUT]: 导出纯规则函数 shouldShowPrompt（按就绪版本、稍后版本、忽略版本、播放页暂缓与设置软件更新页内抑制判定弹窗可见性）、shouldKeepPromptDismissed 与 DISMISS_REMIND_INTERVAL_MS（稍后提醒间隔与到期判定）、shouldNotifyAvailable（按最新版本与忽略版本判定是否提示新版本）、resolveSkippedVersionForCheck（手动检查清除忽略、后台检查尊重忽略）、isSkippedUpdate（就绪或可用目标版本是否已被忽略，离线模式不算）、readyUpdateNeedsInstallPermission（就绪版本是否需先开启安装权限）、canCancelAutoDownload（下载中且非离线时可取消自动下载）、UpdateCancelDownloadLabel 与 resolveCancelDownloadLabel（按是否用户手动触发区分「取消下载」与「取消自动下载」文案）、shouldApplyOfflineMode（仅状态/持久化与目标不一致时才同步离线模式）、shouldWaitForWifiOnRetry（重试下载是否须等待不计费网络）、UpdateRetryNetworkAction 与 resolveUpdateRetryNetworkAction（按无网络/不计费网络/计费网络区分立即重试、移动数据确认与网络不可用）、UpdateGlobalBannerKind 与 resolveGlobalUpdateBanner（按更新状态决定全局顶部提示条内容类型）、shouldAnnounceUpdateStatusInCard（仅全局横幅不可见时设置卡状态播报 liveRegion）、shouldShowUpdateNotificationPermissionGuide（Android 13+ 未授予 POST_NOTIFICATIONS 时展示通知权限引导）、DownloadCancellationReset 与 resolveCancelledDownloadReset（下载任务取消时按离线/需不计费网络场景重置下载态并决定回到等待 Wi-Fi 或空闲）、shouldSkipDownloadForCancelledVersion（取消自动下载后自动检查对同一目标版本跳过下载，手动检查或用户主动重新下载解除）
 [POS]: update 包的更新提示策略纯函数集合。UpdatePromptHost 调用 shouldShowPrompt 决定是否弹窗；UpdateManager 用 shouldKeepPromptDismissed 在 24 小时后重新提醒同版本更新、用 resolveCancelledDownloadReset 在 WorkManager 取消下载后复位状态并驱动通知刷新；UpdateSettingsCard 与横幅用 shouldShowUpdateNotificationPermissionGuide 判定权限引导；策略与持久化分离，便于纯 JVM 测试锁定版本忽略、稍后、提醒与取消复位规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -27,16 +27,18 @@ fun shouldKeepPromptDismissed(
 
 /**
  * 判定更新提示弹窗是否可见。
- * 就绪版本为空、处于播放页暂缓、该版本被稍后或忽略时均不弹窗。
+ * 就绪版本为空、处于播放页暂缓、已在「设置 → 软件更新」页内更新、该版本被稍后或忽略时均不弹窗。
  */
 fun shouldShowPrompt(
     readyVersion: String?,
     dismissedVersion: String?,
     skippedVersion: String?,
     suspended: Boolean,
+    suppressOnUpdatesPage: Boolean = false,
 ): Boolean {
     if (readyVersion == null) return false
     if (suspended) return false
+    if (suppressOnUpdatesPage) return false
     if (dismissedVersion == readyVersion) return false
     if (skippedVersion == readyVersion) return false
     return true
@@ -76,6 +78,19 @@ fun readyUpdateNeedsInstallPermission(state: UpdateUiState): Boolean = state.rea
 
 /** 当前是否可取消进行中的自动下载（离线模式下载已停止，不提供取消入口）。 */
 fun canCancelAutoDownload(state: UpdateUiState): Boolean = state.downloading && !state.offlineMode
+
+/** 下载/等待 Wi-Fi 的取消按钮文案来源：用户手动触发显示「取消下载」，自动下载显示「取消自动下载」。 */
+enum class UpdateCancelDownloadLabel {
+    MANUAL,
+    AUTO,
+}
+
+/** 按下载触发来源解析取消按钮文案：仅用户主动点击触发时为 MANUAL。 */
+fun resolveCancelDownloadLabel(state: UpdateUiState): UpdateCancelDownloadLabel = if (state.downloadUserInitiated) {
+    UpdateCancelDownloadLabel.MANUAL
+} else {
+    UpdateCancelDownloadLabel.AUTO
+}
 
 /** 离线模式仅在内存状态或持久化设置与目标不一致时才需要同步，避免进入设置页重复调用重置前台检查节流。 */
 fun shouldApplyOfflineMode(current: Boolean, stored: Boolean, requested: Boolean): Boolean = current != requested || stored != requested

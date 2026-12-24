@@ -21,4 +21,5 @@ members:
   UpdateIncompatibleErrorPolicyTest.kt: 安装不兼容错误纯 JVM 测试（签名不匹配等类型矩阵、后台自动下载静默清理下载状态与可用版本不写错误、手动检查/手动更新才展示中性提示、瞬时错误离开界面自动清除而安装权限引导错误保留、UpdateManager 静默与手动分流及 clearTransientError 源码门禁，4 个用例）
   UpdateDownloadRetryPolicyTest.kt: 后台下载重试策略纯规则矩阵（超时/临时网络/408/429/5xx 可重试，HTTP 403/404、URL/重定向校验与包校验永久失败不重试）与 UpdateManager 返回 BackgroundCheckOutcome 且 backgroundDownload 不全程持锁、Worker 仅对 RETRY 返回 Result.retry 且 FAILURE 直接 Result.failure 源码门禁（2 个用例）
   UpdateRound18GateTest.kt: 更新链路验收门禁：下载取消保留断点且仅校验失败删除损坏文件、续传 Range/If-Range 与 206/416/Unsupported 规则接线、下载 execute 后异常断开响应、会话续传不重新探测与检查不阻塞、下载写互斥与完成标记先于就绪键、用户取消标记先于清理、下载中检查不取消下载与系统停止兜底续传、通知接收器 goAsync 与偏好初始化缓存及 Scheduler 不读偏好门禁、前台 dataSync 下载/清单权限服务合并/冷启动通知保护（9 个用例）
+  UpdateDownloadOptimizationTest.kt: 国内网络下载优化测试（指数退避 1/2/4/8s 封顶与非法次数防御、CDN 直链失效 400/401/403/404/410 判定矩阵、中断后自动重试按 Range/If-Range 断点续传并仍执行 APK 校验、302 后 release-assets 直链同进程复用、直链 403 回退 github.com 原始地址、直链下载校验失败中止并删临时文件、release-assets 域名白名单与生产仍用 UpdateApkVerifier.validate 源码门禁，7 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

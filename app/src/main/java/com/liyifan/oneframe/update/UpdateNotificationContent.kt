@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.PendingIntent、android.content（Context、Intent）、androidx.core.app.NotificationCompat、MainActivity、R.string.update_notification_* 中英资源与同包 UpdateNotificationSpec/UpdateNotificationKind/UpdateNotificationAction、ACTION_INSTALL_READY_UPDATE/UPDATE_ACTION_* 常量与 UpdateNotificationActionReceiver
 [OUTPUT]: 导出通知内容构建辅助函数 notificationTitle、notificationText、notificationCategory、applyNotificationProgress、applyNotificationActions 与 PendingIntent 构造 contentIntent、installReadyIntent、actionIntent 及请求码常量
-[POS]: update 包的通知内容组装层。UpdateNotification.buildUpdateNotification 调用这些辅助函数分别组装标题/正文/分类、进度条与取消/安装/重试动作，统一经 withAppLocale 上下文读取中英资源并构造不可变 PendingIntent。
+[POS]: update 包的通知内容组装层。UpdateNotification.buildUpdateNotification 调用这些辅助函数分别组装标题/正文/分类、进度条与取消/安装/重试动作（取消动作按 manualDownload 区分「取消下载」与「取消自动下载」），统一经 withAppLocale 上下文读取中英资源并构造不可变 PendingIntent。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -69,7 +69,13 @@ internal fun applyNotificationActions(
     when (spec.action) {
         UpdateNotificationAction.CANCEL_DOWNLOAD -> builder.addAction(
             0,
-            localizedContext.getString(R.string.update_notification_cancel_download),
+            localizedContext.getString(
+                if (spec.manualDownload) {
+                    R.string.update_notification_cancel_download
+                } else {
+                    R.string.update_cancel_download
+                },
+            ),
             actionIntent(localizedContext, REQUEST_CANCEL, UPDATE_ACTION_CANCEL_DOWNLOAD, spec.versionName),
         )
         UpdateNotificationAction.INSTALL -> builder.addAction(

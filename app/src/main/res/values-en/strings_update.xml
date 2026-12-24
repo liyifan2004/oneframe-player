@@ -19,6 +19,7 @@
     <string name="update_current_version">Current version v%1$s</string>
     <string name="update_downloaded_percent">Downloaded %1$d%%</string>
     <string name="update_download_progress_description">Update download progress</string>
+    <string name="update_bottom_progress_open_settings">Open software update</string>
     <string name="update_now_to_version">Update now to v%1$s</string>
     <string name="update_offline_mode_effect">Offline mode stops update checks and downloads. Turn it off to check for updates.</string>
     <string name="update_disable_offline_mode">Turn off offline mode</string>
