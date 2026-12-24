@@ -67,13 +67,16 @@ class SettingsCodecTest {
     }
 
     @Test
-    fun double_tap_step_accepts_only_supported_values() {
-        assertEquals(5_000L, SettingsCodec.parseDoubleTapStep(5_000L))
-        assertEquals(10_000L, SettingsCodec.parseDoubleTapStep(10_000L))
-        assertEquals(15_000L, SettingsCodec.parseDoubleTapStep(15_000L))
-        assertEquals(30_000L, SettingsCodec.parseDoubleTapStep(30_000L))
-        assertEquals(10_000L, SettingsCodec.parseDoubleTapStep(12_000L))
-        assertEquals(10_000L, SettingsCodec.parseDoubleTapStep(null))
+    fun seek_steps_accept_only_supported_values_with_asymmetric_defaults() {
+        assertEquals(listOf(1_000L, 3_000L, 5_000L, 10_000L, 15_000L, 30_000L), SettingsCodec.SEEK_STEPS_MS)
+        SettingsCodec.SEEK_STEPS_MS.forEach { step ->
+            assertEquals(step, SettingsCodec.parseSeekForwardStep(step))
+            assertEquals(step, SettingsCodec.parseSeekBackwardStep(step))
+        }
+        assertEquals(10_000L, SettingsCodec.parseSeekForwardStep(12_000L))
+        assertEquals(10_000L, SettingsCodec.parseSeekForwardStep(null))
+        assertEquals(5_000L, SettingsCodec.parseSeekBackwardStep(12_000L))
+        assertEquals(5_000L, SettingsCodec.parseSeekBackwardStep(null))
     }
 
     @Test
@@ -268,13 +271,20 @@ class SettingsCodecTest {
     }
 
     @Test
-    fun persistent_player_chrome_key_defaults_true_and_preserves_explicit_false() {
-        assertEquals("persistent_player_chrome", SettingsCodec.KEY_PERSISTENT_PLAYER_CHROME)
-        assertTrue(SettingsCodec.DEFAULT_PERSISTENT_PLAYER_CHROME)
-        assertTrue(SettingsCodec.parsePersistentPlayerChrome(null))
-        assertTrue(SettingsCodec.parsePersistentPlayerChrome(true))
-        assertFalse(SettingsCodec.parsePersistentPlayerChrome(false))
-        assertTrue(AppSettings().persistentPlayerChrome)
+    fun persistent_player_title_and_progress_keys_default_true_and_preserve_explicit_false() {
+        assertEquals("persistent_player_title", SettingsCodec.KEY_PERSISTENT_PLAYER_TITLE)
+        assertEquals("persistent_player_progress", SettingsCodec.KEY_PERSISTENT_PLAYER_PROGRESS)
+        assertEquals("persistent_player_chrome", SettingsCodec.LEGACY_KEY_PERSISTENT_PLAYER_CHROME)
+        assertTrue(SettingsCodec.DEFAULT_PERSISTENT_PLAYER_TITLE)
+        assertTrue(SettingsCodec.DEFAULT_PERSISTENT_PLAYER_PROGRESS)
+        assertTrue(SettingsCodec.parsePersistentPlayerTitle(null))
+        assertTrue(SettingsCodec.parsePersistentPlayerTitle(true))
+        assertFalse(SettingsCodec.parsePersistentPlayerTitle(false))
+        assertTrue(SettingsCodec.parsePersistentPlayerProgress(null))
+        assertTrue(SettingsCodec.parsePersistentPlayerProgress(true))
+        assertFalse(SettingsCodec.parsePersistentPlayerProgress(false))
+        assertTrue(AppSettings().persistentPlayerTitle)
+        assertTrue(AppSettings().persistentPlayerProgress)
     }
 
     @Test
@@ -392,7 +402,8 @@ class SettingsCodecTest {
         assertEquals(4f, SettingsCodec.sanitizeSpeed(8f), 0.0001f)
         assertEquals(0.25f, SettingsCodec.sanitizeSpeed(0.1f), 0.0001f)
         assertEquals(AppAppearance(AppThemeMode.LIGHT, AppAccentId.AMBER), AppSettings().appearance)
-        assertEquals(10_000L, AppSettings().doubleTapSeekStepMs)
+        assertEquals(10_000L, AppSettings().seekForwardStepMs)
+        assertEquals(5_000L, AppSettings().seekBackwardStepMs)
         assertEquals(2f, AppSettings().longPressSpeed, 0.0001f)
     }
 }

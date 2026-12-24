@@ -75,8 +75,6 @@
     <string name="settings_speed_scope_current">Current media only</string>
     <string name="settings_speed_scope_global">Remember globally</string>
 
-    <string name="settings_double_tap_title">Double-tap fast-forward step</string>
-    <string name="settings_double_tap_subtitle">How far to fast-forward when double-tapping the right side; rewind is fixed at 5 seconds</string>
 
     <string name="settings_resume_rewind_title">Resume rewind</string>
     <string name="settings_resume_rewind_subtitle">Rewind a few seconds when resuming; off by default (0 s), so you do not miss where you left off</string>
@@ -108,8 +106,6 @@
 
     <string name="settings_incognito_title">Incognito playback</string>
     <string name="settings_incognito_subtitle">When enabled, playback does not save playback progress or recently played entries</string>
-    <string name="settings_persistent_chrome_title">Always show title &amp; progress</string>
-    <string name="settings_persistent_chrome_subtitle">Keep the video title visible and show a thin progress line at the bottom while playing</string>
     <string name="settings_auto_play_next_title">Auto-play next</string>
     <string name="settings_auto_play_next_subtitle">Automatically play the next item in the queue; when off, playback stops on the end screen after the current item</string>
 

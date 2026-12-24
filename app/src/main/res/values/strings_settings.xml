@@ -75,8 +75,6 @@
     <string name="settings_speed_scope_current">仅当前音视频</string>
     <string name="settings_speed_scope_global">全局记住倍速</string>
 
-    <string name="settings_double_tap_title">双击快进步长</string>
-    <string name="settings_double_tap_subtitle">画面右侧双击快进的时长，快退固定 5 秒</string>
 
     <string name="settings_resume_rewind_title">续播回退</string>
     <string name="settings_resume_rewind_subtitle">继续播放时向前回退几秒，默认关闭（0 秒），避免错过上次停下的位置</string>
@@ -108,8 +106,6 @@
 
     <string name="settings_incognito_title">无痕播放</string>
     <string name="settings_incognito_subtitle">开启后播放不写入播放进度与最近播放记录</string>
-    <string name="settings_persistent_chrome_title">常驻显示标题与进度条</string>
-    <string name="settings_persistent_chrome_subtitle">播放时始终显示视频标题，并在屏幕底部显示细进度条</string>
     <string name="settings_auto_play_next_title">播完自动下一集</string>
     <string name="settings_auto_play_next_subtitle">开启后自动播放队列下一项；关闭后播完当前条目将停在结束页</string>
 

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局（Arrangement、Box、ExperimentalLayoutApi、FlowRow、PaddingValues、Spacer、fillMaxWidth、height）、foundation.lazy.LazyListScope、Material3（HorizontalDivider、Text）、ui.Modifier、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、semantics）与 R.string 的 settings_auto_play_next_*、settings_persistent_chrome_*、settings_keep_screen_on_*、settings_background_playback_*、settings_auto_pip_*、settings_notification_* 资源；依赖 ui.components（AppButton、AppButtonVariant）、ui.theme（AppSpacing、AppTextStyles、Spacing、appDesignPalette）与同包 SettingsScreenState、SettingsActions、SettingsPageFocus、settingsPageFocusTarget、SettingsPage、SettingsCard、SettingLabel、SwitchRow、PlayerOrientationSection
+[INPUT]: 依赖 Compose foundation 布局（Arrangement、Box、ExperimentalLayoutApi、FlowRow、PaddingValues、Spacer、fillMaxWidth、height）、foundation.lazy.LazyListScope、Material3（HorizontalDivider、Text）、ui.Modifier、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、semantics）与 R.string 的 settings_auto_play_next_*、settings_keep_screen_on_*、settings_background_playback_*、settings_auto_pip_*、settings_notification_* 资源；依赖 ui.components（AppButton、AppButtonVariant）、ui.theme（AppSpacing、AppTextStyles、Spacing、appDesignPalette）与同包 SettingsScreenState、SettingsActions、SettingsPageFocus、settingsPageFocusTarget、SettingsPage、SettingsCard、SettingLabel、SwitchRow、PlayerOrientationSection
 [OUTPUT]: 导出 LazyListScope.settingsPlaybackItems 播放页 Lazy 列表渲染函数
-[POS]: ui/settings 的播放（并入原屏幕与后台）页渲染层。倍速生效范围已迁移到播放设置面板；本页按屏幕方向（仅 orientationApplicable 时）、自动下一集/常驻标题、亮屏/后台播放/自动画中画开关卡与通知权限状态卡顺序声明 Lazy item；方向项与开关卡按显示条件承接二级页焦点目标，通知状态正文用 AppTextStyles.body textSecondary 经 FlowRow 换行并在未授权时提供打开系统通知设置按钮，开关卡以 appDesignPalette.borderHairline 发丝分割线分层，回调经 SettingsActions 写回设置仓库。
+[POS]: ui/settings 的播放（并入原屏幕与后台）页渲染层。倍速生效范围已迁移到播放设置面板；本页按屏幕方向（仅 orientationApplicable 时）、自动下一集、亮屏/后台播放/自动画中画开关卡与通知权限状态卡顺序声明 Lazy item（常驻标题与常驻进度条开关已迁入播放页的播放设置面板，本页不再重复）；方向项与开关卡按显示条件承接二级页焦点目标，通知状态正文用 AppTextStyles.body textSecondary 经 FlowRow 换行并在未授权时提供打开系统通知设置按钮，开关卡以 appDesignPalette.borderHairline 发丝分割线分层，回调经 SettingsActions 写回设置仓库。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -67,13 +67,6 @@ internal fun LazyListScope.settingsPlaybackItems(
                     subtitle = stringResource(R.string.settings_auto_play_next_subtitle),
                     checked = settings.autoPlayNext,
                     onCheckedChange = actions.onAutoPlayNextChange,
-                )
-                HorizontalDivider(color = appDesignPalette.borderHairline)
-                SwitchRow(
-                    title = stringResource(R.string.settings_persistent_chrome_title),
-                    subtitle = stringResource(R.string.settings_persistent_chrome_subtitle),
-                    checked = settings.persistentPlayerChrome,
-                    onCheckedChange = actions.onPersistentPlayerChromeChange,
                 )
             }
         }
