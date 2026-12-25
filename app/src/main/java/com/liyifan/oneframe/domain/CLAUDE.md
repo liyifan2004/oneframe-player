@@ -36,7 +36,7 @@ members:
   LibraryStatsPolicy.kt: 媒体库统计纯规则（FolderInput/MediaInput/LibraryTotalsInput/FolderTotalsInput/FolderStats/LibraryStats；compute 汇总总数/视频/音频/总大小夹取负值/文件夹数与每文件夹统计，computeAggregated 从 SQL 聚合值组装并复用同一排序与去重规则，未知文件夹条目计入总量不归属文件夹，文件夹按占用/条目数/名称自然序/id 稳定排序；topFolders 取前 N；重复文件夹保留首个）
   LyricsPolicy.kt: LRC 歌词解析、当前行与下一行规则
   M3uPlaylistPolicy.kt: M3U 播放列表生成、解析与条目匹配规则；回退标题与文件名词干经 UserFacingText 读取资源
-  MediaBrowsePolicy.kt: 目录浏览筛选、排序与进度归一规则
+  MediaBrowsePolicy.kt: 目录浏览筛选、排序与进度归一规则（MediaSortField 含 NAME 与 NATURAL_DIGITS，后者委托 NumeralOrder）
   MediaCandidate.kt: 媒体扫描候选与导入汇总值对象
   MediaCapturePolicy.kt: 视频截图文件名、尺寸缩放与格式规则；回退标题经 UserFacingText 读取 player_capture_fallback_title 资源
   MediaFileSharePolicy.kt: 媒体分享/外部打开 MIME 规范化与通用 MIME（空白、`*/*`、`application/octet-stream`）按类型回退及主题文案规则；分享主题与选择器标题经 UserFacingText 读取资源
@@ -49,6 +49,7 @@ members:
   MediaType.kt: 媒体类型枚举 VIDEO/AUDIO
   MediaWatchStatusPolicy.kt: 媒体观看状态权威判定规则
   NaturalOrder.kt: 文件名自然排序比较器
+  NumeralOrder.kt: 阿拉伯数字与中文数字统一按数值比较的自然排序比较器 NumeralOrder 与纯函数 parseChineseNumeral（解析十二/一百零五/一〇二/两/万/亿，同值按原文字兜底，单个中文数字后紧跟量词起个次样些点般时不视为数字，无法解析片段回退文字比较）
   NetworkMediaPolicy.kt: 网络媒体 HTTPS 直链校验与音视频类型推断；回退标题与 URL 错误文案经 UserFacingText 读取资源
   PipAspectPolicy.kt: PiP 宽高比约分、范围夹取与 16:9 回退
   PlaybackErrorPolicy.kt: 播放错误分类、友好文案、isRetryable 重试准入与详情截断规则（FILE_UNAVAILABLE/UNSUPPORTED_FORMAT 两类不可重试，其余五类可重试；MESSAGE_* 经 UserFacingText 读取 player_error_* 资源，关键词表为内部匹配键）

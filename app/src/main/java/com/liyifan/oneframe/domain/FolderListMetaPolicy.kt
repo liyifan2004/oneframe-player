@@ -48,7 +48,7 @@ object FolderListMetaPolicy {
 
     /**
      * 按排序字段生成列表行元信息文本：
-     * - NAME：relativePath 的目录部分（规范化斜杠并去首尾空白）；无目录时回退文件名或路径本身；都空返回空串。
+     * - NAME / NATURAL_DIGITS：relativePath 的目录部分（规范化斜杠并去首尾空白）；无目录时回退文件名或路径本身；都空返回空串。
      * - ADDED_AT：合法时间戳返回「添加于 yyyy-MM-dd」，否则「添加时间未知」。
      * - DURATION：返回空串，避免与时长徽标和副标题重复。
      * - SIZE：返回「大小 <B/KB/MB/GB>」，非正值按 0 B。
@@ -65,7 +65,7 @@ object FolderListMetaPolicy {
         timeZone: TimeZone = TimeZone.getDefault(),
         lastPlayedAt: Long? = null,
     ): String = when (sortField) {
-        MediaSortField.NAME -> nameMeta(relativePath = relativePath, fileName = fileName)
+        MediaSortField.NAME, MediaSortField.NATURAL_DIGITS -> nameMeta(relativePath = relativePath, fileName = fileName)
 
         MediaSortField.ADDED_AT -> if (addedAtMs <= 0L) {
             UNKNOWN_ADDED_LABEL

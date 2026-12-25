@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 MediaType、NaturalOrder、PlaybackResumePolicy.END_THRESHOLD_MS 与同包 MediaTagPair，仅使用 Kotlin 标准库
+[INPUT]: 依赖 MediaType、NaturalOrder、NumeralOrder、PlaybackResumePolicy.END_THRESHOLD_MS 与同包 MediaTagPair，仅使用 Kotlin 标准库
 [OUTPUT]: 导出 MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSortKey 以及过滤判定 matchesPlaybackFilter / matchesMediaTypeFilter / matchesFavorite / mediaIdsForTag、进度归一化 playbackProgress 与比较规则 compareMedia
 [POS]: domain 层的目录浏览排序与筛选纯规则。观看状态筛选与 isWatched 统一委托 MediaWatchStatusPolicy（接收可选 lastPlayedAt，识别自然播完归零为已看完）。FolderViewModel 用 compareMedia 生成媒体比较器并用观看状态、媒体类型、仅收藏与标签筛选判定筛选候选媒体；mediaIdsForTag 把 media_tags 关联对收敛为指定标签的媒体 id 集合；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.domain
 
 enum class MediaSortField {
     NAME,
+    NATURAL_DIGITS,
     ADDED_AT,
     DURATION,
     SIZE,
@@ -110,6 +111,7 @@ object MediaBrowsePolicy {
     ): Int {
         val primary = when (field) {
             MediaSortField.NAME -> NaturalOrder.compare(first.fileName, second.fileName)
+            MediaSortField.NATURAL_DIGITS -> NumeralOrder.compare(first.fileName, second.fileName)
             MediaSortField.ADDED_AT -> first.addedAt.compareTo(second.addedAt)
             MediaSortField.DURATION -> first.durationMs.compareTo(second.durationMs)
             MediaSortField.SIZE -> first.sizeBytes.compareTo(second.sizeBytes)
@@ -118,7 +120,11 @@ object MediaBrowsePolicy {
         }
         val directed = if (direction == SortDirection.DESC) -primary else primary
         if (directed != 0) return directed
-        val nameTieBreak = NaturalOrder.compare(first.fileName, second.fileName)
+        val nameTieBreak = if (field == MediaSortField.NATURAL_DIGITS) {
+            NumeralOrder.compare(first.fileName, second.fileName)
+        } else {
+            NaturalOrder.compare(first.fileName, second.fileName)
+        }
         if (nameTieBreak != 0) return nameTieBreak
         return first.id.compareTo(second.id)
     }

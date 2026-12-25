@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.MediaBrowsePolicy、data.MediaTagPair 与同包类型
 [OUTPUT]: 导出 MediaBrowsePolicyTest（目录浏览排序与筛选规则测试）
-[POS]: domain 层排序与筛选规则的单元测试。锁定观看状态边界、媒体类型过滤、收藏筛选、标签筛选媒体 id 集合、五种排序字段与升降序及兜底顺序。
+[POS]: domain 层排序与筛选规则的单元测试。锁定观看状态边界、媒体类型过滤、收藏筛选、标签筛选媒体 id 集合、六种排序字段与升降序及兜底顺序。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -106,6 +106,26 @@ class MediaBrowsePolicyTest {
         val second = key(id = 2L, fileName = "ep10.mp4")
         assertTrue(MediaBrowsePolicy.compareMedia(first, second, MediaSortField.NAME, SortDirection.ASC) < 0)
         assertTrue(MediaBrowsePolicy.compareMedia(first, second, MediaSortField.NAME, SortDirection.DESC) > 0)
+    }
+
+    @Test
+    fun compare_media_by_natural_digits_orders_chinese_and_arabic_together() {
+        val chinese = key(id = 1L, fileName = "第十集.mp4")
+        val arabic = key(id = 2L, fileName = "第2集.mp4")
+        val hundred = key(id = 3L, fileName = "第100集.mp4")
+        assertTrue(MediaBrowsePolicy.compareMedia(arabic, chinese, MediaSortField.NATURAL_DIGITS, SortDirection.ASC) < 0)
+        assertTrue(MediaBrowsePolicy.compareMedia(hundred, arabic, MediaSortField.NATURAL_DIGITS, SortDirection.DESC) < 0)
+        // 主键相等时仍按名称数字自然序与 id 稳定兜底，不随方向反转。
+        val sameNameFirst = key(id = 1L, fileName = "第十集.mp4")
+        val sameNameSecond = key(id = 2L, fileName = "第十集.mp4")
+        assertTrue(
+            MediaBrowsePolicy.compareMedia(
+                sameNameFirst,
+                sameNameSecond,
+                MediaSortField.NATURAL_DIGITS,
+                SortDirection.DESC,
+            ) < 0,
+        )
     }
 
     @Test

@@ -46,6 +46,7 @@ members:
   FolderRescanPolicyTest.kt: 单文件夹重新扫描规则测试：精确目录匹配、子目录递归、相似前缀排除、存储根、空候选、斜杠与大小写规范化、名称回退、与首次导入计划一致、staleMediaIds 失效条目与空扫描全部失效及结果文案（11 个用例）
   FolderSearchPolicyTest.kt: 目录内搜索纯规则测试：查询规范化与空白非激活、空白关键词不过滤、标题/文件名大小写不敏感匹配、直属与递归目录归属、目录前缀相似边界（dir/directory2/Season1/Season10）、根目录直属与递归、路径首尾斜杠规范化、组合匹配与空白查询仅按范围过滤（11 个用例）
   NaturalOrderTest.kt: 自然排序规则测试（3 个用例）
+  NumeralOrderTest.kt: F-33 中文数字自然排序规则测试（第1集/第一集/第十集/第100集、一百零五、一〇二、中阿混合、同值原文字兜底、解析失败回退、量词排除、单位解析与大数比较，9 个用例）
   TagPolicyTest.kt: 媒体标签纯规则测试：名称空白折叠与空串、空名拒绝、按码点限制与 emoji 代理对不切坏、首尾空白不计长度、控制字符/换行/制表符/斜杠拒绝、超长校验、错误文案可读性、查询空白与大小写不敏感匹配、自然序排序与 id 兜底、三态 ALL/SOME/NONE 判定、缺失媒体条目与重复 id、空媒体集合返回 NONE、applyToggle 全选移除与部分/未选添加、全选状态逐媒体切换后归零、标签合并校验 SAME_TAG/SOURCE_NOT_FOUND/TARGET_NOT_FOUND、合并目标过滤与说明文案、TagMergeStats 统计、filterSummaries 过滤保序与空白/大小写/无匹配（25 个用例）
   PlayerControlMathTest.kt: 双击区域、长按连续跳转阈值/边界/步数、手势进度、进度边缘磁吸、亮度与音量计算规则测试（9 个用例）
   InteractionTimingTest.kt: 交互时序常量（含弹层焦点/手势提示/轨道确认/焦点重试/帧预览防抖/进度快照/弹层退场轮询）与 PlayerControlMath 长按常量引用一致性测试（2 个用例）
@@ -64,7 +65,7 @@ members:
   AppSettingsBackupTest.kt: 设置备份 JSON 编解码测试（含字幕文字颜色、均衡器、屏幕方向、手势开关、自动连播、常驻标题与进度条默认开启与显式 false 保留等字段 round-trip/旧备份缺省/非法回退/类型错误/字段特征校验拒绝任意 v1/v2 JSON 与媒体库备份，31 个用例）：v2 全字段（含首选音轨/字幕语言及扩充语言码 fr/ko 与 ger/por 别名、续播回退、仅离线模式、无痕播放、自动画中画与字幕大小/背景）与非默认设置 round-trip、12 套外观与默认值 round-trip、新外观键 themeMode/accent 解析与优先级及类型错误、v1 旧备份兼容导入且新字段用默认值、离线/无痕/自动画中画布尔解析、默认 false 及类型错误、字幕大小/背景存储键解析、未知值回退 STANDARD/SEMI 与字段类型错误、续播回退仅接受 0/3/5/10 与非法回退 0、语言偏好规范化与回退（未知码 ar/xx 回退空串）、未知字段与嵌套值忽略、非法/缺失版本失败、坏 JSON 失败、字段类型错误、旧主题键回退 LIGHT + AMBER、缺失字段默认值、越界值夹取与不支持选项回退、Unicode 转义解析、超 64KB 拒绝（16 个用例）
   SubtitleStylePolicyTest.kt: 字幕样式纯规则测试：四档字号 fractionalTextSize、NONE/OUTLINE 真透明底与黑色描边/85% 半透明底/实底、WHITE/YELLOW/AMBER/GREEN 文字颜色 ARGB（旧 cyan 映射 AMBER）、resolve 组合、存储键解析与未知值回退 STANDARD/SEMI/WHITE、默认值与资源化显示标签、4 色 × SEMI/SOLID × 白/中灰/黑帧合成对比度 ≥4.5:1 门禁与不透明度递进（19 个用例）
   IncognitoPolicyTest.kt: 无痕播放纯规则测试：进度落盘与最近播放更新禁止、非无痕正常记录、位置记录需非无痕且时长为正、无痕标识显示、开启无痕时全部规则一致性（5 个用例）
-  MediaBrowsePolicyTest.kt: 观看状态边界、媒体类型过滤、仅收藏过滤、标签过滤 mediaIdsForTag/matchesTag（null/存在/不存在/重复对去重）、进度归一化、五种排序字段与升降序及兜底顺序测试（22 个用例）
+  MediaBrowsePolicyTest.kt: 观看状态边界、媒体类型过滤、仅收藏过滤、标签过滤 mediaIdsForTag/matchesTag（null/存在/不存在/重复对去重）、进度归一化、六种排序字段与升降序及兜底顺序测试（22 个用例）
   PlayerOrientationPolicyTest.kt: 播放器屏幕方向偏好纯规则测试：解析忽略大小写与非法回退 AUTO、存储键/标签/选项顺序（3 个用例）
   FontScalePolicyTest.kt: 字体大小四档存储键/标签/倍率、resolve/parse 合法值与非法值回退、storageKey/label 重载与主题倍率 0.8–1.4 夹取测试（5 个用例）
   MediaSelectionPolicyTest.kt: 目录页多选规则测试：选择模式派生、切换选中、非媒体目标忽略、仅媒体全选、全选/取消全选切换、可见保留、选中媒体 id 提取（过滤文件夹/未选/未知 id、去重、空输入）、部分/全选汇总与总时长夹取、批量收藏目标推导与空选择（23 个用例）

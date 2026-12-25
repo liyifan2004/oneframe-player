@@ -549,7 +549,7 @@ private fun folderListMetaText(
     durationMs: Long,
     lastPlayedAt: Long?,
 ): String = when (sortField) {
-    MediaSortField.NAME -> ""
+    MediaSortField.NAME, MediaSortField.NATURAL_DIGITS -> ""
 
     MediaSortField.ADDED_AT -> if (addedAtMs <= 0L) {
         stringResource(R.string.folder_list_meta_added_unknown)
