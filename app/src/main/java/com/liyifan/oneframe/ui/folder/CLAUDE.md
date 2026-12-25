@@ -31,10 +31,10 @@ members:
   FolderRoute.kt: 目录页入口 FolderRoute：收集 uiState/tagState/titleEditState，挂载提示效果（collectLatest 将 FolderMessage 映射为 AppNotice 投递 LocalAppNoticeController）、搜索状态、导入与播放动作、焦点状态、动作装配、系统返回分派，并渲染 FolderScreen 与弹层
   FolderRouteModels.kt: 目录路由数据模型（FolderRouteActionEnv、FolderRouteDialogInput、FolderRouteBackTargets、FolderRoutePlaybackActions）
   FolderRouteBackDispatcher.kt: 目录页系统返回分派 FolderRouteBackDispatcher：经 canFolderHandleBack 判定启用 AppNavigationBackHandler，按待确认导入→标题编辑→标签弹层→多选→搜索→上级目录优先级处理
-  FolderRoutePlaylist.kt: 目录播放队列动作（rememberFolderRouteImport 调用 rememberFolderPlaylistImport、rememberFolderRoutePlaybackActions 提供顺序/随机播放与 M3U 导出，统一读取 uiState.items）
+  FolderRoutePlaylist.kt: 目录播放队列动作（rememberFolderRouteImport 调用 rememberFolderPlaylistImport、rememberFolderRoutePlaybackActions 提供顺序/随机播放与 M3U 导出，统一读取 uiState.items；FolderUiState.queueOrderKey 由文件夹、路径、搜索、筛选与排序条件生成队列顺序持久化标识并随播放交接写入）
   FolderRouteFocusState.kt: 目录焦点请求器持有者 FolderRouteFocusState（tagAction、selectionBarRename、searchButtonAnchor、queueMenu 与单条重命名/标签触发 requester 状态）与 rememberFolderRouteFocusState
   FolderRouteSearchState.kt: 目录搜索展开与自动聚焦状态 FolderRouteSearchState（经 rememberSaveable 委托）与 rememberFolderRouteSearchState（仅 shouldCollapseFolderSearch 判定路径实际变化时收起搜索）
-  FolderRouteActions.kt: buildFolderUiActions 将 FolderRouteActionEnv 装配为 FolderUiActions；多行动作抽为私有工厂函数（搜索开关、单条标签/重命名、进入多选、上级返回与条目点击）
+  FolderRouteActions.kt: buildFolderUiActions 将 FolderRouteActionEnv 装配为 FolderUiActions；多行动作抽为私有工厂函数（搜索开关、单条标签/重命名、进入多选、上级返回与条目点击），条目点击把 uiState.queueOrderKey() 写入带标识的播放队列交接
   FolderRouteDialogs.kt: 目录弹层宿主 FolderRouteDialogs：按条件挂载 FolderTagDialog、RenameMediaDialog 与 PlaylistImportConfirmDialog，并经 rememberFocusReturnOnDismiss 与触发 requester 归还焦点
   FolderScreenModels.kt: 目录页数据模型（FolderScreenLayout、FolderScreenScroll、FolderScreenFocusRequesters、FolderTopBarState、FolderSelectionBarState、FolderScreenBodyState、FolderScreenScaffoldInput、FolderVisibilityTransition、FolderQueueMenuDescriptions、FolderFilterUiState、FolderSelectionFocusRequesters、FolderRootFocusState、FolderScreenFocus、FolderScreenFocusInput）
   FolderScreenState.kt: 目录页状态派生：rememberFolderScreenLayout（双窗格与空态判定）、rememberFolderScreenScroll（FolderScrollMemory 与 scrollKey/布局标记恢复）、rememberFolderScreenFocusRequesters 与标题/计数文案

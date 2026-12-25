@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context、data.AppPreferences/AppPreferencesEditor（统一惰性偏好后端、安全编辑与异常记录）、kotlinx.coroutines（Dispatchers、withContext）、util.AppLog 与同包 PlayerBrightnessStorage/PlayerBrightnessPersistence、PlayerTrackPreferenceStorage/TrackSelectionPreference/TrackSelectionPreferenceCodec、ExternalSubtitleTransformStore/SubtitleTransformPreference/SubtitleTransformCodec
-[OUTPUT]: 导出 DeferredSharedPreferences（基于 AppPreferences 的薄适配，转发 getString/getBoolean/getLong/getInt/contains/edit 并保留 warmUp）、PlayerPreferenceStoreWarmUp（warmUp 经 Dispatchers.IO 预热三套偏好文件）、SharedPreferencesPlayerBrightnessStorage（player_brightness_prefs，可注入 AppPreferences）、SharedPreferencesPlayerTrackPreferenceStorage（player_track_prefs，可注入 AppPreferences）与 SharedPreferencesExternalSubtitleTransformStore（player_subtitle_transform_prefs，可注入 AppPreferences）
+[OUTPUT]: 导出 DeferredSharedPreferences（基于 AppPreferences 的薄适配，转发 getString/getBoolean/getLong/getInt/contains/edit 并保留 warmUp）、PlayerPreferenceStoreWarmUp（warmUp 经 Dispatchers.IO 预热三套播放器偏好文件与队列顺序偏好文件）、SharedPreferencesPlayerBrightnessStorage（player_brightness_prefs，可注入 AppPreferences）、SharedPreferencesPlayerTrackPreferenceStorage（player_track_prefs，可注入 AppPreferences）与 SharedPreferencesExternalSubtitleTransformStore（player_subtitle_transform_prefs，可注入 AppPreferences）
 [POS]: ui/player 的持久化存储适配层。三套播放器偏好、睡眠定时、录屏偏好与待引导标记经 AppPreferences（DeferredSharedPreferences 薄适配或直接构造）在首次实际读写时才获取偏好文件，构造期不触碰磁盘；读写异常经 AppPreferences 统一记录 AppLog 并安全回退；轨道选择按媒体 URI 存单条记录并以 @Synchronized 合并更新；外挂字幕变换按媒体 URI 存编码与时间偏移。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -41,12 +41,13 @@ internal class DeferredSharedPreferences(
     fun edit(): AppPreferencesEditor = preferences.edit("写入播放器偏好失败 name=$fileName")
 }
 
-/** 在 IO 线程预热播放器三套偏好文件，使首次 XML 加载不落在主线程读写路径上；异常记录 AppLog 不抛出。 */
+/** 在 IO 线程预热播放器三套偏好文件与队列顺序偏好文件，使首次 XML 加载不落在主线程读写路径上；异常记录 AppLog 不抛出。 */
 internal object PlayerPreferenceStoreWarmUp {
     private val fileNames: List<String> = listOf(
         SharedPreferencesPlayerBrightnessStorage.PREFERENCES_NAME,
         SharedPreferencesPlayerTrackPreferenceStorage.PREFERENCES_NAME,
         SharedPreferencesExternalSubtitleTransformStore.PREFERENCES_NAME,
+        SharedPreferencesQueueOrderStorage.PREFERENCES_NAME,
     )
 
     suspend fun warmUp(context: Context) {

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 ui.focus.FocusRequester、ui.player.PlaybackQueueHandoff 与同包 FolderRouteActionEnv、FolderUiActions、FolderRouteFocusState、FolderRouteSearchState
 [OUTPUT]: 导出 internal fun buildFolderUiActions（按 FolderRouteActionEnv 构造目录页 FolderUiActions），文件内私有动作工厂 openSearchAction、closeSearchAction、editMediaTagsAction、navigateUpAction、itemClickAction、enterSelectionAction、requestRenameTitleAction、requestRenameItemAction、requestTagsAction
-[POS]: ui/folder 的目录路由动作装配层。FolderRoute 把视图模型、播放列表协调器、焦点状态与搜索状态交入，由本文件逐项构造 FolderUiActions 并保持可逆操作直连 ViewModel、单条重命名/标签记录触发 requester。不持有业务状态。
+[POS]: ui/folder 的目录路由动作装配层。FolderRoute 把视图模型、播放列表协调器、焦点状态与搜索状态交入，由本文件逐项构造 FolderUiActions 并保持可逆操作直连 ViewModel、单条重命名/标签记录触发 requester；条目点击写入带 uiState.queueOrderKey() 的播放队列交接。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -87,7 +87,7 @@ private fun itemClickAction(env: FolderRouteActionEnv): (Long) -> Unit = with(en
     { mediaId ->
         val visibleIds = uiState.items.map { item -> item.id }
         if (visibleIds.isNotEmpty() && mediaId in visibleIds) {
-            PlaybackQueueHandoff.set(visibleIds, initialMediaId = mediaId)
+            PlaybackQueueHandoff.set(visibleIds, initialMediaId = mediaId, queueKey = uiState.queueOrderKey())
         } else {
             PlaybackQueueHandoff.clear()
         }

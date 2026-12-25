@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation.core（Animatable、animate）、runtime（Composable、Stable、getValue、mutableFloatStateOf、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、setValue）、ui（MotionDurationScale、unit.Dp）、ui.theme（AppComponentTokens、AppIconSize、Motion）与 kotlinx.coroutines（CoroutineScope、Job、currentCoroutineContext、launch）
-[OUTPUT]: 导出 internal 常量 QueueSheetDismissThreshold、QUEUE_SHEET_CONTENT_TEST_TAG、QUEUE_SHEET_DRAG_HANDLE_TEST_TAG；纯规则 shouldAllowQueueSheetDismissGesture、shouldConsumeQueueSheetDismissDrag、resolveQueueSheetDragOffset、shouldDismissQueueSheet；内部状态类 QueueSheetDismissState、LocalQueueSheetDismissState 与可组合 rememberQueueSheetDismissState
-[POS]: ui/player 播放队列弹层的下滑关闭状态机。列表仅在手势起点位于顶部（canScrollBackward=false）时允许把继续下滑交给弹层关闭；列表已滚动时锁存禁止关闭直到下次手势。下拉位移经递减阻力阻尼跟手，松手达到阈值触发退出动画并回调，未达阈值经 Motion.micro 回弹。由 QueueSheetContent、PlayerQueueSheetHost 与单测共用。
+[OUTPUT]: 导出 internal 常量 QueueSheetDismissThreshold、QUEUE_SHEET_CONTENT_TEST_TAG、QUEUE_SHEET_DRAG_HANDLE_TEST_TAG；纯规则 shouldAllowQueueSheetDismissGesture、shouldConsumeQueueSheetDismissDrag、resolveQueueSheetDragOffset、shouldDismissQueueSheet；内部状态类 QueueSheetDismissState、LocalQueueSheetDismissState 与可组合 rememberQueueSheetDismissState、rememberQueueSheetNestedScrollConnection
+[POS]: ui/player 播放队列弹层的下滑关闭状态机。列表仅在手势起点位于顶部（canScrollBackward=false）时允许把继续下滑交给弹层关闭；列表已滚动时锁存禁止关闭直到下次手势。下拉位移经递减阻力阻尼跟手，松手达到阈值触发退出动画并回调，未达阈值经 Motion.micro 回弹。rememberQueueSheetNestedScrollConnection 在列表拖动排序期间屏蔽下拉关闭；由 QueueSheetContent、PlayerQueueSheetHost 与单测共用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,8 +19,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.Motion
@@ -187,5 +191,45 @@ internal fun rememberQueueSheetDismissState(
             thresholdPx = { resolvedThresholdPx },
             onDismissRequest = { latestOnDismissRequest.value() },
         )
+    }
+}
+
+/** 队列面板嵌套滚动连接：拖动排序期间忽略下拉关闭，其余路径沿用原有下拉阻尼关闭。 */
+@Composable
+internal fun rememberQueueSheetNestedScrollConnection(
+    dismissState: QueueSheetDismissState,
+    thresholdPx: Float,
+    dragState: QueueDragState,
+): NestedScrollConnection = remember(dismissState, thresholdPx, dragState) {
+    object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (dragState.draggingItemId != null ||
+                source != NestedScrollSource.UserInput ||
+                available.y >= 0f
+            ) {
+                return Offset.Zero
+            }
+            return Offset(0f, dismissState.onDrag(available.y))
+        }
+
+        override fun onPostScroll(
+            consumed: Offset,
+            available: Offset,
+            source: NestedScrollSource,
+        ): Offset {
+            if (dragState.draggingItemId != null ||
+                source != NestedScrollSource.UserInput ||
+                !dismissState.canConsumeListDrag(available.y)
+            ) {
+                return Offset.Zero
+            }
+            return Offset(0f, dismissState.onDrag(available.y))
+        }
+
+        override suspend fun onPreFling(available: Velocity): Velocity = when {
+            dragState.draggingItemId != null -> Velocity.Zero
+            dismissState.settleAfterDrag() -> available
+            else -> Velocity.Zero
+        }
     }
 }
