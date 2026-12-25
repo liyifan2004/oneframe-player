@@ -4,8 +4,8 @@
     <string name="playback_history_entry">Playback records</string>
     <string name="playback_history_coverage_label">Covered</string>
     <string name="playback_history_coverage_value_format">%1$d%%</string>
-    <string name="playback_history_watched">Watched</string>
-    <string name="playback_history_unwatched">Not finished</string>
+    <string name="playback_history_watched">Reached the end</string>
+    <string name="playback_history_unwatched">Not reached the end</string>
     <string name="playback_history_empty_title">Only sessions since this update are recorded</string>
     <string name="playback_history_empty_description">After playback starts, each session and its watched ranges will appear here.</string>
     <string name="playback_history_session_time_format">MMM d, HH:mm</string>

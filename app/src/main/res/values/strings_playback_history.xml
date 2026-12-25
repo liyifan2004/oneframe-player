@@ -4,8 +4,8 @@
     <string name="playback_history_entry">播放记录</string>
     <string name="playback_history_coverage_label">累计覆盖率</string>
     <string name="playback_history_coverage_value_format">%1$d%%</string>
-    <string name="playback_history_watched">已看完</string>
-    <string name="playback_history_unwatched">未看完</string>
+    <string name="playback_history_watched">已看到结尾</string>
+    <string name="playback_history_unwatched">未看到结尾</string>
     <string name="playback_history_empty_title">仅记录自本次更新起的播放</string>
     <string name="playback_history_empty_description">开始播放后，这里会按次列出观看区间与是否播完。</string>
     <string name="playback_history_session_time_format">MM月dd日 HH:mm</string>

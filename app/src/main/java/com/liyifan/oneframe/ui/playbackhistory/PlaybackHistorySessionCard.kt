@@ -201,12 +201,8 @@ private fun SessionRangeBar(
 @Composable
 internal fun CompletedBadge(completed: Boolean) {
     val palette = appDesignPalette
-    val shape = RoundedCornerShape(AppRadii.small)
     Row(
-        modifier = Modifier
-            .clip(shape)
-            .background(palette.surfaceSunken)
-            .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
+        modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
