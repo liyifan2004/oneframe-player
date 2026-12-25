@@ -270,6 +270,7 @@ internal fun RecentCard(
         positionMs = item.positionMs,
         durationMs = item.durationMs,
         lastPlayedAt = item.lastPlayedAt,
+        isWatchedCompleted = item.isWatchedCompleted,
     )
     val progressLabel = if (watchStatus == MediaWatchStatus.IN_PROGRESS) {
         stringResource(

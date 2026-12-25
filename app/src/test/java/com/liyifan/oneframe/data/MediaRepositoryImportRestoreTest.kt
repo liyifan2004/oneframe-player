@@ -228,13 +228,10 @@ class MediaRepositoryImportRestoreTest {
         val mediaDao = object : MediaItemDao by delegate {
             override suspend fun applyResumeState(
                 id: Long,
-                positionMs: Long,
-                lastPlayedAt: Long?,
-                isFavorite: Boolean,
-                isHidden: Boolean,
+                state: MediaResumeStateFields,
             ) {
                 if (id == 1L) throw IllegalStateException("resume boom")
-                delegate.applyResumeState(id, positionMs, lastPlayedAt, isFavorite, isHidden)
+                delegate.applyResumeState(id, state)
             }
         }
         val folderDao = FakeImportedFolderDao(mediaDao = delegate)

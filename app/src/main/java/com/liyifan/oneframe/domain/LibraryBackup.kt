@@ -1,7 +1,7 @@
 /*
 [INPUT]: Kotlin 标准库（不依赖 Android org.json）；复用同包 TagPolicy 的名称校验/规范化、NaturalOrder 自然排序与共享 BackupJson 解析/转义工具；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
-[OUTPUT]: 导出 LibraryBackupEntry（含 tags、isHidden）、MergeStats（含 tagsAdded/tagFailures，默认 0）与 object LibraryBackup（VERSION=3、MAX_BYTES=2MB、MAX_SIZE_LABEL="2MB"、MAX_TAGS_PER_MEDIA=32、encode/decode、sanitizeEntry、sanitizeTags、shouldExport、mergeIntoExisting；DecodeResult.Failure 携带经 UserFacingText 解析的本地化 message、BackupDecodeError 结构化错误类型与可选 fieldName/position）
-[POS]: domain 层的媒体库备份纯规则。v3 JSON 记录 uri、positionMs、lastPlayedAt、isFavorite、tags 与 isHidden（始终输出 tags 数组与 isHidden），不包含文件名与路径；decode 兼容 v1/v2（tags 为空或按规则解析，isHidden 缺失默认 false）与 v3（isHidden 必须为布尔），内置解析器忽略未知字段、校验版本与字段类型/整数范围、夹取负进度；mergeIntoExisting 按 URI 匹配现有条目、重复 URI 合并标签并保留最近播放时间、跳过未知/空 URI；shouldExport 判定进度、收藏、标签或隐藏任一存在的导出范围。
+[OUTPUT]: 导出 LibraryBackupEntry（含 tags、isHidden、isWatchedCompleted）、MergeStats（含 tagsAdded/tagFailures，默认 0）与 object LibraryBackup（VERSION=4、MAX_BYTES=2MB、MAX_SIZE_LABEL="2MB"、MAX_TAGS_PER_MEDIA=32、encode/decode、sanitizeEntry、sanitizeTags、shouldExport、mergeIntoExisting；DecodeResult.Failure 携带经 UserFacingText 解析的本地化 message、BackupDecodeError 结构化错误类型与可选 fieldName/position）
+[POS]: domain 层的媒体库备份纯规则。v4 JSON 记录 uri、positionMs、lastPlayedAt、isFavorite、tags、isHidden 与 isWatchedCompleted（始终输出 tags 数组、isHidden 与 isWatchedCompleted），不包含文件名与路径；decode 兼容 v1/v2/v3（旧版本缺省 tags/isHidden/isWatchedCompleted 按规则），内置解析器忽略未知字段、校验版本与字段类型/整数范围、夹取负进度；mergeIntoExisting 按 URI 匹配现有条目、重复 URI 合并标签、已看完标记按任一为真合并并保留最近播放时间、跳过未知/空 URI；shouldExport 判定进度、收藏、标签、隐藏或已看完任一存在的导出范围。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,7 @@ data class LibraryBackupEntry(
     val isFavorite: Boolean = false,
     val tags: List<String> = emptyList(),
     val isHidden: Boolean = false,
+    val isWatchedCompleted: Boolean = false,
 )
 
 data class MergeStats(
@@ -24,7 +25,8 @@ data class MergeStats(
 )
 
 object LibraryBackup {
-    const val VERSION: Int = 3
+    const val VERSION: Int = 4
+    private const val MIN_SUPPORTED_DECODE_VERSION: Int = 1
     const val MAX_BYTES: Int = 2 * 1024 * 1024
     const val MAX_SIZE_LABEL: String = "2MB"
     const val MAX_TAGS_PER_MEDIA: Int = 32
@@ -63,6 +65,7 @@ object LibraryBackup {
             }
             append(']')
             append(",\"isHidden\":").append(entry.isHidden)
+            append(",\"isWatchedCompleted\":").append(entry.isWatchedCompleted)
             append('}')
         }
         append("]}")
@@ -98,8 +101,9 @@ object LibraryBackup {
                 BackupDecodeError.INVALID_JSON_ROOT,
             )
         }
-        val version = (root.entries["version"] as? BackupJsonNumber)?.value
-        if (version == null || (version != 1.0 && version != 2.0 && version != 3.0)) {
+        val versionValue = (root.entries["version"] as? BackupJsonNumber)?.value
+        val versionNumber = versionValue?.takeIf(::isSupportedVersion)?.toInt()
+        if (versionNumber == null) {
             return DecodeResult.Failure(
                 UserFacingText.string(
                     DomainStringKey.BACKUP_UNSUPPORTED_LIBRARY_VERSION_FORMAT,
@@ -108,7 +112,6 @@ object LibraryBackup {
                 BackupDecodeError.UNSUPPORTED_VERSION,
             )
         }
-        val versionNumber = version.toInt()
         val itemsValue = root.entries["items"]
             ?: return DecodeResult.Failure(
                 UserFacingText.string(DomainStringKey.BACKUP_MISSING_ITEMS),
@@ -152,6 +155,11 @@ object LibraryBackup {
         }
     }
 
+    private fun isSupportedVersion(version: Double): Boolean {
+        val integer = version.toInt()
+        return version == integer.toDouble() && integer in MIN_SUPPORTED_DECODE_VERSION..VERSION
+    }
+
     fun sanitizeEntry(entry: LibraryBackupEntry): LibraryBackupEntry = entry.copy(
         positionMs = entry.positionMs.coerceAtLeast(0L),
         lastPlayedAt = entry.lastPlayedAt?.takeIf { it > 0L },
@@ -171,7 +179,11 @@ object LibraryBackup {
     /** 导出范围：有播放进度、已收藏或至少有一个合法标签的条目。 */
     fun shouldExport(entry: LibraryBackupEntry): Boolean {
         val sanitized = sanitizeEntry(entry)
-        return sanitized.positionMs > 0L || sanitized.isFavorite || sanitized.tags.isNotEmpty() || sanitized.isHidden
+        return sanitized.positionMs > 0L ||
+            sanitized.isFavorite ||
+            sanitized.tags.isNotEmpty() ||
+            sanitized.isHidden ||
+            sanitized.isWatchedCompleted
     }
 
     fun mergeIntoExisting(
@@ -180,6 +192,7 @@ object LibraryBackup {
     ): MergePlan {
         val unique = LinkedHashMap<String, LibraryBackupEntry>()
         val tagsByUri = HashMap<String, MutableSet<String>>()
+        val completedByUri = HashMap<String, Boolean>()
         var invalid = 0
         for (raw in backupEntries) {
             val entry = sanitizeEntry(raw)
@@ -188,6 +201,7 @@ object LibraryBackup {
                 continue
             }
             tagsByUri.getOrPut(entry.uri) { LinkedHashSet() } += entry.tags
+            completedByUri[entry.uri] = (completedByUri[entry.uri] == true) || entry.isWatchedCompleted
             val previous = unique[entry.uri]
             if (previous == null || isAtLeastAsRecent(entry, previous)) {
                 unique[entry.uri] = entry
@@ -197,7 +211,10 @@ object LibraryBackup {
         var skipped = invalid
         for (entry in unique.values) {
             if (entry.uri in existingUris) {
-                matched += entry.copy(tags = sanitizeTags(tagsByUri[entry.uri].orEmpty().toList()))
+                matched += entry.copy(
+                    tags = sanitizeTags(tagsByUri[entry.uri].orEmpty().toList()),
+                    isWatchedCompleted = completedByUri[entry.uri] == true,
+                )
             } else {
                 skipped++
             }
@@ -263,6 +280,11 @@ object LibraryBackup {
                 is BackupJsonBoolean -> rawHidden.value
                 else -> throw LibraryFieldTypeException("isHidden")
             }
+            val isWatchedCompleted = when (val rawCompleted = obj.entries["isWatchedCompleted"]) {
+                null -> false
+                is BackupJsonBoolean -> rawCompleted.value
+                else -> throw LibraryFieldTypeException("isWatchedCompleted")
+            }
             entries += sanitizeEntry(
                 LibraryBackupEntry(
                     uri = uri,
@@ -271,6 +293,7 @@ object LibraryBackup {
                     isFavorite = isFavorite,
                     tags = tags,
                     isHidden = isHidden,
+                    isWatchedCompleted = isWatchedCompleted,
                 ),
             )
         }

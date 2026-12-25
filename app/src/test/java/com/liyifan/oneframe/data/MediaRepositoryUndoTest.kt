@@ -541,6 +541,7 @@ class MediaRepositoryUndoTest {
                 relativePath = "two.mp4",
                 positionMs = 60_000L,
                 lastPlayedAt = 50L,
+                isWatchedCompleted = true,
                 uri = "content://test/2",
             ),
         )

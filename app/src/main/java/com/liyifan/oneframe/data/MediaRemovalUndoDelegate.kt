@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 R.plurals 的移除摘要资源、data.undo（UndoRepository、UndoTable）、同包 MediaItemDao、MediaResumeLedger、UndoSummaryStrings、MediaRemovalSideEffects、MediaUndoSupport、UndoCaptureSupport、PlaybackProgressResult 与 MediaRemovalResult
+[INPUT]: 依赖 R.plurals 的移除摘要资源、data.undo（UndoRepository、UndoSnapshotKind、UndoTable）、同包 MediaItemDao、MediaResumeLedger、UndoSummaryStrings、MediaRemovalSideEffects、PlaybackSessionArchive、MediaUndoSupport、UndoCaptureSupport、PlaybackProgressResult 与 MediaRemovalResult
 [OUTPUT]: 导出 internal 类 MediaRemovalUndoDelegate（removeMediaByIdsReversible、cleanupExpiredRemovedAssociations）
-[POS]: data 层目录批量可逆移除的撤销委托。进入不可回滚点前先经 MediaRemovalSideEffects.recordRemoved 记录已加载条目的移除 URI（失败回滚时仍在库中的 URI 由清理分支无害修剪），注入撤销仓库时于单次 perform 事务内分块捕获 media_tags 与 media_items 前像、写恢复账本并删行，提交后由 MediaRepository 包装层经 MediaRemovalSideEffects.applyRemoved 清缩略图并刷新记账；外挂字幕/歌词关联原地保留；空列表或无匹配条目短路，写库失败整体回滚并向上抛出。
+[POS]: data 层目录批量可逆移除的撤销委托。进入不可回滚点前先经 MediaRemovalSideEffects.recordRemoved 记录已加载条目的移除 URI（失败回滚时仍在库中的 URI 由清理分支无害修剪），注入撤销仓库时于单次 perform 事务内分块捕获 media_tags 与 media_items 前像、PLAYBACK_SESSIONS 快照、写恢复账本并删行与播放会话，提交后由 MediaRepository 包装层经 MediaRemovalSideEffects.applyRemoved 清缩略图并刷新记账；外挂字幕/歌词关联原地保留；空列表或无匹配条目短路，写库失败整体回滚并向上抛出。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.data
 
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.undo.UndoRepository
+import com.liyifan.oneframe.data.undo.UndoSnapshotKind
 import com.liyifan.oneframe.data.undo.UndoTable
 
 internal class MediaRemovalUndoDelegate(
@@ -17,6 +18,7 @@ internal class MediaRemovalUndoDelegate(
     private val undoRepository: UndoRepository?,
     private val summaryStrings: UndoSummaryStrings?,
     private val sideEffects: MediaRemovalSideEffects,
+    private val playbackArchive: PlaybackSessionArchive? = null,
 ) {
     /**
      * 目录页批量可逆移除：事务提交前先记录待移除 URI 的移除时间，再在单事务内捕获 media_tags 与 media_items 前像、
@@ -69,12 +71,16 @@ internal class MediaRemovalUndoDelegate(
         val itemIds = items.map { item -> item.id }
         captureDeletedByIds(UndoTable.MEDIA_TAGS, "mediaId", itemIds)
         captureDeletedByIds(UndoTable.MEDIA_ITEMS, "id", itemIds)
+        playbackArchive?.snapshotPayload(itemIds)?.let { payload ->
+            captureSnapshot(UndoSnapshotKind.PLAYBACK_SESSIONS, payload)
+        }
         resumeLedger.persistResumeStates(items, nowMs, propagateFailure = true)
         var removed = 0
         for (chunk in itemIds.chunked(MEDIA_UNDO_ITEM_QUERY_CHUNK_SIZE)) {
             removed += mediaItemDao.deleteByIds(chunk)
         }
         if (removed == 0) abortRemoval(MediaRemovalResult(requestedCount = uniqueIds.size, removedCount = 0))
+        playbackArchive?.deleteForMedia(itemIds)
         MediaRemovalResult(
             requestedCount = uniqueIds.size,
             removedCount = removed,
@@ -92,6 +98,7 @@ internal class MediaRemovalUndoDelegate(
         for (chunk in items.map { it.id }.chunked(MEDIA_UNDO_ITEM_QUERY_CHUNK_SIZE)) {
             removedCount += mediaItemDao.deleteByIds(chunk)
         }
+        if (removedCount > 0) playbackArchive?.deleteForMedia(items.map { it.id })
         return MediaRemovalResult(
             requestedCount = uniqueIds.size,
             removedCount = removedCount,

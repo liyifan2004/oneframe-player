@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose（Composable、LaunchedEffect、getValue/setValue、mutableStateOf、remember、saveable.rememberSaveable）、lifecycle-runtime-compose.collectAsStateWithLifecycle、ui.notice（LocalAppNoticeController、AppNoticeController）、java.util.concurrent.atomic.AtomicLong、kotlinx.coroutines.flow.collectLatest 与同包 FolderViewModel、FolderScreen、FolderUiActions、FolderMessages.toNotice、shouldCollapseFolderSearch、FolderRouteSearchState、FolderRouteFocusState、FolderRoutePlaylist、FolderRouteActions、FolderRouteBackDispatcher、FolderRouteDialogs
-[OUTPUT]: 导出 fun FolderRoute（目录页路由入口：连接 ViewModel 状态、全局提示通道、搜索展开状态、播放交接与返回处理，并装配 FolderScreen 与三个弹层）
+[OUTPUT]: 导出 fun FolderRoute（目录页路由入口：连接 ViewModel 状态、全局提示通道、搜索展开状态、播放交接、播放记录跳转回调与返回处理，并装配 FolderScreen 与三个弹层）
 [POS]: ui/folder 的目录页路由层。FolderRoute 收集 uiState/tagState/titleEditState 与消息流，经 toNotice 投递 LocalAppNoticeController；搜索展开与自动聚焦经 rememberFolderRouteSearchState 保留，路径实际变化时收起；播放列表导入/导出与可见顺序交接经 FolderRoutePlaylist 装配；动作装配交 buildFolderUiActions，返回处理交 FolderRouteBackDispatcher，弹层挂载交 FolderRouteDialogs。不直接持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,6 +23,7 @@ fun FolderRoute(
     onBack: () -> Unit,
     onItemClick: (Long) -> Unit,
     onOpenHidden: () -> Unit = {},
+    onOpenPlaybackHistory: (Long) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val tagState by viewModel.tagState.collectAsStateWithLifecycle()
@@ -51,7 +52,7 @@ fun FolderRoute(
             searchState = searchState,
             onBack = onBack,
             onItemClick = onItemClick,
-            onOpenHidden = onOpenHidden,
+            onOpenHidden = onOpenHidden, onOpenPlaybackHistory = onOpenPlaybackHistory,
         ),
     )
     FolderRouteBackDispatcher(

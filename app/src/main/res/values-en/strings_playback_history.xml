@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_history_title">Playback records</string>
+    <string name="playback_history_entry">Playback records</string>
+    <string name="playback_history_coverage_label">Covered</string>
+    <string name="playback_history_coverage_value_format">%1$d%%</string>
+    <string name="playback_history_watched">Reached the end</string>
+    <string name="playback_history_unwatched">Not reached the end</string>
+    <string name="playback_history_empty_title">Only sessions since this update are recorded</string>
+    <string name="playback_history_empty_description">After playback starts, each session and its watched ranges will appear here.</string>
+    <string name="playback_history_session_time_format">MMM d, HH:mm</string>
+    <string name="playback_history_session_time_range_format">%1$s – %2$s</string>
+    <string name="playback_history_source_manual">Manual</string>
+    <string name="playback_history_source_auto_resume">Auto resume</string>
+    <string name="playback_history_source_queue_next">Queue next</string>
+    <string name="playback_history_session_completed">Completed</string>
+    <string name="playback_history_session_incomplete">Not completed</string>
+    <string name="playback_history_session_ranges_label">Watched ranges</string>
+    <string name="playback_history_session_ranges_description">Watched ranges: %1$s</string>
+    <string name="playback_history_session_range_format">%1$s–%2$s</string>
+    <string name="playback_history_session_range_separator">, </string>
+    <string name="playback_history_clear_action">Clear playback records for this media</string>
+    <string name="playback_history_clear_dialog_title">Clear playback records for this media?</string>
+    <string name="playback_history_clear_dialog_message">All playback sessions for \"%1$s\" will be deleted. This cannot be undone. Watched status and resume progress are kept.</string>
+    <string name="playback_history_clear_confirm">Clear</string>
+    <string name="playback_history_clear_cancel">Cancel</string>
+    <string name="playback_history_cleared_notice">Playback records cleared</string>
+    <string name="playback_history_clear_failed_notice">Failed to clear playback records</string>
+    <string name="playback_history_media_not_found">This media is no longer in the library</string>
+    <string name="playback_history_load_failed">Failed to load playback records</string>
+    <string name="playback_history_retry">Retry</string>
+    <string name="playback_history_sessions_title">Sessions</string>
+    <string name="playback_history_duration_unknown">Duration unknown</string>
+    <string name="playback_history_not_found_description">It may have been removed from the library.</string>
+    <string name="playback_history_load_failed_description">Please try again.</string>
+</resources>

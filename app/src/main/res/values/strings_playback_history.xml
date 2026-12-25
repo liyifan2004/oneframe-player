@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_history_title">播放记录</string>
+    <string name="playback_history_entry">播放记录</string>
+    <string name="playback_history_coverage_label">累计覆盖率</string>
+    <string name="playback_history_coverage_value_format">%1$d%%</string>
+    <string name="playback_history_watched">已看到结尾</string>
+    <string name="playback_history_unwatched">未看到结尾</string>
+    <string name="playback_history_empty_title">仅记录自本次更新起的播放</string>
+    <string name="playback_history_empty_description">开始播放后，这里会按次列出观看区间与是否播完。</string>
+    <string name="playback_history_session_time_format">MM月dd日 HH:mm</string>
+    <string name="playback_history_session_time_range_format">%1$s – %2$s</string>
+    <string name="playback_history_source_manual">手动播放</string>
+    <string name="playback_history_source_auto_resume">自动续播</string>
+    <string name="playback_history_source_queue_next">队列连播</string>
+    <string name="playback_history_session_completed">已播完</string>
+    <string name="playback_history_session_incomplete">未播完</string>
+    <string name="playback_history_session_ranges_label">观看区间</string>
+    <string name="playback_history_session_ranges_description">观看区间：%1$s</string>
+    <string name="playback_history_session_range_format">%1$s–%2$s</string>
+    <string name="playback_history_session_range_separator">、</string>
+    <string name="playback_history_clear_action">清空该媒体的播放记录</string>
+    <string name="playback_history_clear_dialog_title">清空该媒体的播放记录？</string>
+    <string name="playback_history_clear_dialog_message">将删除「%1$s」的全部播放会话记录，此操作无法撤销。已看完标记与观看进度不受影响。</string>
+    <string name="playback_history_clear_confirm">清空</string>
+    <string name="playback_history_clear_cancel">取消</string>
+    <string name="playback_history_cleared_notice">已清空播放记录</string>
+    <string name="playback_history_clear_failed_notice">清空播放记录失败</string>
+    <string name="playback_history_media_not_found">媒体不存在或已从媒体库移除</string>
+    <string name="playback_history_load_failed">加载播放记录失败</string>
+    <string name="playback_history_retry">重试</string>
+    <string name="playback_history_sessions_title">播放会话</string>
+    <string name="playback_history_duration_unknown">时长未知</string>
+    <string name="playback_history_not_found_description">该媒体可能已被移除，无法查看播放记录。</string>
+    <string name="playback_history_load_failed_description">请稍后重试。</string>
+</resources>

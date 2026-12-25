@@ -46,6 +46,7 @@ internal fun buildFolderUiActions(env: FolderRouteActionEnv): FolderUiActions = 
         onRequestRenameItem = requestRenameItemAction(env),
         onHideItem = viewModel::hideMedia,
         onRequestRemoveItem = { mediaId, _ -> viewModel.removeMedia(mediaId) },
+        onOpenPlaybackHistory = onOpenPlaybackHistory,
         onRequestTags = requestTagsAction(env),
         onMarkSelectedWatched = viewModel::markSelectedWatched,
         onMarkSelectedUnwatched = viewModel::resetSelectedWatched,

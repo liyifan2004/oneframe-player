@@ -2,6 +2,7 @@ module: test/ui/
 level: L2
 parent: ../../../../../../CLAUDE.md
 members:
+  playbackhistory/CLAUDE.md: 播放记录入口可见性门禁测试子包（正 mediaId 准入与非正/外部 id 拒绝）
   player/CLAUDE.md: 播放页单元测试子包（触觉统一闸门开关过滤、seek_previews 磁盘缓存策略、PlayerViewModel 队列/交接/进度单测）
   navigation/CLAUDE.md: 导航单元测试子包（播放页打开目录复用/替换返回栈策略与 AppNavHost 结构门禁）
   home/CLAUDE.md: 首页单元测试子包（文件夹重命名结果文案映射、HomeViewModel 与清空最近播放撤销单测、首页结构/视觉/大字号与网络媒体弹层门禁）

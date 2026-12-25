@@ -34,6 +34,7 @@ members:
   MissingMediaScannerTest.kt: 失效媒体扫描执行器与仓库入口单测（三态分类保序、检查异常计 UNKNOWN 并记录日志、UNKNOWN 过半中止清空候选、缺少权限原因、恰好半数不中止、固定 4 并发上限、取消异常重抛、findMissingMediaIds 未注入/空库/无权限预检/含隐藏条目扫描，11 个用例）
   PreferencesConvergenceGateTest.kt: ENG-11 偏好存储源码门禁（AppPreferences 惰性获取/异常记录/安全编辑/可注入后端、AppSettingsRepository 与歌词/字幕关联存储统一走 AppPreferences、AppLanguageStore 保留 attach 上下文直接读取例外、ui 层目录偏好/网络媒体历史/导入浏览/通知权限/搜索/播放器存储统一经 AppPreferences 且无直接 getSharedPreferences）
   undo/CLAUDE.md: 撤销基础设施单元测试子包（载荷编解码类型无损、多列主键与快照、旧格式复合键推断兼容与非法载荷拒绝、合并到未导入新父级保留标签关联、合并后新增内容时撤销前校验拒绝并整体回滚、通用撤销前校验注册点的通过/拒绝/异常/取消/未注册/幂等语义、行键构造与类型归一、Robolectric 内存 Room 删除/更新/新增主键撤销恢复、事务回滚、过期清理、offers 不丢、多条待恢复与损坏载荷）
-  PlaybackSessionStoreTest.kt: Robolectric 内存 Room 播放会话存储测试（会话与区间往返、按媒体最新会话排序、replaceSession 替换区间、按媒体级联删除区间、重复主键区间致插入失败时新建会话与替换事务整体回滚保留旧区间）
-  PlaybackSessionMigrationTest.kt: Robolectric v10→v11 文件库迁移测试（既有媒体进度保留、新建 playback_sessions 与 playback_session_ranges 表及列结构、不回填旧进度不伪造历史会话或区间）
+  PlaybackSessionStoreTest.kt: Robolectric 内存 Room 播放会话存储测试（会话与区间往返、按媒体最新会话排序、replaceSession 替换区间、按媒体级联删除区间、重复主键区间致插入失败时新建会话与替换事务整体回滚保留旧区间、保存后持久已看完标记且重播不清除、累计覆盖率 ≥90% 标记已看完、50 次与 1 年保留策略裁剪）
+  MediaRepositoryPlaybackHistoryTest.kt: Robolectric 内存 Room + 撤销仓库播放记录集成测试（重置观看进度清除已看完全部会话且撤销恢复、移出历史清除并撤销恢复、标记已看完在重播进度后保持且撤销恢复、清空播放记录保留已看完与进度、移除媒体清理会话且撤销恢复、清空最近播放清标记与全部会话）
+  PlaybackSessionMigrationTest.kt: Robolectric v10→v12 文件库迁移测试（既有媒体进度保留、新建 playback_sessions 与 playback_session_ranges 表及列结构、不回填旧进度不伪造历史会话或区间、增加 isWatchedCompleted 列并按片尾进度/自然播完归零回填）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle（ViewModel、ViewModelProvider、viewModelScope、SavedStateHandle、initializer、viewModelFactory、createSavedStateHandle）、androidx.annotation（StringRes、PluralsRes）、android.content.Context、OneFrameApplication、util.withAppLocale、kotlinx.coroutines（Job、CoroutineDispatcher、Dispatchers、Flow 的 MutableStateFlow、StateFlow、combine、flowOn、map、distinctUntilChanged、stateIn、update、collect）、R.string 与 R.plurals 的 history_* 字符串资源；依赖 data.MediaRepository、MediaItemEntity、PlaybackProgressResult、data.undo（UndoRepository、UndoTable）；依赖 domain（HistoryPolicy、HistoryKey、HistoryFilter、HistoryRecord、HistoryStats、MediaTagPair、TagSummary）；依赖 ui.notice（AppNotice、AppNoticeBus、AppNoticeTone）与 ui.components.launchUiAction；依赖同包 HistoryEntry、HistoryUiState、HistoryTextResources、AndroidHistoryTextResources、historyStats、effectiveHistoryTagId、filterHistoryRecords
 [OUTPUT]: 导出 HistoryViewModel（可选 SavedStateHandle 持久化筛选类型与标签 id）、HistoryUiState（Loading / Error / Ready，Ready 含 entries、allEntryCount、stats、filter、selectedTagId、tags、hiddenCount）、HistoryEntry（含结构化 isRootLocation）与 HistoryTextResources 资源解析接口；HistoryViewModel 暴露 uiState、setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite、markWatched、resetProgress、removeEntry、hideEntry 与 clearHistory，以及接收 MediaRepository 的工厂
-[POS]: ui/history 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default）与可选 SavedStateHandle，经 repository.observeHiddenItems 统计隐藏且 lastPlayedAt 大于 0 的条目数 hiddenCount 供空历史态区分，观察失败回退 0；将历史条目、索引与统计派生到 historyBase（仅在历史或文件夹流变化时重算并去重缓存）并对 historyBase/uiState 派生链应用 flowOn(computationDispatcher)，再与筛选选项及标签上下文合并输出筛选结果，标签流变化不再重建历史列表与统计，标签摘要与标签关联流同受 retryTrigger.flatMapLatest 驱动（retryLoad 重启全部收集），并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；合并观察播放历史 Flow、导入文件夹、筛选、已选标签、repository.tags 观察的标签摘要与媒体标签关联对，筛选类型与标签 id 经 SavedStateHandle 持久化并在进程重建后恢复，标签删除时自动把 selectedTagId 回落 null；收藏切换经 repository.setFavorite 写库并投递收藏/取消收藏结果提示；标记已播完、重置观看进度、隐藏媒体、移出历史与清空历史全部经 undoRepository.perform 单事务执行（更新类操作 captureUpdated UndoTable.MEDIA_ITEMS 捕获前像），撤销提示由全局 RepositoryUndoOfferSource 展示；全部一次性写库动作经共享 launchUiAction 统一取消重抛、AppLog 失败记录、在途集合 finally 清理与失败提示投递；提示经注入的 noticeSink 投递 AppNotice（默认 AppNoticeBus.post），文案经 HistoryTextResources 按当前应用语言解析；历史数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）。
+[POS]: ui/history 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default）与可选 SavedStateHandle，经 repository.observeHiddenItems 统计隐藏且 lastPlayedAt 大于 0 的条目数 hiddenCount 供空历史态区分，观察失败回退 0；将历史条目、索引与统计派生到 historyBase（仅在历史或文件夹流变化时重算并去重缓存）并对 historyBase/uiState 派生链应用 flowOn(computationDispatcher)，再与筛选选项及标签上下文合并输出筛选结果，标签流变化不再重建历史列表与统计，标签摘要与标签关联流同受 retryTrigger.flatMapLatest 驱动（retryLoad 重启全部收集），并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；合并观察播放历史 Flow、导入文件夹、筛选、已选标签、repository.tags 观察的标签摘要与媒体标签关联对，筛选类型与标签 id 经 SavedStateHandle 持久化并在进程重建后恢复，标签删除时自动把 selectedTagId 回落 null；收藏切换经 repository.setFavorite 写库并投递收藏/取消收藏结果提示；标记已播完、重置观看进度、隐藏媒体、移出历史与清空历史全部经 undoRepository.perform 单事务执行（更新类操作 captureUpdated UndoTable.MEDIA_ITEMS 捕获前像，重置与移除历史同时 captureSnapshot PLAYBACK_SESSIONS 捕获播放会话供撤销恢复），撤销提示由全局 RepositoryUndoOfferSource 展示；全部一次性写库动作经共享 launchUiAction 统一取消重抛、AppLog 失败记录、在途集合 finally 清理与失败提示投递；提示经注入的 noticeSink 投递 AppNotice（默认 AppNoticeBus.post），文案经 HistoryTextResources 按当前应用语言解析；历史数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,6 +24,7 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.PlaybackProgressResult
 import com.liyifan.oneframe.data.undo.UndoRepository
+import com.liyifan.oneframe.data.undo.UndoSnapshotKind
 import com.liyifan.oneframe.data.undo.UndoTable
 import com.liyifan.oneframe.domain.HistoryFilter
 import com.liyifan.oneframe.domain.HistoryKey
@@ -402,6 +403,9 @@ class HistoryViewModel internal constructor(
                 action = ACTION_RESET_PROGRESS,
             ) {
                 captureUpdated(UndoTable.MEDIA_ITEMS, listOf(mediaId))
+                repository.playbackHistorySnapshotPayload(listOf(mediaId))?.let { payload ->
+                    captureSnapshot(UndoSnapshotKind.PLAYBACK_SESSIONS, payload)
+                }
                 val result = repository.resetPlaybackProgress(mediaId)
                 check(result == PlaybackProgressResult.Success) { "重置观看进度失败 mediaId=$mediaId result=$result" }
             }
@@ -457,6 +461,9 @@ class HistoryViewModel internal constructor(
                 action = ACTION_REMOVE_ENTRY,
             ) {
                 captureUpdated(UndoTable.MEDIA_ITEMS, listOf(mediaId))
+                repository.playbackHistorySnapshotPayload(listOf(mediaId))?.let { payload ->
+                    captureSnapshot(UndoSnapshotKind.PLAYBACK_SESSIONS, payload)
+                }
                 val removed = repository.removeHistoryEntry(mediaId)
                 check(removed != null) { "移出历史失败 mediaId=$mediaId" }
             }
@@ -488,6 +495,9 @@ class HistoryViewModel internal constructor(
             ) {
                 val playedIds = repository.getHistoryIncludingHidden().map { item -> item.id }
                 captureUpdated(UndoTable.MEDIA_ITEMS, playedIds)
+                repository.playbackHistorySnapshotPayload(playedIds)?.let { payload ->
+                    captureSnapshot(UndoSnapshotKind.PLAYBACK_SESSIONS, payload)
+                }
                 repository.clearRecentlyPlayed()
             }
         }
@@ -536,6 +546,7 @@ class HistoryViewModel internal constructor(
         durationMs = item.durationMs,
         positionMs = item.positionMs,
         isFavorite = item.isFavorite,
+        isWatchedCompleted = item.isWatchedCompleted,
     )
 
     companion object {

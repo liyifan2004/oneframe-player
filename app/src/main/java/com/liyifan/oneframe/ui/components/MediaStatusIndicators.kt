@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（ExperimentalFoundationApi、LocalIndication、border、background、combinedClickable、hoverable、clip、布局 FlowRow/Box/Row/Spacer/padding/size/width/widthIn）、Material3（Icon、MaterialTheme、Text、minimumInteractiveComponentSize）、语义（Role、contentDescription、semantics）、runtime（Composable、remember）、ui.res.stringResource、R.string 的 media_* 与 components_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（tabular、AppComponentTokens、AppIconSize、AppIcons、AppRadii、AppTextStyles、Spacing、appDesignPalette）与同包 HapticTier、LocalAppHaptics、HintBubblePopup、ProvideHintLongPressTimeout、rememberHintVisibilityState
-[OUTPUT]: 导出 WatchStatusBadge（micro 等宽单行徽标：已完看 Check + accentSoft/onAccentSoft，播放中仅文本 + surfaceSunken/textPrimary，不借 PlayArrow）、MediaTagChips（surfaceSunken/textSecondary 中性标签芯片、Sell 标签图标与最多 2 个标签 +N、FlowRow 窄列自动换行、点击 tap 触觉）、watchStatusLabel 可组合函数与 internal resolveWatchStatusBadgeStatus 纯规则（均接受可选 lastPlayedAt 委托 MediaWatchStatusPolicy）
+[OUTPUT]: 导出 WatchStatusBadge（micro 等宽单行徽标：已完看 Check + accentSoft/onAccentSoft，播放中仅文本 + surfaceSunken/textPrimary，不借 PlayArrow）、MediaTagChips（surfaceSunken/textSecondary 中性标签芯片、Sell 标签图标与最多 2 个标签 +N、FlowRow 窄列自动换行、点击 tap 触觉）、watchStatusLabel 可组合函数与 internal resolveWatchStatusBadgeStatus 纯规则（均接受可选 lastPlayedAt 与 isWatchedCompleted 委托 MediaWatchStatusPolicy）
 [POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「播放中 N%/已播完」等宽数字徽标与最多 2 个自定义标签：未看为默认态由 resolveWatchStatusBadgeStatus 返回 null 不渲染徽标以降低视觉噪音；已完看使用中性 surfaceSunken 容器 + textPrimary 文字与 Check 图标；播放中为 surfaceSunken + textPrimary 纯文本，不再借 PlayArrow 表达状态；非交互状态徽标仅用底色 + 图标不描边；可点击标签与添加入口保留 borderControl 1dp 描边标识可操作性；徽标文字统一 micro 字阶单行 Ellipsis；标签行经 FlowRow 在窄列换行不裁切；可点击标签的 onClickLabel 说明「编辑标签：{标签名}」，已有标签时添加入口使用 AppIcons.Add 图标且可访问名称为「添加标签」，外层热区 ≥48dp 且相邻可点控件间距 8dp；无文字添加入口经 TagChipHitTarget 的 hint 走 rememberHintVisibilityState + ProvideHintLongPressTimeout + hoverable + combinedClickable(onLongClick) + HintBubblePopup 长按 400ms 或悬停 500ms 显示说明气泡。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -56,7 +56,8 @@ fun watchStatusLabel(
     positionMs: Long,
     durationMs: Long,
     lastPlayedAt: Long? = null,
-): String = when (MediaWatchStatusPolicy.status(positionMs, durationMs, lastPlayedAt)) {
+    isWatchedCompleted: Boolean = false,
+): String = when (MediaWatchStatusPolicy.status(positionMs, durationMs, lastPlayedAt, isWatchedCompleted)) {
     MediaWatchStatus.WATCHED -> stringResource(R.string.media_status_watched)
     MediaWatchStatus.UNWATCHED -> stringResource(R.string.media_status_unwatched)
     MediaWatchStatus.IN_PROGRESS -> {
@@ -73,8 +74,9 @@ internal fun resolveWatchStatusBadgeStatus(
     positionMs: Long,
     durationMs: Long,
     lastPlayedAt: Long? = null,
+    isWatchedCompleted: Boolean = false,
 ): MediaWatchStatus? = MediaWatchStatusPolicy
-    .status(positionMs, durationMs, lastPlayedAt)
+    .status(positionMs, durationMs, lastPlayedAt, isWatchedCompleted)
     .takeUnless { it == MediaWatchStatus.UNWATCHED }
 
 @Composable
@@ -83,10 +85,16 @@ fun WatchStatusBadge(
     durationMs: Long,
     modifier: Modifier = Modifier,
     lastPlayedAt: Long? = null,
+    isWatchedCompleted: Boolean = false,
 ) {
     val palette = appDesignPalette
-    val status = resolveWatchStatusBadgeStatus(positionMs, durationMs, lastPlayedAt) ?: return
-    val label = watchStatusLabel(positionMs, durationMs, lastPlayedAt)
+    val status = resolveWatchStatusBadgeStatus(
+        positionMs = positionMs,
+        durationMs = durationMs,
+        lastPlayedAt = lastPlayedAt,
+        isWatchedCompleted = isWatchedCompleted,
+    ) ?: return
+    val label = watchStatusLabel(positionMs, durationMs, lastPlayedAt, isWatchedCompleted)
     val container = when (status) {
         MediaWatchStatus.WATCHED -> palette.surfaceSunken
         MediaWatchStatus.IN_PROGRESS -> palette.surfaceSunken

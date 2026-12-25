@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room 注解；依赖 domain.MediaType 与同包的 ImportedFolderEntity
 [OUTPUT]: 导出 MediaItemEntity（媒体库条目 Room 实体）与 MediaItemEntity.progressFraction() 续播进度比例扩展
-[POS]: data 层的持久化模型，对应 media_items 表；progressFraction() 委托 domain.HistoryPolicy.progressFraction 统一全应用进度比例定义。relativePath 与 parentPath 是相对所属导入文件夹的路径；positionMs 与 lastPlayedAt 记录续播进度；isFavorite 记录收藏标记，默认 false；isHidden 记录隐藏标记，默认 false，隐藏条目从常规列表与搜索排除；lastPlayedAt、isFavorite、isHidden 建独立索引（index_last_played_at、index_is_favorite、index_is_hidden）服务历史倒序、收藏与隐藏过滤查询；复合索引 (isHidden, addedAt, id) 默认名 index_media_items_isHidden_addedAt_id 服务可见条目按 addedAt、id 倒序索引顺序读取。
+[POS]: data 层的持久化模型，对应 media_items 表；progressFraction() 委托 domain.HistoryPolicy.progressFraction 统一全应用进度比例定义。relativePath 与 parentPath 是相对所属导入文件夹的路径；positionMs 与 lastPlayedAt 记录续播进度；isFavorite 记录收藏标记；isHidden 记录隐藏标记，隐藏条目从常规列表与搜索排除；isWatchedCompleted 持久记录媒体级已看完（任一播完会话或累计覆盖率 ≥90% 成立，仅重置观看进度与移出历史清除）；lastPlayedAt、isFavorite、isHidden 建独立索引（index_last_played_at、index_is_favorite、index_is_hidden）服务历史倒序、收藏与隐藏过滤查询；复合索引 (isHidden, addedAt, id) 默认名 index_media_items_isHidden_addedAt_id 服务可见条目按 addedAt、id 倒序索引顺序读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -53,6 +53,8 @@ data class MediaItemEntity(
     val isFavorite: Boolean = false,
     @ColumnInfo(defaultValue = "0")
     val isHidden: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isWatchedCompleted: Boolean = false,
 )
 
 /** 续播进度比例（0..1），委托 [HistoryPolicy.progressFraction]，页面与组件不再内联进度公式。 */

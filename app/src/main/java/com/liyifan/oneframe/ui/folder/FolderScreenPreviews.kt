@@ -130,5 +130,6 @@ private fun folderPreviewActions(): FolderUiActions = FolderUiActions(
     onRemoveSelected = {},
     onHideItem = {},
     onRequestRemoveItem = { _, _ -> },
+    onOpenPlaybackHistory = {},
     onBack = {},
 )

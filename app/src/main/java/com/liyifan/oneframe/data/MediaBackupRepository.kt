@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包的 MediaItemDao、TagDao、TagEntity、MediaTagCrossRef、TAG_QUERY_CHUNK_SIZE、TAG_INSERT_CHUNK_SIZE；依赖 domain 的 LibraryBackup、LibraryBackupEntry、MergeStats；依赖 util.AppLog；依赖 kotlinx.coroutines.CancellationException
-[OUTPUT]: 导出 MediaBackupRepository（exportLibraryBackupEntries 导出有进度/收藏/标签或隐藏的媒体库备份条目、importLibraryBackup 按 uri 匹配现有条目写回进度/时间/收藏并批量恢复标签，返回 MergeStats）
-[POS]: data 层的媒体库备份导入导出边界。由 MediaRepository 持有并暴露为 backup；导出读取全库条目（含隐藏）与标签名按 uri 排序，导入按 LibraryBackup.mergeIntoExisting 计划写回进度/收藏/隐藏并经 TagPolicy 规范化批量新建或复用标签后分块恢复关联；未注入标签 DAO 时标签关联全部计入 tagFailures；标签解析与写入异常记录 AppLog 并按块计入失败数。
+[OUTPUT]: 导出 MediaBackupRepository（exportLibraryBackupEntries 导出有进度/收藏/标签/隐藏或已看完的媒体库备份条目、importLibraryBackup 按 uri 匹配现有条目写回进度/时间/收藏/隐藏与只增不减合并已看完标记并批量恢复标签，返回 MergeStats）
+[POS]: data 层的媒体库备份导入导出边界。由 MediaRepository 持有并暴露为 backup；导出读取全库条目（含隐藏）与标签名按 uri 排序，导入按 LibraryBackup.mergeIntoExisting 计划写回进度/收藏/隐藏/已看完标记并经 TagPolicy 规范化批量新建或复用标签后分块恢复关联；未注入标签 DAO 时标签关联全部计入 tagFailures；标签解析与写入异常记录 AppLog 并按块计入失败数。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -38,6 +38,7 @@ class MediaBackupRepository(
                         isFavorite = entity.isFavorite,
                         tags = LibraryBackup.sanitizeTags(tagNamesByMediaId[entity.id].orEmpty()),
                         isHidden = entity.isHidden,
+                        isWatchedCompleted = entity.isWatchedCompleted,
                     ),
                 )
             }
@@ -66,11 +67,14 @@ class MediaBackupRepository(
         val plan = LibraryBackup.mergeIntoExisting(entries, mediaIdByUri.keys)
         for (entry in plan.entries) {
             mediaItemDao.applyBackupEntry(
-                uri = entry.uri,
-                positionMs = entry.positionMs,
-                playedAt = entry.lastPlayedAt,
-                isFavorite = entry.isFavorite,
-                isHidden = entry.isHidden,
+                MediaBackupUpdate(
+                    uri = entry.uri,
+                    positionMs = entry.positionMs,
+                    lastPlayedAt = entry.lastPlayedAt,
+                    isFavorite = entry.isFavorite,
+                    isHidden = entry.isHidden,
+                    isWatchedCompleted = entry.isWatchedCompleted,
+                ),
             )
         }
         val tagStats = restoreBackupTags(plan.entries, mediaIdByUri)
