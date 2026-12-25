@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation 布局（Spacer、size、width）、Material3（Icon、Text）、runtime（Composable、getValue、mutableStateOf、remember、setValue）、ui.Modifier、ui.res.stringResource 与 R.string.history_* 资源、ui.text.style.TextOverflow、ui.theme（AppIconSize、AppIcons、AppTextStyles、Spacing、appDesignPalette）、ui.components.MediaListRow、ui.formatDuration、domain（HistoryPolicy、MediaSearchPolicy）；依赖同包 HistoryEntry、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind
-[OUTPUT]: 导出 internal HistoryRow（经共享 MediaListRow 渲染历史媒体行，尾部挂 HistoryRowMenu，直接回调标记为已播完与重置观看进度，不弹出确认框）
+[OUTPUT]: 导出 internal HistoryRow（经共享 MediaListRow 渲染历史媒体行，尾部挂 HistoryRowMenu，直接回调标记为已播完、重置观看进度与打开播放记录，不弹出确认框）
 [POS]: ui/history 的历史媒体行层。HistoryScreen 的 HistoryList 逐条调用它；标题、位置与收藏星标经共享 MediaListRow 统一渲染，续播进度经 progressFraction 回到缩略图底部进度条，状态文案（未播完「看到 时间」、已播完「已播完」、时长未知的已播放「已播放」）并入位置副标题并经 history_row_meta_format 资源模板连接为单行，使用 caption 字阶与 textSecondary 颜色；长按菜单收纳收藏/标记已播完/重置观看进度/隐藏/移出历史（全部直接执行并经全局撤销提示兜底），紧凑堆叠由 HistoryList 计算的 stackActions 传入，首项焦点经 mainRowModifier 挂在可点击主体行上；HistoryScreen.kt 保留页面装配与首焦逻辑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -40,6 +40,7 @@ internal fun HistoryRow(
     onResetProgress: () -> Unit,
     onHide: () -> Unit,
     onRemove: () -> Unit,
+    onOpenPlaybackHistory: () -> Unit = {},
     modifier: Modifier = Modifier,
     firstEntryFocusModifier: Modifier = Modifier,
     stackActions: Boolean = false,
@@ -48,7 +49,7 @@ internal fun HistoryRow(
     val item = entry.item
     var menuExpanded by remember { mutableStateOf(false) }
     val durationMs = item.durationMs
-    val progressKind = rowProgressKind(item.positionMs, durationMs)
+    val progressKind = rowProgressKind(item.positionMs, durationMs, item.isWatchedCompleted)
     val progress = HistoryPolicy.progressFraction(item.positionMs, durationMs)
     val locationLabel = if (entry.isRootLocation) {
         stringResource(R.string.history_location_root)
@@ -111,6 +112,9 @@ internal fun HistoryRow(
                 onResetProgress = onResetProgress,
                 onHide = onHide,
                 onRemove = onRemove,
+                isWatchedCompleted = item.isWatchedCompleted,
+                onOpenPlaybackHistory = onOpenPlaybackHistory,
+                mediaId = item.id,
             )
         },
         mainRowModifier = firstEntryFocusModifier,

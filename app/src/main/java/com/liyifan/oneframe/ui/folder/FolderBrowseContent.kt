@@ -188,6 +188,7 @@ internal fun MediaItemEntity.matchesBrowseOptions(options: BrowseOptions): Boole
     durationMs = durationMs,
     filter = options.playbackFilter,
     lastPlayedAt = lastPlayedAt,
+    isWatchedCompleted = isWatchedCompleted,
 ) &&
     MediaBrowsePolicy.matchesMediaTypeFilter(
         mediaType = mediaType,

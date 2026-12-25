@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包的 NaturalOrder 与 MediaWatchStatusPolicy
 [OUTPUT]: 导出 ContinueCandidate、ContinueSuggestion 与 ContinueWatchingPolicy（首页继续观看建议）
-[POS]: domain 层的续播入口规则。HomeViewModel 把媒体条目映射为 ContinueCandidate 后调用 suggest，得到一键继续/下一个的目标。
+[POS]: domain 层的续播入口规则。ContinueCandidate/ResumeHistoryEntry 携带 isWatchedCompleted 持久已看完标记；HomeViewModel 把媒体条目映射为 ContinueCandidate 后调用 suggest，得到一键继续/下一个的目标。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,6 +16,7 @@ data class ContinueCandidate(
     val positionMs: Long,
     val durationMs: Long,
     val lastPlayedAtMs: Long?,
+    val isWatchedCompleted: Boolean = false,
 )
 
 data class ContinueSuggestion(
@@ -33,6 +34,7 @@ data class ResumeHistoryEntry(
     val lastPlayedAtMs: Long?,
     val positionMs: Long,
     val durationMs: Long,
+    val isWatchedCompleted: Boolean = false,
 )
 
 object ContinueWatchingPolicy {
@@ -96,12 +98,14 @@ object ContinueWatchingPolicy {
             positionMs = entry.positionMs,
             durationMs = entry.durationMs,
             lastPlayedAt = entry.lastPlayedAtMs,
+            isWatchedCompleted = entry.isWatchedCompleted,
         )
 
     private fun isUnfinishedCandidate(candidate: ContinueCandidate): Boolean = MediaWatchStatusPolicy.isUnfinished(
         positionMs = candidate.positionMs,
         durationMs = candidate.durationMs,
         lastPlayedAt = candidate.lastPlayedAtMs,
+        isWatchedCompleted = candidate.isWatchedCompleted,
     )
 
     private fun suggestionFor(

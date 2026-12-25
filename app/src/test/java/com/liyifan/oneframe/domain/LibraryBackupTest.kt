@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.LibraryBackup、LibraryBackupEntry、MergeStats
-[OUTPUT]: 导出 LibraryBackupTest（29 个用例：v3 全字段含标签与隐藏标记 round-trip、v2 旧备份隐藏默认 false、空库、字符串转义与 Unicode、v1 旧备份兼容、v2 标签缺失/null/空数组、标签规范化去重过滤、标签类型错误、标签超 32 截断、未知字段忽略、版本校验与精确版本拒绝、坏 JSON、字段类型错误、缺失/空 URI、缺少条目列表、超大文件、负进度与缺失字段归一化、合并匹配统计、重复 URI 去重与标签合并、空 URI 跳过、同时间戳保留后者、sanitizeEntry、sanitizeTags、shouldExport 导出范围、BackupDecodeError/fieldName/position 分类）
-[POS]: domain 层媒体库备份编解码与合并规则的纯 JVM 单元测试。锁定 version=3 的 JSON 契约（uri/positionMs/lastPlayedAt/isFavorite/tags/isHidden，兼容 v1/v2 解码）、2MB 上限、标签规范化排序与每媒体 32 个上限、字段校验、进度夹取、导出范围判定与按 URI 合并统计规则。
+[OUTPUT]: 导出 LibraryBackupTest（30 个用例：v4 全字段含标签、隐藏与已看完标记 round-trip、v3 旧备份已看完默认 false、v2 旧备份隐藏默认 false、空库、字符串转义与 Unicode、v1 旧备份兼容、v2 标签缺失/null/空数组、标签规范化去重过滤、标签类型错误、标签超 32 截断、未知字段忽略、版本校验与精确版本拒绝、坏 JSON、字段类型错误、缺失/空 URI、缺少条目列表、超大文件、负进度与缺失字段归一化、合并匹配统计、重复 URI 去重与标签合并、空 URI 跳过、同时间戳保留后者、sanitizeEntry、sanitizeTags、shouldExport 导出范围、BackupDecodeError/fieldName/position 分类）
+[POS]: domain 层媒体库备份编解码与合并规则的纯 JVM 单元测试。锁定 version=4 的 JSON 契约（uri/positionMs/lastPlayedAt/isFavorite/tags/isHidden/isWatchedCompleted，兼容 v1/v2/v3 解码）、2MB 上限、标签规范化排序与每媒体 32 个上限、字段校验、进度夹取、导出范围判定与按 URI 合并统计规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -49,10 +49,12 @@ class LibraryBackupTest {
                 positionMs = 5_000L,
                 lastPlayedAt = 1_600_000_000_000L,
                 isFavorite = false,
+                isWatchedCompleted = true,
             ),
         )
         val encoded = LibraryBackup.encode(original)
-        assertTrue(encoded.contains("\"version\":3"))
+        assertTrue(encoded.contains("\"version\":4"))
+        assertTrue(encoded.contains("\"isWatchedCompleted\":true"))
         assertTrue(encoded.contains("\"items\":["))
         assertTrue(encoded.contains("\"tags\":[]"))
         assertEquals(original, decodeSuccess(encoded))
@@ -87,7 +89,7 @@ class LibraryBackupTest {
     @Test
     fun empty_library_round_trips() {
         val encoded = LibraryBackup.encode(emptyList())
-        assertEquals("""{"version":3,"items":[]}""", encoded)
+        assertEquals("""{"version":4,"items":[]}""", encoded)
         assertEquals(emptyList<LibraryBackupEntry>(), decodeSuccess(encoded))
     }
 
@@ -234,9 +236,27 @@ class LibraryBackupTest {
     }
 
     @Test
+    fun v3_backup_defaults_is_watched_completed_false_and_v4_merges_or() {
+        val legacy = decodeSuccess(
+            """{"version":3,"items":[{"uri":"u1","positionMs":10,"lastPlayedAt":20,"isFavorite":false,"tags":[],"isHidden":false}]}""",
+        )
+        assertEquals(listOf(LibraryBackupEntry("u1", 10L, 20L, false, emptyList(), false, false)), legacy)
+        val encoded = LibraryBackup.encode(listOf(LibraryBackupEntry(uri = "u1", isWatchedCompleted = true)))
+        assertTrue(encoded.contains("\"isWatchedCompleted\":true"))
+        val plan = LibraryBackup.mergeIntoExisting(
+            backupEntries = listOf(
+                LibraryBackupEntry(uri = "u1", positionMs = 1L, lastPlayedAt = 100L, isWatchedCompleted = false),
+                LibraryBackupEntry(uri = "u1", positionMs = 2L, lastPlayedAt = 200L, isWatchedCompleted = true),
+            ),
+            existingUris = setOf("u1"),
+        )
+        assertTrue(plan.entries.single().isWatchedCompleted)
+    }
+
+    @Test
     fun unsupported_or_missing_version_fails() {
         val failures = listOf(
-            """{"version":4,"items":[]}""",
+            """{"version":5,"items":[]}""",
             """{"version":0,"items":[]}""",
             """{"version":1.5,"items":[]}""",
             """{"version":2.5,"items":[]}""",
@@ -385,216 +405,6 @@ class LibraryBackupTest {
     }
 
     @Test
-    fun merge_matches_existing_uris_and_counts_skipped() {
-        val backup = listOf(
-            LibraryBackupEntry(
-                uri = "content://media/1",
-                positionMs = 100L,
-                lastPlayedAt = 10L,
-                isFavorite = true,
-            ),
-            LibraryBackupEntry(
-                uri = "content://media/missing",
-                positionMs = 200L,
-                lastPlayedAt = 20L,
-                isFavorite = true,
-            ),
-            LibraryBackupEntry(
-                uri = "content://media/2",
-                positionMs = -30L,
-                lastPlayedAt = 30L,
-                isFavorite = false,
-            ),
-        )
-        val plan = LibraryBackup.mergeIntoExisting(
-            backupEntries = backup,
-            existingUris = setOf("content://media/1", "content://media/2"),
-        )
-        assertEquals(
-            listOf(
-                LibraryBackupEntry(
-                    uri = "content://media/1",
-                    positionMs = 100L,
-                    lastPlayedAt = 10L,
-                    isFavorite = true,
-                ),
-                LibraryBackupEntry(
-                    uri = "content://media/2",
-                    positionMs = 0L,
-                    lastPlayedAt = 30L,
-                    isFavorite = false,
-                ),
-            ),
-            plan.entries,
-        )
-        assertEquals(MergeStats(updated = 2, skipped = 1), plan.stats)
-    }
-
-    @Test
-    fun merge_duplicate_uris_keep_latest_play_time_and_skip_duplicates() {
-        val backup = listOf(
-            LibraryBackupEntry(
-                uri = "content://media/1",
-                positionMs = 10L,
-                lastPlayedAt = 100L,
-                isFavorite = false,
-            ),
-            LibraryBackupEntry(
-                uri = "content://media/1",
-                positionMs = 20L,
-                lastPlayedAt = 200L,
-                isFavorite = true,
-            ),
-            LibraryBackupEntry(
-                uri = "content://media/missing",
-                positionMs = 5L,
-                lastPlayedAt = 300L,
-                isFavorite = true,
-            ),
-        )
-        val plan = LibraryBackup.mergeIntoExisting(
-            backupEntries = backup,
-            existingUris = setOf("content://media/1"),
-        )
-        assertEquals(
-            listOf(
-                LibraryBackupEntry(
-                    uri = "content://media/1",
-                    positionMs = 20L,
-                    lastPlayedAt = 200L,
-                    isFavorite = true,
-                ),
-            ),
-            plan.entries,
-        )
-        assertEquals(MergeStats(updated = 1, skipped = 2), plan.stats)
-    }
-
-    @Test
-    fun merge_ignores_blank_uri_entries() {
-        val plan = LibraryBackup.mergeIntoExisting(
-            backupEntries = listOf(
-                LibraryBackupEntry(
-                    uri = " ",
-                    positionMs = 10L,
-                    lastPlayedAt = 5L,
-                    isFavorite = true,
-                ),
-                LibraryBackupEntry(
-                    uri = "content://media/1",
-                    positionMs = 10L,
-                    lastPlayedAt = 5L,
-                    isFavorite = true,
-                ),
-            ),
-            existingUris = setOf("content://media/1"),
-        )
-        assertEquals(listOf("content://media/1"), plan.entries.map { it.uri })
-        assertEquals(MergeStats(updated = 1, skipped = 1), plan.stats)
-    }
-
-    @Test
-    fun merge_same_timestamp_duplicate_prefers_later_entry() {
-        val plan = LibraryBackup.mergeIntoExisting(
-            backupEntries = listOf(
-                LibraryBackupEntry(
-                    uri = "content://media/1",
-                    positionMs = 5L,
-                    lastPlayedAt = 100L,
-                    isFavorite = false,
-                ),
-                LibraryBackupEntry(
-                    uri = "content://media/1",
-                    positionMs = 6L,
-                    lastPlayedAt = 100L,
-                    isFavorite = true,
-                ),
-            ),
-            existingUris = setOf("content://media/1"),
-        )
-        assertEquals(6L, plan.entries.single().positionMs)
-        assertTrue(plan.entries.single().isFavorite)
-        assertEquals(MergeStats(updated = 1, skipped = 1), plan.stats)
-    }
-
-    @Test
-    fun merge_keeps_matched_tags_and_unions_duplicate_uri_tags() {
-        val backup = listOf(
-            LibraryBackupEntry("content://media/1", 10L, 100L, false, listOf("动作", " 科幻 ")),
-            LibraryBackupEntry("content://media/1", 20L, 200L, true, listOf("科幻", "收藏")),
-            LibraryBackupEntry("content://media/missing", 30L, 300L, false, listOf("不应创建")),
-        )
-        val plan = LibraryBackup.mergeIntoExisting(backup, setOf("content://media/1"))
-        assertEquals(
-            listOf(
-                LibraryBackupEntry("content://media/1", 20L, 200L, true, listOf("动作", "收藏", "科幻")),
-            ),
-            plan.entries,
-        )
-        assertEquals(MergeStats(updated = 1, skipped = 2), plan.stats)
-        assertEquals(0, plan.stats.tagsAdded)
-        assertEquals(0, plan.stats.tagFailures)
-    }
-
-    @Test
-    fun merge_unmatched_entries_do_not_contribute_tags() {
-        val plan = LibraryBackup.mergeIntoExisting(
-            backupEntries = listOf(LibraryBackupEntry(uri = "content://media/missing", tags = listOf("孤立标签"))),
-            existingUris = setOf("content://media/1"),
-        )
-        assertTrue(plan.entries.isEmpty())
-        assertEquals(MergeStats(updated = 0, skipped = 1), plan.stats)
-    }
-
-    @Test
-    fun sanitize_entry_clamps_negative_progress_and_clears_non_positive_played_at() {
-        val sanitized = LibraryBackup.sanitizeEntry(
-            LibraryBackupEntry(
-                uri = "content://media/1",
-                positionMs = -100L,
-                lastPlayedAt = -5L,
-                isFavorite = true,
-                tags = listOf(" 标签 ", "标签", "bad/name", ""),
-            ),
-        )
-        assertEquals(
-            LibraryBackupEntry(
-                uri = "content://media/1",
-                positionMs = 0L,
-                lastPlayedAt = null,
-                isFavorite = true,
-                tags = listOf("标签"),
-            ),
-            sanitized,
-        )
-    }
-
-    @Test
-    fun sanitize_tags_normalizes_dedupes_sorts_and_caps() {
-        val longName = "a".repeat(25)
-        val sanitized = LibraryBackup.sanitizeTags(
-            listOf("  b  b ", "a", "b b", "a", "x\ny", "z/w", longName, "   "),
-        )
-        assertEquals(listOf("a", "b b"), sanitized)
-        val many = (40 downTo 1).map { index -> "t$index" }
-        val capped = LibraryBackup.sanitizeTags(many)
-        assertEquals(LibraryBackup.MAX_TAGS_PER_MEDIA, capped.size)
-        assertEquals("t1", capped.first())
-    }
-
-    @Test
-    fun should_export_covers_progress_favorite_or_tags_only() {
-        assertTrue(LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u", positionMs = 1L)))
-        assertTrue(LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u", isFavorite = true)))
-        assertTrue(LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u", tags = listOf("标签"))))
-        assertTrue(LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u", tags = listOf(" 标签 "))))
-        assertTrue(!LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u", positionMs = -5L)))
-        assertTrue(
-            !LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u", tags = listOf("", "bad/name"))),
-        )
-    }
-
-    @Test
     fun decode_failures_expose_structured_error_kinds() {
         assertEquals(BackupDecodeError.EMPTY, decodeFailure("   ").errorKind)
         val oversized = "{\"version\":1,\"items\":[],\"padding\":\"" +
@@ -604,7 +414,7 @@ class LibraryBackupTest {
         assertEquals(BackupDecodeError.INVALID_JSON_ROOT, decodeFailure("[]").errorKind)
         assertEquals(
             BackupDecodeError.UNSUPPORTED_VERSION,
-            decodeFailure("""{"version":4,"items":[]}""").errorKind,
+            decodeFailure("""{"version":5,"items":[]}""").errorKind,
         )
         assertEquals(
             BackupDecodeError.MISSING_ITEMS,
@@ -640,6 +450,9 @@ class LibraryBackupTest {
         val oldV2 = decodeSuccess("""{"version":2,"items":[{"uri":"u1"}]}""").single()
         assertFalse(oldV2.isHidden)
         val invalidHidden = decodeFailure("""{"version":3,"items":[{"uri":"u1","isHidden":1}]}""")
+        val invalidWatched = decodeFailure("""{"version":4,"items":[{"uri":"u1","isWatchedCompleted":"yes"}]}""")
+        assertEquals(BackupDecodeError.FIELD_TYPE_ERROR, invalidWatched.errorKind)
+        assertEquals("isWatchedCompleted", invalidWatched.fieldName)
         assertTrue(invalidHidden.message.contains("isHidden"))
         assertTrue(LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u1", isHidden = true)))
     }

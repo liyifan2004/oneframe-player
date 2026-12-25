@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose ui.focus.FocusRequester 与 domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter）与 data.MediaItemEntity
-[OUTPUT]: 导出 internal data class FolderUiActions（目录页全部交互回调的收敛容器，含 onOpenHidden 前往隐藏媒体页）
+[OUTPUT]: 导出 internal data class FolderUiActions（目录页全部交互回调的收敛容器，含 onOpenHidden 前往隐藏媒体页与 onOpenPlaybackHistory 打开播放记录详情）
 [POS]: ui/folder 的目录页交互回调模型。FolderRoute 构造并传入 FolderScreen 与各子组件；FolderScreen 只读取状态与 actions，便于预览与无状态测试。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -57,5 +57,6 @@ internal data class FolderUiActions(
     val onRetryLoad: () -> Unit = {},
     val onHideItem: (Long) -> Unit = {},
     val onRequestRemoveItem: (Long, FocusRequester) -> Unit = { _, _ -> },
+    val onOpenPlaybackHistory: (Long) -> Unit = {},
     val onOpenHidden: () -> Unit = {},
 )

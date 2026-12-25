@@ -8,6 +8,7 @@ members:
   about/CLAUDE.md: 关于子包（版本与定位品牌区、隐私说明、开源许可与 GitHub 链接）
   navigation/CLAUDE.md: 导航子包（十屏路由、四个一级页签常驻导航骨架、静态快捷方式消费、转场与装配）
   history/CLAUDE.md: 播放历史子包（全部播放记录倒序列表、观看进度与清空确认）
+  playbackhistory/CLAUDE.md: 播放记录详情子包（媒体名与累计覆盖率、已看完徽标、会话卡片与区间分段高亮、空态与二次确认清空）
   favorites/CLAUDE.md: 收藏聚合子包（跨文件夹收藏媒体按位置分组、全部/视频/音频计数筛选、播放与取消收藏）
   update/CLAUDE.md: 更新提示弹窗（UpdatePromptHost）、生命周期触发与设置页软件更新卡
   notice/CLAUDE.md: 全局提示通道子包（AppNotice 统一消息模型、AppNoticeQueuePolicy 纯排队规则、AppNoticeController 默认实现与 LocalAppNoticeController、进程级 AppNoticeBus、全局唯一 AppNoticeHost 与撤销提示来源契约 UndoOfferSource）

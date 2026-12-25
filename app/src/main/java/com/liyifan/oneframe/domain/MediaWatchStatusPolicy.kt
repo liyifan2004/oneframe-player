@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 PlaybackResumePolicy.END_THRESHOLD_MS
-[OUTPUT]: 导出 MediaWatchStatus（UNWATCHED / IN_PROGRESS / WATCHED）与 MediaWatchStatusPolicy（status、progressPercent）
-[POS]: domain 层的媒体观看状态权威纯规则。目录、搜索、收藏、历史与首页统一据此判定「未看/观看中/已看完」：正进度按片尾 3 秒阈值判定，零进度但存在播放时间与有效时长视为自然播完归零后的已看完；HistoryPolicy 与 MediaBrowsePolicy 均委托本规则。
+[OUTPUT]: 导出 MediaWatchStatus（UNWATCHED / IN_PROGRESS / WATCHED）与 MediaWatchStatusPolicy（status、isWatched、isUnfinished、progressPercent；支持持久已看完标记 isWatchedCompleted）
+[POS]: domain 层的媒体观看状态权威纯规则。目录、搜索、收藏、历史与首页统一据此判定「未看/观看中/已看完」：持久已看完标记成立即永远 WATCHED；否则正进度按片尾 3 秒阈值判定，零进度但存在播放时间与有效时长视为自然播完归零后的已看完；HistoryPolicy 与 MediaBrowsePolicy 均委托本规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,7 +25,9 @@ object MediaWatchStatusPolicy {
         positionMs: Long,
         durationMs: Long,
         lastPlayedAt: Long? = null,
+        isWatchedCompleted: Boolean = false,
     ): MediaWatchStatus = when {
+        isWatchedCompleted -> MediaWatchStatus.WATCHED
         positionMs > 0L -> {
             if (durationMs > 0L &&
                 positionMs >= durationMs - PlaybackResumePolicy.END_THRESHOLD_MS
@@ -39,11 +41,21 @@ object MediaWatchStatusPolicy {
         else -> MediaWatchStatus.UNWATCHED
     }
 
-    /** 视为已看完：正进度落在片尾阈值内，或零进度且存在播放时间与有效时长。 */
-    fun isWatched(positionMs: Long, durationMs: Long, lastPlayedAt: Long? = null): Boolean = status(positionMs, durationMs, lastPlayedAt) == MediaWatchStatus.WATCHED
+    /** 视为已看完：持久已看完标记成立，或正进度落在片尾阈值内，或零进度且存在播放时间与有效时长。 */
+    fun isWatched(
+        positionMs: Long,
+        durationMs: Long,
+        lastPlayedAt: Long? = null,
+        isWatchedCompleted: Boolean = false,
+    ): Boolean = status(positionMs, durationMs, lastPlayedAt, isWatchedCompleted) == MediaWatchStatus.WATCHED
 
-    /** 视为未看完：仅有正进度且未达到已看完阈值。 */
-    fun isUnfinished(positionMs: Long, durationMs: Long, lastPlayedAt: Long? = null): Boolean = status(positionMs, durationMs, lastPlayedAt) == MediaWatchStatus.IN_PROGRESS
+    /** 视为未看完：持久已看完标记未成立且仅有正进度未达到已看完阈值。 */
+    fun isUnfinished(
+        positionMs: Long,
+        durationMs: Long,
+        lastPlayedAt: Long? = null,
+        isWatchedCompleted: Boolean = false,
+    ): Boolean = status(positionMs, durationMs, lastPlayedAt, isWatchedCompleted) == MediaWatchStatus.IN_PROGRESS
 
     /** 观看百分比（0..100），仅用于观看中状态；无有效时长返回 null。 */
     fun progressPercent(positionMs: Long, durationMs: Long): Int? {

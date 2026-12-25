@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖 data.undo（UndoRepository、UndoSnapshotKind、UndoTable）；依赖同包 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationAccess、SubtitleAssociationStore、LyricsAssociationAccess、LyricsAssociationStore、UndoSummaryStrings、RemovedMediaAssociationAccess、MediaResumeStateDao、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、MediaProgressUndoDelegate、MediaHiddenUndoDelegate、MediaRemovalUndoDelegate、MediaRemovalSideEffects、MediaFolderUndoDelegate、verifyImportedFolderDeleteUndo 与 FolderRestoreResult；以及委托 MediaRepositoryModels、MediaResumeLedger、MediaAssociationDelegate、MediaFolderOrganizationDelegate、MediaImportDelegate、MediaSearchDelegate；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、SubtitleAssociation、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
-[OUTPUT]: 导出媒体库结果与快照模型（见 MediaRepositoryModels.kt）与 MediaRepository（持有 tags: MediaTagRepository（注入同一撤销仓库与撤销文案提供者，注册标签撤销前校验）、backup: MediaBackupRepository；负责文件夹与条目观察、getFolderNames 全部已导入文件夹 id 到名称映射（单次读取文件夹表）、播放历史观察、收藏条目观察、媒体库统计观察、按 id 列表批量查询、关键词搜索、兄弟条目查询、导入任务启动/取消/终态消费与落库、进度保存、标记已看完与重置观看进度、收藏/隐藏标记更新、清空最近播放、历史条目移除与恢复、文件夹删除（恢复账本与删行同事务、外部清理在提交后）与 deleteFolderReversible 可撤销移除（撤销事务捕获目录/条目/标签/恢复账本前像与 IMPORTED_FOLDER_ASSOCIATIONS 外挂关联快照并写撤销日志，提交后清理外部状态，restoreImportedFolderAssociationsSnapshot 按部分恢复语义写回关联并返回失败原因码）与 restoreRemovedFolder 撤销恢复（返回 FolderRestoreResult，区分完全恢复/外挂关联写回不完整/数据库失败）、合并/拆分/重命名文件夹、重命名媒体标题、批量移除媒体与可逆移除媒体、removeMediaByIdsUndoable 单事务可撤销移除媒体并捕获条目/标签/恢复账本/外挂关联前像、removeMediaByIdsReversible 目录页可逆移除并在事务前记账、保留外挂关联、可逆观看进度/标记已看完/隐藏与合并方法、restoreMediaAssociationsSnapshot 按 MEDIA_ASSOCIATIONS 快照写回外挂字幕/歌词关联与关闭标记、外挂字幕/歌词关联快照与写回、按实体快照恢复媒体条目、清理过期移除媒体关联账本、findMissingMediaIds 失效媒体扫描）
-[POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；导入通过 MediaImportDelegate 在应用级作用域执行，恢复账本、关联快照、文件夹整理、可撤销文件夹移除与搜索查询分别委托内部类；观看进度/隐藏/移除的旧方法保持直写不写撤销日志，mergeGroupIntoParentReversible 注入撤销仓库时经 MediaFolderOrganizationDelegate 写含文件夹数、媒体数与目标名的撤销日志、未注入时回落直写，deleteFolderReversible 经 MediaFolderUndoDelegate 单事务捕获目录/条目/标签/恢复账本前像与 IMPORTED_FOLDER_ASSOCIATIONS 外挂关联快照并写撤销日志并在注入撤销仓库时注册 ACTION_DELETE_FOLDER 撤销前校验，其余目录页专用可逆方法（…Reversible）分别委托 MediaProgressUndoDelegate、MediaHiddenUndoDelegate、MediaRemovalUndoDelegate 在注入撤销仓库时以基座 perform 单事务捕获前像并写撤销日志、无变化短路、未注入时回落直写，可逆移除在事务前记录移除 URI 账本、保留外挂字幕/歌词关联并供 24 小时后清理；removeMediaByIds 与 removeMediaByIdsUndoable 共用纯数据库核心 removeMediaItemsFromDatabase（持久化账本 + 删除媒体行），removeMediaByIdsUndoable(action 默认 ACTION_REMOVE_MISSING_MEDIA，可由其他批量移除调用方覆写撤销日志 action) 在 UndoRepository.perform 单事务内按 id 捕获媒体行与标签关联前像、按 pathKey 捕获已有恢复账本前像并记录新增账本主键、以媒体 id+URI 条目 JSON 捕获外挂关联快照后再执行数据库核心删除，事务成功返回后才经 cleanupRemovedMediaExternalState 清理缩略图与外挂关联（外部清理异常记录 AppLog 但不改变已提交结果，取消异常继续传播），事务内异常整体回滚且不产生不可回滚副作用；MEDIA_ASSOCIATIONS 载荷条目与编解码位于同包 MediaAssociationSnapshot.kt（MediaAssociationSnapshotEntry 与 MediaAssociationSnapshotCodec）；observeLibraryStats 的聚合计算经 flowOn(Dispatchers.Default) 在后台执行，不占用主线程；不删除设备原始文件。
+[OUTPUT]: 导出媒体库结果与快照模型（见 MediaRepositoryModels.kt）与 MediaRepository（持有 tags: MediaTagRepository（注入同一撤销仓库与撤销文案提供者，注册标签撤销前校验）、backup: MediaBackupRepository；负责文件夹与条目观察、getFolderNames 全部已导入文件夹 id 到名称映射（单次读取文件夹表）、播放历史观察、收藏条目观察、媒体库统计观察、按 id 列表批量查询、关键词搜索、兄弟条目查询、导入任务启动/取消/终态消费与落库、进度保存、标记已看完与重置观看进度、收藏/隐藏标记更新、清空最近播放（清标记与全部会话）、历史条目移除与恢复、文件夹删除（恢复账本与删行同事务、外部清理在提交后）与 deleteFolderReversible 可撤销移除（撤销事务捕获目录/条目/标签/恢复账本前像与 IMPORTED_FOLDER_ASSOCIATIONS 外挂关联快照并写撤销日志，提交后清理外部状态，restoreImportedFolderAssociationsSnapshot 按部分恢复语义写回关联并返回失败原因码）与 restoreRemovedFolder 撤销恢复（返回 FolderRestoreResult，区分完全恢复/外挂关联写回不完整/数据库失败）、合并/拆分/重命名文件夹、重命名媒体标题、批量移除媒体与可逆移除媒体、removeMediaByIdsUndoable 单事务可撤销移除媒体并捕获条目/标签/恢复账本/外挂关联/播放会话前像、removeMediaByIdsReversible 目录页可逆移除并在事务前记账、保留外挂关联、可逆观看进度/标记已看完/隐藏与合并方法、restoreMediaAssociationsSnapshot 按 MEDIA_ASSOCIATIONS 快照写回外挂字幕/歌词关联与关闭标记、getPlaybackSessions/clearPlaybackRecords/playbackHistorySnapshotPayload/restorePlaybackHistorySnapshot（委托 MediaPlaybackHistoryDelegate）、外挂字幕/歌词关联快照与写回、按实体快照恢复媒体条目、清理过期移除媒体关联账本、findMissingMediaIds 失效媒体扫描）
+[POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；导入通过 MediaImportDelegate 在应用级作用域执行，恢复账本、关联快照、文件夹整理、可撤销文件夹移除与搜索查询分别委托内部类；观看进度/隐藏/移除的旧方法保持直写不写撤销日志，mergeGroupIntoParentReversible 注入撤销仓库时经 MediaFolderOrganizationDelegate 写含文件夹数、媒体数与目标名的撤销日志、未注入时回落直写，deleteFolderReversible 经 MediaFolderUndoDelegate 单事务捕获目录/条目/标签/恢复账本前像与 IMPORTED_FOLDER_ASSOCIATIONS 外挂关联快照并写撤销日志并在注入撤销仓库时注册 ACTION_DELETE_FOLDER 撤销前校验，其余目录页专用可逆方法（…Reversible）分别委托 MediaProgressUndoDelegate、MediaHiddenUndoDelegate、MediaRemovalUndoDelegate 在注入撤销仓库时以基座 perform 单事务捕获前像并写撤销日志、无变化短路、未注入时回落直写，可逆移除在事务前记录移除 URI 账本、保留外挂字幕/歌词关联并供 24 小时后清理；removeMediaByIds 与 removeMediaByIdsUndoable 共用纯数据库核心 removeMediaItemsFromDatabase（持久化账本、删除媒体行与播放会话），removeMediaByIdsUndoable(action 默认 ACTION_REMOVE_MISSING_MEDIA，可由其他批量移除调用方覆写撤销日志 action) 在 UndoRepository.perform 单事务内按 id 捕获媒体行与标签关联前像、按 pathKey 捕获已有恢复账本前像并记录新增账本主键、以媒体 id+URI 条目 JSON 捕获外挂关联快照并捕获 PLAYBACK_SESSIONS 快照后再执行数据库核心删除，事务成功返回后才经 cleanupRemovedMediaExternalState 清理缩略图与外挂关联（外部清理异常记录 AppLog 但不改变已提交结果，取消异常继续传播），事务内异常整体回滚且不产生不可回滚副作用；MEDIA_ASSOCIATIONS 载荷条目与编解码位于同包 MediaAssociationSnapshot.kt（MediaAssociationSnapshotEntry 与 MediaAssociationSnapshotCodec）；observeLibraryStats 的聚合计算经 flowOn(Dispatchers.Default) 在后台执行，不占用主线程；不删除设备原始文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,6 +18,8 @@ import com.liyifan.oneframe.domain.LibraryStatsPolicy
 import com.liyifan.oneframe.domain.LibraryTotalsInput
 import com.liyifan.oneframe.domain.MediaTitlePolicy
 import com.liyifan.oneframe.domain.PlannedImportFolder
+import com.liyifan.oneframe.domain.PlaybackSessionRecord
+import com.liyifan.oneframe.domain.PlaybackSessionStore
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -45,6 +47,9 @@ class MediaRepository(
     private val undoRepository: UndoRepository? = null,
     private val undoSummaryStrings: UndoSummaryStrings? = null,
     private val removedMediaAssociationStore: RemovedMediaAssociationAccess? = null,
+    private val playbackSessionDao: PlaybackSessionDao? = null,
+    private val playbackSessionStore: PlaybackSessionStore? = null,
+    private val playbackSessionArchiveDao: PlaybackSessionArchiveDao? = null,
 ) {
     init {
         require((undoRepository == null) == (undoSummaryStrings == null)) {
@@ -89,7 +94,9 @@ class MediaRepository(
         resumeLedger = resumeLedger,
         externalScope = externalScope,
     )
-    private val progressUndo = MediaProgressUndoDelegate(mediaItemDao, undoRepository, undoSummaryStrings)
+    private val playbackArchive = PlaybackSessionArchive(playbackSessionDao, playbackSessionArchiveDao)
+    private val playbackHistory = MediaPlaybackHistoryDelegate(mediaItemDao, playbackArchive, playbackSessionStore)
+    private val progressUndo = MediaProgressUndoDelegate(mediaItemDao, undoRepository, undoSummaryStrings, playbackArchive)
     private val hiddenUndo = MediaHiddenUndoDelegate(mediaItemDao, undoRepository, undoSummaryStrings)
     private val removalCleanupDone = AtomicBoolean(false)
     private val removalSideEffects = MediaRemovalSideEffects(
@@ -105,12 +112,14 @@ class MediaRepository(
         undoRepository,
         undoSummaryStrings,
         removalSideEffects,
+        playbackArchive,
     )
     private val folderUndo = MediaFolderUndoDelegate(
         folderDao = folderDao,
         mediaItemDao = mediaItemDao,
         resumeLedger = resumeLedger,
         associationDelegate = associationDelegate,
+        playbackArchive = playbackArchive,
         cleanupExternalState = { items -> cleanupRemovedMediaExternalState(items) },
     )
 
@@ -413,36 +422,33 @@ class MediaRepository(
         }
     }
 
-    /** 清空最近播放记录：只把 lastPlayedAt 置空，观看进度 positionMs 保持不变。 */
+    /** 读取媒体全部播放会话（按结束时间倒序，已应用保留策略裁剪）；非正媒体 id 返回空列表。 */
+    suspend fun getPlaybackSessions(mediaId: Long): List<PlaybackSessionRecord> = playbackHistory.sessions(mediaId)
+
+    /** 清空该媒体的播放会话记录，保留观看进度与媒体级已看完标记；异常记录日志返回 false。 */
+    suspend fun clearPlaybackRecords(mediaId: Long): Boolean = playbackHistory.clearRecords(mediaId)
+
+    /** 捕获指定媒体的播放会话快照载荷；无会话或未注入会话存储时返回 null。 */
+    suspend fun playbackHistorySnapshotPayload(mediaIds: Collection<Long>): String? = playbackHistory.snapshotPayload(mediaIds)
+
+    /** 按 PLAYBACK_SESSIONS 快照恢复播放会话与区间；载荷非法或写入失败时抛出异常回滚撤销事务。 */
+    suspend fun restorePlaybackHistorySnapshot(payload: String) {
+        playbackHistory.restore(payload)
+    }
+
+    /** 清空最近播放记录：清空 lastPlayedAt、清除已看完标记并删除全部播放会话；观看进度 positionMs 保持不变。 */
     suspend fun clearRecentlyPlayed() {
-        mediaItemDao.clearRecentPlayed()
+        playbackHistory.clearRecentlyPlayed()
     }
 
     /**
-     * 从播放历史移除单条记录：只把 lastPlayedAt 置空，保留观看进度与收藏标记。
+     * 从播放历史移除单条记录：清空 lastPlayedAt、清除已看完标记并删除该媒体播放会话，保留观看进度与收藏标记。
      * 条目不存在或 lastPlayedAt 非正时返回 null；成功返回被移除条目的快照供撤销。
      */
-    suspend fun removeHistoryEntry(mediaId: Long): RemovedHistoryEntry? {
-        val item = mediaItemDao.getById(mediaId) ?: return null
-        val playedAt = item.lastPlayedAt
-        if (playedAt == null || playedAt <= 0L) return null
-        val cleared = mediaItemDao.clearLastPlayedAt(mediaId)
-        if (cleared <= 0) return null
-        return RemovedHistoryEntry(
-            mediaId = item.id,
-            title = item.title,
-            previousLastPlayedAt = playedAt,
-        )
-    }
+    suspend fun removeHistoryEntry(mediaId: Long): RemovedHistoryEntry? = playbackHistory.removeHistoryEntry(mediaId)
 
     /** 撤销单条历史移除：按快照写回 lastPlayedAt；时间戳非正或条目已不存在时返回 false。 */
-    suspend fun restoreHistoryEntry(entry: RemovedHistoryEntry): Boolean {
-        if (entry.previousLastPlayedAt <= 0L) return false
-        return mediaItemDao.restoreLastPlayedAt(
-            id = entry.mediaId,
-            lastPlayedAt = entry.previousLastPlayedAt,
-        ) > 0
-    }
+    suspend fun restoreHistoryEntry(entry: RemovedHistoryEntry): Boolean = playbackHistory.restoreHistoryEntry(entry)
 
     /**
      * 从媒体库移除文件夹及其条目，不触碰设备原始文件；删除前快照目录、条目、标签与外挂关联供撤销恢复。
@@ -467,10 +473,13 @@ class MediaRepository(
         }
         val uris = items.map { it.uri }.distinct()
         val associations = snapshotMediaAssociations(uris).limitedTo(uris)
+        val itemIds = items.map { it.id }
+        val playbackSessionsPayload = playbackArchive.snapshotPayload(itemIds)
         val nowMs = System.currentTimeMillis()
         folderDao.runImportTransaction {
             resumeLedger.persistResumeStates(items, nowMs, propagateFailure = true)
             folderDao.deleteFolderItems(folderId)
+            playbackArchive.deleteForMedia(itemIds)
             folderDao.deleteFolderRow(folderId)
             ImportSummary(
                 foldersImported = 0,
@@ -492,6 +501,7 @@ class MediaRepository(
                 items = items,
                 tagIdsByMedia = tagIdsByMedia,
                 associations = associations,
+                playbackSessionsPayload = playbackSessionsPayload,
             )
         }
     }
@@ -550,6 +560,9 @@ class MediaRepository(
                 if (tagIds.isNotEmpty()) {
                     tags.setTagsForMedia(listOf(mediaId), tagIds)
                 }
+            }
+            snapshot.playbackSessionsPayload?.let { payload ->
+                playbackArchive.restoreSnapshot(payload)
             }
             ImportSummary(
                 foldersImported = if (existingById == null) 1 else 0,
@@ -667,6 +680,9 @@ class MediaRepository(
                 UndoSnapshotKind.MEDIA_ASSOCIATIONS,
                 associationDelegate.captureAssociationSnapshotPayload(items),
             )
+            playbackArchive.snapshotPayload(itemIds)?.let { payload ->
+                captureSnapshot(UndoSnapshotKind.PLAYBACK_SESSIONS, payload)
+            }
             val removal = removeMediaItemsFromDatabase(uniqueIds, items)
             check(removal.removedCount > 0) { "移除操作未删除任何条目" }
             removal
@@ -691,6 +707,7 @@ class MediaRepository(
         for (chunk in items.map { it.id }.chunked(ITEM_QUERY_CHUNK_SIZE)) {
             removedCount += mediaItemDao.deleteByIds(chunk)
         }
+        if (removedCount > 0) playbackArchive.deleteForMedia(items.map { it.id })
         return MediaRemovalResult(
             requestedCount = uniqueIds.size,
             removedCount = removedCount,

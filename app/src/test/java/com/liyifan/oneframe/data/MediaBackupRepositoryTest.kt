@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking）、util.AppLog/AppLogWriter、testing（FakeMediaItemDao、FakeTagDao、makeMediaItem）、主源码 data（MediaBackupRepository、TagEntity、MediaTagCrossRef）与 domain（LibraryBackupEntry、MergeStats）
-[OUTPUT]: 导出 MediaBackupRepositoryTest（导出过滤进度/收藏/标签/隐藏并排序与标签规范化、导入写回进度时间收藏隐藏并新建/复用标签且未知 URI 跳过、空条目早返回、未注入 TagDao 全部标签关联计入失败、标签创建异常记录日志并按块计失败，6 个用例）
+[OUTPUT]: 导出 MediaBackupRepositoryTest（导出过滤进度/收藏/标签/隐藏/已看完并排序与标签规范化、导入写回进度时间收藏隐藏已看完并新建/复用标签且未知 URI 跳过、既有已看完不被旧备份清除、空条目早返回、未注入 TagDao 全部标签关联计入失败、标签创建异常记录日志并按块计失败，7 个用例）
 [POS]: test/data 的媒体库备份仓储单测。用内存 Fake DAO 驱动真实 MediaBackupRepository，锁定导出范围、按 URI 导入写回与批量标签恢复容错计数。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -49,6 +49,11 @@ class MediaBackupRepositoryTest {
                     positionMs = 5L,
                     lastPlayedAt = 10L,
                 ),
+                makeMediaItem(
+                    id = 6L,
+                    uri = "content://media/f",
+                    isWatchedCompleted = true,
+                ),
             ),
         )
         val tagDao = FakeTagDao(
@@ -71,6 +76,7 @@ class MediaBackupRepositoryTest {
                 "content://media/b",
                 "content://media/d",
                 "content://media/e",
+                "content://media/f",
             ),
             exported.map { it.uri },
         )
@@ -88,6 +94,7 @@ class MediaBackupRepositoryTest {
         assertTrue(exported.first { it.uri == "content://media/a" }.isHidden)
         assertTrue(exported.first { it.uri == "content://media/d" }.isFavorite)
         assertEquals(10L, exported.first { it.uri == "content://media/e" }.lastPlayedAt)
+        assertTrue("仅已看完的条目也必须导出", exported.first { it.uri == "content://media/f" }.isWatchedCompleted)
 
         assertTrue(MediaBackupRepository(FakeMediaItemDao(), tagDao).exportLibraryBackupEntries().isEmpty())
         assertTrue(MediaBackupRepository(mediaDao).exportLibraryBackupEntries().all { it.tags.isEmpty() })
@@ -117,6 +124,7 @@ class MediaBackupRepositoryTest {
                 isFavorite = true,
                 tags = listOf("动作", "新标签"),
                 isHidden = true,
+                isWatchedCompleted = true,
             ),
             LibraryBackupEntry(
                 uri = "content://media/b",
@@ -140,6 +148,7 @@ class MediaBackupRepositoryTest {
         assertEquals(900L, first.lastPlayedAt)
         assertTrue(first.isFavorite)
         assertTrue(first.isHidden)
+        assertTrue("备份已看完标记写回条目", first.isWatchedCompleted)
         val second = mediaDao.currentItems().first { it.id == 2L }
         assertEquals(1_000L, second.positionMs)
         assertFalse(second.isFavorite)
@@ -158,6 +167,29 @@ class MediaBackupRepositoryTest {
             setOf("动作", "新标签"),
             tagIds.getValue(2L).mapNotNull { id -> namesById[id] }.toSet(),
         )
+    }
+
+    @Test
+    fun import_keeps_existing_watched_flag_when_backup_lacks_it() = runBlocking {
+        val mediaDao = FakeMediaItemDao(
+            listOf(
+                makeMediaItem(
+                    id = 1L,
+                    uri = "content://media/a",
+                    positionMs = 80_000L,
+                    isWatchedCompleted = true,
+                ),
+            ),
+        )
+        val repository = MediaBackupRepository(mediaDao)
+
+        repository.importLibraryBackup(
+            listOf(LibraryBackupEntry(uri = "content://media/a", positionMs = 1_000L)),
+        )
+
+        val item = mediaDao.currentItems().single()
+        assertEquals(1_000L, item.positionMs)
+        assertTrue("备份未包含已看完时不得清除既有已看完标记", item.isWatchedCompleted)
     }
 
     @Test

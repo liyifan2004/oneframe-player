@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/schemas 导出的 7.json、8.json、9.json、10.json、11.json、MediaItemEntity.kt、MediaItemDao.kt 与 MediaLibraryDatabase.kt
-[OUTPUT]: 导出 MediaLibrarySchemaGateTest（校验 schema 11 版本与 identityHash 闭环、playback_sessions 与 playback_session_ranges 建表列与 index_playback_sessions_mediaId 索引且既有表保留；校验 schema 10 版本与 identityHash 闭环、undo_log 表结构列与 expiresAt 索引且既有表保留；校验 schema 9 导出版本与 identityHash 闭环、四个 media_items 索引（含复合搜索排序索引 index_media_items_isHidden_addedAt_id）与无 FTS；校验 schema 8 历史基线含三个索引无 FTS；校验 schema 7 历史基线仍保留 FTS4 配置；校验数据库 version 11、MIGRATION_10_11 仅新建会话两表与索引且不回填旧进度、MIGRATION_9_10 仅新建 undo_log 与索引、MIGRATION_8_9 新建复合索引、MIGRATION_7_8 删除触发器与虚拟表、MIGRATION_6_7 历史保留以及 FTS 实体与查询已移除）
+[OUTPUT]: 导出 MediaLibrarySchemaGateTest（校验 schema 12 版本与 identityHash 闭环、media_items 与 media_resume_states isWatchedCompleted 列且既有表保留；校验 schema 11 版本与 identityHash 闭环、playback_sessions 与 playback_session_ranges 建表列与 index_playback_sessions_mediaId 索引且既有表保留；校验 schema 10 版本与 identityHash 闭环、undo_log 表结构列与 expiresAt 索引且既有表保留；校验 schema 9 导出版本与 identityHash 闭环、四个 media_items 索引（含复合搜索排序索引 index_media_items_isHidden_addedAt_id）与无 FTS；校验 schema 8 历史基线含三个索引无 FTS；校验 schema 7 历史基线仍保留 FTS4 配置；校验数据库 version 12、MIGRATION_11_12 增加 isWatchedCompleted 列并按现有进度回填且不伪造会话、MIGRATION_10_11 仅新建会话两表与索引且不回填旧进度、MIGRATION_9_10 仅新建 undo_log 与索引、MIGRATION_8_9 新建复合索引、MIGRATION_7_8 删除触发器与虚拟表、MIGRATION_6_7 历史保留以及 FTS 实体与查询已移除）
 [POS]: test/data 的纯 JVM 迁移与索引门禁。守护播放会话表、undo_log 建表与索引、media_items 索引与 FTS 撤回在实体、迁移与导出 schema 三处一致，防止 Room 版本、索引或历史基线漂移。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -53,6 +53,9 @@ class MediaLibrarySchemaGateTest {
     private val schemaEleven: String
         get() = File(schemaDir, "11.json").readText()
 
+    private val schemaTwelve: String
+        get() = File(schemaDir, "12.json").readText()
+
     private val entitySource: String
         get() = File(appDir, "src/main/java/com/liyifan/oneframe/data/MediaItemEntity.kt").readText()
 
@@ -93,6 +96,30 @@ class MediaLibrarySchemaGateTest {
                     "VALUES(42, '$identityHash')",
             ),
         )
+    }
+
+    @Test
+    fun schema_v12_adds_watched_completed_columns_and_keeps_existing_tables() {
+        val schema = schemaTwelve
+        assertTrue("schema 12 版本不是 12", schema.contains("\"version\": 12"))
+        assertIdentityHashClosed(schema, "schema 12")
+        val watchedColumnOccurrences = Regex("\"columnName\": \"isWatchedCompleted\"").findAll(schema).count()
+        assertTrue(
+            "schema 12 应在 media_items 与 media_resume_states 各包含 isWatchedCompleted 列",
+            watchedColumnOccurrences >= 2,
+        )
+        listOf(
+            "imported_folders",
+            "media_items",
+            "tags",
+            "media_tags",
+            "media_resume_states",
+            "undo_log",
+            "playback_sessions",
+            "playback_session_ranges",
+        ).forEach { tableName ->
+            assertTrue("schema 12 缺少既有表 $tableName", schema.contains("\"tableName\": \"$tableName\""))
+        }
     }
 
     @Test
@@ -296,7 +323,7 @@ class MediaLibrarySchemaGateTest {
         assertFalse("MediaItemDao 不应残留 searchIdsByFts", dao.contains("searchIdsByFts"))
         assertFalse("MediaItemDao 不应再查询 media_items_fts", dao.contains("media_items_fts"))
         val database = databaseSource
-        assertTrue("数据库版本未升到 11", database.contains("version = 11"))
+        assertTrue("数据库版本未升到 12", database.contains("version = 12"))
         assertFalse(
             "MediaLibraryDatabase 不应再注册 MediaItemFtsEntity",
             database.contains("MediaItemFtsEntity"),
@@ -407,8 +434,32 @@ class MediaLibrarySchemaGateTest {
         )
         val migrationBlock = database
             .substringAfter("val MIGRATION_10_11", "")
-            .substringBefore("fun create(", "")
+            .substringBefore("val MIGRATION_11_12", "")
         assertFalse("MIGRATION_10_11 不应修改既有表", migrationBlock.contains("ALTER TABLE"))
         assertFalse("MIGRATION_10_11 不应回填旧进度伪造历史", migrationBlock.contains("INSERT"))
+    }
+
+    @Test
+    fun migration_11_12_adds_watched_completed_columns_without_fabricating_sessions() {
+        val database = databaseSource
+        assertTrue("缺少 MIGRATION_11_12", database.contains("MIGRATION_11_12"))
+        assertTrue(
+            "addMigrations 未注册 MIGRATION_11_12",
+            Regex("addMigrations\\([\\s\\S]*MIGRATION_11_12[\\s\\S]*\\)").containsMatchIn(database),
+        )
+        val migrationBlock = database
+            .substringAfter("val MIGRATION_11_12", "")
+            .substringBefore("fun create(", "")
+        assertTrue(
+            "MIGRATION_11_12 应为 media_items 增加 isWatchedCompleted 列",
+            migrationBlock.contains("ALTER TABLE media_items ADD COLUMN isWatchedCompleted INTEGER NOT NULL DEFAULT 0"),
+        )
+        assertTrue(
+            "MIGRATION_11_12 应为 media_resume_states 增加 isWatchedCompleted 列",
+            migrationBlock.contains("ALTER TABLE media_resume_states ADD COLUMN isWatchedCompleted INTEGER NOT NULL DEFAULT 0"),
+        )
+        assertTrue("MIGRATION_11_12 应按既有片尾进度回填已看完", migrationBlock.contains("UPDATE media_items SET isWatchedCompleted = 1"))
+        assertFalse("MIGRATION_11_12 不应伪造播放会话", migrationBlock.contains("playback_sessions"))
+        assertFalse("MIGRATION_11_12 不应写入观看区间", migrationBlock.contains("playback_session_ranges"))
     }
 }

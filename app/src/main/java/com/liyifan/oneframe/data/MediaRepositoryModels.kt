@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 domain（MediaTitleError、SubtitleAssociation）与同包 ImportedFolderEntity、MediaItemEntity
 [OUTPUT]: 导出 MediaRemovalResult、MediaAssociationSnapshot、RemovedHistoryEntry、RemovedFolderSnapshot、PlaybackProgressResult、MediaTitleRenameResult、FolderOrganizationFailure、FolderOrganizationResult 与 FolderRestoreResult
-[POS]: data 层媒体库操作的结果与快照模型集合，被 MediaRepository 及其委托类与 UI 调用方共享；不持有状态或 DAO 依赖。
+[POS]: data 层媒体库操作的结果与快照模型集合，被 MediaRepository 及其委托类与 UI 调用方共享；RemovedFolderSnapshot 携带播放会话快照用于撤销恢复；不持有状态或 DAO 依赖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -46,12 +46,13 @@ data class RemovedHistoryEntry(
     val previousLastPlayedAt: Long,
 )
 
-/** 移除文件夹前的完整撤销快照：目录实体、其下媒体条目（含进度/收藏/隐藏）、标签关联与外挂字幕/歌词关联。 */
+/** 移除文件夹前的完整撤销快照：目录实体、其下媒体条目（含进度/收藏/隐藏）、标签关联、外挂字幕/歌词关联与播放会话快照。 */
 data class RemovedFolderSnapshot(
     val folder: ImportedFolderEntity,
     val items: List<MediaItemEntity>,
     val tagIdsByMedia: Map<Long, Set<Long>> = emptyMap(),
     val associations: MediaAssociationSnapshot = MediaAssociationSnapshot(),
+    val playbackSessionsPayload: String? = null,
 )
 
 /** 播放进度快捷操作结果：成功、时长未知无法标记、条目不存在或写库失败。 */

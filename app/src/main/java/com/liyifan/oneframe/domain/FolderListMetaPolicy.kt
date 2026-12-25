@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包的 MediaSortField、MediaBrowsePolicy.playbackProgress、MediaWatchStatusPolicy 与 ImportSelectionPreviewPolicy.formatSelectionSize；依赖 java.text.SimpleDateFormat、java.util.Date、java.util.Locale、java.util.TimeZone；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
 [OUTPUT]: 导出 FolderListMetaPolicy（formatAddedDate、progressPercent、nameMeta、listMetaText），按目录排序字段生成列表行的元信息文本，标签经 UserFacingText 读取资源
-[POS]: domain 层的目录列表元信息纯规则。FolderMediaItems 的 MediaListRow 按当前排序字段调用 listMetaText 展示大小、添加日期、播放进度或目录路径，名称排序直接复用公开的 nameMeta；播放进度按可选 lastPlayedAt 委托 MediaWatchStatusPolicy（零进度自然播完显示已播完资源文案）；时长排序返回空串，因徽标与副标题已展示时长。不依赖 Android，可直接单元测试。
+[POS]: domain 层的目录列表元信息纯规则。FolderMediaItems 的 MediaListRow 按当前排序字段调用 listMetaText 展示大小、添加日期、播放进度或目录路径，名称排序直接复用公开的 nameMeta；播放进度按可选 lastPlayedAt 与 isWatchedCompleted 委托 MediaWatchStatusPolicy（零进度自然播完与持久已看完显示已播完资源文案）；时长排序返回空串，因徽标与副标题已展示时长。不依赖 Android，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,9 +37,10 @@ object FolderListMetaPolicy {
         positionMs: Long,
         durationMs: Long,
         lastPlayedAt: Long? = null,
+        isWatchedCompleted: Boolean = false,
     ): Int? {
         if (durationMs <= 0L) return null
-        if (MediaWatchStatusPolicy.isWatched(positionMs, durationMs, lastPlayedAt)) {
+        if (MediaWatchStatusPolicy.isWatched(positionMs, durationMs, lastPlayedAt, isWatchedCompleted)) {
             return 100
         }
         val fraction = MediaBrowsePolicy.playbackProgress(positionMs, durationMs)
@@ -64,6 +65,7 @@ object FolderListMetaPolicy {
         fileName: String,
         timeZone: TimeZone = TimeZone.getDefault(),
         lastPlayedAt: Long? = null,
+        isWatchedCompleted: Boolean = false,
     ): String = when (sortField) {
         MediaSortField.NAME, MediaSortField.NATURAL_DIGITS -> nameMeta(relativePath = relativePath, fileName = fileName)
 
@@ -87,6 +89,7 @@ object FolderListMetaPolicy {
             positionMs = positionMs,
             durationMs = durationMs,
             lastPlayedAt = lastPlayedAt,
+            isWatchedCompleted = isWatchedCompleted,
         )
     }
 
@@ -110,13 +113,14 @@ object FolderListMetaPolicy {
         positionMs: Long,
         durationMs: Long,
         lastPlayedAt: Long? = null,
+        isWatchedCompleted: Boolean = false,
     ): String {
         if (durationMs <= 0L) return ""
-        if (MediaWatchStatusPolicy.isWatched(positionMs, durationMs, lastPlayedAt)) {
+        if (MediaWatchStatusPolicy.isWatched(positionMs, durationMs, lastPlayedAt, isWatchedCompleted)) {
             return UserFacingText.string(DomainStringKey.PROGRESS_COMPLETE)
         }
         if (positionMs <= 0L) return UNWATCHED_LABEL
-        val percent = progressPercent(positionMs, durationMs, lastPlayedAt) ?: return ""
+        val percent = progressPercent(positionMs, durationMs, lastPlayedAt, isWatchedCompleted) ?: return ""
         return UserFacingText.string(DomainStringKey.PROGRESS_FORMAT, percent)
     }
 }

@@ -284,6 +284,7 @@ private fun SearchResultRow(
                 positionMs = item.positionMs,
                 durationMs = durationMs,
                 lastPlayedAt = item.lastPlayedAt,
+                isWatchedCompleted = item.isWatchedCompleted,
             )
         },
         tags = {

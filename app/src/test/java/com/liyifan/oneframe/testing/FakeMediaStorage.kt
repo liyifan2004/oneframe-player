@@ -10,11 +10,13 @@ package com.liyifan.oneframe.testing
 import com.liyifan.oneframe.data.FolderMediaSummary
 import com.liyifan.oneframe.data.ImportedFolderDao
 import com.liyifan.oneframe.data.ImportedFolderEntity
+import com.liyifan.oneframe.data.MediaBackupUpdate
 import com.liyifan.oneframe.data.MediaItemDao
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaLibraryTotals
 import com.liyifan.oneframe.data.MediaResumeStateDao
 import com.liyifan.oneframe.data.MediaResumeStateEntity
+import com.liyifan.oneframe.data.MediaResumeStateFields
 import com.liyifan.oneframe.data.MediaTagCrossRef
 import com.liyifan.oneframe.data.MediaTagName
 import com.liyifan.oneframe.data.TagDao
@@ -43,6 +45,7 @@ fun makeMediaItem(
     lastPlayedAt: Long? = null,
     isFavorite: Boolean = false,
     isHidden: Boolean = false,
+    isWatchedCompleted: Boolean = false,
     uri: String = "content://media/$id",
 ): MediaItemEntity = MediaItemEntity(
     id = id,
@@ -60,6 +63,7 @@ fun makeMediaItem(
     lastPlayedAt = lastPlayedAt,
     isFavorite = isFavorite,
     isHidden = isHidden,
+    isWatchedCompleted = isWatchedCompleted,
 )
 
 class FakeImportedFolderDao(
@@ -251,19 +255,20 @@ class FakeMediaItemDao(
         update(id) { it.copy(folderId = folderId, relativePath = relativePath, parentPath = parentPath) }
     }
 
-    override suspend fun applyResumeState(
-        id: Long,
-        positionMs: Long,
-        lastPlayedAt: Long?,
-        isFavorite: Boolean,
-        isHidden: Boolean,
-    ) {
+    override suspend fun updateItem(item: MediaItemEntity) {
+        update(item.id) { item }
+    }
+
+    override suspend fun getByUri(uri: String): MediaItemEntity? = items.value.firstOrNull { it.uri == uri }
+
+    override suspend fun applyResumeState(id: Long, state: MediaResumeStateFields) {
         update(id) {
             it.copy(
-                positionMs = positionMs,
-                lastPlayedAt = lastPlayedAt,
-                isFavorite = isFavorite,
-                isHidden = isHidden,
+                positionMs = state.positionMs,
+                lastPlayedAt = state.lastPlayedAt,
+                isFavorite = state.isFavorite,
+                isHidden = state.isHidden,
+                isWatchedCompleted = state.isWatchedCompleted,
             )
         }
     }
@@ -374,10 +379,12 @@ class FakeMediaItemDao(
         update(id) { if (it.positionMs == positionMs) it else it.copy(positionMs = positionMs, lastPlayedAt = playedAt) }
     }
 
-    override suspend fun resetWatchedBatch(ids: List<Long>): Int = updateMany(ids) { it.copy(positionMs = 0L, lastPlayedAt = null) }
+    override suspend fun resetWatchedBatch(ids: List<Long>): Int = updateMany(ids) {
+        it.copy(positionMs = 0L, lastPlayedAt = null, isWatchedCompleted = false)
+    }
 
     override suspend fun setWatchedBatch(ids: List<Long>): Int = updateMany(ids.filter { id -> items.value.firstOrNull { it.id == id }?.durationMs?.let { it > 0 } == true }) {
-        it.copy(positionMs = it.durationMs)
+        it.copy(positionMs = it.durationMs, isWatchedCompleted = true)
     }
 
     override suspend fun updatePosition(id: Long, positionMs: Long): Int {
@@ -385,7 +392,11 @@ class FakeMediaItemDao(
         return update(id) { it.copy(positionMs = positionMs) }
     }
 
-    override suspend fun resetPlaybackProgress(id: Long): Int = update(id) { it.copy(positionMs = 0L, lastPlayedAt = null) }
+    override suspend fun markWatchedCompleted(id: Long): Int = update(id) { it.copy(isWatchedCompleted = true) }
+
+    override suspend fun resetPlaybackProgress(id: Long): Int = update(id) {
+        it.copy(positionMs = 0L, lastPlayedAt = null, isWatchedCompleted = false)
+    }
 
     override suspend fun updateTitle(id: Long, title: String): Int = update(id) { it.copy(title = title) }
 
@@ -407,27 +418,30 @@ class FakeMediaItemDao(
     }
 
     override suspend fun clearRecentPlayed() {
-        items.value = items.value.map { if (it.lastPlayedAt != null) it.copy(lastPlayedAt = null) else it }
+        items.value = items.value.map { item ->
+            if (item.lastPlayedAt != null) item.copy(lastPlayedAt = null, isWatchedCompleted = false) else item
+        }
     }
 
-    override suspend fun clearLastPlayedAt(id: Long): Int = update(id) { if (it.lastPlayedAt == null) it else it.copy(lastPlayedAt = null) }
+    override suspend fun clearLastPlayedAt(id: Long): Int = update(id) {
+        if (it.lastPlayedAt == null && !it.isWatchedCompleted) {
+            it
+        } else {
+            it.copy(lastPlayedAt = null, isWatchedCompleted = false)
+        }
+    }
 
     override suspend fun restoreLastPlayedAt(id: Long, lastPlayedAt: Long): Int = update(id) { it.copy(lastPlayedAt = lastPlayedAt) }
 
-    override suspend fun applyBackupEntry(
-        uri: String,
-        positionMs: Long,
-        playedAt: Long?,
-        isFavorite: Boolean,
-        isHidden: Boolean,
-    ) {
+    override suspend fun applyBackupEntry(update: MediaBackupUpdate) {
         items.value = items.value.map { item ->
-            if (item.uri == uri) {
+            if (item.uri == update.uri) {
                 item.copy(
-                    positionMs = positionMs,
-                    lastPlayedAt = playedAt,
-                    isFavorite = isFavorite,
-                    isHidden = isHidden,
+                    positionMs = update.positionMs,
+                    lastPlayedAt = update.lastPlayedAt,
+                    isFavorite = update.isFavorite,
+                    isHidden = update.isHidden,
+                    isWatchedCompleted = item.isWatchedCompleted || update.isWatchedCompleted,
                 )
             } else {
                 item

@@ -26,13 +26,13 @@ members:
   FolderTreeSearchPolicy.kt: 导入文件夹树搜索与祖先链保留
   FrameStepPolicy.kt: 逐帧步进帧率清洗与帧时长计算
   HistoryGroupingPolicy.kt: 播放历史日期分组规则；日期标签经 UserFacingText 读取 history_date_* 资源
-  HistoryPolicy.kt: 播放历史过滤、统计与进度比例规则
+  HistoryPolicy.kt: 播放历史过滤、统计与进度比例规则（接受 isWatchedCompleted 持久已看完）
   HomeLibraryPolicy.kt: 首页与收藏页区块过滤、排序与分组规则；收藏目录/类型/元信息标签经 UserFacingText 读取 home_favorite_* 资源
   ImportSelectionPreviewPolicy.kt: 导入已选数量/大小预览规则
   ImportedFolderMarkerPolicy.kt: 导入页已导入文件夹标记与祖先匹配；标记标签经 UserFacingText 读取 import_marker_* 资源
   ImportedFolderOrganizationPolicy.kt: 已导入文件夹 pathKey、分组与 mergeTargetName 本地化根名参数
   IncognitoPolicy.kt: 无痕播放进度落盘与位置记录禁止规则
-  LibraryBackup.kt: 媒体库备份 v1-v3 编解码与合并规则；Failure.message 经 UserFacingText 读取 library_backup_detail_* 资源
+  LibraryBackup.kt: 媒体库备份 v1-v4 编解码与合并规则（v4 增加 isWatchedCompleted，v1-v3 缺省 false，重复 URI 已看完按任一为真合并）；Failure.message 经 UserFacingText 读取 library_backup_detail_* 资源
   LibraryStatsPolicy.kt: 媒体库统计纯规则（FolderInput/MediaInput/LibraryTotalsInput/FolderTotalsInput/FolderStats/LibraryStats；compute 汇总总数/视频/音频/总大小夹取负值/文件夹数与每文件夹统计，computeAggregated 从 SQL 聚合值组装并复用同一排序与去重规则，未知文件夹条目计入总量不归属文件夹，文件夹按占用/条目数/名称自然序/id 稳定排序；topFolders 取前 N；重复文件夹保留首个）
   LyricsPolicy.kt: LRC 歌词解析、当前行与下一行规则
   M3uPlaylistPolicy.kt: M3U 播放列表生成、解析与条目匹配规则；回退标题与文件名词干经 UserFacingText 读取资源
@@ -47,7 +47,7 @@ members:
   MediaSelectionPolicy.kt: 目录页多选、全选与批量操作规则
   MediaTitlePolicy.kt: 媒体显示标题规范化、校验与回退规则；回退标题与校验/结果文案经 UserFacingText 读取资源
   MediaType.kt: 媒体类型枚举 VIDEO/AUDIO
-  MediaWatchStatusPolicy.kt: 媒体观看状态权威判定规则
+  MediaWatchStatusPolicy.kt: 媒体观看状态权威判定规则（可选 isWatchedCompleted 持久已看完标记优先判定 WATCHED）
   NaturalOrder.kt: 文件名自然排序比较器
   NumeralOrder.kt: 阿拉伯数字与中文数字统一按数值比较的自然排序比较器 NumeralOrder 与纯函数 parseChineseNumeral（解析十二/一百零五/一〇二/两/万/亿，同值按原文字兜底，单个中文数字后紧跟量词起个次样些点般时不视为数字，无法解析片段回退文字比较）
   NetworkMediaPolicy.kt: 网络媒体 HTTPS 直链校验与音视频类型推断；回退标题与 URL 错误文案经 UserFacingText 读取资源
@@ -82,5 +82,6 @@ members:
   WidgetPlaybackPolicy.kt: 桌面小组件播放按钮状态与动作规则
   WidgetPolicy.kt: 桌面小组件展示纯规则（含 COMPACT_WIDGET_MIN_HEIGHT_DP=120 与 isCompactWidgetHeight 紧凑高度判定）；displayTitle 折叠空白并按码点截断标题（默认总长 18 含省略号，空白回退 widget_unknown_title）、progressPercent 夹取 0–100、isResumable 判断正进度且距片尾超过 3 秒、formatClock、progressLabel 按 widget_progress_format 资源（未知时长回退 widget_unknown_duration）、formatUpdatedLabel 按 widget_updated_* 资源生成相对文案、emptyTitle/emptySubtitle 读取 widget_continue_watching_empty_* 资源，回退与标签文案均经 UserFacingText 注入，不依赖 Android
   RotationTransition.kt: 全屏旋转过渡模式枚举 RotationTransition（INSTANT 即时 / SMOOTH 连续过渡与 storageKey；经 SettingsCodec 编解码持久化，由 AppSettings 持有并供播放页旋转接线使用）
+  PlaybackHistoryPolicy.kt: 播放记录详情纯规则（COVERAGE_COMPLETION_PERCENT=90、MAX_SESSIONS_PER_MEDIA=50、SESSION_RETENTION_MS=365 天；isEntryAvailableForMedia 仅正 mediaId、unionRanges/rangeUnionCoverageMs/unionCoverageMs 精确区间并集与覆盖率、qualifiesForCompletion 任一播完或 ≥90%、isCompleted 持久或会话成立、sessionsToTrim 按结束时间倒序保留最近 50 次且不早于 1 年）
   PlaybackSessionPolicy.kt: 播放会话模型与纯规则（PlaybackSessionSource MANUAL/AUTO_RESUME/QUEUE_NEXT、WatchedRange、PlaybackSessionRecord 与 PlaybackSessionStore 边界；mergeRanges 排序并合并间隔 ≤2 秒的相邻区间、shouldMergeSession 位置容差 10 秒且时间窗 30 分钟、completionTailThresholdMs 取 3% 与 10 秒较大值、isSessionCompleted 要求尾段实际播放 ≥5 秒）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

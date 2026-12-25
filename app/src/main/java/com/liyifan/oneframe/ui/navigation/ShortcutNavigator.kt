@@ -57,6 +57,7 @@ private suspend fun loadContinueWatchingTargetId(dependencies: AppDependencies):
                     lastPlayedAtMs = item.lastPlayedAt,
                     positionMs = item.positionMs,
                     durationMs = item.durationMs,
+                    isWatchedCompleted = item.isWatchedCompleted,
                 )
             },
         )

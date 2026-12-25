@@ -970,6 +970,7 @@ class SearchViewModel internal constructor(
                 favoritesOnly = favoritesOnly,
                 allowedMediaIds = allowedMediaIds,
                 lastPlayedAt = item.lastPlayedAt,
+                isWatchedCompleted = item.isWatchedCompleted,
             )
         }
         val sorted = MediaSearchPolicy.sortSearchResults(

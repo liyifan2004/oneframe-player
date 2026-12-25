@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 data.undo（UndoOperation、UndoPayload、UndoRepository、UndoSnapshotKind、UndoTable、UndoValue）、同包 ImportedFolderDao、MediaItemDao、MediaResumeLedger、MediaAssociationDelegate、MediaItemEntity、UndoCaptureSupport.captureDeletedByIds、util.AppLog 与 kotlinx.coroutines.CancellationException
+[INPUT]: 依赖 data.undo（UndoOperation、UndoPayload、UndoRepository、UndoSnapshotKind、UndoTable、UndoValue）、同包 ImportedFolderDao、MediaItemDao、MediaResumeLedger、MediaAssociationDelegate、PlaybackSessionArchive、MediaItemEntity、UndoCaptureSupport.captureDeletedByIds、util.AppLog 与 kotlinx.coroutines.CancellationException
 [OUTPUT]: 导出 internal 类 MediaFolderUndoDelegate（deleteFolderReversible）与 internal suspend verifyImportedFolderDeleteUndo(folderDao, payload)
-[POS]: data 层可撤销移除导入文件夹的撤销委托。deleteFolderReversible 在单次撤销事务内捕获目录行、条目、标签关联、恢复账本前像与 IMPORTED_FOLDER_ASSOCIATIONS 外挂关联快照，写账本并删除目录与条目，提交后清理外部状态；verifyImportedFolderDeleteUndo 作为撤销前校验拒绝目标 sourcePath 已被其他文件夹占用的恢复；关联写回部分失败由 MediaAssociationDelegate.restoreImportedFolderAssociationsSnapshot 返回原因码，撤销按部分恢复提交行并保留记录供只重试关联。
+[POS]: data 层可撤销移除导入文件夹的撤销委托。deleteFolderReversible 在单次撤销事务内捕获目录行、条目、标签关联、恢复账本前像、IMPORTED_FOLDER_ASSOCIATIONS 外挂关联快照与 PLAYBACK_SESSIONS 快照，写账本并删除目录、条目与播放会话，提交后清理外部状态；verifyImportedFolderDeleteUndo 作为撤销前校验拒绝目标 sourcePath 已被其他文件夹占用的恢复；关联写回部分失败由 MediaAssociationDelegate.restoreImportedFolderAssociationsSnapshot 返回原因码，撤销按部分恢复提交行并保留记录供只重试关联。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,6 +21,7 @@ internal class MediaFolderUndoDelegate(
     private val mediaItemDao: MediaItemDao,
     private val resumeLedger: MediaResumeLedger,
     private val associationDelegate: MediaAssociationDelegate,
+    private val playbackArchive: PlaybackSessionArchive? = null,
     private val cleanupExternalState: suspend (List<MediaItemEntity>) -> Unit,
 ) {
     /**
@@ -46,9 +47,13 @@ internal class MediaFolderUndoDelegate(
                     UndoSnapshotKind.IMPORTED_FOLDER_ASSOCIATIONS,
                     associationDelegate.captureAssociationSnapshotPayload(items),
                 )
+                playbackArchive?.snapshotPayload(itemIds)?.let { payload ->
+                    captureSnapshot(UndoSnapshotKind.PLAYBACK_SESSIONS, payload)
+                }
             }
             resumeLedger.persistResumeStates(items, nowMs, propagateFailure = true)
             folderDao.deleteFolderItems(folderId)
+            playbackArchive?.deleteForMedia(itemIds)
             folderDao.deleteFolderRow(folderId)
         }
         if (items.isNotEmpty()) {

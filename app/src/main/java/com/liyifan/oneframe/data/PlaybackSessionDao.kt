@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.room Dao/Insert/Query/Transaction/Update 与同包 PlaybackSessionEntity、PlaybackSessionRangeEntity
-[OUTPUT]: 导出 PlaybackSessionDao（按媒体读取最新/全部会话、按会话读取区间、插入会话、事务内替换会话与区间、级联删除该媒体会话）
+[OUTPUT]: 导出 PlaybackSessionDao（按媒体读取最新/全部会话、按会话读取区间、插入会话、事务内替换会话与区间、按会话/媒体删除会话）
 [POS]: data 层的播放会话持久化访问边界。由 RoomPlaybackSessionStore 调用；replaceSession 与 insertSessionWithRanges 在单事务内完成会话与区间写入，任一步失败整体回滚。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

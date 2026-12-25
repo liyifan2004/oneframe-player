@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 MediaType、MediaSearchPolicy.isUnfinished 与 MediaWatchStatusPolicy；仅使用 Kotlin 标准库
-[OUTPUT]: 导出 HistoryKey、HistoryProgressKind、HistoryFilter、HistoryRecord、HistoryStats 与 HistoryPolicy（播放历史条目过滤/去重/倒序、空状态判断、进度分组与进度比例、筛选匹配、累计观看时长与统计汇总）
-[POS]: domain 层的播放历史纯规则。HistoryViewModel 用 isEmpty 与 orderIds 生成全部历史顺序，用 matchesFilter 筛选、stats 汇总统计；HistoryScreen 用 progressKind 与 progressFraction 展示观看进度文案与续播进度条，progressKind 委托 MediaWatchStatusPolicy 并接受可选 lastPlayedAt；无 Android 依赖，可直接单元测试。
+[OUTPUT]: 导出 HistoryKey、HistoryProgressKind、HistoryFilter、HistoryRecord（含 isWatchedCompleted）、HistoryStats 与 HistoryPolicy（播放历史条目过滤/去重/倒序、空状态判断、进度分组与进度比例、筛选匹配、累计观看时长与统计汇总）
+[POS]: domain 层的播放历史纯规则。HistoryViewModel 用 isEmpty 与 orderIds 生成全部历史顺序，用 matchesFilter 筛选、stats 汇总统计；HistoryScreen 用 progressKind 与 progressFraction 展示观看进度文案与续播进度条，progressKind 委托 MediaWatchStatusPolicy 并接受可选 lastPlayedAt 与 isWatchedCompleted；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,6 +36,7 @@ data class HistoryRecord(
     val durationMs: Long,
     val positionMs: Long,
     val isFavorite: Boolean,
+    val isWatchedCompleted: Boolean = false,
 )
 
 /** 播放历史统计摘要：总条数、已看完条数、观看中条数、收藏条数与累计观看时长。 */
@@ -87,13 +88,14 @@ object HistoryPolicy {
         positionMs: Long,
         durationMs: Long,
         lastPlayedAt: Long? = null,
+        isWatchedCompleted: Boolean = false,
     ): HistoryProgressKind {
         val effectivePlayedAt = lastPlayedAt ?: if (positionMs <= 0L && durationMs > 0L) {
             HISTORY_ENTRY_PLAYED_AT
         } else {
             null
         }
-        return when (MediaWatchStatusPolicy.status(positionMs, durationMs, effectivePlayedAt)) {
+        return when (MediaWatchStatusPolicy.status(positionMs, durationMs, effectivePlayedAt, isWatchedCompleted)) {
             MediaWatchStatus.WATCHED -> HistoryProgressKind.FINISHED
             MediaWatchStatus.IN_PROGRESS -> HistoryProgressKind.IN_PROGRESS
             MediaWatchStatus.UNWATCHED -> HistoryProgressKind.PLAYED
@@ -115,7 +117,11 @@ object HistoryPolicy {
         HistoryFilter.AUDIO -> record.mediaType == MediaType.AUDIO
         HistoryFilter.FAVORITE -> record.isFavorite
         HistoryFilter.UNFINISHED ->
-            MediaSearchPolicy.isUnfinished(record.positionMs, record.durationMs)
+            MediaSearchPolicy.isUnfinished(
+                positionMs = record.positionMs,
+                durationMs = record.durationMs,
+                isWatchedCompleted = record.isWatchedCompleted,
+            )
     }
 
     /** 按筛选维度过滤历史记录并保持原有顺序。 */
@@ -125,7 +131,11 @@ object HistoryPolicy {
      * 单条记录的累计观看时长：
      * 已看完计全长，观看中计已观看进度（已知全长时夹取到全长），其余计 0。
      */
-    fun watchedDurationMs(positionMs: Long, durationMs: Long): Long = when (progressKind(positionMs, durationMs)) {
+    fun watchedDurationMs(
+        positionMs: Long,
+        durationMs: Long,
+        isWatchedCompleted: Boolean = false,
+    ): Long = when (progressKind(positionMs, durationMs, isWatchedCompleted = isWatchedCompleted)) {
         HistoryProgressKind.FINISHED -> durationMs.coerceAtLeast(0L)
         HistoryProgressKind.IN_PROGRESS ->
             if (durationMs > 0L) {
@@ -144,13 +154,17 @@ object HistoryPolicy {
         var favoriteCount = 0
         var totalWatchedMs = 0L
         records.forEach { record ->
-            when (progressKind(record.positionMs, record.durationMs)) {
+            when (progressKind(record.positionMs, record.durationMs, isWatchedCompleted = record.isWatchedCompleted)) {
                 HistoryProgressKind.FINISHED -> finishedCount++
                 HistoryProgressKind.IN_PROGRESS -> inProgressCount++
                 HistoryProgressKind.PLAYED -> Unit
             }
             if (record.isFavorite) favoriteCount++
-            totalWatchedMs += watchedDurationMs(record.positionMs, record.durationMs)
+            totalWatchedMs += watchedDurationMs(
+                positionMs = record.positionMs,
+                durationMs = record.durationMs,
+                isWatchedCompleted = record.isWatchedCompleted,
+            )
         }
         return HistoryStats(
             totalCount = records.size,

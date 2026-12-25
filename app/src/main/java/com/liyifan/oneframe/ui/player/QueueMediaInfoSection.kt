@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose（Composable、foundation Arrangement/BoxWithConstraints/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/padding/widthIn）、LocalDensity、Dp、Material3（MaterialTheme、Text）、ui.res.stringResource、同包 AppMediaActionRow、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType、TrackFormatSelection）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 与 player_channel_* 资源
-[OUTPUT]: 导出 internal 可组合 MediaInfoSection（含 onStepFrame 逐帧步进回调，默认 null）与 internal 纯规则 MediaInfoGridPolicy（twoColumnMinWidth、largeFontScaleThreshold、shouldUseSingleColumn）；文件内私有 MediaInfoRow、MediaInfoField、MediaInfoShortGrid、MediaInfoCell、ScreenRecordingAction、CaptureFrameAction、FrameStepAction、SharePositionAction、ShareFileAction、OpenExternallyAction（六个操作均委托 AppMediaActionRow）
-[POS]: ui/player 当前媒体信息区：标题行「媒体信息」带 heading 语义（不再用 paneTitle 标记子区块），FlowRow 操作区包含录制屏幕（视频时显示）、保存当前画面、逐帧步进（长按连续）、分享时间点、文件分享/链接分享与外部打开/浏览器打开（按 URI scheme 经 PlayerMediaSharePolicy 选择文案；分享动作的 onClickLabel 与可见「分享文件 / 分享链接」一致）；六个操作统一经 AppMediaActionRow 渲染，由可见文字提供可访问名称，仅用 stateDescription 补充状态；操作区 FlowRow 的可点操作水平/垂直间距统一取 AppSpacing.controlGap 满足 ≥8dp 规范；媒体信息标签使用 widthIn 最小宽度允许大字号自适应换行；文件名与相对路径等长内容各占一整行 MediaInfoRow，类型/时长/大小/播放进度四个短字段经 MediaInfoShortGrid 组成两列块（每格标签在上值在下、mergeDescendants 合并语义），可用宽度低于 MediaInfoGridPolicy.twoColumnMinWidth 或字体倍率 ≥ largeFontScaleThreshold 时退化为单列，画面/声音技术长行保持独立整行；显示文件名/类型/时长/大小/相对路径/播放进度与本地化的画面/声音技术信息（声道数量经 plurals 资源，播放进度经 player_media_info_progress_format、技术信息分隔符经 player_media_info_separator 资源）；可嵌入 PlayerSettingsSheetContent 折叠区（showTitle/showActions=false）。
+[OUTPUT]: 导出 internal 可组合 MediaInfoSection（含 onStepFrame 逐帧步进与 onOpenPlaybackHistory 播放记录入口回调，默认 null）与 internal 纯规则 MediaInfoGridPolicy（twoColumnMinWidth、largeFontScaleThreshold、shouldUseSingleColumn）；文件内私有 MediaInfoRow、MediaInfoField、MediaInfoShortGrid、MediaInfoCell、ScreenRecordingAction、CaptureFrameAction、FrameStepAction、SharePositionAction、ShareFileAction、OpenExternallyAction（六个操作均委托 AppMediaActionRow）
+[POS]: ui/player 当前媒体信息区：标题行「媒体信息」带 heading 语义（不再用 paneTitle 标记子区块），FlowRow 操作区包含录制屏幕（视频时显示）、保存当前画面、逐帧步进（长按连续）、分享时间点、文件分享/链接分享与外部打开/浏览器打开（按 URI scheme 经 PlayerMediaSharePolicy 选择文案；分享动作的 onClickLabel 与可见「分享文件 / 分享链接」一致）；底部提供可选「播放记录」AppMediaActionRow 入口，仅由调用方对正内部 mediaId 传入；六个操作统一经 AppMediaActionRow 渲染，由可见文字提供可访问名称，仅用 stateDescription 补充状态；操作区 FlowRow 的可点操作水平/垂直间距统一取 AppSpacing.controlGap 满足 ≥8dp 规范；媒体信息标签使用 widthIn 最小宽度允许大字号自适应换行；文件名与相对路径等长内容各占一整行 MediaInfoRow，类型/时长/大小/播放进度四个短字段经 MediaInfoShortGrid 组成两列块（每格标签在上值在下、mergeDescendants 合并语义），可用宽度低于 MediaInfoGridPolicy.twoColumnMinWidth 或字体倍率 ≥ largeFontScaleThreshold 时退化为单列，画面/声音技术长行保持独立整行；显示文件名/类型/时长/大小/相对路径/播放进度与本地化的画面/声音技术信息（声道数量经 plurals 资源，播放进度经 player_media_info_progress_format、技术信息分隔符经 player_media_info_separator 资源）；可嵌入 PlayerSettingsSheetContent 折叠区（showTitle/showActions=false）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -59,6 +59,7 @@ internal fun MediaInfoSection(
     onSharePlaybackPosition: (() -> Unit)? = null,
     onShareMediaFile: (() -> Unit)? = null,
     onOpenMediaExternally: (() -> Unit)? = null,
+    onOpenPlaybackHistory: (() -> Unit)? = null,
     showTitle: Boolean = true,
     showActions: Boolean = true,
 ) {
@@ -187,6 +188,15 @@ internal fun MediaInfoSection(
                 label = stringResource(R.string.player_media_info_audio),
                 value = audioTechLine?.let { localizeUnknown(it, unknownLabel) }
                     ?: unknownLabel,
+            )
+        }
+        if (onOpenPlaybackHistory != null) {
+            Spacer(Modifier.height(AppSpacing.tightGap))
+            AppMediaActionRow(
+                icon = AppIcons.History,
+                label = stringResource(R.string.playback_history_entry),
+                stateDescription = stringResource(R.string.playback_history_entry),
+                onClick = onOpenPlaybackHistory,
             )
         }
     }
