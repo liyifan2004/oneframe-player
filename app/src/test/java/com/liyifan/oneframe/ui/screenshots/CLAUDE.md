@@ -6,7 +6,7 @@ members:
   PageBaselineScreenshotTest.kt: Roborazzi + Robolectric B5 页面基线 golden 截图回归（播放历史页与收藏页套真实 RootTabShell 一级页签骨架、隐藏媒体页与导入页直接注入真实状态、标签管理页走真实 TagsRoute/TagsViewModel、关于页走真实 AboutRoute 与 UpdateManager/AppSettingsRepository 且当前版本经 ScreenshotVersionFixture 固定为 0.0.0，各浅色/深色 w400dp 共 12 张，历史页今天/昨天相对日期分组与固定过去日期 2025年11月15日）
   AppearanceDistinctnessTest.kt: 外观区分度门禁（纯 JVM 读取已提交的 400dp 外观矩阵 PNG：含强调色首屏首页的强调色系像素占比 ≥1%、同模式三强调色两两像素差占比 ≥1%、首页与目录网格同强调色三模式两两像素差占比 ≥30%，3 个用例）
   NoThumbnailStore.kt: 截图用缩略图桩（ThumbnailStore 子类，peek 与 load 立即返回 null，不触碰磁盘与 IO 调度），让 golden 恒定截到生成封面而不是加载占位
-  QueueSheetScreenshotTest.kt: Roborazzi + Robolectric 队列面板 golden 截图回归（长队列/短队列/空队列 × 浅色/深色 × 竖屏 w400dp 与横屏 w800dp_land 共 12 张，输出 90% 最大高度 surface 弹层舞台中的 QueueSheetContent）
+  QueueSheetScreenshotTest.kt: Roborazzi + Robolectric 队列面板 golden 截图回归（长队列/短队列/空队列 × 浅色/深色 × 竖屏 w400dp 与横屏 w800dp_land 共 12 张，另含真实长按拖动三态拿起/拖动中/落下后 × 浅色/深色 × 竖屏 w400dp 共 6 张，输出 90% 最大高度 surface 弹层舞台中的 QueueSheetContent）
   PlayerSettingsScreenshotTest.kt: Roborazzi + Robolectric 播放设置面板 golden 截图回归（浅色/深色 × 顶部、常驻显示分区与快退/快进步长分区共 6 张，竖屏 w400dp）
   UndoFeedbackScreenshotTest.kt: Roborazzi + Robolectric B4 撤销提示 golden 截图回归（真实 TagsRoute 删除标签后撤销提示与 HiddenMediaScreen 全部恢复后撤销提示 × 浅色/深色共 4 张，叠加真实 AppNoticeHost 与真实撤销摘要文案）
   UpdateW20ScreenshotTest.kt: Roborazzi + Robolectric W20 更新体验 golden 截图回归（横幅收起后底栏细下载进度条下载中/完成 × 浅深、设置软件更新页内更新不弹提示卡 × 浅深、手动与自动取消文案 × 浅深共 12 张，使用真实 RootTabShell/UpdateSettingsCard/UpdatePromptHost/UpdateStatusBanner，当前版本经 ScreenshotVersionFixture 固定为 0.0.0）

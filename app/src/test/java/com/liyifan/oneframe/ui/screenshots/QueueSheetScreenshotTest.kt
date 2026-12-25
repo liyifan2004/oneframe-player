@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、Config、GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、Compose foundation（Box、BoxWithConstraints、Column、background、clip、fillMaxSize/fillMaxWidth、height/heightIn、size）、Material3.MaterialTheme、runtime（mutableStateOf/getValue/setValue）、ui（Alignment、Modifier、unit.dp）、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、data.MediaItemEntity、domain（MediaType、RepeatMode）、ui.player.QueueSheetContent 与 ui.theme（AppComponentTokens、AppIconSize、AppRadii、appColors、controlBorder）
-[OUTPUT]: 导出 QueueSheetScreenshotTest（队列面板长队列/短队列/空队列 × 浅色/深色 × 竖屏 400dp/横屏 800dp 共 12 张 golden 截图，输出到 app/src/test/screenshots）
-[POS]: test/ui/screenshots 的队列面板 Roborazzi 截图回归测试。仅在 Roborazzi record/verify/compare 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设跳过；在 90% 最大高度、surface 底与拖柄的弹层舞台中渲染 QueueSheetContent。
+[OUTPUT]: 导出 QueueSheetScreenshotTest（队列面板长队列/短队列/空队列 × 浅色/深色 × 竖屏 400dp/横屏 800dp 共 12 张 golden 截图，另含拖动三态拿起/拖动中/落下后 × 浅色/深色 × 竖屏 400dp 共 6 张 golden 截图，输出到 app/src/test/screenshots）
+[POS]: test/ui/screenshots 的队列面板 Roborazzi 截图回归测试。仅在 Roborazzi record/verify/compare 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设跳过；在 90% 最大高度、surface 底与拖柄的弹层舞台中渲染 QueueSheetContent；拖动三态通过真实长按、移动、松手触摸事件驱动状态化列表并分别截图。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,12 +25,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppAppearance
@@ -101,6 +108,124 @@ class QueueSheetScreenshotTest {
     @Config(qualifiers = "zh-rCN-w800dp-h400dp-land-xhdpi")
     fun capture_queue_sheet_landscape_variants() {
         captureAllVariants(widthLabel = "w800dp_land")
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-port-xhdpi")
+    fun capture_queue_drag_states_portrait() {
+        captureDragStates()
+    }
+
+    private fun captureDragStates() {
+        val initialItems = (1..6).map { index -> sampleQueueItem(index.toLong(), "第 $index 集") }
+        var items by mutableStateOf(initialItems)
+        var appearance by mutableStateOf(lightAppearance)
+        composeRule.setContent {
+            OneFrameTheme(appearance = appearance, fontScale = 1f) {
+                QueueDragStage(
+                    items = items,
+                    currentMediaId = 2L,
+                    onMove = { fromIndex, toIndex ->
+                        items = items.toMutableList().also { list ->
+                            val moved = list.removeAt(fromIndex)
+                            list.add(toIndex, moved)
+                        }
+                    },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        listOf(lightAppearance to "light", darkAppearance to "dark").forEach { (nextAppearance, themeLabel) ->
+            composeRule.runOnUiThread {
+                appearance = nextAppearance
+                items = initialItems
+            }
+            composeRule.waitForIdle()
+            captureDragStatesForTheme(themeLabel)
+        }
+    }
+
+    private fun captureDragStatesForTheme(themeLabel: String) {
+        val dragLabel = ApplicationProvider.getApplicationContext<Application>()
+            .getString(R.string.player_queue_drag_named_format, "第 3 集")
+        val handleCenter = composeRule.onNodeWithContentDescription(dragLabel)
+            .fetchSemanticsNode().boundsInRoot.center
+        val root = composeRule.onRoot()
+        val dragPx = with(composeRule.density) { 120.dp.toPx() }
+        composeRule.mainClock.autoAdvance = false
+        try {
+            root.performTouchInput { down(handleCenter) }
+            composeRule.mainClock.advanceTimeBy(700)
+            composeRule.mainClock.advanceTimeBy(500)
+            composeRule.settleAndCapture("queue_drag_picked_up_${themeLabel}_w400dp.png")
+            composeRule.mainClock.autoAdvance = false
+            root.performTouchInput { moveBy(Offset(0f, dragPx)) }
+            composeRule.mainClock.advanceTimeBy(500)
+            composeRule.settleAndCapture("queue_drag_dragging_${themeLabel}_w400dp.png")
+            root.performTouchInput { up() }
+            composeRule.waitForIdle()
+            root.captureRoboImage(
+                filePath = "queue_drag_dropped_${themeLabel}_w400dp.png",
+                roborazziOptions = roborazziOptions,
+            )
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    private fun ComposeContentTestRule.settleAndCapture(filePath: String) {
+        mainClock.autoAdvance = true
+        waitForIdle()
+        onRoot().captureRoboImage(filePath = filePath, roborazziOptions = roborazziOptions)
+    }
+
+    @Composable
+    private fun QueueDragStage(
+        items: List<MediaItemEntity>,
+        currentMediaId: Long,
+        onMove: (Int, Int) -> Unit,
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(appColors.background),
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .heightIn(max = maxHeight * 0.9f)
+                    .clip(MaterialTheme.shapes.extraLarge)
+                    .background(appColors.surface),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(AppComponentTokens.TouchTarget),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(
+                                    width = AppIconSize.s32,
+                                    height = AppComponentTokens.ProgressHeight,
+                                )
+                                .clip(AppRadii.pill)
+                                .background(appColors.controlBorder),
+                        )
+                    }
+                    QueueSheetContent(
+                        items = items,
+                        currentMediaId = currentMediaId,
+                        repeatMode = RepeatMode.OFF,
+                        onRepeatModeChange = {},
+                        onSelectIndex = {},
+                        onMoveIndex = onMove,
+                    )
+                }
+            }
+        }
     }
 
     private fun captureAllVariants(widthLabel: String) {

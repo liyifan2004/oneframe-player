@@ -200,6 +200,8 @@
     <string name="player_queue_undo_action">撤销</string>
     <string name="player_queue_undo_remove_format">撤销移除「%1$s」</string>
     <string name="player_queue_undo_remove_state">将最近移除的条目恢复到原队列位置</string>
+    <string name="player_queue_restore_auto_order">恢复自动排序</string>
+    <string name="player_queue_restore_auto_order_state">清除手动排序并恢复来源默认顺序</string>
     <string name="player_ab_repeat_title">A-B 循环</string>
     <string name="player_ab_repeat_description">选择片段后将循环播放 A 到 B 之间内容</string>
     <string name="player_ab_point_a_label">A 点 %1$s</string>
