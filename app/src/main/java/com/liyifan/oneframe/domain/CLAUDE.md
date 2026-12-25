@@ -82,4 +82,5 @@ members:
   WidgetPlaybackPolicy.kt: 桌面小组件播放按钮状态与动作规则
   WidgetPolicy.kt: 桌面小组件展示纯规则（含 COMPACT_WIDGET_MIN_HEIGHT_DP=120 与 isCompactWidgetHeight 紧凑高度判定）；displayTitle 折叠空白并按码点截断标题（默认总长 18 含省略号，空白回退 widget_unknown_title）、progressPercent 夹取 0–100、isResumable 判断正进度且距片尾超过 3 秒、formatClock、progressLabel 按 widget_progress_format 资源（未知时长回退 widget_unknown_duration）、formatUpdatedLabel 按 widget_updated_* 资源生成相对文案、emptyTitle/emptySubtitle 读取 widget_continue_watching_empty_* 资源，回退与标签文案均经 UserFacingText 注入，不依赖 Android
   RotationTransition.kt: 全屏旋转过渡模式枚举 RotationTransition（INSTANT 即时 / SMOOTH 连续过渡与 storageKey；经 SettingsCodec 编解码持久化，由 AppSettings 持有并供播放页旋转接线使用）
+  PlaybackSessionPolicy.kt: 播放会话模型与纯规则（PlaybackSessionSource MANUAL/AUTO_RESUME/QUEUE_NEXT、WatchedRange、PlaybackSessionRecord 与 PlaybackSessionStore 边界；mergeRanges 排序并合并间隔 ≤2 秒的相邻区间、shouldMergeSession 位置容差 10 秒且时间窗 30 分钟、completionTailThresholdMs 取 3% 与 10 秒较大值、isSessionCompleted 要求尾段实际播放 ≥5 秒）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

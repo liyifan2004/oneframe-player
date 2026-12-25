@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/schemas 导出的 7.json、8.json、9.json、10.json、MediaItemEntity.kt、MediaItemDao.kt 与 MediaLibraryDatabase.kt
-[OUTPUT]: 导出 MediaLibrarySchemaGateTest（校验 schema 10 版本与 identityHash 闭环、undo_log 表结构列与 expiresAt 索引且既有表保留；校验 schema 9 导出版本与 identityHash 闭环、四个 media_items 索引（含复合搜索排序索引 index_media_items_isHidden_addedAt_id）与无 FTS；校验 schema 8 历史基线含三个索引无 FTS；校验 schema 7 历史基线仍保留 FTS4 配置；校验数据库 version 10、MIGRATION_9_10 仅新建 undo_log 与索引、MIGRATION_8_9 新建复合索引、MIGRATION_7_8 删除触发器与虚拟表、MIGRATION_6_7 历史保留以及 FTS 实体与查询已移除）
-[POS]: test/data 的纯 JVM 迁移与索引门禁。守护 undo_log 建表与索引、media_items 索引与 FTS 撤回在实体、迁移与导出 schema 三处一致，防止 Room 版本、索引或历史基线漂移。
+[INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/schemas 导出的 7.json、8.json、9.json、10.json、11.json、MediaItemEntity.kt、MediaItemDao.kt 与 MediaLibraryDatabase.kt
+[OUTPUT]: 导出 MediaLibrarySchemaGateTest（校验 schema 11 版本与 identityHash 闭环、playback_sessions 与 playback_session_ranges 建表列与 index_playback_sessions_mediaId 索引且既有表保留；校验 schema 10 版本与 identityHash 闭环、undo_log 表结构列与 expiresAt 索引且既有表保留；校验 schema 9 导出版本与 identityHash 闭环、四个 media_items 索引（含复合搜索排序索引 index_media_items_isHidden_addedAt_id）与无 FTS；校验 schema 8 历史基线含三个索引无 FTS；校验 schema 7 历史基线仍保留 FTS4 配置；校验数据库 version 11、MIGRATION_10_11 仅新建会话两表与索引且不回填旧进度、MIGRATION_9_10 仅新建 undo_log 与索引、MIGRATION_8_9 新建复合索引、MIGRATION_7_8 删除触发器与虚拟表、MIGRATION_6_7 历史保留以及 FTS 实体与查询已移除）
+[POS]: test/data 的纯 JVM 迁移与索引门禁。守护播放会话表、undo_log 建表与索引、media_items 索引与 FTS 撤回在实体、迁移与导出 schema 三处一致，防止 Room 版本、索引或历史基线漂移。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -50,6 +50,9 @@ class MediaLibrarySchemaGateTest {
     private val schemaTen: String
         get() = File(schemaDir, "10.json").readText()
 
+    private val schemaEleven: String
+        get() = File(schemaDir, "11.json").readText()
+
     private val entitySource: String
         get() = File(appDir, "src/main/java/com/liyifan/oneframe/data/MediaItemEntity.kt").readText()
 
@@ -90,6 +93,54 @@ class MediaLibrarySchemaGateTest {
                     "VALUES(42, '$identityHash')",
             ),
         )
+    }
+
+    @Test
+    fun schema_v11_exports_playback_session_tables_index_and_keeps_existing_tables() {
+        val schema = schemaEleven
+        assertTrue("schema 11 版本不是 11", schema.contains("\"version\": 11"))
+        assertIdentityHashClosed(schema, "schema 11")
+        assertTrue("schema 11 缺少 playback_sessions 表", schema.contains("\"tableName\": \"playback_sessions\""))
+        assertTrue("schema 11 缺少 playback_session_ranges 表", schema.contains("\"tableName\": \"playback_session_ranges\""))
+        assertTrue(
+            "schema 11 的 playback_sessions 建表 SQL 不符合预期",
+            schema.contains(
+                "CREATE TABLE IF NOT EXISTS `\${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`mediaId` INTEGER NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER NOT NULL, " +
+                    "`lastPositionMs` INTEGER NOT NULL, `completed` INTEGER NOT NULL, `source` TEXT NOT NULL)",
+            ),
+        )
+        assertTrue(
+            "schema 11 的 playback_session_ranges 建表 SQL 不符合预期",
+            schema.contains(
+                "CREATE TABLE IF NOT EXISTS `\${TABLE_NAME}` (`sessionId` INTEGER NOT NULL, " +
+                    "`startMs` INTEGER NOT NULL, `endMs` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`sessionId`, `startMs`), " +
+                    "FOREIGN KEY(`sessionId`) REFERENCES `playback_sessions`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )",
+            ),
+        )
+        assertTrue(
+            "schema 11 缺少 index_playback_sessions_mediaId 索引",
+            schema.contains("\"name\": \"index_playback_sessions_mediaId\""),
+        )
+        assertTrue(
+            "schema 11 缺 index_playback_sessions_mediaId 建索引 SQL",
+            schema.contains(
+                "CREATE INDEX IF NOT EXISTS `index_playback_sessions_mediaId` " +
+                    "ON `\${TABLE_NAME}` (`mediaId`)",
+            ),
+        )
+        listOf(
+            "imported_folders",
+            "media_items",
+            "tags",
+            "media_tags",
+            "media_resume_states",
+            "undo_log",
+        ).forEach { tableName ->
+            assertTrue("schema 11 缺少既有表 $tableName", schema.contains("\"tableName\": \"$tableName\""))
+        }
     }
 
     @Test
@@ -221,7 +272,7 @@ class MediaLibrarySchemaGateTest {
     }
 
     @Test
-    fun database_declares_version_10_and_media_item_schema_without_fts() {
+    fun database_declares_version_11_and_media_item_schema_without_fts() {
         val entity = entitySource
         expectedIndices.forEach { expected ->
             assertTrue(
@@ -245,7 +296,7 @@ class MediaLibrarySchemaGateTest {
         assertFalse("MediaItemDao 不应残留 searchIdsByFts", dao.contains("searchIdsByFts"))
         assertFalse("MediaItemDao 不应再查询 media_items_fts", dao.contains("media_items_fts"))
         val database = databaseSource
-        assertTrue("数据库版本未升到 10", database.contains("version = 10"))
+        assertTrue("数据库版本未升到 11", database.contains("version = 11"))
         assertFalse(
             "MediaLibraryDatabase 不应再注册 MediaItemFtsEntity",
             database.contains("MediaItemFtsEntity"),
@@ -325,8 +376,39 @@ class MediaLibrarySchemaGateTest {
         )
         val migrationBlock = database
             .substringAfter("val MIGRATION_9_10", "")
-            .substringBefore("fun create(", "")
+            .substringBefore("val MIGRATION_10_11", "")
         assertFalse("MIGRATION_9_10 不应修改既有表", migrationBlock.contains("ALTER TABLE"))
         assertFalse("MIGRATION_9_10 不应删除既有表", migrationBlock.contains("DROP "))
+    }
+
+    @Test
+    fun migration_10_11_creates_playback_session_tables_without_backfilling_history() {
+        val database = databaseSource
+        assertTrue("缺少 MIGRATION_10_11", database.contains("MIGRATION_10_11"))
+        assertTrue(
+            "addMigrations 未注册 MIGRATION_10_11",
+            Regex("addMigrations\\([\\s\\S]*MIGRATION_10_11[\\s\\S]*\\)").containsMatchIn(database),
+        )
+        assertTrue(
+            "MIGRATION_10_11 缺少 playback_sessions 建表语句",
+            database.contains("CREATE TABLE IF NOT EXISTS `playback_sessions`"),
+        )
+        assertTrue(
+            "MIGRATION_10_11 缺少 playback_session_ranges 建表语句",
+            database.contains("CREATE TABLE IF NOT EXISTS `playback_session_ranges`"),
+        )
+        assertTrue(
+            "MIGRATION_10_11 缺少 index_playback_sessions_mediaId 索引",
+            database.contains("CREATE INDEX IF NOT EXISTS `index_playback_sessions_mediaId`"),
+        )
+        assertTrue(
+            "MIGRATION_10_11 索引未指向 (mediaId)",
+            database.contains("ON `playback_sessions` (`mediaId`)"),
+        )
+        val migrationBlock = database
+            .substringAfter("val MIGRATION_10_11", "")
+            .substringBefore("fun create(", "")
+        assertFalse("MIGRATION_10_11 不应修改既有表", migrationBlock.contains("ALTER TABLE"))
+        assertFalse("MIGRATION_10_11 不应回填旧进度伪造历史", migrationBlock.contains("INSERT"))
     }
 }
