@@ -16,4 +16,5 @@ members:
   PlaybackServiceRuleBoundaryTest.kt: 播放服务纯规则边界测试（命令授权空动作/空字符串/空令牌、可信控制器空包名与受信任优先、Media3 空字符串动作自启拒绝、未授权停服与补前台互补矩阵、画中画切换全状态矩阵，3 个用例）
   PlaybackEngineAssemblyGateTest.kt: 播放内核装配与恢复源码门禁（GainAudioProcessor 接入/重试策略/LoadControl 缓冲常量/音频属性/唤醒模式切换、ensurePreparedForPlayback 与 playFromCurrentState 状态恢复及失败日志、prepareAndPlay 媒体 ID/元数据/外挂字幕配置/起播位置/倍速/playWhenReady 顺序，3 个用例）
   PlaybackRound21Test.kt: 第二十一轮验收门禁（画中画切换按 playWhenReady/结束态判定纯规则、QueueAwarePlaybackPlayer hasPreviousMediaItem/seekToPrevious 转发测试、PlaybackMediaButtonReceiver 非导出清单与按键过滤/私有令牌冷启动门禁、PlaybackService 画中画切换与 ACTION_MEDIA_KEY 受控入口源码门禁、MainActivity PiP 监听 playWhenReady/playbackState 与动作构造门禁，5 个用例）
+  PlaybackSessionRecorderTest.kt: 播放会话记录状态机单测（拖动跳跃不产生区间且 seek 前已播前缀落库、相邻区间 ≤2 秒合并、拖到结尾只播 1 秒不算播完、尾段 ≥5 秒算播完、连续播放并入上一会话且保留原来源、回头重看或超时新开会话、source 标记、切集结算旧会话并记录新媒体、非正媒体 id 不记录）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

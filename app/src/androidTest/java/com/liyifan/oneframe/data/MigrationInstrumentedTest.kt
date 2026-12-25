@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.database.sqlite.SQLiteDatabase、androidx.room.Room、androidx.test.core.app.ApplicationProvider；依赖 data（MediaLibraryDatabase、MIGRATION_1_2/2_3/3_4/4_5/5_6/6_7/7_8/8_9/9_10、MediaItemDao、MediaResumeStateDao）、data.undo.UndoLogEntity 与 domain.MediaType
-[OUTPUT]: 导出 MigrationInstrumentedTest（v1 数据库经 1→10 全链迁移保留数据、默认标记、回填移除恢复账本且 8 之后无 FTS 表与触发器；v5 数据库经 5→10 迁移创建三项索引与复合搜索索引、保留行并验证子串搜索可用；v6 数据库经 6→7→8→9→10 链迁移删除 media_items_fts 虚拟表与四条同步触发器；v8 数据库经 8→10 迁移新建 index_media_items_isHidden_addedAt_id 并保留行与搜索能力；v9 数据库经 9→10 迁移新建 undo_log 表与 index_undo_log_expiresAt 索引并保留行）
-[POS]: androidTest 数据层的 Room 迁移链路测试。手工构造 v1、v5、v6、v8 与 v9 表结构与媒体数据，打开 Room v10 触发迁移并验证索引名称、索引列、undo_log 表结构、数据保留、子串搜索与 FTS 表及触发器已清除。
+[INPUT]: 依赖 android.database.sqlite.SQLiteDatabase、androidx.room.Room、androidx.test.core.app.ApplicationProvider；依赖 data（MediaLibraryDatabase、MIGRATION_1_2/2_3/3_4/4_5/5_6/6_7/7_8/8_9/9_10/10_11、MediaItemDao、MediaResumeStateDao）、data.undo.UndoLogEntity 与 domain.MediaType
+[OUTPUT]: 导出 MigrationInstrumentedTest（v1 数据库经 1→11 全链迁移保留数据、默认标记、回填移除恢复账本且 8 之后无 FTS 表与触发器；v5 数据库经 5→11 迁移创建三项索引与复合搜索索引、保留行并验证子串搜索可用；v6 数据库经 6→7→8→9→10→11 链迁移删除 media_items_fts 虚拟表与四条同步触发器；v8 数据库经 8→11 迁移新建 index_media_items_isHidden_addedAt_id 并保留行与搜索能力；v9 数据库经 9→11 迁移新建 undo_log 表与 index_undo_log_expiresAt 索引并保留行；v10 数据库经 10→11 迁移新建 playback_sessions 与 playback_session_ranges 表及索引且不回填旧进度伪造历史）
+[POS]: androidTest 数据层的 Room 迁移链路测试。手工构造 v1、v5、v6、v8、v9 与 v10 表结构与媒体数据，打开 Room v11 触发迁移并验证索引名称、索引列、undo_log 与播放会话表结构、数据保留、子串搜索、不伪造历史与 FTS 表及触发器已清除。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -200,6 +200,27 @@ class MigrationInstrumentedTest {
         sqlite.close()
     }
 
+    private fun createVersionTenDatabase() {
+        createVersionNineDatabase()
+        val file = context.getDatabasePath(databaseName)
+        val sqlite = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE)
+        sqlite.execSQL(
+            "CREATE TABLE IF NOT EXISTS `undo_log` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, " +
+                "`expiresAt` INTEGER NOT NULL, " +
+                "`action` TEXT NOT NULL, " +
+                "`summary` TEXT NOT NULL, " +
+                "`payloadJson` TEXT NOT NULL, " +
+                "`restored` INTEGER NOT NULL DEFAULT 0)",
+        )
+        sqlite.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_undo_log_expiresAt` ON `undo_log` (`expiresAt`)",
+        )
+        sqlite.version = 10
+        sqlite.close()
+    }
+
     private fun indexNames(database: MediaLibraryDatabase, tableName: String): Set<String> {
         val names = mutableSetOf<String>()
         database.openHelper.readableDatabase.query(
@@ -304,7 +325,7 @@ class MigrationInstrumentedTest {
     )
 
     @Test
-    fun migrating_from_v1_to_v10_preserves_rows_defaults_resume_state_and_has_no_fts() = runBlocking {
+    fun migrating_from_v1_to_v11_preserves_rows_defaults_resume_state_and_has_no_fts() = runBlocking {
         createVersionOneDatabase()
         val opened = Room.databaseBuilder(context, MediaLibraryDatabase::class.java, databaseName)
             .addMigrations(
@@ -317,6 +338,7 @@ class MigrationInstrumentedTest {
                 MediaLibraryDatabase.MIGRATION_7_8,
                 MediaLibraryDatabase.MIGRATION_8_9,
                 MediaLibraryDatabase.MIGRATION_9_10,
+                MediaLibraryDatabase.MIGRATION_10_11,
             )
             .allowMainThreadQueries()
             .build()
@@ -342,9 +364,9 @@ class MigrationInstrumentedTest {
             listOf("isHidden", "addedAt", "id"),
             indexColumns(opened, "index_media_items_isHidden_addedAt_id"),
         )
-        assertFalse("v10 迁移后不应残留 media_items_fts", ftsTableExists(opened))
+        assertFalse("v11 迁移后不应残留 media_items_fts", ftsTableExists(opened))
         assertTrue(
-            "v10 迁移后不应残留 FTS 同步触发器",
+            "v11 迁移后不应残留 FTS 同步触发器",
             triggerNames(opened).none { it in expectedTriggerNames },
         )
         assertEquals(
@@ -354,7 +376,7 @@ class MigrationInstrumentedTest {
     }
 
     @Test
-    fun migrating_from_v5_to_v10_creates_indices_preserves_rows_and_searches_substrings() = runBlocking {
+    fun migrating_from_v5_to_v11_creates_indices_preserves_rows_and_searches_substrings() = runBlocking {
         createVersionFiveDatabase()
         val opened = Room.databaseBuilder(context, MediaLibraryDatabase::class.java, databaseName)
             .addMigrations(
@@ -363,6 +385,7 @@ class MigrationInstrumentedTest {
                 MediaLibraryDatabase.MIGRATION_7_8,
                 MediaLibraryDatabase.MIGRATION_8_9,
                 MediaLibraryDatabase.MIGRATION_9_10,
+                MediaLibraryDatabase.MIGRATION_10_11,
             )
             .allowMainThreadQueries()
             .build()
@@ -385,9 +408,9 @@ class MigrationInstrumentedTest {
             listOf("isHidden", "addedAt", "id"),
             indexColumns(opened, "index_media_items_isHidden_addedAt_id"),
         )
-        assertFalse("v10 迁移后不应残留 media_items_fts", ftsTableExists(opened))
+        assertFalse("v11 迁移后不应残留 media_items_fts", ftsTableExists(opened))
         assertTrue(
-            "v10 迁移后不应残留 FTS 同步触发器",
+            "v11 迁移后不应残留 FTS 同步触发器",
             triggerNames(opened).none { it in expectedTriggerNames },
         )
         val dao = opened.mediaItemDao()
@@ -405,7 +428,7 @@ class MigrationInstrumentedTest {
     }
 
     @Test
-    fun migrating_from_v6_via_v7_v8_v9_to_v10_drops_fts_table_and_triggers() = runBlocking {
+    fun migrating_from_v6_via_v7_v8_v9_v10_to_v11_drops_fts_table_and_triggers() = runBlocking {
         createVersionSixDatabase()
         val opened = Room.databaseBuilder(context, MediaLibraryDatabase::class.java, databaseName)
             .addMigrations(
@@ -413,6 +436,7 @@ class MigrationInstrumentedTest {
                 MediaLibraryDatabase.MIGRATION_7_8,
                 MediaLibraryDatabase.MIGRATION_8_9,
                 MediaLibraryDatabase.MIGRATION_9_10,
+                MediaLibraryDatabase.MIGRATION_10_11,
             )
             .allowMainThreadQueries()
             .build()
@@ -426,9 +450,9 @@ class MigrationInstrumentedTest {
         assertTrue(indices.contains("index_is_favorite"))
         assertTrue(indices.contains("index_is_hidden"))
         assertTrue(indices.contains("index_media_items_isHidden_addedAt_id"))
-        assertFalse("6→7→8→9→10 迁移后不应残留 media_items_fts", ftsTableExists(opened))
+        assertFalse("6→7→8→9→10→11 迁移后不应残留 media_items_fts", ftsTableExists(opened))
         assertTrue(
-            "6→7→8→9→10 迁移后不应残留 FTS 同步触发器",
+            "6→7→8→9→10→11 迁移后不应残留 FTS 同步触发器",
             triggerNames(opened).none { it in expectedTriggerNames },
         )
         assertEquals(
@@ -438,10 +462,14 @@ class MigrationInstrumentedTest {
     }
 
     @Test
-    fun migrating_from_v8_to_v10_creates_search_order_index_preserves_rows_and_orders_ids() = runBlocking {
+    fun migrating_from_v8_to_v11_creates_search_order_index_preserves_rows_and_orders_ids() = runBlocking {
         createVersionEightDatabase()
         val opened = Room.databaseBuilder(context, MediaLibraryDatabase::class.java, databaseName)
-            .addMigrations(MediaLibraryDatabase.MIGRATION_8_9, MediaLibraryDatabase.MIGRATION_9_10)
+            .addMigrations(
+                MediaLibraryDatabase.MIGRATION_8_9,
+                MediaLibraryDatabase.MIGRATION_9_10,
+                MediaLibraryDatabase.MIGRATION_10_11,
+            )
             .allowMainThreadQueries()
             .build()
         database = opened
@@ -458,9 +486,9 @@ class MigrationInstrumentedTest {
             indexColumns(opened, "index_media_items_isHidden_addedAt_id"),
         )
         assertTrue(indices.contains("index_is_hidden"))
-        assertFalse("v10 迁移后不应残留 media_items_fts", ftsTableExists(opened))
+        assertFalse("v11 迁移后不应残留 media_items_fts", ftsTableExists(opened))
         assertTrue(
-            "v10 迁移后不应残留 FTS 同步触发器",
+            "v11 迁移后不应残留 FTS 同步触发器",
             triggerNames(opened).none { it in expectedTriggerNames },
         )
 
@@ -483,10 +511,10 @@ class MigrationInstrumentedTest {
     }
 
     @Test
-    fun migrating_from_v9_to_v10_creates_undo_log_table_and_index_preserves_rows() = runBlocking {
+    fun migrating_from_v9_to_v11_creates_undo_log_table_and_index_preserves_rows() = runBlocking {
         createVersionNineDatabase()
         val opened = Room.databaseBuilder(context, MediaLibraryDatabase::class.java, databaseName)
-            .addMigrations(MediaLibraryDatabase.MIGRATION_9_10)
+            .addMigrations(MediaLibraryDatabase.MIGRATION_9_10, MediaLibraryDatabase.MIGRATION_10_11)
             .allowMainThreadQueries()
             .build()
         database = opened
@@ -494,9 +522,9 @@ class MigrationInstrumentedTest {
         assertEquals("老视频", item?.title)
         assertEquals(1200L, item?.positionMs)
         assertEquals(200L, item?.lastPlayedAt)
-        assertTrue("v9→v10 迁移后应创建 undo_log 表", tableExists(opened, "undo_log"))
+        assertTrue("v9→v11 迁移后应创建 undo_log 表", tableExists(opened, "undo_log"))
         assertTrue(
-            "v9→v10 迁移后应创建 index_undo_log_expiresAt 索引",
+            "v9→v11 迁移后应创建 index_undo_log_expiresAt 索引",
             indexNames(opened, "undo_log").contains("index_undo_log_expiresAt"),
         )
         assertEquals(
@@ -519,5 +547,41 @@ class MigrationInstrumentedTest {
         val saved = opened.undoLogDao().getById(logId)
         assertEquals("已移除 1 项", saved?.summary)
         assertEquals(false, saved?.restored)
+    }
+
+    @Test
+    fun migrating_from_v10_to_v11_creates_playback_session_tables_without_fabricating_history() = runBlocking {
+        createVersionTenDatabase()
+        val opened = Room.databaseBuilder(context, MediaLibraryDatabase::class.java, databaseName)
+            .addMigrations(MediaLibraryDatabase.MIGRATION_10_11)
+            .allowMainThreadQueries()
+            .build()
+        database = opened
+        val item = opened.mediaItemDao().getById(1L)
+        assertEquals("老视频", item?.title)
+        assertEquals(1200L, item?.positionMs)
+        assertEquals(200L, item?.lastPlayedAt)
+        assertTrue("v10→v11 迁移后应创建 playback_sessions 表", tableExists(opened, "playback_sessions"))
+        assertTrue("v10→v11 迁移后应创建 playback_session_ranges 表", tableExists(opened, "playback_session_ranges"))
+        assertTrue(
+            "v10→v11 迁移后应创建 index_playback_sessions_mediaId 索引",
+            indexNames(opened, "playback_sessions").contains("index_playback_sessions_mediaId"),
+        )
+        assertEquals(
+            listOf("mediaId"),
+            indexColumns(opened, "index_playback_sessions_mediaId"),
+        )
+        assertEquals(
+            listOf("id", "mediaId", "startedAt", "endedAt", "lastPositionMs", "completed", "source"),
+            tableColumns(opened, "playback_sessions"),
+        )
+        assertEquals(
+            listOf("sessionId", "startMs", "endMs"),
+            tableColumns(opened, "playback_session_ranges"),
+        )
+        assertTrue(
+            "迁移不得从旧进度伪造播放会话",
+            opened.playbackSessionDao().getSessionsForMedia(1L).isEmpty(),
+        )
     }
 }

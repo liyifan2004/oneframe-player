@@ -85,5 +85,6 @@ members:
   LibraryBackupTest.kt: 媒体库备份 JSON 编解码与合并规则测试：v1/v2/v3 编解码 round-trip、v3 隐藏标记 round-trip 与 v2 默认 false、isHidden 类型错误、v1 旧备份兼容 tags 为空、tags 缺失/null/空数组、非法标签过滤去重排序与 32 上限、tags 类型错误、字符串转义与 Unicode、未知字段忽略、版本校验与坏 JSON、字段类型/整数范围错误、URI 与条目结构错误、超 2MB 拒绝与 MAX_BYTES/MAX_SIZE_LABEL 常量断言、字段默认与归零、合并匹配与跳过统计、重复 URI 标签合并与保留最近播放时间、未匹配不产生孤立标签、sanitizeTags/shouldExport（27 个用例）
   SearchSortPolicyTest.kt: 搜索结果排序纯规则测试：五种字段升降序、空列表、稳定兜底、先筛选后排序、类型/收藏/标签组合筛选后排序（13 个用例）
   MediaCapturePolicyTest.kt: 视频截图纯规则测试：非法字符去除与控制字符转空格、首尾空白与点修剪、空/非法标题回退、固定 UTC/Asia/Shanghai 时间戳文件名、PNG/JPEG 扩展名与 MIME、60 码点截断且不拆分代理对、尺寸上限内不变与超 8192 等比缩放到 4096 且至少 1 像素、非法尺寸与非法上限返回 null、路径与 MIME 常量（12 个用例）
+  PlaybackSessionPolicyTest.kt: 播放会话纯规则测试（区间排序合并与 2 秒间隔阈值边界、空区间丢弃、10 秒位置容差与 30 分钟时间窗并入/重看/超时新开会话、3% 与 10 秒尾阈值、尾段实际播放 ≥5 秒才算播完且拖到结尾播 1 秒不算）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
   MediaWatchStatusConsistencyTest.kt: 观看状态权威规则跨策略一致性测试（自然播完归零后状态徽标、目录筛选、搜索未看完、历史分组与列表进度统一）
