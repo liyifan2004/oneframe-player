@@ -37,6 +37,7 @@
     <string name="components_sort_content_description">Sort by</string>
     <string name="components_sort_state_description">Sorted by %1$s, %2$s</string>
     <string name="components_sort_field_name">Name</string>
+    <string name="components_sort_field_natural_digits">Natural sort (numbers)</string>
     <string name="components_sort_field_added_at">Date added</string>
     <string name="components_sort_field_duration">Duration</string>
     <string name="components_sort_field_size">File size</string>

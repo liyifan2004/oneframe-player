@@ -38,6 +38,7 @@ gradle.taskGraph.whenReady {
         "com.liyifan.oneframe.ui.screenshots.UndoFeedbackScreenshotTest",
         "com.liyifan.oneframe.ui.screenshots.SettingsOverviewScreenshotTest",
         "com.liyifan.oneframe.ui.screenshots.PageBaselineScreenshotTest",
+        "com.liyifan.oneframe.ui.screenshots.NaturalSortScreenshotTest",
     )
     tasks.withType<Test>().configureEach {
         filter {

@@ -37,6 +37,7 @@
     <string name="components_sort_content_description">排序方式</string>
     <string name="components_sort_state_description">按%1$s%2$s</string>
     <string name="components_sort_field_name">名称</string>
+    <string name="components_sort_field_natural_digits">自然排序（数字）</string>
     <string name="components_sort_field_added_at">添加时间</string>
     <string name="components_sort_field_duration">时长</string>
     <string name="components_sort_field_size">文件大小</string>
