@@ -286,8 +286,14 @@ class HistoryViewModelFailureTest : HistoryViewModelTestSupport() {
                     ),
                 ),
             )
+            // 历史条目流与文件夹流由 Room 分别推送，等待两条流均反映新插入目录后再断言根目录归属。
             val ready = fixture.viewModel.awaitReady { state ->
-                state.entryIds().containsAll(listOf(7L, 8L))
+                val entry7 = state.entries.firstOrNull { entry -> entry.item.id == 7L }
+                val entry8 = state.entries.firstOrNull { entry -> entry.item.id == 8L }
+                val entry1 = state.entries.firstOrNull { entry -> entry.item.id == 1L }
+                entry7?.isRootLocation == true &&
+                    entry8?.isRootLocation == false &&
+                    entry1?.isRootLocation == false
             }
             val entriesById = ready.entries.associateBy { entry -> entry.item.id }
             assertTrue("空 sourcePath 且空 parentPath 判定为根目录", entriesById.getValue(7L).isRootLocation)
