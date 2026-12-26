@@ -138,3 +138,34 @@ meta:
 - 全屏方向：`PlayerScreenActions.kt`（`canApplyPlayerOrientation` / `resolveFullscreenOrientationRequest`）+ `PlayerChromeLayout.kt` + `PlayerScreenSessionEffects.kt`
 - 底部 insets：`PlayerScreenControlLayers.kt` 的 `playerBottomChromeInsets` 自定义 layout
 - 测试：`PlayerChromeLayoutTest.kt`、`GoldenScreenshotTest.kt`（`capture_player_landscape_fullscreen_chrome` / `capture_player_persistent_chrome`）
+
+## 7. 追加：底栏收紧成「簇」+ 补齐验收证据（2026-12-26 22:50，用户授权主控拍板）
+
+用户回复原话：「你自己看情况拍板。标准就是让整体更加简洁美观。也可以参考相关软件比如播放器、音视频平台等的播放界面的相关设计。」
+
+### 7.1 为什么要改
+
+v0.11.26 已发的底栏在验收里留下一条观感问题：工具行槽位 48dp + 组内间距 12dp，竖屏整组宽约屏宽 70%，读起来「松散、像中偏右」而不是「贴右的一簇」。主流播放器（VLC / MX Player / Bilibili 底栏）的惯例是 **48dp 槽位、几乎不加额外间距**，图标视觉间距约 24dp。
+
+### 7.2 拍板内容（硬性）
+
+1. **槽位保持 48dp**（触控目标不缩），**组内额外间距收紧**：工具组 `utilityButtonSpacing` 12dp → 4dp；传输组 `centerControlGap` 8dp → 4dp；顶栏右侧三按钮 `actionButtonSpacing` 8dp → 4dp（同一套簇规则）。行与行之间的 `bottomRowGap` 保持 8dp 不变。
+2. **倍速胶囊定宽**：按最长文案（4.0×）取固定宽度，1.0× / 1.2× / 4.0× 三态宽度相同（±1dp），不许把整行间距撑开。
+3. 竖屏：传输组贴左 16dp、工具组贴右 16dp，两组之间留空即自然分组；横屏：传输组居中、工具组贴右、时间贴左。
+4. **不改**：三段式结构、图标尺寸与线宽、颜色规则、渐变遮罩、动画曲线、任何断言阈值。
+
+### 7.3 同时补齐 v0.11.26 / v0.11.27 验收留下的证据缺口（不改行为，只补截图与断言）
+
+1. 激活态三张：倍速 ≠ 1.0、定时已设、锁定已开（O5 的颜色证据）。
+2. 常驻 2dp 细条在**纯白 / 高亮帧**与**暗画面**两种背景下的截图（v0.11.27 只覆盖暗画面）。
+3. 带**真实底栏遮罩**的合成帧（v0.11.27 的 legacy2 是无 chrome 裸帧）。
+4. **退出全屏现场帧**：点击缩小按钮后回到竖屏的界面截图。
+5. 进度条覆盖两种以上状态（如 30% 与 85%）。
+6. legacy1 / legacy2 的 dark 与 light 目前逐字节相同 —— 确认是否真为同一渲染；若是须说明原因或修正。
+
+### 7.4 追加判据
+
+- 工具组最右按钮 right = 安全区右边界 − 16dp（±2dp）；组内相邻图标中心距 = 52dp（48+4，±1dp）。
+- 竖屏工具组总宽 ≤ 屏宽 45%（400dp 下 ≤ 180dp），不再出现「看起来居中偏右」。
+- 倍速胶囊三态宽度相同（±1dp）。
+- 7.3 的六项证据截图齐全，路径回报主控。
