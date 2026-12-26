@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content（ContentValues、Context）、android.os.SystemClock、android.provider.MediaStore、androidx.test.platform.app.InstrumentationRegistry、androidx.test.uiautomator（By、UiDevice、UiObject2）与同包 BenchmarkTarget
 [OUTPUT]: 导出 BenchmarkLibrarySeed（ensureSeeded 准备可滚动的首页种子媒体库，awaitSeededHome 等待首页显示种子文件夹）
-[POS]: macrobenchmark 的首页滚动基准夹具。ScrollBenchmark 在 measureRepeated 前调用 ensureSeeded：授予被测应用媒体读权限、向 MediaStore 写入 N 条静音 WAV，再经 UiAutomator 在导入页选中并导入 N 个种子文件夹，使首页网格具备真实可滚动内容；已导入时幂等跳过。不修改被测应用代码。
+[POS]: macrobenchmark 的首页滚动基准夹具。ScrollBenchmark 在 measureRepeated 前调用 ensureSeeded：授予被测应用媒体读权限、向 MediaStore 写入 N 条静音 WAV，再经 UiAutomator 在导入页选中并导入 N 个种子文件夹，使首页网格具备真实可滚动内容；已导入时幂等跳过，已勾选的种子文件夹按 Compose 无障碍树真实结构定位 checkable 父节点；任何失败在异常信息附带动作轨迹、焦点/前台 Activity 与窗口层级 dump。不修改被测应用代码。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import java.nio.ByteBuffer
@@ -30,6 +31,7 @@ internal object BenchmarkLibrarySeed {
     )
 
     private const val HOME_TIMEOUT_MILLIS = 20_000L
+    private const val ALREADY_INSIDE_TIMEOUT_MILLIS = 3_000L
     private const val SCAN_TIMEOUT_MILLIS = 30_000L
     private const val IMPORT_TIMEOUT_MILLIS = 60_000L
     private const val CHECKED_TIMEOUT_MILLIS = 3_000L
@@ -42,8 +44,19 @@ internal object BenchmarkLibrarySeed {
 
     private enum class HomeState { SEEDED, EMPTY }
 
+    private val actionTrail = mutableListOf<String>()
+
     /** 幂等准备：已导入种子文件夹时仅授予权限并停掉应用；否则写入媒体并走导入页完成导入。 */
     fun ensureSeeded(device: UiDevice) {
+        actionTrail.clear()
+        try {
+            runEnsureSeeded(device)
+        } catch (error: Throwable) {
+            throw IllegalStateException("${error.message}\n${collectDiagnostics(device)}", error)
+        }
+    }
+
+    private fun runEnsureSeeded(device: UiDevice) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         grantMediaReadPermissions(device)
         launchApp(device)
@@ -57,12 +70,20 @@ internal object BenchmarkLibrarySeed {
         enterSeedMediaDirectory(device)
         selectSeedFolders(device)
         confirmImport(device)
-        awaitSeededHome(device, IMPORT_TIMEOUT_MILLIS)
+        awaitSeededHomeOrThrow(device, IMPORT_TIMEOUT_MILLIS)
         forceStopApp(device)
     }
 
     /** 等待首页进入 Ready 且显示种子文件夹，供 measureRepeated 的 setupBlock 复用。 */
     fun awaitSeededHome(device: UiDevice, timeoutMillis: Long) {
+        try {
+            awaitSeededHomeOrThrow(device, timeoutMillis)
+        } catch (error: Throwable) {
+            throw IllegalStateException("${error.message}\n${collectDiagnostics(device)}", error)
+        }
+    }
+
+    private fun awaitSeededHomeOrThrow(device: UiDevice, timeoutMillis: Long) {
         val deadline = SystemClock.uptimeMillis() + timeoutMillis
         while (SystemClock.uptimeMillis() < deadline) {
             if (isSeededHomeVisible(device)) return
@@ -76,6 +97,7 @@ internal object BenchmarkLibrarySeed {
             val output = device.executeShellCommand(
                 "pm grant ${BenchmarkTarget.PACKAGE_NAME} $permission",
             )
+            actionTrail += "pm grant $permission -> ${output.trim()}"
             check(!output.contains("Exception") && !output.contains("Error")) {
                 "授予 $permission 失败：$output"
             }
@@ -87,6 +109,7 @@ internal object BenchmarkLibrarySeed {
         val output = device.executeShellCommand(
             "am start -W -n ${BenchmarkTarget.PACKAGE_NAME}/.MainActivity",
         )
+        actionTrail += "am start -> ${output.trim().lineSequence().take(8).joinToString(" | ")}"
         check(!output.contains("Error")) { "启动被测应用失败：$output" }
     }
 
@@ -119,6 +142,10 @@ internal object BenchmarkLibrarySeed {
     }
 
     private fun enterSeedMediaDirectory(device: UiDevice) {
+        // 上次失败可能把浏览路径持久化在 Music，已在种子目录时不再点击避免误触当前文件夹卡片。
+        if (awaitDescriptionContains(device, BenchmarkTarget.SEED_FOLDER_PREFIX, ALREADY_INSIDE_TIMEOUT_MILLIS) != null) {
+            return
+        }
         val musicRow = awaitAnyTextObject(
             device,
             listOf(BenchmarkTarget.SEED_MEDIA_DIRECTORY),
@@ -131,17 +158,27 @@ internal object BenchmarkLibrarySeed {
 
     private fun selectSeedFolders(device: UiDevice) {
         seedFolderNames().forEach { name ->
-            val checkbox = findSeedFolderCheckbox(device, name)
+            val toggle = findSeedFolderToggle(device, name)
                 ?: error("导入页未找到 $name 的选择框")
-            clickObject(device, checkbox)
+            if (toggle.isChecked) {
+                actionTrail += "skip $name already checked"
+                return@forEach
+            }
+            actionTrail += "select $name"
+            clickObject(device, toggle)
             awaitChecked(device, name)
         }
     }
 
-    private fun findSeedFolderCheckbox(device: UiDevice, name: String): UiObject2? {
+    private fun findSeedFolderToggle(device: UiDevice, name: String): UiObject2? {
         val selector = By.descContains(name)
         repeat(MAX_SCROLL_ATTEMPTS) {
-            device.findObject(selector)?.let { return it }
+            val label = device.findObject(selector)
+            if (label != null) {
+                val toggle = runCatching { checkableAncestor(label) }.getOrNull()
+                if (toggle != null) return toggle
+                error("$name 语义节点存在但未找到可勾选父节点：label=${describeNode(label)} parent=${describeNode(runCatching { label.parent }.getOrNull())}")
+            }
             // 用 drag 而非 swipe：drag 抬手前停顿，不触发惯性 fling，避免跳过中间待选文件夹。
             device.drag(
                 device.displayWidth / 2,
@@ -152,24 +189,84 @@ internal object BenchmarkLibrarySeed {
             )
             SystemClock.sleep(SCROLL_SETTLE_MILLIS)
         }
-        return device.findObject(selector)
+        return null
+    }
+
+    /** Compose 的无障碍树把 contentDescription 放在子节点，checkable/checked 挂在父节点。 */
+    private fun checkableAncestor(node: UiObject2): UiObject2? {
+        if (node.isCheckable) return node
+        val parent = node.parent ?: return null
+        return parent.takeIf { it.isCheckable }
     }
 
     private fun awaitChecked(device: UiDevice, name: String) {
+        val selector = By.descContains(name)
         val deadline = SystemClock.uptimeMillis() + CHECKED_TIMEOUT_MILLIS
         while (SystemClock.uptimeMillis() < deadline) {
-            if (device.findObject(By.descContains(name))?.isChecked == true) return
+            if (resolveToggle(device, selector)?.isChecked == true) return
             SystemClock.sleep(POLL_INTERVAL_MILLIS)
         }
-        error("$name 选择框点击后未进入选中态")
+        val label = device.findObject(selector)
+        val toggle = runCatching { label?.let { checkableAncestor(it) } }.getOrNull()
+        error(
+            "$name 选择框点击后未进入选中态；label=${describeNode(label)} toggle=${describeNode(toggle)}",
+        )
+    }
+
+    private fun resolveToggle(device: UiDevice, selector: BySelector): UiObject2? =
+        runCatching {
+            device.findObject(selector)?.let { checkableAncestor(it) }
+        }.getOrNull()
+
+    private fun describeNode(node: UiObject2?): String {
+        if (node == null) return "null"
+        return runCatching {
+            "visibleBounds=${node.visibleBounds} center=${node.visibleCenter} " +
+                "desc=${node.contentDescription} text=${node.text} " +
+                "checkable=${node.isCheckable} checked=${node.isChecked} " +
+                "clickable=${node.isClickable} enabled=${node.isEnabled}"
+        }.getOrElse { "unavailable($it)" }
     }
 
     private fun confirmImport(device: UiDevice) {
         val button = awaitAnyTextObject(device, IMPORT_TO_LIBRARY_TEXTS, HOME_TIMEOUT_MILLIS)
             ?: error("导入页未找到导入到媒体库按钮")
         clickObject(device, button)
-        awaitSeededHome(device, IMPORT_TIMEOUT_MILLIS)
+        awaitSeededHomeOrThrow(device, IMPORT_TIMEOUT_MILLIS)
     }
+
+    private fun collectDiagnostics(device: UiDevice): String = buildString {
+        appendLine("=== BenchmarkLibrarySeed diagnostics ===")
+        appendLine("actions:")
+        actionTrail.forEach { appendLine("  $it") }
+        appendLine("currentFocus: ${shellMatch(device, "dumpsys window", listOf("mCurrentFocus", "mFocusedApp"))}")
+        appendLine(
+            "resumed: ${
+                shellMatch(
+                    device,
+                    "dumpsys activity activities",
+                    listOf("ResumedActivity", "topResumedActivity"),
+                )
+            }",
+        )
+        appendLine("hierarchy:")
+        appendLine(
+            runCatching {
+                val output = java.io.ByteArrayOutputStream()
+                device.dumpWindowHierarchy(output)
+                output.toString(Charsets.UTF_8.name())
+            }.getOrElse { "dumpWindowHierarchy failed: $it" },
+        )
+    }
+
+    private fun shellMatch(device: UiDevice, command: String, needles: List<String>): String =
+        runCatching {
+            device.executeShellCommand(command)
+                .lineSequence()
+                .filter { line -> needles.any { needle -> line.contains(needle) } }
+                .take(10)
+                .joinToString(" | ")
+        }.getOrElse { "failed: $it" }
 
     private fun awaitAnyTextObject(
         device: UiDevice,
@@ -216,7 +313,10 @@ internal object BenchmarkLibrarySeed {
 
     private fun clickObject(device: UiDevice, target: UiObject2) {
         val center = target.visibleCenter
-        check(device.click(center.x, center.y)) { "注入点击失败：${target.contentDescription ?: target.text}" }
+        val description = describeNode(target)
+        val clicked = device.click(center.x, center.y)
+        actionTrail += "click $description at=(${center.x},${center.y}) result=$clicked"
+        check(clicked) { "注入点击失败：${target.contentDescription ?: target.text}" }
     }
 
     private fun seedFolderNames(): List<String> = List(BenchmarkTarget.SEED_FOLDER_COUNT) { index ->
