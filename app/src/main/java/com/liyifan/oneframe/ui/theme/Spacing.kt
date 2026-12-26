@@ -135,8 +135,11 @@ object AppSize {
     /** 骨架占位条相对文本行高的行高收窄量（4dp）。 */
     val SkeletonBarVerticalInset: Dp = 4.dp
 
-    /** 骨架占位条最小高度（8dp）。 */
+    /** 骨架占位条最小高度与滚动内容底部渐隐高度（8dp）。 */
     val SkeletonBarMinHeight: Dp = 8.dp
+
+    /** 滚动内容底部渐隐提示高度（32dp）。 */
+    val ScrollHintFadeHeight: Dp = 32.dp
 }
 
 /**

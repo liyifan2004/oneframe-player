@@ -178,10 +178,15 @@ object MediaOverlayTokens {
     val CardProgressTrack = Color(CARD_PROGRESS_TRACK_COLOR)
 
     /**
-     * 播放器常驻细进度条轨道：12% 白，叠在暗画面与 letterbox 黑边上清晰可辨；
-     * 已播填充仍为纯白，展开后过渡到 ScrubTrack。
+     * 播放器常驻细进度条轨道：38% 白，在纯黑 letterbox 与 #0F0E0D 暗画面上均 ≥3:1；
+     * 已播填充为纯白，展开后过渡到 ScrubTrack。
      */
-    val ProgressCollapsedTrack = Color.White.copy(alpha = 0.12f)
+    val ProgressCollapsedTrack = Color.White.copy(alpha = 0.38f)
+
+    /**
+     * 播放器常驻细进度条缓冲段：72% 白，叠在未播轨道上同步提亮，与纯白已播段保持层级可辨。
+     */
+    val ProgressCollapsedBuffered = Color.White.copy(alpha = 0.72f)
 
     /**
      * 视频进度条深色底轨：38% 白，叠在最亮白帧 + 最低 78% 黑底栏遮罩合成底（#383838）上

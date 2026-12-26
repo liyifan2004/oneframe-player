@@ -81,7 +81,7 @@ class PlayerOverlayContrastTest {
     }
 
     @Test
-    fun top_bar_scrim_keeps_exit_fullscreen_icon_readable_on_bright_frame() {
+    fun top_bar_scrim_keeps_exit_fullscreen_icon_readable_on_pure_white_frame() {
         val stops = MediaOverlayTokens.TopBarScrimStops
         val heightDp = AppPlayerLayout.topBarScrimHeight.value
         fun scrimAlphaAt(heightFraction: Float): Float {
@@ -92,11 +92,11 @@ class PlayerOverlayContrastTest {
             val progress = (clamped - lower.first) / (upper.first - lower.first)
             return lower.second + (upper.second - lower.second) * progress
         }
-        // 状态栏 24dp + A1 按钮行 48dp：图标区域覆盖 24–72dp，最底部 72dp 为最坏点。
-        val iconRegionDp = listOf(24f, 48f, 60f, 72f)
-        iconRegionDp.forEach { yDp ->
-            val alpha = scrimAlphaAt(yDp / heightDp)
-            val backdrop = blackScrimOver(Color.White, alpha)
+        // 纯白帧 #FFFFFF 上，状态栏 24dp + A1 按钮行 48dp：图标区域覆盖 24–72dp，逐 dp 断言最坏点。
+        val whiteFrame = Color.White
+        (24..72).forEach { yDp ->
+            val alpha = scrimAlphaAt(yDp.toFloat() / heightDp)
+            val backdrop = blackScrimOver(whiteFrame, alpha)
             val icon = overlayColor(
                 MediaOverlayTokens.OverlayTextPrimary,
                 MediaOverlayTokens.overlayText.alpha,
@@ -104,7 +104,7 @@ class PlayerOverlayContrastTest {
             )
             val ratio = contrast(icon, backdrop)
             assertTrue(
-                "亮画面上退出全屏图标 y=${yDp}dp 对比 ${"%.2f".format(ratio)} < 3",
+                "纯白帧退出全屏图标 y=${yDp}dp 对比 ${"%.2f".format(ratio)} < 3",
                 ratio >= 3.0,
             )
         }
