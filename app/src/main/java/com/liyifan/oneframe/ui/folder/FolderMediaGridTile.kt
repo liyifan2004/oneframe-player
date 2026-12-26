@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn/fadeOut、slideInVertically/slideOutVertically）、foundation（ExperimentalFoundationApi、combinedClickable、border、interaction.MutableInteractionSource、Arrangement、FlowRow、布局）、Material3（Text、MaterialTheme shapes）、runtime（mutableStateOf/remember）、platform.LocalDensity、semantics（Role/selected）、ui.res.stringResource 与 R.string.folder_* 资源、ui.components（AppMediaCard、MediaTagChips、WatchStatusBadge、interactivePointerIcon、rememberTelevisionDevice、rememberTelevisionOrKeyboardInput、LocalAppHaptics、HapticTier）与 ui.components.tv（TvMediaCard、shouldUseTvComponents）、ui.theme（AppSpacing/Motion/AppTextStyles/appDesignPalette/AppComponentTokens/AppRadii/rememberAppFocusIndicationForShape）、data.MediaItemEntity 与 progressFraction、domain.TagSummary；依赖同包 FOLDER_GRID_CARD_ASPECT_RATIO、FolderMediaActionsMenu、SelectionMarker、MediaMoreActionsButton、FavoriteToggleButton、MediaMetaText
+[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn/fadeOut、slideInVertically/slideOutVertically）、foundation（ExperimentalFoundationApi、combinedClickable、border、background、interaction.MutableInteractionSource、Arrangement、FlowRow、布局）、Material3（Text、MaterialTheme shapes）、runtime（mutableStateOf/remember）、platform.LocalDensity、semantics（Role/selected）、ui（draw.clip、res.stringResource 与 R.string.folder_* 资源）、ui.components（AppMediaCard、MediaTagChips、WatchStatusBadge、interactivePointerIcon、rememberTelevisionDevice、rememberTelevisionOrKeyboardInput、LocalAppHaptics、HapticTier）与 ui.components.tv（TvMediaCard、shouldUseTvComponents）、ui.theme（AppIconSize、AppSpacing、Motion、AppTextStyles、appDesignPalette、AppComponentTokens、AppRadii、MediaOverlayTokens、rememberAppFocusIndicationForShape）、data.MediaItemEntity 与 progressFraction、domain（MediaType、TagSummary）；依赖同包 FOLDER_GRID_CARD_ASPECT_RATIO、FolderMediaActionsMenu、SelectionMarker、MediaMoreActionsButton、FavoriteToggleButton、MediaMetaText
 [OUTPUT]: 导出 internal MediaGridTile（目录媒体网格卡，经共享 AppMediaCard 渲染缩略图、时长角标、续播进度条、高亮标题与相对路径/元信息槽；TV 设备经 ui.components.tv.TvMediaCard 承载同一内容与底部操作行；新增可选 modifier 参数由列表项动画传入）
-[POS]: ui/folder 的媒体网格卡视觉层。整卡在手机/平板路径 combinedClickable 声明 Role.Button 并经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.medium) 接入共享焦点环（TV 与键盘只留焦点环，不放大）并经 interactivePointerIcon 显示桌面手型指针，点击触发 TAP 或选择切换 SELECT 触觉、长按触发 TAP 或选择切换 SELECT 触觉；TV 设备经 shouldUseTvComponents(rememberTelevisionDevice()) 分流到 ui/components/tv/TvMediaCard（保留点击/长按标签、选中语义与收藏/更多操作行）。媒体缩略图与文件夹封面共用 FOLDER_GRID_CARD_ASPECT_RATIO（16:10）；非多选态在卡片底栏始终显示可见的 48dp 更多操作按钮（触屏仅此按钮，TV/键盘输入另加左置收藏星标，顺序为星标在左、更多在右，间距 AppSpacing.controlGap 8dp，与列表行尾口径一致），底栏与选中边框、缩略图左上选中标记载体经 Motion.Enter / Motion.Exit 淡入淡出并以 Motion.shortSpring<IntOffset>()/Motion.microSpring<IntOffset>() 位移进出，多选态隐藏底栏；选中态叠加 accent 边框与选中标记，常态无边框；缩略图、时长角标、续播进度条、高亮标题（AppTextStyles.item）与相对路径/元信息槽委托共享 AppMediaCard 渲染，观看状态徽标或选中标记经缩略图左上叠加槽挂载，标题下方以单个 FlowRow 短信息块把类型元信息与非多选态标签芯片就近成组展示；长按与按钮菜单经共享 FolderMediaActionsMenu（含 onPlaybackHistory 播放记录入口）统一 AppDropdownMenuItem 并在关闭后归还实际触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；不持有业务状态。
+[POS]: ui/folder 的媒体网格卡视觉层。整卡在手机/平板路径 combinedClickable 声明 Role.Button 并经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.medium) 接入共享焦点环（TV 与键盘只留焦点环，不放大）并经 interactivePointerIcon 显示桌面手型指针，点击触发 TAP 或选择切换 SELECT 触觉、长按触发 TAP 或选择切换 SELECT 触觉；TV 设备经 shouldUseTvComponents(rememberTelevisionDevice()) 分流到 ui/components/tv/TvMediaCard（保留点击/长按标签、选中语义与收藏/更多操作行）。媒体缩略图与文件夹封面共用 FOLDER_GRID_CARD_ASPECT_RATIO（16:10）；非多选态在封面右上角（Alignment.TopEnd、Spacing.s8 内边距）叠加更多操作按钮（触屏仅此按钮，TV/键盘输入另加左置收藏星标，顺序为星标在左、更多在右，间距 AppSpacing.controlGap 8dp），卡片外列不预留底部操作条，视频封面时更多按钮衬 40dp scrimSoft 圆形底并取 overlayTextPrimary 图标色、非视频取 textSecondary；右上叠加层与选中边框、缩略图左上选中标记载体经 Motion.Enter / Motion.Exit 淡入淡出并以 Motion.shortSpring<IntOffset>()/Motion.microSpring<IntOffset>() 位移进出，多选态隐藏右上叠加层；选中态叠加 accent 边框与选中标记，常态无边框；缩略图、时长角标、续播进度条、高亮标题（AppTextStyles.item）与相对路径/元信息槽委托共享 AppMediaCard 渲染，观看状态徽标或选中标记经缩略图左上叠加槽挂载，标题下方以单个 FlowRow 短信息块把类型元信息与非多选态标签芯片就近成组展示；长按与按钮菜单经共享 FolderMediaActionsMenu（含 onPlaybackHistory 播放记录入口）统一 AppDropdownMenuItem 并在关闭后归还实际触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,11 +24,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.IntOffset
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.progressFraction
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppMediaCard
 import com.liyifan.oneframe.ui.components.HapticTier
@@ -61,8 +63,11 @@ import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.tv.TvMediaCard
 import com.liyifan.oneframe.ui.components.tv.shouldUseTvComponents
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
@@ -110,6 +115,11 @@ internal fun MediaGridTile(
     val rowMenuTriggerRequester = remember { FocusRequester() }
     val moreButtonRequester = remember { FocusRequester() }
     val useTvComponents = shouldUseTvComponents(rememberTelevisionDevice())
+    val hasCover = item.mediaType == MediaType.VIDEO
+    val openMoreMenu: () -> Unit = {
+        menuOpenedFromButton = true
+        menuExpanded = true
+    }
     val thumbnailOverlay: @Composable BoxScope.() -> Unit = {
         AnimatedVisibility(
             visible = isSelectionMode,
@@ -232,9 +242,6 @@ internal fun MediaGridTile(
                     subtitle = subtitleContent,
                     meta = metaContent,
                 )
-                if (!isSelectionMode) {
-                    Spacer(Modifier.height(AppComponentTokens.TouchTarget))
-                }
             }
         }
         if (!useTvComponents) {
@@ -254,8 +261,8 @@ internal fun MediaGridTile(
         AnimatedVisibility(
             visible = !isSelectionMode,
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(horizontal = Spacing.s4),
+                .align(Alignment.TopEnd)
+                .padding(Spacing.s8),
             enter = fadeIn(animationSpec = Motion.Enter.spec) +
                 slideInVertically(animationSpec = Motion.shortSpring<IntOffset>()) { enterOffsetY },
             exit = fadeOut(animationSpec = Motion.Exit.spec) +
@@ -272,14 +279,29 @@ internal fun MediaGridTile(
                         onClick = onToggleFavorite,
                     )
                 }
-                MediaMoreActionsButton(
-                    title = item.title,
-                    onClick = {
-                        menuOpenedFromButton = true
-                        menuExpanded = true
-                    },
-                    focusRequester = moreButtonRequester,
-                )
+                if (hasCover) {
+                    Box(
+                        modifier = Modifier
+                            .size(AppIconSize.s40)
+                            .clip(AppRadii.pill)
+                            .background(MediaOverlayTokens.scrimSoft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MediaMoreActionsButton(
+                            title = item.title,
+                            onClick = openMoreMenu,
+                            focusRequester = moreButtonRequester,
+                            tint = MediaOverlayTokens.OverlayTextPrimary,
+                        )
+                    }
+                } else {
+                    MediaMoreActionsButton(
+                        title = item.title,
+                        onClick = openMoreMenu,
+                        focusRequester = moreButtonRequester,
+                        tint = appDesignPalette.textSecondary,
+                    )
+                }
             }
         }
         val menuReturnRequester = if (menuOpenedFromButton) {

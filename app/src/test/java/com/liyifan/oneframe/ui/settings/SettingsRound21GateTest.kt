@@ -283,11 +283,14 @@ class SettingsRound21GateTest {
         val borderSection = doc.substringAfter("## 5. 描边与投影")
             .substringBefore("## 6.")
         assertTrue(
-            "静态容器不描边不投影，borderHairline 只用于分隔线、弱边界与可点击卡片例外",
+            "静态容器与内容卡片不描边不投影，可点击 AppCard 保留边界例外，borderHairline 只用于分隔线、弱边界与控件边界",
             borderSection.contains(
-                "| 静态容器 | 内容卡片、列表容器、弹层、页面区块不描边、不投影，靠留白与 `surfaceSunken` 区分。 |",
+                "| 静态容器 | 静态卡片、列表容器、页面区块不描边、不投影，靠留白与 `surface` 或 `surfaceSunken` 底色区分。 |",
             ) &&
-                borderSection.contains("| 可点击卡片例外 | 可点击卡片用 1dp `borderHairline`") &&
+                borderSection.contains(
+                    "| 内容卡片 | 文件夹卡、子文件夹卡与媒体卡不描边、不投影，统一用 `surface` 底色与留白区分；可点击卡片经按压缩放、触觉与标题文字标识可点击性。 |",
+                ) &&
+                borderSection.contains("| 可点击卡片例外 | 可点击 `AppCard` 用 1dp `borderHairline`") &&
                 borderSection.contains("| 列表分隔线 | 仅同组条目之间使用 1dp `borderHairline`"),
         )
     }

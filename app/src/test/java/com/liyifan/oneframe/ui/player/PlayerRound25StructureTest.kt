@@ -372,14 +372,7 @@ class PlayerRound25StructureTest {
                 icons.contains("M16 9l6 6") &&
                 icons.contains("M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587"),
         )
-        assertTrue(
-            "VolumeX 复用统一 24dp/1.5dp 圆角描边构造器",
-            icons.contains("defaultWidth = 24.dp") &&
-                icons.contains("defaultHeight = 24.dp") &&
-                icons.contains("strokeLineWidth = 1.5f") &&
-                icons.contains("StrokeCap.Round") &&
-                icons.contains("StrokeJoin.Round"),
-        )
+        assertVolumeXLucideStrokeBuilder(icons)
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
             "键盘静音与音量归零 HUD 使用 VolumeX，未静音仍用 VolumeUp",
@@ -410,5 +403,17 @@ class PlayerRound25StructureTest {
         val en = File(resDir, "values-en/strings_player.xml").readText(Charsets.UTF_8)
         assertTrue("中文静音 HUD 文案资源缺失", zh.contains("name=\"player_hud_muted\""))
         assertTrue("英文静音 HUD 文案资源缺失", en.contains("name=\"player_hud_muted\""))
+    }
+
+    private fun assertVolumeXLucideStrokeBuilder(icons: String) {
+        assertTrue(
+            "VolumeX 复用统一 24dp/1.5dp 圆角描边构造器",
+            icons.contains("defaultWidth = 24.dp") &&
+                icons.contains("defaultHeight = 24.dp") &&
+                icons.contains("internal const val APP_ICON_STROKE_WIDTH: Float = 1.5f") &&
+                icons.contains("strokeLineWidth = APP_ICON_STROKE_WIDTH") &&
+                icons.contains("StrokeCap.Round") &&
+                icons.contains("StrokeJoin.Round"),
+        )
     }
 }

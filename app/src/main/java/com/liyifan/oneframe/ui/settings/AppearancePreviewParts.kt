@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、border、布局 Arrangement/Box/Column/Row/fillMaxWidth/height/heightIn/padding/size、shape.RoundedCornerShape）、Material3（Icon、MaterialTheme、Text）、runtime.Composable、ui（Alignment、Modifier、draw.clip、res.stringResource、semantics.clearAndSetSemantics、text.style.TextOverflow）与 R.string 的 appearance_preview_action、appearance_preview_chip 资源；依赖 ui.theme（AppComponentTokens、AppDesignPalette、AppIconSize、AppIcons、AppRadii、AppSize、AppTextStyles、AppThemePreviewTokens、Spacing、appDesignPalette）
-[OUTPUT]: 导出 internal 迷你样张绘制部件 AccentMiniPreview、PreviewSwitch、PreviewActionButton、PreviewProgressBar、PreviewSelectedChip 与 AppearanceSelectedBadge，全部按传入或当前主题色板绘制
+[OUTPUT]: 导出 internal 迷你样张绘制部件 AccentMiniPreview、PreviewSwitch、PreviewActionButton、PreviewProgressBar、PreviewSelectedChip 与 AppearanceSelectedBadge，全部按传入或当前主题色板绘制（PreviewActionButton 中性实底、PreviewSelectedChip 与 AccentMiniPreview 芯片中性描边、AccentMiniPreview 播放按钮与进度条用传入强调色）
 [POS]: ui/settings 的外观选择器绘制部件层，与 SettingsThemeSection.kt 同属外观选择器。AppearancePreviewCard 与 AccentCard 组合这里的开关、按钮、进度条、芯片、迷你样张与选中徽标；只负责视觉绘制，不持有状态、不响应点击。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -43,7 +43,7 @@ import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 private const val PREVIEW_PROGRESS_FRACTION: Float = 0.62f
 
-/** 强调色色卡内的迷你样张：主按钮、进度条与芯片均使用该强调色在当前模式下的色板。 */
+/** 强调色色卡内的迷你样张：主按钮与进度条使用传入色板的强调色，芯片为中性描边与中性文字。 */
 @Composable
 internal fun AccentMiniPreview(palette: AppDesignPalette) {
     val previewShape = MaterialTheme.shapes.small
@@ -80,15 +80,15 @@ internal fun AccentMiniPreview(palette: AppDesignPalette) {
                 .fillMaxWidth()
                 .heightIn(min = AppThemePreviewTokens.swatchHeight)
                 .clip(chipShape)
-                .background(palette.accentSoft)
-                .border(AppComponentTokens.HairlineWidth, palette.accent, chipShape)
+                .background(palette.surface)
+                .border(AppComponentTokens.HairlineWidth, palette.borderControl, chipShape)
                 .padding(horizontal = Spacing.s4),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = stringResource(R.string.appearance_preview_chip),
                 style = AppTextStyles.micro,
-                color = palette.onAccentSoft,
+                color = palette.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -121,14 +121,14 @@ internal fun PreviewActionButton(palette: AppDesignPalette) {
         modifier = Modifier
             .heightIn(min = AppThemePreviewTokens.swatchHeight)
             .clip(MaterialTheme.shapes.small)
-            .background(palette.accent)
+            .background(palette.surfaceSunken)
             .padding(horizontal = Spacing.s12),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = stringResource(R.string.appearance_preview_action),
             style = AppTextStyles.micro,
-            color = palette.onAccent,
+            color = palette.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -162,8 +162,8 @@ internal fun PreviewSelectedChip(palette: AppDesignPalette) {
         modifier = Modifier
             .heightIn(min = AppThemePreviewTokens.swatchHeight)
             .clip(chipShape)
-            .background(palette.accentSoft)
-            .border(AppComponentTokens.HairlineWidth, palette.accent, chipShape)
+            .background(palette.surface)
+            .border(AppComponentTokens.HairlineWidth, palette.borderControl, chipShape)
             .padding(horizontal = Spacing.s8),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppComponentTokens.BadgeContentGap),
@@ -171,13 +171,13 @@ internal fun PreviewSelectedChip(palette: AppDesignPalette) {
         Icon(
             imageVector = AppIcons.Check,
             contentDescription = null,
-            tint = palette.onAccentSoft,
+            tint = palette.textSecondary,
             modifier = Modifier.size(AppIconSize.s12),
         )
         Text(
             text = stringResource(R.string.appearance_preview_chip),
             style = AppTextStyles.micro,
-            color = palette.onAccentSoft,
+            color = palette.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

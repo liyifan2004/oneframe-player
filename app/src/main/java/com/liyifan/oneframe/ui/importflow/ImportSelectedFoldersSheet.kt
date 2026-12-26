@@ -99,7 +99,7 @@ internal fun SelectedFoldersSheetContent(
         Text(
             text = stringResource(R.string.import_close),
             style = AppTextStyles.label,
-            color = palette.accent,
+            color = palette.textSecondary,
         )
     }
 }
@@ -139,7 +139,7 @@ private fun SelectedFolderSheetRow(
             Text(
                 text = stringResource(R.string.import_selected_folder_remove),
                 style = AppTextStyles.label,
-                color = if (enabled) palette.accent else palette.textTertiary,
+                color = if (enabled) palette.textSecondary else palette.textTertiary,
             )
         }
     }

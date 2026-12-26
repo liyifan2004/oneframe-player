@@ -2,7 +2,7 @@ module: test/ui/navigation/
 level: L2
 parent: ../CLAUDE.md
 members:
-  RootTabShellGateTest.kt: 页签骨架门禁（四个页签共用 RootTabShell、媒体库页签 AppIcons.Library、导航项自绘无 Material3 导航项与 ripple、底栏无顶部描边、AppTextStyles.micro 标签与 4dp accent 圆点选中态、SELECT 触觉与无 tvFocusScale、页签根路由仅淡入淡出无纵向位移、AppNavHost 转场使用 Motion.Enter/Exit 无 tween 与缩放、底栏安全区与页签切换状态保存恢复，8 个用例）
+  RootTabShellGateTest.kt: 页签骨架门禁（四个页签共用 RootTabShell、媒体库页签 AppIcons.Library、导航项自绘无 Material3 导航项与 ripple、底栏无顶部描边、AppTextStyles.micro 标签与图标背后 surfaceSunken 中性胶囊选中态（底栏 64dp/侧栏 56dp 宽、32dp 高、距底 ≥16dp）、中性按压覆盖层、SELECT 触觉与无 tvFocusScale、页签根路由仅淡入淡出无纵向位移、AppNavHost 转场使用 Motion.Enter/Exit 无 tween 与缩放、底栏安全区、中性胶囊指示与 16dp 距底校验、页签切换状态保存恢复，10 个用例）
   PlayerNavigationPolicyTest.kt: 导航栈策略与结构门禁（播放页打开目录按 folderId 与路径双匹配回退复用否则替换、播放器目标导航 IGNORE/POP_TO_EXISTING_PLAYER/REPLACE_CURRENT_PLAYER/NAVIGATE_NEW 决策、播放器导航读取完整返回栈 visibleEntries.value 按返回栈含 FOLDER 保留目录下层栈的 resolvePlayerNavigationPopUpTo 规则、Folder 深链在返回栈任意位置存在 PLAYER 时按 resolveShouldStopPlaybackForFolderDeepLink(backStackRoutes, target) 停播且 AppNavHost 落盘进度/清睡眠定时/停引擎与前台服务、继续观看快捷方式复用 navigateToPlayerTarget 与 resolveObservedEngineMediaId、AppNavHost 目录-播放器返回栈与 savedStateHandle 路径读取，7 个用例）
   MainActivityIntentPolicyTest.kt: MainActivity 带 savedInstanceState 重建的入口 Intent 指纹策略纯 JVM 测试（已消费旧载荷/空指纹跳过，新分享/深链/快捷方式按指纹不同处理，3 个用例）
   ImportCompletionPolicyTest.kt: 导入完成返回首页纯规则与 AppNavHost 结构门禁（来自首页复用上一首页条目 popBackStack，来自快捷方式等非首页路径 popBackStack 到 HOME 或导航首页并把汇总/来源写入首页 savedStateHandle，2 个用例）

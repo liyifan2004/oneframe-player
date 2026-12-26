@@ -1,13 +1,12 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、background、layout）、Material3（Icon、Text）、ui.platform.LocalDensity、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 FolderSummary 与 HomeHeroCard.ContinueHeroCard；依赖 ui.components（AppButton、AppButtonOptions、AppButtonVariant、AppIconButton、AppIconButtonOptions、EmptyState、FolderCoverMosaic、AppSpinner、AppSpinnerDefaults、AppDropdownMenu、AppDropdownMenuItem、AppClickableSurface、rememberTelevisionDevice）与 ui.components.tv（TvFolderCard、shouldUseTvComponents）、ui.theme（appDesignPalette、AppSpacing、AppHomeLayout、AppLayout、AppRadii、AppComponentTokens、MediaOverlayTokens、AppIconSize、AppIcons、AppTextStyles、tabular）、domain（FolderCover、MediaType、MediaScanProgress、FolderAliasPolicy、ImportedFolderOrganizationPolicy、ScreenLayoutPolicy、ScreenWidthClass）
+[INPUT]: 依赖 Compose foundation（background、layout）、Material3（Icon、Text）、ui.platform.LocalDensity、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 FolderSummary 与 HomeHeroCard.ContinueHeroCard；依赖 ui.components（AppButton、AppButtonOptions、AppButtonVariant、AppIconButton、AppIconButtonOptions、EmptyState、FolderCoverMosaic、AppSpinner、AppSpinnerDefaults、AppDropdownMenu、AppDropdownMenuItem、AppClickableSurface、rememberTelevisionDevice）与 ui.components.tv（TvFolderCard、shouldUseTvComponents）、ui.theme（appDesignPalette、AppSpacing、AppHomeLayout、AppLayout、AppRadii、MediaOverlayTokens、AppIconSize、AppIcons、AppTextStyles、tabular）、domain（FolderCover、MediaType、MediaScanProgress、FolderAliasPolicy、ImportedFolderOrganizationPolicy、ScreenLayoutPolicy、ScreenWidthClass）
 [OUTPUT]: 导出 internal 可组合 FolderTile、FolderGroupHeader、EmptyHome 与 folderTileFooterMaxLines、WIDE_HERO_ASPECT_RATIO、shouldUseWideHeroLayout、wideHeroMinHeight、heroProgressStacksVertically 纯规则
-[POS]: ui/home 的文件夹卡片与首页空态展示层。FolderTile 以 1dp borderHairline 描边、surface 底色与 AppRadii.card 圆角卡展示 16:9（宽屏 2.8:1）由 FolderCoverMosaic 渲染的文件夹封面（FolderSummary.coverItems 映射为 FolderCover，生成封面以显示名为种子）、item 字阶单行标题与按字体倍率决定行数的 caption 字阶页脚（扫描中显示进行中文案与 accent 文字），更多按钮为整卡同级叠加节点 AppIconButton（必填 hint 为文件夹操作说明，有视频封面时在其后衬 scrimSoft 圆形底并取 overlayTextPrimary 图标色）且菜单关闭后归还触发焦点；TV 设备经 shouldUseTvComponents(rememberTelevisionDevice()) 将该卡分流到 ui/components/tv/TvFolderCard 并保留打开文件夹标签与同一更多菜单，手机/平板保持 AppClickableSurface 路径；FolderGroupHeader 以留白与 AppTextStyles.heading 标题分级并在行尾放 AppButton Ghost 紧凑合并按钮并保留完整目标语义；EmptyHome 提供 AppButton Primary/Secondary 导入与播放网络媒体动作并限宽。续播 Hero 卡片 ContinueHeroCard 位于 HomeHeroCard.kt。
+[POS]: ui/home 的文件夹卡片与首页空态展示层。FolderTile 为无描边的 surface 底色 AppRadii.card 圆角卡，展示 16:9（宽屏 2.8:1）由 FolderCoverMosaic 渲染的文件夹封面（FolderSummary.coverItems 映射为 FolderCover，生成封面以显示名为种子）、item 字阶单行标题与按字体倍率决定行数的 caption 字阶页脚（扫描中显示进行中文案与 textSecondary 文字），更多按钮为整卡同级叠加节点 AppIconButton（必填 hint 为文件夹操作说明，有视频封面时在其后衬 scrimSoft 圆形底并取 overlayTextPrimary 图标色）且菜单关闭后归还触发焦点；TV 设备经 shouldUseTvComponents(rememberTelevisionDevice()) 将该卡分流到 ui/components/tv/TvFolderCard 并保留打开文件夹标签与同一更多菜单，手机/平板保持 AppClickableSurface 路径；FolderGroupHeader 以留白与 AppTextStyles.heading 标题分级并在行尾放 AppButton Ghost 紧凑合并按钮并保留完整目标语义；EmptyHome 提供 AppButton Primary/Secondary 导入与播放网络媒体动作并限宽。续播 Hero 卡片 ContinueHeroCard 位于 HomeHeroCard.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
 
 package com.liyifan.oneframe.ui.home
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,7 +64,6 @@ import com.liyifan.oneframe.ui.components.FolderCoverMosaic
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.tv.TvFolderCard
 import com.liyifan.oneframe.ui.components.tv.shouldUseTvComponents
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppHomeLayout
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -215,7 +213,7 @@ internal fun FolderTile(
                             Text(
                                 text = scanningProgressLabel,
                                 style = AppTextStyles.caption,
-                                color = palette.accent,
+                                color = palette.textSecondary,
                                 maxLines = footerMaxLines,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -238,7 +236,6 @@ internal fun FolderTile(
                 onClick = onClick,
                 shape = tileShape,
                 color = palette.surface,
-                border = BorderStroke(AppComponentTokens.CardBorderWidth, palette.borderHairline),
                 focusCornerRadius = AppRadii.card,
                 modifier = cardModifier.fillMaxWidth(),
             ) {
@@ -285,7 +282,7 @@ internal fun FolderTile(
                                 Text(
                                     text = scanningProgressLabel,
                                     style = AppTextStyles.caption,
-                                    color = palette.accent,
+                                    color = palette.textSecondary,
                                     maxLines = footerMaxLines,
                                     overflow = TextOverflow.Ellipsis,
                                 )

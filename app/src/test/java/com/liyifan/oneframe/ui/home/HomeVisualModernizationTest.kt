@@ -39,8 +39,8 @@ class HomeVisualModernizationTest {
         val code = codeOf("ui/home/HomeComponents.kt")
         val tile = functionBlock(code, "internal fun FolderTile(", "@Composable\ninternal fun FolderGroupHeader(")
         assertTrue(
-            "FolderTile 可点击卡片使用 1dp borderHairline 与 surface 底色",
-            tile.contains("border = BorderStroke(AppComponentTokens.CardBorderWidth, palette.borderHairline)") &&
+            "FolderTile 内容卡片无描边并用 surface 底色分层",
+            !tile.contains("border = BorderStroke(") &&
                 tile.contains("color = palette.surface"),
         )
         assertTrue(
@@ -202,9 +202,10 @@ class HomeVisualModernizationTest {
     fun clear_recently_played_uses_text_button_with_confirm_sheet() {
         val rails = codeOf("ui/home/HomeRails.kt")
         assertTrue(
-            "最近播放清空入口使用 AppButton Destructive 文字按钮变体",
-            rails.contains("AppButtonVariant.Destructive") &&
-                rails.contains("R.string.home_clear"),
+            "最近播放清空入口使用 AppButton Ghost 中性文字按钮",
+            rails.contains("AppButtonVariant.Ghost") &&
+                rails.contains("R.string.home_clear") &&
+                !rails.contains("AppButtonVariant.Destructive"),
         )
         val home = codeOf("ui/home/HomeScreen.kt")
         assertTrue(

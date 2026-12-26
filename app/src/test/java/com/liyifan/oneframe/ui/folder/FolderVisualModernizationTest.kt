@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt、ui/folder/FolderMediaGridTile.kt 与 ui/folder/FolderScreen.kt
-[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡 borderHairline 描边、统一 shapes.medium 圆角、16:10 封面比例与 AppTextStyles 字阶、选中态 accent 边框经 Motion.Enter/Exit 过渡、目录顶栏排序/视图/筛选与进入多选经 FlowRow 换行并保持相邻间距、多按钮空态等宽全宽按钮与顶栏复数计数副标题、搜索块动态顶栏高度写入 AppTopBarObstruction 并重置，6 个用例）
-[POS]: test/ui/folder 的目录页视觉现代化源码门禁。锁定网格卡去常态描边改底色分层、圆角统一为 16dp，并锁定共享排序菜单、视图切换与筛选入口经 FlowRow 换行且保持 8dp 间距、目录搜索块实测高度写入 AppTopBarObstruction 供更新横幅避让。
+[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡无描边统一 surface 底色与 shapes.medium 圆角、16:10 封面比例与 AppTextStyles 字阶、选中态 accent 边框经 Motion.Enter/Exit 过渡、目录顶栏排序/视图/筛选与进入多选经 FlowRow 换行并保持相邻间距、多按钮空态等宽全宽按钮与顶栏复数计数副标题、搜索块动态顶栏高度写入 AppTopBarObstruction 并重置，6 个用例）
+[POS]: test/ui/folder 的目录页视觉现代化源码门禁。锁定网格卡无描边并统一 surface 底色与 16dp 圆角，并锁定共享排序菜单、视图切换与筛选入口经 FlowRow 换行且保持 8dp 间距、目录搜索块实测高度写入 AppTopBarObstruction 供更新横幅避让。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,8 +32,9 @@ class FolderVisualModernizationTest {
         assertTrue("应找到 SubfolderGridTile", start >= 0 && end > start)
         val tile = items.substring(start, end)
         assertTrue(
-            "子文件夹网格卡必须保留 borderHairline 发丝描边",
-            tile.contains("border = BorderStroke(AppComponentTokens.CardBorderWidth, appDesignPalette.borderHairline)"),
+            "子文件夹网格卡必须无描边并用 surface 底色分层",
+            !tile.contains("border = BorderStroke(") &&
+                tile.contains("color = appDesignPalette.surface"),
         )
         assertTrue(
             "子文件夹网格卡必须使用 shapes.medium 圆角与 surface 底色",

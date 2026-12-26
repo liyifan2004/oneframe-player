@@ -118,6 +118,21 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun desaturated_preview_accent_lowers_chroma_but_keeps_text_contrast() {
+        allCombos().forEach { combo ->
+            val palette = combo.palette
+            val preview = palette.desaturatedPreview()
+            val originalChroma = maxOf(palette.accent.red, palette.accent.green, palette.accent.blue) -
+                minOf(palette.accent.red, palette.accent.green, palette.accent.blue)
+            val previewChroma = maxOf(preview.accent.red, preview.accent.green, preview.accent.blue) -
+                minOf(preview.accent.red, preview.accent.green, preview.accent.blue)
+            assertTrue("${combo.label} desaturatedPreview 必须降低强调色彩度", previewChroma < originalChroma)
+            assertContrast("${combo.label} onAccent/desaturated accent", preview.onAccent, preview.accent, 4.5)
+            assertEquals("${combo.label} desaturatedPreview 其余 token 保持不变", palette.surface, preview.surface)
+        }
+    }
+
+    @Test
     fun accent_foreground_and_non_text_controls_meet_contrast() {
         allCombos().forEach { combo ->
             val palette = combo.palette
