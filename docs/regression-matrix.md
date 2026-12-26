@@ -77,13 +77,13 @@ python3 scripts/ux-static-audit.py --check --budget path/to/budget.json
 - **模块**：`:macrobenchmark`（`macrobenchmark/`，`com.android.test`，`targetProjectPath = ":app"`）；被测变体为 `:app` 的 `benchmark` buildType（`initWith(release)` + debug 签名 + `isDebuggable = false` + `isProfileable = true`），复用 release 的 R8、资源精简与 Baseline Profile。
 - **用例与指标**：
   - 冷启动 `StartupBenchmark`：`StartupTimingMetric`（`timeToInitialDisplayMs` / `timeToFullDisplayMs`，即 startupTimeMs），对比 `CompilationMode.DEFAULT` 与 `CompilationMode.None()`。
-  - 首页滚动 `ScrollBenchmark`：`FrameTimingMetric`（`frameDurationCpuMs` / `frameOverrunMs`，即 frameTiming）；启动首页后经 UiAutomator 固定上滑 5 次，空媒体库也可运行。
+  - 首页滚动 `ScrollBenchmark`：`FrameTimingMetric`（`frameDurationCpuMs` / `frameOverrunMs`，即 frameTiming）；测量前由 `BenchmarkLibrarySeed` 写入 `Music/BenchNN` 静音 WAV 种子媒体并导入 32 个文件夹，启动首页等待种子文件夹就绪后经 UiAutomator 固定上滑 5 次，保证首页网格真实滚动渲染。
 - **运行命令**：
   ```bash
   ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest
   ```
   结果 JSON 输出到 `macrobenchmark/build/outputs/connected_android_test_additional_output/`。
-- **CI**：`.github/workflows/android-ci.yml` 的 `macrobenchmark` job 仅在 nightly `schedule` 与 `workflow_dispatch` 触发，在 API 34 模拟器上执行上述命令并上传 `macrobenchmark-reports` artifact（JSON 报告与测试报告）。模拟器仅验证可运行与相对回归，正式基线以真机为准。
+- **CI**：`.github/workflows/android-ci.yml` 的 `macrobenchmark` job 仅在 nightly `schedule` 与 `workflow_dispatch` 触发，在 API 34 模拟器上执行上述命令并上传 `macrobenchmark-reports` artifact（JSON 报告与测试报告）；首次失败后换新模拟器原样重试一次，两次都失败仍判失败。模拟器仅验证可运行与相对回归，正式基线以真机为准。
 - **基线记录**：指标说明、记录流程与空白基线表见 `docs/backlog/audits/benchmark-baseline.md`；首次实测由主流程或真机补填。
 
 ## 7. 覆盖率棘轮门禁（ENG-40）

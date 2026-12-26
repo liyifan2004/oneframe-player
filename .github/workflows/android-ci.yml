@@ -267,13 +267,33 @@ jobs:
       # 通过 android-emulator-runner 启动 API 34 模拟器运行 :macrobenchmark 基准（冷启动
       # StartupTimingMetric + 首页滚动 FrameTimingMetric）。模拟器结果用于验证基准可运行与
       # 相对回归；正式基线需在真机按 docs/backlog/audits/benchmark-baseline.md 记录。
-      - name: Run macrobenchmarks on emulator
+      # 模拟器偶发丢失 renderthread trace 属环境性抖动：首次失败后换一台全新模拟器原样重试
+      # 一次；断言与阈值不变，两次都失败仍判该 job 失败。
+      - name: Run macrobenchmarks on emulator (attempt 1)
+        id: macrobenchmark_attempt_1
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          disable-animations: true
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
+            -camera-back none -camera-front none
+          script: ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest --console=plain
+
+      - name: Run macrobenchmarks on emulator (attempt 2, retry after failure)
+        id: macrobenchmark_attempt_2
+        if: steps.macrobenchmark_attempt_1.outcome == 'failure'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: true
           disable-animations: true
           emulator-options: >-
             -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim

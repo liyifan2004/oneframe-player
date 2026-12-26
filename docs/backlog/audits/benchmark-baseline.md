@@ -11,8 +11,8 @@
   - `coldStartupBaselineProfile`：`CompilationMode.DEFAULT`，`StartupMode.COLD`，`StartupTimingMetric`；
   - `coldStartupNoCompilation`：`CompilationMode.None()`，`StartupMode.COLD`，`StartupTimingMetric`。
 - `ScrollBenchmark`：
-  - `homeScroll`：`CompilationMode.DEFAULT`，`StartupMode.WARM`，`FrameTimingMetric`；启动首页后经 UiAutomator 在屏幕中部固定上滑 5 次（每次 30 步）。
-- 数据前提：空媒体库即可运行；不依赖真实媒体文件、网络与运行时权限。
+  - `homeScroll`：`CompilationMode.DEFAULT`，`StartupMode.WARM`，`FrameTimingMetric`；测量前由 `BenchmarkLibrarySeed` 向 MediaStore 写入 32 个 `Music/BenchNN` 静音 WAV 种子媒体并经导入页导入为 32 个文件夹，启动首页等待种子文件夹就绪后经 UiAutomator 在屏幕中部固定上滑 5 次（每次 30 步）。
+- 数据前提：`StartupBenchmark` 空媒体库即可运行；`ScrollBenchmark` 的种子媒体与媒体读权限（`pm grant`）由 `BenchmarkLibrarySeed` 自动准备，不依赖真实媒体文件与网络。
 
 ## 指标
 
@@ -35,13 +35,13 @@
 ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=com.liyifan.oneframe.macrobenchmark.ScrollBenchmark
 
-# 可选：重置被测应用数据，确保首页为空库状态
+# 可选：重置被测应用数据；滚动基准会由 BenchmarkLibrarySeed 自动重新导入种子媒体库
 adb shell pm clear com.liyifan.oneframe
 ```
 
 - 结果 JSON 输出：`macrobenchmark/build/outputs/connected_android_test_additional_output/`（`benchmarkData-*.json`）。
 - 测试报告：`macrobenchmark/build/reports/androidTests/connected/` 与 `macrobenchmark/build/outputs/androidTest-results/connected/`。
-- CI：`.github/workflows/android-ci.yml` 的 `macrobenchmark` job 在 nightly `schedule` 与 `workflow_dispatch` 时于 API 34 模拟器运行并上传 `macrobenchmark-reports` artifact。模拟器结果用于验证基准可运行与相对回归；正式基线请在真机记录。
+- CI：`.github/workflows/android-ci.yml` 的 `macrobenchmark` job 在 nightly `schedule` 与 `workflow_dispatch` 时于 API 34 模拟器运行并上传 `macrobenchmark-reports` artifact；首次失败后换新模拟器原样重试一次，两次都失败仍判失败。模拟器结果用于验证基准可运行与相对回归；正式基线请在真机记录。
 
 ## 记录流程
 
