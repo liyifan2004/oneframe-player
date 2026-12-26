@@ -1,0 +1,7 @@
+--- dumpsys window displays ---
+    init=1080x2400 420dpi mMinSizeOfResizeableTaskDp=220 cur=1080x2400 app=1080x2400 rng=1080x1080-2400x2400
+      mCurrentRotation=ROTATION_0
+--- dumpsys activity requestedOrientation ---
+6:    topResumedActivity=ActivityRecord{185771375 u0 com.liyifan.oneframe/.MainActivity t6315}
+38:      requestedOrientation=SCREEN_ORIENTATION_SENSOR_PORTRAIT
+92:        requestedOrientation=SCREEN_ORIENTATION_NOSENSOR

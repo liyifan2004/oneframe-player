@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、Context、Configuration、Locale、androidx.test.core.app.ApplicationProvider、Compose runtime（Composable、CompositionLocalProvider、LocalContext/LocalConfiguration/LocalResources）、Compose foundation（Box、width、fillMaxWidth）、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、onNode、getUnclippedBoundsInRoot、assertIsDisplayed、performTouchInput、swipeLeft、longClick、SemanticsMatcher）、Compose ui SemanticsProperties、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、ui.player.PlayerBottomControlsLive 与测试规则 DebugVariantComposeUiRule、formatPlaybackSpeed、playerUtilityButtonDescription、R.string.player_* 资源与 JUnit RuleChain
-[OUTPUT]: 导出 PlayerUtilityButtonRowWidthTest（320dp/1.0×、320dp/1.5×、400dp/1.5× 下五个高频入口首屏可见且按队列/倍速/定时/锁定/音量顺序排列、每按钮热区 ≥48dp、滚动区内滑动后固定入口不位移、长按播放队列显示说明气泡，4 个用例）
-[POS]: test/ui/player 的底栏工具行窄屏与长按说明 Robolectric + Compose 渲染测试。经真实 PlayerBottomControlsLive 渲染固定首屏区与滚动区，按 getUnclippedBoundsInRoot 测量每个按钮宽高与排列顺序；滚动区存在时左滑验证固定入口不被滚出。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、Context、Configuration、Locale、androidx.test.core.app.ApplicationProvider、Compose runtime（Composable、CompositionLocalProvider、LocalContext/LocalConfiguration/LocalResources、mutableFloatStateOf）、Compose foundation（Box、width、fillMaxWidth）、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、onNode、getUnclippedBoundsInRoot、assertIsDisplayed、performTouchInput、swipeLeft、longClick、SemanticsMatcher）、Compose ui SemanticsProperties、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、ui.player.PlayerBottomControlsLive 与测试规则 DebugVariantComposeUiRule、formatPlaybackSpeed、playerUtilityButtonDescription、R.string.player_* 资源与 JUnit RuleChain
+[OUTPUT]: 导出 PlayerUtilityButtonRowWidthTest（320dp/1.0×、320dp/1.5×、400dp/1.5× 下五个高频入口首屏可见且按队列/倍速/定时/锁定/音量顺序排列、每按钮热区 ≥48dp、400dp 下工具图标中心距 52dp 与右边缘 16dp 内缩、倍速胶囊 1.0×/1.2×/4.0× 三态 48dp 等宽、滚动区内滑动后固定入口不位移、长按播放队列显示说明气泡，7 个用例）
+[POS]: test/ui/player 的底栏工具行窄屏与长按说明 Robolectric + Compose 渲染测试。经真实 PlayerBottomControlsLive 渲染固定首屏区与滚动区，按 getUnclippedBoundsInRoot 测量每个按钮宽高与排列顺序；新增 52dp 图标中心距、右边缘 16dp 内缩与倍速三态等宽断言。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -40,7 +41,9 @@ import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.formatPlaybackSpeed
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -210,6 +213,80 @@ class PlayerUtilityButtonRowWidthTest {
             kotlin.math.abs(queueBoundBefore.left.value - queueBoundAfter.left.value) < 0.1f &&
                 kotlin.math.abs(queueBoundBefore.top.value - queueBoundAfter.top.value) < 0.1f,
         )
+    }
+
+    @Test
+    fun utility_tool_row_uses_fifty_two_dp_icon_pitch_and_right_inset() {
+        val descriptions = renderControls(Locale.SIMPLIFIED_CHINESE, fontScale = 1f, containerWidthDp = 400f)
+        val bounds = descriptions.map { description ->
+            composeRule.onNodeWithContentDescription(description)
+                .assertExists()
+                .assertIsDisplayed()
+                .getUnclippedBoundsInRoot()
+        }
+        val centers = bounds.map { (it.left.value + it.right.value) / 2f }
+        centers.zipWithNext().forEachIndexed { index, (first, second) ->
+            assertEquals(
+                "第 ${index + 1} 与第 ${index + 2} 个工具图标中心距应为 48+4=52dp",
+                52f,
+                second - first,
+                1f,
+            )
+        }
+        bounds.forEach { bound ->
+            assertEquals("工具槽位宽度保持 48dp 触控目标", 48f, (bound.right - bound.left).value, 1f)
+        }
+        assertEquals(
+            "最右锁定按钮 right = 400dp − 16dp 安全内缩",
+            384f,
+            bounds.last().right.value,
+            2f,
+        )
+    }
+
+    @Test
+    fun speed_capsule_width_is_identical_for_1_0_1_2_and_4_0() {
+        val speed = mutableFloatStateOf(1f)
+        val speedContentDescription = baseContext.getString(R.string.player_playback_speed)
+        composeRule.setContent {
+            OneFrameTheme(
+                appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER),
+                fontScale = 1f,
+            ) {
+                Box(modifier = Modifier.width(400.dp)) {
+                    PlayerBottomControlsLive(
+                        positionMs = { 60_000L },
+                        bufferedPositionMs = { 60_000L },
+                        durationMs = { 120_000L },
+                        timerLabel = { null },
+                        speed = { speed.floatValue },
+                        volumeLevel = { 1f },
+                        isScrubbing = false,
+                        onScrubStart = {},
+                        onScrub = {},
+                        onScrubEnd = {},
+                        onSpeedClick = {},
+                        onVolumeClick = {},
+                        onTimerClick = {},
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+        val widths = listOf(1f, 1.2f, 4f).map { target ->
+            composeRule.runOnUiThread { speed.floatValue = target }
+            composeRule.waitForIdle()
+            val description = playerUtilityButtonDescription(speedContentDescription, formatPlaybackSpeed(target))
+            val bound = composeRule.onNodeWithContentDescription(description)
+                .assertExists()
+                .assertIsDisplayed()
+                .getUnclippedBoundsInRoot()
+            (bound.right - bound.left).value
+        }
+        widths.forEach { width ->
+            assertEquals("倍速胶囊宽度应保持 48dp 槽位：$widths", AppComponentTokens.TouchTarget.value, width, 1f)
+        }
+        assertTrue("1.0× / 1.2× / 4.0× 三态宽度必须相同（±1dp）：$widths", widths.max() - widths.min() <= 1f)
     }
 
     @Test

@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、android.content.pm.ActivityInfo、androidx.compose.ui.unit.dp/sp、testing.KotlinSourceScanner、ui.player 三段式布局模型（PlayerChromeOrientation、playerChromeMetrics、resolvePlayerChromeOrientation、resolvePlayerChromeInsets、resolvePlayerCalloutHeights、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PLAYER_PORTRAIT_TRANSPORT_EDGE、resolveSeekBarCornerTreatment、resolveSeekBarCollapsedEndInset、resolvePlayerTitleTypography、resolveAnimatedPlayerTitleTypography、PERSISTENT_TITLE_SIZE_SP/PERSISTENT_PATH_SIZE_SP 等）与 ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、MediaOverlayTokens、Spacing）
-[OUTPUT]: 导出 PlayerChromeLayoutTest（三段式安全区 O1–O3 对称内缩与状态栏/导航栏 inset、A 顶部层 A1→A2 与全屏退出不依赖允许判定、B1 横屏绝对居中与竖屏靠左、C 底部层进度条对称与时间靠左工具靠右 12dp 等间距、标题 13/11sp↔17/13sp 与同一曲线过渡、呼出态 60% 黑 96–120dp 遮罩、锁定图标光学修正、工具行固定槽位靠右，14 个用例）
+[INPUT]: 依赖 JUnit 4、android.content.pm.ActivityInfo、androidx.compose.ui.unit.dp/sp、testing.KotlinSourceScanner、ui.player 三段式布局模型（PlayerChromeOrientation、playerChromeMetrics、resolvePlayerChromeOrientation、resolvePlayerChromeInsets、resolvePlayerCalloutHeights、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PLAYER_TOOL_SLOT_WIDTH、PLAYER_PORTRAIT_TRANSPORT_EDGE、resolveSeekBarCornerTreatment、resolveSeekBarCollapsedEndInset、resolvePlayerTitleTypography、resolveAnimatedPlayerTitleTypography、PERSISTENT_TITLE_SIZE_SP/PERSISTENT_PATH_SIZE_SP 等）与 ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、MediaOverlayTokens、Spacing）
+[OUTPUT]: 导出 PlayerChromeLayoutTest（三段式安全区 O1–O3 对称内缩与状态栏/导航栏 inset、A 顶部层 A1→A2 与全屏退出不依赖允许判定、B1 横屏绝对居中与竖屏靠左、C 底部层进度条对称与时间靠左工具靠右 4dp 簇间距与 48dp 槽位 52dp 图标中心距、标题 13/11sp↔17/13sp 与同一曲线过渡、呼出态 60% 黑 96–120dp 遮罩、锁定图标光学修正、工具行固定槽位靠右，13 个用例）
 [POS]: test/ui/player 的播放器 chrome 三段式重排门禁，覆盖 F-36/F-37/F-38/F-39/F-40/F-41/F-42 与视觉硬约束 O1–O7。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -108,16 +108,25 @@ class PlayerChromeLayoutTest {
         assertEquals(PlayerChromeOrientation.Portrait, resolvePlayerChromeOrientation(isLandscape = false))
         assertEquals(PlayerChromeOrientation.Landscape, resolvePlayerChromeOrientation(isLandscape = true))
         assertNotEquals("横竖屏中线控制组间距必须独立设定", portrait.centerControlGap, landscape.centerControlGap)
-        assertEquals(Spacing.s8, portrait.centerControlGap)
-        assertEquals(Spacing.s16, landscape.centerControlGap)
-        assertEquals("C3 工具组统一 12dp 等间距", Spacing.s12, portrait.utilityButtonSpacing)
-        assertEquals(Spacing.s12, landscape.utilityButtonSpacing)
-        assertEquals("A1 操作按钮行统一 8dp 等间距", Spacing.s8, portrait.actionButtonSpacing)
-        assertEquals(Spacing.s8, landscape.actionButtonSpacing)
+        assertEquals("竖屏传输组 8dp → 4dp 簇间距", Spacing.s4, portrait.centerControlGap)
+        assertEquals("横屏画面层传输组维持 16dp", Spacing.s16, landscape.centerControlGap)
+        assertEquals("C3 工具组统一 4dp 簇间距", Spacing.s4, portrait.utilityButtonSpacing)
+        assertEquals(Spacing.s4, landscape.utilityButtonSpacing)
+        assertEquals("A1 操作按钮行统一 4dp 簇间距", Spacing.s4, portrait.actionButtonSpacing)
+        assertEquals(Spacing.s4, landscape.actionButtonSpacing)
         assertEquals("竖屏传输组 8dp 等间距", Spacing.s8, portrait.transportButtonSpacing)
         assertEquals(Spacing.s16, landscape.transportButtonSpacing)
         assertEquals("行间间距取 8dp 阶梯", Spacing.s8, portrait.rowGap)
         assertEquals(Spacing.s8, landscape.rowGap)
+        assertEquals("底部行间 bottomRowGap 保持 8dp", Spacing.s8, portrait.bottomRowGap)
+        assertEquals(Spacing.s8, landscape.bottomRowGap)
+        assertEquals("工具槽位保持 48dp 触控目标", AppComponentTokens.TouchTarget, PLAYER_TOOL_SLOT_WIDTH)
+        assertEquals(
+            "组内相邻图标中心距 = 48 + 4 = 52dp",
+            52f,
+            (PLAYER_TOOL_SLOT_WIDTH + portrait.utilityButtonSpacing).value,
+            0.001f,
+        )
         assertTrue("顶部遮罩高度必须在 132–144dp", portrait.scrimHeight.value in 132f..144f)
         assertEquals(AppPlayerLayout.topBarScrimHeight, portrait.scrimHeight)
         assertEquals(AppPlayerLayout.topBarScrimHeight, landscape.scrimHeight)
@@ -175,6 +184,11 @@ class PlayerChromeLayoutTest {
             "A1 按钮行贴安全区顶边且高度 48dp，上下不加额外 padding",
             layout.contains(".padding(top = insets.top, start = insets.horizontal, end = insets.horizontal)") &&
                 layout.contains(".height(AppComponentTokens.IconButtonSize)"),
+        )
+        assertTrue(
+            "A1 右侧操作按钮行间距取自三段式度量 actionButtonSpacing",
+            layout.contains("actionSpacing = metrics.actionButtonSpacing") &&
+                topBar.contains("horizontalArrangement = Arrangement.spacedBy(params.actionSpacing)"),
         )
         assertTrue(
             "A2 标题块位于 A1 下方并随呼出分数位移到安全区顶边",
@@ -321,16 +335,27 @@ class PlayerChromeLayoutTest {
                 layers.contains("padding(bottom = insets.bottom)"),
         )
         val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
+        assertUtilityToolRowLayout(bottomChrome)
+        val utilityButtons = controls.substringAfter("val utilityButtons")
+            .substringBefore("val windowSize")
+        assertUtilityToolOrder(controls, utilityButtons)
+        assertUtilityRowNoScrollAndScale(bottomChrome)
+        assertBottomGestureShield(controls)
+    }
+
+    private fun assertUtilityToolRowLayout(bottomChrome: String) {
         val row = bottomChrome.substringAfter("internal fun PlayerUtilityButtonRow(")
         assertTrue(
-            "C3 工具行固定等宽槽位、右对齐、统一 12dp 等间距且不再居中",
+            "C3 工具行固定等宽槽位、右对齐、统一 4dp 簇间距且不再居中",
             row.contains("Constraints.fixed(slotPx, slotPx)") &&
-                row.contains("spacing: Dp = Spacing.s12") &&
+                row.contains("spacing: Dp = Spacing.s4") &&
+                row.contains("val slotPx = PLAYER_TOOL_SLOT_WIDTH.roundToPx()") &&
                 row.contains("var x = (maxWidth - contentWidth).coerceAtLeast(0)") &&
                 !row.contains("(maxWidth - contentWidth) / 2f"),
         )
-        val utilityButtons = controls.substringAfter("val utilityButtons")
-            .substringBefore("val windowSize")
+    }
+
+    private fun assertUtilityToolOrder(controls: String, utilityButtons: String) {
         val order = listOf(
             "AppIcons.PlaylistPlay",
             "PlayerSpeedUtilityButton(",
@@ -346,6 +371,9 @@ class PlayerChromeLayoutTest {
         assertTrue("锁定为最外侧按钮", order.last() == utilityButtons.indexOf("PlayerLockEntryButton("))
         assertFalse("底栏不再保留字幕/音轨图标", utilityButtons.contains("AppIcons.Subtitles"))
         assertFalse("音量不得再放进需左滑才可见的横向滚动区", controls.contains("scrollableUtilityButtons"))
+    }
+
+    private fun assertUtilityRowNoScrollAndScale(bottomChrome: String) {
         assertFalse(
             "底栏工具行取消横向滚动区且绝不换行",
             bottomChrome.contains("horizontalScroll(") || bottomChrome.contains("FlowRow("),
@@ -356,6 +384,9 @@ class PlayerChromeLayoutTest {
                 bottomChrome.contains("scaleX = scale") &&
                 bottomChrome.contains("scaleY = scale"),
         )
+    }
+
+    private fun assertBottomGestureShield(controls: String) {
         assertTrue(
             "底栏根节点挂手势屏障消费指针事件且不阻挡进度条上方空白单击收起",
             controls.contains("playerBottomControlsGestureShield()") &&

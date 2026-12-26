@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、layout（Box/BoxWithConstraints/Layout/Row、fillMaxWidth）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment/Modifier、draw.clipToBounds、geometry、graphics.Color/ImageBitmap/TransformOrigin/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Constraints/Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、MediaOverlayTokens、Spacing）、同包 PlayerSeekBarCornerTreatment（rememberSeekBarCornerAdaptation）、domain（AbRepeatPolicy、AbRepeatState）
 [OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、PlayerUnifiedSeekBar、PlayerUtilityButtonRow、BottomPortraitTransportSection、BottomTimeAndToolsSection 与 BottomTimeAndToolsStyle
-[POS]: ui/player 的 C 底部层唯一进度条与工具行排版载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；常驻细条两端始终内缩到屏幕圆角安全区并由 PlayerSeekBar 绘制圆头收尾；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；BottomPortraitTransportSection 在 C 层最上方按可翻转常量靠边渲染竖屏 B1 传输组且不挂手势屏障；BottomTimeAndToolsSection 按可用宽度把时间靠边与工具行靠右排成同一行或上下两行；PlayerUtilityButtonRow 以固定 48dp 等宽槽位、12dp 等间距、靠右对齐单行呈现全部工具按钮，取消横向滚动区，放不下时整行等比缩小，绝不换行。
+[POS]: ui/player 的 C 底部层唯一进度条与工具行排版载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；常驻细条两端始终内缩到屏幕圆角安全区并由 PlayerSeekBar 绘制圆头收尾；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；BottomPortraitTransportSection 在 C 层最上方按可翻转常量靠边渲染竖屏 B1 传输组且不挂手势屏障；BottomTimeAndToolsSection 按可用宽度把时间靠边与工具行靠右排成同一行或上下两行；PlayerUtilityButtonRow 以固定 48dp 等宽槽位、4dp 簇间距、靠右对齐单行呈现全部工具按钮，取消横向滚动区，放不下时整行等比缩小，绝不换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -247,20 +247,20 @@ private fun AbRepeatMarkerOverlay(
 }
 
 /**
- * C3 底部工具按钮行：固定等宽槽位（48dp，倍速胶囊同宽占位不撑开间距）、统一 12dp 等间距、整行靠右对齐（O7 / F-39），
+ * C3 底部工具按钮行：固定等宽槽位（48dp，倍速胶囊同宽占位不撑开间距）、统一 4dp 簇间距、整行靠右对齐（O7 / F-39），
  * 不设横向滚动区、不居中、绝不换行；窄宽或大字号放不下时整行等比缩小视觉尺寸并左移到安全宽度内。
  */
 @Composable
 internal fun PlayerUtilityButtonRow(
     modifier: Modifier = Modifier,
-    spacing: Dp = Spacing.s12,
+    spacing: Dp = Spacing.s4,
     pinnedContent: @Composable () -> Unit,
 ) {
     Layout(
         content = pinnedContent,
         modifier = modifier.fillMaxWidth(),
     ) { measurables, constraints ->
-        val slotPx = AppComponentTokens.IconButtonSize.roundToPx()
+        val slotPx = PLAYER_TOOL_SLOT_WIDTH.roundToPx()
         val placeables = measurables.map { it.measure(Constraints.fixed(slotPx, slotPx)) }
         val spacingPx = spacing.roundToPx()
         val gapsPx = spacingPx * (placeables.size - 1).coerceAtLeast(0)

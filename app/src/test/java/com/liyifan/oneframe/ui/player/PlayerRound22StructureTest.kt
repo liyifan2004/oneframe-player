@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、ui.formatPlaybackSpeed 与测试源码同包纯规则；读取 ui/player、ui/MediaFormat.kt 与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerRound22StructureTest（顶栏相邻图标按钮 8dp 间距与底栏工具行 Arrangement.spacedBy 间距、播放器设置画面比例改为面板内嵌分段选择器并直接选择下标、底栏倍速取整一致性、无痕徽标纳入顶栏焦点观察容器、底栏按可用宽度拆行并经受控展开内边距布局、RTL 步进按钮/手势 HUD/seekTo HUD 快进快退镜像的纯规则与结构门禁）
+[OUTPUT]: 导出 PlayerRound22StructureTest（顶栏与底栏工具行 4dp 簇间距取自三段式度量、播放器设置画面比例改为面板内嵌分段选择器并直接选择下标、底栏倍速取整一致性、无痕徽标纳入顶栏焦点观察容器、底栏按可用宽度拆行并经受控展开内边距布局、RTL 步进按钮/手势 HUD/seekTo HUD 快进快退镜像的纯规则与结构门禁）
 [POS]: test/ui/player 的第二十二轮验收结构门禁。经词法遮蔽锁定间距、选择器选中语义、焦点容器、宽度判决与 RTL 镜像接线，纯规则验证倍速格式化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.formatPlaybackSpeed
+import com.liyifan.oneframe.ui.theme.Spacing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,27 +42,29 @@ class PlayerRound22StructureTest {
     private fun strings(localeDir: String): String = File(resolveResDir(), "$localeDir/strings_player.xml").readText(Charsets.UTF_8)
 
     @Test
-    fun top_bar_icon_buttons_use_eight_dp_gap() {
+    fun top_bar_icon_buttons_use_cluster_gap_from_chrome_metrics() {
         val topBarControls = source("ui/player/PlayerTopBarControls.kt")
         val actionButtons = topBarControls
             .substringAfter("private fun TopBarActionButtons(")
             .substringBefore("private fun TopBarBackButton(")
         assertTrue(
-            "顶栏全屏/画中画/设置按钮行必须使用 Row 与 AppSpacing.controlGap 间距",
+            "顶栏全屏/画中画/设置按钮行必须使用 Row 与三段式度量 actionButtonSpacing（4dp 簇间距）",
             actionButtons.contains("Row(") &&
-                actionButtons.contains("horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
-                actionButtons.contains("AppComponentTokens.IconButtonSize"),
+                actionButtons.contains("horizontalArrangement = Arrangement.spacedBy(params.actionSpacing)") &&
+                actionButtons.contains("AppComponentTokens.IconButtonSize") &&
+                topBarControls.contains("actionSpacing = metrics.actionButtonSpacing") &&
+                playerChromeMetrics(PlayerChromeOrientation.Portrait).actionButtonSpacing == Spacing.s4,
         )
         val controls = source("ui/player/PlayerControls.kt")
         val utilityButtons = controls.substringAfter("val utilityButtons")
             .substringBefore("BoxWithConstraints(")
         val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
         assertTrue(
-            "底栏工具按钮行经 PlayerUtilityButtonRow 单行排列并以统一 12dp 等间距固定槽位布局，不再用 Spacer 或换行 FlowRow",
+            "底栏工具按钮行经 PlayerUtilityButtonRow 单行排列并以统一 4dp 簇间距固定槽位布局，不再用 Spacer 或换行 FlowRow",
             utilityButtons.contains("PlayerIconUtilityButton(") &&
                 !utilityButtons.contains("Spacer(") &&
                 bottomChrome.contains("PlayerUtilityButtonRow") &&
-                bottomChrome.contains("spacing: Dp = Spacing.s12") &&
+                bottomChrome.contains("spacing: Dp = Spacing.s4") &&
                 !bottomChrome.contains("FlowRow("),
         )
     }
