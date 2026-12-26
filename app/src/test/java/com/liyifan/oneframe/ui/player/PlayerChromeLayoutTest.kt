@@ -335,6 +335,15 @@ class PlayerChromeLayoutTest {
                 layers.contains("padding(bottom = insets.bottom)"),
         )
         val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
+        assertUtilityToolRowLayout(bottomChrome)
+        val utilityButtons = controls.substringAfter("val utilityButtons")
+            .substringBefore("val windowSize")
+        assertUtilityToolOrder(controls, utilityButtons)
+        assertUtilityRowNoScrollAndScale(bottomChrome)
+        assertBottomGestureShield(controls)
+    }
+
+    private fun assertUtilityToolRowLayout(bottomChrome: String) {
         val row = bottomChrome.substringAfter("internal fun PlayerUtilityButtonRow(")
         assertTrue(
             "C3 工具行固定等宽槽位、右对齐、统一 4dp 簇间距且不再居中",
@@ -344,8 +353,9 @@ class PlayerChromeLayoutTest {
                 row.contains("var x = (maxWidth - contentWidth).coerceAtLeast(0)") &&
                 !row.contains("(maxWidth - contentWidth) / 2f"),
         )
-        val utilityButtons = controls.substringAfter("val utilityButtons")
-            .substringBefore("val windowSize")
+    }
+
+    private fun assertUtilityToolOrder(controls: String, utilityButtons: String) {
         val order = listOf(
             "AppIcons.PlaylistPlay",
             "PlayerSpeedUtilityButton(",
@@ -361,6 +371,9 @@ class PlayerChromeLayoutTest {
         assertTrue("锁定为最外侧按钮", order.last() == utilityButtons.indexOf("PlayerLockEntryButton("))
         assertFalse("底栏不再保留字幕/音轨图标", utilityButtons.contains("AppIcons.Subtitles"))
         assertFalse("音量不得再放进需左滑才可见的横向滚动区", controls.contains("scrollableUtilityButtons"))
+    }
+
+    private fun assertUtilityRowNoScrollAndScale(bottomChrome: String) {
         assertFalse(
             "底栏工具行取消横向滚动区且绝不换行",
             bottomChrome.contains("horizontalScroll(") || bottomChrome.contains("FlowRow("),
@@ -371,6 +384,9 @@ class PlayerChromeLayoutTest {
                 bottomChrome.contains("scaleX = scale") &&
                 bottomChrome.contains("scaleY = scale"),
         )
+    }
+
+    private fun assertBottomGestureShield(controls: String) {
         assertTrue(
             "底栏根节点挂手势屏障消费指针事件且不阻挡进度条上方空白单击收起",
             controls.contains("playerBottomControlsGestureShield()") &&

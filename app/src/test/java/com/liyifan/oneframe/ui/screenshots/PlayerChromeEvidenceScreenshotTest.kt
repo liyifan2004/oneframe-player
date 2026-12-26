@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.screenshots
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -209,60 +210,83 @@ private fun PlayerChromeEvidenceStage(
             .fillMaxSize()
             .background(Color(0xFF0F0E0D)),
     ) {
-        Box(modifier = Modifier.align(Alignment.TopCenter)) {
-            CompositionLocalProvider(
-                LocalPlayerTopBarTransition provides PlayerTopBarTransitionState(titleExpansionFraction = 1f),
-            ) {
-                TopBarOverlay(
-                    item = item,
-                    folderName = "电影收藏",
-                    onBack = {},
-                    withScrim = true,
-                    showTitle = true,
-                    showPipButton = true,
-                    showFullscreenButton = true,
-                    showSettingsButton = true,
-                    isLandscape = true,
-                )
-            }
-        }
-        Box(modifier = Modifier.align(Alignment.Center)) {
-            PlayerCenterControls(
-                isPlaying = true,
-                hasPrevious = true,
-                hasNext = true,
-                rewindStepMs = 5_000L,
-                forwardStepMs = 10_000L,
-                onPrevious = {},
-                onRewind = {},
-                onTogglePlayPause = {},
-                onForward = {},
-                onNext = {},
-                controlBackground = Color.Transparent,
-                foreground = MediaOverlayTokens.OverlayTextPrimary,
-                transparentBackground = true,
-            )
-        }
-        PlayerBottomControlsLive(
-            positionMs = { 754_000L },
-            bufferedPositionMs = { 1_200_000L },
-            durationMs = { 2_700_000L },
-            timerLabel = { timerLabel },
-            speed = { speed },
-            volumeLevel = { 1f },
-            isScrubbing = false,
-            onScrubStart = {},
-            onScrub = {},
-            onScrubEnd = {},
-            onSpeedClick = {},
-            onVolumeClick = {},
-            onTimerClick = {},
-            onLockClick = {},
+        EvidenceTopBar(item)
+        EvidenceCenterTransport()
+        EvidenceBottomControls(
+            speed = speed,
+            timerLabel = timerLabel,
             controlsLocked = controlsLocked,
-            darkOverlay = true,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
         )
     }
+}
+
+@Composable
+private fun BoxScope.EvidenceTopBar(item: MediaItemEntity) {
+    Box(modifier = Modifier.align(Alignment.TopCenter)) {
+        CompositionLocalProvider(
+            LocalPlayerTopBarTransition provides PlayerTopBarTransitionState(titleExpansionFraction = 1f),
+        ) {
+            TopBarOverlay(
+                item = item,
+                folderName = "电影收藏",
+                onBack = {},
+                withScrim = true,
+                showTitle = true,
+                showPipButton = true,
+                showFullscreenButton = true,
+                showSettingsButton = true,
+                isLandscape = true,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.EvidenceCenterTransport() {
+    Box(modifier = Modifier.align(Alignment.Center)) {
+        PlayerCenterControls(
+            isPlaying = true,
+            hasPrevious = true,
+            hasNext = true,
+            rewindStepMs = 5_000L,
+            forwardStepMs = 10_000L,
+            onPrevious = {},
+            onRewind = {},
+            onTogglePlayPause = {},
+            onForward = {},
+            onNext = {},
+            controlBackground = Color.Transparent,
+            foreground = MediaOverlayTokens.OverlayTextPrimary,
+            transparentBackground = true,
+        )
+    }
+}
+
+@Composable
+private fun BoxScope.EvidenceBottomControls(
+    speed: Float,
+    timerLabel: String?,
+    controlsLocked: Boolean,
+) {
+    PlayerBottomControlsLive(
+        positionMs = { 754_000L },
+        bufferedPositionMs = { 1_200_000L },
+        durationMs = { 2_700_000L },
+        timerLabel = { timerLabel },
+        speed = { speed },
+        volumeLevel = { 1f },
+        isScrubbing = false,
+        onScrubStart = {},
+        onScrub = {},
+        onScrubEnd = {},
+        onSpeedClick = {},
+        onVolumeClick = {},
+        onTimerClick = {},
+        onLockClick = {},
+        controlsLocked = controlsLocked,
+        darkOverlay = true,
+        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+    )
 }
 
 @Composable
