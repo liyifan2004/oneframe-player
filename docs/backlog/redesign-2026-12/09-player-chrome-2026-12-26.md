@@ -1,0 +1,140 @@
+---
+meta:
+  mode: 播放器 chrome 重排规格（硬性布局模型 + 可量化验收）
+  stage: active
+  owner: 主控（Alma）定规格与验收；实现流（Claude Code / DeepSeek-Flash）实施
+  created: 2026-12-26
+  起因: 用户 2026-12-26 13:25–13:29 三张真机截图反馈；A2 / A10 / F-01 / F-08 / F-12 / F-15 / F-17 / F-22 此前标记「已发待确认」，用户实测仍未解决
+---
+
+# 播放器 chrome 重排规格（F-36 – F-42）
+
+## 0. 为什么这轮是重排，不是再打补丁
+
+播放器 chrome 已经历 W6a、G1 #45、#46、#48 多轮修补，用户 2026-12-26 实测仍有 7 处硬伤，其中 5 处是此前「已发」的条目。
+结论：现有布局是逐轮叠加出来的，没有单一布局模型。**本轮不允许在旧结构上继续加偏移量或条件分支**，必须先把第 2 节的三段式布局模型落成代码，再逐条满足第 3 节。
+
+## 1. 用户原话（2026-12-26，勿改写）
+
+1. 顶部一系列按钮应该放在最上方，而不是视频标题和路径的下方。
+2. 视频标题和路径只有在单击屏幕任意位置收起控件时才有一个动画：变小、变淡、移动到屏幕最上方。
+3. 顶部按钮里的放大全屏，在放大全屏之后，按钮应该变成缩小的按钮，然后可以点击回到竖屏播放，现在没法回去。
+4. 底部的按钮的排列非常难看，排序很不合理，间隔有大有小，位置也很难受。必须优化。不要再居中了，靠左或靠右。
+5. 全屏播放状态，屏幕中间的控件位置偏上，不在中间，很不合理。
+6. 常驻的视频标题和路径，在收起控件后，位置依然偏低，没有向上退到屏幕最边缘，现在影响视频画面了。
+7. 底部的进度条在横屏时，无论是呼出控件时的进度条还是常驻底部的进度条，都往一侧偏。屏幕前置摄像头在左侧时，就靠右偏。而视频是居中的，这就很奇怪。
+
+参考截图（用户真机，v0.11.25）：
+
+- 竖屏呼出：`/Users/liyifan/Library/Application Support/alma/attachments/c3bd191f722c7608/Screenshot_2026-12-26-13-25-06-38_566b50a3bea11d8974ce5fd66679e924.jpg`
+- 横屏呼出：`/Users/liyifan/Library/Application Support/alma/attachments/e5f6b6b1d84989b7/Screenshot_2026-12-26-13-28-32-81_566b50a3bea11d8974ce5fd66679e924.jpg`
+- 横屏常驻：`/Users/liyifan/Library/Application Support/alma/attachments/873504d6235fa7b6/Screenshot_2026-12-26-13-29-42-46_566b50a3bea11d8974ce5fd66679e924.jpg`
+
+## 2. 布局模型（三段式，横竖屏同构）
+
+### A 顶部层（贴安全区顶边）
+
+- **A1 按钮行**：左 = 返回；右 = 全屏/退出全屏、画中画、设置（三者等间距 8dp）。
+- **A2 标题块**（仅呼出态）：大字标题（去扩展名）+ 小字路径，左对齐，位于 A1 **下方**。
+
+### B 画面层
+
+- **B1 传输控件**（上一首 / 快退 / 播放暂停 / 快进 / 下一首）：
+  - 横屏：位于**画面可见区域正中**（水平、垂直都居中，容差 ±4dp）。
+  - 竖屏：属于底部层（见 C），靠左。
+
+### C 底部层（贴安全区底边）
+
+- **C1 进度条**：左右对称内缩，横跨安全区宽度。
+- **C2 时间**：靠左，格式 `30:45 / 32:30`。
+- **C3 工具按钮行**：**靠右**，等间距 12dp，顺序 队列 → 倍速 → 定时 → 音量 → 锁定。
+- 竖屏时 C 层自上而下：传输组（靠左）→ 进度条 → 时间（靠左）+ 工具组（靠右）。
+
+### 对齐硬规则
+
+| 编号 | 规则 |
+|---|---|
+| O1 | 所有 chrome 的水平内缩必须**左右对称**：`inset = max(leftInset, rightInset) + 16dp`。禁止按单侧 cutout 内缩。视频画面居中，chrome 必须与它同心。 |
+| O2 | 顶部内缩 = 状态栏 inset（横屏 = max(状态栏, cutout 顶)），不加额外 padding。 |
+| O3 | 底部内缩 = 导航栏 inset；常驻进度条贴底（距底 ≤ 2dp）。 |
+| O4 | 图标统一 24dp 光学网格、1.5dp 线宽；除主播放键外不放大；触控目标 ≥ 48dp。 |
+| O5 | 非激活态一律中性色（`overlayText` / `overlayTextPrimary`）；激活态（倍速 ≠ 1.0、定时已设、锁定已开）才用 `appDesignPalette` 的 accent token，禁止硬编码色值。 |
+| O6 | 呼出态上下各一条线性渐变遮罩（60% 黑 → 0，高约 96–120dp）。禁止整块黑底或大面积半透明面板（F-18）。 |
+| O7 | 同一行内按钮间距必须完全相等；行间用 8 / 12 / 16dp 阶梯，不允许出现看起来不等的空隙。 |
+
+### 主控已拍板的取舍（实现流不必再问）
+
+- **竖屏底部一律靠边，不居中**：传输组靠左、工具组靠右、时间靠左。用户只说「靠左或靠右」，具体侧由主控定；实现时把它做成一个可翻转的常量，后续若用户要换侧只需改一处。
+- **横屏传输控件居中**：用户第 5 条明确要求它在画面中间，与竖屏的靠边不冲突（横屏它是画面中部的浮层）。
+- **收起与呼出用同一曲线过渡**：用户第 2 条要求收起时必须「变小变淡上移」；呼出时反向过渡，保持 F-08 要求的连贯性。
+
+## 3. 逐条硬性要求与验收判据
+
+### F-36 顶部按钮行必须在最上
+
+- 竖屏与横屏都是 A1 在 A2 之上。
+- 当前竖屏是 `Column[标题, 按钮行]`（`stackTitleBelow` 分支），横屏是 `Row[返回, 标题, 按钮]` —— 两处都要改成 A1 → A2。
+- **判据**：按钮行 top = 状态栏 inset（±2dp）；标题块 top ≥ 按钮行 bottom。
+
+### F-37 标题/路径的收起动画与常驻位置
+
+- 收起控件时，标题块必须**同时**位移到安全区顶边、缩小、变淡；时长用现有 `Motion.medium`（≈300ms），位移、缩放、透明度同一曲线。
+- 常驻态：标题 13sp、路径 11sp；标题 alpha ≈ 0.72、路径 alpha ≈ 0.55；距顶 = 状态栏 inset（+0–4dp），**不得低于安全区顶边 8dp**。
+- 常驻态禁止整宽阴影或渐变遮挡画面（F-10），只允许文字自身的极弱阴影。
+- 呼出态回到 A2 位置与现有字号（17sp / alpha 1.0 / 0.88）。
+- **判据**：常驻态标题 top = 状态栏 inset（±2dp）；标题不进入画面中部。
+
+### F-38 全屏必须能回竖屏
+
+- 图标：竖屏 = 进入全屏；横屏/全屏 = 退出全屏（缩小）。图标与 contentDescription 都必须随状态切换。
+- **任何情况下不得隐藏或禁用该按钮**。已知线索：`fullscreenAllowed` 每次用当前窗口尺寸重算，横屏后 `min(w,h) ≥ 600dp` 或进入分屏/PiP 时按钮会消失；`PlayerScreenSessionEffects` 还会把 `requestedOrientation` 重置为 `UNSPECIFIED`。必须查清并从根上改掉：**退出全屏的能力不得依赖「是否允许进入全屏」的判定**。
+- 点击全屏态按钮 → `SCREEN_ORIENTATION_SENSOR_PORTRAIT`，回到竖屏且播放不中断。
+- **判据**：全屏态存在可点击的「退出全屏」控件；点击后 orientation 回到竖屏（用 `adb shell dumpsys activity` 或 display 佐证）。
+
+### F-39 底部按钮行：靠边、等距、按语义排序
+
+- 工具组靠右；顺序 队列 → 倍速 → 定时 → 音量 → 锁定（锁定是模式开关，误触代价最高，放最外侧）。
+- 组内间距统一 12dp；不得居中；宽度不同的元素（倍速胶囊）按固定宽度占位，不许把间距撑开。
+- 竖屏传输组靠左，等间距 8dp，主播放键最大。
+- **判据**：最右按钮 right = 安全区右边界 − 16dp（±2dp）；相邻按钮间距全部相等（±1dp）；整行无居中。
+
+### F-40 横屏传输控件必须居中
+
+- 当前横屏是 `Alignment.Center`，但实测偏上约 9%。必须查清偏移来源（外层 padding、底部预留、遮罩高度），让传输控件垂直中心 = 画面垂直中心。
+- **判据**：横屏呼出态传输控件中心与画面中心差 ≤ 4dp（用 uiautomator bounds 计算）。
+
+### F-41 横屏底部进度条不得偏一侧
+
+- 呼出态与常驻态的进度条、时间、工具行都必须按 O1 左右对称内缩。
+- 已知根因方向：底部 chrome 用自定义 layout 按 `max(displayCutout, navigationBars)` **单侧**内缩，而视频 Surface 不消费 inset（整窗居中）→ chrome 与视频不同心。
+- **判据**：左右内缩相等（±1dp）；进度条中心 = 屏幕中心（±2dp）。
+
+### F-42 横屏底部工具行压住字幕（主控推断，用户未明说）
+
+- 横屏呼出态工具行与时间直接压在画面字幕上且无遮罩。按 O6 加底部渐变遮罩保证可读。
+
+## 4. 禁止事项
+
+- 不得放宽任何既有断言、阈值、基线数字（`scripts/design-adoption-audit.py --check` 超标时换设计系统 token，不改基线）。
+- 不得改动播放器 chrome 以外的界面（本轮只做 chrome；其他屏由审计流处理）。
+- 不得引入第二套颜色、间距、图标来源：图标只用 `AppIcons`，间距只用 `AppSpacing` / `AppPlayerLayout`。
+- 不得为绕过 F-38 加「再点一次」之类的临时开关；必须写清根因。
+
+## 5. 交付物（缺一视为未完成）
+
+1. 四态截图的**绝对路径**：竖屏呼出、竖屏常驻、横屏呼出、横屏常驻 × 浅色/深色（模拟器真机截图一份 + 更新后的 Roborazzi 基线一份）。
+2. 四态的 uiautomator 层级 bounds 报告（markdown 表格：元素 / left / top / right / bottom / 由此算出的判据值），逐条对应第 3 节判据。
+3. 三条根因说明：全屏回不去、横屏 chrome 偏一侧、横屏传输控件偏上。
+4. 门禁全绿：`scripts/preflight.sh`、`./gradlew :app:testReleaseUnitTest`、有模拟器时 `:app:connectedDebugAndroidTest`。
+5. 基线按规则重录：开 PR 前基于最新 main 录一次；冲突时取 main 一侧再本地重录，不手工拼二进制。
+6. **不合入、不发版**；开 PR 后把 PR 号与截图路径报给主控。
+
+## 6. 代码线索（侦察结果，仅供参考，以实际代码为准）
+
+- 顶栏：`PlayerTopBarControls.kt`（`TopBarOverlay` / `TopBarTitleBlock` / `TopBarActionButtons`；竖屏 `stackTitleBelow` 分支、横屏单行分支）
+- 常驻标题排版：`PlayerPersistentChrome.kt` 的 `resolveAnimatedPlayerTitleTypography`（生产只用到它，`PersistentChromeHost` 在生产已无调用者）
+- 底部：`PlayerControls.kt`（`PlayerBottomControlsLive` / `PlayerUtilityButtonRow`，当前是自定义居中 Layout）、`PlayerBottomChrome.kt`（`playerChromeSectionCollapse` / `playerChromeExpansionPaddings`）
+- 中间控件：`PlayerCenterControls.kt` + `PlayerScreenControlLayers.kt`（横屏 `Alignment.Center`，竖屏 `BottomCenter + offset`）
+- 全屏方向：`PlayerScreenActions.kt`（`canApplyPlayerOrientation` / `resolveFullscreenOrientationRequest`）+ `PlayerChromeLayout.kt` + `PlayerScreenSessionEffects.kt`
+- 底部 insets：`PlayerScreenControlLayers.kt` 的 `playerBottomChromeInsets` 自定义 layout
+- 测试：`PlayerChromeLayoutTest.kt`、`GoldenScreenshotTest.kt`（`capture_player_landscape_fullscreen_chrome` / `capture_player_persistent_chrome`）
