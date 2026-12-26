@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt 与 FolderMediaGridTile.kt
-[OUTPUT]: 导出 FolderMetaAndActionGateTest（目录媒体列表行复用共享 MediaListRow 与 FolderMediaMetaBlock 短信息块合并、网格卡复用 AppMediaCard、网格卡非多选态底栏始终显示可见更多按钮（触屏仅更多、TV/键盘另加左置收藏星标）、相邻操作按钮间距 >= AppSpacing.controlGap、行尾图标色与共享 MediaListRow shapes.small 圆角统一源码门禁，4 个用例）
-[POS]: test/ui/folder 的目录条目设计原则回归门禁。锁定类型/状态/排序依据合入同一 FlowRow 短信息块，以及网格卡底栏在触屏也提供可见更多入口（经 AppIconButton 带 hint），TV/键盘输入保留左置收藏星标与更多按钮顺序且位置不随收藏状态变化。
+[OUTPUT]: 导出 FolderMetaAndActionGateTest（目录媒体列表行复用共享 MediaListRow 与 FolderMediaMetaBlock 短信息块合并、网格卡复用 AppMediaCard、网格卡非多选态在封面右上角始终显示可见更多按钮（触屏仅更多、TV/键盘另加左置收藏星标）、相邻操作按钮间距 >= AppSpacing.controlGap、行尾图标色与共享 MediaListRow shapes.small 圆角统一源码门禁，4 个用例）
+[POS]: test/ui/folder 的目录条目设计原则回归门禁。锁定类型/状态/排序依据合入同一 FlowRow 短信息块，以及网格卡封面右上角在触屏也提供可见更多入口（经 AppIconButton 带 hint），TV/键盘输入保留左置收藏星标与更多按钮顺序且位置不随收藏状态变化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -124,6 +124,19 @@ class FolderMetaAndActionGateTest {
             "收藏切换仍可经长按菜单到达",
             grid.contains("FolderMediaActionsMenu(") && items.contains("FolderMediaActionsMenu("),
         )
+        assertTrue(
+            "网格卡更多按钮位于封面右上角且卡片不再预留标题下方 48dp 底栏",
+            grid.contains(".align(Alignment.TopEnd)") &&
+                !grid.contains(".align(Alignment.BottomEnd)") &&
+                !grid.contains("Spacer(Modifier.height(AppComponentTokens.TouchTarget))"),
+        )
+        assertTrue(
+            "视频封面更多按钮衬 scrimSoft 圆底并取 overlayTextPrimary 图标色，非视频取 textSecondary",
+            grid.contains("MediaOverlayTokens.scrimSoft") &&
+                grid.contains("MediaOverlayTokens.OverlayTextPrimary") &&
+                grid.contains("tint = appDesignPalette.textSecondary") &&
+                grid.contains("val hasCover = item.mediaType == MediaType.VIDEO"),
+        )
     }
 
     @Test
@@ -159,8 +172,9 @@ class FolderMetaAndActionGateTest {
         val moreBlock = menu.substring(moreStart, favoriteStart)
         val favoriteBlock = menu.substring(favoriteStart)
         assertTrue(
-            "目录行尾更多按钮常态必须使用 textTertiary，与收藏星标未选态及搜索/收藏/历史行尾一致",
-            moreBlock.contains("tint = appDesignPalette.textTertiary") &&
+            "目录行尾更多按钮默认使用 textTertiary，并允许网格卡按封面场景传入可选 tint",
+            moreBlock.contains("tint: Color? = null") &&
+                moreBlock.contains("tint = tint ?: appDesignPalette.textTertiary") &&
                 !moreBlock.contains("tint = appDesignPalette.textSecondary"),
         )
         assertTrue(

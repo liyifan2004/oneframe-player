@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedContent、SizeTransform、fadeIn/fadeOut、slideInVertically/slideOutVertically、togetherWith、SpringSpec、animate、Offset.VectorConverter、snap）、foundation（background、border、clickable、detectDragGestures、offset、WindowInsets.safeDrawing）、material3（Text）、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberCoroutineScope、rememberSaveable、rememberUpdatedState、setValue）、lifecycle（Lifecycle、LifecycleEventObserver）、lifecycle.compose（LocalLifecycleOwner、collectAsStateWithLifecycle）、LocalDensity、stringResource、semantics.liveRegion；依赖 ui.components（AppIconButton、AppIconButtonOptions、HapticTier、Modifier.appHaptic）、ui.theme（appDesignPalette、AppTextStyles、AppIconSize、AppIcons、AppRadii、AppComponentTokens、Spacing、Motion）、R 字符串资源与同包 AppNotice、AppNoticeText.asString、AppNoticeController、LocalAppNoticeController、NOTICE_QUEUE_MAX_SIZE、UndoOfferSource、UndoOfferUi
+[INPUT]: 依赖 Compose animation（AnimatedContent、SizeTransform、fadeIn/fadeOut、slideInVertically/slideOutVertically、togetherWith、SpringSpec、animate、Offset.VectorConverter、snap）、foundation（background、clickable、detectDragGestures、offset、WindowInsets.safeDrawing）、material3（Text）、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberCoroutineScope、rememberSaveable、rememberUpdatedState、setValue）、lifecycle（Lifecycle、LifecycleEventObserver）、lifecycle.compose（LocalLifecycleOwner、collectAsStateWithLifecycle）、LocalDensity、stringResource、semantics.liveRegion；依赖 ui.components（AppIconButton、AppIconButtonOptions、HapticTier、Modifier.appHaptic）、ui.theme（appDesignPalette、AppTextStyles、AppIconSize、AppIcons、AppRadii、AppComponentTokens、Spacing、Motion）、R 字符串资源与同包 AppNotice、AppNoticeText.asString、AppNoticeController、LocalAppNoticeController、NOTICE_QUEUE_MAX_SIZE、UndoOfferSource、UndoOfferUi
 [OUTPUT]: 导出 AppNoticeHost(modifier, controller, undoOfferSource) 全局唯一提示宿主组合函数；内部组合 NoticeCard、NoticeActionButton、NoticeCloseButton、HostLifecycleEffect、PostedOfferState/PostedOfferStateSaver 与滑出目标计算
-[POS]: ui/notice 的唯一渲染宿主，挂载在 MainActivity 根 Box 内 AppNavHost 之后。同一时刻只渲染 controller.current 一条提示，进入淡入 + Y 8dp→0（Motion.short），退出淡出 + Y 0→4dp（Motion.micro）；卡片 surface 底 + 1dp borderHairline + radiusControl 12dp，最小高 48dp，左右 16dp、上下 12dp，距底部 16dp + 安全区、左右各 20dp；支持上滑与左右滑动跟手拖动后经 Motion.shortSpring/microSpring<T>() 工厂 spring 飞出/归位（飞出 short、归位 micro，阻尼比 1.0 无过冲）、关闭按钮复用 AppIconButton（热区 48dp、视觉 40dp、radiusControl、Close 16dp）、动作文字 label + accent、正文 liveRegion 播报；HostLifecycleEffect 经 DisposableEffect 订阅 ON_START/ON_STOP/ON_DESTROY 向 controller 上报活跃宿主挂载与卸载，组合存在但未 STARTED 时不计时，退后台暂停倒计时；收集 UndoOfferSource.offers 并在首帧消费最多 NOTICE_QUEUE_MAX_SIZE 条 pendingRecoveries，已投 offer id 集合附带 AppNoticeBus.processSessionId 经 rememberSaveable 跨配置重建保留，恢复时进程标识不一致则丢弃旧集合使待撤销记录重新投递，按 id 去重逐条投递带撤销动作的提示。
+[POS]: ui/notice 的唯一渲染宿主，挂载在 MainActivity 根 Box 内 AppNavHost 之后。同一时刻只渲染 controller.current 一条提示，进入淡入 + Y 8dp→0（Motion.short），退出淡出 + Y 0→4dp（Motion.micro）；卡片 surface 底、无描边、radiusControl 12dp，最小高 48dp，左右 16dp、上下 12dp，距底部 16dp + 安全区、左右各 20dp；支持上滑与左右滑动跟手拖动后经 Motion.shortSpring/microSpring<T>() 工厂 spring 飞出/归位（飞出 short、归位 micro，阻尼比 1.0 无过冲）、关闭按钮复用 AppIconButton（热区 48dp、视觉 40dp、radiusControl、Close 16dp）、动作文字 label + accent、正文 liveRegion 播报；HostLifecycleEffect 经 DisposableEffect 订阅 ON_START/ON_STOP/ON_DESTROY 向 controller 上报活跃宿主挂载与卸载，组合存在但未 STARTED 时不计时，退后台暂停倒计时；收集 UndoOfferSource.offers 并在首帧消费最多 NOTICE_QUEUE_MAX_SIZE 条 pendingRecoveries，已投 offer id 集合附带 AppNoticeBus.processSessionId 经 rememberSaveable 跨配置重建保留，恢复时进程标识不一致则丢弃旧集合使待撤销记录重新投递，按 id 去重逐条投递带撤销动作的提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,7 +20,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -290,7 +289,6 @@ private fun NoticeCard(
         .fillMaxWidth()
         .heightIn(min = AppComponentTokens.TouchTarget)
         .background(color = palette.surface, shape = shape)
-        .border(width = AppComponentTokens.HairlineWidth, color = palette.borderHairline, shape = shape)
         .padding(horizontal = Spacing.s16)
 
     NoticeCardContent(notice = notice, modifier = cardModifier, onDismiss = onDismiss, onAction = onAction)

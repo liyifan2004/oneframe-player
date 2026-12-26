@@ -114,10 +114,11 @@ class HomeGridLargeFontTest {
                 !tile.contains("modifier = Modifier.heightIn(min = AppSpinnerDefaults.SmallSize)"),
         )
         assertTrue(
-            "仍保持 16:9 封面（单文件夹宽屏 2.8:1）、AppRadii.card 圆角与 borderHairline 发丝描边",
+            "仍保持 16:9 封面（单文件夹宽屏 2.8:1）、AppRadii.card 圆角且内容卡片无描边",
             tile.contains("aspectRatio(if (wide) 2.8f else 16f / 9f)") &&
                 tile.contains("RoundedCornerShape(AppRadii.card)") &&
-                tile.contains("border = BorderStroke(AppComponentTokens.CardBorderWidth, palette.borderHairline)"),
+                !tile.contains("border = BorderStroke(") &&
+                tile.contains("color = palette.surface"),
         )
         val footerStart = tile.indexOf("text = footerText")
         assertTrue("找不到页脚计数文本", footerStart >= 0)

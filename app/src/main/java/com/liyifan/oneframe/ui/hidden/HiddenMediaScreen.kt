@@ -282,7 +282,7 @@ internal fun HiddenMediaScreen(
                             Text(
                                 text = stringResource(R.string.hidden_unhide_all),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (operationBusy) appColors.textTertiary else appColors.accent,
+                                color = if (operationBusy) appColors.textTertiary else appColors.textSecondary,
                             )
                         }
                     }
@@ -656,7 +656,7 @@ private fun HiddenMediaUnhideButton(
         Text(
             text = stringResource(R.string.hidden_unhide),
             style = MaterialTheme.typography.labelLarge,
-            color = if (enabled) appColors.accent else appColors.textTertiary,
+            color = if (enabled) appColors.textSecondary else appColors.textTertiary,
         )
     }
 }

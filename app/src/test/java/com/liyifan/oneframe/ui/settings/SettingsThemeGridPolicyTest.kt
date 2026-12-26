@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsThemeSection.kt、ui/settings/AppearancePreviewParts.kt 与中英 strings_settings.xml 资源
-[OUTPUT]: 导出 SettingsThemeGridPolicyTest（模式四档与强调色三档独立渲染、外观预览卡使用当前外观色板、强调色色卡与迷你样张使用当前模式 × 强调色真实色板、三张强调色色卡等高与共享选中描边及勾选徽标、模式与强调色中英资源齐备，6 个用例）
+[OUTPUT]: 导出 SettingsThemeGridPolicyTest（模式四档与强调色三档独立渲染、外观预览卡使用当前外观色板、强调色色卡与迷你样张使用当前模式 × 强调色真实色板且未选中卡去饱和、主预览卡「播放」中性实底与「视频」芯片中性描边、三张强调色色卡等高与共享选中描边及勾选徽标、模式与强调色中英资源齐备，7 个用例）
 [POS]: test/ui/settings 的外观选择器源码门禁。锁定四档模式 + 三档强调色替代旧九套主题网格，预览卡与色卡由 appDesignPalette(mode, accent, systemDark) 取色，迷你样张绘制部件位于 AppearancePreviewParts.kt，模式与强调色独立回调且不联动。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -86,14 +86,15 @@ class SettingsThemeGridPolicyTest {
         val accentStart = code.indexOf("internal fun AccentColorSection(")
         val cardStart = code.indexOf("private fun AccentCard(")
         assertTrue(
-            "强调色色卡以当前模式与该强调色经色板工厂取色并绘制迷你样张与色卡标签",
+            "强调色色卡以当前模式与该强调色经色板工厂取色，未选中卡样张经 desaturatedPreview 去饱和",
             accentStart >= 0 &&
                 cardStart > accentStart &&
                 code.substring(cardStart).contains("mode = content.mode") &&
                 code.substring(cardStart).contains("accent = content.accent") &&
                 code.substring(cardStart).contains("systemDark = content.systemDark") &&
                 code.substring(cardStart).contains("appDesignPalette(") &&
-                code.substring(cardStart).contains("AccentMiniPreview(") &&
+                code.substring(cardStart).contains("val previewPalette = if (selected) palette else palette.desaturatedPreview()") &&
+                code.substring(cardStart).contains("AccentMiniPreview(palette = previewPalette)") &&
                 code.substring(cardStart).contains("AppTextStyles.item") &&
                 code.substring(cardStart).contains("maxLines = 2"),
         )
@@ -103,13 +104,41 @@ class SettingsThemeGridPolicyTest {
     fun accent_mini_preview_draws_with_accent_palette_tokens() {
         val code = KotlinSourceScanner.maskNonCode(appearancePreviewPartsSource())
         assertTrue(
-            "迷你样张用该强调色绘制主按钮、进度条与芯片",
+            "迷你样张只用传入强调色绘制主按钮与进度条，芯片改为中性描边与次级前景",
             code.contains("internal fun AccentMiniPreview(") &&
                 code.contains("palette.accent") &&
                 code.contains("palette.onAccent") &&
-                code.contains("palette.accentSoft") &&
-                code.contains("palette.onAccentSoft") &&
+                code.contains("palette.surface") &&
+                code.contains("palette.borderControl") &&
+                code.contains("palette.textSecondary") &&
+                !code.contains("palette.accentSoft") &&
+                !code.contains("palette.onAccentSoft") &&
                 code.contains("AppThemePreviewTokens.swatchHeight"),
+        )
+    }
+
+    @Test
+    fun preview_card_action_and_chip_are_neutral() {
+        val code = KotlinSourceScanner.maskNonCode(appearancePreviewPartsSource())
+        val actionStart = code.indexOf("internal fun PreviewActionButton(")
+        val chipStart = code.indexOf("internal fun PreviewProgressBar(")
+        assertTrue("应找到 PreviewActionButton", actionStart >= 0 && chipStart > actionStart)
+        val actionBlock = code.substring(actionStart, chipStart)
+        assertTrue(
+            "主预览卡「播放」降级为 surfaceSunken 中性实底与 textPrimary 文字",
+            actionBlock.contains(".background(palette.surfaceSunken)") &&
+                actionBlock.contains("color = palette.textPrimary") &&
+                !actionBlock.contains("palette.accent"),
+        )
+        val selectedStart = code.indexOf("internal fun PreviewSelectedChip(")
+        val badgeStart = code.indexOf("internal fun AppearanceSelectedBadge(")
+        assertTrue("应找到 PreviewSelectedChip", selectedStart >= 0 && badgeStart > selectedStart)
+        val selectedBlock = code.substring(selectedStart, badgeStart)
+        assertTrue(
+            "主预览卡「视频」芯片改为中性描边与 textSecondary 前景",
+            selectedBlock.contains(".background(palette.surface)") &&
+                selectedBlock.contains(".border(AppComponentTokens.HairlineWidth, palette.borderControl, chipShape)") &&
+                selectedBlock.contains("color = palette.textSecondary"),
         )
     }
 

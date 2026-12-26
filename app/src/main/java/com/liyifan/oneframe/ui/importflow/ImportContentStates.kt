@@ -235,7 +235,7 @@ internal fun ImportNoMediaState(context: ImportBodyContext) {
                         ) {
                             Text(
                                 text = stringResource(R.string.import_go_to_settings),
-                                color = appDesignPalette.accent,
+                                color = appDesignPalette.textSecondary,
                             )
                         }
                     } else {

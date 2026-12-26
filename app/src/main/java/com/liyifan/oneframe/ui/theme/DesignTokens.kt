@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color、domain.AppThemeMode、domain.AppAccentId 与同包 AppDesignPalette
-[OUTPUT]: 导出纯函数 appDesignPalette(mode, accent, systemDark) 与 AppDesignPalette.withHighContrast(enabled)、派生扩展 AppDesignPalette.controlTrack（borderHairline 与 textTertiary 按 4:6 混色）与 AppAccentId.deepColor（该强调色的浅色模式取值）、internal mixColors、LocalAppDesignPalette 与 appDesignPalette 的 CompositionLocal 访问器
+[OUTPUT]: 导出纯函数 appDesignPalette(mode, accent, systemDark)、desaturatedAccent(color)（与同亮度中性灰按 0.4 比例混合）与 AppDesignPalette.withHighContrast(enabled)、AppDesignPalette.desaturatedPreview()（外观页未选中强调色卡去饱和色板）、派生扩展 AppDesignPalette.controlTrack（borderHairline 与 textTertiary 按 4:6 混色）与 AppAccentId.deepColor（该强调色的浅色模式取值）、internal mixColors、LocalAppDesignPalette 与 appDesignPalette 的 CompositionLocal 访问器
 [POS]: ui/theme 的设计契约层与颜色语义唯一真相源（色板值类型 AppDesignPalette 定义在同包 AppDesignPalette.kt）。四档模式 × 三强调色经纯函数工厂确定生成，不依赖 Composable；色板工厂同时服务 Compose 主题与 widget 非 Compose 取色。DARK 表面抬到石墨灰，BLACK 保持纯黑底，两者 bg / surface / surfaceSunken 保持层级；三强调色在同一模式内明度对齐（LIGHT 相对亮度约 0.13–0.16，DARK 约 0.32–0.33）。accentSoft 由 accent 以浅色 14% / 深色与纯黑 20% 叠 surface 合成，dangerSoft 由 danger 以 12% 叠 surface 合成，不手写结果色值；SYSTEM 仅解析为 LIGHT 或 DARK，永不进入 BLACK。AppThemeMode 与 AppAccentId 由 domain 定义；旧九套主题迁移由 domain.AppAppearancePolicy 负责。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -234,6 +234,21 @@ internal fun mixColors(base: Color, overlay: Color, overlayRatio: Float): Color 
         alpha = 1f,
     )
 }
+
+/** 降低强调色饱和度：与同亮度中性灰按比例混合，保持明度与色相辨识度。 */
+fun desaturatedAccent(color: Color): Color {
+    val luminance = LUMINANCE_RED * color.red + LUMINANCE_GREEN * color.green + LUMINANCE_BLUE * color.blue
+    val neutral = Color(red = luminance, green = luminance, blue = luminance, alpha = color.alpha)
+    return mixColors(base = neutral, overlay = color, overlayRatio = DESATURATED_ACCENT_CHROMA_RATIO)
+}
+
+private const val DESATURATED_ACCENT_CHROMA_RATIO: Float = 0.4f
+private const val LUMINANCE_RED: Float = 0.2126f
+private const val LUMINANCE_GREEN: Float = 0.7152f
+private const val LUMINANCE_BLUE: Float = 0.0722f
+
+/** 外观页未选中强调色色卡样张色板：强调色去饱和，其余语义 token 不变。 */
+fun AppDesignPalette.desaturatedPreview(): AppDesignPalette = copy(accent = desaturatedAccent(accent))
 
 /** 控件轨道色：发丝描边色与三级文字色按 4:6 混色，用于关闭态开关与未激活进度轨道。 */
 val AppDesignPalette.controlTrack: Color

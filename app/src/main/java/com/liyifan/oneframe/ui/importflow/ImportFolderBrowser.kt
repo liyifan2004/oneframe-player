@@ -134,7 +134,7 @@ private fun ImportScanFailedBanner(context: ImportBodyContext) {
             Text(
                 text = stringResource(R.string.import_retry),
                 style = AppTextStyles.label,
-                color = palette.accent,
+                color = palette.textSecondary,
             )
         }
     }

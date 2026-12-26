@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/components、ui/settings、ui/update、ui/importflow 与 ui/home 受改动源码
-[OUTPUT]: 导出 DesignPrincipleSeparationGateTest（静态卡片/状态徽标/全局更新横幅/受限访问横幅/分组头无外框、可点击对象保留描边、分组头操作位于行尾右侧、Hero 不重复顶部百分比、受改动文件无内联字重，6 个用例）
+[OUTPUT]: 导出 DesignPrincipleSeparationGateTest（静态卡片/文件夹卡/全局提示条/状态徽标/全局更新横幅/受限访问横幅/分组头无外框、可点击控件保留描边、分组头操作位于行尾右侧、Hero 不重复顶部百分比、受改动文件无内联字重，6 个用例）
 [POS]: test/ui/components 的设计原则源码门禁。锁定「外框只留给可操作对象」与「分隔由弱到强」在共享卡片、状态徽标、横幅与首页分组头上的落地，防止静态容器回退到非交互描边。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -41,6 +41,17 @@ class DesignPrincipleSeparationGateTest {
         assertTrue(
             "死代码 AppCardClickableContainer 已删除",
             !code.contains("fun AppCardClickableContainer("),
+        )
+        val notice = codeOf("ui/notice/AppNoticeHost.kt")
+        val noticeStart = notice.indexOf("private fun NoticeCard(")
+        val noticeEnd = notice.indexOf("private fun NoticeCardContent(", noticeStart)
+        assertTrue("应找到 NoticeCard 实现", noticeStart >= 0 && noticeEnd > noticeStart)
+        val noticeBody = notice.substring(noticeStart, noticeEnd)
+        assertTrue(
+            "全局提示条 AppNoticeHost 无描边并以 surface 底色分层",
+            !noticeBody.contains(".border(") &&
+                !noticeBody.contains("BorderStroke") &&
+                noticeBody.contains(".background(color = palette.surface, shape = shape)"),
         )
         val surface = codeOf("ui/components/AppClickableSurface.kt")
         assertTrue(

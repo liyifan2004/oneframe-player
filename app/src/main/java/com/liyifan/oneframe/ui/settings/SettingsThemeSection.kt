@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、border、selectable、interaction.MutableInteractionSource、布局 Arrangement/Box/Column/IntrinsicSize/Row/Spacer/fillMaxHeight/fillMaxWidth/height/heightIn/padding/size/width、selectableGroup）、Material3（MaterialTheme、Surface、Text）、runtime（Composable、remember）、platform.testTag、semantics（Role、contentDescription、semantics）、ui.text.style（TextAlign、TextOverflow）、ui.res.stringResource 与 R.string 的 appearance_mode_*、appearance_accent_*、appearance_preview_* 与 settings_option_content_description_format 资源；依赖 domain（AppAccentId、AppAppearance、AppThemeMode）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSettingsLayout、AppSpacing、AppTextStyles、AppThemePreviewTokens、Spacing、appDesignPalette、rememberAppFocusIndicationForShape）、同包 SettingLabel、selectableCardBorder、appearanceModeLabelRes、appearanceAccentLabelRes 与同包 AppearancePreviewParts.kt 的 AccentMiniPreview、PreviewSwitch、PreviewActionButton、PreviewProgressBar、PreviewSelectedChip、AppearanceSelectedBadge
+[INPUT]: 依赖 Compose foundation（background、border、selectable、interaction.MutableInteractionSource、布局 Arrangement/Box/Column/IntrinsicSize/Row/Spacer/fillMaxHeight/fillMaxWidth/height/heightIn/padding/size/width、selectableGroup）、Material3（MaterialTheme、Surface、Text）、runtime（Composable、remember）、platform.testTag、semantics（Role、contentDescription、semantics）、ui.text.style（TextAlign、TextOverflow）、ui.res.stringResource 与 R.string 的 appearance_mode_*、appearance_accent_*、appearance_preview_* 与 settings_option_content_description_format 资源；依赖 domain（AppAccentId、AppAppearance、AppThemeMode）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSettingsLayout、AppSpacing、AppTextStyles、AppThemePreviewTokens、Spacing、appDesignPalette、desaturatedPreview、rememberAppFocusIndicationForShape）、同包 SettingLabel、selectableCardBorder、appearanceModeLabelRes、appearanceAccentLabelRes 与同包 AppearancePreviewParts.kt 的 AccentMiniPreview、PreviewSwitch、PreviewActionButton、PreviewProgressBar、PreviewSelectedChip、AppearanceSelectedBadge
 [OUTPUT]: 导出 AppearancePreviewCard（当前模式 × 强调色真实色板渲染的迷你界面样张）、AppearanceModeSection（四档模式单选组）、AccentColorSection（三张强调色色卡单选组）、appearanceModeTestTag 与 appearanceAccentTestTag 纯规则；文件内私有 AccentCardContent、模式选项、强调色色卡
-[POS]: ui/settings 的外观选择器控件。AppearancePreviewCard 在顶部以 appDesignPalette(mode, accent, systemDark) 取色绘制标题行、次要文字、主按钮、开关、进度条与选中芯片，不嵌套 OneFrameTheme；迷你样张与开关/按钮/进度/芯片绘制部件位于 AppearancePreviewParts.kt；AppearanceModeSection 以 selectableGroup + selectable(Role.RadioButton) 纵向呈现跟随系统/浅色/深色/纯黑并带 testTag 与「主题模式：选项」读屏描述；AccentColorSection 以三张等宽色卡呈现琥珀/墨绿/莓红，每张以该强调色在当前模式下绘制主按钮、进度条与芯片，选中态复用共享 accent 描边与勾选徽标；两个区块只输出选择回调，独立不联动，不持有页面状态。
+[POS]: ui/settings 的外观选择器控件。AppearancePreviewCard 在顶部以 appDesignPalette(mode, accent, systemDark) 取色绘制标题行、次要文字、主按钮、开关、进度条与选中芯片，不嵌套 OneFrameTheme；迷你样张与开关/按钮/进度/芯片绘制部件位于 AppearancePreviewParts.kt；AppearanceModeSection 以 selectableGroup + selectable(Role.RadioButton) 纵向呈现跟随系统/浅色/深色/纯黑并带 testTag 与「主题模式：选项」读屏描述；AccentColorSection 以三张等宽色卡呈现琥珀/墨绿/莓红，选中色卡以该强调色全饱和绘制主按钮与进度条，未选中色卡经 desaturatedPreview 去饱和预览，选中态复用共享 accent 描边与勾选徽标；两个区块只输出选择回调，独立不联动，不持有页面状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -53,6 +53,7 @@ import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.AppThemePreviewTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
+import com.liyifan.oneframe.ui.theme.desaturatedPreview
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 
 /** 模式选项测试标签：供 UI 测试按固定标签定位四档模式。 */
@@ -304,6 +305,7 @@ private fun AccentCard(
         systemDark = content.systemDark,
     )
     val currentPalette = appDesignPalette
+    val previewPalette = if (selected) palette else palette.desaturatedPreview()
     val shape = MaterialTheme.shapes.medium
     val interactionSource = remember { MutableInteractionSource() }
     val focusIndication = rememberAppFocusIndicationForShape(shape)
@@ -330,7 +332,7 @@ private fun AccentCard(
                     .padding(Spacing.s8),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                AccentMiniPreview(palette = palette)
+                AccentMiniPreview(palette = previewPalette)
                 Spacer(Modifier.height(AppSpacing.tightGap))
                 Text(
                     text = content.label,

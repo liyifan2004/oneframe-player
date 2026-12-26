@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.13
+  version: 3.14
 
 palette:
   modes: [system, light, dark, black]
@@ -293,7 +293,7 @@ omitted: []
 | Token | 值 | 用途 |
 |---|---|---|
 | `radiusSmall` | 8dp | 芯片、角标、内嵌缩略图、复选框。 |
-| `radiusControl` | 12dp | 按钮（非主操作）、输入框、菜单、图标按钮、提示条、状态条。 |
+| `radiusControl` | 12dp | 按钮（含主操作）、输入框、菜单、图标按钮、提示条、状态条。 |
 | `radiusCard` | 16dp | 卡片、列表容器、对话框、空态图标容器、提示类卡片。 |
 | `radiusSheet` | 24dp | 底部弹层顶角（底部两角为 0）。 |
 | `radiusPill` | 全圆角（`CircleShape` / `RoundedCornerShape(50)`） | 开关轨道与滑块、进度条、圆形按钮。 |
@@ -336,13 +336,14 @@ omitted: []
 ## 5. 描边与投影
 | 规则 | 要求 |
 |---|---|
-| 控件边界描边 | 1dp `borderControl` 用于可单独操作的控件边界：次要按钮、芯片、输入框、复选框、开关轨道等；取值与 `borderHairline` 相同，不设 3:1 阈值（§17 第 11 条）。 |
-| 弱边界描边 | 1dp `borderHairline` 只用于分隔线、菜单与气泡/提示条的弱边界；选中芯片用 1dp `accent`。 |
-| 可点击卡片例外 | 可点击卡片用 1dp `borderHairline`：卡片以标题文字标识可点击对象，不靠边界识别可点击性，因此用弱边界避免框线堆叠。 |
-| 静态容器 | 内容卡片、列表容器、弹层、页面区块不描边、不投影，靠留白与 `surfaceSunken` 区分。 |
+| 控件边界描边 | 1dp `borderControl` 只用于可单独操作的控件边界：按钮、芯片、输入框、复选框、开关轨道等；取值与 `borderHairline` 相同，不设 3:1 阈值（§17 第 11 条）。 |
+| 弱边界描边 | 1dp `borderHairline` 只用于分隔线、菜单与气泡的弱边界；选中芯片用 1dp `accent`。 |
+| 内容卡片 | 文件夹卡、子文件夹卡与媒体卡不描边、不投影，统一用 `surface` 底色与留白区分；可点击卡片经按压缩放、触觉与标题文字标识可点击性。 |
+| 可点击卡片例外 | 可点击 `AppCard` 用 1dp `borderHairline`：卡片以标题文字标识可点击对象，不靠边界识别可点击性，因此用弱边界避免框线堆叠。 |
+| 静态容器 | 静态卡片、列表容器、页面区块不描边、不投影，靠留白与 `surface` 或 `surfaceSunken` 底色区分。 |
 | 列表分隔线 | 仅同组条目之间使用 1dp `borderHairline`，左右缩进 16dp；分组之间不用分隔线，改用 24dp 留白。 |
 | 弹层 | 底部弹层与对话框只用 `scrim` 遮罩，不投影。 |
-| 锚定浮层 | 菜单、说明气泡、提示条不投影，用 `surface` 底 + 1dp `borderHairline` 区分；不用 scrim。 |
+| 锚定浮层 | 菜单与说明气泡不投影，用 `surface` 底 + 1dp `borderHairline` 区分；提示条用 `surface` 底、无描边；不用 scrim。 |
 | 禁止堆叠 | 禁止同一元素同时有描边与投影；禁止任何投影样式。 |
 | 焦点环 | 2dp `focusRing` 内描边；TV/键盘输入 3dp；圆角与组件形状一致。 |
 
@@ -560,7 +561,7 @@ omitted: []
 - `AppNoticeHost` 位于应用根部，全局唯一；禁止各页面自建 Snackbar 宿主，禁止 `Toast.makeText`（门禁扫描）。
 - 同一时刻只显示一条提示。带撤销动作的提示（`undoable`）停留 **6 秒**，普通提示停留 **4 秒**；普通提示与带撤销提示都排队，不丢弃。队列上限 3 条；超出时丢弃最旧的普通提示，带撤销的提示永不丢弃。
 - 关闭方式：可上滑或左右滑动关闭；可点关闭按钮；不阻塞操作、不抢焦点、不覆盖系统栏安全区。
-- 视觉：`surface` 底 + 1dp `borderHairline` + `radiusControl` 12dp，最小高 48dp，左右内边距 16dp、上下 12dp，距底部 16dp + 导航栏安全区，左右各留 20dp；正文 `body` 15/400 `textPrimary`；操作文字 `label` 13/500 `accent`；关闭按钮 `Close` 16dp，热区 48dp、视觉 40dp。
+- 视觉：`surface` 底、无描边 + `radiusControl` 12dp，最小高 48dp，左右内边距 16dp、上下 12dp，距底部 16dp + 导航栏安全区，左右各留 20dp；正文 `body` 15/400 `textPrimary`；操作文字 `label` 13/500 `accent`；关闭按钮 `Close` 16dp，热区 48dp、视觉 40dp。
 - 唯一消息模型 `AppNotice`（文本/资源/复数、可选撤销动作）；删除旧 `AppUiMessage` 与 `AppUndoSnackbarMessage` 双模型。
 
 ### 11.2 其他反馈通道
@@ -618,12 +619,12 @@ omitted: []
 | `AppAlertDialog` | 极简对话框 | 输入表单 / 系统约束场景 | 默认 / 提交中 | 最大宽 360dp，圆角 `radiusCard` 16dp，内边距 24dp；标题 `heading`，按钮右对齐间距 8dp | `surface` 底、`scrim` 遮罩、无投影 | 其他场景一律用 `AppBottomSheet` 或 `AppConfirmSheet`。 |
 | `AppDropdownMenu` | 下拉菜单 | 操作菜单 / 单选当前项 / 带图标 | 默认 / 禁用项 | 圆角 `radiusControl` 12dp，上下 8dp，项高 44dp，左右 12dp；图标 20dp；项文字 `body` 15/400 | `surface` 底 + 1dp `borderHairline`；破坏项 `danger`；选中 `Check` 20dp `accent`；无投影；关闭归还触发焦点 | 超过 7 项且需说明的选项用底部弹层；主操作不放进菜单。 |
 | `AppTooltip` | 图标说明气泡 | 长按 / 悬停 | 显示 | 圆角 `radiusSmall` 8dp，左右 10dp、上下 6dp；文字 `caption` 13/400 | `surface` 底 + 1dp `borderHairline`；无投影；长按 400ms、悬停 500ms；说明文字同时作 `contentDescription` | 有文字标签的按钮不强制；不要用于承载操作。 |
-| `AppNoticeHost` | 全局唯一提示条 | 普通 / 带撤销 | 显示 / 滑动关闭 | 最小高 48dp，左右 16dp、上下 12dp；圆角 `radiusControl` 12dp；底部 16dp + 安全区；行动文字 `label`；关闭按钮热区 48dp、视觉 40dp | `surface` + 1dp `borderHairline`；`body` 字；操作文字 `accent`；无投影；不阻塞；队列上限 3，溢出丢最旧普通提示 | 页面内持久状态用 `AppStatusBanner`；确认用底部弹层。 |
+| `AppNoticeHost` | 全局唯一提示条 | 普通 / 带撤销 | 显示 / 滑动关闭 | 最小高 48dp，左右 16dp、上下 12dp；圆角 `radiusControl` 12dp；底部 16dp + 安全区；行动文字 `label`；关闭按钮热区 48dp、视觉 40dp | `surface` 底、无描边；`body` 字；操作文字 `accent`；无投影；不阻塞；队列上限 3，溢出丢最旧普通提示 | 页面内持久状态用 `AppStatusBanner`；确认用底部弹层。 |
 | `AppStatusBanner` | 内联状态条 | 信息 / 警告 / 错误 | 默认 / 可关闭 | 内边距 12/16dp，圆角 `radiusControl` 12dp；图标 20dp；标题 `item` 15/500，说明 `caption` | `surfaceSunken` 底无描边；警告 `warning`、错误 `danger`，普通 `textSecondary` | 瞬时提示用 `AppNoticeHost`；不要用它重复顶栏标题。 |
 | `EmptyState` | 空态与错误态 | 空 / 无结果 / 错误 / 权限 | 默认 / 带主操作 | 图标容器 56dp 圆角 `radiusCard` 16dp，内图标 32dp；图标与标题间距 16dp；标题 `heading` 17/600，说明 `caption`；主操作 `AppButton(primary)` | 容器 `surfaceSunken`，图标 `textSecondary`（错误 `danger`，警告 `warning`）；居中且可滚动 | 列表已有内容时不用整页空态；小范围无结果可用单行说明。 |
 | `SelectionActionBar` | 多选底部操作条 | 单选操作 / 批量操作 | 显示 / 隐藏 | 固定底部导航上方，高 56dp + 安全区，左右 20dp；操作按钮热区 48dp、视觉 40dp；文字 `label` | `surface` 底 + 1dp `borderHairline`；数量 `textSecondary`；破坏项 `danger` | 普通浏览态不显示；不把主操作常驻在列表行内。 |
 | `AppSpinner` / `DelayedLoadingIndicator` | 加载指示 | 行内 / 居中 | 加载 | 20dp 直径，2dp 线宽；延迟 180ms 后淡入 | `textSecondary` 或 `accent`；进出用 `motionShort` / `motionMicro` | 已知 0ms 完成不显示；骨架列表用骨架占位。 |
-| `NavigationBar` / `NavigationRail` | 一级页签导航 | 底栏 / 侧栏 | 选中 / 未选 | 底栏高 56dp + 安全区；侧栏宽 80dp；图标 24dp；标签 `micro` 11/500；选中指示 4dp `accent` 圆点 | `surface` 底、无顶部描边；选中 `textPrimary`，未选 `textTertiary` | 二级页不显示一级页签；层级高于 2 不用底栏。 |
+| `NavigationBar` / `NavigationRail` | 一级页签导航 | 底栏 / 侧栏 | 选中 / 未选 | 底栏高 64dp + 安全区；侧栏宽 80dp；图标 24dp；标签 `micro` 11/500；选中指示为图标背后中性胶囊（高 32dp，底栏宽 64dp、侧栏宽 56dp，距底 ≥16dp） | `surface` 底、无顶部描边；选中 `textPrimary` + `surfaceSunken` 胶囊底，未选 `textTertiary`；按压覆盖层为中性灰（`textPrimary` 10%）；页签图标统一 Lucide 描边填充策略 | 二级页不显示一级页签；层级高于 2 不用底栏。 |
 | `MediaThumbnail` | 缩略图与角标 | 16:9 / 16:10 / 封面拼图 | 加载中 / 已加载 / 占位 | 内嵌圆角 `radiusSmall` 8dp；列表缩略图 96×54dp；时长角标 `micro` 11/500 白字 + `scrim` 圆角 8dp | 占位 `surfaceSunken` + 24dp `textTertiary` 类型图标；静态缩略图无描边 | 大图封面用卡片；无缩略图时用生成封面，不用纯色块。 |
 | `BreadcrumbBar` | 路径导航 | 横向滚动路径 | 当前 / 父级 | 每级热区 48dp 高；文字 `label` 13/500；分隔 `ChevronRight` 16dp | 当前 `textPrimary`，父级 `textSecondary`；无底色 | 只有一级时隐藏；禁止做成横向滑动筛选条。 |
 
@@ -677,7 +678,7 @@ omitted: []
 - **颜色**：`bg` → `surface` → `surfaceSunken` 三层；1dp 控件描边 `borderControl` 是发丝，与 `borderHairline` 同值；弹层只用 `scrim` 不投影。
 - **字阶**：11 / 13 / 15 / 17 / 22 / 28；行高 ×1.35；八角色：display 28/600 · title 22/600 · heading 17/600 · item 15/500 · body 15/400 · caption 13/400 · label 13/500 · micro 11/500。
 - **层级**：分组标题 17/600 白 > 条目标题 15/500 白 > 说明 13/400 灰。
-- **形状**：小 8 · 控件 12 · 卡片 16 · 弹层顶角 24 · 主按钮/开关/进度条全圆角；图标按钮热区 48dp、视觉 40dp。
+- **形状**：小 8 · 控件 12 · 卡片 16 · 弹层顶角 24 · 按钮（含主操作）12dp；开关/进度条/导航选中胶囊全圆角；图标按钮热区 48dp、视觉 40dp。
 - **间距**：4 栅格（s1 4 / s2 8 / s3 12 / s4 16 / s5 20 / s6 24 / s8 32 / s10 40）；页面 20；列表行 16/12；分组 24；卡片 16。
 - **图标**：Lucide 24 视口 1.5 描边；尺寸 16 / 20 / 24 / 32；长按 400ms 或悬停 500ms 说明；覆盖率 100%。
 - **动效与触觉**：全 spring，阻尼 1.0；micro 1200（120ms）/ short 700（180ms）/ medium 420（220ms）；进 淡入 + 8→0；出 淡出 + 0→4（micro）；按压 0.98；触觉 tap / select / primary / destructive；遵循系统设置。
@@ -700,10 +701,12 @@ omitted: []
 | 11 | 控件描边深度 | 应用内控件边界改回发丝描边：`borderControl` 与 `borderHairline` 同值（浅 `#E2DFDA`、深 `#423F3B`、纯黑 `#242424`），不设非文本 3:1 阈值；第 3 条的加深方案作废。桌面挂件进度底轨仍需看得见，单独取 `textTertiary` 以 75% 叠 `surface`。 |
 | 10 | 组件尺寸 | 全部采纳（按钮 44dp、输入 48dp、顶栏 56dp、芯片 36dp、卡片内边距 16dp、列表缩略图 96×54dp 等）。 |
 | 12 | 播放设置去重 | 音轨与字幕、定时停止、播放队列只保留底部控制条入口，播放设置删除这三项。理由：底栏已有入口；播放界面做减法；面板保持单层。亮度改为面板内联滑杆，不属于去重。 |
+| 13 | P2a 一致性批次 | 按钮（含旧主按钮）圆角统一 `radiusControl` 12dp；文件夹卡、子文件夹卡与媒体卡一律无描边并用 `surface` 底色（可点击 `AppCard` 保留 1dp 边界，播放器设置面板基线不变），全局提示条 `AppNoticeHost` 去描边，描边只留给可点击/可输入控件与锚定菜单/气泡弱边界；文字按钮与状态标签改用 `textSecondary`，首页与历史「清空」统一 Ghost 文字按钮 + 确认；顶栏图标统一 1.5dp Lucide 描边源；目录媒体网格卡 ⋮ 移回封面右上角；外观页「视频」胶囊改中性描边 + `textSecondary`、预览卡「播放」改 `surfaceSunken` 中性实底、未选中强调色色卡样张强调色彩度保持 40%；底部导航按压覆盖层改中性灰（`textPrimary` 10%）、选中指示改图标背后 `surfaceSunken` 胶囊（高 32dp、底栏宽 64dp、侧栏宽 56dp、距底 ≥16dp）、页签图标统一 outline 填充策略。 |
 
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.14 | active | P2a 一致性批次：按钮（含主操作）圆角统一 12dp；文件夹卡、子文件夹卡、媒体卡与全局提示条去描边统一 `surface` 底色，可点击 `AppCard` 保留原 1dp 边界；文字按钮与状态标签改 `textSecondary`，两处「清空」统一中性文字按钮 + 确认；顶栏图标统一 1.5dp Lucide 描边源；目录网格卡 ⋮ 移回封面右上角；外观页「视频」胶囊中性化、预览卡「播放」改中性实底、未选中色卡去饱和；底部导航按压中性灰、选中指示改图标背后 `surfaceSunken` 胶囊（距底 ≥16dp）、页签图标统一 outline 填充策略。 |
 | 3.13 | active | P1 验收打回二次整改：常驻细进度条未播轨道提亮至 `ProgressCollapsedTrack` 白 38%、新增缓冲段 `ProgressCollapsedBuffered` 白 72%，在纯黑与 #0F0E0D 暗画面上均 ≥3:1 且已播 > 缓冲 > 未播；音轨字幕弹层可继续滚动时底部叠 32dp surface 渐隐提示。 |
 | 3.12 | active | P1 审计整改：卡片封面进度条轨道改 `CardProgressTrack` 并叠 1dp `scrimStrong` 深色衬底、已播段改主题 `accent`，时长角标底部让出进度条总高避免重叠；播放器顶部呼出遮罩改 `scrimStrong` 起点 144dp 渐变（亮画面图标 ≥3:1）；常驻细条轨道改 `ProgressCollapsedTrack` 12% 白；音轨字幕弹层改限高卡片、滚动内容区与固定「完成」按钮。 |
 | 3.11 | active | 占位封面改为中性灰阶：按浅/深/纯黑三模式取 4 档无彩度灰阶（底色加更暗一档斜切第二色），图标用 `textTertiary` 弱化，与强调色无关；强调色只保留在主按钮填充、进度条、选中指示、激活图标四处。 |

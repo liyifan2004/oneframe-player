@@ -1,6 +1,9 @@
 package com.liyifan.oneframe.ui.navigation
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
+import com.liyifan.oneframe.ui.theme.AppSize
+import com.liyifan.oneframe.ui.theme.AppTextStyles
+import com.liyifan.oneframe.ui.theme.Spacing
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,7 +11,8 @@ import java.io.File
 
 /**
  * 页签骨架门禁：四个一级页签必须共用 RootTabShell，导航项保持自绘（无 Material3 导航项、无 ripple），
- * 底栏无顶部描边，选中态由一级文字色与 4dp accent 圆点共同表达，标签使用 micro 字阶，页签切换触发 SELECT 触觉，页签根路由仅淡入淡出不做纵向位移。
+ * 底栏无顶部描边，选中态由一级文字色与图标背后 surfaceSunken 中性胶囊共同表达（距底 ≥16dp），
+ * 按压覆盖层为中性灰，标签使用 micro 字阶，页签切换触发 SELECT 触觉，页签根路由仅淡入淡出不做纵向位移、选中指示胶囊与 16dp 距底断言。
  */
 class RootTabShellGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -84,10 +88,11 @@ class RootTabShellGateTest {
         val item = shell.substring(itemStart)
         assertTrue("RootTabItem 必须共享 MutableInteractionSource", item.contains("remember { MutableInteractionSource() }"))
         assertTrue(
-            "RootTabItem 必须经 rememberAppFocusIndication(AppRadii.control, drawPressOverlay = true) 绘制焦点环与按压覆盖层",
-            item.contains("rememberAppFocusIndication(") &&
+            "RootTabItem 必须经 rememberNeutralPressIndication(AppRadii.control, drawPressOverlay = true) 绘制焦点环与中性按压覆盖层",
+            item.contains("rememberNeutralPressIndication(") &&
                 item.contains("cornerRadius = AppRadii.control") &&
-                item.contains("drawPressOverlay = true"),
+                item.contains("drawPressOverlay = true") &&
+                !item.contains("rememberAppFocusIndication("),
         )
         assertTrue(
             "RootTabItem 必须经 selectable 保留选中语义与 Role.Tab 并触发 SELECT 触觉",
@@ -110,7 +115,7 @@ class RootTabShellGateTest {
     }
 
     @Test
-    fun tab_bar_is_borderless_with_micro_labels_and_accent_dot() {
+    fun tab_bar_is_borderless_with_micro_labels_and_neutral_capsule() {
         val shell = codeOf("ui/navigation/RootTabShell.kt")
         assertFalse("底栏不得有顶部描边分隔线", shell.contains("HorizontalDivider"))
         assertTrue(
@@ -128,18 +133,45 @@ class RootTabShellGateTest {
         )
         assertTrue("页签标签必须居中并占满宽度", shell.contains("textAlign = TextAlign.Center") && shell.contains(".fillMaxWidth()"))
         assertTrue("页签图标必须使用 AppIconSize.nav", shell.contains("AppIconSize.nav"))
-        val itemStart = shell.indexOf("private fun RootTabItem(")
-        val item = shell.substring(itemStart)
+    }
+
+    @Test
+    fun selected_tab_indicator_is_surface_sunken_capsule() {
+        val shell = codeOf("ui/navigation/RootTabShell.kt")
+        val item = shell.substring(shell.indexOf("private fun RootTabItem("))
         assertTrue(
-            "选中页签显示 4dp accent 圆点指示器",
-            item.contains("AppComponentTokens.ProgressHeight") &&
+            "选中页签在图标背后显示 surfaceSunken 中性胶囊，底栏宽 64dp、侧栏宽 56dp、高 32dp",
+            item.contains("indicatorWidth: Dp") &&
+                item.contains(".width(indicatorWidth)") &&
+                item.contains(".height(AppSize.NavigationIndicatorHeight)") &&
                 item.contains("if (selected)") &&
-                item.contains("Modifier.background(palette.accent, AppRadii.pill)"),
+                item.contains("Modifier.background(palette.surfaceSunken, AppRadii.pill)"),
+        )
+        assertTrue(
+            "底栏与侧栏分别传 NavigationBarIndicatorWidth 与 NavigationRailIndicatorWidth，不再有圆点或强调色",
+            shell.contains("indicatorWidth = AppSize.NavigationBarIndicatorWidth") &&
+                shell.contains("indicatorWidth = AppSize.NavigationRailIndicatorWidth") &&
+                !shell.contains("TabSelectionDot") &&
+                !shell.contains("palette.accent"),
         )
     }
 
     @Test
-    fun selected_tab_uses_color_hierarchy_and_accent_dot_without_pill() {
+    fun selected_tab_indicator_keeps_sixteen_dp_bottom_clearance() {
+        assertTrue(
+            "选中胶囊距页签项底部至少 16dp（底内边距 4 + micro 行高 15 + 间距 4 = 23dp）",
+            Spacing.s4.value + AppTextStyles.micro.lineHeight.value + Spacing.s4.value >= 16f,
+        )
+        assertTrue(
+            "页签指示令牌满足高 32dp、底栏宽 64dp 与侧栏宽 56dp",
+            AppSize.NavigationIndicatorHeight.value >= 32f &&
+                AppSize.NavigationBarIndicatorWidth.value >= 64f &&
+                AppSize.NavigationRailIndicatorWidth.value >= 56f,
+        )
+    }
+
+    @Test
+    fun selected_tab_uses_text_hierarchy_and_neutral_capsule() {
         val shell = codeOf("ui/navigation/RootTabShell.kt")
         val item = shell.substring(shell.indexOf("private fun RootTabItem("))
         assertTrue(
@@ -148,9 +180,11 @@ class RootTabShellGateTest {
                 item.contains("tint = contentColor") &&
                 item.contains("color = contentColor"),
         )
-        assertFalse(
-            "页签项不得使用强调色实底或胶囊底色表达选中",
-            item.contains("onAccent") || item.contains("accentSoft"),
+        assertTrue(
+            "选中背景使用 surfaceSunken 中性胶囊而非强调色或 accentSoft",
+            item.contains("palette.surfaceSunken") &&
+                !item.contains("onAccent") &&
+                !item.contains("accentSoft"),
         )
     }
 

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 ui.theme 的 appDesignPalette、AppIcons、AppIconSize、AppSize、AppComponentTokens、AppRadii、AppTextStyles、Spacing、rememberAppFocusIndication；依赖 ui.components 的 HapticTier、LocalAppHaptics、interactivePointerIcon、rememberAppWindowSize；依赖 domain 的 ScreenWidthClass 与 FontScaleOption；依赖 R.string 的 home_nav_* 文案
+[INPUT]: 依赖 ui.theme 的 appDesignPalette、AppIcons、AppIconSize、AppSize、AppComponentTokens、AppRadii、AppTextStyles、Spacing、rememberNeutralPressIndication；依赖 ui.components 的 HapticTier、LocalAppHaptics、interactivePointerIcon、rememberAppWindowSize；依赖 domain 的 ScreenWidthClass 与 FontScaleOption；依赖 R.string 的 home_nav_* 文案
 [OUTPUT]: 导出 RootTabShell 组件（页签根页面共用的常驻底栏或侧栏骨架，紧凑底栏上沿与展开布局内容区底部挂载 UpdateBottomProgressBar，点击请求 SettingsPageRequest(SettingsPage.UPDATES) 并切到设置页签），依赖同包 RootTab
-[POS]: ui/navigation 的一级页签骨架。四个页签根页面（媒体库、历史、收藏、设置）共用同一套导航条，下钻页面不使用，保证导航条在页签之间常驻、形态一致；底栏与侧栏 surface 底色无顶部描边，页签项使用 AppRadii.control 裁切与焦点环，选中态由一级文字色与 4dp accent 圆点共同表达、未选三级文字色，标签使用 micro 字阶，图标 AppIconSize.nav，页签切换触发 SELECT 触觉，不接入 TV 焦点缩放。
+[POS]: ui/navigation 的一级页签骨架。四个页签根页面（媒体库、历史、收藏、设置）共用同一套导航条，下钻页面不使用，保证导航条在页签之间常驻、形态一致；底栏与侧栏 surface 底色无顶部描边，页签项使用 AppRadii.control 裁切与焦点环，选中态由一级文字色与图标后的 surfaceSunken 中性胶囊指示共同表达（底栏宽 NavigationBarIndicatorWidth、侧栏宽 NavigationRailIndicatorWidth，高 NavigationIndicatorHeight）、未选三级文字色，标签使用 micro 字阶，图标 AppIconSize.nav，按压反馈经 rememberNeutralPressIndication 使用中性覆盖层，页签切换触发 SELECT 触觉，不接入 TV 焦点缩放。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
 
@@ -42,12 +42,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.domain.FontScaleOption
 import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.ui.components.HapticTier
@@ -63,7 +65,7 @@ import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
-import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
+import com.liyifan.oneframe.ui.theme.rememberNeutralPressIndication
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.update.UpdateBottomProgressBar
 
@@ -149,8 +151,8 @@ private fun RootTabBar(
                 RootTabItem(
                     selected = tab == currentTab,
                     onClick = { onTabSelected(tab) },
-                    icon = tab.icon,
-                    label = stringResource(tab.labelRes),
+                    tab = tab,
+                    indicatorWidth = AppSize.NavigationBarIndicatorWidth,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -177,28 +179,28 @@ private fun RootTabRail(
             RootTabItem(
                 selected = tab == currentTab,
                 onClick = { onTabSelected(tab) },
-                icon = tab.icon,
-                label = stringResource(tab.labelRes),
+                tab = tab,
+                indicatorWidth = AppSize.NavigationRailIndicatorWidth,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
     }
 }
 
-/** 页签项：选中态由一级文字色与 4dp accent 圆点共同表达，未选为三级文字色。 */
+/** 页签项：选中态由一级文字色与图标后中性胶囊共同表达，未选为三级文字色。 */
 @Composable
 private fun RootTabItem(
     selected: Boolean,
     onClick: () -> Unit,
-    icon: ImageVector,
-    label: String,
+    tab: RootTab,
+    indicatorWidth: Dp,
     modifier: Modifier = Modifier,
 ) {
     val palette = appDesignPalette
     val haptics = LocalAppHaptics.current
     val tabShape = RoundedCornerShape(AppRadii.control)
     val interactionSource = remember { MutableInteractionSource() }
-    val focusIndication = rememberAppFocusIndication(
+    val focusIndication = rememberNeutralPressIndication(
         cornerRadius = AppRadii.control,
         drawPressOverlay = true,
     )
@@ -225,15 +227,15 @@ private fun RootTabItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
+        RootTabIcon(
+            selected = selected,
+            icon = tab.icon,
             tint = contentColor,
-            modifier = Modifier.size(AppIconSize.nav),
+            indicatorWidth = indicatorWidth,
         )
         Spacer(Modifier.height(Spacing.s4))
         Text(
-            text = label,
+            text = stringResource(tab.labelRes),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Spacing.s4),
@@ -244,25 +246,37 @@ private fun RootTabItem(
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(Spacing.s4))
-        TabSelectionDot(selected = selected)
     }
 }
 
-/** 页签选中指示圆点：固定占位 4dp，选中时填充 accent 色。 */
+/** 页签图标与选中胶囊：中性 surfaceSunken 胶囊衬在 24dp 图标背后，未选不绘制底色。 */
 @Composable
-private fun TabSelectionDot(selected: Boolean) {
+private fun RootTabIcon(
+    selected: Boolean,
+    icon: ImageVector,
+    tint: Color,
+    indicatorWidth: Dp,
+) {
     val palette = appDesignPalette
     Box(
         modifier = Modifier
-            .size(AppComponentTokens.ProgressHeight)
+            .width(indicatorWidth)
+            .height(AppSize.NavigationIndicatorHeight)
             .clip(AppRadii.pill)
             .then(
                 if (selected) {
-                    Modifier.background(palette.accent, AppRadii.pill)
+                    Modifier.background(palette.surfaceSunken, AppRadii.pill)
                 } else {
                     Modifier
                 },
             ),
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(AppIconSize.nav),
+        )
+    }
 }

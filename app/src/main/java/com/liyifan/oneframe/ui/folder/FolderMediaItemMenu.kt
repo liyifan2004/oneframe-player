@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、border、heightIn、布局）、Material3（HorizontalDivider、Icon、Text）、runtime.Composable、ui.focus（FocusRequester/focusRequester）、ui.res.stringResource 与 R.string.folder_*、playback_history_* 资源、ui.semantics.selected、图标 AppIcons（Check/DeleteOutline/MoreVert/Star/StarBorder/VisibilityOff/History）、domain.PlaybackHistoryPolicy、ui.components（AppDropdownMenu、AppDropdownMenuItem、AppIconButton、AppIconButtonOptions）、ui.theme（AppIconSize、AppComponentTokens、AppTextStyles、Spacing、appDesignPalette）、data.MediaItemEntity
-[OUTPUT]: 导出 internal FolderMediaActionsMenu（含可选 onHide/onRequestRemove 直出隐藏与移除菜单项、可选 onPlaybackHistory 仅对正 mediaId 展示播放记录入口，onEditTags 与 onRequestRemove 均接收菜单关闭归还的触发 FocusRequester）、SelectionMarker（未选底色取 surfaceSunken）、MediaMoreActionsButton 与 FavoriteToggleButton（均经 W0 AppIconButton 携带说明 hint，长按 400ms 出说明气泡并兼作无障碍描述）
-[POS]: ui/folder 的媒体条目操作原子层。FolderMediaGridTile 与 FolderMediaItems 的 MediaListRow 共用 FolderMediaActionsMenu 呈现重命名标题/编辑标签/播放记录（仅正 mediaId）/收藏切换/隐藏/进入多选/移除菜单（统一 AppDropdownMenuItem、48dp 触达与关闭后归还触发节点，编辑标签与移除动作把归还 requester 透传给标签弹层与确认弹窗），文本统一 AppTextStyles.body，危险项移除置菜单末尾并以 borderHairline 发丝分隔线与上方分区隔离；并复用选中标记、更多操作按钮（常态 textTertiary 与收藏星标未选态同深浅）与收藏星标按钮（已收藏 accent、未收藏 textTertiary），图标按钮统一 48dp 热区 / 40dp 视觉 / 20dp 图标；不持有业务状态。
+[INPUT]: 依赖 Compose foundation（background、border、heightIn、布局）、Material3（HorizontalDivider、Icon、Text）、runtime.Composable、ui.focus（FocusRequester/focusRequester）、ui.graphics.Color、ui.res.stringResource 与 R.string.folder_*、playback_history_* 资源、ui.semantics.selected、图标 AppIcons（Check/DeleteOutline/MoreVert/Star/StarBorder/VisibilityOff/History）、domain.PlaybackHistoryPolicy、ui.components（AppDropdownMenu、AppDropdownMenuItem、AppIconButton、AppIconButtonOptions）、ui.theme（AppIconSize、AppComponentTokens、AppTextStyles、Spacing、appDesignPalette）、data.MediaItemEntity
+[OUTPUT]: 导出 internal FolderMediaActionsMenu（含可选 onHide/onRequestRemove 直出隐藏与移除菜单项、可选 onPlaybackHistory 仅对正 mediaId 展示播放记录入口，onEditTags 与 onRequestRemove 均接收菜单关闭归还的触发 FocusRequester）、SelectionMarker（未选底色取 surfaceSunken）、MediaMoreActionsButton（可选 tint 覆盖默认 textTertiary）与 FavoriteToggleButton（均经 W0 AppIconButton 携带说明 hint，长按 400ms 出说明气泡并兼作无障碍描述）
+[POS]: ui/folder 的媒体条目操作原子层。FolderMediaGridTile 与 FolderMediaItems 的 MediaListRow 共用 FolderMediaActionsMenu 呈现重命名标题/编辑标签/播放记录（仅正 mediaId）/收藏切换/隐藏/进入多选/移除菜单（统一 AppDropdownMenuItem、48dp 触达与关闭后归还触发节点，编辑标签与移除动作把归还 requester 透传给标签弹层与确认弹窗），文本统一 AppTextStyles.body，危险项移除置菜单末尾并以 borderHairline 发丝分隔线与上方分区隔离；并复用选中标记、更多操作按钮（默认 textTertiary，调用方可经可选 tint 指定覆盖色，与收藏星标未选态同深浅）与收藏星标按钮（已收藏 accent、未收藏 textTertiary），图标按钮统一 48dp 热区 / 40dp 视觉 / 20dp 图标；不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -231,6 +232,7 @@ internal fun MediaMoreActionsButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
+    tint: Color? = null,
 ) {
     val description = stringResource(R.string.folder_more_actions_title_format, title)
     AppIconButton(
@@ -243,7 +245,7 @@ internal fun MediaMoreActionsButton(
             modifier
         },
         options = AppIconButtonOptions(
-            tint = appDesignPalette.textTertiary,
+            tint = tint ?: appDesignPalette.textTertiary,
         ),
     )
 }

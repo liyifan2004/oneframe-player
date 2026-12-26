@@ -46,9 +46,10 @@ class FocusStabilityAndOverlayTokensTest {
         )
         assertTrue(
             "AppFocusIndicationNode 必须在绘制期读取动态提供者",
-            indication.contains("private val accentColor: () -> Color") &&
-                indication.contains("val accent = accentColor()") &&
-                indication.contains("val onAccent = onAccentColor()") &&
+            indication.contains("private data class AppFocusColors(") &&
+                indication.contains("private val colors: AppFocusColors") &&
+                indication.contains("val accent = colors.accent()") &&
+                indication.contains("val onAccent = colors.onAccent()") &&
                 indication.contains("val enhanced = enhancedForTv()"),
         )
         val theme = codeOf("ui/theme/Theme.kt")

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/theme/AppFocusIndication.kt 与 ui/theme/Theme.kt
-[OUTPUT]: 导出 PressFeedbackPolicyTest（按压覆盖层 token 16% accent + 12% onAccent、AppFocusIndication 默认启用覆盖层与主题 LocalIndication 注入门禁，2 个用例）
+[OUTPUT]: 导出 PressFeedbackPolicyTest（按压覆盖层 token 16% accent + 12% onAccent 与中性 10% 变体、AppFocusIndication 默认启用覆盖层与主题 LocalIndication 注入门禁，2 个用例）
 [POS]: test/ui/theme 的按压反馈单一策略纯 JVM 单测。锁定全局唯一按压视觉为 AppFocusIndication 圆角覆盖层，防止主题改回 Material3 ripple 或关闭覆盖层导致组件观感分裂。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -28,11 +28,18 @@ class PressFeedbackPolicyTest {
     fun press_overlay_tokens_are_shared_and_layered() {
         assertEquals(0.16f, AppFocusDefaults.PressAccentAlpha, 0f)
         assertEquals(0.12f, AppFocusDefaults.PressOnAccentAlpha, 0f)
+        assertEquals(0.10f, AppFocusDefaults.NeutralPressAlpha, 0f)
         val indication = codeOf("ui/theme/AppFocusIndication.kt")
         assertTrue(
             "按压覆盖层必须依次叠加 12% onAccent 与 16% accent 圆角矩形",
             indication.contains("drawRoundRect(\n            color = onAccent.copy(alpha = AppFocusDefaults.PressOnAccentAlpha),") &&
                 indication.contains("drawRoundRect(\n            color = accent.copy(alpha = AppFocusDefaults.PressAccentAlpha),"),
+        )
+        assertTrue(
+            "底部导航等中性按压经 pressTintColor 绘制单层 10% 中性圆角覆盖层",
+            indication.contains("fun rememberNeutralPressIndication(") &&
+                indication.contains("pressTintColor = { currentNeutralPress }") &&
+                indication.contains("color = tint().copy(alpha = AppFocusDefaults.NeutralPressAlpha),"),
         )
     }
 
