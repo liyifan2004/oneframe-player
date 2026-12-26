@@ -94,9 +94,17 @@ class MediaOverlayTokensGateTest {
             }
         }
         assertTrue(
-            "播放器顶栏/底栏呼出态遮罩上限不得超过 scrim（60% 黑）且必须使用 scrim 边缘档",
-            (MediaOverlayTokens.TopBarScrimStops + MediaOverlayTokens.BottomBarScrimStops).let { stops ->
+            "播放器底栏呼出态遮罩上限不得超过 scrim（60% 黑）且必须使用 scrim 边缘档",
+            MediaOverlayTokens.BottomBarScrimStops.let { stops ->
                 stops.all { it.second <= MediaOverlayTokens.scrim.alpha + 0.002f } &&
+                    stops.any { kotlin.math.abs(it.second - MediaOverlayTokens.scrim.alpha) < 0.002f }
+            },
+        )
+        assertTrue(
+            "播放器顶栏呼出态遮罩自 scrimStrong（78% 黑）起并回落至 scrim 边缘档",
+            MediaOverlayTokens.TopBarScrimStops.let { stops ->
+                stops.all { it.second <= MediaOverlayTokens.scrimStrong.alpha + 0.002f } &&
+                    stops.any { kotlin.math.abs(it.second - MediaOverlayTokens.scrimStrong.alpha) < 0.002f } &&
                     stops.any { kotlin.math.abs(it.second - MediaOverlayTokens.scrim.alpha) < 0.002f }
             },
         )

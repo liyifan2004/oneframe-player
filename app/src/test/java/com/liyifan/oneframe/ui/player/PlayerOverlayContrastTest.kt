@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 Compose ui.graphics.Color；依赖 ui.theme.MediaOverlayTokens（scrim、TopBarScrimStops、BottomBarScrimStops）与 AppPlayerLayout.chromeScrimHeight
-[OUTPUT]: 导出 PlayerOverlayContrastTest（顶栏/底栏呼出态线性渐变 60% 黑 scrim 边缘起点与端点归零、遮罩高度 96–120dp、视频表面不得整屏压暗遮罩、中心次级控制按钮 scrim 圆底白图标 ≥3:1 与 overlayText 步长文字 ≥4.5:1、中心主播放键 scrimStrong 深色圆盘白图标 ≥4.5:1）
+[OUTPUT]: 导出 PlayerOverlayContrastTest（底栏呼出态线性渐变 60% 黑 scrim 边缘起点与端点归零、高度 96–120dp；顶栏渐变 scrimStrong 起点、高度 132–144dp 且在亮画面上退出全屏图标 ≥3:1；视频表面不得整屏压暗遮罩；中心次级控制按钮 scrim 圆底白图标 ≥3:1 与 overlayText 步长文字 ≥4.5:1；中心主播放键 scrimStrong 深色圆盘白图标 ≥4.5:1）
 [POS]: test/ui/player 的媒体遮罩对比度门禁。锁定 DS-02 顶栏/底部/常驻标题遮罩在亮画面上的可读性，防止后续调整 alpha 时无声跌破 WCAG AA。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -30,9 +30,14 @@ class PlayerOverlayContrastTest {
             "BottomBarScrimStops" to MediaOverlayTokens.BottomBarScrimStops,
         ).forEach { (name, stops) ->
             assertTrue("$name 必须包含透明端点", stops.any { it.second == 0f })
+            val upperBound = if (name == "TopBarScrimStops") {
+                MediaOverlayTokens.scrimStrong.alpha
+            } else {
+                MediaOverlayTokens.scrim.alpha
+            }
             assertTrue(
-                "$name 所有色标 alpha 必须在 0..scrim(60%) 内：$stops",
-                stops.all { it.second in 0f..MediaOverlayTokens.scrim.alpha + 0.002f },
+                "$name 所有色标 alpha 必须在 0..$upperBound 内：$stops",
+                stops.all { it.second in 0f..upperBound + 0.002f },
             )
             assertTrue(
                 "$name 必须包含呼出态 60% 黑边缘档 scrim：$stops",
@@ -46,8 +51,8 @@ class PlayerOverlayContrastTest {
             )
         }
         assertTrue(
-            "顶栏渐变自顶部边缘向下归零",
-            MediaOverlayTokens.TopBarScrimStops.first().second == MediaOverlayTokens.scrim.alpha &&
+            "顶栏渐变自顶部边缘 scrimStrong 向下归零",
+            MediaOverlayTokens.TopBarScrimStops.first().second == MediaOverlayTokens.scrimStrong.alpha &&
                 MediaOverlayTokens.TopBarScrimStops.last().second == 0f,
         )
         assertTrue(
@@ -56,8 +61,12 @@ class PlayerOverlayContrastTest {
                 MediaOverlayTokens.BottomBarScrimStops.last().second == MediaOverlayTokens.scrim.alpha,
         )
         assertTrue(
-            "呼出态遮罩高度必须落在 96–120dp 区间：${AppPlayerLayout.chromeScrimHeight}",
+            "底部呼出态遮罩高度必须落在 96–120dp 区间：${AppPlayerLayout.chromeScrimHeight}",
             AppPlayerLayout.chromeScrimHeight.value in 96f..120f,
+        )
+        assertTrue(
+            "顶部呼出态遮罩高度必须落在 132–144dp 区间：${AppPlayerLayout.topBarScrimHeight}",
+            AppPlayerLayout.topBarScrimHeight.value in 132f..144f,
         )
         val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
         val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
@@ -69,6 +78,36 @@ class PlayerOverlayContrastTest {
                 !surfaceText.contains("VideoControlsScrim") &&
                 !surfaceText.contains("MediaOverlayTokens.scrimSoft"),
         )
+    }
+
+    @Test
+    fun top_bar_scrim_keeps_exit_fullscreen_icon_readable_on_bright_frame() {
+        val stops = MediaOverlayTokens.TopBarScrimStops
+        val heightDp = AppPlayerLayout.topBarScrimHeight.value
+        fun scrimAlphaAt(heightFraction: Float): Float {
+            val clamped = heightFraction.coerceIn(0f, 1f)
+            val lower = stops.lastOrNull { it.first <= clamped } ?: stops.first()
+            val upper = stops.firstOrNull { it.first >= clamped } ?: stops.last()
+            if (upper.first == lower.first) return upper.second
+            val progress = (clamped - lower.first) / (upper.first - lower.first)
+            return lower.second + (upper.second - lower.second) * progress
+        }
+        // 状态栏 24dp + A1 按钮行 48dp：图标区域覆盖 24–72dp，最底部 72dp 为最坏点。
+        val iconRegionDp = listOf(24f, 48f, 60f, 72f)
+        iconRegionDp.forEach { yDp ->
+            val alpha = scrimAlphaAt(yDp / heightDp)
+            val backdrop = blackScrimOver(Color.White, alpha)
+            val icon = overlayColor(
+                MediaOverlayTokens.OverlayTextPrimary,
+                MediaOverlayTokens.overlayText.alpha,
+                backdrop,
+            )
+            val ratio = contrast(icon, backdrop)
+            assertTrue(
+                "亮画面上退出全屏图标 y=${yDp}dp 对比 ${"%.2f".format(ratio)} < 3",
+                ratio >= 3.0,
+            )
+        }
     }
 
     @Test

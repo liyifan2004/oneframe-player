@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、ui.player 纯规则（resolveBottomCornerRadiusDp、resolveSeekBarCornerTreatment、resolveSeekBarCollapsedEndInset、resolveSeekBarEndpointMarkerAlpha、SeekBarCornerTreatment、FallbackCornerSafeInset、resolvePlayerTitleTypography、PERSISTENT_TITLE_ALPHA、PERSISTENT_PATH_ALPHA）、ui.components.SeekBarEndpointMarkerRadius 与 ui.theme.AppTextStyles
-[OUTPUT]: 导出 PlayerPersistentChromeAdaptationTest（底部圆角像素换算与非法输入、圆角可用与不可用两条路径的统一安全区内缩与端点标记量、常驻与呼出两态标题字号与不透明度、常驻进度条与标题接线源码门禁，8 个用例）
+[OUTPUT]: 导出 PlayerPersistentChromeAdaptationTest（底部圆角像素换算与非法输入、圆角可用与不可用两条路径的统一安全区内缩与端点标记量、常驻与呼出两态标题字号与不透明度、常驻进度条与标题接线源码门禁、常驻细条 12% 白轨道源码与 token 门禁，9 个用例）
 [POS]: test/ui/player 的常驻进度条圆角适配与常驻标题弱化纯规则与结构门禁测试，覆盖系统圆角安全区内缩与兜底内缩两条路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -203,6 +203,25 @@ class PlayerPersistentChromeAdaptationTest {
                 corner.contains("resolveSeekBarCornerTreatment(radius)") &&
                 corner.contains("resolveSeekBarCollapsedEndInset(") &&
                 corner.contains("LocalScreenCornerRadiusOverride"),
+        )
+    }
+
+    @Test
+    fun collapsedPersistentProgressTrackUsesWeakWhiteTokenForDarkSurfaces() {
+        val token = MediaOverlayTokens.ProgressCollapsedTrack
+        assertTrue(
+            "常驻进度条轨道必须为约 12% 白",
+            token.red == 1f &&
+                token.green == 1f &&
+                token.blue == 1f &&
+                kotlin.math.abs(token.alpha - 0.12f) <= 0.02f,
+        )
+        val seekBar = source("ui/components/PlayerSeekBar.kt")
+        assertTrue(
+            "常驻细条深色背景轨道取 ProgressCollapsedTrack 而非 60% 黑 scrim",
+            seekBar.contains("val collapsedTrackColor = if (darkBackground) MediaOverlayTokens.ProgressCollapsedTrack else trackColor") &&
+                seekBar.contains("val collapsedBufferedColor = if (darkBackground) MediaOverlayTokens.ProgressCollapsedTrack else bufferedColor") &&
+                !seekBar.contains("val collapsedTrackColor = if (darkBackground) MediaOverlayTokens.scrim"),
         )
     }
 

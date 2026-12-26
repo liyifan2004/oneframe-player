@@ -507,4 +507,30 @@ class PlayerEleventhRoundStructureTest {
                 settings.contains("R.string.player_brightness_slider_description"),
         )
     }
+
+    @Test
+    fun trackSheetLimitsHeightScrollsBodyAndFixesDoneFooter() {
+        val track = source("ui/player/TrackSelectionSheet.kt")
+        val scrollIndex = track.indexOf("verticalScroll(rememberScrollState())")
+        val doneIndex = track.indexOf("R.string.player_action_done")
+        assertTrue(
+            "音轨字幕弹层内容区必须可滚动且外层以 weight(fill = false) 限高",
+            track.contains(".weight(1f, fill = false)") &&
+                scrollIndex >= 0,
+        )
+        assertTrue(
+            "底部「完成」按钮必须位于滚动内容区之外且在其后固定渲染",
+            doneIndex > scrollIndex &&
+                track.contains("PLAYER_SHEET_CARD_HORIZONTAL_INSET") &&
+                track.contains("PLAYER_SHEET_CARD_MAX_HEIGHT_FRACTION"),
+        )
+        val sheets = source("ui/player/PlayerSheets.kt")
+        assertTrue(
+            "音轨字幕弹层宿主必须启用 cardInset 卡片宽度与最大高度限制",
+            sheets.contains("cardInset = true") &&
+                sheets.contains("sheetMaxWidth = cardBounds.maxWidth") &&
+                sheets.contains("PLAYER_SHEET_CARD_HORIZONTAL_INSET * 2") &&
+                sheets.contains("Modifier.heightIn(max = it)"),
+        )
+    }
 }
