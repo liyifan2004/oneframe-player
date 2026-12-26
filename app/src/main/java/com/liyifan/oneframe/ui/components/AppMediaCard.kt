@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（Box/BoxScope/Column/Spacer/aspectRatio/fillMaxWidth/height/padding）、Material3（LocalContentColor、MaterialTheme、ProvideTextStyle）、runtime（Composable、CompositionLocalProvider）、ui.draw.clip、ui.graphics（Color/Shape）、ui.text（TextStyle/TextOverflow）、ui.unit.Dp、domain.MediaType；依赖同包 MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText；依赖 ui.theme（AppIconSize、AppTextStyles、MediaOverlayTokens、Spacing、appDesignPalette）
+[INPUT]: 依赖 Compose foundation（Box/BoxScope/Column/Spacer/aspectRatio/fillMaxWidth/height/padding）、Material3（LocalContentColor、MaterialTheme、ProvideTextStyle）、runtime（Composable、CompositionLocalProvider）、ui.draw.clip、ui.graphics（Color/Shape）、ui.text（TextStyle/TextOverflow）、ui.unit.Dp、domain.MediaType；依赖同包 MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText；依赖 ui.theme（AppIconSize、AppTextStyles、Spacing、appDesignPalette）
 [OUTPUT]: 导出 AppMediaCard（统一媒体卡片：可选比例无描边缩略图 + 左上叠加槽 + 时长角标 + 续播进度条 + item 字阶两行高亮标题 + caption 副标题/元信息槽，16:10 网格默认、16:9 轨道与圆角可配）
-[POS]: ui/components 的共享媒体卡片。目录媒体网格卡与首页最近/收藏轨道卡统一经由它渲染缩略图、时长角标、进度条、标题与元信息；缩略图默认 24dp textTertiary 占位图标、高亮底色 surfaceSunken，文字主色 textPrimary，副标题与元信息默认承接 caption 字阶与次级文字色；点击、焦点环、长按菜单与收藏/更多操作槽由调用方包在外层，不持有业务状态。
+[POS]: ui/components 的共享媒体卡片。目录媒体网格卡与首页最近/收藏轨道卡统一经由它渲染缩略图、时长角标（底部让出 PlaybackProgressBarTotalHeight + tightGap 与进度条不重叠）、进度条、标题与元信息；缩略图默认 24dp textTertiary 占位图标、高亮底色 surfaceSunken，文字主色 textPrimary，副标题与元信息默认承接 caption 字阶与次级文字色；点击、焦点环、长按菜单与收藏/更多操作槽由调用方包在外层，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,8 +31,8 @@ import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppRadii
+import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppTextStyles
-import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 
@@ -116,17 +116,25 @@ private fun BoxScope.MediaCardOverlays(
     progress: Float,
 ) {
     if (durationMs > 0L) {
+        val badgeBottomPadding = maxOf(
+            durationBadgePadding,
+            PlaybackProgressBarTotalHeight + AppSpacing.tightGap,
+        )
         DurationBadge(
             durationMs = durationMs,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(durationBadgePadding),
+                .padding(
+                    start = durationBadgePadding,
+                    top = durationBadgePadding,
+                    end = durationBadgePadding,
+                    bottom = badgeBottomPadding,
+                ),
         )
     }
     if (progress > 0f) {
         PlaybackProgressBar(
             progress = progress,
-            trackColor = MediaOverlayTokens.scrim,
             modifier = Modifier.align(Alignment.BottomStart),
         )
     }

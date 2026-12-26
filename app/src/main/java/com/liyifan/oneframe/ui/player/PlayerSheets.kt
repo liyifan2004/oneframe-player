@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 BottomSheetDefaults/ModalBottomSheet/SheetState、foundation（focusGroup、layout.Box/fillMaxWidth/imePadding）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui.focus（FocusDirection、LocalFocusManager）、ui.theme（appColors 与 controlBorder）、ui.components.appSheetWindowInsets、ui.notice.AppNoticeHost、domain（EqualizerPreset、InteractionTiming、RepeatMode、SleepTimerOption、TrackChoice）、data.MediaItemEntity、util.AppLog、同包各弹层内容组件与 kotlinx.coroutines.delay
+[INPUT]: 依赖 Compose Material3 BottomSheetDefaults/ModalBottomSheet/SheetState、foundation（focusGroup、layout.Box/fillMaxWidth/heightIn/imePadding）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui.focus（FocusDirection、LocalFocusManager）、ui.unit.dp、ui.theme（appColors 与 controlBorder）、ui.components（appSheetWindowInsets、rememberAppWindowSize）、ui.notice.AppNoticeHost、domain（EqualizerPreset、InteractionTiming、RepeatMode、SleepTimerOption、TrackChoice）、data.MediaItemEntity、util.AppLog、同包各弹层内容组件与 kotlinx.coroutines.delay
 [OUTPUT]: 导出 internal PlayerBottomSheetHost 与五个按弹层拆分的独立宿主（PlayerVolumeSheetHost、PlayerTimerSheetHost、PlayerTracksSheetHost、PlayerSettingsSheetHost、PlayerSpeedSheetHost；队列弹层宿主 PlayerQueueSheetHost 独立位于 QueueSheetHost.kt）；音轨弹层宿主在内容组合时订阅授权目录状态流
-[POS]: ui/player 弹层层级的宿主集合（队列弹层除外，其宿主位于 QueueSheetHost.kt）。PlayerBottomSheetHost 统一 surface 底、extraLarge 圆角、controlBorder 拖拽条（与首页网络媒体及标签弹层一致）与 appSheetWindowInsets，内容包裹 focusGroup 与 imePadding，并在同一弹层内容 Box 内以 matchParentSize 叠放默认参数的 AppNoticeHost()（controller 取 LocalAppNoticeController.current、undoOfferSource 取 UndoOfferSource.None，撤销来源只由根部唯一宿主消费；根宿主投出的 AppNotice 含撤销动作经控制器同时出现在两个窗口，弹层窗口那份可见可点且 TV/键盘可聚焦），显式关闭先以 sheetState.hide() 播放动画再移出组合，仅在 TV/键盘输入下打开后聚焦首个可操作控件（触屏不请求焦点，失败按 InteractionTiming.SheetInitialFocusRetryDelayMs 重试一次并记录日志）；五个独立宿主只接收本弹层数据 provider 与回调；音轨弹层宿主额外透传外挂字幕编码/偏移、切换失败回调与目录授权自动匹配回调，provider 仅在渲染期间读取；倍速拥有只负责调速的 PlayerSpeedSheetHost 独立弹层；亮度内联在 PlayerSettingsSheetHost 的播放设置面板中。
+[POS]: ui/player 弹层层级的宿主集合（队列弹层除外，其宿主位于 QueueSheetHost.kt）。PlayerBottomSheetHost 统一 surface 底、extraLarge 圆角、controlBorder 拖拽条（与首页网络媒体及标签弹层一致）与 appSheetWindowInsets，cardInset 模式按窗口宽度减去左右 PLAYER_SHEET_CARD_HORIZONTAL_INSET 收回卡片宽度并以 PLAYER_SHEET_CARD_MAX_HEIGHT_FRACTION 限制最大高度（音轨字幕弹层使用），内容包裹 focusGroup 与 imePadding，并在同一弹层内容 Box 内以 matchParentSize 叠放默认参数的 AppNoticeHost()（controller 取 LocalAppNoticeController.current、undoOfferSource 取 UndoOfferSource.None，撤销来源只由根部唯一宿主消费；根宿主投出的 AppNotice 含撤销动作经控制器同时出现在两个窗口，弹层窗口那份可见可点且 TV/键盘可聚焦），显式关闭先以 sheetState.hide() 播放动画再移出组合，仅在 TV/键盘输入下打开后聚焦首个可操作控件（触屏不请求焦点，失败按 InteractionTiming.SheetInitialFocusRetryDelayMs 重试一次并记录日志）；五个独立宿主只接收本弹层数据 provider 与回调；音轨弹层宿主额外透传外挂字幕编码/偏移、切换失败回调与目录授权自动匹配回调，provider 仅在渲染期间读取；倍速拥有只负责调速的 PlayerSpeedSheetHost 独立弹层；亮度内联在 PlayerSettingsSheetHost 的播放设置面板中。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ package com.liyifan.oneframe.ui.player
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,14 +29,17 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.InteractionTiming
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.ui.components.appSheetWindowInsets
+import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.notice.AppNoticeHost
+import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.util.AppLog
@@ -51,6 +55,7 @@ internal fun PlayerBottomSheetHost(
     visible: Boolean,
     sheetState: SheetState,
     onDismissRequest: () -> Unit,
+    cardInset: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     var rendered by remember { mutableStateOf(false) }
@@ -67,9 +72,11 @@ internal fun PlayerBottomSheetHost(
     val dragHandle: @Composable () -> Unit = {
         BottomSheetDefaults.DragHandle(color = appColors.controlBorder)
     }
+    val cardBounds = rememberPlayerSheetCardBounds(cardInset)
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
+        sheetMaxWidth = cardBounds.maxWidth,
         containerColor = appColors.surface,
         shape = sheetShape,
         dragHandle = dragHandle,
@@ -96,6 +103,7 @@ internal fun PlayerBottomSheetHost(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(cardBounds.maxHeight?.let { Modifier.heightIn(max = it) } ?: Modifier)
                 .focusGroup()
                 .imePadding(),
         ) {
@@ -106,6 +114,27 @@ internal fun PlayerBottomSheetHost(
             }
         }
     }
+}
+
+private data class PlayerSheetCardBounds(
+    val maxWidth: androidx.compose.ui.unit.Dp,
+    val maxHeight: androidx.compose.ui.unit.Dp?,
+)
+
+@Composable
+private fun rememberPlayerSheetCardBounds(cardInset: Boolean): PlayerSheetCardBounds {
+    if (!cardInset) {
+        return PlayerSheetCardBounds(
+            maxWidth = BottomSheetDefaults.SheetMaxWidth,
+            maxHeight = null,
+        )
+    }
+    val windowSize = rememberAppWindowSize()
+    return PlayerSheetCardBounds(
+        maxWidth = (windowSize.widthDp.dp - PLAYER_SHEET_CARD_HORIZONTAL_INSET * 2)
+            .coerceAtLeast(Spacing.none),
+        maxHeight = (windowSize.heightDp * PLAYER_SHEET_CARD_MAX_HEIGHT_FRACTION).dp,
+    )
 }
 
 @Composable
@@ -189,7 +218,7 @@ internal fun PlayerTracksSheetHost(
     lyricsAutoMatchDirectory: StateFlow<AutoMatchDirectoryState> = MutableStateFlow(AutoMatchDirectoryState()),
     onRemoveAuthorizedTree: (String) -> Unit = {},
 ) {
-    PlayerBottomSheetHost(visible, sheetState, onTracksDismiss) {
+    PlayerBottomSheetHost(visible, sheetState, onTracksDismiss, cardInset = true) {
         // 授权目录状态只在弹层内容组合时订阅，隐藏时不产生重组。
         val subtitleAutoMatch by subtitleAutoMatchDirectory.collectAsStateWithLifecycle()
         val lyricsAutoMatch by lyricsAutoMatchDirectory.collectAsStateWithLifecycle()
@@ -226,7 +255,7 @@ internal fun PlayerSettingsSheetHost(
     onSettingsDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    PlayerBottomSheetHost(visible, sheetState, onSettingsDismiss, content)
+    PlayerBottomSheetHost(visible, sheetState, onSettingsDismiss, content = content)
 }
 
 @Composable

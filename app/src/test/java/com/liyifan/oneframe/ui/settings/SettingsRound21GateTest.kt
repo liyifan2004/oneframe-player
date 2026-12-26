@@ -253,7 +253,9 @@ class SettingsRound21GateTest {
         assertTrue(
             "播放器顶/底栏遮罩统一使用 MediaOverlayTokens 固定档位且仅限覆盖层",
             overlaySection.contains("`scrimSoft` / `scrim` / `scrimStrong` / `scrimDense`") &&
-                overlaySection.contains("`ProgressFill` / `ScrubTrack` / `ScrubBufferedTrack` / `HudTrack`") &&
+                overlaySection.contains("`CardProgressTrack`") &&
+                overlaySection.contains("`ProgressCollapsedTrack`") &&
+                overlaySection.contains("`ScrubTrack` / `ScrubBufferedTrack` / `HudTrack`") &&
                 overlaySection.contains("非覆盖层界面一律不得引用本节 token"),
         )
         val semanticSection = doc.substringAfter("### 1.3 语义 Token 表")

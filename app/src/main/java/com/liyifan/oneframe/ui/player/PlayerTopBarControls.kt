@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose 布局/背景/焦点/图标与文本（TextStyle）、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、LocalDensity、MediaOverlayTokens、AppTextStyles、AppSpacing、AppComponentTokens、domain.MediaType、data.MediaItemEntity、同包 rememberPlayerChromeInsets、playerChromeMetrics、resolvePlayerChromeOrientation、resolveAnimatedPlayerTitleTypography 与 R.string.player_* 资源
+[INPUT]: 依赖 Compose 布局/背景/焦点与无障碍语义（invisibleToUser、clearAndSetSemantics、focusProperties）/图标与文本（TextStyle）、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、LocalDensity、MediaOverlayTokens、AppTextStyles、AppSpacing、AppComponentTokens、domain.MediaType、data.MediaItemEntity、同包 rememberPlayerChromeInsets、playerChromeMetrics、resolvePlayerChromeOrientation、resolveAnimatedPlayerTitleTypography 与 R.string.player_* 资源
 [OUTPUT]: 导出 TopBarOverlay、MediaItemEntity.displayDirectory、PlayerTitleHeader 与 playerTitleText/playerPathText/externalMediaDirectory 纯规则；文件内私有可组合 TopBarActionParams、TopBarActionButtons、TopBarBackButton、TopBarTitleBlock 与 overlayScrimBrush
-[POS]: ui/player 的 A 顶部层唯一实现（横竖屏同构）：A1 按钮行（左返回，右全屏/画中画/设置，8dp 等间距）恒在安全区最上方；A2 标题块位于 A1 下方，随 titleExpansionFraction 以同一曲线位移到安全区顶边并缩小变淡，常驻态贴顶；全屏按钮仅按视频与应用状态显隐（不因窗口尺寸或方向能力隐藏或禁用），图标与说明文案随当前横屏状态在进入全屏 / 退出全屏间切换；顶部渐变遮罩仅覆盖 96–120dp 高度。
+[POS]: ui/player 的 A 顶部层唯一实现（横竖屏同构）：A1 按钮行（左返回，右全屏/画中画/设置，8dp 等间距）恒在安全区最上方；A2 标题块位于 A1 下方，随 titleExpansionFraction 以同一曲线位移到安全区顶边并缩小变淡，常驻态贴顶；全屏按钮仅按视频与应用状态显隐（不因窗口尺寸或方向能力隐藏或禁用），图标与说明文案随当前横屏状态在进入全屏 / 退出全屏间切换；顶部渐变遮罩覆盖 topBarScrimHeight（144dp）高度；收起常驻态 A1 按钮行显式退出无障碍树与焦点遍历并禁用工具提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -39,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -222,11 +224,21 @@ fun TopBarOverlay(
                 .padding(top = insets.top, start = insets.horizontal, end = insets.horizontal),
         ) {
             // A1 按钮行：恒在安全区最上方，左返回、右全屏/画中画/设置，组内 8dp 等间距。
+            // 收起常驻态时 A1 与上移后的 A2 标题容器重合，必须显式退出无障碍树且不可交互，不能只靠 alpha 0 隐藏。
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(AppComponentTokens.IconButtonSize)
-                    .testTag(PLAYER_CHROME_TOP_ACTIONS_TAG),
+                    .testTag(PLAYER_CHROME_TOP_ACTIONS_TAG)
+                    .then(
+                        if (transition.actionsVisible) {
+                            Modifier
+                        } else {
+                            Modifier
+                                .semantics { invisibleToUser() }
+                                .focusProperties { canFocus = false }
+                        },
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TopBarBackButton(
@@ -288,15 +300,21 @@ private data class TopBarActionParams(
 
 @Composable
 private fun TopBarActionButtons(params: TopBarActionParams) {
+    val hiddenModifier = if (params.actionsVisible) {
+        Modifier
+    } else {
+        Modifier
+            .focusProperties { canFocus = false }
+            .clearAndSetSemantics { invisibleToUser() }
+    }
     val visibilityModifier = Modifier
         .graphicsLayer { alpha = params.actionsAlpha }
-        .then(
-            if (params.actionsVisible) {
-                Modifier
-            } else {
-                Modifier.clearAndSetSemantics { }
-            },
-        )
+        .then(hiddenModifier)
+    val actionsFocusModifier = if (params.actionsVisible) {
+        Modifier
+    } else {
+        Modifier.focusProperties { canFocus = false }
+    }
     Row(
         modifier = visibilityModifier,
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
@@ -315,10 +333,10 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
                 val fullscreenHint = stringResource(R.string.player_force_landscape_hint)
                 AppFocusIconButton(
                     onClick = params.onFullscreenClick,
-                    modifier = Modifier.size(AppComponentTokens.IconButtonSize).then(params.downFocusModifier),
+                    modifier = Modifier.size(AppComponentTokens.IconButtonSize).then(params.downFocusModifier).then(actionsFocusModifier),
                     enabled = params.actionsVisible,
-                    tooltip = fullscreenLabel,
-                    tooltipDescription = fullscreenHint,
+                    tooltip = fullscreenLabel.takeIf { params.actionsVisible },
+                    tooltipDescription = fullscreenHint.takeIf { params.actionsVisible },
                 ) {
                     Icon(
                         imageVector = if (params.isLandscape) {
@@ -339,10 +357,10 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
                 val pipHint = stringResource(R.string.player_pip_hint)
                 AppFocusIconButton(
                     onClick = params.onPipClick,
-                    modifier = Modifier.size(AppComponentTokens.IconButtonSize).then(params.downFocusModifier),
+                    modifier = Modifier.size(AppComponentTokens.IconButtonSize).then(params.downFocusModifier).then(actionsFocusModifier),
                     enabled = params.actionsVisible,
-                    tooltip = pipLabel,
-                    tooltipDescription = pipHint,
+                    tooltip = pipLabel.takeIf { params.actionsVisible },
+                    tooltipDescription = pipHint.takeIf { params.actionsVisible },
                 ) {
                     Icon(
                         imageVector = AppIcons.PictureInPictureAlt,
@@ -360,9 +378,10 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
                 modifier = Modifier
                     .size(AppComponentTokens.IconButtonSize)
                     .then(params.downFocusModifier)
-                    .then(params.settingsTriggerModifier),
+                    .then(params.settingsTriggerModifier)
+                    .then(actionsFocusModifier),
                 enabled = params.actionsVisible,
-                tooltip = settingsLabel,
+                tooltip = settingsLabel.takeIf { params.actionsVisible },
             ) {
                 Icon(
                     imageVector = AppIcons.Settings,
@@ -391,9 +410,17 @@ private fun TopBarBackButton(
             .size(AppComponentTokens.IconButtonSize)
             .then(downFocusModifier)
             .graphicsLayer { alpha = transition.actionsAlpha }
-            .then(if (transition.actionsVisible) Modifier else Modifier.clearAndSetSemantics { }),
+            .then(
+                if (transition.actionsVisible) {
+                    Modifier
+                } else {
+                    Modifier
+                        .focusProperties { canFocus = false }
+                        .clearAndSetSemantics { invisibleToUser() }
+                },
+            ),
         enabled = transition.actionsVisible,
-        tooltip = backLabel,
+        tooltip = backLabel.takeIf { transition.actionsVisible },
     ) {
         Icon(
             imageVector = AppIcons.ArrowBack,

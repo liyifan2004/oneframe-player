@@ -38,7 +38,7 @@
     <string name="home_favorite_location_library">Media library</string>
     <string name="home_favorite_type_video">Video</string>
     <string name="home_favorite_type_audio">Audio</string>
-    <string name="home_favorite_meta_format">%1$s, %2$s</string>
+    <string name="home_favorite_meta_format">%1$s · %2$s</string>
     <string name="home_recent_watched_format">Played to %1$s</string>
     <string name="home_recent_finished">Finished</string>
     <string name="home_clear_recent_dialog_title">Clear recently played?</string>

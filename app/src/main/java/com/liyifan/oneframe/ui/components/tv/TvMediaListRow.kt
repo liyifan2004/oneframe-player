@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.tv.material3 的 ListItem、ListItemDefaults、Border；依赖 Compose foundation（BorderStroke、layout.Arrangement/Box/Column/Row/Spacer/fillMaxWidth/height/heightIn/padding/width、draw.clip）、Material3（LocalContentColor、ProvideTextStyle）、runtime（Composable、CompositionLocalProvider）、ui（Alignment、Modifier、focus.focusRequester 透传、semantics Role.Button/contentDescription/onClick/onLongClick/role/selected/semantics、text.style.TextOverflow）、domain.MediaType、同包 ui.components（DurationBadge、HighlightedText、MediaThumbnail、PlaybackProgressBar、HapticTier、LocalAppHaptics）、ui.theme（AppComponentTokens、AppIconSize、AppList、AppRadii、AppSpacing、AppTextStyles、AppTransparent、MediaOverlayTokens、Spacing、appDesignPalette）与同包 TvComponentPolicy、TvTheme
+[INPUT]: 依赖 androidx.tv.material3 的 ListItem、ListItemDefaults、Border；依赖 Compose foundation（BorderStroke、layout.Arrangement/Box/Column/Row/Spacer/fillMaxWidth/height/heightIn/padding/width、draw.clip）、Material3（LocalContentColor、ProvideTextStyle）、runtime（Composable、CompositionLocalProvider）、ui（Alignment、Modifier、focus.focusRequester 透传、semantics Role.Button/contentDescription/onClick/onLongClick/role/selected/semantics、text.style.TextOverflow）、domain.MediaType、同包 ui.components（DurationBadge、HighlightedText、MediaThumbnail、PlaybackProgressBar、PlaybackProgressBarTotalHeight、HapticTier、LocalAppHaptics）、ui.theme（AppComponentTokens、AppIconSize、AppList、AppRadii、AppSpacing、AppTextStyles、AppTransparent、Spacing、appDesignPalette）与同包 TvComponentPolicy、TvTheme
 [OUTPUT]: 导出内部组合函数 TvMediaListRow(title, uri, mediaType, onClick, modifier, itemModifier, durationMs, progressFraction, stackActions, onClickLabel, contentDescription, highlightQuery, subtitle, metadata, trailing, leading, onLongClick, onLongClickLabel, selected)
-[POS]: ui/components/tv 的 TV 媒体列表行组件，映射 tv-material ListItem。ListItem 经 ListItemDefaults.shape/colors/scale/border 配置 AppRadii.control 圆角、surfaceSunken 聚焦/按下底色、accentSoft 选中底色与 onAccentSoft 选中文字、3dp focusRing 焦点描边、不缩放焦点与 48dp 最小行高；外层 Box mergeDescendants 声明 Role.Button、点击与长按标签及选中语义，点击触发 tap 档触觉；前导槽与 96×54 圆角 8dp 无描边缩略图（时长角标与续播进度条）置入 leadingContent，item 字阶高亮标题置于 headlineContent，caption 副标题与元信息槽置入 supportingContent，行尾操作置于 ListItem 外侧以保证收藏/更多按钮保持独立可聚焦语义节点，stackActions 时移至行下方右对齐；供目录媒体列表行在电视设备上替换手机行。
+[POS]: ui/components/tv 的 TV 媒体列表行组件，映射 tv-material ListItem。ListItem 经 ListItemDefaults.shape/colors/scale/border 配置 AppRadii.control 圆角、surfaceSunken 聚焦/按下底色、accentSoft 选中底色与 onAccentSoft 选中文字、3dp focusRing 焦点描边、不缩放焦点与 48dp 最小行高；外层 Box mergeDescendants 声明 Role.Button、点击与长按标签及选中语义，点击触发 tap 档触觉；前导槽与 96×54 圆角 8dp 无描边缩略图（时长角标底部让出进度条总高与 s4 避免重叠，续播进度条含深色衬底）置入 leadingContent，item 字阶高亮标题置于 headlineContent，caption 副标题与元信息槽置入 supportingContent，行尾操作置于 ListItem 外侧以保证收藏/更多按钮保持独立可聚焦语义节点，stackActions 时移至行下方右对齐；供目录媒体列表行在电视设备上替换手机行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,6 +44,7 @@ import com.liyifan.oneframe.ui.components.HighlightedText
 import com.liyifan.oneframe.ui.components.LocalAppHaptics
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
+import com.liyifan.oneframe.ui.components.PlaybackProgressBarTotalHeight
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppList
@@ -51,7 +52,6 @@ import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.AppTransparent
-import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 
@@ -271,13 +271,17 @@ private fun TvListRowItem(
                                 durationMs = durationMs,
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
-                                    .padding(Spacing.s4),
+                                    .padding(
+                                        start = Spacing.s4,
+                                        top = Spacing.s4,
+                                        end = Spacing.s4,
+                                        bottom = PlaybackProgressBarTotalHeight + AppSpacing.tightGap,
+                                    ),
                             )
                         }
                         if (clampedProgress > 0f) {
                             PlaybackProgressBar(
                                 progress = clampedProgress,
-                                trackColor = MediaOverlayTokens.scrim,
                                 modifier = Modifier.align(Alignment.BottomStart),
                             )
                         }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、combinedClickable、interaction.MutableInteractionSource、collectIsPressedAsState、FlowRow、heightIn、background、布局）、Material3（LocalContentColor、MaterialTheme、ProvideTextStyle）、runtime（Composable、CompositionLocalProvider、remember）、domain.MediaType、ui.components（DurationBadge、HighlightedText、MediaThumbnail、PlaybackProgressBar、HapticTier、LocalAppHaptics）、ui.theme（AppSpacing、Spacing、AppComponentTokens、AppList、AppIconSize、AppTextStyles、MediaOverlayTokens、AppTransparent、appDesignPalette、rememberAppFocusIndicationForShape）与同包 InputDeviceFocus.interactivePointerIcon
+[INPUT]: 依赖 Compose foundation（clickable、combinedClickable、interaction.MutableInteractionSource、collectIsPressedAsState、FlowRow、heightIn、background、布局）、Material3（LocalContentColor、MaterialTheme、ProvideTextStyle）、runtime（Composable、CompositionLocalProvider、remember）、domain.MediaType、ui.components（DurationBadge、HighlightedText、MediaThumbnail、PlaybackProgressBar、HapticTier、LocalAppHaptics）、ui.theme（AppSpacing、Spacing、AppComponentTokens、AppList、AppIconSize、AppTextStyles、AppTransparent、appDesignPalette、rememberAppFocusIndicationForShape）与同包 InputDeviceFocus.interactivePointerIcon
 [OUTPUT]: 导出 MediaListRow 共享平铺媒体行（可选前导槽、96×54 圆角 8dp 无描边缩略图、左右 16 上下 12 最小高 64 行内边距、底部 1dp borderHairline 缩进 16 分隔线、时长角标、续播进度条、item 字阶两行高亮标题、caption 副信息默认字阶与色、长按与选中态、尾部操作插槽、可访问名称与 onClickLabel、共享形状焦点环、桌面手型指针、整行点击 tap 触觉、紧凑堆叠）
-[POS]: ui/components 的六页共享平铺媒体行。搜索、收藏、历史、隐藏与目录页统一经由它渲染无描边缩略图、16/12 行内边距、64dp 最小行高、Role.Button 点击语义与 onClickLabel、经 rememberAppFocusIndicationForShape 按 small 圆角对齐的共享焦点环与 item 字阶标题两行省略；整行可点击时触发 tap 档触觉；按下底色 surfaceSunken，选中态底色 accentSoft 且不叠加静态描边；副信息与元信息槽默认承接 caption 字阶与次级文字色，页面显式样式仍优先；progressFraction 大于 0 时在缩略图底部叠加 MediaOverlayTokens.scrim 进度条；stackActions 为 true 时尾部操作右对齐移至正文下方；onLongClick 启用长按（目录页长按开菜单或切换选择），selected 非空时声明选中语义，leading 承载目录选择标记；调用方以插槽保留页面特有内容（星标、文件名提示、位置高亮、进度文案、菜单与恢复按钮），不持有业务状态。
+[POS]: ui/components 的六页共享平铺媒体行。搜索、收藏、历史、隐藏与目录页统一经由它渲染无描边缩略图、16/12 行内边距、64dp 最小行高、Role.Button 点击语义与 onClickLabel、经 rememberAppFocusIndicationForShape 按 small 圆角对齐的共享焦点环与 item 字阶标题两行省略；整行可点击时触发 tap 档触觉；按下底色 surfaceSunken，选中态底色 accentSoft 且不叠加静态描边；副信息与元信息槽默认承接 caption 字阶与次级文字色，页面显式样式仍优先；progressFraction 大于 0 时在缩略图底部叠加 PlaybackProgressBar（accent 已播 + CardProgressTrack 轨道 + 1dp scrimStrong 衬底），时长角标底部让出 PlaybackProgressBarTotalHeight + AppSpacing.tightGap 避免重叠；stackActions 为 true 时尾部操作右对齐移至正文下方；onLongClick 启用长按（目录页长按开菜单或切换选择），selected 非空时声明选中语义，leading 承载目录选择标记；调用方以插槽保留页面特有内容（星标、文件名提示、位置高亮、进度文案、菜单与恢复按钮），不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,7 +47,6 @@ import com.liyifan.oneframe.ui.theme.AppList
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppTextStyles
-import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
@@ -268,13 +267,17 @@ private fun MediaListRowMain(
                     durationMs = durationMs,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(Spacing.s4),
+                        .padding(
+                            start = Spacing.s4,
+                            top = Spacing.s4,
+                            end = Spacing.s4,
+                            bottom = PlaybackProgressBarTotalHeight + AppSpacing.tightGap,
+                        ),
                 )
             }
             if (progressFraction > 0f) {
                 PlaybackProgressBar(
                     progress = progressFraction,
-                    trackColor = MediaOverlayTokens.scrim,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
