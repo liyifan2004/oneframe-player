@@ -171,8 +171,17 @@ object MediaOverlayTokens {
     /** 白色主播放圆上的深色图标。 */
     val PlayIconInk = Color(0xFF14120F)
 
-    /** 媒体缩略图与常驻进度条填充：固定白，与 scrim 黑底轨合成后对比不低于 3:1。 */
-    val ProgressFill = Color.White
+    /**
+     * 媒体卡片封面进度条轨道：中性浅灰，配合 1dp scrimStrong 深色衬底，
+     * 在浅色与深色占位封面上均保持 ≥3:1 边界，已播段由主题 accent 承载。
+     */
+    val CardProgressTrack = Color(CARD_PROGRESS_TRACK_COLOR)
+
+    /**
+     * 播放器常驻细进度条轨道：12% 白，叠在暗画面与 letterbox 黑边上清晰可辨；
+     * 已播填充仍为纯白，展开后过渡到 ScrubTrack。
+     */
+    val ProgressCollapsedTrack = Color.White.copy(alpha = 0.12f)
 
     /**
      * 视频进度条深色底轨：38% 白，叠在最亮白帧 + 最低 78% 黑底栏遮罩合成底（#383838）上
@@ -234,11 +243,12 @@ object MediaOverlayTokens {
     )
 
     /**
-     * 视频顶栏遮罩色标（位置 0..1 → alpha）：呼出态顶部一条线性渐变遮罩，贴顶为 60% 黑并向下归零，
-     * 高度由 PlayerChromeLayout 限制为 96–120dp，只承托顶栏区域、不整屏压暗画面。
+     * 视频顶栏遮罩色标（位置 0..1 → alpha）：呼出态顶部线性渐变，贴顶 scrimStrong（78% 黑），
+     * 中点回落到 scrim（60% 黑）后向下归零；高度 144dp，保证亮画面上退出全屏图标保持 ≥3:1。
      */
     val TopBarScrimStops: List<Pair<Float, Float>> = listOf(
-        0f to scrim.alpha,
+        0f to scrimStrong.alpha,
+        TOP_BAR_SCRIM_MIDPOINT to scrim.alpha,
         1f to 0f,
     )
 
@@ -267,6 +277,8 @@ object MediaOverlayTokens {
     fun abLoopHighlight(markerColor: Color): Color = markerColor.copy(alpha = AbLoopHighlight.alpha)
 }
 
+private const val CARD_PROGRESS_TRACK_COLOR: Long = 0xFFD0D0D0
+private const val TOP_BAR_SCRIM_MIDPOINT: Float = 0.5f
 private const val OverlayTextMinimumContrast = 4.55
 
 private fun relativeLuminance(color: Color): Double {

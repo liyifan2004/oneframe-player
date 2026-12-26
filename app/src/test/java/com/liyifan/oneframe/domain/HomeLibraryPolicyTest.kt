@@ -130,9 +130,9 @@ class HomeLibraryPolicyTest {
     }
 
     @Test
-    fun favorite_meta_label_combines_location_and_media_type() {
+    fun favorite_meta_label_combines_deduped_location_and_media_type() {
         assertEquals(
-            "电影 / Season1，视频",
+            "电影 / Season1 · 视频",
             HomeLibraryPolicy.favoriteMetaLabel(
                 folderName = "电影",
                 parentPath = "/Season1/",
@@ -140,11 +140,27 @@ class HomeLibraryPolicyTest {
             ),
         )
         assertEquals(
-            "音乐，音频",
+            "音乐 · 音频",
             HomeLibraryPolicy.favoriteMetaLabel(
                 folderName = "音乐",
                 parentPath = "",
                 mediaType = MediaType.AUDIO,
+            ),
+        )
+        assertEquals(
+            "音乐现场 · 音频",
+            HomeLibraryPolicy.favoriteMetaLabel(
+                folderName = "音乐现场",
+                parentPath = "音乐现场",
+                mediaType = MediaType.AUDIO,
+            ),
+        )
+        assertEquals(
+            "电影收藏 / 原声带 · 视频",
+            HomeLibraryPolicy.favoriteMetaLabel(
+                folderName = "电影收藏",
+                parentPath = "/电影收藏/原声带/",
+                mediaType = MediaType.VIDEO,
             ),
         )
     }
@@ -155,6 +171,8 @@ class HomeLibraryPolicyTest {
         assertEquals("电影", HomeLibraryPolicy.favoriteLocationLabel("电影", "   "))
         assertEquals("Season1", HomeLibraryPolicy.favoriteLocationLabel("", "Season1"))
         assertEquals("电影 / Season1/Extras", HomeLibraryPolicy.favoriteLocationLabel("电影", "/Season1/Extras/"))
+        assertEquals("音乐现场", HomeLibraryPolicy.favoriteLocationLabel("音乐现场", "音乐现场"))
+        assertEquals("电影收藏 / 原声带", HomeLibraryPolicy.favoriteLocationLabel("电影收藏", "电影收藏/原声带"))
     }
 
     @Test

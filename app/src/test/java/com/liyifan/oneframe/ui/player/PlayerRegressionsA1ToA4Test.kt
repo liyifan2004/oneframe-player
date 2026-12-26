@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Compose foundation（Box、fillMaxSize、width、background）、runtime（getValue/mutableFloatStateOf/mutableStateOf/setValue）、ui（Alignment、Modifier、graphics.Color、unit.dp）、Compose UI Test（createComposeRule、onAllNodesWithText、onNodeWithContentDescription、onNodeWithText、getUnclippedBoundsInRoot、assertExists）、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、domain（MediaType、VolumeGainPolicy）、testing（DebugVariantComposeUiRule、makeMediaItem）、ui.player（TopBarOverlay、PlayerTopBarTransitionState、LocalPlayerTopBarTransition、PlayerBottomControlsLive、PLAYER_LOCK_ICON_SIZE、PLAYER_UTILITY_ICON_SIZE、resolveSeekBarCornerTreatment、resolveSeekBarCollapsedEndInset、playerUtilityButtonDescription、PlayerChromeOrientation、playerChromeMetrics）与 ui.theme（MediaOverlayTokens、Spacing）
-[OUTPUT]: 导出 PlayerRegressionsA1ToA4Test（竖屏 320/360/400dp × 1.0/1.5/2.0 字号底栏工具行恒为单行且音量仅图标、常驻与呼出标题顶部位置一致、锁定图标按光学尺寸渲染、常驻进度条两端内缩安全区纯规则，4 个用例）
+[OUTPUT]: 导出 PlayerRegressionsA1ToA4Test（竖屏 320/360/400dp × 1.0/1.5/2.0 字号底栏工具行恒为单行且音量仅图标、常驻与呼出标题顶部位置一致、锁定图标按光学尺寸渲染、常驻进度条两端内缩安全区纯规则，4 个用例，含常驻收起态 A1 按钮退出无障碍树回归）
 [POS]: test/ui/player 的 A1–A4 播放器回归门禁测试，经真实 Compose 渲染测距并校验纯规则，防止底栏换行、标题上下跳动、进度条出屏与锁定图标偏大复发。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -197,12 +198,33 @@ class PlayerRegressionsA1ToA4Test {
         val pathTop = composeRule.onNodeWithText("电影收藏/第 1 季/深潜第一集.mp4")
             .getUnclippedBoundsInRoot().top.value
         assertTrue("常驻路径必须紧随标题位于顶部安全区", pathTop <= 64f)
+        assertTopBarActionAccessibility(expectedPresent = false)
         composeRule.runOnUiThread {
             expansionFraction = 1f
             controlsVisible = true
         }
         composeRule.waitForIdle()
+        assertTopBarActionAccessibility(expectedPresent = true)
         assertTitleKeepsPosition(persistentBounds.top.value, persistentBounds.left.value)
+    }
+
+    private fun assertTopBarActionAccessibility(expectedPresent: Boolean) {
+        val labels = listOf(
+            context.getString(R.string.player_back),
+            context.getString(R.string.player_force_landscape),
+            context.getString(R.string.player_player_settings),
+        )
+        labels.forEach { label ->
+            val nodes = composeRule.onAllNodesWithContentDescription(label).fetchSemanticsNodes()
+            if (expectedPresent) {
+                assertTrue("呼出态 A1 按钮（$label）必须恢复可访问", nodes.isNotEmpty())
+            } else {
+                assertTrue(
+                    "常驻收起态 A1 按钮（$label）与标题容器重合时不得留在无障碍树中",
+                    nodes.isEmpty(),
+                )
+            }
+        }
     }
 
     private fun assertTitleKeepsPosition(persistentTop: Float, persistentLeft: Float) {

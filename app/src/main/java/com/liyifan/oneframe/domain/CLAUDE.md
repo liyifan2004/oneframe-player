@@ -27,7 +27,7 @@ members:
   FrameStepPolicy.kt: 逐帧步进帧率清洗与帧时长计算
   HistoryGroupingPolicy.kt: 播放历史日期分组规则；日期标签经 UserFacingText 读取 history_date_* 资源
   HistoryPolicy.kt: 播放历史过滤、统计与进度比例规则（接受 isWatchedCompleted 持久已看完）
-  HomeLibraryPolicy.kt: 首页与收藏页区块过滤、排序与分组规则；收藏目录/类型/元信息标签经 UserFacingText 读取 home_favorite_* 资源
+  HomeLibraryPolicy.kt: 首页与收藏页区块过滤、排序与分组规则；收藏目录标签去除与文件夹名重复的前缀，目录与类型元信息标签经 UserFacingText 读取 home_favorite_* 资源
   ImportSelectionPreviewPolicy.kt: 导入已选数量/大小预览规则
   ImportedFolderMarkerPolicy.kt: 导入页已导入文件夹标记与祖先匹配；标记标签经 UserFacingText 读取 import_marker_* 资源
   ImportedFolderOrganizationPolicy.kt: 已导入文件夹 pathKey、分组与 mergeTargetName 本地化根名参数

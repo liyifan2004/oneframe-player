@@ -118,8 +118,10 @@ class PlayerChromeLayoutTest {
         assertEquals(Spacing.s16, landscape.transportButtonSpacing)
         assertEquals("行间间距取 8dp 阶梯", Spacing.s8, portrait.rowGap)
         assertEquals(Spacing.s8, landscape.rowGap)
-        assertTrue("O6 遮罩高度必须在 96–120dp", portrait.scrimHeight.value in 96f..120f)
-        assertEquals(AppPlayerLayout.chromeScrimHeight, landscape.scrimHeight)
+        assertTrue("顶部遮罩高度必须在 132–144dp", portrait.scrimHeight.value in 132f..144f)
+        assertEquals(AppPlayerLayout.topBarScrimHeight, portrait.scrimHeight)
+        assertEquals(AppPlayerLayout.topBarScrimHeight, landscape.scrimHeight)
+        assertTrue("底部遮罩高度必须在 96–120dp", AppPlayerLayout.chromeScrimHeight.value in 96f..120f)
         assertEquals(Spacing.none, portrait.topBarVerticalPadding)
         assertEquals(Spacing.none, landscape.topBarVerticalPadding)
     }
@@ -179,6 +181,34 @@ class PlayerChromeLayoutTest {
             layout.contains(".padding(top = metrics.rowGap)") &&
                 layout.contains(".offset {") &&
                 layout.contains("y = -(collapseDistancePx * (1f - expansionFraction)).roundToInt()"),
+        )
+    }
+
+    @Test
+    fun collapsedPersistentTopBarActionsLeaveAccessibilityAndFocusTraversal() {
+        val topBar = source("ui/player/PlayerTopBarControls.kt")
+        val overlay = topBar.substringAfter("fun TopBarOverlay(").substringBefore("private data class TopBarActionParams")
+        assertTrue(
+            "A1 按钮行收起态必须显式声明 invisibleToUser 与不可聚焦",
+            overlay.contains("semantics { invisibleToUser() }") &&
+                overlay.contains("focusProperties { canFocus = false }"),
+        )
+        val actions = topBar.substringAfter("private fun TopBarActionButtons(")
+            .substringBefore("private fun TopBarBackButton(")
+        assertTrue(
+            "A1 右侧操作按钮收起态必须清语义并退出焦点遍历且禁掉工具提示交互",
+            actions.contains("clearAndSetSemantics { invisibleToUser() }") &&
+                actions.contains("focusProperties { canFocus = false }") &&
+                actions.contains("fullscreenLabel.takeIf { params.actionsVisible }") &&
+                actions.contains("pipLabel.takeIf { params.actionsVisible }") &&
+                actions.contains("settingsLabel.takeIf { params.actionsVisible }"),
+        )
+        val back = topBar.substringAfter("private fun TopBarBackButton(")
+        assertTrue(
+            "A1 返回按钮收起态必须清语义并退出焦点遍历且禁掉工具提示交互",
+            back.contains("clearAndSetSemantics { invisibleToUser() }") &&
+                back.contains("focusProperties { canFocus = false }") &&
+                back.contains("backLabel.takeIf { transition.actionsVisible }"),
         )
     }
 
@@ -376,19 +406,24 @@ class PlayerChromeLayoutTest {
     }
 
     @Test
-    fun chromeScrimsAreSixtyPercentLinearGradientsWithinHeightRange() {
-        listOf(
-            MediaOverlayTokens.TopBarScrimStops,
-            MediaOverlayTokens.BottomBarScrimStops,
-        ).forEach { stops ->
-            assertTrue("遮罩必须包含透明端点", stops.any { it.second == 0f })
-            assertTrue(
-                "遮罩 alpha 不得超过 scrim（60% 黑）且必须达到 60% 黑边缘",
-                stops.all { it.second <= MediaOverlayTokens.scrim.alpha + 0.002f } &&
-                    stops.any { kotlin.math.abs(it.second - MediaOverlayTokens.scrim.alpha) < 0.002f },
-            )
-        }
-        assertTrue(AppPlayerLayout.chromeScrimHeight.value in 96f..120f)
+    fun chromeScrimsAreLinearGradientsWithinHeightRange() {
+        val bottomStops = MediaOverlayTokens.BottomBarScrimStops
+        assertTrue("底栏遮罩必须包含透明端点", bottomStops.any { it.second == 0f })
+        assertTrue(
+            "底栏遮罩 alpha 不得超过 scrim（60% 黑）且必须达到 60% 黑边缘",
+            bottomStops.all { it.second <= MediaOverlayTokens.scrim.alpha + 0.002f } &&
+                bottomStops.any { kotlin.math.abs(it.second - MediaOverlayTokens.scrim.alpha) < 0.002f },
+        )
+        val topStops = MediaOverlayTokens.TopBarScrimStops
+        assertTrue("顶栏遮罩必须包含透明端点", topStops.any { it.second == 0f })
+        assertTrue(
+            "顶栏遮罩贴顶必须达到 scrimStrong（78% 黑）并单调回落到 0",
+            topStops.first().second == MediaOverlayTokens.scrimStrong.alpha &&
+                topStops.last().second == 0f &&
+                topStops.zipWithNext().all { (upper, lower) -> upper.second >= lower.second },
+        )
+        assertTrue("底部遮罩高度必须在 96–120dp", AppPlayerLayout.chromeScrimHeight.value in 96f..120f)
+        assertTrue("顶部遮罩高度必须在 132–144dp", AppPlayerLayout.topBarScrimHeight.value in 132f..144f)
         val surface = source("ui/player/PlayerVideoSurfaceLayer.kt")
         assertFalse(
             "视频表面不得叠加整屏压暗遮罩",
@@ -405,7 +440,7 @@ class PlayerChromeLayoutTest {
         val chromeLayout = source("ui/player/PlayerChromeLayout.kt")
         val layers = source("ui/player/PlayerScreenControlLayers.kt")
         assertTrue(
-            "呼出态上下遮罩为 96–120dp 高线性渐变并随分数淡入淡出",
+            "呼出态顶部 132–144dp、底部 96–120dp 线性渐变遮罩并随分数淡入淡出",
             topBar.contains("TopBarScrimLayer(") &&
                 topBar.contains(".height(metrics.scrimHeight)") &&
                 chromeLayout.contains("overlayScrimBrush(MediaOverlayTokens.TopBarScrimStops)") &&

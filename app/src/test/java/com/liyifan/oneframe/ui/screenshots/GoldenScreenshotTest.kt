@@ -99,6 +99,8 @@ import com.liyifan.oneframe.ui.player.LocalPlayerBottomChromeState
 import com.liyifan.oneframe.ui.player.LocalPlayerMediaType
 import com.liyifan.oneframe.ui.player.LocalPlayerTopBarTransition
 import com.liyifan.oneframe.ui.player.LocalScreenCornerRadiusOverride
+import com.liyifan.oneframe.ui.player.PLAYER_SHEET_CARD_HORIZONTAL_INSET
+import com.liyifan.oneframe.ui.player.PLAYER_SHEET_CARD_MAX_HEIGHT_FRACTION
 import com.liyifan.oneframe.ui.player.PlayerBottomChromeState
 import com.liyifan.oneframe.ui.player.PlayerBottomControls
 import com.liyifan.oneframe.ui.player.PlayerCenterControls
@@ -281,6 +283,7 @@ class GoldenScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-xhdpi")
     fun capture_update_banner_states() {
         var kind by mutableStateOf(UpdateGlobalBannerKind.DOWNLOADING)
         var uiState by mutableStateOf(
@@ -897,7 +900,8 @@ class GoldenScreenshotTest {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .heightIn(max = maxHeight * 0.92f)
+                    .padding(horizontal = PLAYER_SHEET_CARD_HORIZONTAL_INSET)
+                    .heightIn(max = maxHeight * PLAYER_SHEET_CARD_MAX_HEIGHT_FRACTION)
                     .clip(MaterialTheme.shapes.extraLarge)
                     .background(appColors.surface)
                     .padding(top = AppSpacing.blockGap),

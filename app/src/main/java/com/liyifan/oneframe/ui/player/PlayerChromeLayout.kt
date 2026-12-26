@@ -202,7 +202,7 @@ internal fun playerChromeMetrics(orientation: PlayerChromeOrientation): PlayerCh
         actionButtonSpacing = AppSpacing.controlGap,
         transportButtonSpacing = Spacing.s8,
         rowGap = Spacing.s8,
-        scrimHeight = AppPlayerLayout.chromeScrimHeight,
+        scrimHeight = AppPlayerLayout.topBarScrimHeight,
     )
     PlayerChromeOrientation.Landscape -> PlayerChromeMetrics(
         horizontalPadding = AppSpacing.screenHorizontal,
@@ -215,7 +215,7 @@ internal fun playerChromeMetrics(orientation: PlayerChromeOrientation): PlayerCh
         actionButtonSpacing = AppSpacing.controlGap,
         transportButtonSpacing = Spacing.s16,
         rowGap = Spacing.s8,
-        scrimHeight = AppPlayerLayout.chromeScrimHeight,
+        scrimHeight = AppPlayerLayout.topBarScrimHeight,
     )
 }
 
@@ -318,7 +318,7 @@ internal fun topBarDownFocusModifier(requester: FocusRequester?): Modifier = if 
     Modifier.focusProperties { down = requester }
 }
 
-/** 呼出态顶部线性渐变遮罩（O6）：仅铺满 96–120dp 高度并随呼出分数淡入淡出。 */
+/** 呼出态顶部线性渐变遮罩：铺满 topBarScrimHeight（144dp）并随呼出分数淡入淡出。 */
 @Composable
 internal fun TopBarScrimLayer(
     withScrim: Boolean,
