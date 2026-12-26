@@ -179,10 +179,10 @@ domain（纯 Kotlin，无 Android 依赖）
 - **依赖**：`androidx.benchmark:benchmark-macro-junit4:1.2.4` 与 `androidx.test.uiautomator:2.3.0`，统一声明于 `gradle/libs.versions.toml`（`benchmarkMacroJunit4`）。
 - **用例**：
   - `StartupBenchmark` 使用 `StartupTimingMetric`，对比 `CompilationMode.DEFAULT` 与 `CompilationMode.None()` 的冷启动 `timeToInitialDisplayMs` / `timeToFullDisplayMs`（历史上也称 startupTimeMs）。
-  - `ScrollBenchmark` 使用 `FrameTimingMetric`，启动首页后用 UiAutomator 在屏幕中部固定上滑 5 次，产出 `frameDurationCpuMs` / `frameOverrunMs`（frameTiming）。
-  - 两个用例均可在空媒体库下运行，不依赖真实媒体数据、网络与运行时权限。
+  - `ScrollBenchmark` 使用 `FrameTimingMetric`；测量前由 `BenchmarkLibrarySeed` 向 MediaStore 写入 32 个 `Music/BenchNN` 音轨（1 秒静音 WAV）并经 UiAutomator 在导入页导入为 32 个文件夹，启动首页等待种子文件夹就绪后用 UiAutomator 在屏幕中部固定上滑 5 次，保证滚动期间真实渲染，产出 `frameDurationCpuMs` / `frameOverrunMs`（frameTiming）。
+  - `StartupBenchmark` 空媒体库即可运行，不依赖真实媒体数据、网络与运行时权限；`ScrollBenchmark` 的种子媒体与媒体读权限（`pm grant`）由夹具自动准备，不依赖真实媒体文件与网络。
 - **运行**：`./gradlew :macrobenchmark:connectedBenchmarkAndroidTest`；结果 JSON 位于 `macrobenchmark/build/outputs/connected_android_test_additional_output/`。
-- **CI**：`.github/workflows/android-ci.yml` 的 `macrobenchmark` job 仅在 nightly `schedule` 与 `workflow_dispatch` 时于 API 34 模拟器运行并上传报告。
+- **CI**：`.github/workflows/android-ci.yml` 的 `macrobenchmark` job 仅在 nightly `schedule` 与 `workflow_dispatch` 时于 API 34 模拟器运行并上传报告；首次失败后换新模拟器原样重试一次，两次失败仍判失败。
 - **基线记录**：`docs/backlog/audits/benchmark-baseline.md` 提供指标说明、记录流程与空白模板，首次实测数据由主流程或真机补填。
 
 ## 后续演进方向
