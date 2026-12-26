@@ -1,0 +1,369 @@
+/*
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、Compose foundation（background、Box、fillMaxSize、fillMaxWidth）、runtime（CompositionLocalProvider、remember、mutableFloatStateOf）、ui（Alignment、Modifier、graphics.Color、platform.LocalDensity、unit.dp）、OneFrameTheme、domain（AppAccentId、AppAppearance、AppThemeMode、AbRepeatState）、testing（DebugVariantComposeUiRule、makeMediaItem）、data.MediaItemEntity 与 ui.player（PlayerBottomControlsLive、PlayerBottomChromeState、LocalPlayerBottomChromeState、PlayerVideoBottomControlsLayer、PlayerFoldPosture、SubtitleSafeAreaController、BottomControlsHeightHolder、TabletopCenterControlsPlacement、PlayerUnifiedSeekBar、LocalScreenCornerRadiusOverride、ScreenCornerRadiusOverride、PlayerCenterControls、TopBarOverlay、PlayerTopBarTransitionState、LocalPlayerTopBarTransition）与 ui.theme.MediaOverlayTokens
+[OUTPUT]: 导出 PlayerChromeEvidenceScreenshotTest（7.3 证据截图：激活态倍速/定时/锁定三张、常驻 2dp 细条纯白帧与暗画面两张、真实底栏遮罩合成帧 30% 与 85% 两张，输出到 app/src/test/screenshots）
+[POS]: test/ui/screenshots 的播放器 chrome 验收证据 Roborazzi 渲染样例。仅在 Roborazzi record/verify/compare 任务下执行，普通 testUnitTest 经 RuleChain 前置假设跳过；视频覆盖层使用固定 MediaOverlayTokens，因此证据图只渲染深色外观。纯白帧与真实底栏遮罩合成帧使用真实 PlayerVideoBottomControlsLayer 渐变遮罩与真实进度条组件。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.screenshots
+
+import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.dropbox.differ.SimpleImageComparator
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AbRepeatState
+import com.liyifan.oneframe.domain.AppAccentId
+import com.liyifan.oneframe.domain.AppAppearance
+import com.liyifan.oneframe.domain.AppThemeMode
+import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
+import com.liyifan.oneframe.testing.makeMediaItem
+import com.liyifan.oneframe.ui.player.BottomControlsHeightHolder
+import com.liyifan.oneframe.ui.player.LocalPlayerBottomChromeState
+import com.liyifan.oneframe.ui.player.LocalPlayerTopBarTransition
+import com.liyifan.oneframe.ui.player.LocalScreenCornerRadiusOverride
+import com.liyifan.oneframe.ui.player.PlayerBottomChromeState
+import com.liyifan.oneframe.ui.player.PlayerBottomControlsLive
+import com.liyifan.oneframe.ui.player.PlayerCenterControls
+import com.liyifan.oneframe.ui.player.PlayerFoldPosture
+import com.liyifan.oneframe.ui.player.PlayerTopBarTransitionState
+import com.liyifan.oneframe.ui.player.PlayerUnifiedSeekBar
+import com.liyifan.oneframe.ui.player.PlayerVideoBottomControlsLayer
+import com.liyifan.oneframe.ui.player.ScreenCornerRadiusOverride
+import com.liyifan.oneframe.ui.player.SubtitleSafeAreaController
+import com.liyifan.oneframe.ui.player.TabletopCenterControlsPlacement
+import com.liyifan.oneframe.ui.player.TopBarOverlay
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import org.junit.runner.RunWith
+import org.junit.runners.model.Statement
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = Application::class, qualifiers = "zh-rCN-w800dp-h400dp-land-xhdpi")
+class PlayerChromeEvidenceScreenshotTest {
+    private val composeRule = createComposeRule()
+
+    private val roborazziTaskGate = TestRule { base, _ ->
+        object : Statement() {
+            override fun evaluate() {
+                val enabled = ROBORAZZI_TASK_PROPERTIES.any { property ->
+                    System.getProperty(property) == "true"
+                }
+                assumeTrue(
+                    "播放器 chrome 证据截图仅在 Roborazzi record/verify/compare 任务下执行",
+                    enabled,
+                )
+                base.evaluate()
+            }
+        }
+    }
+
+    @get:Rule
+    val ruleChain: RuleChain = RuleChain.outerRule(DebugVariantComposeUiRule)
+        .around(roborazziTaskGate)
+        .around(composeRule)
+
+    private val roborazziOptions = RoborazziOptions(
+        compareOptions = RoborazziOptions.CompareOptions(
+            imageComparator = SimpleImageComparator(maxDistance = 0.02F),
+            changeThreshold = 0.0001F,
+        ),
+    )
+
+    private val darkAppearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)
+
+    private fun evidenceItem(): MediaItemEntity = makeMediaItem(
+        id = 5L,
+        folderId = 1L,
+        title = "深潜第一集",
+        fileName = "深潜第一集.mp4",
+        mediaType = MediaType.VIDEO,
+        relativePath = "第 1 季/深潜第一集.mp4",
+        parentPath = "第 1 季",
+        durationMs = 2_700_000L,
+        positionMs = 810_000L,
+        uri = "content://sample/5",
+    )
+
+    @Test
+    fun capture_active_state_color_evidence() {
+        val speed = mutableStateOf(1f)
+        val timerLabel = mutableStateOf<String?>(null)
+        val controlsLocked = mutableStateOf(false)
+        composeRule.setContent {
+            OneFrameTheme(appearance = darkAppearance, fontScale = 1f) {
+                PlayerChromeEvidenceStage(
+                    speed = speed.value,
+                    timerLabel = timerLabel.value,
+                    controlsLocked = controlsLocked.value,
+                )
+            }
+        }
+        listOf(
+            Triple("player_evidence_active_speed_dark_w800dp.png", 2f to null, false),
+            Triple("player_evidence_active_timer_dark_w800dp.png", 1f to "15:00", false),
+            Triple("player_evidence_active_lock_dark_w800dp.png", 1f to null, true),
+        ).forEach { (fileName, args, locked) ->
+            composeRule.runOnUiThread {
+                speed.value = args.first
+                timerLabel.value = args.second
+                controlsLocked.value = locked
+            }
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(filePath = fileName, roborazziOptions = roborazziOptions)
+        }
+    }
+
+    @Test
+    fun capture_persistent_thin_bar_on_white_and_dark_frames() {
+        val background = mutableStateOf(Color.White)
+        composeRule.setContent {
+            OneFrameTheme(appearance = darkAppearance, fontScale = 1f) {
+                PersistentProgressFrame(
+                    background = background.value,
+                    cornerRadius = 36.dp,
+                )
+            }
+        }
+        composeRule.runOnUiThread { background.value = Color.White }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = "player_evidence_persistent_white_frame_dark_w800dp.png",
+            roborazziOptions = roborazziOptions,
+        )
+        // 暗画面帧：使用 #0F0E0D 与旧 legacy2 暗画面同一灰阶。
+        composeRule.runOnUiThread { background.value = Color(0xFF0F0E0D) }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = "player_evidence_persistent_dark_frame_dark_w800dp.png",
+            roborazziOptions = roborazziOptions,
+        )
+    }
+
+    @Test
+    fun capture_real_bottom_scrim_composite_at_30_and_85_percent() {
+        val positionMs = mutableStateOf(810_000L)
+        composeRule.setContent {
+            OneFrameTheme(appearance = darkAppearance, fontScale = 1f) {
+                RealBottomScrimCompositeFrame(positionMs = positionMs.value)
+            }
+        }
+        composeRule.runOnUiThread { positionMs.value = 810_000L }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = "player_evidence_progress_30_white_scrim_dark_w800dp.png",
+            roborazziOptions = roborazziOptions,
+        )
+        composeRule.runOnUiThread { positionMs.value = 2_295_000L }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = "player_evidence_progress_85_white_scrim_dark_w800dp.png",
+            roborazziOptions = roborazziOptions,
+        )
+    }
+
+    private companion object {
+        val ROBORAZZI_TASK_PROPERTIES: List<String> = listOf(
+            "roborazzi.test.record",
+            "roborazzi.test.verify",
+            "roborazzi.test.compare",
+        )
+    }
+}
+
+@Composable
+private fun PlayerChromeEvidenceStage(
+    speed: Float,
+    timerLabel: String?,
+    controlsLocked: Boolean,
+) {
+    val item = evidenceItem()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0F0E0D)),
+    ) {
+        Box(modifier = Modifier.align(Alignment.TopCenter)) {
+            CompositionLocalProvider(
+                LocalPlayerTopBarTransition provides PlayerTopBarTransitionState(titleExpansionFraction = 1f),
+            ) {
+                TopBarOverlay(
+                    item = item,
+                    folderName = "电影收藏",
+                    onBack = {},
+                    withScrim = true,
+                    showTitle = true,
+                    showPipButton = true,
+                    showFullscreenButton = true,
+                    showSettingsButton = true,
+                    isLandscape = true,
+                )
+            }
+        }
+        Box(modifier = Modifier.align(Alignment.Center)) {
+            PlayerCenterControls(
+                isPlaying = true,
+                hasPrevious = true,
+                hasNext = true,
+                rewindStepMs = 5_000L,
+                forwardStepMs = 10_000L,
+                onPrevious = {},
+                onRewind = {},
+                onTogglePlayPause = {},
+                onForward = {},
+                onNext = {},
+                controlBackground = Color.Transparent,
+                foreground = MediaOverlayTokens.OverlayTextPrimary,
+                transparentBackground = true,
+            )
+        }
+        PlayerBottomControlsLive(
+            positionMs = { 754_000L },
+            bufferedPositionMs = { 1_200_000L },
+            durationMs = { 2_700_000L },
+            timerLabel = { timerLabel },
+            speed = { speed },
+            volumeLevel = { 1f },
+            isScrubbing = false,
+            onScrubStart = {},
+            onScrub = {},
+            onScrubEnd = {},
+            onSpeedClick = {},
+            onVolumeClick = {},
+            onTimerClick = {},
+            onLockClick = {},
+            controlsLocked = controlsLocked,
+            darkOverlay = true,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun PersistentProgressFrame(
+    background: Color,
+    cornerRadius: androidx.compose.ui.unit.Dp?,
+) {
+    val expansion = remember { mutableFloatStateOf(0f) }
+    val chromeState = remember { PlayerBottomChromeState(expansion = expansion, expanded = false) }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(background),
+    ) {
+        CompositionLocalProvider(
+            LocalPlayerBottomChromeState provides chromeState,
+            LocalScreenCornerRadiusOverride provides ScreenCornerRadiusOverride.Fixed(cornerRadius),
+        ) {
+            Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                PlayerUnifiedSeekBar(
+                    expanded = false,
+                    expansion = expansion,
+                    positionMs = { 810_000L },
+                    bufferedPositionMs = { 1_620_000L },
+                    durationMs = { 2_700_000L },
+                    isScrubbing = false,
+                    onScrubStart = {},
+                    onScrub = {},
+                    onScrubEnd = {},
+                    onScrubCancel = {},
+                    darkOverlay = true,
+                    onAccessibilitySeek = null,
+                    scrubPreview = null,
+                    keyboardSeekStepMs = 10_000L,
+                    abRepeatState = AbRepeatState(),
+                    abRepeatEnabled = false,
+                    markerColor = MediaOverlayTokens.OverlayTextPrimary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RealBottomScrimCompositeFrame(positionMs: Long) {
+    val expansion = remember { mutableFloatStateOf(1f) }
+    val chromeState = remember { PlayerBottomChromeState(expansion = expansion, expanded = true) }
+    val subtitleSafeArea = remember { SubtitleSafeAreaController() }
+    val bottomControlsHeight = remember { BottomControlsHeightHolder() }
+    val density = LocalDensity.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White),
+    ) {
+        CompositionLocalProvider(LocalPlayerBottomChromeState provides chromeState) {
+            PlayerVideoBottomControlsLayer(
+                visible = true,
+                controlsGestureModifier = Modifier,
+                foldPosture = PlayerFoldPosture(),
+                screenDensity = density,
+                subtitleSafeArea = subtitleSafeArea,
+                bottomControlsHeight = bottomControlsHeight,
+                tabletopControlsPlacement = {
+                    TabletopCenterControlsPlacement(visible = false, bottomPaddingDp = 0f)
+                },
+                onTabletopPlacement = {},
+                portraitTransport = null,
+                transportVisible = false,
+            ) { _, _ ->
+                PlayerBottomControlsLive(
+                    positionMs = { positionMs },
+                    bufferedPositionMs = { 2_400_000L },
+                    durationMs = { 2_700_000L },
+                    timerLabel = { null },
+                    speed = { 1f },
+                    volumeLevel = { 1f },
+                    isScrubbing = false,
+                    onScrubStart = {},
+                    onScrub = {},
+                    onScrubEnd = {},
+                    onSpeedClick = {},
+                    onVolumeClick = {},
+                    onTimerClick = {},
+                    darkOverlay = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+private fun evidenceItem(): MediaItemEntity = makeMediaItem(
+    id = 5L,
+    folderId = 1L,
+    title = "深潜第一集",
+    fileName = "深潜第一集.mp4",
+    mediaType = MediaType.VIDEO,
+    relativePath = "第 1 季/深潜第一集.mp4",
+    parentPath = "第 1 季",
+    durationMs = 2_700_000L,
+    positionMs = 754_000L,
+    uri = "content://sample/5",
+)

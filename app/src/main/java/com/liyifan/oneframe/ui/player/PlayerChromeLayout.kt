@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Android（content.pm.ActivityInfo）、Compose（foundation.background、foundation.layout.WindowInsets/displayCutout/navigationBars/statusBarsIgnoringVisibility、runtime.Composable/compositionLocalOf、ui.Modifier/focus.FocusRequester/graphics.Color/graphicsLayer、ui.platform.LocalDensity/LocalLayoutDirection、ui.unit.Dp）、ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、AppSpacing、MediaOverlayTokens、Spacing、appColors、withOverlayAlpha）
-[OUTPUT]: 导出三段式布局模型（PlayerChromeOrientation、PlayerChromeEdge 与竖屏靠边常量、PlayerChromeInsets/PlayerChromeSystemInsets 与 resolvePlayerChromeInsets、rememberPlayerChromeInsets、PlayerChromeMetrics 与 playerChromeMetrics、resolvePlayerChromeOrientation、PlayerCalloutHeights 与 resolvePlayerCalloutHeights、chrome 容器测试标签常量）、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PlayerTopBarTransitionState 与 LocalPlayerTopBarTransition、LocalPlayerPersistentTitle、TopBarPalette 与 resolveTopBarPalette、TopBarTitleColors 与 resolveTopBarTitleColors、topBarDownFocusModifier、TopBarScrimLayer
-[POS]: ui/player 的三段式播放器 chrome 布局唯一来源：A 顶部层（A1 按钮行 + A2 标题块）、B 画面层（B1 传输控件）与 C 底部层（C1 进度条 + C2 时间 + C3 工具按钮行）共用同一套安全区边距（O1 左右对称 max(left,right)+16dp、O2 顶部状态栏 inset、O3 底部导航栏 inset）与行内间距阶梯（O7）；所有布局组件与测试共同读取此唯一来源。
+[OUTPUT]: 导出三段式布局模型（PlayerChromeOrientation、PlayerChromeEdge 与竖屏靠边常量、PlayerChromeInsets/PlayerChromeSystemInsets 与 resolvePlayerChromeInsets、rememberPlayerChromeInsets、PlayerChromeMetrics 与 playerChromeMetrics、resolvePlayerChromeOrientation、PlayerCalloutHeights 与 resolvePlayerCalloutHeights、chrome 容器测试标签常量）、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PLAYER_TOOL_SLOT_WIDTH、PlayerTopBarTransitionState 与 LocalPlayerTopBarTransition、LocalPlayerPersistentTitle、TopBarPalette 与 resolveTopBarPalette、TopBarTitleColors 与 resolveTopBarTitleColors、topBarDownFocusModifier、TopBarScrimLayer
+[POS]: ui/player 的三段式播放器 chrome 布局唯一来源：A 顶部层（A1 按钮行 + A2 标题块）、B 画面层（B1 传输控件）与 C 底部层（C1 进度条 + C2 时间 + C3 工具按钮行）共用同一套安全区边距（O1 左右对称 max(left,right)+16dp、O2 顶部状态栏 inset、O3 底部导航栏 inset）与簇间距（组内 4dp、行间 8dp）；所有布局组件与测试共同读取此唯一来源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -189,17 +189,20 @@ internal val PLAYER_UTILITY_ICON_SIZE: Dp = AppIconSize.s18
 /** 锁定图标光学修正尺寸：闭锁字形在 24dp 画布中占比高于其余工具图标，缩小一档与其他工具图标视觉等重。 */
 internal val PLAYER_LOCK_ICON_SIZE: Dp = AppIconSize.s16
 
-/** 竖屏与横屏各自独立的度量表：行内间距取 8 / 12 / 16dp 阶梯（O7），工具组统一 12dp。 */
+/** 底栏工具槽位固定宽度：48dp 触控目标，倍速胶囊按最长倍速文案 4x 同宽占位（1.0x / 1.2x / 4.0x 三态等宽）。 */
+internal val PLAYER_TOOL_SLOT_WIDTH: Dp = AppComponentTokens.IconButtonSize
+
+/** 竖屏与横屏各自独立的度量表：组内收紧为 4dp 簇间距（O7），行间保持 8dp；横屏画面层传输组维持 16dp 间距。 */
 internal fun playerChromeMetrics(orientation: PlayerChromeOrientation): PlayerChromeMetrics = when (orientation) {
     PlayerChromeOrientation.Portrait -> PlayerChromeMetrics(
         horizontalPadding = AppSpacing.screenHorizontal,
         topBarVerticalPadding = Spacing.none,
         bottomBarTopPadding = Spacing.none,
         bottomBarBottomPadding = Spacing.none,
-        utilityButtonSpacing = Spacing.s12,
+        utilityButtonSpacing = Spacing.s4,
         bottomRowGap = Spacing.s8,
-        centerControlGap = AppSpacing.controlGap,
-        actionButtonSpacing = AppSpacing.controlGap,
+        centerControlGap = Spacing.s4,
+        actionButtonSpacing = Spacing.s4,
         transportButtonSpacing = Spacing.s8,
         rowGap = Spacing.s8,
         scrimHeight = AppPlayerLayout.topBarScrimHeight,
@@ -209,10 +212,10 @@ internal fun playerChromeMetrics(orientation: PlayerChromeOrientation): PlayerCh
         topBarVerticalPadding = Spacing.none,
         bottomBarTopPadding = Spacing.none,
         bottomBarBottomPadding = Spacing.none,
-        utilityButtonSpacing = Spacing.s12,
+        utilityButtonSpacing = Spacing.s4,
         bottomRowGap = Spacing.s8,
         centerControlGap = Spacing.s16,
-        actionButtonSpacing = AppSpacing.controlGap,
+        actionButtonSpacing = Spacing.s4,
         transportButtonSpacing = Spacing.s16,
         rowGap = Spacing.s8,
         scrimHeight = AppPlayerLayout.topBarScrimHeight,

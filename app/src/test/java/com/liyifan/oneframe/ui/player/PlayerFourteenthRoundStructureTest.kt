@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player.PlaybackServiceSyncGate、ui.theme.AppSpacing/Spacing；读取主源码 ui/player（PlayerScreen、PlayerScreenEffects、PlayerScreenLayout、PlayerSheets、PlayerSheetsBinding、PlayerLockOverlay、PlayerControls、QueueMediaInfoSection、QueueAbRepeatSection、QueueSheet、PlayerAudioLayout）
-[OUTPUT]: 导出 PlayerFourteenthRoundStructureTest（前台服务回前台/开播重建与去重纯规则、弹层窗口默认参数全局 AppNoticeHost 与播放页无自建 Snackbar 宿主、锁定透明捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距与播放器对话框弹层化、底栏工具行压缩 4dp 间距单行等比缩放且无换行与横向滚动、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 纯规则与水平内边距/歌词行数/ token 门禁）
+[OUTPUT]: 导出 PlayerFourteenthRoundStructureTest（前台服务回前台/开播重建与去重纯规则、弹层窗口默认参数全局 AppNoticeHost 与播放页无自建 Snackbar 宿主、锁定透明捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距与播放器对话框弹层化、底栏工具行 4dp 簇间距与 48dp 槽位单行等比缩放且无换行与横向滚动、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 纯规则与水平内边距/歌词行数/ token 门禁）
 [POS]: test/ui/player 的第十四轮复验结构门禁与纯规则。锁定本轮修复的接线与状态转换，防止服务停止后不重建、弹层提示宿主回退、空焦点节点、过密触控间距、缺 contentType 与裸 dp 预留回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,6 +8,7 @@
 package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import org.junit.Assert.assertEquals
@@ -288,9 +289,10 @@ class PlayerFourteenthRoundStructureTest {
     private fun assertBottomRowSpacingContract() {
         val orientationMetrics = playerChromeMetrics(PlayerChromeOrientation.Portrait)
         assertTrue(
-            "底栏工具行统一 12dp 等间距（O7 / F-39），固定 48dp 等宽槽位",
-            orientationMetrics.utilityButtonSpacing == Spacing.s12 &&
-                orientationMetrics.utilityButtonSpacing >= AppSpacing.controlGap,
+            "底栏工具行按 09 §7.2 收紧为 4dp 簇间距，固定 48dp 等宽槽位（触控目标不缩）",
+            orientationMetrics.utilityButtonSpacing == Spacing.s4 &&
+                PLAYER_TOOL_SLOT_WIDTH == AppComponentTokens.TouchTarget &&
+                PLAYER_TOOL_SLOT_WIDTH.value == 48f,
         )
         val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
         assertSourceAll("底栏工具按钮行复用 PlayerUtilityButtonRow", bottomChrome, "PlayerUtilityButtonRow(")
@@ -298,7 +300,7 @@ class PlayerFourteenthRoundStructureTest {
             "底栏工具按钮行以单行 Layout 全部显示且取消横向滚动区，放不下时整行等比缩小",
             bottomChrome,
             "Layout(",
-            "spacing: Dp = Spacing.s12",
+            "spacing: Dp = Spacing.s4",
             "val scale = ",
             "scaleX = scale",
             "scaleY = scale",
