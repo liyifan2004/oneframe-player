@@ -41,6 +41,8 @@ internal object BenchmarkLibrarySeed {
     private const val SCROLL_DRAG_STEPS = 20
     private const val WAV_SAMPLE_RATE = 8_000
     private const val WAV_DATA_BYTES = WAV_SAMPLE_RATE * 2
+    private const val MAX_DIAGNOSTICS_CHARS = 24_000
+    private const val DIAGNOSTICS_FILE_NAME = "BenchmarkLibrarySeed-diagnostics.xml"
 
     private enum class HomeState { SEEDED, EMPTY }
 
@@ -52,7 +54,7 @@ internal object BenchmarkLibrarySeed {
         try {
             runEnsureSeeded(device)
         } catch (error: Throwable) {
-            throw IllegalStateException("${error.message}\n${collectDiagnostics(device)}", error)
+            throw IllegalStateException(failureMessage(device, error), error)
         }
     }
 
@@ -79,7 +81,7 @@ internal object BenchmarkLibrarySeed {
         try {
             awaitSeededHomeOrThrow(device, timeoutMillis)
         } catch (error: Throwable) {
-            throw IllegalStateException("${error.message}\n${collectDiagnostics(device)}", error)
+            throw IllegalStateException(failureMessage(device, error), error)
         }
     }
 
@@ -235,29 +237,56 @@ internal object BenchmarkLibrarySeed {
         awaitSeededHomeOrThrow(device, IMPORT_TIMEOUT_MILLIS)
     }
 
-    private fun collectDiagnostics(device: UiDevice): String = buildString {
-        appendLine("=== BenchmarkLibrarySeed diagnostics ===")
-        appendLine("actions:")
-        actionTrail.forEach { appendLine("  $it") }
-        appendLine("currentFocus: ${shellMatch(device, "dumpsys window", listOf("mCurrentFocus", "mFocusedApp"))}")
-        appendLine(
-            "resumed: ${
+    private fun failureMessage(device: UiDevice, error: Throwable): String =
+        "${error.message} || ${collectDiagnostics(device)}".take(MAX_DIAGNOSTICS_CHARS)
+
+    private fun collectDiagnostics(device: UiDevice): String {
+        val hierarchyXml = runCatching {
+            val output = java.io.ByteArrayOutputStream()
+            device.dumpWindowHierarchy(output)
+            output.toString(Charsets.UTF_8.name())
+        }.getOrElse { "dumpWindowHierarchy failed: $it" }
+        runCatching {
+            val dir = InstrumentationRegistry.getInstrumentation().context.getExternalMediaDirs()
+                ?.firstOrNull { it != null }
+            if (dir != null) {
+                dir.mkdirs()
+                java.io.File(dir, DIAGNOSTICS_FILE_NAME).writeText(hierarchyXml)
+            }
+        }
+        return buildString {
+            append("actions=[")
+            append(actionTrail.joinToString(" ; "))
+            append("] focus=[")
+            append(shellMatch(device, "dumpsys window", listOf("mCurrentFocus", "mFocusedApp")))
+            append("] resumed=[")
+            append(
                 shellMatch(
                     device,
                     "dumpsys activity activities",
                     listOf("ResumedActivity", "topResumedActivity"),
-                )
-            }",
-        )
-        appendLine("hierarchy:")
-        appendLine(
-            runCatching {
-                val output = java.io.ByteArrayOutputStream()
-                device.dumpWindowHierarchy(output)
-                output.toString(Charsets.UTF_8.name())
-            }.getOrElse { "dumpWindowHierarchy failed: $it" },
-        )
+                ),
+            )
+            append("] power=[")
+            append(shellMatch(device, "dumpsys power", listOf("mWakefulness=")))
+            append("] hierarchy=[")
+            append(summarizeHierarchy(hierarchyXml))
+            append("]")
+        }.replace('\n', ' ').replace('\r', ' ')
     }
+
+    private fun summarizeHierarchy(xml: String): String = xml.lineSequence()
+        .filter { it.contains("<node") }
+        .joinToString(" ; ") { line ->
+            val packageName = xmlAttr(line, "package").substringAfterLast('.')
+            val className = xmlAttr(line, "class").substringAfterLast('.')
+            "[$packageName.$className t=${xmlAttr(line, "text")} d=${xmlAttr(line, "content-desc")} " +
+                "b=${xmlAttr(line, "bounds")} chk=${xmlAttr(line, "checkable")}/${xmlAttr(line, "checked")} " +
+                "clk=${xmlAttr(line, "clickable")}]"
+        }
+
+    private fun xmlAttr(line: String, name: String): String =
+        Regex("""\b${Regex.escape(name)}="([^"]*)"""").find(line)?.groupValues?.getOrNull(1).orEmpty()
 
     private fun shellMatch(device: UiDevice, command: String, needles: List<String>): String =
         runCatching {

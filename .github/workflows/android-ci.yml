@@ -284,6 +284,18 @@ jobs:
             -camera-back none -camera-front none
           script: ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest --console=plain
 
+      # 保留首次失败的报告与层级诊断，避免被重试成功后的同名产物覆盖。
+      - name: Upload macrobenchmark reports (attempt 1, failed)
+        if: steps.macrobenchmark_attempt_1.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: macrobenchmark-reports-attempt1
+          path: |
+            macrobenchmark/build/outputs/connected_android_test_additional_output/
+            macrobenchmark/build/outputs/androidTest-results/connected/
+            macrobenchmark/build/reports/androidTests/connected/
+          if-no-files-found: ignore
+
       - name: Run macrobenchmarks on emulator (attempt 2, retry after failure)
         id: macrobenchmark_attempt_2
         if: steps.macrobenchmark_attempt_1.outcome == 'failure'
