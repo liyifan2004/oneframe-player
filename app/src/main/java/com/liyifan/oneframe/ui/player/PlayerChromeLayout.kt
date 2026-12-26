@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Android（content.pm.ActivityInfo）、Compose ui.unit.Dp、ui.theme（AppComponentTokens、AppIconSize、AppSpacing、Spacing）
-[OUTPUT]: 导出 PlayerChromeOrientation、PlayerChromeMetrics、playerChromeMetrics、resolvePlayerChromeOrientation、shouldUseLandscapeControlStrip、PlayerBottomBarLayout 与 resolvePlayerBottomBarLayout、PlayerCalloutHeights、resolvePlayerCalloutHeights、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PlayerTopBarTransitionState 与 LocalPlayerTopBarTransition、LocalPlayerPersistentTitle、TopBarPalette 与 resolveTopBarPalette、TopBarTitleColors 与 resolveTopBarTitleColors、topBarDownFocusModifier、TopBarScrimLayer
-[POS]: ui/player 的横竖屏独立布局度量层。竖屏与横屏各自持有独立的顶栏/底栏内边距、工具行间距与中线控制组间距，并按方向给出呼出控件上下合计高度预算与全屏方向切换请求；所有布局组件与测试共同读取此唯一来源。
+[INPUT]: 依赖 Android（content.pm.ActivityInfo）、Compose（foundation.background、foundation.layout.WindowInsets/displayCutout/navigationBars/statusBarsIgnoringVisibility、runtime.Composable/compositionLocalOf、ui.Modifier/focus.FocusRequester/graphics.Color/graphicsLayer、ui.platform.LocalDensity/LocalLayoutDirection、ui.unit.Dp）、ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、AppSpacing、MediaOverlayTokens、Spacing、appColors、withOverlayAlpha）
+[OUTPUT]: 导出三段式布局模型（PlayerChromeOrientation、PlayerChromeEdge 与竖屏靠边常量、PlayerChromeInsets/PlayerChromeSystemInsets 与 resolvePlayerChromeInsets、rememberPlayerChromeInsets、PlayerChromeMetrics 与 playerChromeMetrics、resolvePlayerChromeOrientation、PlayerCalloutHeights 与 resolvePlayerCalloutHeights、chrome 容器测试标签常量）、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PlayerTopBarTransitionState 与 LocalPlayerTopBarTransition、LocalPlayerPersistentTitle、TopBarPalette 与 resolveTopBarPalette、TopBarTitleColors 与 resolveTopBarTitleColors、topBarDownFocusModifier、TopBarScrimLayer
+[POS]: ui/player 的三段式播放器 chrome 布局唯一来源：A 顶部层（A1 按钮行 + A2 标题块）、B 画面层（B1 传输控件）与 C 底部层（C1 进度条 + C2 时间 + C3 工具按钮行）共用同一套安全区边距（O1 左右对称 max(left,right)+16dp、O2 顶部状态栏 inset、O3 底部导航栏 inset）与行内间距阶梯（O7）；所有布局组件与测试共同读取此唯一来源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,16 +10,24 @@ package com.liyifan.oneframe.ui.player
 import android.content.pm.ActivityInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -32,6 +40,134 @@ enum class PlayerChromeOrientation {
     Landscape,
 }
 
+/** 播放器底部层靠边方向：Start 为左、End 为右，翻转只需改 PLAYER_PORTRAIT_TRANSPORT_EDGE 一处。 */
+enum class PlayerChromeEdge {
+    Start,
+    End,
+}
+
+/** 三段式 chrome 容器测试标签：经 uiautomator 资源 id 读取各层实测 bounds 供验收。 */
+internal const val PLAYER_CHROME_TOP_ACTIONS_TAG: String = "player_chrome_top_actions"
+internal const val PLAYER_CHROME_TOP_TITLE_TAG: String = "player_chrome_top_title"
+internal const val PLAYER_CHROME_TRANSPORT_TAG: String = "player_chrome_transport"
+internal const val PLAYER_CHROME_PROGRESS_TAG: String = "player_chrome_progress"
+internal const val PLAYER_CHROME_TIME_TAG: String = "player_chrome_time"
+internal const val PLAYER_CHROME_TOOLS_TAG: String = "player_chrome_tools"
+internal const val PLAYER_CHROME_TOOL_QUEUE_TAG: String = "player_chrome_tool_queue"
+internal const val PLAYER_CHROME_TOOL_SPEED_TAG: String = "player_chrome_tool_speed"
+internal const val PLAYER_CHROME_TOOL_TIMER_TAG: String = "player_chrome_tool_timer"
+internal const val PLAYER_CHROME_TOOL_VOLUME_TAG: String = "player_chrome_tool_volume"
+internal const val PLAYER_CHROME_TOOL_LOCK_TAG: String = "player_chrome_tool_lock"
+
+/** 竖屏 C 层传输组与时间的靠边侧（主控拍板默认靠左）；工具组恒占相反侧。 */
+internal val PLAYER_PORTRAIT_TRANSPORT_EDGE: PlayerChromeEdge = PlayerChromeEdge.Start
+
+/** 竖屏 C 层工具组靠边侧：与传输组相对。 */
+internal val PLAYER_PORTRAIT_TOOL_EDGE: PlayerChromeEdge
+    get() = if (PLAYER_PORTRAIT_TRANSPORT_EDGE == PlayerChromeEdge.Start) {
+        PlayerChromeEdge.End
+    } else {
+        PlayerChromeEdge.Start
+    }
+
+/**
+ * 三段式 chrome 安全区边距：左右恒对称（O1）、顶部取状态栏/横屏开孔较大值（O2）、底部取导航栏（O3）。
+ */
+internal data class PlayerChromeInsets(
+    val top: Dp,
+    val bottom: Dp,
+    val left: Dp,
+    val right: Dp,
+) {
+    val horizontal: Dp get() = left
+}
+
+/** 窗口原始安全区值：状态栏顶、开孔顶与左右、导航栏底与左右。 */
+internal data class PlayerChromeSystemInsets(
+    val statusBarTop: Dp,
+    val displayCutoutTop: Dp,
+    val displayCutoutLeft: Dp,
+    val displayCutoutRight: Dp,
+    val navigationBarBottom: Dp,
+    val navigationBarLeft: Dp = Spacing.none,
+    val navigationBarRight: Dp = Spacing.none,
+)
+
+/** 纯规则：由系统安全区原始值解析三段式边距；O1 对称内缩 = max(左内缩, 右内缩) + 16dp。 */
+internal fun resolvePlayerChromeInsets(
+    orientation: PlayerChromeOrientation,
+    system: PlayerChromeSystemInsets,
+    extraTop: Dp = Spacing.none,
+    extraHorizontal: Dp = Spacing.none,
+): PlayerChromeInsets {
+    val top = if (orientation == PlayerChromeOrientation.Landscape) {
+        maxOf(system.statusBarTop, system.displayCutoutTop)
+    } else {
+        system.statusBarTop
+    }
+    val leftInset = maxOf(system.displayCutoutLeft, system.navigationBarLeft)
+    val rightInset = maxOf(system.displayCutoutRight, system.navigationBarRight)
+    val symmetricSide = maxOf(leftInset, rightInset) + AppSpacing.screenHorizontal + extraHorizontal
+    return PlayerChromeInsets(
+        top = top + extraTop,
+        bottom = system.navigationBarBottom,
+        left = symmetricSide,
+        right = symmetricSide,
+    )
+}
+
+/** 组合内读取当前窗口安全区并按三段式模型解析；额外过扫描仅作用于 TV。 */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun rememberPlayerChromeInsets(
+    orientation: PlayerChromeOrientation,
+    extraTop: Dp = Spacing.none,
+    extraHorizontal: Dp = Spacing.none,
+): PlayerChromeInsets {
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val statusBars = WindowInsets.statusBarsIgnoringVisibility
+    val displayCutout = WindowInsets.displayCutout
+    val navigationBars = WindowInsets.navigationBarsIgnoringVisibility
+    val statusTop = statusBars.getTop(density)
+    val cutoutTop = displayCutout.getTop(density)
+    val cutoutLeft = displayCutout.getLeft(density, layoutDirection)
+    val cutoutRight = displayCutout.getRight(density, layoutDirection)
+    val navBottom = navigationBars.getBottom(density)
+    val navLeft = navigationBars.getLeft(density, layoutDirection)
+    val navRight = navigationBars.getRight(density, layoutDirection)
+    return remember(
+        orientation,
+        statusTop,
+        cutoutTop,
+        cutoutLeft,
+        cutoutRight,
+        navBottom,
+        navLeft,
+        navRight,
+        extraTop,
+        extraHorizontal,
+        density,
+    ) {
+        with(density) {
+            resolvePlayerChromeInsets(
+                orientation = orientation,
+                system = PlayerChromeSystemInsets(
+                    statusBarTop = statusTop.toDp(),
+                    displayCutoutTop = cutoutTop.toDp(),
+                    displayCutoutLeft = cutoutLeft.toDp(),
+                    displayCutoutRight = cutoutRight.toDp(),
+                    navigationBarBottom = navBottom.toDp(),
+                    navigationBarLeft = navLeft.toDp(),
+                    navigationBarRight = navRight.toDp(),
+                ),
+                extraTop = extraTop,
+                extraHorizontal = extraHorizontal,
+            )
+        }
+    }
+}
+
 /** 单一方向下一整套播放器控件度量，竖屏与横屏各自独立设定。 */
 internal data class PlayerChromeMetrics(
     val horizontalPadding: Dp,
@@ -41,36 +177,45 @@ internal data class PlayerChromeMetrics(
     val utilityButtonSpacing: Dp,
     val bottomRowGap: Dp,
     val centerControlGap: Dp,
-    val inlineControlStrip: Boolean,
+    val actionButtonSpacing: Dp,
+    val transportButtonSpacing: Dp,
+    val rowGap: Dp,
+    val scrimHeight: Dp,
 )
 
-/** 底部工具图标统一尺寸：底栏工具行按钮共用同一常量。 */
+/** 底部工具图标统一尺寸：24dp 光学网格图标集在底栏的 18dp 光学尺寸。 */
 internal val PLAYER_UTILITY_ICON_SIZE: Dp = AppIconSize.s18
 
-/** 锁定图标光学修正尺寸：闭锁字形在 24 画布中占比高于其余工具图标，缩小一档与 18dp 工具图标视觉等重。 */
+/** 锁定图标光学修正尺寸：闭锁字形在 24dp 画布中占比高于其余工具图标，缩小一档与其他工具图标视觉等重。 */
 internal val PLAYER_LOCK_ICON_SIZE: Dp = AppIconSize.s16
 
-/** 竖屏与横屏各自独立的度量表：竖屏压缩工具行间距保证单行，横屏压缩为单行控制条。 */
+/** 竖屏与横屏各自独立的度量表：行内间距取 8 / 12 / 16dp 阶梯（O7），工具组统一 12dp。 */
 internal fun playerChromeMetrics(orientation: PlayerChromeOrientation): PlayerChromeMetrics = when (orientation) {
     PlayerChromeOrientation.Portrait -> PlayerChromeMetrics(
         horizontalPadding = AppSpacing.screenHorizontal,
-        topBarVerticalPadding = Spacing.s4,
-        bottomBarTopPadding = Spacing.s4,
-        bottomBarBottomPadding = AppSpacing.inlineGap,
-        utilityButtonSpacing = Spacing.s4,
-        bottomRowGap = Spacing.s4,
+        topBarVerticalPadding = Spacing.none,
+        bottomBarTopPadding = Spacing.none,
+        bottomBarBottomPadding = Spacing.none,
+        utilityButtonSpacing = Spacing.s12,
+        bottomRowGap = Spacing.s8,
         centerControlGap = AppSpacing.controlGap,
-        inlineControlStrip = false,
+        actionButtonSpacing = AppSpacing.controlGap,
+        transportButtonSpacing = Spacing.s8,
+        rowGap = Spacing.s8,
+        scrimHeight = AppPlayerLayout.chromeScrimHeight,
     )
     PlayerChromeOrientation.Landscape -> PlayerChromeMetrics(
         horizontalPadding = AppSpacing.screenHorizontal,
         topBarVerticalPadding = Spacing.none,
         bottomBarTopPadding = Spacing.none,
         bottomBarBottomPadding = Spacing.none,
-        utilityButtonSpacing = Spacing.s8,
-        bottomRowGap = AppSpacing.inlineGap,
+        utilityButtonSpacing = Spacing.s12,
+        bottomRowGap = Spacing.s8,
         centerControlGap = Spacing.s16,
-        inlineControlStrip = true,
+        actionButtonSpacing = AppSpacing.controlGap,
+        transportButtonSpacing = Spacing.s16,
+        rowGap = Spacing.s8,
+        scrimHeight = AppPlayerLayout.chromeScrimHeight,
     )
 }
 
@@ -80,17 +225,7 @@ internal fun resolvePlayerChromeOrientation(isLandscape: Boolean): PlayerChromeO
     PlayerChromeOrientation.Portrait
 }
 
-/** 横屏单行控制条所需可用宽度：大字号或过窄窗口退回两行布局，保持 48dp 热区。 */
-internal const val LANDSCAPE_CONTROL_STRIP_MIN_WIDTH_DP: Float = 560f
-internal const val LANDSCAPE_CONTROL_STRIP_MAX_FONT_SCALE: Float = 1.3f
-
-internal fun shouldUseLandscapeControlStrip(
-    availableWidthDp: Float,
-    fontScale: Float,
-): Boolean = fontScale < LANDSCAPE_CONTROL_STRIP_MAX_FONT_SCALE &&
-    availableWidthDp >= LANDSCAPE_CONTROL_STRIP_MIN_WIDTH_DP
-
-/** 呼出控件上下两段实测高度预算：顶部标题操作区与底部进度工具区。 */
+/** 呼出控件上下两段高度预算：A 顶部层与 C 底部层（竖屏计入传输组）。 */
 internal data class PlayerCalloutHeights(
     val top: Dp,
     val bottom: Dp,
@@ -99,10 +234,9 @@ internal data class PlayerCalloutHeights(
 }
 
 /**
- * 按方向计算呼出控件上下合计高度：
- * 顶部 = 上下内边距 + 48dp 按钮行 + 竖屏标题行 48dp；
- * 底部 = 上下内边距 + 48dp 进度条 + 时间/工具行（窄宽竖屏上下拆行时再加 48dp 与行距）+ 可选定时行 48dp；
- * 横屏单行控制条把时间、进度条与工具按钮并排，因此底部仅一行。
+ * 按三段式模型估算呼出态上下层高度：
+ * A 层 = A1 按钮行 48dp + 行间 8dp + A2 标题块 48dp；
+ * C 层 = 竖屏传输组 72dp + 行间 8dp + 进度条槽位 48dp + 时间与工具行（窄宽或大字号拆行时再加 48dp 与行间 8dp）+ 可选定时行 48dp。
  */
 internal fun resolvePlayerCalloutHeights(
     orientation: PlayerChromeOrientation,
@@ -111,44 +245,22 @@ internal fun resolvePlayerCalloutHeights(
     layoutWidthDp: Float = 400f,
 ): PlayerCalloutHeights {
     val metrics = playerChromeMetrics(orientation)
-    val touchTarget = AppComponentTokens.TouchTarget
-    val rowHeight = touchTarget * fontScale.coerceAtLeast(1f)
-    val titleRow = if (orientation == PlayerChromeOrientation.Portrait) touchTarget else Spacing.none
-    val top = metrics.topBarVerticalPadding * 2 + rowHeight + titleRow
-    val bottom = if (metrics.inlineControlStrip) {
-        metrics.bottomBarTopPadding + rowHeight + metrics.bottomBarBottomPadding +
-            if (withTimerLabel) rowHeight else Spacing.none
+    val rowHeight = AppComponentTokens.TouchTarget * fontScale.coerceAtLeast(1f)
+    val top = AppComponentTokens.IconButtonSize + metrics.rowGap + AppComponentTokens.TouchTarget
+    val usableWidth = bottomBarUsableWidthDp(layoutWidthDp, metrics.horizontalPadding.value)
+    val stacked = shouldStackBottomControls(fontScale = fontScale, availableWidthDp = usableWidth)
+    val controlsRows = rowHeight + if (stacked) metrics.bottomRowGap + rowHeight else Spacing.none
+    val transportRow = if (orientation == PlayerChromeOrientation.Portrait) {
+        AppPlayerLayout.primaryButtonSize + metrics.rowGap
     } else {
-        val usableWidth = bottomBarUsableWidthDp(layoutWidthDp, metrics.horizontalPadding.value)
-        val stacked = shouldStackBottomControls(fontScale = fontScale, availableWidthDp = usableWidth)
-        val stackedExtra = if (stacked) rowHeight + metrics.bottomRowGap else Spacing.none
-        metrics.bottomBarTopPadding + rowHeight + rowHeight + stackedExtra + metrics.bottomBarBottomPadding +
-            if (withTimerLabel) rowHeight else Spacing.none
+        Spacing.none
     }
+    val bottom = transportRow + AppComponentTokens.TouchTarget + controlsRows +
+        if (withTimerLabel) rowHeight else Spacing.none
     return PlayerCalloutHeights(top = top, bottom = bottom)
 }
 
-/** 底栏布局形态：横屏单行控制条、竖屏/窄宽上下拆行、宽屏单行。 */
-internal enum class PlayerBottomBarLayout {
-    InlineStrip,
-    Stacked,
-    SingleRow,
-}
-
-internal fun resolvePlayerBottomBarLayout(
-    orientation: PlayerChromeOrientation,
-    availableWidthDp: Float,
-    fontScale: Float,
-): PlayerBottomBarLayout = when {
-    playerChromeMetrics(orientation).inlineControlStrip &&
-        shouldUseLandscapeControlStrip(availableWidthDp = availableWidthDp, fontScale = fontScale) ->
-        PlayerBottomBarLayout.InlineStrip
-    shouldStackBottomControls(fontScale = fontScale, availableWidthDp = availableWidthDp) ->
-        PlayerBottomBarLayout.Stacked
-    else -> PlayerBottomBarLayout.SingleRow
-}
-
-/** 顶栏呼出动画状态：操作区显隐、标题常驻↔呼出插值分数与极弱渐变透明度。 */
+/** 顶栏呼出动画状态：操作区显隐、标题常驻↔呼出插值分数与呼出态渐变透明度。 */
 internal data class PlayerTopBarTransitionState(
     val actionsVisible: Boolean = true,
     val actionsAlpha: Float = 1f,
@@ -206,6 +318,7 @@ internal fun topBarDownFocusModifier(requester: FocusRequester?): Modifier = if 
     Modifier.focusProperties { down = requester }
 }
 
+/** 呼出态顶部线性渐变遮罩（O6）：仅铺满 96–120dp 高度并随呼出分数淡入淡出。 */
 @Composable
 internal fun TopBarScrimLayer(
     withScrim: Boolean,

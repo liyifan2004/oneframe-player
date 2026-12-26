@@ -1,0 +1,2 @@
+after_exit_window: init=1080x2400 420dpi mMinSizeOfResizeableTaskDp=220 cur=1080x2400 app=1080x2400 rng=1080x1080-2400x2400
+after_exit_activity: requestedOrientation=SCREEN_ORIENTATION_SENSOR_PORTRAIT requestedOrientation=SCREEN_ORIENTATION_NOSENSOR

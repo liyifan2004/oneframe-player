@@ -1,19 +1,26 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、layout（Box/BoxWithConstraints/Layout/Row、fillMaxWidth）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment/Modifier、draw.clipToBounds、geometry、graphics.Color/ImageBitmap/TransformOrigin/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Constraints/Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、MediaOverlayTokens、Spacing）、同包 PlayerSeekBarCornerTreatment（rememberSeekBarCornerAdaptation）、domain（AbRepeatPolicy、AbRepeatState）
-[OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、PlayerUnifiedSeekBar 与 PlayerUtilityButtonRow
-[POS]: ui/player 的底部控制层唯一进度条与展开载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，不渲染第二个进度条，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；常驻细条两端始终内缩到屏幕圆角安全区并由 PlayerSeekBar 绘制圆头收尾，不延伸到屏幕外；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；PlayerUtilityButtonRow 以单行布局呈现全部工具按钮（播放队列、倍速、定时、锁定、音量），取消横向滚动区；任何宽度不隐藏任何按钮，放不下时整行等比缩小，绝不换行。
+[OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、PlayerUnifiedSeekBar、PlayerUtilityButtonRow、BottomPortraitTransportSection、BottomTimeAndToolsSection 与 BottomTimeAndToolsStyle
+[POS]: ui/player 的 C 底部层唯一进度条与工具行排版载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 贴底、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；常驻细条两端始终内缩到屏幕圆角安全区并由 PlayerSeekBar 绘制圆头收尾；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；BottomPortraitTransportSection 在 C 层最上方按可翻转常量靠边渲染竖屏 B1 传输组且不挂手势屏障；BottomTimeAndToolsSection 按可用宽度把时间靠边与工具行靠右排成同一行或上下两行；PlayerUtilityButtonRow 以固定 48dp 等宽槽位、12dp 等间距、靠右对齐单行呈现全部工具按钮，取消横向滚动区，放不下时整行等比缩小，绝不换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -28,6 +35,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -239,20 +247,21 @@ private fun AbRepeatMarkerOverlay(
 }
 
 /**
- * 底部工具按钮行：全部工具按钮（播放队列、倍速、定时、锁定、音量）始终在同一行显示，
- * 不设横向滚动区；窄宽或大字号放不下时整行围绕中心等比缩小视觉尺寸，绝不换行。
+ * C3 底部工具按钮行：固定等宽槽位（48dp，倍速胶囊同宽占位不撑开间距）、统一 12dp 等间距、整行靠右对齐（O7 / F-39），
+ * 不设横向滚动区、不居中、绝不换行；窄宽或大字号放不下时整行等比缩小视觉尺寸并左移到安全宽度内。
  */
 @Composable
 internal fun PlayerUtilityButtonRow(
     modifier: Modifier = Modifier,
-    spacing: Dp = Spacing.s4,
+    spacing: Dp = Spacing.s12,
     pinnedContent: @Composable () -> Unit,
 ) {
     Layout(
         content = pinnedContent,
         modifier = modifier.fillMaxWidth(),
     ) { measurables, constraints ->
-        val placeables = measurables.map { it.measure(Constraints()) }
+        val slotPx = AppComponentTokens.IconButtonSize.roundToPx()
+        val placeables = measurables.map { it.measure(Constraints.fixed(slotPx, slotPx)) }
         val spacingPx = spacing.roundToPx()
         val gapsPx = spacingPx * (placeables.size - 1).coerceAtLeast(0)
         val naturalWidth = placeables.sumOf { it.width } + gapsPx
@@ -262,16 +271,14 @@ internal fun PlayerUtilityButtonRow(
         } else {
             1f
         }
-        val maxChildHeight = placeables.maxOfOrNull { it.height } ?: 0
-        val rowHeight = (maxChildHeight * scale).roundToInt().coerceAtLeast(0)
+        val rowHeight = (slotPx * scale).roundToInt().coerceAtLeast(0)
         val contentWidth = (naturalWidth * scale).roundToInt().coerceAtMost(maxWidth)
         layout(maxWidth, rowHeight) {
-            var x = ((maxWidth - contentWidth) / 2f).roundToInt()
-            val y = ((rowHeight - maxChildHeight * scale) / 2f).roundToInt()
+            var x = (maxWidth - contentWidth).coerceAtLeast(0)
             placeables.forEach { placeable ->
                 placeable.placeRelativeWithLayer(
                     x = x,
-                    y = y,
+                    y = 0,
                     layerBlock = {
                         scaleX = scale
                         scaleY = scale
@@ -283,3 +290,90 @@ internal fun PlayerUtilityButtonRow(
         }
     }
 }
+
+/** 竖屏 B1 传输组：位于 C 层最上方，靠 PLAYER_PORTRAIT_TRANSPORT_EDGE 对齐；不挂手势屏障。 */
+@Composable
+internal fun BottomPortraitTransportSection(
+    visible: Boolean,
+    expansion: State<Float>,
+    horizontalPadding: Dp,
+    rowGap: Dp,
+    content: (@Composable () -> Unit)?,
+) {
+    if (content == null) return
+    PlayerChromeCollapsibleSection(
+        visible = visible,
+        expansion = expansion,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = rowGap),
+            contentAlignment = if (PLAYER_PORTRAIT_TRANSPORT_EDGE == PlayerChromeEdge.Start) {
+                Alignment.CenterStart
+            } else {
+                Alignment.CenterEnd
+            },
+        ) {
+            content()
+        }
+    }
+}
+
+/** C2 时间与 C3 工具行：时间靠传输组同侧、工具组靠右；窄宽或大字号拆成上下两行。 */
+@Composable
+internal fun BottomTimeAndToolsSection(
+    stackControls: Boolean,
+    style: BottomTimeAndToolsStyle,
+    timeContent: @Composable () -> Unit,
+    utilityButtons: @Composable () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (stackControls) {
+            Box(
+                modifier = Modifier
+                    .testTag(PLAYER_CHROME_TIME_TAG)
+                    .align(
+                        if (PLAYER_PORTRAIT_TRANSPORT_EDGE == PlayerChromeEdge.Start) {
+                            Alignment.Start
+                        } else {
+                            Alignment.End
+                        },
+                    ),
+            ) {
+                timeContent()
+            }
+            Spacer(Modifier.height(style.rowGap))
+            PlayerUtilityButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(PLAYER_CHROME_TOOLS_TAG),
+                spacing = style.toolSpacing,
+                pinnedContent = utilityButtons,
+            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(style.rowGap),
+            ) {
+                Box(modifier = Modifier.testTag(PLAYER_CHROME_TIME_TAG)) {
+                    timeContent()
+                }
+                PlayerUtilityButtonRow(
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag(PLAYER_CHROME_TOOLS_TAG),
+                    spacing = style.toolSpacing,
+                    pinnedContent = utilityButtons,
+                )
+            }
+        }
+    }
+}
+
+internal data class BottomTimeAndToolsStyle(
+    val rowGap: Dp,
+    val toolSpacing: Dp,
+)

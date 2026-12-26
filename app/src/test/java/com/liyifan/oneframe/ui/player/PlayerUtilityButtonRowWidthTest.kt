@@ -81,11 +81,11 @@ class PlayerUtilityButtonRowWidthTest {
                 speedLabel,
             ),
             context.getString(R.string.player_sleep_timer_title),
-            context.getString(R.string.player_lock_controls),
             playerUtilityButtonDescription(
                 context.getString(R.string.player_playback_volume),
                 VolumeGainPolicy.percentLabel(1f),
             ),
+            context.getString(R.string.player_lock_controls),
         )
     }
 
@@ -159,7 +159,7 @@ class PlayerUtilityButtonRowWidthTest {
                 bound.left >= 0.dp && bound.right <= containerWidthDp.dp + 0.5.dp,
             )
         }
-        // 依次验证渲染顺序为：队列、倍速、定时、锁定、音量（同一行从左到右，换行后下一行在下方）。
+        // 依次验证渲染顺序为：队列、倍速、定时、音量、锁定（同一行从左到右，换行后下一行在下方）。
         bounds.zipWithNext().forEachIndexed { index, (first, second) ->
             val sameRowAfter = kotlin.math.abs(first.top.value - second.top.value) < 0.1f &&
                 second.left.value > first.left.value + 0.1f

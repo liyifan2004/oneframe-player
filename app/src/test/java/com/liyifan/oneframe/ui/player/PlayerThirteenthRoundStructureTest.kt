@@ -190,16 +190,17 @@ class PlayerThirteenthRoundStructureTest {
                 layout.contains("bottomControlsHeightPx = size.height"),
         )
         assertFalse(
-            "组合期不得提前计算竖屏中心控制组偏移",
+            "组合期不得提前计算折叠屏下区中心控制组偏移",
             layout.contains("val portraitCenterControlsBottomPadding ="),
         )
-        val offsetIndex = layout.indexOf(".offset {")
-        val helperIndex = layout.indexOf("portraitCenterControlsBottomPaddingDp(")
-        assertTrue("竖屏中心控制组偏移必须经 offset lambda 在布局期读取", offsetIndex >= 0)
+        val controlLayers = source("ui/player/PlayerScreenControlLayers.kt")
+        val offsetIndex = controlLayers.indexOf(".offset {")
+        val helperIndex = controlLayers.indexOf("tabletopControlsPlacement(measuredBottomBarHeightDp)")
+        assertTrue("折叠屏下区中心控制组偏移必须经 offset lambda 在布局期读取", offsetIndex >= 0)
         assertTrue("偏移计算必须位于 offset lambda 内部", helperIndex > offsetIndex)
         assertTrue(
             "offset lambda 必须读取持有器的底栏实测高度换算 dp",
-            layout.contains("bottomControlsHeight.heightPx.toDp().value"),
+            controlLayers.contains("bottomControlsHeight.heightPx.toDp().value"),
         )
     }
 

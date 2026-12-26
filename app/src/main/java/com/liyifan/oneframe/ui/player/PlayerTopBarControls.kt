@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose 布局/背景/焦点/图标与文本（TextStyle）、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、MediaOverlayTokens、AppTextStyles、AppSpacing、domain.MediaType、data.MediaItemEntity、同包 canApplyPlayerOrientation、playerChromeMetrics、resolvePlayerChromeOrientation、resolveAnimatedPlayerTitleTypography 与 R.string.player_* 资源
+[INPUT]: 依赖 Compose 布局/背景/焦点/图标与文本（TextStyle）、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、LocalDensity、MediaOverlayTokens、AppTextStyles、AppSpacing、AppComponentTokens、domain.MediaType、data.MediaItemEntity、同包 rememberPlayerChromeInsets、playerChromeMetrics、resolvePlayerChromeOrientation、resolveAnimatedPlayerTitleTypography 与 R.string.player_* 资源
 [OUTPUT]: 导出 TopBarOverlay、MediaItemEntity.displayDirectory、PlayerTitleHeader 与 playerTitleText/playerPathText/externalMediaDirectory 纯规则；文件内私有可组合 TopBarActionParams、TopBarActionButtons、TopBarBackButton、TopBarTitleBlock 与 overlayScrimBrush
-[POS]: ui/player 的顶栏控制层组件。TopBarOverlay 统一横竖屏标题布局与返回/全屏/画中画/设置操作行：竖屏标题固定贴顶部安全区并在标题下方排操作行，横屏标题与操作同行，两态标题位置不随呼出上移或下移；支持操作区按呼出态淡入淡出、标题按 titleExpansionFraction 在常驻与呼出排版间连续过渡、顶部极弱渐变按 scrimAlpha 淡入淡出；全屏按钮经 canApplyPlayerOrientation 隐藏于分屏、多窗口或电视，全屏图标旋转经 animateFloatAsState 与 Motion.microSpring 快速切换；返回与操作按钮统一 48dp 触达、24dp 图标且操作行间距取 AppSpacing.controlGap；PlayerTitleHeader 为顶栏与常驻标题共用标题组件，默认呼出态为 heading 17sp 单行省略并声明 heading，副行优先取 已导入文件夹名/相对路径用 AppTextStyles.caption 单行省略；typography 可注入常驻态排版，文件夹名缺失或空白时退回仅相对路径且根目录文件与文件名相等时不重复显示副行，外部媒体回退 URI 所在目录；遮罩经 overlayScrimBrush 由 MediaOverlayTokens.scrimColors 构造并支持 alphaScale。
+[POS]: ui/player 的 A 顶部层唯一实现（横竖屏同构）：A1 按钮行（左返回，右全屏/画中画/设置，8dp 等间距）恒在安全区最上方；A2 标题块位于 A1 下方，随 titleExpansionFraction 以同一曲线位移到安全区顶边并缩小变淡，常驻态贴顶；全屏按钮仅按视频与应用状态显隐（不因窗口尺寸或方向能力隐藏或禁用），图标与说明文案随当前横屏状态在进入全屏 / 退出全屏间切换；顶部渐变遮罩仅覆盖 96–120dp 高度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,10 +17,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,30 +33,30 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
-import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
-import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Motion
-import com.liyifan.oneframe.ui.theme.Spacing
+import kotlin.math.roundToInt
 
 /** 媒体相对路径的所在目录部分；根目录文件返回空字符串。 */
 fun MediaItemEntity.displayDirectory(): String = relativePath.substringBeforeLast('/', missingDelimiterValue = "")
@@ -155,8 +154,9 @@ fun TopBarOverlay(
     downFocusRequester: FocusRequester? = null,
 ) {
     val transition = LocalPlayerTopBarTransition.current
+    val expansionFraction = (transition.titleExpansionFraction ?: 1f).coerceIn(0f, 1f)
     val palette = resolveTopBarPalette(withScrim)
-    val animatedTypography = transition.titleExpansionFraction?.let(::resolveAnimatedPlayerTitleTypography)
+    val animatedTypography = resolveAnimatedPlayerTitleTypography(expansionFraction)
     val titleColors = resolveTopBarTitleColors(
         typography = animatedTypography,
         fallbackTitle = palette.foreground,
@@ -168,32 +168,30 @@ fun TopBarOverlay(
     val windowSize = rememberAppWindowSize()
     val context = LocalContext.current
     val televisionUi = rememberTelevisionDevice()
-    val activity = remember(context) { context.findActivity() }
     val supportsPictureInPicture = remember(context) {
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     }
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
-    val isPortrait = windowSize.heightDp >= windowSize.widthDp
-    val stackTitleBelow = showTitle && isPortrait
-    val isInMultiWindow = activity?.isInMultiWindowMode == true
-    val fullscreenAllowed = showFullscreenButton &&
-        canApplyPlayerOrientation(
-            widthDp = windowSize.widthDp,
-            heightDp = windowSize.heightDp,
-            isTv = televisionUi,
-            isInMultiWindow = isInMultiWindow,
-        )
+    val orientation = resolvePlayerChromeOrientation(windowSize.isLandscape)
+    val metrics = playerChromeMetrics(orientation)
+    val insets = rememberPlayerChromeInsets(
+        orientation = orientation,
+        extraTop = tvOverscanVertical,
+        extraHorizontal = tvOverscanHorizontal,
+    )
     val downFocusModifier = topBarDownFocusModifier(downFocusRequester)
     val fullscreenRotation = animateFloatAsState(
         targetValue = if (isLandscape) 90f else 0f,
         animationSpec = Motion.microSpring(),
         label = "fullscreen-icon-rotation",
     )
-
+    val collapseDistancePx = with(LocalDensity.current) {
+        (AppComponentTokens.IconButtonSize + metrics.rowGap).toPx()
+    }
     val actionParams = TopBarActionParams(
         item = item,
-        showFullscreenButton = fullscreenAllowed,
+        showFullscreenButton = showFullscreenButton,
         televisionUi = televisionUi,
         isLandscape = isLandscape,
         fullscreenRotation = fullscreenRotation,
@@ -209,44 +207,26 @@ fun TopBarOverlay(
         actionsVisible = transition.actionsVisible,
         actionsAlpha = transition.actionsAlpha,
     )
-    val metrics = playerChromeMetrics(resolvePlayerChromeOrientation(windowSize.isLandscape))
-    val containerModifier = Modifier
-        .fillMaxWidth()
-        .windowInsetsPadding(appTopSafeInsets())
-        .padding(
-            horizontal = AppSpacing.tightGap + tvOverscanHorizontal,
-            vertical = metrics.topBarVerticalPadding + tvOverscanVertical,
+    Box(modifier = Modifier.fillMaxWidth()) {
+        TopBarScrimLayer(
+            withScrim = withScrim,
+            scrimAlpha = transition.scrimAlpha,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(metrics.scrimHeight),
         )
-    val content: @Composable () -> Unit = {
-        if (stackTitleBelow) {
-            // 竖屏标题固定贴顶部安全区，操作行排在标题下方：常驻与呼出两态标题位置一致，只变字号与不透明度。
-            Column(modifier = containerModifier) {
-                CompositionLocalProvider(LocalPlayerTitleTypography provides (animatedTypography ?: LocalPlayerTitleTypography.current)) {
-                    TopBarTitleBlock(
-                        item = item,
-                        folderName = folderName,
-                        foreground = titleForeground,
-                        secondaryForeground = titleSecondaryForeground,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TopBarBackButton(
-                        televisionUi = televisionUi,
-                        foreground = titleForeground,
-                        downFocusModifier = downFocusModifier,
-                        onBack = onBack,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    TopBarActionButtons(actionParams)
-                }
-            }
-        } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = insets.top, start = insets.horizontal, end = insets.horizontal),
+        ) {
+            // A1 按钮行：恒在安全区最上方，左返回、右全屏/画中画/设置，组内 8dp 等间距。
             Row(
-                modifier = containerModifier,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(AppComponentTokens.IconButtonSize)
+                    .testTag(PLAYER_CHROME_TOP_ACTIONS_TAG),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TopBarBackButton(
@@ -255,30 +235,35 @@ fun TopBarOverlay(
                     downFocusModifier = downFocusModifier,
                     onBack = onBack,
                 )
-                if (showTitle) {
-                    CompositionLocalProvider(LocalPlayerTitleTypography provides (animatedTypography ?: LocalPlayerTitleTypography.current)) {
+                Spacer(Modifier.weight(1f))
+                TopBarActionButtons(actionParams)
+            }
+            // A2 标题块：呼出态位于 A1 下方；随呼出分数沿同一曲线位移到安全区顶边并缩小变淡。
+            if (showTitle) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = metrics.rowGap)
+                        .offset {
+                            IntOffset(
+                                x = 0,
+                                y = -(collapseDistancePx * (1f - expansionFraction)).roundToInt(),
+                            )
+                        }
+                        .testTag(PLAYER_CHROME_TOP_TITLE_TAG),
+                ) {
+                    CompositionLocalProvider(LocalPlayerTitleTypography provides animatedTypography) {
                         TopBarTitleBlock(
                             item = item,
                             folderName = folderName,
                             foreground = titleForeground,
                             secondaryForeground = titleSecondaryForeground,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                } else {
-                    Spacer(Modifier.weight(1f))
                 }
-                TopBarActionButtons(actionParams)
             }
         }
-    }
-    Box(modifier = Modifier.fillMaxWidth()) {
-        TopBarScrimLayer(
-            withScrim = withScrim,
-            scrimAlpha = transition.scrimAlpha,
-            modifier = Modifier.matchParentSize(),
-        )
-        content()
     }
 }
 
@@ -318,6 +303,7 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (params.item.mediaType == MediaType.VIDEO) {
+            // 全屏/退出全屏能力不得依赖「是否允许进入全屏」的窗口判定：按钮恒显示且可点击，仅随状态切换图标与说明。
             if (params.showFullscreenButton && !params.televisionUi) {
                 val fullscreenLabel = stringResource(
                     if (params.isLandscape) {
@@ -431,8 +417,6 @@ private fun TopBarTitleBlock(
         foreground = foreground,
         secondaryForeground = secondaryForeground,
         folderName = folderName,
-        modifier = modifier
-            .heightIn(min = AppSize.TouchTarget)
-            .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
+        modifier = modifier,
     )
 }

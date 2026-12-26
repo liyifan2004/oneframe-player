@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.pm.PackageManager、Compose animation（AnimatedVisibility、fadeIn、fadeOut、slideInVertically、slideOutVertically）、foundation.layout（Box、BoxScope、Column、fillMaxWidth、heightIn、padding、windowInsetsPadding、offset）、Material3（MaterialTheme、Text）、runtime（Composable、key、remember、mutableStateOf、getValue、setValue）、ui（Alignment、Modifier、focus.FocusRequester、graphics.Color、platform.LocalContext、platform.LocalDensity、unit.IntOffset）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.components（AppClickableSurface、AppConfirmSheet、AppConfirmSheetTexts、rememberFocusReturnOnDismiss、rememberTelevisionDevice、rememberTelevisionOverscanHorizontal）、ui.theme（AppComponentTokens、Spacing、appColors、Motion、MediaOverlayTokens）、ui.semantics.stateDescription、R.string.player_incognito_*、同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions
 [OUTPUT]: 导出 PlayerTopBarOverlay（modifier 为首个可选参数，支持 downFocusRequester、onSettingsClick、settingsTriggerModifier、gestureHint 顶栏下方插槽与 folderName 透传至 TopBarOverlay）、IncognitoBadgeHost（可点「无痕播放中」徽标与 AppConfirmSheet 关闭确认弹层）与 PlayerHudOverlay（直接读取 PlayerScreenState 的 hud/hudVisible/hudRevision，仅在子组合内重组）可组合函数（BoxScope 扩展）
-[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并经 modifier 传入 onFocusChanged 观察顶栏焦点与中心播放键 FocusRequester；焦点观察 modifier 挂在 PlayerTopBarOverlay 外层 Column，覆盖 TopBarOverlay 操作按钮、无痕徽标与 gestureHint 可聚焦插槽，徽标聚焦时 controlsHaveFocus=true 阻止自动隐藏；顶栏按 controlsVisible 与 hasPlaybackError/isEnded 对音视频统一淡入淡出（Motion.Enter.spec 淡入 + 8dp→0 位移、Motion.Exit.spec 淡出 + 0→4dp 位移），锁定/PiP/终态/错误隐藏；常驻模式读取 LocalPlayerPersistentTitle 保持顶栏常驻并经 LocalPlayerTopBarTransition 驱动同一标题元素在常驻与呼出排版间连续过渡，操作区淡入淡出、顶部极弱渐变随 scrimAlpha 显隐；无痕徽标由 IncognitoBadgeHost 渲染并纳入顶栏布局流（竖屏位于标题块之后、横屏位于操作行下方），视频徽标使用 MediaOverlayTokens.scrim 与 OverlayTextPrimary，控制层隐藏时常驻标题复用同一组合纳入其标题与路径之后，其余场景由 PlayerScreenLayout 置于顶部独立兜底位，点按弹出非破坏性 AppConfirmSheet 确认弹层（默认焦点在取消、下滑关闭等于继续无痕，关闭后经 rememberFocusReturnOnDismiss 归还徽标焦点）确认后经 actions.disableIncognito 关闭无痕，语义描述仅补充关闭动作避免重复朗读可见文字；gestureHint 插槽在顶栏标题下方按流排布手势首次提示，不覆盖中央控制区；HUD 在自身组合读取 ui 状态并以 hudRevision 为 key 重建 PlayerHudPill 触发 polite liveRegion，避免高频 HUD 状态驱动整页重组；HUD 显隐只用 Motion.Enter.spec 淡入与 Motion.Exit.spec 淡出，无缩放。
+[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并经 modifier 传入 onFocusChanged 观察顶栏焦点与中心播放键 FocusRequester；焦点观察 modifier 挂在 PlayerTopBarOverlay 外层 Column，覆盖 TopBarOverlay 操作按钮、无痕徽标与 gestureHint 可聚焦插槽，徽标聚焦时 controlsHaveFocus=true 阻止自动隐藏；顶栏按 controlsVisible 与 hasPlaybackError/isEnded 对音视频统一淡入淡出（Motion.Enter.spec 淡入 + 8dp→0 位移、Motion.Exit.spec 淡出 + 0→4dp 位移），锁定/PiP/终态/错误隐藏；常驻模式读取 LocalPlayerPersistentTitle 保持顶栏常驻并经 LocalPlayerTopBarTransition 与 Motion.medium 同一曲线驱动同一标题元素在常驻最小字号与呼出排版间位移/缩放/淡变，操作区与顶部 60% 黑渐变遮罩共用该分数；无痕徽标由 IncognitoBadgeHost 渲染并纳入顶栏布局流（位于标题块之后），视频徽标使用 MediaOverlayTokens.scrim 与 OverlayTextPrimary，控制层隐藏时常驻标题复用同一组合纳入其标题与路径之后，其余场景由 PlayerScreenLayout 置于顶部独立兜底位，点按弹出非破坏性 AppConfirmSheet 确认弹层（默认焦点在取消、下滑关闭等于继续无痕，关闭后经 rememberFocusReturnOnDismiss 归还徽标焦点）确认后经 actions.disableIncognito 关闭无痕，语义描述仅补充关闭动作避免重复朗读可见文字；gestureHint 插槽在顶栏标题下方按流排布手势首次提示，不覆盖中央控制区；HUD 在自身组合读取 ui 状态并以 hudRevision 为 key 重建 PlayerHudPill 触发 polite liveRegion，避免高频 HUD 状态驱动整页重组；HUD 显隐只用 Motion.Enter.spec 淡入与 Motion.Exit.spec 淡出，无缩放。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -98,21 +98,14 @@ internal fun BoxScope.PlayerTopBarOverlay(
     val topBarVisible = listOf(isInPip, isLocked, hasPlaybackError, isEnded).none { it } &&
         (controlsVisible || persistentTitle)
     val visibleFraction = if (controlsVisible) 1f else 0f
+    // 收起与呼出共用 Motion.medium 同一曲线：标题位移、字号、透明度与操作区、遮罩同步过渡。
     val titleExpansionFraction by animateFloatAsState(
         targetValue = visibleFraction,
         animationSpec = Motion.medium,
         label = "player-title-expansion",
     )
-    val actionsAlpha by animateFloatAsState(
-        targetValue = visibleFraction,
-        animationSpec = Motion.short,
-        label = "player-topbar-actions",
-    )
-    val scrimAlpha by animateFloatAsState(
-        targetValue = if (isVideo) visibleFraction else 0f,
-        animationSpec = Motion.short,
-        label = "player-topbar-scrim",
-    )
+    val actionsAlpha = titleExpansionFraction
+    val scrimAlpha = if (isVideo) titleExpansionFraction else 0f
     val transitionState = PlayerTopBarTransitionState(
         actionsVisible = controlsVisible,
         actionsAlpha = actionsAlpha,

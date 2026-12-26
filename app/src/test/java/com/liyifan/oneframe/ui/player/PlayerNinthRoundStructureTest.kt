@@ -66,18 +66,18 @@ class PlayerNinthRoundStructureTest {
             tallTimerOrStackedBar >= 240f + 16f,
         )
         val layout = source("ui/player/PlayerScreenLayout.kt")
+        val controlLayers = source("ui/player/PlayerScreenControlLayers.kt")
         assertTrue(
-            "底栏测量回调必须把实测高度写入非快照持有器供中心控制组布局读取",
+            "底栏测量回调必须把实测高度写入非快照持有器供折叠屏下区中心控制组读取",
             layout.contains("bottomControlsHeight.heightPx = size.height") &&
                 layout.contains("BottomControlsHeightHolder") &&
-                layout.contains("portraitCenterControlsBottomPaddingDp(") &&
                 !layout.contains("var bottomControlsHeightPx by remember"),
         )
         assertTrue(
-            "竖屏中心控制组必须使用底栏实测驱动偏移而非固定预留",
-            layout.contains(".offset {") &&
-                layout.contains("portraitCenterControlsBottomPaddingDp(") &&
-                !layout.contains(".padding(bottom = portraitCenterControlsBottomPadding)") &&
+            "折叠屏下区中心控制组使用底栏实测驱动偏移；横屏 B1 绝对居中不依赖底栏高度",
+            controlLayers.contains(".offset {") &&
+                controlLayers.contains("tabletopControlsPlacement(measuredBottomBarHeightDp).bottomPaddingDp") &&
+                controlLayers.contains("Modifier.align(Alignment.Center).then(controlsGestureModifier)") &&
                 !layout.contains(".padding(bottom = AppPlayerLayout.bottomReserved)"),
         )
     }

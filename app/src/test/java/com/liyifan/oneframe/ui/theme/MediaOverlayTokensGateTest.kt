@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、androidx.compose.ui.graphics.Color 与 ui.theme.MediaOverlayTokens；读取 ui/theme/Color.kt 与 app/src 下全部 Kotlin 源码
-[OUTPUT]: 导出 MediaOverlayTokensGateTest（MediaOverlayTokens 每个 token 在 Color.kt 外至少被引用一次、纯黑遮罩只允许 scrimSoft 40%/scrim 60%/scrimStrong 78%/scrimDense 88% 四档、白色半透明文字叠层只允许 overlayTextSoft 64%/overlayText 88% 两档、渐变遮罩色标只引用四档 alpha、AbLoopHighlight 35% 白属性、全部遮罩文字与次级图标最坏合成底对比度门禁，3 个用例）
+[OUTPUT]: 导出 MediaOverlayTokensGateTest（MediaOverlayTokens 每个 token 在 Color.kt 外至少被引用一次、纯黑遮罩只允许 scrimSoft 40%/scrim 60%/scrimStrong 78%/scrimDense 88% 四档并覆盖播放器呼出态 60% 边缘渐变、白色半透明文字叠层只允许 overlayTextSoft 64%/overlayText 88% 两档、渐变遮罩色标只引用四档 alpha、AbLoopHighlight 35% 白属性、全部遮罩文字与次级图标最坏合成底对比度门禁，3 个用例）
 [POS]: test/ui/theme 的媒体遮罩 token 门禁。防止 Color.kt 声明后无人引用的孤立 token，锁定四档黑遮罩与两档白色叠层的收敛边界，并锁定遮罩文字 ≥4.5:1、次级图标 ≥3:1 的对比度下限。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -64,9 +64,8 @@ class MediaOverlayTokensGateTest {
             """\bval\s+(\w+)\s*=\s*Color\.Black\.copy\(\s*alpha\s*=\s*([0-9.]+)f\s*\)""",
         ).findAll(body).associate { match -> match.groupValues[1] to match.groupValues[2].toFloat() }
         assertTrue(
-            "纯黑遮罩只允许极弱边缘档与四档语义 token，实际：$blackScrims",
+            "纯黑遮罩只允许四档语义 token，实际：$blackScrims",
             blackScrims == mapOf(
-                "scrimEdge" to 0.28f,
                 "scrimSoft" to 0.40f,
                 "scrim" to 0.60f,
                 "scrimStrong" to 0.78f,
@@ -88,17 +87,18 @@ class MediaOverlayTokensGateTest {
         )
         heroAndEdgeStops.forEach { (name, stops) ->
             stops.forEach { (_, alpha) ->
-                val allowedEdge = kotlin.math.abs(alpha - MediaOverlayTokens.scrimEdge.alpha) < 0.002f
                 assertTrue(
-                    "$name 的遮罩 alpha $alpha 必须为 0、极弱边缘档 scrimEdge 或四档之一",
-                    alpha == 0f || allowedEdge || scrimTierAlphas.any { tier -> kotlin.math.abs(alpha - tier) < 0.002f },
+                    "$name 的遮罩 alpha $alpha 必须为 0 或四档之一",
+                    alpha == 0f || scrimTierAlphas.any { tier -> kotlin.math.abs(alpha - tier) < 0.002f },
                 )
             }
         }
         assertTrue(
-            "播放器顶栏/底栏只使用极弱边缘渐变，上限不得超过 scrimEdge",
-            (MediaOverlayTokens.TopBarScrimStops + MediaOverlayTokens.BottomBarScrimStops)
-                .all { it.second <= MediaOverlayTokens.scrimEdge.alpha + 0.002f },
+            "播放器顶栏/底栏呼出态遮罩上限不得超过 scrim（60% 黑）且必须使用 scrim 边缘档",
+            (MediaOverlayTokens.TopBarScrimStops + MediaOverlayTokens.BottomBarScrimStops).let { stops ->
+                stops.all { it.second <= MediaOverlayTokens.scrim.alpha + 0.002f } &&
+                    stops.any { kotlin.math.abs(it.second - MediaOverlayTokens.scrim.alpha) < 0.002f }
+            },
         )
     }
 
