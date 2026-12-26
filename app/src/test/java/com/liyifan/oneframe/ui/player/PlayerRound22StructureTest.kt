@@ -57,11 +57,11 @@ class PlayerRound22StructureTest {
             .substringBefore("BoxWithConstraints(")
         val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
         assertTrue(
-            "底栏工具按钮行经 PlayerUtilityButtonRow 单行排列并以紧凑 4dp 间距布局，不再用 Spacer 或换行 FlowRow",
+            "底栏工具按钮行经 PlayerUtilityButtonRow 单行排列并以统一 12dp 等间距固定槽位布局，不再用 Spacer 或换行 FlowRow",
             utilityButtons.contains("PlayerIconUtilityButton(") &&
                 !utilityButtons.contains("Spacer(") &&
                 bottomChrome.contains("PlayerUtilityButtonRow") &&
-                bottomChrome.contains("spacing: Dp = Spacing.s4") &&
+                bottomChrome.contains("spacing: Dp = Spacing.s12") &&
                 !bottomChrome.contains("FlowRow("),
         )
     }
@@ -166,13 +166,16 @@ class PlayerRound22StructureTest {
                 live.contains("bottomBarUsableWidthDp(layoutWidthDp, horizontalPadding.value)") &&
                 live.contains("availableWidthDp = usableWidthDp") &&
                 live.contains("playerChromeExpansionPaddings(") &&
-                live.contains("horizontal = AppSpacing.screenHorizontal"),
+                live.contains("horizontal = Spacing.none") &&
+                live.contains("val horizontalPadding = insets.horizontal"),
         )
+        val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
         assertTrue(
             "窄宽拆行时将时间行与工具按钮行上下分排",
-            live.contains("if (stackControls) {") &&
+            bottomChrome.contains("if (stackControls) {") &&
+                live.contains("BottomTimeAndToolsSection(") &&
                 live.contains("LivePlaybackTimeTexts(") &&
-                live.contains("pinnedContent = utilityButtons") &&
+                bottomChrome.contains("pinnedContent = utilityButtons") &&
                 !live.contains("scrollableUtilityButtons"),
         )
     }

@@ -53,14 +53,18 @@ class PlayerFifteenthRoundStructureTest {
             layout.contains("var bottomControlsHeightPx by remember") ||
                 layout.contains("bottomControlsHeightPx = size.height"),
         )
-        val offsetIndex = layout.indexOf(".offset {")
-        val holderReadIndex = layout.indexOf("bottomControlsHeight.heightPx.toDp().value")
-        val helperIndex = layout.indexOf("portraitCenterControlsBottomPaddingDp(")
+        val controlLayers = source("ui/player/PlayerScreenControlLayers.kt")
+        val offsetIndex = controlLayers.indexOf(".offset {")
+        val holderReadIndex = controlLayers.indexOf("bottomControlsHeight.heightPx.toDp().value")
         assertTrue(
-            "竖屏中心控制组偏移须在 offset lambda 内读取持有器高度",
+            "折叠屏下区中心控制组偏移须在 offset lambda 内读取持有器高度",
             offsetIndex >= 0 &&
                 holderReadIndex > offsetIndex &&
-                helperIndex > holderReadIndex,
+                controlLayers.contains("tabletopControlsPlacement(measuredBottomBarHeightDp).bottomPaddingDp"),
+        )
+        assertTrue(
+            "横屏 B1 传输组绝对居中不再依赖底栏高度偏移",
+            controlLayers.contains("Modifier.align(Alignment.Center).then(controlsGestureModifier)"),
         )
         assertTrue(
             "底栏测量回调继续刷新字幕安全区高度",

@@ -159,21 +159,23 @@ class PlayerSeventhRoundStructureTest {
     @Test
     fun videoBottomChromeRespectsDisplayCutout() {
         val layout = source("ui/player/PlayerScreenLayout.kt")
-        val cutoutPadding = "WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)"
-        assertTrue(
-            "视频底部控制层必须叠加 displayCutout 横向避让并保留 navigationBarsPadding",
-            layout.contains(".background(overlayScrimBrush(MediaOverlayTokens.BottomBarScrimStops))") &&
-                layout.contains(cutoutPadding) &&
-                layout.contains(".navigationBarsPadding()"),
-        )
+        val controlLayers = source("ui/player/PlayerScreenControlLayers.kt")
+        val chromeLayout = source("ui/player/PlayerChromeLayout.kt")
         val controls = source("ui/player/PlayerControls.kt")
         assertTrue(
+            "视频底部控制层按三段式对称安全区避让开孔与导航栏并保留 96–120dp 底部渐变遮罩",
+            controlLayers.contains("overlayScrimBrush(MediaOverlayTokens.BottomBarScrimStops)") &&
+                controlLayers.contains("rememberPlayerChromeInsets(") &&
+                controlLayers.contains("padding(bottom = insets.bottom)") &&
+                chromeLayout.contains("displayCutout.getLeft(density, layoutDirection)") &&
+                chromeLayout.contains("displayCutout.getRight(density, layoutDirection)") &&
+                chromeLayout.contains("maxOf(leftInset, rightInset) + AppSpacing.screenHorizontal"),
+        )
+        assertTrue(
             "常驻细条与完整进度条收敛为底部控制层唯一 PlayerUnifiedSeekBar，不再保留独立 PersistentProgressBar",
-            layout.contains(cutoutPadding) &&
-                layout.contains(".navigationBarsPadding()") &&
-                controls.contains("PlayerUnifiedSeekBar(") &&
+            controls.contains("PlayerUnifiedSeekBar(") &&
                 !source("ui/player/PlayerPersistentChrome.kt").contains("PersistentProgressBar") &&
-                !source("ui/player/PlayerControls.kt").contains("LivePlayerSeekBar"),
+                !layout.contains("PersistentProgressBar("),
         )
     }
 
@@ -183,7 +185,7 @@ class PlayerSeventhRoundStructureTest {
         assertTrue(
             "底栏必须按字号与宽度决定上下拆行",
             source("ui/player/PlayerChromeLayout.kt").contains("shouldStackBottomControls(") &&
-                controls.contains("resolvePlayerBottomBarLayout(") &&
+                controls.contains("shouldStackBottomControls(") &&
                 controls.contains("if (stackControls)"),
         )
         assertTrue(
@@ -193,7 +195,8 @@ class PlayerSeventhRoundStructureTest {
         )
         assertTrue(
             "工具按钮必须保持 48dp 最小触达",
-            controls.contains("defaultMinSize(minWidth = AppComponentTokens.TouchTarget, minHeight = AppComponentTokens.TouchTarget)"),
+            controls.contains(".size(AppComponentTokens.TouchTarget)") &&
+                controls.contains(".size(AppComponentTokens.IconButtonSize)"),
         )
         val hudControls = source("ui/player/PlayerHudViews.kt")
         val gestureHud = source("ui/player/PlayerGestureHud.kt")

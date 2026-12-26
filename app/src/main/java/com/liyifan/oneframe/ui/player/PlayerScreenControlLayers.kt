@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility/fadeIn/fadeOut）、foundation（background/layout/onSizeChanged）、foundation.layout（WindowInsets/WindowInsetsSides/displayCutout/navigationBars）、runtime（Composable/State）、ui（Alignment/Modifier/Color/ImageBitmap/Density/LayoutDirection/IntOffset/dp/graphicsLayer）、Media3 Player、domain（SleepTimerPolicy/SleepTimerState）、ui.theme（AppPlayerLayout/MediaOverlayTokens/Motion/Spacing）与同包 PlayerCenterControls、PlayerBottomControlsLive、PlayerSheet、LocalPlayerBottomChromeState、AlwaysExpandedChromeExpansion、portraitCenterControlsBottomPaddingDp、overlayScrimBrush、PlayerFoldPosture、TabletopCenterControlsPlacement、SubtitleSafeAreaController
+[INPUT]: 依赖 Compose animation（AnimatedVisibility/fadeIn/fadeOut）、foundation（background/layout.height/onSizeChanged）、runtime（Composable/State）、ui（Alignment/Modifier/Color/ImageBitmap/Density/IntOffset/graphicsLayer）、Media3 Player、domain（SleepTimerPolicy/SleepTimerState）、ui.theme（AppPlayerLayout/MediaOverlayTokens/Motion/Spacing）、ui.components.rememberAppWindowSize、同包 PlayerCenterControls、PlayerBottomControlsLive、PlayerSheet、LocalPlayerBottomChromeState、AlwaysExpandedChromeExpansion、rememberPlayerChromeInsets、resolvePlayerChromeOrientation、overlayScrimBrush、PlayerFoldPosture、TabletopCenterControlsPlacement、SubtitleSafeAreaController
 [OUTPUT]: 导出 internal BottomControlsHeightHolder、playerCenterControlsContent、playerBottomControlsContent、PlayerVideoCenterControlsLayer、PlayerVideoBottomControlsLayer
-[POS]: ui/player 的控制层装配：音频与视频共用的中心控制组和底栏内容建造器（音量与倍速经 provider lambda 下沉读取，底栏透传定时音量倍速锁定与播放队列入口（音轨字幕入口已迁入播放设置面板））、视频中心控制组（横屏垂直居中、竖屏贴底偏移；进 Motion.short 淡入、出 Motion.micro 淡出，无缩放无 tween）与底部控制栏显隐动画、底栏极弱渐变遮罩按 LocalPlayerBottomChromeState 展开分数联动透明度（常驻收起时无背景遮罩，底栏始终保留导航栏与横向开孔安全区，细条在安全区内两端内缩）与实测高度回写。
+[POS]: ui/player 的控制层装配：音频与视频共用的 B1 传输组与 C 底部层内容建造器（音量与倍速经 provider lambda 下沉读取，底栏透传定时音量倍速锁定与播放队列入口）；横屏 B1 传输组对齐画面层绝对中心（±0dp 偏移，容差 ±4dp）且不依赖底栏高度，折叠屏 tabletop 保留下区夹取；C 底部层按三段式安全区贴底（底部导航栏 inset，底部呼出态 96–120dp 线性渐变遮罩随展开分数淡入，常驻收起无遮罩）并回写实测高度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,14 +13,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
@@ -28,21 +25,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
+import com.liyifan.oneframe.ui.components.rememberAppWindowSize
+import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Motion
-import com.liyifan.oneframe.ui.theme.Spacing
-import kotlin.math.roundToInt
 
 /** 底栏实测高度的非快照持有器：布局回调写入、offset lambda 布局期读取，避免快照回写触发额外布局。 */
 internal class BottomControlsHeightHolder {
@@ -95,7 +89,12 @@ internal fun playerBottomControlsContent(
     volumeTriggerFocusTarget: FocusRequestTarget,
     timerTriggerFocusTarget: FocusRequestTarget,
     abTriggerFocusTarget: FocusRequestTarget,
-): @Composable (Modifier, Boolean) -> Unit = { controlModifier, darkOverlay ->
+): @Composable (Modifier, Boolean, (@Composable () -> Unit)?, Boolean) -> Unit = {
+        controlModifier,
+        darkOverlay,
+        portraitTransport,
+        transportVisible,
+    ->
     PlayerBottomControlsLive(
         positionMs = { ui.displayedPositionMs() },
         bufferedPositionMs = { ui.bufferedPositionMs },
@@ -168,6 +167,9 @@ internal fun playerBottomControlsContent(
         volumeTriggerModifier = volumeTriggerFocusTarget.modifier(),
         timerTriggerModifier = timerTriggerFocusTarget.modifier(),
         abTriggerModifier = abTriggerFocusTarget.modifier(),
+        portraitTransport = portraitTransport,
+        transportVisible = transportVisible,
+        controlsLocked = ui.isControlsLocked,
     )
 }
 
@@ -185,6 +187,7 @@ internal fun BoxScope.PlayerVideoCenterControlsLayer(
     AnimatedVisibility(
         visible = visible,
         modifier = if (isLandscape && !foldPosture.isTabletop) {
+            // 横屏 B1：画面可见区域绝对正中（水平、垂直均为 0dp 偏移）。
             Modifier.align(Alignment.Center).then(controlsGestureModifier)
         } else {
             Modifier
@@ -194,15 +197,10 @@ internal fun BoxScope.PlayerVideoCenterControlsLayer(
                     val measuredBottomBarHeightDp = with(screenDensity) {
                         bottomControlsHeight.heightPx.toDp().value
                     }
-                    val baseBottomPaddingDp = portraitCenterControlsBottomPaddingDp(
-                        measuredBottomBarHeightDp = measuredBottomBarHeightDp,
-                        fallbackDp = AppPlayerLayout.bottomReserved.value,
-                        minGapDp = Spacing.s16.value,
-                    )
                     val bottomPaddingDp = if (foldPosture.isTabletop) {
                         tabletopControlsPlacement(measuredBottomBarHeightDp).bottomPaddingDp
                     } else {
-                        baseBottomPaddingDp
+                        AppPlayerLayout.bottomReserved.value
                     }
                     IntOffset(
                         x = 0,
@@ -228,7 +226,9 @@ internal fun BoxScope.PlayerVideoBottomControlsLayer(
     bottomControlsHeight: BottomControlsHeightHolder,
     tabletopControlsPlacement: (Float) -> TabletopCenterControlsPlacement,
     onTabletopPlacement: (TabletopCenterControlsPlacement) -> Unit,
-    content: @Composable () -> Unit,
+    portraitTransport: (@Composable () -> Unit)? = null,
+    transportVisible: Boolean = true,
+    content: @Composable (portraitTransport: (@Composable () -> Unit)?, transportVisible: Boolean) -> Unit,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -238,11 +238,16 @@ internal fun BoxScope.PlayerVideoBottomControlsLayer(
     ) {
         val chromeState = LocalPlayerBottomChromeState.current
         val expansion = chromeState?.expansion ?: AlwaysExpandedChromeExpansion
-        // 常驻细条始终保留导航栏与横向开孔安全区，两端再按屏幕圆角内缩，任何方向都不延伸到屏幕外。
+        val orientation = resolvePlayerChromeOrientation(rememberAppWindowSize().isLandscape)
+        val tvOverscanVertical = rememberTelevisionOverscanVertical()
+        val insets = rememberPlayerChromeInsets(
+            orientation = orientation,
+            extraTop = tvOverscanVertical,
+        )
+        // C 底部层贴安全区底边：底部导航栏 inset 决定内容底边，呼出态底部线性渐变遮罩固定 96–120dp 高。
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .playerBottomChromeInsets(AlwaysExpandedChromeExpansion)
                 .onSizeChanged { size ->
                     subtitleSafeArea.updateControlsHeight(size.height)
                     bottomControlsHeight.heightPx = size.height
@@ -259,56 +264,20 @@ internal fun BoxScope.PlayerVideoBottomControlsLayer(
         ) {
             Box(
                 modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer { alpha = expansion.value }
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(AppPlayerLayout.chromeScrimHeight)
+                    .graphicsLayer { alpha = expansion.value.coerceIn(0f, 1f) }
                     .background(overlayScrimBrush(MediaOverlayTokens.BottomBarScrimStops)),
             )
-            content()
-        }
-    }
-}
-
-/**
- * 底部控制层系统内边距按给定分数缩放：常驻收起与展开都保留横向开孔与导航栏边距，
- * 常驻细条始终落在屏幕可见安全区内，由进度条自身两端内缩避开屏幕圆角。
- */
-@Composable
-private fun Modifier.playerBottomChromeInsets(expansion: State<Float>): Modifier {
-    val density = LocalDensity.current
-    val layoutDirection = LocalLayoutDirection.current
-    val horizontalCutout = WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
-    val navigationBars = WindowInsets.navigationBars
-    return layout { measurable, constraints ->
-        val fraction = expansion.value.coerceIn(0f, 1f)
-        val left = maxOf(
-            horizontalCutout.getLeft(density, layoutDirection),
-            navigationBars.getLeft(density, layoutDirection),
-        ) * fraction
-        val right = maxOf(
-            horizontalCutout.getRight(density, layoutDirection),
-            navigationBars.getRight(density, layoutDirection),
-        ) * fraction
-        val bottom = navigationBars.getBottom(density) * fraction
-        val leftPx = left.roundToInt()
-        val rightPx = right.roundToInt()
-        val bottomPx = bottom.roundToInt()
-        val width = constraints.maxWidth
-        val childWidth = (width - leftPx - rightPx).coerceAtLeast(0)
-        val childMaxHeight = if (constraints.hasBoundedHeight) {
-            (constraints.maxHeight - bottomPx).coerceAtLeast(0)
-        } else {
-            constraints.maxHeight
-        }
-        val placeable = measurable.measure(
-            constraints.copy(
-                minWidth = constraints.minWidth.coerceAtMost(childWidth),
-                maxWidth = childWidth,
-                minHeight = 0,
-                maxHeight = childMaxHeight,
-            ),
-        )
-        layout(width, placeable.height + bottomPx) {
-            placeable.placeRelative(leftPx, 0)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(bottom = insets.bottom),
+            ) {
+                content(portraitTransport, transportVisible)
+            }
         }
     }
 }

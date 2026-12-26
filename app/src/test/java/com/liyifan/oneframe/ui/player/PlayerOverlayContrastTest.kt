@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4 与 Compose ui.graphics.Color；依赖 ui.theme.MediaOverlayTokens（scrimEdge、TopBarScrimStops、BottomBarScrimStops）
-[OUTPUT]: 导出 PlayerOverlayContrastTest（顶栏/底栏极弱边缘渐变上限 scrimEdge 与端点归零、视频表面不得整屏压暗遮罩、中心次级控制按钮 scrim 圆底白图标 ≥3:1 与 overlayText 步长文字 ≥4.5:1、中心主播放键 scrimStrong 深色圆盘白图标 ≥4.5:1）
+[INPUT]: 依赖 JUnit 4 与 Compose ui.graphics.Color；依赖 ui.theme.MediaOverlayTokens（scrim、TopBarScrimStops、BottomBarScrimStops）与 AppPlayerLayout.chromeScrimHeight
+[OUTPUT]: 导出 PlayerOverlayContrastTest（顶栏/底栏呼出态线性渐变 60% 黑 scrim 边缘起点与端点归零、遮罩高度 96–120dp、视频表面不得整屏压暗遮罩、中心次级控制按钮 scrim 圆底白图标 ≥3:1 与 overlayText 步长文字 ≥4.5:1、中心主播放键 scrimStrong 深色圆盘白图标 ≥4.5:1）
 [POS]: test/ui/player 的媒体遮罩对比度门禁。锁定 DS-02 顶栏/底部/常驻标题遮罩在亮画面上的可读性，防止后续调整 alpha 时无声跌破 WCAG AA。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.player
 
 import androidx.compose.ui.graphics.Color
 import com.liyifan.oneframe.testing.KotlinSourceScanner
+import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,19 +24,19 @@ class PlayerOverlayContrastTest {
     )
 
     @Test
-    fun player_chrome_gradients_are_weak_edge_only_and_never_dim_the_whole_screen() {
+    fun player_chrome_gradients_are_expanded_edge_scrims_and_never_dim_the_whole_screen() {
         listOf(
             "TopBarScrimStops" to MediaOverlayTokens.TopBarScrimStops,
             "BottomBarScrimStops" to MediaOverlayTokens.BottomBarScrimStops,
         ).forEach { (name, stops) ->
             assertTrue("$name 必须包含透明端点", stops.any { it.second == 0f })
             assertTrue(
-                "$name 所有色标 alpha 必须在 0..scrimEdge(28%) 内：$stops",
-                stops.all { it.second in 0f..MediaOverlayTokens.scrimEdge.alpha + 0.002f },
+                "$name 所有色标 alpha 必须在 0..scrim(60%) 内：$stops",
+                stops.all { it.second in 0f..MediaOverlayTokens.scrim.alpha + 0.002f },
             )
             assertTrue(
-                "$name 必须包含极弱边缘档 scrimEdge：$stops",
-                stops.any { kotlin.math.abs(it.second - MediaOverlayTokens.scrimEdge.alpha) < 0.002f },
+                "$name 必须包含呼出态 60% 黑边缘档 scrim：$stops",
+                stops.any { kotlin.math.abs(it.second - MediaOverlayTokens.scrim.alpha) < 0.002f },
             )
             assertTrue(
                 "$name 色标位置必须单调且覆盖 0..1：$stops",
@@ -46,13 +47,17 @@ class PlayerOverlayContrastTest {
         }
         assertTrue(
             "顶栏渐变自顶部边缘向下归零",
-            MediaOverlayTokens.TopBarScrimStops.first().second == MediaOverlayTokens.scrimEdge.alpha &&
+            MediaOverlayTokens.TopBarScrimStops.first().second == MediaOverlayTokens.scrim.alpha &&
                 MediaOverlayTokens.TopBarScrimStops.last().second == 0f,
         )
         assertTrue(
             "底栏渐变自下沿向上归零",
             MediaOverlayTokens.BottomBarScrimStops.first().second == 0f &&
-                MediaOverlayTokens.BottomBarScrimStops.last().second == MediaOverlayTokens.scrimEdge.alpha,
+                MediaOverlayTokens.BottomBarScrimStops.last().second == MediaOverlayTokens.scrim.alpha,
+        )
+        assertTrue(
+            "呼出态遮罩高度必须落在 96–120dp 区间：${AppPlayerLayout.chromeScrimHeight}",
+            AppPlayerLayout.chromeScrimHeight.value in 96f..120f,
         )
         val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
         val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)

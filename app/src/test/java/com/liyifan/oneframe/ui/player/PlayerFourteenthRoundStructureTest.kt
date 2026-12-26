@@ -286,20 +286,19 @@ class PlayerFourteenthRoundStructureTest {
     }
 
     private fun assertBottomRowSpacingContract() {
-        val controls = source("ui/player/PlayerControls.kt")
         val orientationMetrics = playerChromeMetrics(PlayerChromeOrientation.Portrait)
         assertTrue(
-            "底栏工具行间距缩短为 4dp，为单行容纳全部按钮留出宽度",
-            orientationMetrics.utilityButtonSpacing == Spacing.s4 &&
-                orientationMetrics.utilityButtonSpacing < AppSpacing.controlGap,
+            "底栏工具行统一 12dp 等间距（O7 / F-39），固定 48dp 等宽槽位",
+            orientationMetrics.utilityButtonSpacing == Spacing.s12 &&
+                orientationMetrics.utilityButtonSpacing >= AppSpacing.controlGap,
         )
-        assertSourceAll("底栏工具按钮行复用 PlayerUtilityButtonRow", controls, "PlayerUtilityButtonRow(")
         val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
+        assertSourceAll("底栏工具按钮行复用 PlayerUtilityButtonRow", bottomChrome, "PlayerUtilityButtonRow(")
         assertSourceAll(
             "底栏工具按钮行以单行 Layout 全部显示且取消横向滚动区，放不下时整行等比缩小",
             bottomChrome,
             "Layout(",
-            "spacing: Dp = Spacing.s4",
+            "spacing: Dp = Spacing.s12",
             "val scale = ",
             "scaleX = scale",
             "scaleY = scale",

@@ -230,7 +230,7 @@ private fun SeekStepButton(
                     contentDescription = null,
                     tint = foreground,
                     modifier = Modifier
-                        .size(AppIconSize.s20)
+                        .size(AppIconSize.s24)
                         .graphicsLayer { scaleX = seekIconScaleX(isRtl) },
                 )
                 Text(

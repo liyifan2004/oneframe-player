@@ -68,7 +68,8 @@ class PlayerEighthRoundStructureTest {
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
             "播放页根布局必须按当前媒体标题声明 paneTitle",
-            layout.contains(".semantics { paneTitle = paneTitleText }") &&
+            layout.contains("paneTitle = paneTitleText") &&
+                layout.contains("testTagsAsResourceId = true") &&
                 layout.contains("R.string.player_now_playing_format") &&
                 layout.contains("resolvePlayerMediaTitle(item.title, item.fileName, untitledMediaLabel)"),
         )
@@ -122,14 +123,14 @@ class PlayerEighthRoundStructureTest {
             .substringBefore("internal fun formatBrightnessPercent")
         assertTrue(
             "工具按钮可访问名称必须合并功能标签与当前数值",
-            utility.contains("val accessibleName = playerUtilityButtonDescription(contentDescription, label)") &&
+            utility.contains("val accessibleName = playerUtilityButtonDescription(params.contentDescription, params.label)") &&
                 utility.contains(".semantics { this.contentDescription = accessibleName }"),
         )
         assertTrue(
             "工具按钮必须保留 onClickLabel、tooltip 与可见数值文本",
-            utility.contains("onClickLabel = contentDescription") &&
-                utility.contains("AppTooltip(label = contentDescription, description = tooltipDescription)") &&
-                utility.contains("text = label"),
+            utility.contains("onClickLabel = params.contentDescription") &&
+                utility.contains("AppTooltip(label = params.contentDescription, description = params.tooltipDescription)") &&
+                utility.contains("text = params.label"),
         )
     }
 

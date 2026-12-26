@@ -146,11 +146,10 @@ object MediaOverlayTokens {
     val VideoBackground = Color.Black
 
     /**
-     * 媒体遮罩纯黑半透明档位：播放器顶栏/底栏只使用极弱边缘渐变档 scrimEdge（28% 黑），
+     * 媒体遮罩纯黑半透明档位：播放器顶栏/底栏呼出态遮罩以 scrim（60% 黑）为边缘起点渐变归零，
      * 弱化整幅画面用 scrimSoft，角标与浅层压暗用 scrim，
      * 锁定浮层、提示胶囊与终态遮罩用 scrimStrong，全屏锁定与加重遮罩用 scrimDense。
      */
-    val scrimEdge = Color.Black.copy(alpha = 0.28f)
     val scrimSoft = Color.Black.copy(alpha = 0.40f)
     val scrim = Color.Black.copy(alpha = 0.60f)
     val scrimStrong = Color.Black.copy(alpha = 0.78f)
@@ -235,21 +234,21 @@ object MediaOverlayTokens {
     )
 
     /**
-     * 视频顶栏遮罩色标（位置 0..1 → alpha）：顶部一段极弱渐变，贴顶为 scrimEdge（28% 黑）并向下归零，
-     * 只承托顶栏区域、不整屏压暗画面。
+     * 视频顶栏遮罩色标（位置 0..1 → alpha）：呼出态顶部一条线性渐变遮罩，贴顶为 60% 黑并向下归零，
+     * 高度由 PlayerChromeLayout 限制为 96–120dp，只承托顶栏区域、不整屏压暗画面。
      */
     val TopBarScrimStops: List<Pair<Float, Float>> = listOf(
-        0f to scrimEdge.alpha,
+        0f to scrim.alpha,
         1f to 0f,
     )
 
     /**
-     * 视频底部控制栏遮罩色标（位置 0..1 → alpha）：底部一段极弱渐变，上沿归零、贴底为 scrimEdge（28% 黑），
-     * 只承托底栏区域、不整屏压暗画面。
+     * 视频底部控制栏遮罩色标（位置 0..1 → alpha）：呼出态底部一条线性渐变遮罩，上沿归零、贴底为 60% 黑，
+     * 高度由 PlayerChromeLayout 限制为 96–120dp，只承托底栏区域、保证时间与工具行可读。
      */
     val BottomBarScrimStops: List<Pair<Float, Float>> = listOf(
         0f to 0f,
-        1f to scrimEdge.alpha,
+        1f to scrim.alpha,
     )
 
     /** 将遮罩色标（位置→alpha）转换为纯黑半透明色标；Hero/顶栏/底栏/常驻标题遮罩统一入口。 */

@@ -270,7 +270,7 @@ class PlayerTwelfthRoundStructureTest {
                 controls.contains("MediaOverlayTokens.emphasizedOverlayText(") &&
                 controls.contains("MediaOverlayTokens.scrimColors(") &&
                 controls.contains("MediaOverlayTokens.abLoopHighlight(") &&
-                controls.contains("MediaOverlayTokens.overlayTextSoft") &&
+                controls.contains("MediaOverlayTokens.disabledOverlayTint(") &&
                 controls.contains("MediaOverlayTokens.scrimStrong"),
         )
         assertTrue(

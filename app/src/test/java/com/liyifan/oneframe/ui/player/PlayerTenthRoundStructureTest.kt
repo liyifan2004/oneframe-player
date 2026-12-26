@@ -297,12 +297,14 @@ class PlayerTenthRoundStructureTest {
     @Test
     fun ninthRoundFixesRemainIntact() {
         val layout = source("ui/player/PlayerScreenLayout.kt")
+        val controlLayers = source("ui/player/PlayerScreenControlLayers.kt")
         assertTrue(
-            "竖屏中心控制组必须继续按底栏实测高度动态偏移",
+            "竖屏传输组并入底部 C 层靠边；横屏 B1 绝对居中；折叠屏下区中心控制组按底栏实测高度偏移",
             layout.contains("bottomControlsHeight.heightPx = size.height") &&
                 layout.contains("BottomControlsHeightHolder") &&
-                layout.contains("portraitCenterControlsBottomPaddingDp(") &&
-                layout.contains(".offset {") &&
+                layout.contains("portraitTransport = if (!isLandscape) videoTransportControls else null") &&
+                controlLayers.contains(".offset {") &&
+                controlLayers.contains("tabletopControlsPlacement(measuredBottomBarHeightDp).bottomPaddingDp") &&
                 !layout.contains(".padding(bottom = portraitCenterControlsBottomPadding)"),
         )
         val audioLayout = source("ui/player/PlayerAudioLayout.kt")

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.LocaleManager、android.content.Context、android.content.res.Configuration/Resources、android.os.Build、java.util.Locale、domain.AppLanguage、domain.resolveResourceLocaleOverride 与 data.AppLanguageStore
-[OUTPUT]: 导出 AppLocale（localizedContext、currentContext、systemBaseLocale 与 currentLanguage）以及 Context.withAppLocale()
-[POS]: util 层的统一应用语言上下文助手。以系统（API 33+ 含系统每应用语言）首选 Locale 为基准，按当前持久化/内存应用语言经 ResourceLocalePolicy.resolveResourceLocaleOverride 计算目标 Locale 并用 createConfigurationContext 包装任意 Context，供 Application/MainActivity/Services/Receiver/Widget/Tile/通知/ViewModel 等非 Compose stringResource 路径获取当前语言资源。
+[OUTPUT]: 导出 AppLocale（localizedContext、localizedConfiguration、currentContext、systemBaseLocale 与 currentLanguage）以及 Context.withAppLocale()
+[POS]: util 层的统一应用语言上下文助手。以系统（API 33+ 含系统每应用语言）首选 Locale 为基准，按当前持久化/内存应用语言经 ResourceLocalePolicy.resolveResourceLocaleOverride 计算目标 Locale 并用 createConfigurationContext 包装任意 Context，供 Application/MainActivity/Services/Receiver/Widget/Tile/通知/ViewModel 等非 Compose stringResource 路径获取当前语言资源；localizedConfiguration 在系统新配置上重放应用语言，供 MainActivity.onConfigurationChanged 刷新包装上下文资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,6 +27,15 @@ object AppLocale {
             setLocale(targetLocale)
         }
         return context.createConfigurationContext(configuration)
+    }
+
+    /** 以给定系统配置为基底叠加当前应用语言 Locale，供配置变化时刷新已包装上下文的资源。 */
+    fun localizedConfiguration(context: Context, baseConfiguration: Configuration): Configuration {
+        val systemLocale = systemBaseLocale(context)
+        val targetLocale = resolveResourceLocaleOverride(systemLocale, AppLanguageStore.current(context)) ?: systemLocale
+        return Configuration(baseConfiguration).apply {
+            setLocale(targetLocale)
+        }
     }
 
     /** localizedContext 的语义别名，便于调用方表达「当前应用语言上下文」。 */

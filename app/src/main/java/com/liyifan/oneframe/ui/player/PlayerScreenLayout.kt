@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation（animateFloatAsState）、foundation（background/focusable/layout/windowInsetsPadding）、runtime（Composable/CompositionLocalProvider/State/getValue/mutableStateOf/remember/setValue）、lifecycle.compose.collectAsStateWithLifecycle、ui（Alignment/Modifier/Color/LocalContext/LocalDensity/LocalLayoutDirection/LocalResources/HapticFeedback）、ui.focus（focusRequester/onFocusChanged）、ui.input.pointer、ui.semantics（clearAndSetSemantics/invisibleToUser/paneTitle/semantics）、Media3 Player、data（AppSettingsRepository/MediaItemEntity）、domain（LrcLine/ResolvedSubtitleStyle/RotationTransition/ScreenLayoutPolicy/SleepTimerState）、ui.components（appTopSafeInsets/rememberAppWindowSize/rememberTelevisionDevice/rememberTelevisionOrKeyboardInput/rememberTelevisionOverscanHorizontal/rememberTelevisionOverscanVertical）、ui.theme（AppPlayerLayout/AppSpacing/AppTransparent/MediaOverlayTokens/Motion/Spacing/appColors）、R.string.player_rewind_seconds/player_forward_seconds、同包组件（PlayerPlaybackPolicies、PlayerKeyboardShortcuts、PlayerFoldLayout、PlayerGestureHost、PlayerOverlays、PlayerVideoSurfaceLayer、PlayerPersistentChrome、PlayerOverlayLayers、PlayerScreenControlLayers、PlayerScreenAudioLayer、PlayerScreenFocusEffects、PlayerScreenFeedbackEffects、PlayerScreenKeyEventModifier、PlayerScreenTabletopControls、PlayerScreenErrorState、PlayerScreenChromeLabels、PlayerBottomChrome、PlayerGestureHud、PlayerSpeedGuideOverlay、PlayerSpeedLockRing）与 ui.player.gesture.PlayerGestureUiState、rotation.playerRotationTransition、kotlin.math.abs
 [OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（receive rewindStepMs/forwardStepMs、persistentTitle/persistentProgress 与 gestureStepSeekEnabled 参数）与 internal GestureHintItem/gestureHintItems 纯规则
-[POS]: ui/player 的播放页编排层。读取窗口尺寸、折叠姿态与 rotationTransition 设置，维护派生显隐状态、底部控制层展开动画状态与 tabletop 放置状态，并以普通 Compose 状态持有手势状态、引导可见性与锁定倍速释放入口（不进 listSaver），把 PlayerGestureUiState 驱动为累计位移 HUD、顶部固定锚点栈内的临时倍速胶囊/倍速引导/下划锁定圆环（三者与锁定倍速胶囊同一顶部基线）与常驻锁定倍速胶囊，PlayerGestureHost 经随 itemId+uri 重建的 itemUi 在换条目时重置手势引擎；在手势离开逐秒位移/累加相位时经 LiveAnnouncementNode 单次播报累计位移；装配焦点/弹层回归、手势提示、PlayerScreenNoticeEffects 全局提示投递、错误移除状态与键盘事件副作用，并组装视频表面、手势层、音频层、控制层与浮层宿主，经 LocalPlayerPersistentTitle 向顶栏下发常驻标题开关（由 settings.persistentPlayerTitle 传入的 persistentTitle 驱动）；不再持有 SnackbarHostState 也不渲染自建 Snackbar 宿主（全局提示宿主位于应用根部，弹层内容窗口自挂默认参数 AppNoticeHost，不随 PiP 或弹层隐藏）；锁定倍速胶囊置顶栏下方右上角并位于锁定捕获层之上，控件或触控锁定后仍可点击解除；根容器挂载 playerRotationTransition 把翻转过渡开始/结束写入 PlayerScreenState，开启常驻进度条（由 settings.persistentPlayerProgress 传入的 persistentProgress 驱动）时底部控制层常驻并按 controlsShown 驱动同一进度条展开收回；经 state.folderNames[item.folderId] 取当前媒体文件夹名传给音频层、顶栏与常驻标题；副作用与视觉实现下沉到同包各层文件。
+[POS]: ui/player 的播放页编排层。读取窗口尺寸、折叠姿态与 rotationTransition 设置，维护派生显隐状态、底部控制层展开动画状态与 tabletop 放置状态，根容器开启 testTagsAsResourceId 暴露三段式 chrome 容器资源 id 供验收读取 bounds；横屏或 tabletop 时渲染画面层 B1 传输组，竖屏把同一传输组经 portraitTransport 注入 C 底部层；并以普通 Compose 状态持有手势状态、引导可见性与锁定倍速释放入口（不进 listSaver），把 PlayerGestureUiState 驱动为累计位移 HUD、顶部固定锚点栈内的临时倍速胶囊/倍速引导/下划锁定圆环（三者与锁定倍速胶囊同一顶部基线）与常驻锁定倍速胶囊，PlayerGestureHost 经随 itemId+uri 重建的 itemUi 在换条目时重置手势引擎；在手势离开逐秒位移/累加相位时经 LiveAnnouncementNode 单次播报累计位移；装配焦点/弹层回归、手势提示、PlayerScreenNoticeEffects 全局提示投递、错误移除状态与键盘事件副作用，并组装视频表面、手势层、音频层、三段式控制层与浮层宿主，经 LocalPlayerPersistentTitle 向顶栏下发常驻标题开关（由 settings.persistentPlayerTitle 传入的 persistentTitle 驱动）；不再持有 SnackbarHostState 也不渲染自建 Snackbar 宿主（全局提示宿主位于应用根部，弹层内容窗口自挂默认参数 AppNoticeHost，不随 PiP 或弹层隐藏）；锁定倍速胶囊置顶栏下方右上角并位于锁定捕获层之上，控件或触控锁定后仍可点击解除；根容器挂载 playerRotationTransition 把翻转过渡开始/结束写入 PlayerScreenState，开启常驻进度条（由 settings.persistentPlayerProgress 传入的 persistentProgress 驱动）时底部控制层常驻并按 controlsShown 驱动同一进度条展开收回；经 state.folderNames[item.folderId] 取当前媒体文件夹名传给音频层、顶栏与常驻标题；副作用与视觉实现下沉到同包各层文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,10 +37,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -91,7 +93,7 @@ internal fun gestureHintItems(
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun PlayerScreenLayout(
     item: MediaItemEntity,
@@ -284,24 +286,47 @@ internal fun PlayerScreenLayout(
         focusModifier = controlsFocusModifier,
         primaryButtonModifier = focusTargets.audioPlayPauseFocusTarget.modifier(),
     )
-    val bottomControlsContent: @Composable (Modifier, Boolean) -> Unit = playerBottomControlsContent(
-        ui = ui,
-        actions = actions,
-        player = player,
-        itemUi = itemUi,
-        sleepTimerState = sleepTimerState,
-        sleepTimerRemainingTextState = sleepTimerRemainingTextState,
-        timerEndOfCurrentLabel = labels.timerEndOfCurrentLabel,
-        seekPreview = seekPreview,
-        hapticsEnabled = hapticsEnabled,
-        abRepeatEnabled = abRepeatEnabled,
-        forwardStepMs = forwardStepMs,
-        centerPlayFocusTarget = centerPlayFocusTarget,
-        speedTriggerFocusTarget = focusTargets.speedTriggerFocusTarget,
-        volumeTriggerFocusTarget = focusTargets.volumeTriggerFocusTarget,
-        timerTriggerFocusTarget = focusTargets.timerTriggerFocusTarget,
-        abTriggerFocusTarget = focusTargets.abTriggerFocusTarget,
-    )
+    val bottomControlsContent: @Composable (Modifier, Boolean, (@Composable () -> Unit)?, Boolean) -> Unit =
+        playerBottomControlsContent(
+            ui = ui,
+            actions = actions,
+            player = player,
+            itemUi = itemUi,
+            sleepTimerState = sleepTimerState,
+            sleepTimerRemainingTextState = sleepTimerRemainingTextState,
+            timerEndOfCurrentLabel = labels.timerEndOfCurrentLabel,
+            seekPreview = seekPreview,
+            hapticsEnabled = hapticsEnabled,
+            abRepeatEnabled = abRepeatEnabled,
+            forwardStepMs = forwardStepMs,
+            centerPlayFocusTarget = centerPlayFocusTarget,
+            speedTriggerFocusTarget = focusTargets.speedTriggerFocusTarget,
+            volumeTriggerFocusTarget = focusTargets.volumeTriggerFocusTarget,
+            timerTriggerFocusTarget = focusTargets.timerTriggerFocusTarget,
+            abTriggerFocusTarget = focusTargets.abTriggerFocusTarget,
+        )
+    val videoTransportControls: @Composable () -> Unit = {
+        Box(modifier = Modifier.testTag(PLAYER_CHROME_TRANSPORT_TAG)) {
+            PlayerCenterControls(
+                isPlaying = ui.playWhenReady,
+                hasPrevious = state.hasPrevious,
+                hasNext = state.hasNext,
+                rewindStepMs = rewindStepMs,
+                forwardStepMs = forwardStepMs,
+                onPrevious = actions.goPrevious,
+                onRewind = { actions.seekTo(player.currentPosition - rewindStepMs, -rewindStepMs) },
+                onTogglePlayPause = actions.togglePlayPause,
+                onForward = { actions.seekTo(player.currentPosition + forwardStepMs, forwardStepMs) },
+                onNext = actions.goNext,
+                controlBackground = AppTransparent,
+                foreground = MediaOverlayTokens.OverlayTextPrimary,
+                transparentBackground = true,
+                modifier = controlsFocusModifier,
+                primaryButtonModifier = focusTargets.videoPlayPauseFocusTarget.modifier(),
+                primaryOnly = foldPosture.isTabletop && tabletopCenterControlsCompact,
+            )
+        }
+    }
 
     val keyEventModifier = rememberPlayerScreenKeyEventModifier(
         canRevealControlsByKey = canRevealControlsByKey,
@@ -331,7 +356,10 @@ internal fun PlayerScreenLayout(
                 onTransitionFinished = { ui.finishRotationTransition() },
             )
             .background(if (isVideo) MediaOverlayTokens.VideoBackground else appColors.background)
-            .semantics { paneTitle = paneTitleText }
+            .semantics {
+                paneTitle = paneTitleText
+                testTagsAsResourceId = true
+            }
             .then(keyEventModifier)
             .focusRequester(rootFocusRequester)
             .onFocusChanged { focusState -> focusTargets.rootHasFocus = focusState.isFocused }
@@ -460,7 +488,7 @@ internal fun PlayerScreenLayout(
                     centerControls = { primaryOnly ->
                         centerControlsContent(appColors.surfaceElevated, appColors.textPrimary, primaryOnly)
                     },
-                    bottomControls = { bottomControlsContent(controlsFocusModifier, false) },
+                    bottomControls = { bottomControlsContent(controlsFocusModifier, false, null, false) },
                 )
             }
 
@@ -512,33 +540,19 @@ internal fun PlayerScreenLayout(
             }
 
             if (isVideo) {
-                PlayerVideoCenterControlsLayer(
-                    visible = centerControlsVisible && tabletopCenterControlsFit,
-                    isLandscape = isLandscape,
-                    foldPosture = foldPosture,
-                    screenDensity = screenDensity,
-                    bottomControlsHeight = bottomControlsHeight,
-                    tabletopControlsPlacement = tabletopControlsPlacement,
-                    controlsGestureModifier = controlsGestureModifier,
-                ) {
-                    PlayerCenterControls(
-                        isPlaying = ui.playWhenReady,
-                        hasPrevious = state.hasPrevious,
-                        hasNext = state.hasNext,
-                        rewindStepMs = rewindStepMs,
-                        forwardStepMs = forwardStepMs,
-                        onPrevious = actions.goPrevious,
-                        onRewind = { actions.seekTo(player.currentPosition - rewindStepMs, -rewindStepMs) },
-                        onTogglePlayPause = actions.togglePlayPause,
-                        onForward = { actions.seekTo(player.currentPosition + forwardStepMs, forwardStepMs) },
-                        onNext = actions.goNext,
-                        controlBackground = AppTransparent,
-                        foreground = MediaOverlayTokens.OverlayTextPrimary,
-                        transparentBackground = true,
-                        modifier = controlsFocusModifier,
-                        primaryButtonModifier = focusTargets.videoPlayPauseFocusTarget.modifier(),
-                        primaryOnly = foldPosture.isTabletop && tabletopCenterControlsCompact,
-                    )
+                // B1 传输组：横屏独立居中于画面层；竖屏并入 C 底部层最上方靠边（见 PlayerBottomControlsLive）。
+                if (isLandscape || foldPosture.isTabletop) {
+                    PlayerVideoCenterControlsLayer(
+                        visible = centerControlsVisible && tabletopCenterControlsFit,
+                        isLandscape = isLandscape,
+                        foldPosture = foldPosture,
+                        screenDensity = screenDensity,
+                        bottomControlsHeight = bottomControlsHeight,
+                        tabletopControlsPlacement = tabletopControlsPlacement,
+                        controlsGestureModifier = controlsGestureModifier,
+                    ) {
+                        videoTransportControls()
+                    }
                 }
 
                 CompositionLocalProvider(LocalPlayerBottomChromeState provides bottomChromeState) {
@@ -551,8 +565,10 @@ internal fun PlayerScreenLayout(
                         bottomControlsHeight = bottomControlsHeight,
                         tabletopControlsPlacement = tabletopControlsPlacement,
                         onTabletopPlacement = tabletopState.onTabletopPlacement,
-                    ) {
-                        bottomControlsContent(controlsFocusModifier, true)
+                        portraitTransport = if (!isLandscape) videoTransportControls else null,
+                        transportVisible = centerControlsVisible,
+                    ) { transport, transportVisible ->
+                        bottomControlsContent(controlsFocusModifier, true, transport, transportVisible)
                     }
                 }
             }

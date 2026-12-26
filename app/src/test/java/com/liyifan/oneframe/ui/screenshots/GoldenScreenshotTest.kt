@@ -102,7 +102,6 @@ import com.liyifan.oneframe.ui.player.LocalScreenCornerRadiusOverride
 import com.liyifan.oneframe.ui.player.PlayerBottomChromeState
 import com.liyifan.oneframe.ui.player.PlayerBottomControls
 import com.liyifan.oneframe.ui.player.PlayerCenterControls
-import com.liyifan.oneframe.ui.player.PlayerChromeOrientation
 import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackStack
 import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackState
 import com.liyifan.oneframe.ui.player.PlayerLockOverlay
@@ -116,7 +115,6 @@ import com.liyifan.oneframe.ui.player.SubtitleEncodingOption
 import com.liyifan.oneframe.ui.player.TopBarOverlay
 import com.liyifan.oneframe.ui.player.TrackSelectionSheetContent
 import com.liyifan.oneframe.ui.player.VolumeSheetContent
-import com.liyifan.oneframe.ui.player.resolvePlayerCalloutHeights
 import com.liyifan.oneframe.ui.search.SearchHistoryStore
 import com.liyifan.oneframe.ui.search.SearchRoute
 import com.liyifan.oneframe.ui.search.SearchSession
@@ -1053,40 +1051,42 @@ class GoldenScreenshotTest {
                     )
                 }
             }
-            val centerModifier = if (isLandscape) {
-                Modifier.align(Alignment.Center)
-            } else {
-                val bottomBarHeight = resolvePlayerCalloutHeights(
-                    orientation = PlayerChromeOrientation.Portrait,
-                    withTimerLabel = true,
-                    layoutWidthDp = 400f,
-                ).bottom
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = bottomBarHeight + AppSpacing.blockGap)
+            val transportControls: @Composable () -> Unit = {
+                PlayerCenterControls(
+                    isPlaying = true,
+                    hasPrevious = true,
+                    hasNext = true,
+                    rewindStepMs = 5_000L,
+                    forwardStepMs = 10_000L,
+                    onPrevious = {},
+                    onRewind = {},
+                    onTogglePlayPause = {},
+                    onForward = {},
+                    onNext = {},
+                    controlBackground = Color.Transparent,
+                    foreground = MediaOverlayTokens.OverlayTextPrimary,
+                    transparentBackground = true,
+                )
             }
-            PlayerCenterControls(
-                isPlaying = true,
-                hasPrevious = true,
-                hasNext = true,
-                rewindStepMs = 5_000L,
-                forwardStepMs = 10_000L,
-                onPrevious = {},
-                onRewind = {},
-                onTogglePlayPause = {},
-                onForward = {},
-                onNext = {},
-                controlBackground = Color.Transparent,
-                foreground = MediaOverlayTokens.OverlayTextPrimary,
-                transparentBackground = true,
-                modifier = centerModifier.padding(horizontal = AppSpacing.sectionGap),
-            )
-            PlayerBottomControlsSample(modifier = Modifier.align(Alignment.BottomCenter))
+            if (isLandscape) {
+                Box(modifier = Modifier.align(Alignment.Center)) {
+                    transportControls()
+                }
+                PlayerBottomControlsSample(modifier = Modifier.align(Alignment.BottomCenter))
+            } else {
+                PlayerBottomControlsSample(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    portraitTransport = transportControls,
+                )
+            }
         }
     }
 
     @Composable
-    private fun PlayerBottomControlsSample(modifier: Modifier = Modifier) {
+    private fun PlayerBottomControlsSample(
+        modifier: Modifier = Modifier,
+        portraitTransport: (@Composable () -> Unit)? = null,
+    ) {
         PlayerBottomControls(
             displayedPositionMs = 754_000L,
             bufferedPositionMs = 1_200_000L,
@@ -1103,6 +1103,7 @@ class GoldenScreenshotTest {
             onTimerClick = {},
             darkOverlay = true,
             modifier = modifier,
+            portraitTransport = portraitTransport,
         )
     }
 

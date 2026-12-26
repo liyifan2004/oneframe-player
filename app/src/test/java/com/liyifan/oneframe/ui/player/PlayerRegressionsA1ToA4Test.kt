@@ -70,8 +70,8 @@ class PlayerRegressionsA1ToA4Test {
             context.getString(R.string.player_playback_queue),
             playerUtilityButtonDescription(context.getString(R.string.player_playback_speed), formatPlaybackSpeed(1f)),
             context.getString(R.string.player_sleep_timer_title),
-            context.getString(R.string.player_lock_controls),
             volumeDescription,
+            context.getString(R.string.player_lock_controls),
         )
         composeRule.setContent {
             OneFrameTheme(
@@ -136,7 +136,7 @@ class PlayerRegressionsA1ToA4Test {
         }
         bounds.zipWithNext().forEach { (first, second) ->
             assertTrue(
-                "$label 工具按钮必须按队列→倍速→定时→锁定→音量从左到右排列：$bounds",
+                "$label 工具按钮必须按队列→倍速→定时→音量→锁定从左到右排列：$bounds",
                 second.left.value > first.left.value,
             )
         }
@@ -207,7 +207,12 @@ class PlayerRegressionsA1ToA4Test {
 
     private fun assertTitleKeepsPosition(persistentTop: Float, persistentLeft: Float) {
         val expandedBounds = composeRule.onNodeWithText("深潜第一集").getUnclippedBoundsInRoot()
-        assertEquals("呼出态标题顶部位置必须与常驻态一致，不得上下跳动", persistentTop, expandedBounds.top.value, 0.5f)
+        assertEquals(
+            "呼出态标题必须位于 A1 按钮行下方 48dp + 8dp 行距处（相对常驻顶边上移 56dp）",
+            persistentTop + 56f,
+            expandedBounds.top.value,
+            1f,
+        )
         assertEquals("呼出态标题左侧位置必须与常驻态一致", persistentLeft, expandedBounds.left.value, 0.5f)
     }
 
