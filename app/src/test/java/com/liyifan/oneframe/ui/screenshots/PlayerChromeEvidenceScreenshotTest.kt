@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、Compose foundation（background、Box、fillMaxSize、fillMaxWidth）、runtime（CompositionLocalProvider、remember、mutableFloatStateOf）、ui（Alignment、Modifier、graphics.Color、platform.LocalDensity、unit.dp）、OneFrameTheme、domain（AppAccentId、AppAppearance、AppThemeMode、AbRepeatState）、testing（DebugVariantComposeUiRule、makeMediaItem）、data.MediaItemEntity 与 ui.player（PlayerBottomControlsLive、PlayerBottomChromeState、LocalPlayerBottomChromeState、PlayerVideoBottomControlsLayer、PlayerFoldPosture、SubtitleSafeAreaController、BottomControlsHeightHolder、TabletopCenterControlsPlacement、PlayerUnifiedSeekBar、LocalScreenCornerRadiusOverride、ScreenCornerRadiusOverride、PlayerCenterControls、TopBarOverlay、PlayerTopBarTransitionState、LocalPlayerTopBarTransition）与 ui.theme.MediaOverlayTokens
-[OUTPUT]: 导出 PlayerChromeEvidenceScreenshotTest（7.3 证据截图：激活态倍速/定时/锁定三张、常驻 2dp 细条纯白帧与暗画面两张、真实底栏遮罩合成帧 30% 与 85% 两张，输出到 app/src/test/screenshots）
-[POS]: test/ui/screenshots 的播放器 chrome 验收证据 Roborazzi 渲染样例。仅在 Roborazzi record/verify/compare 任务下执行，普通 testUnitTest 经 RuleChain 前置假设跳过；视频覆盖层使用固定 MediaOverlayTokens，因此证据图只渲染深色外观。纯白帧与真实底栏遮罩合成帧使用真实 PlayerVideoBottomControlsLayer 渐变遮罩与真实进度条组件。
+[OUTPUT]: 导出 PlayerChromeEvidenceScreenshotTest（11 张证据截图：激活态倍速/定时/锁定三张、常驻 2dp 细条叠 1dp 深色衬底在纯白/高亮 #FFE066/暗画面三背景 × 横屏 w800dp 与竖屏 w400dp 六张、真实底栏遮罩合成帧 30% 与 85% 两张，输出到 app/src/test/screenshots 并复制到 docs/backlog/redesign-2026-12/player-chrome-bright-2026-12-27/evidence/）
+[POS]: test/ui/screenshots 的播放器 chrome 验收证据 Roborazzi 渲染样例。仅在 Roborazzi record/verify/compare 任务下执行，普通 testUnitTest 经 RuleChain 前置假设跳过；视频覆盖层使用固定 MediaOverlayTokens，因此证据图只渲染深色外观。纯白/高亮/暗画面帧与真实底栏遮罩合成帧使用真实 PlayerVideoBottomControlsLayer 渐变遮罩与真实进度条组件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -142,7 +142,17 @@ class PlayerChromeEvidenceScreenshotTest {
     }
 
     @Test
-    fun capture_persistent_thin_bar_on_white_and_dark_frames() {
+    fun capture_persistent_thin_bar_on_white_highlight_and_dark_frames() {
+        capturePersistentThinBarFrames(sizeSuffix = "w800dp")
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-xhdpi")
+    fun capture_persistent_thin_bar_on_white_highlight_and_dark_frames_portrait() {
+        capturePersistentThinBarFrames(sizeSuffix = "w400dp")
+    }
+
+    private fun capturePersistentThinBarFrames(sizeSuffix: String) {
         val background = mutableStateOf(Color.White)
         composeRule.setContent {
             OneFrameTheme(appearance = darkAppearance, fontScale = 1f) {
@@ -152,19 +162,19 @@ class PlayerChromeEvidenceScreenshotTest {
                 )
             }
         }
-        composeRule.runOnUiThread { background.value = Color.White }
-        composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = "player_evidence_persistent_white_frame_dark_w800dp.png",
-            roborazziOptions = roborazziOptions,
-        )
-        // 暗画面帧：使用 #0F0E0D 与旧 legacy2 暗画面同一灰阶。
-        composeRule.runOnUiThread { background.value = Color(0xFF0F0E0D) }
-        composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = "player_evidence_persistent_dark_frame_dark_w800dp.png",
-            roborazziOptions = roborazziOptions,
-        )
+        // 暗画面帧使用 #0F0E0D 与旧 legacy2 暗画面同一灰阶。
+        listOf(
+            "player_evidence_persistent_white_frame_dark_$sizeSuffix.png" to Color.White,
+            "player_evidence_persistent_highlight_frame_dark_$sizeSuffix.png" to Color(0xFFFFE066),
+            "player_evidence_persistent_dark_frame_dark_$sizeSuffix.png" to Color(0xFF0F0E0D),
+        ).forEach { (fileName, color) ->
+            composeRule.runOnUiThread { background.value = color }
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(
+                filePath = fileName,
+                roborazziOptions = roborazziOptions,
+            )
+        }
     }
 
     @Test

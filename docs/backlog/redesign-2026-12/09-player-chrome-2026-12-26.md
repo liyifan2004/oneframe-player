@@ -183,3 +183,8 @@ v0.11.26 已发的底栏在验收里留下一条观感问题：工具行槽位 4
   4. 常驻细条右端 8–10px 纯白小方块疑似端帽，需确认是否有意。
   5. 竖屏路径文本「content://media/external/video/media」硬截断无省略号（基线同样存在）。
 - 未验证项（如实记录）：倍速胶囊 1.0×/1.2×/4.0× 三态等宽无截图（仅 `PlayerUtilityButtonRowWidthTest` 依据）；legacy1/legacy2 的 dark-light 逐字节相同原因未查；交互/动画/热区静态帧无法验证；AMBER 主题表现；`bounds/*.xml` 原始层级未打开。
+
+### 7.6 后续批次：常驻细条亮画面可见性（2026-12-27）
+
+- 常驻 2dp 细进度条新增 1dp 不透明深色衬底 `ProgressCollapsedBacking`（槽位 6dp，含两端端点圆点 1dp 描边）：纯白与高亮帧可读，暗画面既有对比度不回退，保持已播 > 缓冲 > 未播。
+- 单测：`PlayerProgressContrastTest` 覆盖纯白帧与高亮帧（#FFE066）；截图：纯白/高亮/暗帧 × 横屏/竖屏，见 `docs/backlog/redesign-2026-12/player-chrome-bright-2026-12-27/evidence/` 与 `app/src/test/screenshots/`。
