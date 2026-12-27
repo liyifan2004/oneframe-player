@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -404,7 +405,7 @@ class PlayerSheetsTest {
     }
 
     @Test
-    fun queue_sheet_remove_button_only_for_non_current_invokes_index_without_selecting_row() {
+    fun queue_sheet_current_remove_button_is_disabled_and_non_current_invokes_index_without_selecting_row() {
         val items = listOf(
             queueItem(1L, "第一集", 60_000L),
             queueItem(2L, "第二集", 90_000L),
@@ -428,9 +429,12 @@ class PlayerSheetsTest {
             }
         }
         composeRule.onNodeWithContentDescription(removeFirst).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(removeCurrent).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(removeCurrent)
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
         composeRule.onNodeWithContentDescription(removeThird).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(removeFirst).performClick()
+        composeRule.onNodeWithContentDescription(removeCurrent).performClick()
         assertEquals(listOf(0), removed)
         assertEquals(-1, selectedIndex)
     }

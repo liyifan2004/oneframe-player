@@ -338,12 +338,12 @@
     <string name="settings_app_icon_black_frame">Black frame (default)</string>
     <string name="settings_app_icon_apply_failed">Could not change the app icon. Restored the previous style. Try again later.</string>
 
-    <string name="settings_category_summary_format">%1$s, %2$s</string>
-    <string name="settings_appearance_summary_format">%1$s, %2$s, %3$s</string>
-    <string name="settings_summary_playback_format">Auto next %1$s · Background %2$s</string>
+    <string name="settings_category_summary_format">%1$s · %2$s</string>
+    <string name="settings_appearance_summary_format">%1$s · %2$s · %3$s</string>
+    <string name="settings_summary_playback_format">Auto next %1$s · Background playback %2$s</string>
     <string name="settings_summary_on">On</string>
     <string name="settings_summary_off">Off</string>
-    <string name="settings_summary_follow_system_format">Follow system, %1$s</string>
+    <string name="settings_summary_follow_system_format">Follow system · %1$s</string>
     <string name="settings_summary_gestures_format">Haptics %1$s</string>
     <string name="settings_summary_subtitles_format">Size %1$s · Position %2$s</string>
     <string name="settings_subtitle_background_none_summary">None</string>

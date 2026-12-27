@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -61,6 +59,7 @@ import com.liyifan.oneframe.ui.notice.AppNoticeHost
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppRadii
+import com.liyifan.oneframe.ui.theme.AppSheetShape
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.appDesignPalette
@@ -71,10 +70,6 @@ import kotlinx.coroutines.launch
 
 private const val SHEET_MAX_HEIGHT_FRACTION: Float = 0.9f
 
-private val SheetShape: Shape = RoundedCornerShape(
-    topStart = AppRadii.sheet,
-    topEnd = AppRadii.sheet,
-)
 private val HandleWidth: Dp = AppIconSize.s32
 private val HandleHeight: Dp = AppComponentTokens.ProgressHeight
 private val DismissDragThreshold: Dp = AppComponentTokens.TouchTarget + AppIconSize.s16
@@ -323,8 +318,8 @@ internal fun AppBottomSheetSurface(
                         exitOffsetPx = exitOffsetPx,
                     )
                 }
-                .clip(SheetShape)
-                .background(palette.surface, SheetShape)
+                .clip(AppSheetShape)
+                .background(palette.surface, AppSheetShape)
                 .nestedScroll(nestedScrollConnection)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .testTag(APP_BOTTOM_SHEET_SURFACE_TEST_TAG),

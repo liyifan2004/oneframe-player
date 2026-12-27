@@ -10,6 +10,6 @@ members:
   FavoritesViewModelTest.kt: FavoritesViewModel 成功路径与撤销单测（收藏聚合统计、类型/标签筛选与标签删除回落、排序切换、同值筛选标签排序不写持久化且 tagFilterActive 随选择切换、SavedStateHandle 筛选标签与排序持久化恢复、多条目逐条独立撤销、清除全部收藏含隐藏收藏并可整体撤销与失败回滚、空命中标签保留未筛选收藏总数与结构化根目录判定、注入 computationDispatcher 并断言派生链经其调度、批量取消收藏可撤销，8 个用例）
   FavoritesViewModelFailureTest.kt: FavoritesViewModel 失败回滚与流异常单测（收藏数据流失败转 Error 与 retryLoad 重订阅、retryLoad 重启标签摘要与标签关联流、取消收藏与隐藏经 undoRepository 撤销恢复与失败回滚提示、批量取消收藏失败回滚与重试、工厂缺少 OneFrameApplication 报错，6 个用例）
   FavoritesRowLayoutPolicyTest.kt: 收藏行迁移共享 MediaListRow/MediaRowStackPolicy 与筛选标签去除硬编码中文的源码门禁（2 个用例）
-  FavoritesUxRegressionTest.kt: 顶栏队列菜单 QueueMusic 触发与 Download 导出图标保留文字、清除全部直接执行经撤销事务并走全局提示、全部收藏被隐藏空态提示与隐藏媒体入口导航、未就绪重置 lastRequestedKey 并经共享 requestFocusVerified 重试补焦、错误态采用 EmptyState 默认中性样式与 appDesignPalette、空态唯一救援按钮统一 AppButton、筛选行 FlowRow 换行与收藏复用共享排序/队列菜单及全局提示源码门禁（8 个用例）
+  FavoritesUxRegressionTest.kt: 顶栏队列菜单 PlaylistPlay 触发（与排序箭头区分）与 Download 导出图标保留文字、清除全部直接执行经撤销事务并走全局提示、全部收藏被隐藏空态提示与隐藏媒体入口导航、未就绪重置 lastRequestedKey 并经共享 requestFocusVerified 重试补焦、错误态采用 EmptyState 默认中性样式与 appDesignPalette、空态唯一救援按钮统一 AppButton、筛选行 FlowRow 换行与收藏复用共享排序/队列菜单及全局提示源码门禁（8 个用例）
   FavoritesBatchSelectionTest.kt: 收藏批量操作纯规则与源码门禁（toggleFavoriteSelection 保持顺序、buildSelectedFavoritePlayOrder 按可见顺序并忽略不可见选中、批量取消收藏撤销摘要资源与 ViewModel perform 事务、收藏多选 UI/FlowRow 不横向滚动/48dp/读屏语义/MediaListRow 内置长按 SELECT 触觉与选中态/AppIconButton hint、退出多选焦点归还与操作栏遮挡高度上报、danger AppButton 取消收藏所选与 SELECT 全选复选框及选择/取消选择标签切换，6 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

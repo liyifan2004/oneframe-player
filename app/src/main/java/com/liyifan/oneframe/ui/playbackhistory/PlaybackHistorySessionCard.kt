@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、background、clip、layout）、Material3（Icon、Text）、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、geometry、res.stringResource、semantics.contentDescription、text.style.TextOverflow）、R.string.playback_history_*、domain（PlaybackSessionRecord、PlaybackSessionSource）、ui.components.AppCard、ui.formatPlaybackTime 与 ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppRadii、AppSpacing、AppTextStyles、Spacing、appDesignPalette、tabular）
 [OUTPUT]: 导出 internal 可组合 PlaybackSessionCard（会话卡片起止时间、来源标签、区间分段高亮进度条、播完状态与区间摘要）
-[POS]: ui/playbackhistory 的会话卡片视觉层。PlaybackHistoryScreen LazyColumn 逐次渲染；PlaybackSessionHeader 展示本地时间范围与来源，PlaybackSessionRanges 用 Canvas 按媒体时长比例绘制区间高亮，CompletedBadge/SessionCompletedBadge 统一播完与已看完徽标，不持有业务状态。
+[POS]: ui/playbackhistory 的会话卡片视觉层。PlaybackHistoryScreen LazyColumn 逐次渲染；PlaybackSessionHeader 展示本地时间范围与来源，PlaybackSessionRanges 用 Canvas 按媒体时长比例绘制区间高亮，SessionCompletedBadge 标注单次会话播完状态，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,20 +9,17 @@ package com.liyifan.oneframe.ui.playbackhistory
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -37,8 +34,6 @@ import com.liyifan.oneframe.domain.PlaybackSessionSource
 import com.liyifan.oneframe.ui.components.AppCard
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppIconSize
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppTextStyles
@@ -85,23 +80,26 @@ private fun PlaybackSessionHeader(session: PlaybackSessionRecord) {
         startText,
         endText,
     )
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = timeRange,
                 style = AppTextStyles.item,
                 color = palette.textPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .alignByBaseline(),
             )
-            Spacer(Modifier.height(Spacing.s4))
-            SessionSourceTag(source = session.source)
+            Spacer(Modifier.width(Spacing.s8))
+            SessionCompletedBadge(
+                completed = session.completed,
+                modifier = Modifier.alignByBaseline(),
+            )
         }
-        Spacer(Modifier.size(Spacing.s8))
-        SessionCompletedBadge(completed = session.completed)
+        Spacer(Modifier.height(Spacing.s4))
+        SessionSourceTag(source = session.source)
     }
 }
 
@@ -199,34 +197,10 @@ private fun SessionRangeBar(
 }
 
 @Composable
-internal fun CompletedBadge(completed: Boolean) {
-    val palette = appDesignPalette
-    Row(
-        modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
-    ) {
-        if (completed) {
-            Icon(
-                imageVector = AppIcons.Check,
-                contentDescription = null,
-                tint = palette.textPrimary,
-                modifier = Modifier.size(AppIconSize.inline),
-            )
-        }
-        Text(
-            text = stringResource(
-                if (completed) R.string.playback_history_watched else R.string.playback_history_unwatched,
-            ),
-            style = AppTextStyles.micro,
-            color = if (completed) palette.textPrimary else palette.textSecondary,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun SessionCompletedBadge(completed: Boolean) {
+private fun SessionCompletedBadge(
+    completed: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val palette = appDesignPalette
     Text(
         text = stringResource(
@@ -235,6 +209,7 @@ private fun SessionCompletedBadge(completed: Boolean) {
         style = AppTextStyles.caption,
         color = if (completed) palette.textPrimary else palette.textSecondary,
         maxLines = 1,
+        modifier = modifier,
     )
 }
 

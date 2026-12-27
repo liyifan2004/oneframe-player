@@ -275,10 +275,10 @@ class DesignSystemGateTest {
             )
         }
         assertTrue(
-            "必须提供底部弹层样张预览并复用主题圆角与拖拽条",
+            "必须提供底部弹层样张预览并复用顶部圆角 AppSheetShape 与拖拽条",
             source.contains("DesignSystemPreviewModalBottomSheet") &&
                 source.contains("BottomSheetDefaults.DragHandle") &&
-                source.contains("MaterialTheme.shapes.extraLarge"),
+                source.contains("AppSheetShape"),
         )
         assertTrue(
             "必须提供播放器控制层焦点态预览并触发真实焦点环交互",

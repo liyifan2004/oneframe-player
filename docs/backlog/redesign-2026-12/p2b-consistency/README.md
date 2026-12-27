@@ -10,7 +10,7 @@ meta:
 来源：`docs/backlog/redesign-2026-12/10-ui-audit-2026-12-26.md` 的 U-05、U-06、U-13、U-14、U-15、U-22，外加 P2a 验收遗留四条非阻断观察。
 
 截图目录（绝对路径）：
-`/Users/liyifan/Projects/oneframe-player/docs/backlog/redesign-2026-12/p2b-consistency/screenshots/`
+`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/p2b-consistency/docs/backlog/redesign-2026-12/p2b-consistency/screenshots/`
 
 ## 逐条说明
 

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 布局（Arrangement、Box、Column、ExperimentalLayoutApi、FlowRow、PaddingValues、Spacer、fillMaxWidth、height）、foundation.lazy.LazyListScope、foundation.selection.selectableGroup、Material3（HorizontalDivider、MaterialTheme）、ui.Modifier、ui.res.stringResource、ui.semantics（contentDescription、semantics）与 R.string 的 settings_language_group_*、settings_app_language_*、settings_preferred_*、settings_resume_rewind_*、settings_off、settings_seconds_format、settings_ab_repeat_*、settings_incognito_*、settings_offline_mode_* 资源；依赖 domain.SettingsCodec、ui.components.ChoiceChip、ui.theme（Spacing、appDesignPalette）与同包 SettingsScreenState、SettingsActions、SettingsPageFocus、settingsPageFocusTarget、SettingsPage、SettingsCard、SettingsGroupHeading、AppLanguageSection、LanguagePreferenceSection、SettingLabel、SwitchRow、SettingsResetSection、TagsEntryRow、HiddenMediaEntryRow、LibraryStatsSection、MissingMediaSection、ThumbnailCacheSection
 [OUTPUT]: 导出 LazyListScope.settingsLibraryItems 媒体库（并入原高级设置）页 Lazy 列表渲染函数
-[POS]: ui/settings 的媒体库页渲染层。长按倍速档位已迁移到播放设置面板；本页按标签/隐藏媒体入口、媒体库统计（状态非空时）、失效媒体清理（控制器非空时）、缩略图缓存管理、界面语言与媒体轨道语言分组卡、续播回退卡、A-B 循环/无痕/仅离线开关卡与恢复默认设置卡顺序声明 Lazy item；卡片内以 appDesignPalette.borderHairline 发丝分割线分层；失效媒体清理卡直接传递 onRemoveMissing 与 onOpenSettings 回调，恢复默认设置卡直接传递 onReset 回调，回调经 SettingsActions 与各控制器写回。
+[POS]: ui/settings 的媒体库页渲染层。长按倍速档位已迁移到播放设置面板；本页按标签/隐藏媒体入口、媒体库统计（状态非空时）、失效媒体清理（控制器非空时）、缩略图缓存管理、界面语言与媒体轨道语言分组卡、续播回退卡、A-B 循环/无痕/仅离线开关卡与恢复默认设置卡顺序声明 Lazy item；卡片内以 appDesignPalette.borderHairline 发丝分割线分层（无横向内边距的入口卡分割线从 16dp 文字起点内缩）；失效媒体清理卡直接传递 onRemoveMissing 与 onOpenSettings 回调，恢复默认设置卡直接传递 onReset 回调，回调经 SettingsActions 与各控制器写回。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
@@ -45,7 +46,10 @@ internal fun LazyListScope.settingsLibraryItems(
             SettingsCard(contentPadding = PaddingValues(vertical = Spacing.s4)) {
                 Column {
                     TagsEntryRow(tagCount = state.tagCount, onClick = actions.onTagsClick)
-                    HorizontalDivider(color = appDesignPalette.borderHairline)
+                    HorizontalDivider(
+                        color = appDesignPalette.borderHairline,
+                        modifier = Modifier.padding(start = Spacing.s16),
+                    )
                     HiddenMediaEntryRow(hiddenCount = state.hiddenCount, onClick = actions.onHiddenClick)
                 }
             }

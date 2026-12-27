@@ -338,12 +338,12 @@
     <string name="settings_app_icon_black_frame">黑框白芯（默认）</string>
     <string name="settings_app_icon_apply_failed">无法切换应用图标，已恢复原样式，请稍后重试</string>
 
-    <string name="settings_category_summary_format">%1$s，%2$s</string>
-    <string name="settings_appearance_summary_format">%1$s，%2$s，%3$s</string>
-    <string name="settings_summary_playback_format">自动连播 %1$s · 后台 %2$s</string>
-    <string name="settings_summary_on">开</string>
-    <string name="settings_summary_off">关</string>
-    <string name="settings_summary_follow_system_format">跟随系统，%1$s</string>
+    <string name="settings_category_summary_format">%1$s · %2$s</string>
+    <string name="settings_appearance_summary_format">%1$s · %2$s · %3$s</string>
+    <string name="settings_summary_playback_format">自动连播 %1$s · 后台播放 %2$s</string>
+    <string name="settings_summary_on">已开启</string>
+    <string name="settings_summary_off">已关闭</string>
+    <string name="settings_summary_follow_system_format">跟随系统 · %1$s</string>
     <string name="settings_summary_gestures_format">触觉反馈 %1$s</string>
     <string name="settings_summary_subtitles_format">大小%1$s · 位置%2$s</string>
     <string name="settings_subtitle_background_none_summary">无背景</string>

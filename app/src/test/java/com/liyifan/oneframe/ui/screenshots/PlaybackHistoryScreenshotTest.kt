@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onAllNodes、isRoot、onNodeWithContentDescription、onNodeWithText、performClick、performScrollTo、onRoot）、Robolectric（AndroidJUnit4、Config、GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、Compose foundation（background、layout）、Material3（MaterialTheme、clip）、runtime（CompositionLocalProvider、mutableStateOf）、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、domain（AppSettings、MediaType、PlaybackSessionRecord、PlaybackSessionSource、WatchedRange）、testing（DebugVariantComposeUiRule、makeMediaItem）、ui.playbackhistory（PlaybackHistoryScreen、PlaybackHistoryUiState）、ui.folder（FolderListContent、FolderUiState）、ui.player（PlayerSettingsCallbacks、PlayerSettingsSheetContent、PlayerSettingsState）与 ui.screenshots.NoThumbnailStore
-[OUTPUT]: 导出 PlaybackHistoryScreenshotTest（详情页有记录/空态 × 浅色深色 4 张、媒体项更多菜单入口浅深 2 张、播放页媒体信息入口浅深 2 张，共 8 张 golden PNG 到 app/src/test/screenshots）
+[OUTPUT]: 导出 PlaybackHistoryScreenshotTest（详情页有记录/空态 × 浅色深色 4 张、清空播放记录二次确认弹层浅深 2 张、媒体项更多菜单入口浅深 2 张、播放页媒体信息入口浅深 2 张，共 10 张 golden PNG 到 app/src/test/screenshots）
 [POS]: test/ui/screenshots 的 D1 阶段二播放记录详情 golden 截图回归测试。仅在 Roborazzi record/verify/compare 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设跳过；采用固定 Asia/Shanghai 时区与固定时间戳保证跨环境确定性。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -37,6 +36,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppAppearance
@@ -60,6 +60,7 @@ import com.liyifan.oneframe.ui.player.PlayerSettingsState
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppRadii
+import com.liyifan.oneframe.ui.theme.AppSheetShape
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
@@ -227,6 +228,40 @@ class PlaybackHistoryScreenshotTest {
 
     @Test
     @Config(qualifiers = "zh-rCN-w400dp-h800dp-port-xhdpi")
+    fun capture_detail_clear_confirm_light_and_dark() {
+        var appearance by mutableStateOf(lightAppearance)
+        composeRule.setContent {
+            OneFrameTheme(appearance = appearance, fontScale = 1f) {
+                PlaybackHistoryScreen(
+                    uiState = sampleRecordsState(),
+                    onBack = {},
+                    onRetry = {},
+                    onClearPlaybackRecords = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        composeRule.onNodeWithText(context.getString(R.string.playback_history_clear_action)).performClick()
+        composeRule.waitForIdle()
+        val roots = composeRule.onAllNodes(isRoot())
+        val rootCount = roots.fetchSemanticsNodes().size
+        listOf(
+            lightAppearance to "playback_history_clear_confirm_light_w400dp.png",
+            darkAppearance to "playback_history_clear_confirm_dark_w400dp.png",
+        ).forEach { (nextAppearance, fileName) ->
+            composeRule.runOnUiThread { appearance = nextAppearance }
+            composeRule.waitForIdle()
+            if (rootCount > 1) {
+                roots[rootCount - 1].captureRoboImage(filePath = fileName, roborazziOptions = roborazziOptions)
+            } else {
+                composeRule.onRoot().captureRoboImage(filePath = fileName, roborazziOptions = roborazziOptions)
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-port-xhdpi")
     fun capture_detail_empty_light_and_dark() {
         captureDetailPair(
             state = sampleEmptyState(),
@@ -354,7 +389,7 @@ class PlaybackHistoryScreenshotTest {
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .heightIn(max = maxSheetHeight)
-                    .clip(MaterialTheme.shapes.extraLarge)
+                    .clip(AppSheetShape)
                     .background(appColors.surface),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

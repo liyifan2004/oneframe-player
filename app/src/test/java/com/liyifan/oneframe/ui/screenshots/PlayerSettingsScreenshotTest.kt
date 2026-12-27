@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +46,7 @@ import com.liyifan.oneframe.ui.player.PlayerSettingsState
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppRadii
+import com.liyifan.oneframe.ui.theme.AppSheetShape
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
@@ -154,7 +154,7 @@ class PlayerSettingsScreenshotTest {
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .heightIn(max = maxSheetHeight)
-                    .clip(MaterialTheme.shapes.extraLarge)
+                    .clip(AppSheetShape)
                     .background(appColors.surface),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

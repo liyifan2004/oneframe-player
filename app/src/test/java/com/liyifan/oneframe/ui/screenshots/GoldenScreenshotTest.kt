@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、cancelAndJoinScope、cancelViewModelScopeAndJoin）、kotlinx.coroutines（CoroutineScope、Dispatchers.Main、SupervisorJob、launch）、kotlinx-coroutines-test.UnconfinedTestDispatcher、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
-[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、竖屏/横屏独立布局的视频播放控制层（横屏单行控制条）、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 146 张 golden 截图（含倍速面板浅深两张与视频页常驻标题/常驻进度条圆角裁切、兜底缩短、呼出态各浅深共 6 张，更新横幅下载中/等待网络/可安装三态浅深共 6 张，锁定态低调闭锁图标/展开解锁小控件/解锁后各浅深共 6 张，横屏全屏 800×400dp 常驻/呼出/锁定各浅深 6 张、音量面板含均衡器入口与软件增益浅深 2 张，W18 底栏正常/按压态与图标按钮展示浅深共 6 张））
+[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0 与深色 1.0 两态、竖屏/横屏独立布局的视频播放控制层（横屏单行控制条）、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 148 张 golden 截图（含倍速面板浅深两张与视频页常驻标题/常驻进度条圆角裁切、兜底缩短、呼出态各浅深共 6 张，更新横幅下载中/等待网络/可安装三态浅深共 6 张，锁定态低调闭锁图标/展开解锁小控件/解锁后各浅深共 6 张，横屏全屏 800×400dp 常驻/呼出/锁定各浅深 6 张、音量面板含均衡器入口与软件增益浅深 2 张，W18 底栏正常/按压态与图标按钮展示浅深共 6 张））
 [POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（浅色默认无标记、深色带 _dark，12 组合矩阵带 mode_accent）、宽度与字体倍率；播放页夹具传入已导入文件夹名以覆盖含文件夹名的路径行与根目录音频路径。截图用的 SearchViewModel 与其仓库外部作用域注入共享 TestCoroutineScheduler 的 UnconfinedTestDispatcher 保持同步渲染，用例结束前在主线程协程发起 viewModelScope 与外部作用域取消并等待完成，循环 idle Robolectric 主线程消息避免 runBlocking 阻塞死锁。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -133,6 +132,7 @@ import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppRadii
+import com.liyifan.oneframe.ui.theme.AppSheetShape
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
@@ -666,6 +666,18 @@ class GoldenScreenshotTest {
                     fileName = "track_selection_linked_subtitle_w400dp_font$fontLabel.png",
                 )
             }
+            capture(
+                screen = GoldenScreen.TRACK_SELECTION_NO_EXTERNAL,
+                appearance = darkAppearance,
+                fontScale = 1f,
+                fileName = "track_selection_no_external_dark_w400dp_font1.0.png",
+            )
+            capture(
+                screen = GoldenScreen.TRACK_SELECTION_LINKED,
+                appearance = darkAppearance,
+                fontScale = 1f,
+                fileName = "track_selection_linked_subtitle_dark_w400dp_font1.0.png",
+            )
             FONT_SCALES.forEach { (fontLabel, fontScale) ->
                 capture(
                     screen = GoldenScreen.SPEED_HUD_GUIDE,
@@ -902,7 +914,7 @@ class GoldenScreenshotTest {
                     .fillMaxWidth()
                     .padding(horizontal = PLAYER_SHEET_CARD_HORIZONTAL_INSET)
                     .heightIn(max = maxHeight * PLAYER_SHEET_CARD_MAX_HEIGHT_FRACTION)
-                    .clip(MaterialTheme.shapes.extraLarge)
+                    .clip(AppSheetShape)
                     .background(appColors.surface)
                     .padding(top = AppSpacing.blockGap),
             ) {

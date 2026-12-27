@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BorderStroke、clickable、interaction.MutableInteractionSource、interaction.collectIsPressedAsState、layout.PaddingValues、RowScope、defaultMinSize、Row、Arrangement、padding）、animation.core.animateFloatAsState、graphics.graphicsLayer、Material3（ButtonDefaults、ButtonColors、ProvideTextStyle、Surface、minimumInteractiveComponentSize）、runtime（Composable、getValue、remember）、ui（Modifier、Alignment、graphics.Shape、semantics Role.Button/role/semantics）；依赖 ui.theme（AppComponentTokens、AppFocusDefaults、AppTextStyles、Motion、appDesignPalette、rememberAppFocusIndication）与同包 InputDeviceFocus.interactivePointerIcon、LocalAppHaptics、HapticTier
-[OUTPUT]: 导出 AppTextButton(onClick, modifier, enabled, shape, colors, border, contentPadding, content) 组合函数（默认 ghost 视觉：无底无描边 accent 字、触觉 TAP、按下 0.98）
-[POS]: ui/components 的文本按钮焦点包装。默认形状取 AppShapeControl（AppRadii.control 12dp），焦点环圆角经 appFocusCornerRadiusFor 按实际 shape 推导；默认 colors 取 appDesignPalette.accent 内容色与 textTertiary 禁用色，显式 colors 覆盖保持兼容；内容外层经 ProvideTextStyle 提供 AppTextStyles.label（13sp Medium），未指定 style 的 Text 默认继承 label 与 AppButton 一致；以非点击 Material3 Surface 容器 + Row 复刻文字/容器/描边/内容内边距与 48dp 最小触控，经 foundation clickable 与共享 AppFocusIndication（drawPressOverlay = true）统一绘制焦点环与按压覆盖层且不叠加 Material3 ripple；供全部对话框确认取消、空态操作与文本操作按钮复用。
+[OUTPUT]: 导出 AppTextButton(onClick, modifier, enabled, shape, colors, border, contentPadding, minWidth, content) 组合函数（默认 ghost 视觉：无底无描边 accent 字、触觉 TAP、按下 0.98）
+[POS]: ui/components 的文本按钮焦点包装。默认形状取 AppShapeControl（AppRadii.control 12dp），焦点环圆角经 appFocusCornerRadiusFor 按实际 shape 推导；默认 colors 取 appDesignPalette.accent 内容色与 textTertiary 禁用色，显式 colors 覆盖保持兼容；内容外层经 ProvideTextStyle 提供 AppTextStyles.label（13sp Medium），未指定 style 的 Text 默认继承 label 与 AppButton 一致；以非点击 Material3 Surface 容器 + Row 复刻文字/容器/描边/内容内边距（可选 minWidth 供顶栏贴合页面栅格）与 48dp 最小触控，经 foundation clickable 与共享 AppFocusIndication（drawPressOverlay = true）统一绘制焦点环与按压覆盖层且不叠加 Material3 ripple；供全部对话框确认取消、空态操作与文本操作按钮复用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Motion
@@ -53,6 +54,7 @@ fun AppTextButton(
     ),
     border: BorderStroke? = null,
     contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
+    minWidth: Dp = ButtonDefaults.MinWidth,
     content: @Composable RowScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -99,7 +101,7 @@ fun AppTextButton(
             Row(
                 modifier = Modifier
                     .defaultMinSize(
-                        minWidth = ButtonDefaults.MinWidth,
+                        minWidth = minWidth,
                         minHeight = ButtonDefaults.MinHeight,
                     )
                     .padding(contentPadding),

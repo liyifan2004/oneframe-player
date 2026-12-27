@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing/KotlinSourceScanner；读取 ui/favorites/FavoritesScreen.kt、FavoritesComponents.kt、FavoritesViewModel.kt、ui/components/AppSortMenu.kt、AppPlayQueueMenu.kt 与 strings_favorites / strings_w2_history 中英资源
-[OUTPUT]: 导出 FavoritesUxRegressionTest（顶栏队列菜单 QueueMusic 触发与 Download 导出图标保留文字、清除全部直接执行经撤销事务并走全局提示、全部收藏被隐藏空态提示与隐藏媒体入口导航、未就绪重置 lastRequestedKey 并经共享 requestFocusVerified 重试补焦、错误态采用 EmptyState 默认中性样式与 appDesignPalette、空态唯一救援按钮统一 AppButton 与筛选行 FlowRow 换行、收藏复用共享排序/队列菜单与 AppIconButton hint 及新撤销摘要资源源码门禁，8 个用例）
+[OUTPUT]: 导出 FavoritesUxRegressionTest（顶栏队列菜单 PlaylistPlay 触发与 Download 导出图标保留文字、清除全部直接执行经撤销事务并走全局提示、全部收藏被隐藏空态提示与隐藏媒体入口导航、未就绪重置 lastRequestedKey 并经共享 requestFocusVerified 重试补焦、错误态采用 EmptyState 默认中性样式与 appDesignPalette、空态唯一救援按钮统一 AppButton 与筛选行 FlowRow 换行、收藏复用共享排序/队列菜单与 AppIconButton hint 及新撤销摘要资源源码门禁，8 个用例）
 [POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页队列菜单触发按钮焦点归还与图标语义、清除全部不再确认而经 perform 写入撤销日志、隐藏收藏空态引导、重试后首焦点补焦不丢失与错误态中性样式与筛选行换行，并锁定排序/队列菜单收敛到共享组件、行与操作栏采用新设计契约组件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -33,10 +33,10 @@ class FavoritesUxRegressionTest {
     fun top_bar_queue_menu_uses_queue_music_trigger_and_returns_focus() {
         val screen = source("ui/favorites/FavoritesScreen.kt")
         assertTrue(
-            "顶栏队列菜单触发按钮使用 QueueMusic 图标并经 triggerFocusRequester 归还焦点",
+            "顶栏队列菜单触发按钮使用 PlaylistPlay 图标并与排序图标语义区分，经 triggerFocusRequester 归还焦点",
             screen.contains("val queueMenuTriggerRequester = remember { FocusRequester() }") &&
                 screen.contains("AppPlayQueueMenu(") &&
-                screen.contains("triggerIcon = AppIcons.QueueMusic") &&
+                screen.contains("triggerIcon = AppIcons.PlaylistPlay") &&
                 screen.contains("triggerFocusRequester = queueMenuTriggerRequester"),
         )
         assertTrue(

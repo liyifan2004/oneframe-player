@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、Config、GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、Compose foundation（Box、BoxWithConstraints、Column、background、clip、fillMaxSize/fillMaxWidth、height/heightIn、size）、Material3.MaterialTheme、runtime（mutableStateOf/getValue/setValue）、ui（Alignment、Modifier、unit.dp）、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、data.MediaItemEntity、domain（MediaType、RepeatMode）、ui.player.QueueSheetContent 与 ui.theme（AppComponentTokens、AppIconSize、AppRadii、appColors、controlBorder）
-[OUTPUT]: 导出 QueueSheetScreenshotTest（队列面板长队列/短队列/空队列 × 浅色/深色 × 竖屏 400dp/横屏 800dp 共 12 张 golden 截图，另含拖动三态拿起/拖动中/落下后 × 浅色/深色 × 竖屏 400dp 共 6 张 golden 截图，输出到 app/src/test/screenshots）
+[OUTPUT]: 导出 QueueSheetScreenshotTest（队列面板长队列/短队列/空队列 × 浅色/深色 × 竖屏 400dp/横屏 800dp 共 12 张、竖屏长队列滚动渐隐证据浅深 2 张、真实 PlayerQueueSheetHost ModalBottomSheet 宿主浅深 2 张、拖动三态拿起/拖动中/落下后 × 浅色/深色 × 竖屏 400dp 共 6 张 golden 截图，输出到 app/src/test/screenshots）
 [POS]: test/ui/screenshots 的队列面板 Roborazzi 截图回归测试。仅在 Roborazzi record/verify/compare 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设跳过；在 90% 最大高度、surface 底与拖柄的弹层舞台中渲染 QueueSheetContent；拖动三态通过真实长按、移动、松手触摸事件驱动状态化列表并分别截图。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -18,7 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,10 +28,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -47,11 +53,14 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
+import com.liyifan.oneframe.ui.player.PlayerQueueSheetHost
+import com.liyifan.oneframe.ui.player.QUEUE_SHEET_LIST_TEST_TAG
 import com.liyifan.oneframe.ui.player.QueueSheetContent
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppRadii
+import com.liyifan.oneframe.ui.theme.AppSheetShape
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
@@ -111,6 +120,77 @@ class QueueSheetScreenshotTest {
     @Config(qualifiers = "zh-rCN-w800dp-h400dp-land-xhdpi")
     fun capture_queue_sheet_landscape_variants() {
         captureAllVariants(widthLabel = "w800dp_land")
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-port-xhdpi")
+    fun capture_queue_long_scrolled_fade_evidence() {
+        var appearance by mutableStateOf(lightAppearance)
+        composeRule.setContent {
+            OneFrameTheme(appearance = appearance, fontScale = 1f) {
+                QueueSheetStage(variant = QueueVariant.LONG)
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(QUEUE_SHEET_LIST_TEST_TAG).performScrollToIndex(7)
+        composeRule.waitForIdle()
+        val fadeOffsetPx = with(composeRule.density) { 80.dp.toPx() }
+        composeRule.onNodeWithTag(QUEUE_SHEET_LIST_TEST_TAG).performSemanticsAction(SemanticsActions.ScrollBy) {
+            it(0f, fadeOffsetPx)
+        }
+        composeRule.waitForIdle()
+        listOf(
+            lightAppearance to "queue_sheet_long_scrolled_light_w400dp.png",
+            darkAppearance to "queue_sheet_long_scrolled_dark_w400dp.png",
+        ).forEach { (nextAppearance, fileName) ->
+            composeRule.runOnUiThread { appearance = nextAppearance }
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(filePath = fileName, roborazziOptions = roborazziOptions)
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-port-xhdpi")
+    fun capture_real_queue_sheet_host_light_and_dark() {
+        val items = (1..6).map { index -> sampleQueueItem(index.toLong(), "第 $index 集") }
+        var appearance by mutableStateOf(lightAppearance)
+        composeRule.setContent {
+            OneFrameTheme(appearance = appearance, fontScale = 1f) {
+                val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                PlayerQueueSheetHost(
+                    visible = true,
+                    sheetState = sheetState,
+                    queueItems = { items },
+                    currentMediaId = 2L,
+                    repeatMode = { RepeatMode.OFF },
+                    shuffleEnabled = { false },
+                    canUndoRemove = { false },
+                    undoRemoveTitle = { null },
+                    onRepeatModeChange = {},
+                    onShuffleToggle = {},
+                    onQueueDismiss = {},
+                    onSelectQueueIndex = {},
+                    onRemoveQueueIndex = {},
+                    onUndoRemove = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        listOf(
+            lightAppearance to "queue_sheet_real_host_light_w400dp.png",
+            darkAppearance to "queue_sheet_real_host_dark_w400dp.png",
+        ).forEach { (nextAppearance, fileName) ->
+            composeRule.runOnUiThread { appearance = nextAppearance }
+            composeRule.waitForIdle()
+            val roots = composeRule.onAllNodes(isRoot())
+            val rootCount = roots.fetchSemanticsNodes().size
+            if (rootCount > 1) {
+                roots[rootCount - 1].captureRoboImage(filePath = fileName, roborazziOptions = roborazziOptions)
+            } else {
+                composeRule.onRoot().captureRoboImage(filePath = fileName, roborazziOptions = roborazziOptions)
+            }
+        }
     }
 
     @Test
@@ -198,7 +278,7 @@ class QueueSheetScreenshotTest {
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .heightIn(max = maxHeight * 0.9f)
-                    .clip(MaterialTheme.shapes.extraLarge)
+                    .clip(AppSheetShape)
                     .background(appColors.surface),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -291,7 +371,7 @@ class QueueSheetScreenshotTest {
                 modifier = widthModifier
                     .align(if (landscape) Alignment.BottomEnd else Alignment.BottomCenter)
                     .heightIn(max = maxHeight * 0.9f)
-                    .clip(MaterialTheme.shapes.extraLarge)
+                    .clip(AppSheetShape)
                     .background(appColors.surface),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {

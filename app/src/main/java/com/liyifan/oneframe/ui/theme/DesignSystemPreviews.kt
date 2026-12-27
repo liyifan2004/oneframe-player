@@ -468,7 +468,7 @@ private fun SheetPreviewContent(appearance: AppAppearance) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth(),
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = AppSheetShape,
                 color = appColors.surface,
             ) {
                 Column(

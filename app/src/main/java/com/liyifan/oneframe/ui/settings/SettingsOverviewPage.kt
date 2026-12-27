@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation LazyListScope 与布局（Column、Spacer、height、heightIn、PaddingValues、padding）、foundation text（KeyboardActions、KeyboardOptions）、Material3（HorizontalDivider、Icon、MaterialTheme、Text）、runtime（Composable、rememberCoroutineScope）、ui.focus（FocusRequester、focusRequester）、ui.platform（LocalFocusManager、LocalSoftwareKeyboardController）、ui.res（pluralStringResource、stringResource）、ui.semantics（LiveRegionMode、heading、liveRegion、semantics）、ui.text.input.ImeAction、kotlinx.coroutines.launch 与 R.string/R.plurals 的 settings_* 资源；依赖同包 SettingsOverviewCategory、SettingsOverviewSearchEntry、settingsOverviewGroups、filterSettingsOverviewGroups、overviewGroupTitleRes、SettingsCard、SettingsEntryRow、SettingsPage 与 ui.components（AppFocusIconButton、AppOutlinedTextField、AppPrimaryButton、EmptyState、moveFocusOrClear、rememberTelevisionOrKeyboardInput、requestFocusBestEffort）与 ui.theme（AppIconSize、AppIcons、AppSettingsLayout、AppSpacing、AppTextStyles、Spacing、appDesignPalette、tabular）
 [OUTPUT]: 导出 SettingsOverviewPageState 数据类、LazyListScope.settingsOverviewItems 概览页列表渲染函数与 SettingsOverviewSearchField 搜索框可组合函数
-[POS]: ui/settings 的设置概览页渲染层。接收 SettingsScreen 汇总的概览状态（分类入口、搜索入口、搜索词与回调、焦点与导航）并声明搜索框、结果数、空态与分组卡片 Lazy item；分组标题用 AppTextStyles.heading textPrimary 并带 heading 语义，结果数用 AppTextStyles.caption 等宽数字 textSecondary，搜索输入文字用 AppTextStyles.body，行内分割线取 appDesignPalette.borderHairline，每行经 settingsPageLeadingIcon 传入语义前置图标；概览分组与摘要真相仍由 SettingsOverview.kt 与 SettingsOverviewContent.kt 持有，本文件不持有设置状态。
+[POS]: ui/settings 的设置概览页渲染层。接收 SettingsScreen 汇总的概览状态（分类入口、搜索入口、搜索词与回调、焦点与导航）并声明搜索框、结果数、空态与分组卡片 Lazy item；分组标题用 AppTextStyles.heading textPrimary 并带 heading 语义置于 SettingsCard 内（与次级设置页容器语言一致），结果数用 AppTextStyles.caption 等宽数字 textSecondary，搜索输入文字用 AppTextStyles.body，行内分割线取 appDesignPalette.borderHairline 并从标题文字起点内缩 AppSettingsLayout.dividerInsetWithLeadingIcon，每行经 settingsPageLeadingIcon 传入语义前置图标；概览分组与摘要真相仍由 SettingsOverview.kt 与 SettingsOverviewContent.kt 持有，本文件不持有设置状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -132,22 +132,32 @@ internal fun LazyListScope.settingsOverviewItems(overview: SettingsOverviewPageS
             key = "overview-group-${groupSpec.group.name}",
             contentType = "settings-category-group",
         ) {
-            Column(
+            SettingsCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = AppSpacing.sectionGap),
+                contentPadding = PaddingValues(Spacing.none),
             ) {
-                Text(
-                    text = stringResource(overviewGroupTitleRes(groupSpec.group)),
-                    style = AppTextStyles.heading,
-                    color = appDesignPalette.textPrimary,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-                SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(overviewGroupTitleRes(groupSpec.group)),
+                        style = AppTextStyles.heading,
+                        color = appDesignPalette.textPrimary,
+                        modifier = Modifier
+                            .padding(
+                                start = Spacing.s16,
+                                end = Spacing.s16,
+                                top = Spacing.s12,
+                            )
+                            .semantics { heading() },
+                    )
+                    Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
                     groupSpec.pages.forEachIndexed { index, page ->
                         if (index > 0) {
-                            HorizontalDivider(color = appDesignPalette.borderHairline)
+                            HorizontalDivider(
+                                color = appDesignPalette.borderHairline,
+                                modifier = Modifier.padding(start = AppSettingsLayout.dividerInsetWithLeadingIcon),
+                            )
                         }
                         val category = categories.getValue(page)
                         SettingsEntryRow(
