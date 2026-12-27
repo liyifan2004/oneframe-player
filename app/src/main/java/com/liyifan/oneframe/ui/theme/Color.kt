@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3（ColorScheme、darkColorScheme、lightColorScheme）、androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color、domain.AppAccentId、domain.AppThemeMode 与同包 DesignTokens（AppDesignPalette、appDesignPalette、withHighContrast、controlTrack、deepColor、mixColors）
-[OUTPUT]: 导出兼容层 AppColors（19 个 legacy 字段 + isLight，逐字段重指向 AppDesignPalette 语义 token，全部标注 legacy，W1–W4 迁移后删除）、LocalAppColors/appColors、派生扩展 widgetProgressTrack（挂件进度底轨，textTertiary 以 75% 叠 surface）、controlBorder/inactiveTrackSeparator/playerAudioSeekBarColors/thumbnailPlaceholderIcon/hiddenLabelSlotColor/themePreviewPrimaryLine/themePreviewSecondaryLine/errorContainerColor/scrim/overlayAccent/overlayWarning/withHighContrast、Color.withOverlayAlpha、toColorScheme、AppTransparent、PlaceholderCoverTokens（forSeed 按模式取中性灰阶 4 档双色封面）与 MediaOverlayTokens
+[OUTPUT]: 导出兼容层 AppColors（19 个 legacy 字段 + isLight，逐字段重指向 AppDesignPalette 语义 token，全部标注 legacy，W1–W4 迁移后删除）、LocalAppColors/appColors、派生扩展 widgetProgressTrack（挂件进度底轨，textTertiary 以 75% 叠 surface）、controlBorder/inactiveTrackSeparator/playerAudioSeekBarColors/thumbnailPlaceholderIcon/hiddenLabelSlotColor/themePreviewPrimaryLine/themePreviewSecondaryLine/errorContainerColor/scrim/overlayAccent/overlayWarning/withHighContrast、Color.withOverlayAlpha、toColorScheme、AppTransparent、PlaceholderCoverTokens（forSeed 按模式取中性灰阶 4 档双色封面）与 MediaOverlayTokens（含 ProgressCollapsedBacking 不透明暖黑深色衬底）
 [POS]: ui/theme 的旧颜色兼容边界。唯一配色真相源已迁移至 DesignTokens.appDesignPalette；本文件只做旧名字到新语义 token 的重指向与 Material3 ColorScheme 桥接，派生色仍在 Color.kt 统一构造（界面禁止就地 copy(alpha)）。legacy inactiveTrack 重指向 controlTrack，surfaceHigh 重指向 surfaceSunken；LocalAppColors 默认值由工厂 LIGHT + AMBER 生成。PlaceholderCoverTokens 按 resolvedMode 取浅深中性灰阶 4 档「底色 + 更暗一档的斜切第二色」，与强调色无关，颜色 R=G=B 无彩度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -216,6 +216,13 @@ object MediaOverlayTokens {
      * 播放器常驻细进度条缓冲段：72% 白，叠在未播轨道上同步提亮，与纯白已播段保持层级可辨。
      */
     val ProgressCollapsedBuffered = Color.White.copy(alpha = 0.72f)
+
+    /**
+     * 播放器常驻细进度条深色衬底：不透明暖黑，铺在 2dp 细条与两端端点圆点下方并外扩 1dp 作为描边。
+     * 在纯白与高亮画面上为未播轨道 / 缓冲段 / 已播段提供 ≥3:1 的局部深底；
+     * 在纯黑与 #0F0E0D 暗画面上几乎不可见，既有对比度不回退。
+     */
+    val ProgressCollapsedBacking = Color(0xFF14120F)
 
     /**
      * 视频进度条深色底轨：38% 白，叠在最亮白帧 + 最低 78% 黑底栏遮罩合成底（#383838）上

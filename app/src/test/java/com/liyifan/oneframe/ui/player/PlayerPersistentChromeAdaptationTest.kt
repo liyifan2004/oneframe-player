@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、ui.player 纯规则（resolveBottomCornerRadiusDp、resolveSeekBarCornerTreatment、resolveSeekBarCollapsedEndInset、resolveSeekBarEndpointMarkerAlpha、SeekBarCornerTreatment、FallbackCornerSafeInset、resolvePlayerTitleTypography、PERSISTENT_TITLE_ALPHA、PERSISTENT_PATH_ALPHA）、ui.components.SeekBarEndpointMarkerRadius 与 ui.theme.AppTextStyles
-[OUTPUT]: 导出 PlayerPersistentChromeAdaptationTest（底部圆角像素换算与非法输入、圆角可用与不可用两条路径的统一安全区内缩与端点标记量、常驻与呼出两态标题字号与不透明度、常驻进度条与标题接线源码门禁、常驻细条 38%/72% 白轨道与缓冲段源码与 token 门禁，9 个用例）
-[POS]: test/ui/player 的常驻进度条圆角适配与常驻标题弱化纯规则与结构门禁测试，覆盖系统圆角安全区内缩与兜底内缩两条路径。
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、ui.player 纯规则（resolveBottomCornerRadiusDp、resolveSeekBarCornerTreatment、resolveSeekBarCollapsedEndInset、resolveSeekBarEndpointMarkerAlpha、SeekBarCornerTreatment、FallbackCornerSafeInset、resolvePlayerTitleTypography、PERSISTENT_TITLE_ALPHA、PERSISTENT_PATH_ALPHA）、ui.components（SeekBarEndpointMarkerRadius、seekBarTrackCenterY）与 ui.theme（AppTextStyles、AppComponentTokens、MediaOverlayTokens）
+[OUTPUT]: 导出 PlayerPersistentChromeAdaptationTest（底部圆角像素换算与非法输入、圆角可用与不可用两条路径的统一安全区内缩与端点标记量、常驻与呼出两态标题字号与不透明度、常驻进度条与标题接线源码门禁、常驻细条 38%/72% 白轨道与缓冲段源码与 token 门禁、ProgressCollapsedBacking 不透明深色衬底与 ProgressCollapsedOutlineWidth 描边门禁、6dp 槽位与轨道中心及细条底边距门禁，9 个用例）
+[POS]: test/ui/player 的常驻进度条圆角适配与常驻标题弱化纯规则与结构门禁测试，覆盖系统圆角安全区内缩与兜底内缩两条路径，并锁定常驻细条深色衬底与槽位几何。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.components.SeekBarEndpointMarkerRadius
+import com.liyifan.oneframe.ui.components.seekBarTrackCenterY
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import org.junit.Assert.assertEquals
@@ -231,6 +233,33 @@ class PlayerPersistentChromeAdaptationTest {
             seekBar.contains("val collapsedTrackColor = if (darkBackground) MediaOverlayTokens.ProgressCollapsedTrack else trackColor") &&
                 seekBar.contains("val collapsedBufferedColor = if (darkBackground) MediaOverlayTokens.ProgressCollapsedBuffered else bufferedColor") &&
                 !seekBar.contains("val collapsedTrackColor = if (darkBackground) MediaOverlayTokens.scrim"),
+        )
+        assertCollapsedBackingAndSlotGeometry(seekBar)
+    }
+
+    private fun assertCollapsedBackingAndSlotGeometry(seekBar: String) {
+        val backing = MediaOverlayTokens.ProgressCollapsedBacking
+        assertTrue(
+            "常驻进度条深色衬底必须为不透明深色：alpha=${backing.alpha}",
+            backing.red < 0.2f &&
+                backing.green < 0.2f &&
+                backing.blue < 0.2f &&
+                backing.alpha == 1f,
+        )
+        assertTrue(
+            "常驻细条绘制 ProgressCollapsedBacking 深色衬底与 ProgressCollapsedOutlineWidth 描边",
+            seekBar.contains("MediaOverlayTokens.ProgressCollapsedBacking") &&
+                seekBar.contains("AppComponentTokens.ProgressCollapsedOutlineWidth"),
+        )
+        assertEquals(
+            (AppComponentTokens.ProgressThinHeight + AppComponentTokens.ProgressCollapsedOutlineWidth) * 2,
+            AppComponentTokens.ProgressCollapsedSlotHeight,
+        )
+        assertEquals(6.dp, AppComponentTokens.ProgressCollapsedSlotHeight)
+        assertEquals(AppComponentTokens.ProgressCollapsedSlotHeight / 2f, seekBarTrackCenterY(0f))
+        assertTrue(
+            "常驻细条底边距槽位底边不得超过 2dp：${seekBarTrackCenterY(0f) - AppComponentTokens.ProgressThinHeight / 2f}",
+            seekBarTrackCenterY(0f) - AppComponentTokens.ProgressThinHeight / 2f <= 2.dp,
         )
     }
 

@@ -24,7 +24,7 @@ members:
   PlayerOverlayContrastTest.kt: 播放器顶栏/底栏/常驻标题遮罩 token 对比度门禁（白/中灰/黑帧合成白字 ≥4.5:1、顶栏与常驻标题 ≥0.65、底部工具区 ≥0.75）与视频中心次级控制按钮 BadgeScrim 圆底白图标 ≥3:1/步长文字 ≥4.5:1，3 个用例
   PlayerLifecyclePolicyTest.kt: 播放生命周期与 TV 锁屏纯规则测试（退出清理仅在用户退出或 Activity finishing 触发，配置重建与系统回收后台 Activity 保持后台播放、服务端进度落盘准入要求正 mediaId/已知时长/无前台观察者/非无痕、解锁浮层仅触屏非 TalkBack 自动隐藏，3 个用例）
   PlaybackSessionHolderTest.kt: 共享睡眠定时持有器单测（保留队列处理器至显式释放或会话结束广播清理、处理器替换与过滤释放、有活跃 owner 时服务会话结束广播保留定时并注销保留处理器、背景控制器替换释放与过期释放幂等、多 owner 共享同一协调器与 StateFlow、最后一个释放清理持久化、keepSession 释放保留会话供系统回收后台页面后复用、PlaybackSessionLifecycle 会话结束广播清理定时、新会话不恢复旧记录、注入恢复调度器验证异步恢复不阻塞、有活跃 PlayerViewModel 持有者时服务销毁广播保留定时、无活跃持有者时才清理、用户退出显式清理，9 个用例）
-  PlayerProgressContrastTest.kt: 播放进度条对比度门禁（3 已解析模式 × 3 强调色音频进度底轨/缓冲/已播/滑块 ≥3:1 与缓冲/已播 ≥1.5:1、视频最坏白帧+底栏遮罩 ScrubTrack/ScrubBufferedTrack/白填充对比、HUD 24% 白底轨与白填充 ≥3:1，3 个用例）
+  PlayerProgressContrastTest.kt: 播放进度条对比度门禁（3 已解析模式 × 3 强调色音频进度底轨/缓冲/已播/滑块 ≥3:1 与缓冲/已播 ≥1.5:1、视频最坏白帧+底栏遮罩 ScrubTrack/ScrubBufferedTrack/白填充对比、HUD 24% 白底轨与白填充 ≥3:1、常驻细条叠 ProgressCollapsedBacking 深色衬底在纯白与高亮 #FFE066 帧上衬底/轨道/缓冲/已播均 ≥3:1 且保持已播 > 缓冲 > 未播、纯黑与暗画面 ≥3:1 且对比度不低于无衬底旧模型，5 个用例）
   PlayerDeepLinkTargetTest.kt: 播放页同目标深链忽略规则测试（同路由参数或引擎当前媒体忽略、不同目标或其他页面不忽略，1 个用例）
   PlayerMediaSharePolicyTest.kt: 媒体外部动作纯规则单测（http/https 网络直链分流分享链接/浏览器打开、content/file/自定义 scheme 保持文件分享/外部打开、动作一致性、分享 URI 分类 content/file/UNSUPPORTED、resolveMediaStoreFileLookup 从存储根解析 DISPLAY_NAME/RELATIVE_PATH 与拒绝目录/穿越路径、PlayerMediaFileActions 净化 file:// 经 MediaStore 转换且不外露门禁与 suspend 入口/无 runBlocking/withContext(Dispatchers.IO) 查询门禁，7 个用例）
   PlayerSessionSnapshotTest.kt: 会话快照与进程恢复单测（内部/外部快照编解码往返、坏数据与越界拒绝、有界编码 Full/Degraded/Skipped 与 64KiB 上限、超大队列写入 SavedStateHandle 自动降级并安全恢复当前条目、SavedStateHandle 恢复内部队列索引位置重复随机状态且内部媒体恢复以库进度覆盖旧快照位置、外部队列无交接恢复且 resumePaused 暂停、会话方向覆盖经 SavedStateHandle 跨重建保持与清除，9 个用例）
@@ -78,7 +78,7 @@ members:
   PlayerSpeedSheetTest.kt: 倍速专属面板交互测试（滑杆按下后连续拖动实时预览并吸附到 0.05、−/+ 每次 ±0.05 且长按连续加速、常用档位点击即选且高亮、面板不展开其他播放设置项、倍速入口只打开倍速弹层而不打开播放设置，5 个用例）
   PlayerSettingsBatchG2bTest.kt: G2b 批量反馈回归测试（播放设置承载音轨字幕入口且底栏无字幕图标、快退/快进步长双分段行与中心控制按钮显示及跳转一致、常驻标题与常驻进度条开关在播放设置生效且软件设置不重复、双击与按钮共源步长源码门禁，4 个用例）
   PlayerSettingsRowContainerGateTest.kt: 播放设置行容器门禁（播放设置行只在面板文件声明；全部行必须走 PlayerSettingsRowFrame，未走容器的行必须为空集，2 个用例）
-  PlayerPersistentChromeAdaptationTest.kt: 常驻进度条圆角安全区适配与常驻标题弱化纯规则与源码门禁（底部圆角像素取最大正半径与非法输入、圆角加 4dp 安全间距与兜底 16dp 的统一内缩参数化、2dp 端点圆点及淡出、常驻 item 15sp/0.60/0.45 与呼出 heading 17sp/1.0/0.88 两态字号与不透明度及连续插值、不再使用屏幕边缘裁切形状、端点绘制与同一标题元素过渡接线，8 个用例）
+  PlayerPersistentChromeAdaptationTest.kt: 常驻进度条圆角安全区适配与常驻标题弱化纯规则与源码门禁（底部圆角像素取最大正半径与非法输入、圆角加 4dp 安全间距与兜底 16dp 的统一内缩参数化、2dp 端点圆点及淡出、常驻 item 15sp/0.60/0.45 与呼出 heading 17sp/1.0/0.88 两态字号与不透明度及连续插值、不再使用屏幕边缘裁切形状、端点绘制与同一标题元素过渡接线、ProgressCollapsedBacking 不透明深色衬底与 ProgressCollapsedOutlineWidth 描边源码门禁、6dp 槽位等于细条加四倍描边且轨道中心为槽位一半且细条底边距槽位底边不超过 2dp，9 个用例）
   PlayerPersistentChromeRenderTest.kt: 常驻进度条与常驻标题 Robolectric + Compose 渲染测试（圆角可用与兜底模式渲染常驻进度条并切换展开分数、默认读取系统圆角路径、控制层隐藏时渲染小字号标题与含文件夹名路径，4 个用例）
   PlayerControlsTapPolicyTest.kt: 单击显隐选区与锁定默认态纯规则测试（未呼出全屏单击呼出、呼出后点工具行或进度条及其以下不收起、呼出后点进度条以上空白收起、位置未测得时不收起、闭锁图标低调不透明度与锁定默认收起状态，6 个用例）
   PlayerLockOverlayTest.kt: 锁定态图标与解除锁定 Robolectric + Compose UI 测试（默认只显示低调闭锁图标、单击图标展开屏幕已锁定提示与解锁按钮、单击其他区域收起、仅解锁按钮解除锁定，4 个用例）

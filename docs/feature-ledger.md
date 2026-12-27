@@ -44,7 +44,7 @@
 | 视频/音频播放（ExoPlayer） | 首轮任务 | ✅ | 模拟器验证 | 字幕轨道选择（见待办） |
 | 播放进度落盘与续播（3 秒片尾阈值） | 首轮任务 | ✅ | `PlaybackResumePolicyTest`（8）；模拟器验证强杀重启续播 | — |
 | 查看进度（首页/最近/目录网格与列表） | 首轮 + 补充需求 3 | ✅ | 模拟器验证 | — |
-| 播放页唯一进度条：同一元素在常驻细条与完整进度条之间连续过渡，常驻细条不接收点击，展开后承载 A-B 标记、帧预览与时间码 | 播放交互决策 v2 | 🧪 | `PlayerSeventhRoundStructureTest`、`PlayerUnifiedSeekBar` 结构门禁；待真机拖动与展开体验验证 | — |
+| 播放页唯一进度条：同一元素在常驻细条与完整进度条之间连续过渡，常驻细条不接收点击，展开后承载 A-B 标记、帧预览与时间码 | 播放交互决策 v2 | 🧪 | `PlayerSeventhRoundStructureTest`、`PlayerUnifiedSeekBar` 结构门禁、`PlayerProgressContrastTest`（纯白/高亮/暗帧对比度）、常驻细条纯白/高亮/暗帧横竖屏截图证据；待真机拖动与展开体验验证 | — |
 | 标题区：顶栏与常驻标题共用同一标题组件，主行去扩展名文件名（`display`）+ 副行含已导入文件夹名的完整路径（`caption`，根目录文件显示 `A/c.mp4`，文件夹名缺失回退仅相对路径），单行省略、不可点击 | 播放交互决策 v2 | 🧪 | `PlayerTitleTextPolicyTest`（6）、`PlayerEighthRoundStructureTest`、`PlayerUiRefinementTest`、`PlayerThirteenthRoundStructureTest`、`PlayerSheetsTest`（标题路径） | 真机窄屏长路径省略复核 |
 | 常驻标题与进度条默认开启（显式关闭保持关闭；常驻标题在视频、未锁定、非画中画、未结束、无错误且控件隐藏时显示，常驻细进度条与完整进度条为同一元素） | W7 标题与常驻体验 | 🧪 | `AppSettingsDefaultsTest`、`SettingsCodecTest`、`AppSettingsRepositoryTest`、`AppSettingsBackupTest`、Roborazzi 播放页截图 | 真机播放体验复核 |
 | 触控锁定：无全屏黑遮罩与居中大锁，画面完全可见，只保留屏幕边缘 48dp 圆形解锁入口（触屏自动隐藏，单击或确认键唤出） | 播放交互决策 v2 | 🧪 | `PlayerLockOverlay` 结构门禁、`PlayerLifecyclePolicyTest`（解锁浮层自动隐藏） | 真机误触与解锁手感验证 |
