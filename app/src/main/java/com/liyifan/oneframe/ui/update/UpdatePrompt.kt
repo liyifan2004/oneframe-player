@@ -1423,10 +1423,11 @@ private fun UpdateSettingsActionSection(
     val skippedCurrent = isSkippedUpdate(state)
     val readyVersion = state.readyVersionName
     val installPermissionDescription = stringResource(R.string.update_install_permission_state)
+    val actionFocusRequester = focus.actionFocusRequester
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .initialFocusGroup(focus.actionFocusRequester),
+            .initialFocusGroup(actionFocusRequester),
     ) {
         if (skippedCurrent) {
             UpdateSettingsSecondaryAction(stringResource(R.string.update_unskip_version), updateManager::manualCheck)
