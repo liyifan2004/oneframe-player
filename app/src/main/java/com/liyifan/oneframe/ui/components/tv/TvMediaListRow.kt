@@ -11,6 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +44,7 @@ import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.HighlightedText
 import com.liyifan.oneframe.ui.components.LocalAppHaptics
 import com.liyifan.oneframe.ui.components.MediaThumbnail
+import com.liyifan.oneframe.ui.components.MediaThumbnailIconPlacement
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
 import com.liyifan.oneframe.ui.components.PlaybackProgressBarTotalHeight
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -265,6 +267,10 @@ private fun TvListRowItem(
                             shape = thumbnailShape,
                             iconSize = AppIconSize.nav,
                             showBorder = false,
+                            iconPlacement = MediaThumbnailIconPlacement(
+                                alignment = Alignment.CenterStart,
+                                padding = PaddingValues(horizontal = Spacing.s8),
+                            ),
                         )
                         if (durationMs > 0L) {
                             DurationBadge(
