@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable、aspectRatio/clip 布局）、Material3（Icon/Text/MaterialTheme shapes）、图标 ChevronRight、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 folder_* 资源；依赖 ui.platform.LocalDensity、ui.components（AppClickableSurface、FolderCoverMosaic、MediaRowStackPolicy、MediaTagChips、WatchStatusBadge、MediaListRow as SharedMediaListRow、interactivePointerIcon、rememberTelevisionDevice、LocalAppHaptics、HapticTier）与 ui.components.tv（TvMediaListRow、TvSubfolderGridCard、shouldUseTvComponents）、ui.theme（AppTextStyles、appDesignPalette、tabular、rememberAppFocusIndicationForShape）、data（MediaItemEntity、progressFraction）、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy、MediaWatchStatusPolicy、TagSummary）、同包 FOLDER_GRID_CARD_ASPECT_RATIO、FolderMediaActionsMenu/SelectionMarker/MediaMoreActionsButton
-[OUTPUT]: 导出内部 SubfolderGridTile、SubfolderListRow（导航语义列表行，clickable Role.Button 与打开文件夹 onClickLabel，点击触发 TAP 触觉）、MediaListRow（复用共享 MediaListRow 并传前导/长按/选中/尾操作插槽，含可选 sortField、stackActions 与 modifier 参数）、shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy）；文件内私有 FolderRowActions、FolderMediaMetaBlock、subfolderMetaText、folderListMetaText、mediaMetaText；导出 internal MediaMetaText（可选 sortMetaText）
-[POS]: ui/folder 的条目视觉层（网格媒体卡在 FolderMediaGridTile.kt，操作菜单与按钮原子在 FolderMediaItemMenu.kt）。子文件夹网格卡为无描边的 surface 底色 shapes.medium 圆角卡，封面经 FolderCoverMosaic 按 subfolder.covers 以统一 FOLDER_GRID_CARD_ASPECT_RATIO（16:10）渲染（无内容缩略图时用按名称派生的生成封面），标题使用 AppTextStyles.item 单行并支持 enabled 禁用（多选态不可点击/聚焦，禁用时仅切换 textTertiary 文本色而不叠加手写透明度），计数文本使用 AppTextStyles.caption 等宽数字且在大字号（字体倍率 ≥1.3）经 shouldWrapSubfolderMetaText 允许两行并按两行行高预留 minHeight 保持同行等高，列表行带 Role.Button 与打开文件夹 onClickLabel，主点击目标经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.medium) 接入共享焦点环并保持 48dp 最小触达，单栏列表与展开宽度左栏共用同一导航行；媒体列表行复用共享 ui.components.MediaListRow（shared 提供 shapes.small 无描边缩略图、时长角标、续播进度条、两行高亮标题、共享焦点环与 48dp 最小行高），以 leading 槽承载多选 SelectionMarker、onLongClick 槽承载长按菜单/切换选择（非 TV 路径长按触发 SELECT/TAP 触觉）、selected 槽声明选中态（accentSoft 底与紧凑 accent 描边）、metadata 槽承载 FolderMediaMetaBlock 单个 FlowRow（MediaMetaText 合并类型与排序依据 + WatchStatusBadge + MediaTagChips），trailing 槽经 FolderRowActions 在非多选态只显示 48dp 更多操作按钮（堆叠时移至正文下方并右对齐），行主体与缩略图统一 shapes.small 圆角；长按与按钮菜单经共享 FolderMediaActionsMenu（含播放记录入口回调 onPlaybackHistory） 统一 AppDropdownMenuItem 并在关闭后把焦点归还触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的触发 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、标签芯片仅作展示不嵌套可点击节点；类型与仅非名称排序时经 folderListMetaText 生成的排序依据合入 MediaMetaText 单个单行等宽文本（folder_list_meta_combined_format 连接，不可拆分换行），名称排序不重复显示相对路径；列表行紧凑标志由列表容器经 shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy，低于 308dp 或字体倍率 ≥1.3）计算传入，行内不逐行使用 BoxWithConstraints；递归搜索命中子目录媒体时在标题下展示其相对目录路径。子文件夹列表行与媒体列表行只经共享焦点环表达焦点并经 interactivePointerIcon 显示桌面手型指针；SubfolderListRow 前导 40dp FolderCoverMosaic（generatedIconSize=s20）取代旧的文件夹图标瓦片，尾部 ChevronRight 在 RTL 下用 scaleX 水平镜像，元信息在大字号（≥1.3×）经 shouldWrapSubfolderMetaText 允许两行。TV 设备经 shouldUseTvComponents(rememberTelevisionDevice()) 将 SubfolderGridTile 分流至 ui/components/tv/TvSubfolderGridCard、将 MediaListRow 分流至 ui/components/tv/TvMediaListRow（保留点击/长按标签、选中语义与行尾操作独立聚焦），手机/平板保持 AppClickableSurface 与 SharedMediaListRow 路径。仅负责展示与手势回调，不持有业务状态。
+[OUTPUT]: 导出内部 SubfolderGridTile、SubfolderListRow（导航语义列表行，clickable Role.Button 与打开文件夹 onClickLabel，点击触发 TAP 触觉）、MediaListRow（复用共享 MediaListRow 并传前导/长按/选中/尾操作插槽，含可选 sortField、stackActions 与 modifier 参数；行尾更多按钮与 FolderMediaActionsMenu 同处一个 Box 以右对齐锚定 ⋮）、shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy）；文件内私有 FolderRowActions、FolderMediaMetaBlock、subfolderMetaText、folderListMetaText、mediaMetaText；导出 internal MediaMetaText（可选 sortMetaText）
+[POS]: ui/folder 的条目视觉层（网格媒体卡在 FolderMediaGridTile.kt，操作菜单与按钮原子在 FolderMediaItemMenu.kt）。子文件夹网格卡为无描边的 surface 底色 shapes.medium 圆角卡，封面经 FolderCoverMosaic 按 subfolder.covers 以统一 FOLDER_GRID_CARD_ASPECT_RATIO（16:10）渲染（无内容缩略图时用按名称派生的生成封面），标题使用 AppTextStyles.item 单行并支持 enabled 禁用（多选态不可点击/聚焦，禁用时仅切换 textTertiary 文本色而不叠加手写透明度），计数文本使用 AppTextStyles.caption 等宽数字且在大字号（字体倍率 ≥1.3）经 shouldWrapSubfolderMetaText 允许两行并按两行行高预留 minHeight 保持同行等高，列表行带 Role.Button 与打开文件夹 onClickLabel，主点击目标经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.medium) 接入共享焦点环并保持 48dp 最小触达，单栏列表与展开宽度左栏共用同一导航行；媒体列表行复用共享 ui.components.MediaListRow（shared 提供 shapes.small 无描边缩略图、时长角标、续播进度条、两行高亮标题、共享焦点环与 48dp 最小行高），以 leading 槽承载多选 SelectionMarker、onLongClick 槽承载长按菜单/切换选择（非 TV 路径长按触发 SELECT/TAP 触觉）、selected 槽声明选中态（accentSoft 底与紧凑 accent 描边）、metadata 槽承载 FolderMediaMetaBlock 单个 FlowRow（MediaMetaText 合并类型与排序依据 + WatchStatusBadge + MediaTagChips），trailing 槽经 FolderRowActions 在非多选态只显示 48dp 更多操作按钮（堆叠时移至正文下方并右对齐），行主体与缩略图统一 shapes.small 圆角；长按与按钮菜单经共享 FolderMediaActionsMenu（含播放记录入口回调 onPlaybackHistory）挂在行尾 ⋮ 按钮同一 Box 内使菜单右对齐锚定 ⋮，统一 AppDropdownMenuItem、48dp 菜单项高与全项图标列并在关闭后把焦点归还触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的触发 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、标签芯片仅作展示不嵌套可点击节点；类型与仅非名称排序时经 folderListMetaText 生成的排序依据合入 MediaMetaText 单个单行等宽文本（folder_list_meta_combined_format 连接，不可拆分换行），名称排序不重复显示相对路径；列表行紧凑标志由列表容器经 shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy，低于 308dp 或字体倍率 ≥1.3）计算传入，行内不逐行使用 BoxWithConstraints；递归搜索命中子目录媒体时在标题下展示其相对目录路径。子文件夹列表行与媒体列表行只经共享焦点环表达焦点并经 interactivePointerIcon 显示桌面手型指针；SubfolderListRow 前导 40dp FolderCoverMosaic（generatedIconSize=s20）取代旧的文件夹图标瓦片，尾部 ChevronRight 在 RTL 下用 scaleX 水平镜像，元信息在大字号（≥1.3×）经 shouldWrapSubfolderMetaText 允许两行。TV 设备经 shouldUseTvComponents(rememberTelevisionDevice()) 将 SubfolderGridTile 分流至 ui/components/tv/TvSubfolderGridCard、将 MediaListRow 分流至 ui/components/tv/TvMediaListRow（保留点击/长按标签、选中语义与行尾操作独立聚焦），手机/平板保持 AppClickableSurface 与 SharedMediaListRow 路径。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -290,6 +290,31 @@ internal fun MediaListRow(
     val rowMenuTriggerRequester = remember { FocusRequester() }
     val moreButtonRequester = remember { FocusRequester() }
     val useTvComponents = shouldUseTvComponents(rememberTelevisionDevice())
+    val menuReturnRequester = if (menuOpenedFromButton) {
+        moreButtonRequester
+    } else {
+        rowMenuTriggerRequester
+    }
+    val renameMenuItemClick: (() -> Unit)? = if (onRequestRename != null) {
+        { onRequestRename(menuReturnRequester) }
+    } else {
+        null
+    }
+    val actionsMenu: @Composable () -> Unit = {
+        FolderMediaActionsMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            item = item,
+            returnFocusRequester = menuReturnRequester,
+            onRename = renameMenuItemClick,
+            onEditTags = onEditTags,
+            onToggleFavorite = onToggleFavorite,
+            onEnterSelection = onLongClick,
+            onHide = onHide,
+            onRequestRemove = onRequestRemove,
+            onPlaybackHistory = onPlaybackHistory,
+        )
+    }
     Box(modifier = modifier.fillMaxWidth()) {
         if (useTvComponents) {
             TvMediaListRow(
@@ -336,6 +361,7 @@ internal fun MediaListRow(
                                 menuExpanded = true
                             },
                             moreButtonRequester = moreButtonRequester,
+                            menu = actionsMenu,
                         )
                     }
                 },
@@ -404,6 +430,7 @@ internal fun MediaListRow(
                                 menuExpanded = true
                             },
                             moreButtonRequester = moreButtonRequester,
+                            menu = actionsMenu,
                         )
                     }
                 },
@@ -432,29 +459,6 @@ internal fun MediaListRow(
                 selected = if (isSelectionMode) isSelected else null,
             )
         }
-        val menuReturnRequester = if (menuOpenedFromButton) {
-            moreButtonRequester
-        } else {
-            rowMenuTriggerRequester
-        }
-        val renameMenuItemClick: (() -> Unit)? = if (onRequestRename != null) {
-            { onRequestRename(menuReturnRequester) }
-        } else {
-            null
-        }
-        FolderMediaActionsMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-            item = item,
-            returnFocusRequester = menuReturnRequester,
-            onRename = renameMenuItemClick,
-            onEditTags = onEditTags,
-            onToggleFavorite = onToggleFavorite,
-            onEnterSelection = onLongClick,
-            onHide = onHide,
-            onRequestRemove = onRequestRemove,
-            onPlaybackHistory = onPlaybackHistory,
-        )
     }
 }
 
@@ -464,7 +468,18 @@ private fun FolderRowActions(
     stackActions: Boolean,
     onMoreClick: () -> Unit,
     moreButtonRequester: FocusRequester,
+    menu: @Composable () -> Unit,
 ) {
+    val moreButtonWithMenu: @Composable () -> Unit = {
+        Box {
+            MediaMoreActionsButton(
+                title = item.title,
+                onClick = onMoreClick,
+                focusRequester = moreButtonRequester,
+            )
+            menu()
+        }
+    }
     if (stackActions) {
         Row(
             modifier = Modifier
@@ -479,22 +494,14 @@ private fun FolderRowActions(
                 Alignment.End,
             ),
         ) {
-            MediaMoreActionsButton(
-                title = item.title,
-                onClick = onMoreClick,
-                focusRequester = moreButtonRequester,
-            )
+            moreButtonWithMenu()
         }
     } else {
         Row(
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MediaMoreActionsButton(
-                title = item.title,
-                onClick = onMoreClick,
-                focusRequester = moreButtonRequester,
-            )
+            moreButtonWithMenu()
         }
     }
 }

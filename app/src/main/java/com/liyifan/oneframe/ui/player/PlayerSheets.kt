@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 BottomSheetDefaults/ModalBottomSheet/SheetState、foundation（focusGroup、layout.Box/fillMaxWidth/heightIn/imePadding）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui.focus（FocusDirection、LocalFocusManager）、ui.unit.dp、ui.theme（appColors 与 controlBorder）、ui.components（appSheetWindowInsets、rememberAppWindowSize）、ui.notice.AppNoticeHost、domain（EqualizerPreset、InteractionTiming、RepeatMode、SleepTimerOption、TrackChoice）、data.MediaItemEntity、util.AppLog、同包各弹层内容组件与 kotlinx.coroutines.delay
 [OUTPUT]: 导出 internal PlayerBottomSheetHost 与五个按弹层拆分的独立宿主（PlayerVolumeSheetHost、PlayerTimerSheetHost、PlayerTracksSheetHost、PlayerSettingsSheetHost、PlayerSpeedSheetHost；队列弹层宿主 PlayerQueueSheetHost 独立位于 QueueSheetHost.kt）；音轨弹层宿主在内容组合时订阅授权目录状态流
-[POS]: ui/player 弹层层级的宿主集合（队列弹层除外，其宿主位于 QueueSheetHost.kt）。PlayerBottomSheetHost 统一 surface 底、extraLarge 圆角、controlBorder 拖拽条（与首页网络媒体及标签弹层一致）与 appSheetWindowInsets，cardInset 模式按窗口宽度减去左右 PLAYER_SHEET_CARD_HORIZONTAL_INSET 收回卡片宽度并以 PLAYER_SHEET_CARD_MAX_HEIGHT_FRACTION 限制最大高度（音轨字幕弹层使用），内容包裹 focusGroup 与 imePadding，并在同一弹层内容 Box 内以 matchParentSize 叠放默认参数的 AppNoticeHost()（controller 取 LocalAppNoticeController.current、undoOfferSource 取 UndoOfferSource.None，撤销来源只由根部唯一宿主消费；根宿主投出的 AppNotice 含撤销动作经控制器同时出现在两个窗口，弹层窗口那份可见可点且 TV/键盘可聚焦），显式关闭先以 sheetState.hide() 播放动画再移出组合，仅在 TV/键盘输入下打开后聚焦首个可操作控件（触屏不请求焦点，失败按 InteractionTiming.SheetInitialFocusRetryDelayMs 重试一次并记录日志）；五个独立宿主只接收本弹层数据 provider 与回调；音轨弹层宿主额外透传外挂字幕编码/偏移、切换失败回调与目录授权自动匹配回调，provider 仅在渲染期间读取；倍速拥有只负责调速的 PlayerSpeedSheetHost 独立弹层；亮度内联在 PlayerSettingsSheetHost 的播放设置面板中。
+[POS]: ui/player 弹层层级的宿主集合（队列弹层除外，其宿主位于 QueueSheetHost.kt）。PlayerBottomSheetHost 统一 surface 底、extraLarge 圆角、controlBorder 拖拽条（与首页网络媒体及标签弹层一致）与 appSheetWindowInsets，全部弹层以 PLAYER_SHEET_CARD_MAX_HEIGHT_FRACTION（90% 窗口高扣除 48dp 拖柄预留）限制内容最大高度并由各内容面板在滚动区之外渲染固定头部，cardInset 模式另按窗口宽度减去左右 PLAYER_SHEET_CARD_HORIZONTAL_INSET 收回卡片宽度（音轨字幕弹层使用），内容包裹 focusGroup 与 imePadding，并在同一弹层内容 Box 内以 matchParentSize 叠放默认参数的 AppNoticeHost()（controller 取 LocalAppNoticeController.current、undoOfferSource 取 UndoOfferSource.None，撤销来源只由根部唯一宿主消费；根宿主投出的 AppNotice 含撤销动作经控制器同时出现在两个窗口，弹层窗口那份可见可点且 TV/键盘可聚焦），显式关闭先以 sheetState.hide() 播放动画再移出组合，仅在 TV/键盘输入下打开后聚焦首个可操作控件（触屏不请求焦点，失败按 InteractionTiming.SheetInitialFocusRetryDelayMs 重试一次并记录日志）；五个独立宿主只接收本弹层数据 provider 与回调；音轨弹层宿主额外透传外挂字幕编码/偏移、切换失败回调与目录授权自动匹配回调，provider 仅在渲染期间读取；倍速拥有只负责调速的 PlayerSpeedSheetHost 独立弹层；亮度内联在 PlayerSettingsSheetHost 的播放设置面板中。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,6 +39,7 @@ import com.liyifan.oneframe.ui.components.appSheetWindowInsets
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.notice.AppNoticeHost
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
@@ -123,17 +124,21 @@ private data class PlayerSheetCardBounds(
 
 @Composable
 private fun rememberPlayerSheetCardBounds(cardInset: Boolean): PlayerSheetCardBounds {
+    val windowSize = rememberAppWindowSize()
+    // 预留拖柄高度，使面板连同 M3 拖柄总高不超过窗口的 90%。
+    val maxHeight = (
+        (windowSize.heightDp * PLAYER_SHEET_CARD_MAX_HEIGHT_FRACTION).dp - AppComponentTokens.TouchTarget
+        ).coerceAtLeast(Spacing.none)
     if (!cardInset) {
         return PlayerSheetCardBounds(
             maxWidth = BottomSheetDefaults.SheetMaxWidth,
-            maxHeight = null,
+            maxHeight = maxHeight,
         )
     }
-    val windowSize = rememberAppWindowSize()
     return PlayerSheetCardBounds(
         maxWidth = (windowSize.widthDp.dp - PLAYER_SHEET_CARD_HORIZONTAL_INSET * 2)
             .coerceAtLeast(Spacing.none),
-        maxHeight = (windowSize.heightDp * PLAYER_SHEET_CARD_MAX_HEIGHT_FRACTION).dp,
+        maxHeight = maxHeight,
     )
 }
 
@@ -188,6 +193,7 @@ internal fun PlayerTimerSheetHost(
             onSelect = onTimerSelect,
             activeCustomMinutes = activeCustomMinutes(),
             onSelectCustom = onSelectCustom,
+            onDismiss = onTimerDismiss,
         )
     }
 }
@@ -269,6 +275,7 @@ internal fun PlayerSpeedSheetHost(
             currentSpeed = state.currentSpeed(),
             onSpeedPreview = state.onSpeedPreview,
             onSpeedCommit = state.onSpeedCommit,
+            onClose = state.onSpeedDismiss,
         )
     }
 }

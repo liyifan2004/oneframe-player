@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,9 +46,11 @@ import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
+import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.player.QueueSheetContent
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
@@ -271,15 +274,22 @@ class QueueSheetScreenshotTest {
             QueueVariant.SHORT -> (1..3).map { index -> sampleQueueItem(index.toLong(), "第 $index 集") }
             QueueVariant.EMPTY -> emptyList()
         }
+        val landscape = rememberAppWindowSize().isLandscape
+        val widthModifier = if (landscape) {
+            Modifier
+                .widthIn(max = AppPlayerLayout.queueSheetLandscapeMaxWidth)
+                .fillMaxWidth()
+        } else {
+            Modifier.fillMaxWidth()
+        }
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(appColors.background),
         ) {
             Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
+                modifier = widthModifier
+                    .align(if (landscape) Alignment.BottomEnd else Alignment.BottomCenter)
                     .heightIn(max = maxHeight * 0.9f)
                     .clip(MaterialTheme.shapes.extraLarge)
                     .background(appColors.surface),

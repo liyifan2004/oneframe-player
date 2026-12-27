@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（DropdownMenu 容器、LocalContentColor）、foundation（BorderStroke、LocalIndication、clickable、interaction.MutableInteractionSource、layout）、runtime（Composable、CompositionLocalProvider、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui（Modifier、focus.FocusRequester、focus.onFocusChanged、platform.LocalFocusManager、semantics.Role、unit.Dp）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSpacing、Spacing、appDesignPalette、rememberAppFocusIndication）与同包 AppShapeControl、rememberFocusReturnOnDismiss、rememberTelevisionOrKeyboardInput、initialFocusGroup、moveFocusOrClear、LocalAppHaptics、HapticTier
-[OUTPUT]: 导出 AppDropdownMenu（surface 底 + 1dp borderHairline + radiusControl 12dp 无投影菜单容器，保留 returnFocusRequester 与 focusCornerRadius）与 AppDropdownMenuItem（菜单项唯一入口：44dp 项高、20dp 前导图标槽、触觉 TAP、共享 MutableInteractionSource + AppFocusIndication 焦点环、Role.Button、支持 destructive 危险项与 leadingIcon/trailingIcon/enabled/contentPadding）
-[POS]: ui/components 的下拉菜单容器与菜单项组件。菜单容器去 M3 阴影与色调抬升，以 surface 底与 1dp borderHairline 发丝描边区分层级；内部经 LocalIndication 提供 AppRadii.control 圆角 AppFocusIndication，菜单项 AppDropdownMenuItem 显式以 rememberAppFocusIndication 绘制焦点环并保留按压覆盖层，避免 Material3 DropdownMenuItem 内置 ripple 绕过聚焦视觉；菜单项始终渲染固定 20dp 前导图标槽与 12dp 间距；TV/键盘输入下展开后等待一帧将焦点移入菜单首个可聚焦项，失败重试一次并回退弹窗自身 LocalFocusManager，关闭后仅在显式 returnFocusRequester 请求失败时回退到下一个可聚焦节点。
+[OUTPUT]: 导出 AppDropdownMenu（surface 底 + 1dp borderHairline + radiusControl 12dp 无投影菜单容器，保留 returnFocusRequester 与 focusCornerRadius）与 AppDropdownMenuItem（菜单项唯一入口：48dp 项高、20dp 前导图标槽、触觉 TAP、共享 MutableInteractionSource + AppFocusIndication 焦点环、Role.Button、支持 destructive 危险项与 leadingIcon/trailingIcon/enabled/contentPadding）
+[POS]: ui/components 的下拉菜单容器与菜单项组件。菜单容器去 M3 阴影与色调抬升，以 surface 底与 1dp borderHairline 发丝描边区分层级；菜单项最小高取 AppMenuItemHeight（48dp 触控基线）；内部经 LocalIndication 提供 AppRadii.control 圆角 AppFocusIndication，菜单项 AppDropdownMenuItem 显式以 rememberAppFocusIndication 绘制焦点环并保留按压覆盖层，避免 Material3 DropdownMenuItem 内置 ripple 绕过聚焦视觉；菜单项始终渲染固定 20dp 前导图标槽与 12dp 间距；TV/键盘输入下展开后等待一帧将焦点移入菜单首个可聚焦项，失败重试一次并回退弹窗自身 LocalFocusManager，关闭后仅在显式 returnFocusRequester 请求失败时回退到下一个可聚焦节点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -43,13 +43,12 @@ import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppRadii
-import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 
-/** 菜单项最小高度：48dp 触控基线减 4dp = 44dp。 */
-internal val AppMenuItemHeight: Dp = AppComponentTokens.TouchTarget - AppSpacing.tightGap
+/** 菜单项最小高度：与全局 48dp 触控基线一致。 */
+internal val AppMenuItemHeight: Dp = AppComponentTokens.TouchTarget
 
 private class MenuFocusState {
     var hasFocus by mutableStateOf(false)
@@ -145,7 +144,7 @@ private fun MenuItemIconSlot(
 }
 
 /**
- * 统一菜单项：语义保持 Role.Button 菜单项，44dp 项高、聚焦时绘制 AppFocusIndication 焦点环，点击触发 TAP 触觉；
+ * 统一菜单项：语义保持 Role.Button 菜单项，48dp 项高、聚焦时绘制 AppFocusIndication 焦点环，点击触发 TAP 触觉；
  * 页面不得再直接调用 Material3 DropdownMenuItem。
  */
 @Composable

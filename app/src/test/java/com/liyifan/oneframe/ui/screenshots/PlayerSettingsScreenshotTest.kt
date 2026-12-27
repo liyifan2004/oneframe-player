@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,9 +44,12 @@ import com.liyifan.oneframe.testing.makeMediaItem
 import com.liyifan.oneframe.ui.player.PlayerSettingsCallbacks
 import com.liyifan.oneframe.ui.player.PlayerSettingsSheetContent
 import com.liyifan.oneframe.ui.player.PlayerSettingsState
-import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -145,19 +148,20 @@ class PlayerSettingsScreenshotTest {
                 .fillMaxSize()
                 .background(appColors.background),
         ) {
-            val maxSheetHeight = maxHeight * 0.92f
+            val maxSheetHeight = maxHeight * 0.9f
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .heightIn(max = maxSheetHeight)
                     .clip(MaterialTheme.shapes.extraLarge)
-                    .background(appColors.surface)
-                    .padding(top = AppSpacing.blockGap),
+                    .background(appColors.surface),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                PlayerSheetHandleSample()
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = maxSheetHeight),
+                        .fillMaxWidth(),
                 ) {
                     PlayerSettingsSheetContent(
                         state = PlayerSettingsState(
@@ -185,6 +189,23 @@ class PlayerSettingsScreenshotTest {
                     )
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun PlayerSheetHandleSample() {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = AppComponentTokens.TouchTarget),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = AppIconSize.s32, height = AppComponentTokens.ProgressHeight)
+                    .clip(AppRadii.pill)
+                    .background(appColors.controlBorder),
+            )
         }
     }
 
