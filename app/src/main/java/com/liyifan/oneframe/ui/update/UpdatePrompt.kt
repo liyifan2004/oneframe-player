@@ -30,6 +30,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -65,8 +66,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -96,6 +97,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.ui.components.AppBottomSheet
 import com.liyifan.oneframe.ui.components.AppButton
 import com.liyifan.oneframe.ui.components.AppButtonVariant
@@ -1122,28 +1124,19 @@ internal fun UpdateStatusBanner(
     )
 }
 
+private data class UpdateSettingsCardFocus(
+    val actionFocusRequester: FocusRequester,
+    val statusFocusRequester: FocusRequester,
+    val statusFocusRing: Modifier,
+    val statusFocusableModifier: Modifier,
+    val onCardFocusChanged: (Boolean) -> Unit,
+)
+
 @Composable
-fun UpdateSettingsCard(
-    updateManager: UpdateManager?,
-    statusFocusableWhenDisabled: Boolean = true,
-    showNotificationPermissionGuide: Boolean = true,
-    contentPadding: Dp = AppSpacing.cardPadding,
-) {
-    if (updateManager == null) return
-    DisposableEffect(updateManager) {
-        onDispose { updateManager.clearTransientError() }
-    }
-    val state by updateManager.state.collectAsStateWithLifecycle()
-    val settingsRepository = LocalAppSettingsRepository.current
-    val context = LocalContext.current
-    val notificationPermissionGranted = rememberUpdateNotificationPermissionGranted(context)
-    val showNotificationGuide = showNotificationPermissionGuide &&
-        !state.offlineMode &&
-        shouldShowUpdateNotificationPermissionGuide(
-            sdkInt = Build.VERSION.SDK_INT,
-            hasPermission = notificationPermissionGranted,
-        )
-    val actionFocusable = updateSettingsCardHasFocusableAction(state)
+private fun rememberUpdateSettingsCardFocus(
+    actionFocusable: Boolean,
+    statusFocusableWhenDisabled: Boolean,
+): UpdateSettingsCardFocus {
     val actionFocusRequester = remember { FocusRequester() }
     val statusFocusRequester = remember { FocusRequester() }
     var cardHasFocus by remember { mutableStateOf(false) }
@@ -1171,267 +1164,435 @@ fun UpdateSettingsCard(
     } else {
         Modifier
     }
-    var confirmMobileDownload by rememberSaveable { mutableStateOf(false) }
-    var confirmMobileRetry by rememberSaveable { mutableStateOf(false) }
-    val cancelAutoDownload: () -> Unit = updateManager::cancelWaitingDownload
-    val cancelDownloadLabel = stringResource(cancelDownloadLabelRes(state))
-    val mobileDownloadTriggerRequester = remember { FocusRequester() }
-    val retryTriggerRequester = remember { FocusRequester() }
-    rememberFocusReturnOnDismiss(
-        visible = confirmMobileDownload,
-        restoreRequester = mobileDownloadTriggerRequester,
-    )
-    rememberFocusReturnOnDismiss(
-        visible = confirmMobileRetry,
-        restoreRequester = retryTriggerRequester,
-    )
-    if (confirmMobileDownload) {
-        MobileDownloadConfirmSheet(
-            versionName = state.availableVersionName.orEmpty(),
-            onConfirm = {
-                confirmMobileDownload = false
-                updateManager.downloadOnCurrentNetwork()
-            },
-            onDismiss = { confirmMobileDownload = false },
-        )
-    }
-    if (confirmMobileRetry) {
-        MobileDownloadConfirmSheet(
-            versionName = state.availableVersionName.orEmpty(),
-            onConfirm = {
-                confirmMobileRetry = false
-                updateManager.retryDownload(requireUnmetered = false)
-            },
-            onDismiss = { confirmMobileRetry = false },
-        )
-    }
-    val requestRetry: () -> Unit = {
-        when (
-            resolveUpdateRetryNetworkAction(
-                hasNetworkConnection = updateManager.hasNetworkConnection(),
-                onUnmeteredNetwork = updateManager.isOnUnmeteredNetwork(),
-            )
-        ) {
-            UpdateRetryNetworkAction.START_NOW -> updateManager.retryDownload()
-            UpdateRetryNetworkAction.CONFIRM_MOBILE_DATA -> confirmMobileRetry = true
-            UpdateRetryNetworkAction.NETWORK_UNAVAILABLE -> updateManager.retryDownload()
+    val onCardFocusChanged: (Boolean) -> Unit = { hasFocus ->
+        if (hasFocus) {
+            cardHasFocus = true
+        } else if (actionFocusable == previousActionFocusable) {
+            cardHasFocus = false
         }
     }
-    val announceStatus = shouldAnnounceUpdateStatusInCard(state)
+    return UpdateSettingsCardFocus(
+        actionFocusRequester = actionFocusRequester,
+        statusFocusRequester = statusFocusRequester,
+        statusFocusRing = statusFocusRing,
+        statusFocusableModifier = statusFocusableModifier,
+        onCardFocusChanged = onCardFocusChanged,
+    )
+}
+
+@Composable
+private fun rememberUpdateNotificationGuideVisible(
+    enabled: Boolean,
+    offlineMode: Boolean,
+    context: Context,
+): Boolean {
+    val notificationPermissionGranted = rememberUpdateNotificationPermissionGranted(context)
+    return enabled &&
+        !offlineMode &&
+        shouldShowUpdateNotificationPermissionGuide(
+            sdkInt = Build.VERSION.SDK_INT,
+            hasPermission = notificationPermissionGranted,
+        )
+}
+
+private data class UpdateSettingsActionCallbacks(
+    val cancelDownloadLabel: String,
+    val onDownloadOnMobile: () -> Unit,
+    val onRetry: () -> Unit,
+    val mobileDownloadTriggerRequester: FocusRequester,
+    val retryTriggerRequester: FocusRequester,
+)
+
+@Composable
+private fun UpdateSettingsCardSurface(
+    contentPadding: Dp,
+    onFocusChanged: (Boolean) -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .onFocusChanged { focusState ->
-                if (focusState.hasFocus) {
-                    cardHasFocus = true
-                } else if (actionFocusable == previousActionFocusable) {
-                    cardHasFocus = false
-                }
+                onFocusChanged(focusState.hasFocus)
             },
     ) {
-        AppCardContainer(padding = contentPadding) {
-            Text(
-                text = stringResource(R.string.update_current_version, state.currentVersionName),
-                style = MaterialTheme.typography.titleSmall,
-                color = appColors.textPrimary,
-            )
-            Spacer(Modifier.height(AppSpacing.tightGap))
-            Text(
-                text = updateStatusText(state),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (state.hasError) {
-                    appColors.textSecondary
+        AppCardContainer(padding = contentPadding, content = content)
+    }
+}
+
+@Composable
+fun UpdateSettingsCard(
+    updateManager: UpdateManager?,
+    statusFocusableWhenDisabled: Boolean = true,
+    showNotificationPermissionGuide: Boolean = true,
+    contentPadding: Dp = AppSpacing.cardPadding,
+) {
+    if (updateManager == null) return
+    DisposableEffect(updateManager) {
+        onDispose { updateManager.clearTransientError() }
+    }
+    val state by updateManager.state.collectAsStateWithLifecycle()
+    val settingsRepository = LocalAppSettingsRepository.current
+    val context = LocalContext.current
+    val showNotificationGuide = rememberUpdateNotificationGuideVisible(
+        enabled = showNotificationPermissionGuide,
+        offlineMode = state.offlineMode,
+        context = context,
+    )
+    val actionFocusable = updateSettingsCardHasFocusableAction(state)
+    val focus = rememberUpdateSettingsCardFocus(actionFocusable, statusFocusableWhenDisabled)
+    var confirmMobileDownload by rememberSaveable { mutableStateOf(false) }
+    var confirmMobileRetry by rememberSaveable { mutableStateOf(false) }
+    val cancelDownloadLabel = stringResource(cancelDownloadLabelRes(state))
+    val mobileDownloadTriggerRequester = remember { FocusRequester() }
+    val retryTriggerRequester = remember { FocusRequester() }
+    rememberFocusReturnOnDismiss(confirmMobileDownload, mobileDownloadTriggerRequester)
+    rememberFocusReturnOnDismiss(confirmMobileRetry, retryTriggerRequester)
+    val versionName = state.availableVersionName.orEmpty()
+    UpdateSettingsConfirmDialogs(
+        versionName = versionName,
+        mobileDownload = UpdateSettingsMobileConfirm(confirmMobileDownload, {
+            confirmMobileDownload = false
+            updateManager.downloadOnCurrentNetwork()
+        }, { confirmMobileDownload = false }),
+        mobileRetry = UpdateSettingsMobileConfirm(confirmMobileRetry, {
+            confirmMobileRetry = false
+            updateManager.retryDownload(requireUnmetered = false)
+        }, { confirmMobileRetry = false }),
+    )
+    val actionCallbacks = UpdateSettingsActionCallbacks(
+        cancelDownloadLabel = cancelDownloadLabel,
+        onDownloadOnMobile = { confirmMobileDownload = true },
+        onRetry = updateRetryRequest(updateManager) { confirmMobileRetry = true },
+        mobileDownloadTriggerRequester = mobileDownloadTriggerRequester,
+        retryTriggerRequester = retryTriggerRequester,
+    )
+    val announceStatus = shouldAnnounceUpdateStatusInCard(state)
+    UpdateSettingsCardSurface(contentPadding, focus.onCardFocusChanged) {
+        UpdateSettingsStatusSection(state, focus, announceStatus)
+        if (showNotificationGuide) UpdateSettingsNotificationGuideSection(context)
+        UpdateSettingsDownloadProgressSection(state)
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        UpdateSettingsActionSection(state, updateManager, settingsRepository, focus, actionCallbacks)
+    }
+}
+
+private fun updateRetryRequest(
+    updateManager: UpdateManager,
+    onConfirmMobileData: () -> Unit,
+): () -> Unit = {
+    when (
+        resolveUpdateRetryNetworkAction(
+            hasNetworkConnection = updateManager.hasNetworkConnection(),
+            onUnmeteredNetwork = updateManager.isOnUnmeteredNetwork(),
+        )
+    ) {
+        UpdateRetryNetworkAction.START_NOW -> updateManager.retryDownload()
+        UpdateRetryNetworkAction.CONFIRM_MOBILE_DATA -> onConfirmMobileData()
+        UpdateRetryNetworkAction.NETWORK_UNAVAILABLE -> updateManager.retryDownload()
+    }
+}
+
+private data class UpdateSettingsMobileConfirm(
+    val visible: Boolean,
+    val onConfirm: () -> Unit,
+    val onDismiss: () -> Unit,
+)
+
+@Composable
+private fun UpdateSettingsConfirmDialogs(
+    versionName: String,
+    mobileDownload: UpdateSettingsMobileConfirm,
+    mobileRetry: UpdateSettingsMobileConfirm,
+) {
+    UpdateSettingsConfirmDialog(versionName, mobileDownload)
+    UpdateSettingsConfirmDialog(versionName, mobileRetry)
+}
+
+@Composable
+private fun UpdateSettingsConfirmDialog(
+    versionName: String,
+    confirm: UpdateSettingsMobileConfirm,
+) {
+    if (!confirm.visible) return
+    MobileDownloadConfirmSheet(
+        versionName = versionName,
+        onConfirm = confirm.onConfirm,
+        onDismiss = confirm.onDismiss,
+    )
+}
+
+@Composable
+private fun UpdateSettingsStatusSection(
+    state: UpdateUiState,
+    focus: UpdateSettingsCardFocus,
+    announceStatus: Boolean,
+) {
+    Text(
+        text = stringResource(R.string.update_current_version, state.currentVersionName),
+        style = MaterialTheme.typography.titleSmall,
+        color = appColors.textPrimary,
+    )
+    Spacer(Modifier.height(AppSpacing.tightGap))
+    Text(
+        text = updateStatusText(state),
+        style = MaterialTheme.typography.bodySmall,
+        color = if (state.hasError) {
+            appColors.textSecondary
+        } else {
+            appColors.textTertiary
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(focus.statusFocusRing)
+            .then(focus.statusFocusableModifier)
+            .then(
+                if (announceStatus) {
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 } else {
-                    appColors.textTertiary
+                    Modifier
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(statusFocusRing)
-                    .then(statusFocusableModifier)
-                    .then(
-                        if (announceStatus) {
-                            Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                        } else {
-                            Modifier
-                        },
-                    ),
+            ),
+    )
+    if (readyUpdateNeedsInstallPermission(state)) {
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = stringResource(R.string.update_settings_install_permission_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textSecondary,
+        )
+    }
+}
+
+@Composable
+private fun UpdateSettingsNotificationGuideSection(context: Context) {
+    Spacer(Modifier.height(AppSpacing.tightGap))
+    Text(
+        text = stringResource(R.string.update_notification_permission_title),
+        style = MaterialTheme.typography.titleSmall,
+        color = appColors.textPrimary,
+    )
+    Spacer(Modifier.height(Spacing.s4))
+    Text(
+        text = stringResource(R.string.update_notification_permission_message),
+        style = MaterialTheme.typography.bodySmall,
+        color = appColors.textSecondary,
+    )
+    Spacer(Modifier.height(AppSpacing.tightGap))
+    AppSecondaryButton(
+        text = stringResource(R.string.update_notification_permission_action),
+        onClick = { openUpdateNotificationSettings(context) },
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun UpdateSettingsDownloadProgressSection(state: UpdateUiState) {
+    val downloadProgress = state.downloadProgress
+    if (!state.downloading || downloadProgress == null) return
+    val clampedProgress = downloadProgress.coerceIn(0f, 1f)
+    val percent = (clampedProgress * 100f).roundToInt().coerceIn(0, 100)
+    val progressDescription = stringResource(R.string.update_download_progress_description)
+    val progressPercentText = stringResource(R.string.update_downloaded_percent, percent)
+    Spacer(Modifier.height(AppSpacing.tightGap))
+    AppLinearProgress(
+        progress = clampedProgress,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription = progressDescription
+                stateDescription = progressPercentText
+            },
+    )
+    Spacer(Modifier.height(AppSpacing.tightGap))
+    Text(
+        text = progressPercentText,
+        style = MaterialTheme.typography.labelSmall.tabular(),
+        color = appColors.textTertiary,
+    )
+}
+
+@Composable
+private fun UpdateSettingsActionSection(
+    state: UpdateUiState,
+    updateManager: UpdateManager,
+    settingsRepository: AppSettingsRepository,
+    focus: UpdateSettingsCardFocus,
+    callbacks: UpdateSettingsActionCallbacks,
+) {
+    val skippedCurrent = isSkippedUpdate(state)
+    val readyVersion = state.readyVersionName
+    val installPermissionDescription = stringResource(R.string.update_install_permission_state)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .initialFocusGroup(focus.actionFocusRequester),
+    ) {
+        if (skippedCurrent) {
+            UpdateSettingsSecondaryAction(stringResource(R.string.update_unskip_version), updateManager::manualCheck)
+        } else if (readyVersion != null) {
+            UpdateSettingsReadyAction(state, readyVersion, installPermissionDescription, updateManager::startInstall)
+        } else if (state.offlineMode) {
+            UpdateSettingsOfflineAction(settingsRepository, updateManager)
+        } else if (state.hasError && state.availableVersionName != null) {
+            UpdateSettingsRetryAction(
+                stringResource(R.string.update_retry_download),
+                callbacks.onRetry,
+                callbacks.retryTriggerRequester,
             )
-            if (readyUpdateNeedsInstallPermission(state)) {
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                Text(
-                    text = stringResource(R.string.update_settings_install_permission_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textSecondary,
-                )
-            }
-            if (showNotificationGuide) {
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                Text(
-                    text = stringResource(R.string.update_notification_permission_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = appColors.textPrimary,
-                )
-                Spacer(Modifier.height(Spacing.s4))
-                Text(
-                    text = stringResource(R.string.update_notification_permission_message),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textSecondary,
-                )
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                AppSecondaryButton(
-                    text = stringResource(R.string.update_notification_permission_action),
-                    onClick = { openUpdateNotificationSettings(context) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            val downloadProgress = state.downloadProgress
-            if (state.downloading && downloadProgress != null) {
-                val clampedProgress = downloadProgress.coerceIn(0f, 1f)
-                val percent = (clampedProgress * 100f).roundToInt().coerceIn(0, 100)
-                val progressDescription = stringResource(R.string.update_download_progress_description)
-                val progressPercentText = stringResource(R.string.update_downloaded_percent, percent)
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                AppLinearProgress(
-                    progress = clampedProgress,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics {
-                            contentDescription = progressDescription
-                            stateDescription = progressPercentText
-                        },
-                )
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                Text(
-                    text = progressPercentText,
-                    style = MaterialTheme.typography.labelSmall.tabular(),
-                    color = appColors.textTertiary,
-                )
-            }
-            val skippedCurrent = isSkippedUpdate(state)
-            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-            val readyVersion = state.readyVersionName
-            val installPermissionDescription = stringResource(R.string.update_install_permission_state)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .initialFocusGroup(actionFocusRequester),
-            ) {
-                if (skippedCurrent) {
-                    AppSecondaryButton(
-                        text = stringResource(R.string.update_unskip_version),
-                        onClick = updateManager::manualCheck,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else if (readyVersion != null) {
-                    val needsPermission = readyUpdateNeedsInstallPermission(state)
-                    AppPrimaryButton(
-                        text = if (needsPermission) {
-                            stringResource(R.string.update_open_install_permission)
-                        } else {
-                            stringResource(R.string.update_now_to_version, readyVersion)
-                        },
-                        onClick = updateManager::startInstall,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (needsPermission) {
-                                    Modifier.semantics {
-                                        stateDescription = installPermissionDescription
-                                    }
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                    )
-                } else if (state.offlineMode) {
-                    Text(
-                        text = stringResource(R.string.update_offline_mode_effect),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.textSecondary,
-                    )
-                    Spacer(Modifier.height(AppSpacing.tightGap))
-                    AppSecondaryButton(
-                        text = stringResource(R.string.update_disable_offline_mode),
-                        onClick = {
-                            settingsRepository.setOfflineMode(false)
-                            updateManager.setOfflineMode(false)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else if (state.hasError && state.availableVersionName != null) {
-                    AppPrimaryButton(
-                        text = stringResource(R.string.update_retry_download),
-                        onClick = requestRetry,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(retryTriggerRequester),
-                    )
-                } else if (state.waitingForWifi) {
-                    Text(
-                        text = stringResource(R.string.update_waiting_for_wifi_status),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.textSecondary,
-                    )
-                    Spacer(Modifier.height(AppSpacing.controlGap))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AppPrimaryButton(
-                            text = stringResource(R.string.update_download_on_mobile),
-                            onClick = { confirmMobileDownload = true },
-                            modifier = Modifier
-                                .weight(1f)
-                                .focusRequester(mobileDownloadTriggerRequester),
-                        )
-                        AppSecondaryButton(
-                            text = cancelDownloadLabel,
-                            onClick = cancelAutoDownload,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                } else if (canCancelAutoDownload(state)) {
-                    AppSecondaryButton(
-                        text = cancelDownloadLabel,
-                        onClick = cancelAutoDownload,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else if (isCancelledDownloadOffer(state)) {
-                    AppPrimaryButton(
-                        text = stringResource(R.string.update_redownload),
-                        onClick = requestRetry,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(retryTriggerRequester),
-                    )
-                } else {
-                    val busy = state.checking || state.downloading || state.waitingForWifi
-                    val buttonText = stringResource(R.string.update_check_for_updates)
-                    val busyLabel = when {
-                        state.checking -> stringResource(R.string.update_checking)
-                        state.downloading -> stringResource(R.string.update_downloading)
-                        state.waitingForWifi -> stringResource(R.string.update_waiting_for_wifi)
-                        else -> buttonText
-                    }
-                    val busyStateDescription = stringResource(R.string.update_busy_state_description, busyLabel)
-                    val buttonModifier = if (busy) {
-                        Modifier
-                            .fillMaxWidth()
-                            .semantics { stateDescription = busyStateDescription }
-                    } else {
-                        Modifier.fillMaxWidth()
-                    }
-                    AppSecondaryButton(
-                        text = buttonText,
-                        onClick = updateManager::manualCheck,
-                        enabled = !busy,
-                        modifier = buttonModifier,
-                    )
-                }
-            }
+        } else if (state.waitingForWifi) {
+            UpdateSettingsWaitingWifiAction(
+                cancelDownloadLabel = callbacks.cancelDownloadLabel,
+                onDownloadOnMobile = callbacks.onDownloadOnMobile,
+                onCancelAutoDownload = updateManager::cancelWaitingDownload,
+                mobileDownloadTriggerRequester = callbacks.mobileDownloadTriggerRequester,
+            )
+        } else if (canCancelAutoDownload(state)) {
+            UpdateSettingsSecondaryAction(callbacks.cancelDownloadLabel, updateManager::cancelWaitingDownload)
+        } else if (isCancelledDownloadOffer(state)) {
+            UpdateSettingsRetryAction(
+                stringResource(R.string.update_redownload),
+                callbacks.onRetry,
+                callbacks.retryTriggerRequester,
+            )
+        } else {
+            UpdateSettingsCheckUpdatesAction(state, updateManager::manualCheck)
         }
     }
+}
+
+@Composable
+private fun UpdateSettingsSecondaryAction(text: String, onClick: () -> Unit) {
+    AppSecondaryButton(
+        text = text,
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun UpdateSettingsReadyAction(
+    state: UpdateUiState,
+    readyVersion: String,
+    installPermissionDescription: String,
+    onInstall: () -> Unit,
+) {
+    val needsPermission = readyUpdateNeedsInstallPermission(state)
+    AppPrimaryButton(
+        text = if (needsPermission) {
+            stringResource(R.string.update_open_install_permission)
+        } else {
+            stringResource(R.string.update_now_to_version, readyVersion)
+        },
+        onClick = onInstall,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (needsPermission) {
+                    Modifier.semantics { stateDescription = installPermissionDescription }
+                } else {
+                    Modifier
+                },
+            ),
+    )
+}
+
+@Composable
+private fun UpdateSettingsOfflineAction(
+    settingsRepository: AppSettingsRepository,
+    updateManager: UpdateManager,
+) {
+    Text(
+        text = stringResource(R.string.update_offline_mode_effect),
+        style = MaterialTheme.typography.bodySmall,
+        color = appColors.textSecondary,
+    )
+    Spacer(Modifier.height(AppSpacing.tightGap))
+    AppSecondaryButton(
+        text = stringResource(R.string.update_disable_offline_mode),
+        onClick = {
+            settingsRepository.setOfflineMode(false)
+            updateManager.setOfflineMode(false)
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun UpdateSettingsRetryAction(
+    text: String,
+    onRetry: () -> Unit,
+    retryTriggerRequester: FocusRequester,
+) {
+    AppPrimaryButton(
+        text = text,
+        onClick = onRetry,
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(retryTriggerRequester),
+    )
+}
+
+@Composable
+private fun UpdateSettingsWaitingWifiAction(
+    cancelDownloadLabel: String,
+    onDownloadOnMobile: () -> Unit,
+    onCancelAutoDownload: () -> Unit,
+    mobileDownloadTriggerRequester: FocusRequester,
+) {
+    Text(
+        text = stringResource(R.string.update_waiting_for_wifi_status),
+        style = MaterialTheme.typography.bodySmall,
+        color = appColors.textSecondary,
+    )
+    Spacer(Modifier.height(AppSpacing.controlGap))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppPrimaryButton(
+            text = stringResource(R.string.update_download_on_mobile),
+            onClick = onDownloadOnMobile,
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(mobileDownloadTriggerRequester),
+        )
+        AppSecondaryButton(
+            text = cancelDownloadLabel,
+            onClick = onCancelAutoDownload,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun UpdateSettingsCheckUpdatesAction(
+    state: UpdateUiState,
+    onManualCheck: () -> Unit,
+) {
+    val busy = state.checking || state.downloading || state.waitingForWifi
+    val buttonText = stringResource(R.string.update_check_for_updates)
+    val busyLabel = when {
+        state.checking -> stringResource(R.string.update_checking)
+        state.downloading -> stringResource(R.string.update_downloading)
+        state.waitingForWifi -> stringResource(R.string.update_waiting_for_wifi)
+        else -> buttonText
+    }
+    val busyStateDescription = stringResource(R.string.update_busy_state_description, busyLabel)
+    val buttonModifier = if (busy) {
+        Modifier
+            .fillMaxWidth()
+            .semantics { stateDescription = busyStateDescription }
+    } else {
+        Modifier.fillMaxWidth()
+    }
+    AppSecondaryButton(
+        text = buttonText,
+        onClick = onManualCheck,
+        enabled = !busy,
+        modifier = buttonModifier,
+    )
 }
 
 /**
@@ -1447,10 +1608,11 @@ fun UpdateNotificationPermissionCard(
     val state by updateManager.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val notificationPermissionGranted = rememberUpdateNotificationPermissionGranted(context)
-    val visible = !state.offlineMode && shouldShowUpdateNotificationPermissionGuide(
-        sdkInt = Build.VERSION.SDK_INT,
-        hasPermission = notificationPermissionGranted,
-    )
+    val visible = !state.offlineMode &&
+        shouldShowUpdateNotificationPermissionGuide(
+            sdkInt = Build.VERSION.SDK_INT,
+            hasPermission = notificationPermissionGranted,
+        )
     if (!visible) return
     AppCardContainer(modifier = modifier, padding = Spacing.s4) {
         Row(

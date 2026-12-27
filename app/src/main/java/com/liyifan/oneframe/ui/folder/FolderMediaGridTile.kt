@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.IntOffset
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.progressFraction
-import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppMediaCard
 import com.liyifan.oneframe.ui.components.HapticTier

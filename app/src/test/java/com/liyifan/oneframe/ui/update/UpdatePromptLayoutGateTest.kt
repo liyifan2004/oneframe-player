@@ -70,8 +70,8 @@ class UpdatePromptLayoutGateTest {
         )
         val waiting = block(
             code,
-            "else if (state.waitingForWifi) {",
-            "else if (canCancelAutoDownload(state)) {",
+            "private fun UpdateSettingsWaitingWifiAction(",
+            "private fun UpdateSettingsCheckUpdatesAction(",
         )
         assertTrue(
             "等待 Wi-Fi 区块两个动作并排一行，主操作强调实底、取消为次按钮，间距 8dp",
@@ -90,18 +90,32 @@ class UpdatePromptLayoutGateTest {
     @Test
     fun banner_has_explicit_close_primary_action_and_full_width_progress_track() {
         val code = code()
+        assertBannerCloseEntry(code)
+        assertBannerCancelEntry(code)
+        assertBannerSwipeDismiss(code)
+        assertBannerPrimaryAction(code)
+        assertBannerFullWidthProgressTrack(code)
+    }
+
+    private fun assertBannerCloseEntry(code: String) {
         assertTrue(
             "横幅每态右上角提供明确关闭入口，关闭只触发 onDismiss",
             code.contains("AppIcons.Close") &&
                 code.contains("R.string.update_banner_dismiss") &&
                 code.contains("onClick = view.onDismiss"),
         )
+    }
+
+    private fun assertBannerCancelEntry(code: String) {
         assertTrue(
             "下载与等待 Wi-Fi 时以明确文字按钮「取消下载」提供取消操作",
             code.contains("showCancelDownload") &&
                 code.contains("R.string.update_banner_cancel_download") &&
                 code.contains("onCancelAutoDownload"),
         )
+    }
+
+    private fun assertBannerSwipeDismiss(code: String) {
         assertTrue(
             "横幅支持左、右、上滑动收起，滑动收起只调用 onDismiss 而不触发取消下载",
             code.contains("detectDragGestures(") &&
@@ -110,11 +124,17 @@ class UpdatePromptLayoutGateTest {
                 code.contains("dragKey = presentation.dragKey") &&
                 code.contains("onSwipeDismiss = callbacks.onDismiss"),
         )
+    }
+
+    private fun assertBannerPrimaryAction(code: String) {
         assertTrue(
             "主操作使用强调实底 AppButton Primary",
             code.contains("variant = AppButtonVariant.Primary") &&
                 Regex("""AppButton\(\s*text = action\.label,""").containsMatchIn(code),
         )
+    }
+
+    private fun assertBannerFullWidthProgressTrack(code: String) {
         val progressRow = block(code, "private fun UpdateBannerProgressRow(", "private fun UpdateBannerActions(")
         assertTrue(
             "横幅进度条使用新 AppLinearProgress 的 fraction 轨道补满整行并按百分比填充，百分比在条下方另起一行",
