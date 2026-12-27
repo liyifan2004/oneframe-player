@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.18
+  version: 3.19
 
 palette:
   modes: [system, light, dark, black]
@@ -140,6 +140,8 @@ omitted: []
 不设 `success` 颜色。成功状态用中性色（`textPrimary`/`textSecondary`）+ 对勾图标（`Check`/`CheckCircle`）表达。
 
 派生 token `controlTrack`（不计入 18 个固定名字）：`borderHairline` 与 `textTertiary` 按 6:4 混色（`textTertiary` 占 4 成），用于滑块未激活轨道与开关关闭轨道。发丝描边单独作轨道时对表面只有约 1.3:1，看不见；`textTertiary` 直接作轨道又过重。`controlTrack` 对表面约 2–3:1，目标是看得见而不是 3:1 门禁。
+
+派生 token `updateBannerBorder`（不计入 18 个固定名字）：`borderHairline` 叠 `textPrimary` 4 成，用于顶部更新横幅浮层边界。横幅悬浮在页面之上，发丝边界对页面底仅约 1.3–1.7:1；加深后三模式对页面底与卡底均 ≥3:1，可辨但弱于正文层级。
 
 ### 1.4 强调色表
 | 强调色 | 浅色 `accent` | 浅色 `onAccent` | 浅色 `onAccentSoft` | 深色/纯黑 `accent` | 深色/纯黑 `onAccent` | 深色/纯黑 `onAccentSoft` |
@@ -604,7 +606,7 @@ omitted: []
 
 | 组件 | 用途 | 变体 | 状态 | 尺寸与内边距 | Token 用法 | 何时不用 |
 |---|---|---|---|---|---|---|
-| `AppTopBar` | 页面顶栏 | 标准 / 带副标题 / 搜索态 / 多选态 | 默认 | 高 56dp，左右 20dp；返回与操作图标按钮热区 48dp、视觉 40dp；标题 `title` 22/600，副标题 `caption`；操作间距 8dp | `bg` 底、无底线、标题 `textPrimary`、副标题 `textSecondary` | 播放器沉浸页（用覆盖层顶栏）；空态页可用标题块代替。 |
+| `AppTopBar` | 页面顶栏 | 标准 / 带副标题 / 搜索态 / 多选态 | 默认 | 高 56dp，左右 20dp；可选 `contentMaxWidth` 使标题行随内容列限宽居中（设置页取 640dp）；返回与操作图标按钮热区 48dp、视觉 40dp；标题 `title` 22/600，副标题 `caption`；操作间距 8dp | `bg` 底、无底线、标题 `textPrimary`、副标题 `textSecondary` | 播放器沉浸页（用覆盖层顶栏）；空态页可用标题块代替。 |
 | `AppButton` | 文字按钮唯一组件 | `primary` / `secondary` / `destructive` / `ghost` | 默认 / 按下 / 禁用 / 加载 | 热区 48dp、视觉 44dp（`destructive` 与 `ghost` 视觉 40dp），最小宽 88dp，左右内边距 20dp；文字 `label` 13/500；图标 16dp；图标间距 8dp；按钮间距 8dp | `primary`：`accent` 底 `onAccent` 字 `radiusControl` 12dp；`secondary`：`surface` 底 1dp `borderControl` `textPrimary` `radiusControl`；`destructive`：无底无框 `danger` 字文字按钮；`ghost`：无底无框 `textSecondary` 字 | 列表行整行操作用行点击；图标专用操作用图标按钮；破坏性操作必须配确认。 |
 | `AppIconButton` | 图标按钮 | 顶栏 / 列表行次要操作 / 圆形（播放器） | 默认 / 按下 / 选中 / 禁用 | 热区 48×48dp、视觉 40×40dp，圆角 `radiusControl` 12dp（圆形变体 `radiusPill`）；图标 24dp（列表行 20dp）；按下缩放 0.98 | `textSecondary` 默认，激活 `textPrimary` 或 `accent`，禁用 `textTertiary`；按下底 `surfaceSunken` | 有文字含义更清楚的操作用 `AppButton` 或菜单文字项；禁止无说明图标按钮。 |
 | `AppTextField` | 单行/多行输入 | 标准 / 错误 / 多行 / 搜索框 | 默认 / 聚焦 / 错误 / 禁用 | 高 48dp，左右内边距 16dp，圆角 `radiusControl` 12dp；输入文字 `body` 15/400 `textPrimary`；标签/占位 `caption`；前置图标 20dp | `surface` 底 + 1dp `borderControl`；聚焦 2dp `focusRing`；错误 1dp `danger` + `caption` `danger`；禁用 `surfaceSunken` + `textTertiary` | 只读信息用文本行；无需输入的筛选用芯片。 |
@@ -705,12 +707,14 @@ omitted: []
 | 13 | P2a 一致性批次 | 按钮（含旧主按钮）圆角统一 `radiusControl` 12dp；文件夹卡、子文件夹卡与媒体卡一律无描边并用 `surface` 底色（可点击 `AppCard` 保留 1dp 边界，播放器设置面板基线不变），全局提示条 `AppNoticeHost` 去描边，描边只留给可点击/可输入控件与锚定菜单/气泡弱边界；文字按钮与状态标签改用 `textSecondary`，首页与历史「清空」统一 Ghost 文字按钮 + 确认；顶栏图标统一 1.5dp Lucide 描边源；目录媒体网格卡 ⋮ 移回封面右上角；外观页「视频」胶囊改中性描边 + `textSecondary`、预览卡「播放」改 `surfaceSunken` 中性实底、未选中强调色色卡样张强调色彩度保持 40%；底部导航按压覆盖层改中性灰（`textPrimary` 10%）、选中指示改图标背后 `surfaceSunken` 胶囊（高 32dp、底栏宽 64dp、侧栏宽 56dp、距底 ≥16dp）、页签图标统一 outline 填充策略。 |
 | 14 | P2b 一致性批次 | 未勾选复选框描边改用 `textTertiary`（对 `bg`/`surface`/`surfaceSunken` ≥3:1，作为控件发丝描边规则的单点例外，其余控件仍用 `borderControl`）；更新横幅使用 `surface` 底 + 整行 `surfaceSunken` 轨道进度条、主操作 `AppButton` Primary、每态右上角关闭入口、下载态百分比与取消同行左右分布；导航栏上方下载进度卡以 `surface` 卡 + `borderHairline` 边界 + 整行轨道与「正在下载 N%」承载，完成或取消后按设计消失并由顶部就绪横幅接管；关于页拆为版本更新卡与通知权限卡（间距 12dp），权限入口压成一行提示 + `textSecondary` 文字按钮，两卡总高不超过屏幕四分之一；导入页当前文件夹卡标题用 `item` 15/500 低于区块标题；顶部队列菜单触发图标与全局提示动作文字改中性（筛选/搜索激活态仍用强调色）；目录网格卡更多按钮统一衬 `scrim` 60% 黑圆底；列表缩略图占位类型图标左对齐让开右下角紧凑时长角标。 |
 | 15 | P3a 面板结构与触控目标批次 | 播放器面板统一固定头部（共享 `PlayerSheetHeader`：标题 + 可选副标题/行尾槽 + 关闭 ×），标题不再随内容滚出屏幕；面板内容最大高 90% 屏高（含拖柄预留）；队列横屏限宽 400dp 靠右成侧栏并保留播放顺序摘要说明行，列表底部可滚动渐隐；目录溢出行菜单挂在 ⋮ 按钮同级 Box 右对齐锚点、全项统一 20dp 图标列、全局菜单项高提到 48dp；队列拖动在目标槽位沿方向绘制 2dp 插入指示线，拖起卡片沿用 `accentSoft` + `accent` 文字卡片语言且去投影；倍速预设档改 4×2 等宽 48dp 网格并去掉勾选线索，选中只换描边/底色不改宽度。 |
+| 17 | P5a 列表与设置收尾批次 | 队列空态补 `AppButton(primary)`「去媒体库」入口（退场动画后关闭面板并退出播放页）；队列拖动抬升行改中性 `surfaceSunken` 抬升底，正在播放行独占 `accentSoft` + `accent` 强调（同屏一个强调焦点）；设置页顶栏新增可选 `contentMaxWidth` 按 640dp 内容列居中；关于页「隐私说明」改为 `AppCardContainer` 卡内 `heading` 标题；顶部更新横幅边界改用派生 token `updateBannerBorder`（三模式对页面底与卡底 ≥3:1）；底部下载进度卡已播段对比断言覆盖三模式 × 三强调色。 |
 | 16 | P3b 建议项与更新卡观察批次 | 播放记录详情单一结论与中性清空；队列空态引导与禁用状态行；固定头部 hairline 分隔与 AppSheetShape 仅顶部圆角；底部更新进度卡采用逆向表面 token 满足卡底/轨道/填充/文字四组对比；设置概览卡内标题、分割线文字起点内缩、摘要间隔号与全状态、大屏 640dp 居中；隐藏页 16dp 栅格对齐；收藏标签行与历史一致、队列触发图标 PlaylistPlay；排序菜单对称内边距；顶栏图标 24dp 光学网格；破坏性语义色与品牌图标豁免写入视觉硬约束。 |
 
 
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.19 | active | P5a 列表与设置收尾批次：队列空态补「去媒体库」主操作按钮；队列拖起卡片改中性 `surfaceSunken` 抬升底、正在播放行唯一保留 `accentSoft` + `accent` 强调；`AppTopBar` 新增可选 `contentMaxWidth`，设置页顶栏在宽屏随 640dp 内容列居中；关于页「隐私说明」收入 `AppCardContainer` 卡片作为卡内 `heading` 标题；顶部更新横幅边界改用 `updateBannerBorder`（`borderHairline` 叠 `textPrimary` 4 成，三模式对页面底与卡底 ≥3:1）；底部下载进度卡对比断言与更新横幅边界断言覆盖三模式 × 三强调色。 |
 | 3.18 | active | 常驻 2dp 细进度条新增 1dp 不透明深色衬底 ProgressCollapsedBacking（槽位 6dp 容纳 2dp 细条、两端圆点与描边），纯白与高亮画面上未播轨道/缓冲段/已播段均 ≥3:1 且保持已播 > 缓冲 > 未播，暗画面既有对比度不回退；补纯白/高亮/暗帧横竖屏证据截图与对比度单测。 |
 | 3.17 | active | P3b 建议项与更新卡观察批次：播放记录详情仅保留累计覆盖率单一结论、会话播完徽标按时间行基线对齐、清空改为中性文字按钮 + 二次确认；队列空态隐藏播放顺序区并以 EmptyState 展示引导，当前项行尾保留 55% 透明度 disabledIcon 禁用 ×（与启用态 textSecondary 可辨）、时长列统一中性色，拖动插入线在偏移为零时不绘制并跟随抬升宽度；固定头部面板下方加内缩 hairline 分隔线并叠 12dp surface 顶部渐隐；底部弹层统一 AppSheetShape 仅顶部 24dp 圆角；更新横幅补 borderHairline 边界，底部下载进度卡改用逆向高对比三级表面 token（卡底对页面底、轨道对卡底、已播对轨道均 ≥3:1，内容对卡底 ≥4.5:1）；设置概览组标题迁入卡内与次级设置页统一容器语言、分割线按文字起点内缩、概览摘要统一间隔号并写全「已开启/已关闭」状态、大屏单列限宽 640dp 居中；隐藏页顶栏/搜索/列表行右边缘统一对齐 16dp；收藏页标签筛选独占首行与历史页一致、顶栏队列图标改 PlaylistPlay 区分排序图标；排序菜单左右文字内边距对称，自然排序夹具标题去扩展名；顶栏图标按 24dp 光学网格校正（返回/前进 18 单位、更多三点为 4dp 实心圆点）；音轨字幕选中行文字保持前景色仅对勾取强调色；03-visual-rules 写明破坏性语义色与品牌图标豁免。 |
 | 3.16 | active | P3a 面板结构与触控目标批次：播放设置/音轨字幕/音量/定时/倍速/队列面板统一固定标题 + 关闭 × 头部（共享 `PlayerSheetHeader`，滚动区外固定），媒体信息区随播放设置固定头部拥有标题与关闭，面板内容限高 90% 屏高（含拖柄）；队列横屏限宽 400dp 靠右成侧栏、保留摘要说明行并加底部渐隐，取消横屏标题与芯片同行合并；目录溢出菜单右对齐 ⋮ 锚点、补齐全部菜单项图标并统一 48dp 菜单项高；队列拖动绘制 2dp 插入指示线且拖起态与正在播放共用 `accentSoft` 卡片语言、移除拖起投影；倍速预设档改 4×2 等宽 48dp 网格（选中只换描边不改宽度）。 |

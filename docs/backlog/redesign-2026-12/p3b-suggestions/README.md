@@ -22,7 +22,7 @@ meta:
 | U-27 队列当前行与时长 | 当前播放行保留行尾 × 槽位并禁用（`removeEnabled=false`），禁用 × 取 55% 透明度 `disabledIcon` 与启用态 `textSecondary` 可辨（单测断言两态颜色不同），点击无效；所有条目时长列统一中性 `textSecondary` | `queue_sheet_long_{light,dark}_w400dp.png` |
 | U-28 设置页分割线与摘要 | 无横向内边距的设置卡（概览 / 关于 / 标签隐藏卡）分割线从文字起点内缩；概览摘要分隔符统一间隔号（外观 / 跟随系统 / 分类摘要），播放与手势摘要状态写全为「已开启 / 已关闭」并补全「后台播放」 | `settings_overview_{light,dark}_w400dp_font1.0.png`、`about_{light,dark}_w400dp.png` |
 | U-29 大屏设置页限宽 | `AppSettingsLayout.contentMaxWidth`（640dp）用于设置页 LazyColumn 与概览预览，大屏单列居中；w600 保持占满可用宽度，w840 居中限宽 | `settings_overview_{light,dark}_w600dp_font1.0.png`、`settings_overview_{light,dark}_w840dp_font1.0.png` |
-| U-30 顶栏图标与更多点径 | `ArrowBack` / `ArrowForward` 按 24dp 光学网格扩至 18 单位占位，`MoreVert` 改为三个 4dp 实心圆点（仍统一 24dp 视口）；删除图标保持语义 `danger` 并在 `03-visual-rules.md` 写明破坏性语义色豁免 | `hidden_{light,dark}_w400dp.png`、`favorites_{light,dark}_w400dp.png`、`playback_history_entry_folder_menu_{light,dark}_w400dp.png` |
+| U-30 顶栏图标与更多点径 | `ArrowBack` / `ArrowForward` 按 24dp 光学网格扩至 18 单位占位，`MoreVert` 改为三个 4dp 实心圆点（仍统一 24dp 视口）；删除图标保持语义 `danger` 并在 `03-visual-rules.md` 写明破坏性语义色豁免 | `favorites_{light,dark}_w400dp.png`、`playback_history_entry_folder_menu_{light,dark}_w400dp.png` |
 | U-31 设置容器语言统一 | 设置概览分组标题迁入 `SettingsCard` 内（与外观等次级设置页卡内标题一致），预览同步；外观页保持卡内标题 | `settings_appearance_{light,dark}_amber_w400dp.png`、`settings_overview_{light,dark}_w400dp_font1.0.png` |
 | U-32 音轨字幕选中行 | 选中行文字保持 `textPrimary` 前景色，仅行尾对勾取 `accent` | `track_selection_linked_subtitle_w400dp_font1.0.png`、`track_selection_linked_subtitle_dark_w400dp_font1.0.png` |
 | U-33 关于页品牌图标 | 关于页品牌标记保持强调色实底（Canvas App 图标），在 `03-visual-rules.md` 写明品牌图标豁免 | `about_{light,dark}_w400dp.png` |

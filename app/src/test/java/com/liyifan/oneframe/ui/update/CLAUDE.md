@@ -3,7 +3,7 @@ level: L2
 parent: ../CLAUDE.md
 members:
   UpdateErrorMessagesTest.kt: 更新错误映射纯 JVM 测试（结构化 detailKind 优先、空白详情回退 RETRY_LATER、旧中文文案原样保留、27 种错误资源不随 Locale 变化、状态字段写入、安装不兼容错误中性友好文案门禁、下载失败/HTTP/重定向/地址校验文案中性无技术词且不传状态码，8 个用例）
-  UpdatePromptProgressContrastTest.kt: 更新提示进度条对比度源码门禁（两处 AppLinearProgress 不得覆盖 trackColor/progressColor 或关闭分隔带，默认轨道引用 inactiveTrack 与 inactiveTrackSeparator，2 个用例）
+  UpdatePromptProgressContrastTest.kt: 更新提示进度条与横幅边界对比度源码门禁（两处 AppLinearProgress 不得覆盖 trackColor/progressColor 或关闭分隔带，默认轨道引用 inactiveTrack 与 inactiveTrackSeparator；顶部横幅使用 updateBannerBorder 且 3 模式 × 3 强调色对页面底与卡底均 ≥3:1，3 个用例）
   UpdateCancelDownloadPolicyTest.kt: 取消自动下载源码契约测试（横幅与设置卡均调用 cancelWaitingDownload、下载中横幅也提供取消、不再裸调调度器或 skipCurrentVersion）与 isCancelledDownloadOffer 纯状态判定，2 个用例
   UpdatePromptCopyConsistencyTest.kt: 需安装权限的更新提示文案与按钮名一致门禁（中文引用「去开启安装权限」、英文引用 “Open install permission”，不再写立即更新/Update now）与多段弹窗/横幅正文使用中英占位符格式资源、代码不再手工拼接换行符门禁，2 个用例
   UpdateBannerLayoutGateTest.kt: 更新横幅与设置卡单源 liveRegion 判定、按 Search/Folder/带副标题/普通路由计算横幅偏移与目录动态遮挡高度纯规则（仅目录路由叠加、负值按 0 处理；TV 顶部过扫描仅由 appTopSafeInsets 提供、偏移不再重复叠加）与 token 高度、按字体倍率动态计算搜索框高度（1.0× 72dp、1.5× 86dp、2.0× 104dp 与 <1.0×/NaN/Infinity/负值回退 72dp）纯规则、AppTopBarObstruction.extraHeightDp 状态与以 fontScale=1f 基准行高避免重复缩放的行高接线门禁、resolveGlobalBannerVisible 在播放页（Routes.PLAYER 与 player/ 路由）隐藏全局横幅纯规则与宿主经 isUpdateBannerVisible 接线门禁、CurrentAppRoute.route 读取及 AppTopBar/AppWindowInsets 共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁、错误提示中性 textSecondary 样式与离开/滑动收起时 clearTransientError 源码门禁、横幅进出场使用 Motion.Enter/Motion.Exit 与 short/micro spring 位移 token 且无 tween/MotionDuration/MotionEasing 源码门禁（9 个用例）

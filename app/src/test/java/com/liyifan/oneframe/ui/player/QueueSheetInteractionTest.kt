@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithTag/onNodeWithText/onNodeWithContentDescription、performScrollToIndex、performTouchInput、swipe/down/moveBy/up、waitUntil）、Compose foundation Box/fillMaxSize、Compose runtime CompositionLocalProvider/remember/mutableStateOf、Compose ui.geometry.Offset、unit.dp、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、ui.components（AppHapticsController、HapticTier、LocalAppHaptics）、testing.DebugVariantComposeUiRule、data.MediaItemEntity、domain（MediaType、RepeatMode）与主源码 ui.player（QueueSheetContent、QUEUE_SHEET_CONTENT_TEST_TAG、QUEUE_SHEET_DRAG_HANDLE_TEST_TAG）与 R.string.player_queue_drag_named_format
-[OUTPUT]: 导出 QueueSheetInteractionTest（队列列表滚动后下拉不关闭面板、列表位于顶部时下拉关闭面板、右上角关闭图标点击回调关闭、拖动排序触发拿起/越过/落下三档触觉、默认不显示恢复自动排序入口、手动排序时点击恢复自动排序触发回调、队列宿主弹层渲染且关闭图标回调，7 个用例）
+[OUTPUT]: 导出 QueueSheetInteractionTest（队列列表滚动后下拉不关闭面板、列表位于顶部时下拉关闭面板、右上角关闭图标点击回调关闭、拖动排序触发拿起/越过/落下三档触觉、默认不显示恢复自动排序入口、手动排序时点击恢复自动排序触发回调、空队列「去媒体库」主操作按钮回调、队列宿主弹层渲染且关闭图标回调，8 个用例）
 [POS]: test/ui/player 队列面板 Robolectric + Compose UI 真实触摸行为测试。经真实滑动手势验证滚动冲突修复与关闭入口，经长按拖动注入验证拖动排序的语义分档触觉序列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -81,6 +81,7 @@ class QueueSheetInteractionTest {
         currentMediaId: Long = 1L,
         canResetQueueOrder: Boolean = false,
         onResetQueueOrder: () -> Unit = {},
+        onGoToLibrary: () -> Unit = {},
     ) {
         val items = (1..itemCount).map { index -> queueItem(index.toLong(), "第 $index 集") }
         composeRule.setContent {
@@ -98,6 +99,7 @@ class QueueSheetInteractionTest {
                             canResetQueueOrder = canResetQueueOrder,
                             onResetQueueOrder = onResetQueueOrder,
                             onClose = { dismissed += 1 },
+                            onGoToLibrary = onGoToLibrary,
                         )
                     }
                 }
@@ -177,6 +179,17 @@ class QueueSheetInteractionTest {
         assertTrue("越过条目边界应触发轻刻度触觉", hapticTiers.contains(HapticTier.TAP))
         assertEquals("拿起只触发一次", 1, hapticTiers.count { it == HapticTier.PRIMARY })
         assertEquals("落下只触发一次", 1, hapticTiers.count { it == HapticTier.SELECT })
+    }
+
+    @Test
+    fun empty_queue_go_to_library_action_invokes_callback() {
+        var goToLibraryCount = 0
+        setQueueContent(itemCount = 0, onGoToLibrary = { goToLibraryCount += 1 })
+        val label = ApplicationProvider.getApplicationContext<Application>()
+            .getString(R.string.player_queue_empty_go_library)
+        composeRule.onNodeWithText(label).assertExists().performClick()
+        composeRule.waitForIdle()
+        assertEquals("空队列点击去媒体库触发回调一次", 1, goToLibraryCount)
     }
 
     @Test
