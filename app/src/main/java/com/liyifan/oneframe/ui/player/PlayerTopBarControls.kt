@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose 布局/背景/焦点与无障碍语义（invisibleToUser、clearAndSetSemantics、focusProperties）/图标与文本（TextStyle）、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、LocalDensity、MediaOverlayTokens、AppTextStyles、AppSpacing、AppComponentTokens、domain.MediaType、data.MediaItemEntity、同包 rememberPlayerChromeInsets、playerChromeMetrics、resolvePlayerChromeOrientation、resolveAnimatedPlayerTitleTypography 与 R.string.player_* 资源
 [OUTPUT]: 导出 TopBarOverlay、MediaItemEntity.displayDirectory、PlayerTitleHeader 与 playerTitleText/playerPathText/externalMediaDirectory 纯规则；文件内私有可组合 TopBarActionParams、TopBarActionButtons、TopBarBackButton、TopBarTitleBlock 与 overlayScrimBrush
-[POS]: ui/player 的 A 顶部层唯一实现（横竖屏同构）：A1 按钮行（左返回，右全屏/画中画/设置，4dp 簇间距）恒在安全区最上方；A2 标题块位于 A1 下方，随 titleExpansionFraction 以同一曲线位移到安全区顶边并缩小变淡，常驻态贴顶；全屏按钮仅按视频与应用状态显隐（不因窗口尺寸或方向能力隐藏或禁用），图标与说明文案随当前横屏状态在进入全屏 / 退出全屏间切换；顶部渐变遮罩覆盖 topBarScrimHeight（144dp）高度；收起常驻态 A1 按钮行显式退出无障碍树与焦点遍历并禁用工具提示。
+[POS]: ui/player 的 A 顶部层唯一实现（横竖屏同构）：A1 按钮行（左返回，右全屏/画中画/设置，4dp 簇间距）恒在安全区最上方；A2 标题块位于 A1 下方，随 titleExpansionFraction 以同一曲线位移到安全区顶边并缩小变淡，常驻态贴顶；全屏按钮仅按视频与应用状态显隐（不因窗口尺寸或方向能力隐藏或禁用），图标与说明文案随当前横屏状态在进入全屏 / 退出全屏间切换；顶部渐变遮罩覆盖 topBarScrimHeight（144dp）高度；收起常驻态 A1 按钮行显式退出无障碍树与焦点遍历并禁用工具提示；PlayerTitleHeader 主行与路径行均 maxLines=1、softWrap=false、overflow=Ellipsis 单行省略。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -117,6 +117,7 @@ internal fun PlayerTitleHeader(
             style = typography.titleStyle,
             color = foreground,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.semantics { heading() },
         )
@@ -127,6 +128,7 @@ internal fun PlayerTitleHeader(
                 style = typography.pathStyle,
                 color = secondaryForeground,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
             )
         }

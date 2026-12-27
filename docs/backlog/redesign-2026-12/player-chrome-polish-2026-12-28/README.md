@@ -1,0 +1,65 @@
+---
+meta:
+  mode: P5b 播放器 chrome 收尾批次交付说明与截图索引
+  branch: redesign/player-chrome-polish
+  created: 2026-12-28
+---
+
+# P5b 播放器 chrome 观察收尾批次
+
+来源：`docs/backlog/redesign-2026-12/09-player-chrome-2026-12-26.md` 第 7.5 / 7.6 节验收留下的非阻断观察与 P1 复验证据缺口。处理范围：#61 与 #67 验收观察、P1 证据缺口；不改三段式结构与其余 chrome；常驻细条亮底可见性不改回（维持 P4 1dp 衬底方案）。
+
+截图目录（绝对路径）：
+`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/`
+
+## 逐条说明与交付截图
+
+| 条目 | 改动与结论 | 交付截图（绝对路径） |
+|---|---|---|
+| 呼出/常驻进度条内缩统一 + bounds-report 口径 | `PlayerSeekBarCornerTreatment` 新增 `resolveSeekBarEndInset / resolveSeekBarExtraEndInset`：绘制内缩统一为 `max(16dp, 屏幕底部圆角半径 + 4dp；读不到兜底 16dp)`，`PlayerSeekBar` 不再按展开分数叠加常驻内缩；`PlayerControls` 传 `horizontalInset = horizontalPadding`。`player-chrome-tighten-2026-12-26/bounds-report.md` 竖屏常驻 F-41 行改为容器 / 轨道 / 端点圆环外缘实测口径（容器 left 42 / right 1038，轨道 42..1038，圆环外缘约 34..1046）。 | /Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_video_persistent_rounded_light_w400dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_video_persistent_rounded_dark_w400dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_video_persistent_fallback_light_w400dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_video_persistent_fallback_dark_w400dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_landscape_persistent_light_w800dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_landscape_persistent_dark_w800dp.png |
+| 激活态（倍速、定时、锁定）补非颜色信号 | 三类激活态除 `appDesignPalette.accent` 着色外统一叠加 `accentSoft` 视觉底色块 + 1dp `accent` 描边：倍速胶囊经 `playerUtilityActiveFrame`、定时/锁定图标按钮经 `AppFocusIconButton(active = true)` 的 40dp 视觉盒；倍速激活仍显示文字标签。非激活态中性无底色无描边。 | /Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_active_speed_dark_w800dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_active_timer_dark_w800dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_active_lock_dark_w800dp.png |
+| 横屏呼出态底栏遮罩加强 | `BottomBarScrimStops` 改为 `0f→0f`、`0.45f→scrim(60%)`、`1f→scrimDense(88%)`，112dp 高度不变。纯白帧底栏工具区（距底 24–72dp）88% 白图标最低对比 **3.23:1**（原约 2.5–2.6:1）；`PlayerOverlayContrastTest` 新增逐 dp ≥3:1 断言。 | /Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_progress_30_white_scrim_dark_w800dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_progress_85_white_scrim_dark_w800dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_landscape_expanded_light_w800dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_landscape_expanded_dark_w800dp.png |
+| 常驻细条右端 8–10px 纯白小方块与端点圆点语义 | 确认该小块即 `SeekBarEndpointMarkerRadius`（2dp 半径）端点圆点，是有意端帽而非进度；旧版填充恒为已播纯白。现改为 **轨道色填充**，并先于缓冲/已播段绘制（已播纯白段覆盖处不再显示白点）；1dp `ProgressCollapsedBacking` 描边圆环保留，作为中性端帽写入 `docs/design-system.md` §1.7 / §10。 | /Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_persistent_white_frame_dark_w800dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_persistent_highlight_frame_dark_w800dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_persistent_dark_frame_dark_w800dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_persistent_white_frame_dark_w400dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_persistent_highlight_frame_dark_w400dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_persistent_dark_frame_dark_w400dp.png |
+| 竖屏路径单行省略号截断 | `PlayerTitleHeader` 主行与路径行显式 `maxLines = 1`、`softWrap = false`、`overflow = TextOverflow.Ellipsis`；展开态证据图以超长路径显示「…」截断。原现场截图的 `content://media/external/video/media` 是 `externalMediaDirectory` 去文件名后的完整目录，非硬截断。 | /Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_expanded_light_w400dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_expanded_dark_w400dp.png |
+| #67 观察一：中灰帧证据 + 对比度阈值断言 | 中灰帧 `SubtitlePreviewBackground #5E5953` 新增横竖屏证据图；`PlayerProgressContrastTest` 新增中灰断言：衬底对画面 ≥2.5（实测 2.70 为最亮可辨元素）、未播轨道对画面 ≥1.3（实测 1.32，旧 2.41）、缓冲对画面 ≥4.5（实测 4.76，旧 5.36）、轨道/缓冲/已播对 1dp 衬底 ≥3:1 且层级保持；纯白/高亮既有 ≥3 阈值未放宽。 | /Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_persistent_mid_gray_frame_dark_w800dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_persistent_mid_gray_frame_dark_w400dp.png |
+| #67 观察二：设计规范与 3.18 对比度口径 | `docs/design-system.md` §1.7 `ProgressCollapsedTrack` / `ProgressCollapsedBuffered` / `ProgressCollapsedBacking` 与变更记录 3.18 改写为「对 1dp 衬底不低于 3:1，对画面由衬底勾边保证可见」；新增 §10 底部工具激活态规约与 3.20 变更记录。 | 文档改动，无新截图 |
+| #67 观察四：展开态浅深对照（折叠槽位 2dp→6dp） | 展开态槽位插值终值恒为 48dp `TouchTarget`，与常驻槽位 6dp 无关，工具行位置不变；证据图含超长路径省略号、定时激活底色块 + 描边，浅/深各一。 | /Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_expanded_light_w400dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_expanded_dark_w400dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_video_expanded_light_w400dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_video_expanded_dark_w400dp.png |
+| #67 观察五：6 张亮底证据图性质与像素 diff 结论 | 亮底 6 图是 Roborazzi 合成色块（只画进度条，无顶栏/底栏遮罩）；已写入 09 规格 7.7。复算 P4 重录的 6 张全屏 golden 与重录前逐像素 diff：变化仅落在底部进度条槽位 12 行（w800dp 行 788–799、w400dp 行 1588–1599），顶栏与圆角区 0 像素变化。 | 见上「常驻细条」亮底 6 图与全屏 golden 6 图；结论写入 09 规格 7.7 |
+| P1 证据缺口：legacy2 真实底栏遮罩合成帧 | 已由 P4 `PlayerChromeEvidenceScreenshotTest` 的 30% / 85% 真实 `PlayerVideoBottomControlsLayer` 112dp 渐变遮罩 + 真实 `PlayerBottomControlsLive` 合成帧补齐；本轮按加强后的 `BottomBarScrimStops` 重录。 | /Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_progress_30_white_scrim_dark_w800dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_progress_85_white_scrim_dark_w800dp.png |
+| P1 证据缺口：legacy1 / legacy2 dark 与 light 逐字节相同原因 | 复算 SHA-1 指纹一致：legacy1 纯白帧 dark/light 同为 `ca3a4e7d…`，legacy2 black 帧同为 `376f3832…`、dark 帧同为 `05b9cf86…`；原因是这些证据只含固定 `MediaOverlayTokens` 视频覆盖层，不读 `appDesignPalette` 浅深主题（`player-chrome-tighten-2026-12-26/bounds-report.md` 已写明）。 | 说明性结论；原文件位于 `docs/backlog/redesign-2026-12/p1-ui-fixes-2026-12-26/screenshots/legacy1_*.png`、`legacy2_*.png` |
+| P1 证据缺口：U-01 / U-03 / U-12 截图未随整改重出 | 已从最新 main golden 基线（`favorites_{light,dark}_w400dp.png` 与 `home_w400dp_font1.0.png` / `home_dark_w400dp_font1.0.png`）重出，替换 P1 目录四张截图。 | /Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/p1-ui-fixes-2026-12-26/screenshots/u01-u12_card_progress_light.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/p1-ui-fixes-2026-12-26/screenshots/u01-u12_card_progress_dark.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/p1-ui-fixes-2026-12-26/screenshots/u03_home_favorite_meta_light.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/p1-ui-fixes-2026-12-26/screenshots/u03_home_favorite_meta_dark.png |
+| P1 证据缺口：进度状态只覆盖一种 | 已由 30% 与 85% 两态真实底栏遮罩合成帧覆盖（见上）。 | /Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_progress_30_white_scrim_dark_w800dp.png<br>/Users/liyifan/Projects/oneframe-player/.claude/worktrees/player-chrome-polish/docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/evidence/player_evidence_progress_85_white_scrim_dark_w800dp.png |
+
+## 改动文件清单
+
+生产代码：
+- `app/src/main/java/com/liyifan/oneframe/ui/components/PlayerSeekBar.kt`（统一 `trackEndInset`、端点圆点轨道色且先于缓冲/已播绘制）
+- `app/src/main/java/com/liyifan/oneframe/ui/components/AppFocusIconButton.kt`（可选 `active`：40dp 视觉盒 `accentSoft` 底 + 1dp `accent` 描边）
+- `app/src/main/java/com/liyifan/oneframe/ui/player/PlayerSeekBarCornerTreatment.kt`（`cornerSafeInset`、`resolveSeekBarEndInset`、`resolveSeekBarExtraEndInset`、`SeekBarCornerAdaptation(horizontalInset)`）
+- `app/src/main/java/com/liyifan/oneframe/ui/player/PlayerBottomChrome.kt`（`PlayerUnifiedSeekBar` 接收 `horizontalInset`，下发 `LocalSeekBarEndStyle`）
+- `app/src/main/java/com/liyifan/oneframe/ui/player/PlayerControls.kt`（传入 `horizontalInset = horizontalPadding`；激活态底色块 + 1dp 描边 `playerUtilityActiveFrame`；定时/锁定/倍速激活接线）
+- `app/src/main/java/com/liyifan/oneframe/ui/player/PlayerLockOverlay.kt`（`PlayerLockEntryButton` 新增 `active`）
+- `app/src/main/java/com/liyifan/oneframe/ui/player/PlayerTopBarControls.kt`（标题/路径 `softWrap = false` 单行省略号）
+- `app/src/main/java/com/liyifan/oneframe/ui/theme/Color.kt`（`BottomBarScrimStops` 0→45% 高度 scrim→贴底 scrimDense）
+- 相关模块 L2 `CLAUDE.md` 与修改文件 L3 文件头同步
+
+测试与门禁：
+- `app/src/test/java/com/liyifan/oneframe/ui/player/PlayerChromePolishTest.kt`（新增 6 用例）
+- 更新 `PlayerChromeLayoutTest.kt`、`PlayerPersistentChromeAdaptationTest.kt`、`PlayerOverlayContrastTest.kt`、`PlayerProgressContrastTest.kt`、`PlayerRegressionsA1ToA4Test.kt`、`MediaOverlayTokensGateTest.kt`
+- `PlayerChromeEvidenceScreenshotTest.kt`（新增中灰帧 × 横竖、展开态浅深各一）
+- `config/detekt/baseline.xml`（`AppFocusIconButton` 与 `PlayerUnifiedSeekBar` 两处 `LongParameterList` 旧条目签名重键，条目总数不增）
+- `app/src/test/screenshots/` 基于最新 `origin/main`（`c86924ec`，rebase 后复录 0 差异）重录受影响的 golden 与 evidence：`player_evidence_*`（active/persistent/progress/expanded）、`player_{video,landscape}_{persistent,expanded,controls,unlocked}_*`；未改动的 golden 保持原样
+- `docs/backlog/redesign-2026-12/p1-ui-fixes-2026-12-26/screenshots/u01-u12_*`、`u03_*`（刷新）
+
+文档：
+- `docs/design-system.md`（版本 3.20、§1.7 token 口径、§10 进度条/底部工具激活态、§18 3.18 改写与 3.20 新条目）
+- `docs/backlog/redesign-2026-12/09-player-chrome-2026-12-26.md`（新增 §7.7）
+- `docs/backlog/redesign-2026-12/player-chrome-tighten-2026-12-26/bounds-report.md`（竖屏常驻 F-41 实测口径修正）
+- `docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/`（本说明与 25 张交付截图）
+
+## 验证
+
+- `scripts/preflight.sh` 通过（docs-gate、design-adoption-audit、UX 静态审计与单测自测、`testDebugUnitTest`、`lintDebug`；未传 `--with-device-tests`，跳过仪器测试与主题巡检）。
+- `./gradlew :app:testReleaseUnitTest` 通过。
+- `./gradlew :app:verifyRoborazziDebug` 通过（全部 baseline 一致）。
+- `./gradlew :app:detekt :app:ktlintCheck` 通过（detekt 仅重键 2 条旧签名，条目总数不增）。

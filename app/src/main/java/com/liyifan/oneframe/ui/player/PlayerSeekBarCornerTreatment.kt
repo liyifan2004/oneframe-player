@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Android（Build、RoundedCorner、View、ViewTreeObserver、WindowInsets、RequiresApi）、Compose runtime（Composable、DisposableEffect、State、compositionLocalOf、getValue/mutableStateOf/remember/setValue）、ui（Modifier、platform.LocalView、unit.Dp）、ui.theme.Spacing 与 ui.components.SeekBarCollapsedEndStyle
-[OUTPUT]: 导出 internal SeekBarCornerTreatment、FallbackCornerSafeInset、resolveBottomCornerRadiusDp、resolveSeekBarCornerTreatment、resolveSeekBarCollapsedEndInset、resolveSeekBarEndpointMarkerAlpha、ScreenCornerRadiusOverride、LocalScreenCornerRadiusOverride、SeekBarCornerAdaptation、rememberSeekBarCornerAdaptation 与 rememberScreenBottomCornerRadiusDp
-[POS]: ui/player 的常驻进度条圆角安全区适配层。常驻细条两端始终按系统底部圆角半径加安全间距内缩（API 31+ 经 WindowInsets.getRoundedCorner 读取底部两角半径取较大值，读不到时兜底 16dp），由 PlayerSeekBar 在可见范围内绘制圆头收尾；内缩量随展开分数线性归零，细条任何方向都不延伸到屏幕外。LocalScreenCornerRadiusOverride 仅供截图与渲染测试固定圆角模式。
+[INPUT]: 依赖 Android（Build、RoundedCorner、View、ViewTreeObserver、WindowInsets、RequiresApi）、Compose runtime（Composable、DisposableEffect、State、compositionLocalOf、getValue/mutableStateOf/remember/setValue）、ui（Modifier、platform.LocalView、unit.Dp）、ui.theme.Spacing 与 ui.components.SeekBarEndStyle
+[OUTPUT]: 导出 internal SeekBarCornerTreatment、FallbackCornerSafeInset、resolveBottomCornerRadiusDp、resolveSeekBarCornerTreatment、resolveSeekBarEndInset、resolveSeekBarExtraEndInset、resolveSeekBarEndpointMarkerAlpha、ScreenCornerRadiusOverride、LocalScreenCornerRadiusOverride、SeekBarCornerAdaptation、rememberSeekBarCornerAdaptation 与 rememberScreenBottomCornerRadiusDp
+[POS]: ui/player 的进度条圆角安全区适配层。进度条绘制内缩在呼出与常驻两态保持一致：外层容器已按 O1 基础内缩 horizontalInset（16dp），屏幕底部圆角安全区（API 31+ 经 WindowInsets.getRoundedCorner 读取底部两角半径取较大值加 4dp；读不到时兜底 16dp）大于基础内缩时仅补足差额，不再额外叠加。展开与常驻共用同一内缩值，细条任何方向都不延伸到屏幕外。LocalScreenCornerRadiusOverride 仅供截图与渲染测试固定圆角模式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,12 +23,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.liyifan.oneframe.ui.components.SeekBarCollapsedEndStyle
+import com.liyifan.oneframe.ui.components.SeekBarEndStyle
 import com.liyifan.oneframe.ui.theme.Spacing
 
-/** 常驻进度条两端安全区内缩：收起时两端在屏幕圆角内侧绘制圆头收尾，展开时线性归零。 */
+/** 进度条两端相对屏幕边缘的圆角安全内缩：保证展开与常驻共用同一安全区。 */
 internal data class SeekBarCornerTreatment(
-    val collapsedEndInset: Dp,
+    val cornerSafeInset: Dp,
 )
 
 /** 读不到系统圆角时的兜底内缩距离，让细条避开屏幕圆角并一眼可见是有意内缩。 */
@@ -59,18 +59,24 @@ internal fun resolveBottomCornerRadiusDp(
     return (radiusPx / density).dp
 }
 
-/** 选择常驻进度条两端内缩量：有正圆角半径时为半径加安全间距，否则走兜底内缩。 */
+/** 选择进度条圆角安全内缩量：有正圆角半径时为半径加安全间距，否则走兜底内缩。 */
 internal fun resolveSeekBarCornerTreatment(screenCornerRadius: Dp?): SeekBarCornerTreatment {
     val radius = screenCornerRadius?.takeIf { it > Spacing.none }
     val inset = if (radius != null) radius + ScreenCornerSafeGap else FallbackCornerSafeInset
-    return SeekBarCornerTreatment(collapsedEndInset = inset)
+    return SeekBarCornerTreatment(cornerSafeInset = inset)
 }
 
-/** 常驻细条两端内缩量：随展开分数线性归零，展开后恢复完整进度条边距。 */
-internal fun resolveSeekBarCollapsedEndInset(
+/** 进度条绘制边相对屏幕边缘的统一内缩：呼出与常驻一致，取 O1 基础内缩与圆角安全区的较大值。 */
+internal fun resolveSeekBarEndInset(
+    horizontalInset: Dp,
     treatment: SeekBarCornerTreatment,
-    expansionFraction: Float,
-): Dp = treatment.collapsedEndInset * (1f - expansionFraction.coerceIn(0f, 1f))
+): Dp = maxOf(horizontalInset, treatment.cornerSafeInset)
+
+/** 进度条内容相对外层容器再追加的内缩：外层容器已内缩 horizontalInset，圆角安全区更大时仅补足差额。 */
+internal fun resolveSeekBarExtraEndInset(
+    horizontalInset: Dp,
+    treatment: SeekBarCornerTreatment,
+): Dp = (resolveSeekBarEndInset(horizontalInset, treatment) - horizontalInset).coerceAtLeast(Spacing.none)
 
 /** 端点圆头标记不透明度：常驻态为 1，随展开淡出。 */
 internal fun resolveSeekBarEndpointMarkerAlpha(expansionFraction: Float): Float = 1f - expansionFraction.coerceIn(0f, 1f)
@@ -110,20 +116,21 @@ private fun readBottomCornerRadiusDp(insets: WindowInsets, density: Float): Dp? 
     return resolveBottomCornerRadiusDp(bottomLeft, bottomRight, density)
 }
 
-/** 圆角安全区适配结果：内缩量策略与传给 PlayerSeekBar 的常驻两端样式。 */
+/** 圆角安全区适配结果：内缩量策略与传给 PlayerSeekBar 的端点样式。 */
 internal class SeekBarCornerAdaptation(
     val treatment: SeekBarCornerTreatment,
+    val horizontalInset: Dp,
 ) {
-    /** 常驻细条两端内缩并绘制圆头端点，端点标记随展开淡出。 */
-    val collapsedEndStyle: SeekBarCollapsedEndStyle
-        get() = SeekBarCollapsedEndStyle(
-            inset = treatment.collapsedEndInset,
+    /** 展开与常驻共用同一内缩并绘制端点圆点，端点标记随展开淡出。 */
+    val endStyle: SeekBarEndStyle
+        get() = SeekBarEndStyle(
+            inset = resolveSeekBarExtraEndInset(horizontalInset, treatment),
             showMarkers = resolveSeekBarEndpointMarkerAlpha(expansionFraction = 0f) > 0f,
         )
 }
 
 @Composable
-internal fun rememberSeekBarCornerAdaptation(): SeekBarCornerAdaptation {
+internal fun rememberSeekBarCornerAdaptation(horizontalInset: Dp = Spacing.none): SeekBarCornerAdaptation {
     val systemRadius = rememberScreenBottomCornerRadiusDp()
     val override = LocalScreenCornerRadiusOverride.current
     val radius = when (override) {
@@ -131,5 +138,5 @@ internal fun rememberSeekBarCornerAdaptation(): SeekBarCornerAdaptation {
         ScreenCornerRadiusOverride.FromWindowInsets -> systemRadius
     }
     val treatment = remember(radius) { resolveSeekBarCornerTreatment(radius) }
-    return remember(treatment) { SeekBarCornerAdaptation(treatment = treatment) }
+    return remember(treatment, horizontalInset) { SeekBarCornerAdaptation(treatment = treatment, horizontalInset = horizontalInset) }
 }

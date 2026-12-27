@@ -1,14 +1,16 @@
 /*
 [INPUT]: 依赖 Compose background/BoxWithConstraints/布局/语义/焦点/图形、runtime（derivedStateOf/getValue）、domain.AbRepeatPolicy/AbRepeatState/VolumeGainPolicy、ui.components（AppFocusIconButton、AppTooltip、rememberAppWindowSize、rememberTelevisionDevice/Overscan）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、Spacing、MediaOverlayTokens、appColors、appDesignPalette、playerAudioSeekBarColors、rememberAppFocusIndicationForShape、tabular）、同包 PlayerBottomChromeState/LocalPlayerBottomChromeState/AlwaysExpandedChromeExpansion/PlayerUnifiedSeekBar/PlayerUtilityButtonRow/playerChromeSectionCollapse/PlayerChromeCollapsibleSection/PlayerLockEntryButton、rememberPlayerChromeInsets/playerChromeMetrics/resolvePlayerChromeOrientation/PLAYER_PORTRAIT_TRANSPORT_EDGE/PlayerChromeEdge、PlayerHaptics、formatPlaybackTime、formatPlaybackSpeed、bottomBarUsableWidthDp、shouldStackBottomControls、formatPlaybackDurationLabel、playerUtilityButtonDescription 与 R.string.player_* 资源
 [OUTPUT]: 导出 PlayerBottomControls、internal PlayerBottomControlsLive；文件内私有可组合 PlayerIconUtilityButton、PlayerVolumeUtilityButton、PlayerSpeedUtilityButton、BottomTimerLabelRow、LivePlaybackTimeTexts 与 PlayerUtilityButton（参数对象 PlayerUtilityButtonParams/PlayerIconUtilityParams）；C 层竖屏传输组与时间/工具行子区段由 PlayerBottomChrome 的 BottomPortraitTransportSection/BottomTimeAndToolsSection 承接
-[POS]: ui/player 的 C 底部层唯一实现（横竖屏同构）：C1 进度条左右对称内缩横跨安全区、C2 时间靠左、C3 工具按钮行固定 48dp 等宽槽位（含倍速胶囊三态等宽）+ 4dp 簇间距 + 靠右 + 顺序 队列→倍速→定时→音量→锁定；竖屏额外在 C 层最上方渲染 B1 传输组（靠左，4dp 簇间距）；作品根节点挂手势屏障消费指针事件；经 LocalPlayerBottomChromeState 读取展开分数驱动唯一进度条与可折叠区段同步收放；激活态（倍速 ≠ 1.0、定时已设、锁定已开）使用 appDesignPalette.accent，非激活态中性色；视频深色遮罩进度条使用固定白填充，音频页使用 playerAudioSeekBarColors。
+[POS]: ui/player 的 C 底部层唯一实现（横竖屏同构）：C1 进度条左右对称内缩横跨安全区、C2 时间靠左、C3 工具按钮行固定 48dp 等宽槽位（含倍速胶囊三态等宽）+ 4dp 簇间距 + 靠右 + 顺序 队列→倍速→定时→音量→锁定；竖屏额外在 C 层最上方渲染 B1 传输组（靠左，4dp 簇间距）；作品根节点挂手势屏障消费指针事件；经 LocalPlayerBottomChromeState 读取展开分数驱动唯一进度条与可折叠区段同步收放；激活态（倍速 ≠ 1.0、定时已设、锁定已开）使用 appDesignPalette.accent 并叠加非颜色信号（accentSoft 底色块 + 1dp accent 描边；倍速激活显示文字标签，定时/锁定为 40dp 图标底色块），非激活态中性色；视频深色遮罩进度条使用固定白填充，音频页使用 playerAudioSeekBarColors。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,6 +42,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -251,6 +254,7 @@ internal fun PlayerBottomControlsLive(
         if (!televisionUi && darkOverlay) {
             PlayerLockEntryButton(
                 tint = if (controlsLocked) accentToken else MediaOverlayTokens.overlayText,
+                active = controlsLocked,
                 focusUpRequester = upFocusRequester,
                 onClick = onLockClick,
                 modifier = Modifier.testTag(PLAYER_CHROME_TOOL_LOCK_TAG),
@@ -293,6 +297,7 @@ internal fun PlayerBottomControlsLive(
                     abRepeatState = abRepeatState,
                     abRepeatEnabled = abRepeatEnabled,
                     markerColor = accentToken,
+                    horizontalInset = horizontalPadding,
                 )
             }
         }
@@ -427,6 +432,7 @@ private fun PlayerIconUtilityButton(params: PlayerIconUtilityParams) {
         focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
         tooltip = params.tooltip.label,
         tooltipDescription = params.tooltip.description,
+        active = params.active,
     ) {
         Icon(
             imageVector = params.icon,
@@ -684,15 +690,13 @@ private fun PlayerUtilityButton(params: PlayerUtilityButtonParams) {
     val interactionSource = remember { MutableInteractionSource() }
     val focusIndication = rememberAppFocusIndicationForShape(shape)
     val accessibleName = playerUtilityButtonDescription(params.contentDescription, params.label)
-    val activeCapsuleBackground = if (params.active) appDesignPalette.accentSoft else AppTransparent
     AppTooltip(label = params.contentDescription, description = params.tooltipDescription) {
         Row(
             modifier = Modifier
                 .then(params.triggerModifier)
                 .then(if (params.testTag.isNotEmpty()) Modifier.testTag(params.testTag) else Modifier)
                 .size(AppComponentTokens.TouchTarget)
-                .clip(shape)
-                .background(activeCapsuleBackground, shape)
+                .playerUtilityActiveFrame(shape = shape, active = params.active)
                 .then(upFocusModifier)
                 .semantics { this.contentDescription = accessibleName }
                 .combinedClickable(
@@ -732,3 +736,16 @@ private fun PlayerUtilityButton(params: PlayerUtilityButtonParams) {
         }
     }
 }
+
+/** 工具按钮激活态非颜色线索：accentSoft 底色块 + 1dp accent 描边；非激活态保持透明无描边。 */
+@Composable
+private fun Modifier.playerUtilityActiveFrame(shape: Shape, active: Boolean): Modifier = this
+    .clip(shape)
+    .background(if (active) appDesignPalette.accentSoft else AppTransparent, shape)
+    .border(
+        border = BorderStroke(
+            width = AppComponentTokens.HairlineWidth,
+            color = if (active) appDesignPalette.accent else AppTransparent,
+        ),
+        shape = shape,
+    )

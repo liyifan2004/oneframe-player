@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、layout（Box/BoxWithConstraints/Layout/Row、fillMaxWidth）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment/Modifier、draw.clipToBounds、geometry、graphics.Color/ImageBitmap/TransformOrigin/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Constraints/Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、MediaOverlayTokens、Spacing）、同包 PlayerSeekBarCornerTreatment（rememberSeekBarCornerAdaptation）、domain（AbRepeatPolicy、AbRepeatState）
 [OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、PlayerUnifiedSeekBar、PlayerUtilityButtonRow、BottomPortraitTransportSection、BottomTimeAndToolsSection 与 BottomTimeAndToolsStyle
-[POS]: ui/player 的 C 底部层唯一进度条与工具行排版载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 视觉高 + 四周 1dp 深色衬底、槽位 6dp 含端点圆点描边、细条距底 2dp、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；常驻细条两端始终内缩到屏幕圆角安全区并由 PlayerSeekBar 绘制圆头收尾；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；BottomPortraitTransportSection 在 C 层最上方按可翻转常量靠边渲染竖屏 B1 传输组且不挂手势屏障；BottomTimeAndToolsSection 按可用宽度把时间靠边与工具行靠右排成同一行或上下两行；PlayerUtilityButtonRow 以固定 48dp 等宽槽位、4dp 簇间距、靠右对齐单行呈现全部工具按钮，取消横向滚动区，放不下时整行等比缩小，绝不换行。
+[POS]: ui/player 的 C 底部层唯一进度条与工具行排版载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 视觉高 + 四周 1dp 深色衬底、槽位 6dp 含端点圆点描边、细条距底 2dp、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；常驻细条与完整进度条共用同一绘制内缩（外层容器 O1 基础内缩与屏幕圆角安全区取较大值，展开与常驻一致）并由 PlayerSeekBar 在两端绘制轨道色端点圆点；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；BottomPortraitTransportSection 在 C 层最上方按可翻转常量靠边渲染竖屏 B1 传输组且不挂手势屏障；BottomTimeAndToolsSection 按可用宽度把时间靠边与工具行靠右排成同一行或上下两行；PlayerUtilityButtonRow 以固定 48dp 等宽槽位、4dp 簇间距、靠右对齐单行呈现全部工具按钮，取消横向滚动区，放不下时整行等比缩小，绝不换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
-import com.liyifan.oneframe.ui.components.LocalSeekBarCollapsedEndStyle
+import com.liyifan.oneframe.ui.components.LocalSeekBarEndStyle
 import com.liyifan.oneframe.ui.components.LocalSeekBarExpansion
 import com.liyifan.oneframe.ui.components.PlayerSeekBar
 import com.liyifan.oneframe.ui.components.SeekBarExpansionState
@@ -140,12 +140,13 @@ internal fun PlayerUnifiedSeekBar(
     abRepeatState: AbRepeatState,
     abRepeatEnabled: Boolean,
     markerColor: Color,
+    horizontalInset: Dp = Spacing.none,
 ) {
     val totalDurationMs = durationMs()
     val onSeekBarPositioned = LocalPlayerBottomChromeState.current?.onSeekBarPositioned
     val expansionState = remember(expansion, expanded) { SeekBarExpansionState(fraction = expansion, interactive = expanded) }
-    val cornerAdaptation = rememberSeekBarCornerAdaptation()
-    val collapsedEndStyle = remember(cornerAdaptation) { cornerAdaptation.collapsedEndStyle }
+    val cornerAdaptation = rememberSeekBarCornerAdaptation(horizontalInset)
+    val endStyle = remember(cornerAdaptation) { cornerAdaptation.endStyle }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -169,7 +170,7 @@ internal fun PlayerUnifiedSeekBar(
     ) {
         CompositionLocalProvider(
             LocalSeekBarExpansion provides expansionState,
-            LocalSeekBarCollapsedEndStyle provides collapsedEndStyle,
+            LocalSeekBarEndStyle provides endStyle,
         ) {
             PlayerSeekBar(
                 positionMs = positionMs(),
