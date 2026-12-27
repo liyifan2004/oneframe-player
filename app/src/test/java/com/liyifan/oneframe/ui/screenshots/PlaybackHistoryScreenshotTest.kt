@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onAllNodes、isRoot、onNodeWithContentDescription、onNodeWithText、performClick、performScrollTo、onRoot）、Robolectric（AndroidJUnit4、Config、GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、Compose foundation（background、layout）、Material3（MaterialTheme、clip）、runtime（CompositionLocalProvider、mutableStateOf）、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、domain（AppSettings、MediaType、PlaybackSessionRecord、PlaybackSessionSource、WatchedRange）、testing（DebugVariantComposeUiRule、makeMediaItem）、ui.playbackhistory（PlaybackHistoryScreen、PlaybackHistoryUiState）、ui.folder（FolderListContent、FolderUiState）、ui.player（PlayerSettingsCallbacks、PlayerSettingsSheetContent、PlayerSettingsState）与 ui.screenshots.NoThumbnailStore
-[OUTPUT]: 导出 PlaybackHistoryScreenshotTest（详情页有记录/空态 × 浅色深色 4 张、媒体项更多菜单入口浅深 2 张、播放页媒体信息入口浅深 2 张，共 8 张 golden PNG 到 app/src/test/screenshots）
+[OUTPUT]: 导出 PlaybackHistoryScreenshotTest（详情页有记录/空态 × 浅色深色 4 张、清空播放记录二次确认弹层浅深 2 张、媒体项更多菜单入口浅深 2 张、播放页媒体信息入口浅深 2 张，共 10 张 golden PNG 到 app/src/test/screenshots）
 [POS]: test/ui/screenshots 的 D1 阶段二播放记录详情 golden 截图回归测试。仅在 Roborazzi record/verify/compare 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设跳过；采用固定 Asia/Shanghai 时区与固定时间戳保证跨环境确定性。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -36,6 +36,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppAppearance
@@ -223,6 +224,40 @@ class PlaybackHistoryScreenshotTest {
             lightFile = "playback_history_detail_light_w400dp.png",
             darkFile = "playback_history_detail_dark_w400dp.png",
         )
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-port-xhdpi")
+    fun capture_detail_clear_confirm_light_and_dark() {
+        var appearance by mutableStateOf(lightAppearance)
+        composeRule.setContent {
+            OneFrameTheme(appearance = appearance, fontScale = 1f) {
+                PlaybackHistoryScreen(
+                    uiState = sampleRecordsState(),
+                    onBack = {},
+                    onRetry = {},
+                    onClearPlaybackRecords = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        composeRule.onNodeWithText(context.getString(R.string.playback_history_clear_action)).performClick()
+        composeRule.waitForIdle()
+        val roots = composeRule.onAllNodes(isRoot())
+        val rootCount = roots.fetchSemanticsNodes().size
+        listOf(
+            lightAppearance to "playback_history_clear_confirm_light_w400dp.png",
+            darkAppearance to "playback_history_clear_confirm_dark_w400dp.png",
+        ).forEach { (nextAppearance, fileName) ->
+            composeRule.runOnUiThread { appearance = nextAppearance }
+            composeRule.waitForIdle()
+            if (rootCount > 1) {
+                roots[rootCount - 1].captureRoboImage(filePath = fileName, roborazziOptions = roborazziOptions)
+            } else {
+                composeRule.onRoot().captureRoboImage(filePath = fileName, roborazziOptions = roborazziOptions)
+            }
+        }
     }
 
     @Test

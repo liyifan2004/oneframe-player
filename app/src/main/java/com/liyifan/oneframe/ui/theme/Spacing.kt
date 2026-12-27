@@ -140,6 +140,9 @@ object AppSize {
 
     /** 滚动内容底部渐隐提示高度（32dp）。 */
     val ScrollHintFadeHeight: Dp = 32.dp
+
+    /** 固定头部下方滚动区顶部渐隐高度（12dp）。 */
+    val ScrollHintTopFadeHeight: Dp = 12.dp
 }
 
 /**

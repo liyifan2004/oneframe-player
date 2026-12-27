@@ -31,6 +31,13 @@ private const val WIDGET_PROGRESS_TRACK_ALPHA = 0.75f
 val AppDesignPalette.widgetProgressTrack: Color
     get() = textTertiary.copy(alpha = WIDGET_PROGRESS_TRACK_ALPHA).compositeOver(surface)
 
+/** 禁用态图标前景不透明度：在 textTertiary 基础上降透明度，与启用态 icon 前景明确可辨。 */
+private const val DISABLED_ICON_ALPHA = 0.55f
+
+/** 禁用态图标：textTertiary 以 55% 不透明度呈现，用于当前项禁用 × 等不可交互图标。 */
+val AppDesignPalette.disabledIcon: Color
+    get() = textTertiary.copy(alpha = DISABLED_ICON_ALPHA)
+
 /**
  * 更新底部下载进度卡的逆向表面：浅色下取深墨底、深色与纯黑下取暖白底，
  * 卡底对页面底在 3 模式 × 3 强调色均 ≥ 3:1，文字内容取 bg 保持 ≥ 4.5:1。
