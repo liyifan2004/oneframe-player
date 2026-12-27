@@ -234,6 +234,7 @@ private fun SettingsOverviewPreviewFrame(
     Column(modifier = Modifier.fillMaxSize()) {
         AppTopBar(
             title = stringResource(R.string.settings_title),
+            contentMaxWidth = AppSettingsLayout.contentMaxWidth,
             onBack = {},
         )
         Box(

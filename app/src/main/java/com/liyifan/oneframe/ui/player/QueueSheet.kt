@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、gestures.awaitEachGesture/awaitFirstDown、layout Box/BoxScope/Column/FlowRow/PaddingValues/Row/Spacer/fillMaxWidth/height/padding/size/width/weight、lazy LazyColumn/itemsIndexed/rememberLazyListState、selection.selectableGroup）、Material3（Icon、MaterialTheme、Text）、runtime（getValue、remember、rememberUpdatedState）、ui（Alignment、ExperimentalComposeUiApi、Modifier、draw.clip、focus.focusRestorer、geometry.Offset、graphics.Brush/graphicsLayer、hapticfeedback 经 LocalAppHaptics、input.pointer.PointerEventPass/pointerInput、input.nestedscroll（NestedScrollConnection、NestedScrollSource、nestedScroll）、platform.LocalDensity/testTag、res.pluralStringResource/stringResource、semantics heading/semantics/contentDescription、unit.IntOffset、unit.Velocity、zIndex）、图标 AppIcons.Undo、ui.components（ChoiceChip、FilterToggleChip、HapticTier、LocalAppHaptics、rememberAppWindowSize）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSize、AppSpacing、Motion、Spacing、appColors、appDesignPalette、withOverlayAlpha）、R.string.player_* 与 player_repeat_* 资源、data.MediaItemEntity、domain.RepeatMode 与同包 QueueItemRow、QueueDragState、QueueDragCallbacks、queueDragHapticTier、QueueDragHandle、resolveQueueDropTargetIndex、QueueSheetDismissState、LocalQueueSheetDismissState、rememberQueueSheetDismissState、QueueSheetDismissThreshold、PlayerSheetHeader、PlayerSheetSectionTitle、SheetTextAction
-[OUTPUT]: 导出 QUEUE_SHEET_LIST_TEST_TAG（LazyColumn 测试标签）、QueueSheetContent（紧凑队列弹层：顶部固定共享 PlayerSheetHeader 标题 + 数量副标题 + 关闭 ×，列表区容纳播放顺序/随机、撤销移除与队列条目并占据主要空间，无底部占位按钮；空队列隐藏播放顺序区并以 EmptyState 展示空态引导；横竖屏统一按标题/芯片组/摘要说明行排列；可继续滚动时内容区底部叠 32dp surface 渐隐；手动排序生效时显示「恢复自动排序」；下拉关闭与拖动排序三档触觉；拖动偏移非零时在目标槽位沿方向绘制 2dp accent 插入指示线并跟随抬升缩放宽度；当前项标「正在播放」且行尾保留禁用 ×、下一首标「即将播放」；旧参数兼容重载保留）与 internal resolveQueueUpNextIndex
-[POS]: ui/player 弹层的播放队列层。根 Box 挂载 rememberQueueSheetNestedScrollConnection 与手势起点锁存 pointerInput：列表在手势起点可向前滚动时忽略下拉关闭，列表位于顶部时下拉经 QueueSheetDismissState 阻尼跟手并在松手达阈值后回调关闭（宿主经 LocalQueueSheetDismissState 注入状态，独立渲染自建）；顶部标题行经共享 PlayerSheetHeader 固定不随列表滚动（48dp 触达、20dp textTertiary 关闭 ×）；LazyColumn 经 weight(1f, fill = false) 短队列自适应、长队列滚动并声明稳定 contentType，经 focusRestorer 恢复焦点；循环模式经 selectableGroup 分组，随机播放复用 FilterToggleChip；撤销移除复用 SheetTextAction；队列条目经 QueueDragState/queueDragReorder 与 QueueDragHandle 支持长按拖动排序与三档触觉，拿起时 graphicsLayer 经 Motion.short 抬升放大（无投影）、拖起卡片与当前项共用 accentSoft + accent 文字卡片语言、插入指示线经 QueueDragInsertionLine 绘制，松手经 QueueSheetDragEffects 以 Motion.medium 弹簧回弹；横屏限宽与侧栏由宿主 PlayerQueueSheetHost 负责；A-B 循环与媒体信息/工具位于 PlayerSettingsSheetContent；底部安全区由宿主 appSheetWindowInsets 提供。
+[INPUT]: 依赖 Compose foundation（background、gestures.awaitEachGesture/awaitFirstDown、layout Box/BoxScope/Column/FlowRow/PaddingValues/Row/Spacer/fillMaxWidth/height/padding/size/width/weight、lazy LazyColumn/itemsIndexed/rememberLazyListState、selection.selectableGroup）、Material3（Icon、MaterialTheme、Text）、runtime（getValue、remember、rememberUpdatedState）、ui（Alignment、ExperimentalComposeUiApi、Modifier、draw.clip、focus.focusRestorer、geometry.Offset、graphics.Brush/graphicsLayer、hapticfeedback 经 LocalAppHaptics、input.pointer.PointerEventPass/pointerInput、input.nestedscroll（NestedScrollConnection、NestedScrollSource、nestedScroll）、platform.LocalDensity/testTag、res.pluralStringResource/stringResource、semantics heading/semantics/contentDescription、unit.IntOffset、unit.Velocity、zIndex）、图标 AppIcons.Undo、ui.components（AppButton、AppButtonVariant、ChoiceChip、FilterToggleChip、HapticTier、LocalAppHaptics、rememberAppWindowSize）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSize、AppSpacing、Motion、Spacing、appColors、appDesignPalette、withOverlayAlpha）、R.string.player_* 与 player_repeat_* 资源、data.MediaItemEntity、domain.RepeatMode 与同包 QueueItemRow、QueueDragState、QueueDragCallbacks、queueDragHapticTier、QueueDragHandle、resolveQueueDropTargetIndex、QueueSheetDismissState、LocalQueueSheetDismissState、rememberQueueSheetDismissState、QueueSheetDismissThreshold、PlayerSheetHeader、PlayerSheetSectionTitle、SheetTextAction
+[OUTPUT]: 导出 QUEUE_SHEET_LIST_TEST_TAG（LazyColumn 测试标签）、QueueSheetContent（紧凑队列弹层：顶部固定共享 PlayerSheetHeader 标题 + 数量副标题 + 关闭 ×，列表区容纳播放顺序/随机、撤销移除与队列条目并占据主要空间，无底部占位按钮；空队列隐藏播放顺序区并以 EmptyState 展示空态标题、引导说明与「去媒体库」主操作按钮（回调 onGoToLibrary 由宿主在退场动画后关闭面板并退出到媒体库）；横竖屏统一按标题/芯片组/摘要说明行排列；可继续滚动时内容区底部叠 32dp surface 渐隐；手动排序生效时显示「恢复自动排序」；下拉关闭与拖动排序三档触觉；拖动偏移非零时在目标槽位沿方向绘制 2dp accent 插入指示线并跟随抬升缩放宽度；当前项标「正在播放」且行尾保留禁用 ×、下一首标「即将播放」；旧参数兼容重载保留）与 internal resolveQueueUpNextIndex
+[POS]: ui/player 弹层的播放队列层。根 Box 挂载 rememberQueueSheetNestedScrollConnection 与手势起点锁存 pointerInput：列表在手势起点可向前滚动时忽略下拉关闭，列表位于顶部时下拉经 QueueSheetDismissState 阻尼跟手并在松手达阈值后回调关闭（宿主经 LocalQueueSheetDismissState 注入状态，独立渲染自建）；顶部标题行经共享 PlayerSheetHeader 固定不随列表滚动（48dp 触达、20dp textTertiary 关闭 ×）；LazyColumn 经 weight(1f, fill = false) 短队列自适应、长队列滚动并声明稳定 contentType，经 focusRestorer 恢复焦点；循环模式经 selectableGroup 分组，随机播放复用 FilterToggleChip；撤销移除复用 SheetTextAction；队列条目经 QueueDragState/queueDragReorder 与 QueueDragHandle 支持长按拖动排序与三档触觉，拿起时 graphicsLayer 经 Motion.short 抬升放大（无投影）、拖起卡片改中性 surfaceSunken 抬升底而当前播放项保持 accentSoft + accent 强调（一屏仅一个强调焦点）、空队列 EmptyState 提供 AppButton Primary「去媒体库」入口，插入指示线经 QueueDragInsertionLine 绘制，松手经 QueueSheetDragEffects 以 Motion.medium 弹簧回弹；横屏限宽与侧栏由宿主 PlayerQueueSheetHost 负责；A-B 循环与媒体信息/工具位于 PlayerSettingsSheetContent；底部安全区由宿主 appSheetWindowInsets 提供。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -55,6 +55,8 @@ import androidx.compose.ui.zIndex
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.RepeatMode
+import com.liyifan.oneframe.ui.components.AppButton
+import com.liyifan.oneframe.ui.components.AppButtonVariant
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.FilterToggleChip
@@ -91,6 +93,7 @@ fun QueueSheetContent(
     undoRemoveTitle: String? = null,
     onUndoRemove: () -> Unit = {},
     onClose: () -> Unit = {},
+    onGoToLibrary: () -> Unit = {},
 ) {
     val lazyListState = rememberLazyListState()
     val dragState = remember { QueueDragState() }
@@ -195,7 +198,7 @@ fun QueueSheetContent(
                     }
                     if (items.isEmpty()) {
                         item(key = "queue_empty", contentType = "queue_empty") {
-                            QueueSheetEmptyBlock()
+                            QueueSheetEmptyBlock(onGoToLibrary = onGoToLibrary)
                         }
                     } else {
                         itemsIndexed(
@@ -303,6 +306,7 @@ fun QueueSheetContent(
     canUndoRemove: Boolean = false,
     undoRemoveTitle: String? = null,
     onUndoRemove: () -> Unit = {},
+    onGoToLibrary: () -> Unit = {},
 ) {
     QueueSheetContent(
         items = items,
@@ -314,6 +318,7 @@ fun QueueSheetContent(
         canUndoRemove = canUndoRemove,
         undoRemoveTitle = undoRemoveTitle,
         onUndoRemove = onUndoRemove,
+        onGoToLibrary = onGoToLibrary,
     )
 }
 
@@ -473,12 +478,19 @@ private fun QueueSheetUndoBlock(
 }
 
 @Composable
-private fun QueueSheetEmptyBlock() {
+private fun QueueSheetEmptyBlock(onGoToLibrary: () -> Unit) {
     EmptyState(
         icon = AppIcons.QueueMusic,
         title = stringResource(R.string.player_queue_empty),
         description = stringResource(R.string.player_queue_empty_description),
         modifier = Modifier.padding(vertical = Spacing.s8),
+        action = {
+            AppButton(
+                text = stringResource(R.string.player_queue_empty_go_library),
+                onClick = onGoToLibrary,
+                variant = AppButtonVariant.Primary,
+            )
+        },
     )
 }
 

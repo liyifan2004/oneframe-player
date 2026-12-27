@@ -187,6 +187,7 @@
     <string name="player_shuffle">随机播放</string>
     <string name="player_queue_empty">当前队列为空</string>
     <string name="player_queue_empty_description">从媒体库播放任意条目后，这里会列出本次播放队列。</string>
+    <string name="player_queue_empty_go_library">去媒体库</string>
     <string name="player_queue_play_this">播放此条</string>
     <string name="player_queue_now_playing">正在播放</string>
     <string name="player_queue_up_next">即将播放</string>

@@ -187,6 +187,7 @@
     <string name="player_shuffle">Shuffle</string>
     <string name="player_queue_empty">Queue is empty</string>
     <string name="player_queue_empty_description">Play any item from your library and it will appear in this queue.</string>
+    <string name="player_queue_empty_go_library">Go to library</string>
     <string name="player_queue_play_this">Play this item</string>
     <string name="player_queue_now_playing">Now playing</string>
     <string name="player_queue_up_next">Up next</string>

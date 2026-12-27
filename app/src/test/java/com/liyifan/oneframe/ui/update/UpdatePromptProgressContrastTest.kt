@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取主源码 ui/update/UpdatePrompt.kt 与 ui/components/MediaBadges.kt
-[OUTPUT]: 导出 UpdatePromptProgressContrastTest（横幅与设置卡进度条不得覆盖 trackColor/progressColor、不得关闭分隔带；底部下载进度卡逆向卡底对页面底、未填充轨道对卡底、已播强调色对轨道均 ≥3:1 且内容文字对卡底 ≥4.5:1）
+[OUTPUT]: 导出 UpdatePromptProgressContrastTest（横幅与设置卡进度条不得覆盖 trackColor/progressColor、不得关闭分隔带；顶部更新横幅浮层边界对页面底与卡底三模式 ≥3:1；底部下载进度卡逆向卡底对页面底、未填充轨道对卡底、已播强调色对轨道均 ≥3:1 且内容文字对卡底 ≥4.5:1）
 [POS]: ui/update 的源码回归门禁。锁定横幅与设置卡下载进度条使用默认高对比轨道，底部进度卡以逆向表面 token 保证卡底、轨道、已播段与文字四组对比达标。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,7 @@ import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.theme.appDesignPalette
+import com.liyifan.oneframe.ui.theme.updateBannerBorder
 import com.liyifan.oneframe.ui.theme.updateBottomCardContent
 import com.liyifan.oneframe.ui.theme.updateBottomCardSurface
 import com.liyifan.oneframe.ui.theme.updateBottomCardTrack
@@ -125,6 +126,35 @@ class UpdatePromptProgressContrastTest {
                 assertTrue(
                     "$mode/$accent 卡内文字对卡底对比 ${"%.2f".format(contentVsCard)} < 4.5",
                     contentVsCard >= 4.5,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun update_banner_border_is_distinct_from_page_and_card_in_all_modes() {
+        val updatePrompt = File(mainJavaDir, "com/liyifan/oneframe/ui/update/UpdatePrompt.kt")
+        val code = syntaxOnly(updatePrompt)
+        val bannerCard = code.substringAfter("private fun UpdateBannerCard(")
+            .substringBefore("/** 非快照可变持有器")
+        assertTrue(
+            "顶部更新横幅必须使用 updateBannerBorder 浮层边界",
+            bannerCard.contains("appDesignPalette.updateBannerBorder") &&
+                !bannerCard.contains("appDesignPalette.borderHairline"),
+        )
+        val resolvedModes = listOf(AppThemeMode.LIGHT, AppThemeMode.DARK, AppThemeMode.BLACK)
+        resolvedModes.forEach { mode ->
+            AppAccentId.entries.forEach { accent ->
+                val palette = appDesignPalette(mode, accent)
+                val borderVsPage = contrast(palette.updateBannerBorder, palette.bg)
+                val borderVsCard = contrast(palette.updateBannerBorder, palette.surface)
+                assertTrue(
+                    "$mode/$accent 顶部横幅边界对页面底对比 ${"%.2f".format(borderVsPage)} < 3",
+                    borderVsPage >= 3.0,
+                )
+                assertTrue(
+                    "$mode/$accent 顶部横幅边界对卡底对比 ${"%.2f".format(borderVsCard)} < 3",
+                    borderVsCard >= 3.0,
                 )
             }
         }
