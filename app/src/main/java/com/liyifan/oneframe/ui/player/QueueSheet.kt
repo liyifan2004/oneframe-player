@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、gestures.awaitEachGesture/awaitFirstDown、layout Box/BoxScope/Column/FlowRow/PaddingValues/Row/Spacer/fillMaxWidth/height/padding/size/width/weight、lazy LazyColumn/itemsIndexed/rememberLazyListState、selection.selectableGroup）、Material3（Icon、MaterialTheme、Text）、runtime（getValue、remember、rememberUpdatedState）、ui（Alignment、ExperimentalComposeUiApi、Modifier、draw.clip、focus.focusRestorer、geometry.Offset、graphics.Brush/graphicsLayer、hapticfeedback 经 LocalAppHaptics、input.pointer.PointerEventPass/pointerInput、input.nestedscroll（NestedScrollConnection、NestedScrollSource、nestedScroll）、platform.LocalDensity/testTag、res.pluralStringResource/stringResource、semantics heading/semantics/contentDescription、unit.IntOffset、unit.Velocity、zIndex）、图标 AppIcons.Undo、ui.components（ChoiceChip、FilterToggleChip、HapticTier、LocalAppHaptics、rememberAppWindowSize）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSize、AppSpacing、Motion、Spacing、appColors、appDesignPalette、withOverlayAlpha）、R.string.player_* 与 player_repeat_* 资源、data.MediaItemEntity、domain.RepeatMode 与同包 QueueItemRow、QueueDragState、QueueDragCallbacks、queueDragHapticTier、QueueDragHandle、resolveQueueDropTargetIndex、QueueSheetDismissState、LocalQueueSheetDismissState、rememberQueueSheetDismissState、QueueSheetDismissThreshold、PlayerSheetHeader、PlayerSheetSectionTitle、SheetTextAction
-[OUTPUT]: 导出 QueueSheetContent（紧凑队列弹层：顶部固定共享 PlayerSheetHeader 标题 + 数量副标题 + 关闭 ×，列表区容纳播放顺序/随机、撤销移除与队列条目并占据主要空间，无底部占位按钮；横竖屏统一按标题/芯片组/摘要说明行排列；可继续滚动时内容区底部叠 32dp surface 渐隐；手动排序生效时显示「恢复自动排序」；下拉关闭与拖动排序三档触觉；拖动时目标槽位沿方向绘制 2dp accent 插入指示线；当前项标「正在播放」、下一首标「即将播放」；旧参数兼容重载保留）与 internal resolveQueueUpNextIndex
+[OUTPUT]: 导出 QUEUE_SHEET_LIST_TEST_TAG（LazyColumn 测试标签）、QueueSheetContent（紧凑队列弹层：顶部固定共享 PlayerSheetHeader 标题 + 数量副标题 + 关闭 ×，列表区容纳播放顺序/随机、撤销移除与队列条目并占据主要空间，无底部占位按钮；空队列隐藏播放顺序区并以 EmptyState 展示空态引导；横竖屏统一按标题/芯片组/摘要说明行排列；可继续滚动时内容区底部叠 32dp surface 渐隐；手动排序生效时显示「恢复自动排序」；下拉关闭与拖动排序三档触觉；拖动偏移非零时在目标槽位沿方向绘制 2dp accent 插入指示线并跟随抬升缩放宽度；当前项标「正在播放」且行尾保留禁用 ×、下一首标「即将播放」；旧参数兼容重载保留）与 internal resolveQueueUpNextIndex
 [POS]: ui/player 弹层的播放队列层。根 Box 挂载 rememberQueueSheetNestedScrollConnection 与手势起点锁存 pointerInput：列表在手势起点可向前滚动时忽略下拉关闭，列表位于顶部时下拉经 QueueSheetDismissState 阻尼跟手并在松手达阈值后回调关闭（宿主经 LocalQueueSheetDismissState 注入状态，独立渲染自建）；顶部标题行经共享 PlayerSheetHeader 固定不随列表滚动（48dp 触达、20dp textTertiary 关闭 ×）；LazyColumn 经 weight(1f, fill = false) 短队列自适应、长队列滚动并声明稳定 contentType，经 focusRestorer 恢复焦点；循环模式经 selectableGroup 分组，随机播放复用 FilterToggleChip；撤销移除复用 SheetTextAction；队列条目经 QueueDragState/queueDragReorder 与 QueueDragHandle 支持长按拖动排序与三档触觉，拿起时 graphicsLayer 经 Motion.short 抬升放大（无投影）、拖起卡片与当前项共用 accentSoft + accent 文字卡片语言、插入指示线经 QueueDragInsertionLine 绘制，松手经 QueueSheetDragEffects 以 Motion.medium 弹簧回弹；横屏限宽与侧栏由宿主 PlayerQueueSheetHost 负责；A-B 循环与媒体信息/工具位于 PlayerSettingsSheetContent；底部安全区由宿主 appSheetWindowInsets 提供。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -56,6 +56,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.FilterToggleChip
 import com.liyifan.oneframe.ui.components.LocalAppHaptics
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
@@ -69,6 +70,8 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.withOverlayAlpha
+
+internal const val QUEUE_SHEET_LIST_TEST_TAG: String = "queueSheetList"
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -161,16 +164,19 @@ fun QueueSheetContent(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .testTag(QUEUE_SHEET_LIST_TEST_TAG)
                         .focusRestorer(),
                     state = lazyListState,
                 ) {
-                    item(key = "queue_mode", contentType = "queue_mode") {
-                        QueueSheetModeBlock(
-                            repeatMode = repeatMode,
-                            shuffleEnabled = shuffleEnabled,
-                            onRepeatModeChange = onRepeatModeChange,
-                            onShuffleToggle = onShuffleToggle,
-                        )
+                    if (items.isNotEmpty()) {
+                        item(key = "queue_mode", contentType = "queue_mode") {
+                            QueueSheetModeBlock(
+                                repeatMode = repeatMode,
+                                shuffleEnabled = shuffleEnabled,
+                                onRepeatModeChange = onRepeatModeChange,
+                                onShuffleToggle = onShuffleToggle,
+                            )
+                        }
                     }
                     if (canUndoRemove) {
                         item(key = "queue_undo", contentType = "queue_undo") {
@@ -243,7 +249,8 @@ fun QueueSheetContent(
                                             isCurrent = isCurrent,
                                             isUpNext = index == upNextIndex,
                                             onClick = { onSelectIndex(index) },
-                                            canRemove = items.size > 1 && !isCurrent,
+                                            canRemove = items.size > 1,
+                                            removeEnabled = !isCurrent,
                                             onRemove = { onRemoveIndex(index) },
                                             isDragging = isActiveDrag,
                                             dragHandle = if (items.size > 1) {
@@ -263,8 +270,9 @@ fun QueueSheetContent(
                                     }
                                 }
                                 QueueDragInsertionLine(
-                                    visible = isActiveDrag,
+                                    visible = isActiveDrag && dragState.dragOffsetY != 0f,
                                     draggingDown = dragState.isDraggingDown,
+                                    liftFraction = { liftFraction.value },
                                 )
                             }
                         }
@@ -341,12 +349,19 @@ private fun BoxScope.QueueSheetScrollHintFade(visible: Boolean) {
 }
 
 @Composable
-private fun BoxScope.QueueDragInsertionLine(visible: Boolean, draggingDown: Boolean) {
+private fun BoxScope.QueueDragInsertionLine(
+    visible: Boolean,
+    draggingDown: Boolean,
+    liftFraction: () -> Float,
+) {
     if (!visible) return
     Box(
         modifier = Modifier
             .align(if (draggingDown) Alignment.BottomCenter else Alignment.TopCenter)
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = 1f + (QUEUE_DRAG_LIFT_SCALE - 1f) * liftFraction()
+            }
             .height(AppComponentTokens.SelectionBorderWidth)
             .clip(AppRadii.pill)
             .background(appDesignPalette.accent),
@@ -459,10 +474,10 @@ private fun QueueSheetUndoBlock(
 
 @Composable
 private fun QueueSheetEmptyBlock() {
-    Text(
-        text = stringResource(R.string.player_queue_empty),
-        style = MaterialTheme.typography.bodySmall,
-        color = appColors.textTertiary,
+    EmptyState(
+        icon = AppIcons.QueueMusic,
+        title = stringResource(R.string.player_queue_empty),
+        description = stringResource(R.string.player_queue_empty_description),
         modifier = Modifier.padding(vertical = Spacing.s8),
     )
 }

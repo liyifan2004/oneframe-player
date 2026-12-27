@@ -226,7 +226,7 @@ class NaturalSortScreenshotTest {
     private fun folderItem(id: Long, fileName: String) = makeMediaItem(
         id = id,
         folderId = 1L,
-        title = fileName,
+        title = fileName.substringBeforeLast('.'),
         fileName = fileName,
         mediaType = MediaType.VIDEO,
         relativePath = fileName,

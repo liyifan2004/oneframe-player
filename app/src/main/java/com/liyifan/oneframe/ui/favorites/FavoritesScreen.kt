@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.ui.components.AppNavigationBackHandler、Compose Material3（Scaffold）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、foundation 布局（含 BoxWithConstraints、verticalScroll、WindowInsetsSides、only、windowInsetsPadding）、ui.focus.focusRequester、图标 AppIcons（StarBorder/VisibilityOff/PlayArrow/QueueMusic/Shuffle/Download/DeleteOutline）、lifecycle-runtime-compose、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 favorites_* 字符串资源、runtime（DisposableEffect、SideEffect、launch）、ui.platform.LocalDensity、ui.layout.onGloballyPositioned、ui.navigation.AppTopBarObstruction、ui.notice（AppNotice、LocalAppNoticeController）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesFilterRow、FavoritesGroupList、FavoritesSelectionActionBar、favoritesFilterLabel、toggleFavoriteSelection、buildFavoritePlayOrder、buildSelectedFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppButton、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem、DelayedLoadingIndicator、EmptyState、initialFocusGroup、requestFocusBestEffort、moveFocusOrClear、requestFocusVerified）、ui.player.PlaybackQueueHandoff、ui.theme（AppSpacing、OneFrameTheme、Spacing、appDesignPalette）、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
+[INPUT]: 依赖 androidx.ui.components.AppNavigationBackHandler、Compose Material3（Scaffold）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、foundation 布局（含 BoxWithConstraints、verticalScroll、WindowInsetsSides、only、windowInsetsPadding）、ui.focus.focusRequester、图标 AppIcons（StarBorder/VisibilityOff/PlayArrow/PlaylistPlay/Shuffle/Download/DeleteOutline）、lifecycle-runtime-compose、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 favorites_* 字符串资源、runtime（DisposableEffect、SideEffect、launch）、ui.platform.LocalDensity、ui.layout.onGloballyPositioned、ui.navigation.AppTopBarObstruction、ui.notice（AppNotice、LocalAppNoticeController）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesFilterRow、FavoritesGroupList、FavoritesSelectionActionBar、favoritesFilterLabel、toggleFavoriteSelection、buildFavoritePlayOrder、buildSelectedFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppButton、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem、DelayedLoadingIndicator、EmptyState、initialFocusGroup、requestFocusBestEffort、moveFocusOrClear、requestFocusVerified）、ui.player.PlaybackQueueHandoff、ui.theme（AppSpacing、OneFrameTheme、Spacing、appDesignPalette）、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
 [OUTPUT]: 导出 FavoritesRoute（含 showBack 是否显示顶栏返回键、onBrowseLibrary 与 onHiddenClick 回调）可组合函数；内部含 FavoritesScreen（支持加载/错误重试/空态（含全部收藏被隐藏时提示并跳转隐藏媒体页）/列表/多选选择操作栏）
-[POS]: ui/favorites 的收藏聚合页。顶栏返回由 showBack 控制，作为一级页签根页面时隐藏；收藏操作结果与导出结果经 LocalAppNoticeController 投递全局提示，撤销由全局 RepositoryUndoOfferSource 兜底，不再持有 Snackbar 宿主、自建消息 Channel 或清除全部确认弹窗；顶栏队列菜单触发使用 QueueMusic 图标、导出菜单项使用 Download 图标并保留文字；选择模式顶栏提供已选标题与选择操作栏（全选复选框、danger 取消收藏所选与播放所选），退出多选归还首项焦点并上报操作栏高度供更新横幅避让；内部布局、选择、焦点与无障碍行为保持不变；文件尾经 FavoritesScreenPreview 无状态回调接缝组合真实 FavoritesScreen，附加载/错误/空/正常 4 个页面级 @Preview。 收藏播放交接写入带筛选、标签、排序（多选播放再叠加所选集合）的 QueueOrderIdentity 队列标识供队列顺序持久化；页面级预览经 OneFrameTheme(appearance = AppAppearance()) 组合主题。
+[POS]: ui/favorites 的收藏聚合页。顶栏返回由 showBack 控制，作为一级页签根页面时隐藏；收藏操作结果与导出结果经 LocalAppNoticeController 投递全局提示，撤销由全局 RepositoryUndoOfferSource 兜底，不再持有 Snackbar 宿主、自建消息 Channel 或清除全部确认弹窗；顶栏队列菜单触发使用 PlaylistPlay 图标（与排序箭头语义区分）、导出菜单项使用 Download 图标并保留文字；选择模式顶栏提供已选标题与选择操作栏（全选复选框、danger 取消收藏所选与播放所选），退出多选归还首项焦点并上报操作栏高度供更新横幅避让；内部布局、选择、焦点与无障碍行为保持不变；文件尾经 FavoritesScreenPreview 无状态回调接缝组合真实 FavoritesScreen，附加载/错误/空/正常 4 个页面级 @Preview。 收藏播放交接写入带筛选、标签、排序（多选播放再叠加所选集合）的 QueueOrderIdentity 队列标识供队列顺序持久化；页面级预览经 OneFrameTheme(appearance = AppAppearance()) 组合主题。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -428,7 +428,7 @@ private fun FavoritesScreen(
                             )
                         }
                         AppPlayQueueMenu(
-                            triggerIcon = AppIcons.QueueMusic,
+                            triggerIcon = AppIcons.PlaylistPlay,
                             triggerContentDescription = stringResource(
                                 R.string.favorites_play_queue_content_description,
                             ),
@@ -611,7 +611,7 @@ private fun FavoritesScreen(
                                             top = AppSpacing.screenTop,
                                             bottom = Spacing.s8,
                                         ),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                    verticalAlignment = Alignment.Bottom,
                                 ) {
                                     FavoritesFilterRow(
                                         selected = state.filter,

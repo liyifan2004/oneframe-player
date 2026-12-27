@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.annotation.StringRes、Compose foundation 布局与垂直滚动、Material3（Text、HorizontalDivider）、runtime（Composable、remember）、ui（tooling.preview.Preview、focus.FocusRequester）、ui.res（stringResource、pluralStringResource）、ui.semantics（heading、LiveRegionMode、liveRegion、semantics）与 R.string/R.plurals 的 settings_* 资源；依赖 domain（AppAppearance、AppSettings、AppThemeMode、FontScalePolicy、ScreenLayoutPolicy、SubtitleStylePolicy）、BuildConfig 与同包（SettingsPage、settingsOverviewGroups、filterSettingsOverviewGroups、SettingsOverviewSearchEntry、overviewGroupTitleRes、overviewSearchKeywordsRes、SettingsOverviewSearchField、SettingsCard、SettingsEntryRow、SettingsEntryRowContent、settingsPageLeadingIcon、appearanceModeLabelRes、appearanceAccentLabelRes、SettingsLabelMappings 标签资源映射）；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）与 ui.theme（AppIcons、AppLayout、AppSettingsLayout、AppSpacing、AppTextStyles、OneFrameTheme、Spacing、appDesignPalette、tabular）
+[INPUT]: 依赖 androidx.annotation.StringRes、Compose foundation 布局与垂直滚动、Material3（Text、HorizontalDivider）、runtime（Composable、remember）、ui（tooling.preview.Preview、focus.FocusRequester）、ui.res（stringResource、pluralStringResource）、ui.semantics（heading、LiveRegionMode、liveRegion、semantics）与 R.string/R.plurals 的 settings_* 资源；依赖 domain（AppAppearance、AppSettings、AppThemeMode、FontScalePolicy、SubtitleStylePolicy）、BuildConfig 与同包（SettingsPage、settingsOverviewGroups、filterSettingsOverviewGroups、SettingsOverviewSearchEntry、overviewGroupTitleRes、overviewSearchKeywordsRes、SettingsOverviewSearchField、SettingsCard、SettingsEntryRow、SettingsEntryRowContent、settingsPageLeadingIcon、appearanceModeLabelRes、appearanceAccentLabelRes、SettingsLabelMappings 标签资源映射）；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）与 ui.theme（AppIcons、AppLayout、AppSettingsLayout、AppSpacing、AppTextStyles、OneFrameTheme、Spacing、appDesignPalette、tabular）
 [OUTPUT]: 导出 SettingsOverviewCategory、buildSettingsOverviewCategories（SettingsScreen 与多形态预览共用的概览摘要与分类入口唯一构建源）与 SettingsOverviewPreviewContent（设置概览页搜索框、三组卡片与七个入口的忠实预览，支持 appearance、searchQuery 展示过滤与无匹配空态，文件尾导出正常/1.4 倍大字号/搜索无结果 3 个页面级 @Preview）；buildSettingsOverviewCategories 与 SettingsOverviewPreviewContent 另接收 versionName（默认 BuildConfig.VERSION_NAME，供截图测试固定版本号）
-[POS]: ui/settings 的设置概览内容层。按 settings_summary_* 与 settings_library_summary_format 资源生成七个入口摘要（外观摘要由当前 AppAppearance 的模式与强调色名称组装，手势入口只显示触觉反馈开关），经 settingsOverviewGroups 分组渲染 heading 17/600 textPrimary 组标题、无内边距 SettingsCard 与带语义前置图标的 SettingsEntryRow，并复用 SettingsOverviewPage 的 SettingsOverviewSearchField 搜索框，SettingsScreen 与 FormFactorPreviews 共享同一摘要生成与分组真相，不持有设置状态；背景取 appDesignPalette.bg；摘要拼装集中在私有 overviewSummaries，分类入口经 overviewCategory 构造，页面预览帧、搜索反馈与分组渲染拆为私有组合辅助函数；页面级 @Preview 经 OneFrameTheme(appearance) 包装复用真实分组、搜索过滤与空态。
+[POS]: ui/settings 的设置概览内容层。按 settings_summary_* 与 settings_library_summary_format 资源生成七个入口摘要（外观摘要由当前 AppAppearance 的模式与强调色名称组装，手势入口只显示触觉反馈开关），经 settingsOverviewGroups 分组在无内边距 SettingsCard 内渲染 heading 17/600 textPrimary 组标题（与外观等次级设置页统一卡内标题语言）、按标题文字起点内缩的分割线与带语义前置图标的 SettingsEntryRow，并复用 SettingsOverviewPage 的 SettingsOverviewSearchField 搜索框，SettingsScreen 与 FormFactorPreviews 共享同一摘要生成与分组真相，不持有设置状态；背景取 appDesignPalette.bg；摘要拼装集中在私有 overviewSummaries，分类入口经 overviewCategory 构造，页面预览帧、搜索反馈与分组渲染拆为私有组合辅助函数；页面级 @Preview 经 OneFrameTheme(appearance) 包装复用真实分组、搜索过滤与空态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,7 +9,6 @@ package com.liyifan.oneframe.ui.settings
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -35,14 +34,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.FontScalePolicy
-import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
@@ -209,19 +206,15 @@ internal fun SettingsOverviewPreviewContent(
         query = searchQuery,
     )
     val searchFocusRequester = remember { FocusRequester() }
-    BoxWithConstraints(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(appDesignPalette.bg),
     ) {
-        val contentMaxWidthDp = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
-        val widthModifier = if (contentMaxWidthDp != null) {
-            Modifier.widthIn(max = contentMaxWidthDp.dp).fillMaxWidth()
-        } else {
-            Modifier.fillMaxWidth()
-        }
         SettingsOverviewPreviewFrame(
-            widthModifier = widthModifier,
+            widthModifier = Modifier
+                .widthIn(max = AppSettingsLayout.contentMaxWidth)
+                .fillMaxWidth(),
             searchQuery = searchQuery,
             searchFocusRequester = searchFocusRequester,
             groupSpecs = groupSpecs,
@@ -324,22 +317,32 @@ private fun SettingsOverviewPreviewGroup(
     groupSpec: SettingsOverviewGroupSpec,
     categoriesByPage: Map<SettingsPage, SettingsOverviewCategory>,
 ) {
-    Column(
+    SettingsCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = AppSpacing.sectionGap),
+        contentPadding = PaddingValues(Spacing.none),
     ) {
-        Text(
-            text = stringResource(overviewGroupTitleRes(groupSpec.group)),
-            style = AppTextStyles.heading,
-            color = appDesignPalette.textPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-        SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(overviewGroupTitleRes(groupSpec.group)),
+                style = AppTextStyles.heading,
+                color = appDesignPalette.textPrimary,
+                modifier = Modifier
+                    .padding(
+                        start = Spacing.s16,
+                        end = Spacing.s16,
+                        top = Spacing.s12,
+                    )
+                    .semantics { heading() },
+            )
+            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             groupSpec.pages.forEachIndexed { index, page ->
                 if (index > 0) {
-                    HorizontalDivider(color = appDesignPalette.borderHairline)
+                    HorizontalDivider(
+                        color = appDesignPalette.borderHairline,
+                        modifier = Modifier.padding(start = AppSettingsLayout.dividerInsetWithLeadingIcon),
+                    )
                 }
                 val category = categoriesByPage.getValue(page)
                 SettingsEntryRow(

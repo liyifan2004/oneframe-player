@@ -2,7 +2,7 @@ module: test/ui/settings/
 level: L2
 parent: ../CLAUDE.md
 members:
-  AppLanguageSettingsTest.kt: 应用内语言切换源码门禁（媒体库页展示 AppLanguageSection 并用 AppTextStyles.heading + appDesignPalette.textPrimary 的 SettingsGroupHeading 区分界面语言/媒体轨道语言分组与 item 子项、概览摘要精简且媒体库摘要与播放摘要用短模板、切换经 repository::setAppLanguage 保存后 SettingsScreen 刷新更新/通知渠道/挂件/首页本地化再 recreate 且 page 经 rememberSaveable 保留、AppLanguageSection 复用 FlowRow/selectableGroup/ChoiceChip/读屏模板与 appLanguageLabelRes 映射、仓库持久化与中英文案一致性，5 个用例）
+  AppLanguageSettingsTest.kt: 应用内语言切换源码门禁（概览摘要间隔号与「已开启/已关闭」全状态文案）（媒体库页展示 AppLanguageSection 并用 AppTextStyles.heading + appDesignPalette.textPrimary 的 SettingsGroupHeading 区分界面语言/媒体轨道语言分组与 item 子项、概览摘要精简且媒体库摘要与播放摘要用短模板、切换经 repository::setAppLanguage 保存后 SettingsScreen 刷新更新/通知渠道/挂件/首页本地化再 recreate 且 page 经 rememberSaveable 保留、AppLanguageSection 复用 FlowRow/selectableGroup/ChoiceChip/读屏模板与 appLanguageLabelRes 映射、仓库持久化与中英文案一致性，5 个用例）
   SettingsCacheFormatTest.kt: 缩略图缓存大小格式化测试（B/KB/MB/GB 边界与无效值）
   PlayerOrientationVisibilityTest.kt: 播放器屏幕方向设置显示判定测试（紧凑手机/横屏紧凑显示，平板/宽屏/多窗口/TV 隐藏，最短边 600dp 边界，6 个用例）
   SettingsPendingImportCodecTest.kt: 待确认备份导入 rememberSaveable 轻量编解码测试与媒体库导出 UTF-8 2MB 上限判定及常量同源断言（6 个用例）

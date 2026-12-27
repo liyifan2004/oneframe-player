@@ -138,9 +138,12 @@ class SettingsRound14GateTest {
                 block.contains("heading()"),
         )
         assertTrue(
-            "概览每组使用无内边距 SettingsCard 并以 1dp borderHairline 分割线分隔行",
-            block.contains("SettingsCard(contentPadding = PaddingValues(Spacing.none))") &&
-                block.contains("HorizontalDivider(color = appDesignPalette.borderHairline)"),
+            "概览每组使用无内边距 SettingsCard，标题置于卡内并按标题文字起点内缩分割线",
+            block.contains("SettingsCard(") &&
+                block.contains("contentPadding = PaddingValues(Spacing.none)") &&
+                block.contains("HorizontalDivider(") &&
+                block.contains("color = appDesignPalette.borderHairline") &&
+                block.contains("padding(start = AppSettingsLayout.dividerInsetWithLeadingIcon)"),
         )
     }
 
