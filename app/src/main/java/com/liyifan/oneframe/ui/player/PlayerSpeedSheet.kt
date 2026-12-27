@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、border、layout（含 padding）、rememberScrollState、selectableGroup、verticalScroll）、foundation.shape、Material3.Text、runtime（Composable、getValue、mutableFloatStateOf、remember、setValue）、ui（Alignment、Modifier、clip、res.stringResource、semantics.contentDescription/heading/semantics、text.style.TextAlign）、domain（PlaybackSpeedPolicy、PlayerControlMath）、ui.components（AppButton、AppButtonVariant、AppSlider、AppSliderOptions、ChoiceChip、AppShapeControl）、ui.theme（AppComponentTokens、AppRadii、AppSpacing、AppTextStyles、Spacing、appDesignPalette、tabular）、同包 PlayerPressRepeat.Options、Modifier.seekPressRepeat 与 R.string.player_* 资源
-[OUTPUT]: 导出 internal 数据类 PlayerSpeedSheetState（当前倍速读取、预览、提交与关闭回调）与 internal 可组合 PlayerSpeedSheetContent（倍速专属面板：大号当前倍速、0.25×–4.0× 步进 0.05 滑杆、−/+ 微调按钮（长按加速连续）、常用档位快捷芯片与恢复 1.0× 文字按钮）
-[POS]: ui/player 的倍速专属底部面板内容，由 PlayerSheets.kt 的 PlayerSpeedSheetHost 调用。只负责倍速选择：滑杆与微调实时预览播放器倍速并在松手/单次选择时提交持久化；「倍速生效范围」与「保持音高」仍留在播放设置面板。
+[OUTPUT]: 导出 internal 数据类 PlayerSpeedSheetState（当前倍速读取、预览、提交与关闭回调）与 internal 可组合 PlayerSpeedSheetContent（倍速专属面板：固定 PlayerSheetHeader 标题 + 恢复 1.0× 行尾按钮 + 关闭 ×、大号当前倍速、0.25×–4.0× 步进 0.05 滑杆、−/+ 微调按钮（长按加速连续）、4×2 均分网格的 48dp 常用档位芯片（选中只换描边不改宽度，去掉勾选图标））
+[POS]: ui/player 的倍速专属底部面板内容，由 PlayerSheets.kt 的 PlayerSpeedSheetHost 调用。只负责倍速选择：标题与关闭 × 固定在滚动区之外，滑杆与微调实时预览播放器倍速并在松手/单次选择时提交持久化；「倍速生效范围」与「保持音高」仍留在播放设置面板。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,10 +12,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.liyifan.oneframe.R
@@ -56,6 +55,7 @@ import kotlin.math.abs
 
 private const val SPEED_SLIDER_STEPS: Int = 74
 private const val SPEED_EPSILON: Float = 0.005f
+private const val SPEED_PRESET_GRID_COLUMNS: Int = 4
 
 internal data class PlayerSpeedSheetState(
     val currentSpeed: () -> Float,
@@ -70,6 +70,7 @@ internal fun PlayerSpeedSheetContent(
     onSpeedPreview: (Float) -> Unit,
     onSpeedCommit: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    onClose: () -> Unit = {},
 ) {
     var draftSpeed by remember {
         mutableFloatStateOf(PlaybackSpeedPolicy.snapToFineStep(currentSpeed))
@@ -86,61 +87,46 @@ internal fun PlayerSpeedSheetContent(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = AppSpacing.sheetHorizontal)
-            .padding(bottom = AppSpacing.sheetBottom),
-    ) {
-        SpeedSheetHeader(
-            draftSpeed = draftSpeed,
-            onReset = { selectSpeed(1f, commit = true) },
+    Column(modifier = modifier.fillMaxWidth()) {
+        PlayerSheetHeader(
+            title = stringResource(R.string.player_playback_speed),
+            onClose = onClose,
+            trailing = if (abs(draftSpeed - 1f) > SPEED_EPSILON) {
+                {
+                    AppButton(
+                        text = stringResource(R.string.player_speed_reset_one),
+                        onClick = { selectSpeed(1f, commit = true) },
+                        variant = AppButtonVariant.Ghost,
+                    )
+                }
+            } else {
+                null
+            },
         )
-        SpeedValueText(draftSpeed)
-        SpeedSlider(
-            draftSpeed = draftSpeed,
-            onValueChange = { raw -> selectSpeed(raw, commit = false) },
-            onValueChangeFinished = { onSpeedCommit(draftSpeed) },
-        )
-        SpeedRangeLabels()
-        Spacer(Modifier.height(Spacing.s12))
-        SpeedStepButtons(
-            onDecrease = { selectSpeed(draftSpeed - PlaybackSpeedPolicy.FINE_STEP, commit = false) },
-            onIncrease = { selectSpeed(draftSpeed + PlaybackSpeedPolicy.FINE_STEP, commit = false) },
-            onPressEnd = { selectSpeed(draftSpeed, commit = true) },
-        )
-        Spacer(Modifier.height(Spacing.s16))
-        SpeedPresetChips(
-            draftSpeed = draftSpeed,
-            onSelect = { preset -> selectSpeed(preset, commit = true) },
-        )
-    }
-}
-
-@Composable
-private fun SpeedSheetHeader(
-    draftSpeed: Float,
-    onReset: () -> Unit,
-) {
-    val palette = appDesignPalette
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(R.string.player_playback_speed),
-            style = AppTextStyles.title,
-            color = palette.textPrimary,
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .semantics { heading() },
-        )
-        if (abs(draftSpeed - 1f) > SPEED_EPSILON) {
-            AppButton(
-                text = stringResource(R.string.player_speed_reset_one),
-                onClick = onReset,
-                variant = AppButtonVariant.Ghost,
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = AppSpacing.sheetHorizontal)
+                .padding(bottom = AppSpacing.sheetBottom),
+        ) {
+            SpeedValueText(draftSpeed)
+            SpeedSlider(
+                draftSpeed = draftSpeed,
+                onValueChange = { raw -> selectSpeed(raw, commit = false) },
+                onValueChangeFinished = { onSpeedCommit(draftSpeed) },
+            )
+            SpeedRangeLabels()
+            Spacer(Modifier.height(Spacing.s12))
+            SpeedStepButtons(
+                onDecrease = { selectSpeed(draftSpeed - PlaybackSpeedPolicy.FINE_STEP, commit = false) },
+                onIncrease = { selectSpeed(draftSpeed + PlaybackSpeedPolicy.FINE_STEP, commit = false) },
+                onPressEnd = { selectSpeed(draftSpeed, commit = true) },
+            )
+            Spacer(Modifier.height(Spacing.s16))
+            SpeedPresetChips(
+                draftSpeed = draftSpeed,
+                onSelect = { preset -> selectSpeed(preset, commit = true) },
             )
         }
     }
@@ -228,25 +214,40 @@ private fun SpeedStepButtons(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SpeedPresetChips(
     draftSpeed: Float,
     onSelect: (Float) -> Unit,
 ) {
-    FlowRow(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
     ) {
-        PlaybackSpeedPolicy.QUICK_PRESETS.forEach { preset ->
-            ChoiceChip(
-                text = PlaybackSpeedPolicy.formatDisplay(preset),
-                selected = abs(preset - draftSpeed) < SPEED_EPSILON,
-                onClick = { onSelect(preset) },
-            )
+        PlaybackSpeedPolicy.QUICK_PRESETS.chunked(SPEED_PRESET_GRID_COLUMNS).forEach { rowPresets ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            ) {
+                rowPresets.forEach { preset ->
+                    ChoiceChip(
+                        text = PlaybackSpeedPolicy.formatDisplay(preset),
+                        selected = abs(preset - draftSpeed) < SPEED_EPSILON,
+                        onClick = { onSelect(preset) },
+                        selectedMark = false,
+                        minHeight = AppComponentTokens.TouchTarget,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    )
+                }
+                repeat(SPEED_PRESET_GRID_COLUMNS - rowPresets.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
         }
     }
 }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（gestures.detectDragGesturesAfterLongPress、gestures.scrollBy、layout.Box/size、lazy.LazyListState）、Material3.Icon、runtime（Composable、mutableFloatStateOf/mutableStateOf/getValue/setValue、snapshotFlow、withFrameNanos）、ui（Alignment、Modifier、input.pointer.pointerInput、res.stringResource、semantics（contentDescription、customActions、CustomAccessibilityAction、semantics））、ui.components.HapticTier 与 ui.theme（AppComponentTokens、AppIconSize、AppIcons.GripVertical、appColors）与 R.string.player_queue_* 资源、kotlinx.coroutines（coroutineScope/launch/currentCoroutineContext/isActive）与 flow（collectLatest/distinctUntilChanged/filter/first）
 [OUTPUT]: 导出 internal QueueDragState、resolveQueueDropTargetIndex、QueueAutoScrollWindow、resolveQueueAutoScrollIntent、QUEUE_DRAG_LIFT_SCALE、QueueDragHapticEvent、queueDragHapticTier、QueueDragHapticTracker、QueueDragCallbacks、QueueSheetDragEffects、Modifier.queueDragReorder（接收 QueueDragCallbacks）与 QueueDragHandle
-[POS]: ui/player 播放队列弹层的拖动与动效交互层。QueueSheetContent 为每个队列条目创建 QueueDragState 与 queueDragReorder 手势并传入 QueueDragHandle；长按拿起后条目跟手 1:1 并实时回调 onMoveIndex 让被越过条目经 animateItem 弹簧让位，QueueDragSession 在靠近上下边缘时按边缘距离自动滚动并更新落点，手势过程按拿起（PRIMARY）、越过条目（TAP）、落下（SELECT）三档触觉经 onHaptic 回调触发；QueueSheetDragEffects 监听拖动条目槽位变化补偿位移并在松手后以 Motion.medium 弹簧把偏移收敛回 0，同时驱动条目拿起/回落的抬升缩放动画；QueueDragState 记录起点槽位、累计手指位移与当前槽位，同时提供 TalkBack 上移/下移自定义动作；不持有播放状态、不改队列数据。
+[POS]: ui/player 播放队列弹层的拖动与动效交互层。QueueSheetContent 为每个队列条目创建 QueueDragState 与 queueDragReorder 手势并传入 QueueDragHandle；长按拿起后条目跟手 1:1 并实时回调 onMoveIndex 让被越过条目经 animateItem 弹簧让位，QueueDragSession 在靠近上下边缘时按边缘距离自动滚动并更新落点，手势过程按拿起（PRIMARY）、越过条目（TAP）、落下（SELECT）三档触觉经 onHaptic 回调触发；QueueSheetDragEffects 监听拖动条目槽位变化补偿位移并在松手后以 Motion.medium 弹簧把偏移收敛回 0，同时驱动条目拿起/回落的抬升缩放动画；QueueDragState 记录起点槽位、累计手指位移与当前槽位并暴露 isDraggingDown 供插入指示线选择槽位上/下沿，同时提供 TalkBack 上移/下移自定义动作；不持有播放状态、不改队列数据。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -87,6 +87,10 @@ internal class QueueDragState {
     /** 被拖动条目的视觉中心纵坐标（与 LazyList 条目 offset 同坐标系）。 */
     val draggedCenterY: Float
         get() = startSlotOffsetY + totalDragY + draggedItemHeight / 2f
+
+    /** 当前拖动方向是否向下（累计手指位移为正），供插入指示线选择槽位上沿或下沿。 */
+    val isDraggingDown: Boolean
+        get() = totalDragY > 0f
 
     fun start(itemId: Long, slotOffsetY: Float, itemHeight: Float) {
         isSettling = false

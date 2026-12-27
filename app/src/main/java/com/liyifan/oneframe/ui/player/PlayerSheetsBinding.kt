@@ -251,6 +251,7 @@ private fun PlayerSettingsSheetBinding(
                 durationMs = { ui.durationMs },
             ),
             callbacks = settingsCallbacks,
+            onClose = context.actions.closeSettingsSheet,
         )
     }
 }

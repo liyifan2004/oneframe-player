@@ -67,6 +67,14 @@ internal fun FolderMediaActionsMenu(
                         color = appDesignPalette.textPrimary,
                     )
                 },
+                leadingIcon = {
+                    Icon(
+                        imageVector = AppIcons.Edit,
+                        contentDescription = null,
+                        tint = appDesignPalette.textSecondary,
+                        modifier = Modifier.size(AppIconSize.control),
+                    )
+                },
                 onClick = {
                     onDismissRequest()
                     onRename()
@@ -80,6 +88,14 @@ internal fun FolderMediaActionsMenu(
                         text = stringResource(R.string.folder_tags_content_description),
                         style = AppTextStyles.body,
                         color = appDesignPalette.textPrimary,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = AppIcons.Sell,
+                        contentDescription = null,
+                        tint = appDesignPalette.textSecondary,
+                        modifier = Modifier.size(AppIconSize.control),
                     )
                 },
                 onClick = {
@@ -122,6 +138,14 @@ internal fun FolderMediaActionsMenu(
                     color = appDesignPalette.textPrimary,
                 )
             },
+            leadingIcon = {
+                Icon(
+                    imageVector = if (item.isFavorite) AppIcons.Star else AppIcons.StarBorder,
+                    contentDescription = null,
+                    tint = if (item.isFavorite) appDesignPalette.accent else appDesignPalette.textSecondary,
+                    modifier = Modifier.size(AppIconSize.control),
+                )
+            },
             onClick = {
                 onDismissRequest()
                 onToggleFavorite()
@@ -157,6 +181,14 @@ internal fun FolderMediaActionsMenu(
                     text = stringResource(R.string.folder_action_enter_selection),
                     style = AppTextStyles.body,
                     color = appDesignPalette.textPrimary,
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = AppIcons.CheckBox,
+                    contentDescription = null,
+                    tint = appDesignPalette.textSecondary,
+                    modifier = Modifier.size(AppIconSize.control),
                 )
             },
             onClick = {

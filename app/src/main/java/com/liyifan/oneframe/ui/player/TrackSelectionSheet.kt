@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 MaterialTheme、图标 AppIcons.Check、foundation verticalScroll/selectable/selectableGroup/FlowRow、字段布局与 semantics（Role、contentDescription、semantics、stateDescription）、runtime（LaunchedEffect、compositionLocalOf、mutableStateOf、remember）、ui.res.stringResource、R.string.player_* 资源、domain（InteractionTiming、MediaType、TrackChoice）、同包 PlayerSheetCommon.SheetTextAction 与 PlayerSettingsSheet.PlayerSheetSectionTitle、ui.components（ChoiceChip、AppStatusMessage、AppMessageSeverity）与同包 SubtitleEncodingOption/ExternalSubtitleTransform 与 kotlinx.coroutines.delay
-[OUTPUT]: 导出 TrackSelectionSheetContent（音轨与字幕弹层内容，外层支持宿主限高与卡片宽度、内容区垂直滚动、底部固定「完成」按钮，含外挂字幕编码选择与时间偏移控件、切换超时回滚与失败提示、Android 11+ 无已关联字幕/歌词时的目录授权自动匹配入口）、LocalPlayerMediaType 与文件内私有 TrackOptionRow；另接收 subtitleAutoMatchDirectory、lyricsAutoMatchDirectory 与 onRemoveAuthorizedTree，授权入口仅在无关联、目录可定位且未被覆盖时展示并附选择范围说明，已授权文件夹列表提供移除，入口消失时焦点交还稳定按钮；移除按钮带目录名可访问名称，入口消失与移除后按实际焦点状态重试交还焦点
-[POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环的 selectableGroup 单选行（外带「音轨选项」「字幕选项」组级描述）并本地乐观更新选中态，经 InteractionTiming.TrackSwitchConfirmDelayMs（1.2 秒）未确认切换时回滚并通过 onTrackSelectionFailed 提示；按 LocalPlayerMediaType 隐藏不适用外挂入口（音频隐藏外挂字幕节、视频隐藏外挂歌词节）；外挂字幕节展示当前标签与记住提示，提供自动/UTF-8/GBK/Big5 编码选择与 ±0.5s/±1s 时间偏移控制（步进按钮带当前偏移 stateDescription）；外挂歌词节保留选择/更换/移除操作；外挂字幕/歌词尚无已关联文件且调用方提供目录授权回调时展示「授权目录以自动匹配」入口（恢复已有关联后隐藏）；各节标题统一使用 PlayerSheetSectionTitle，全部文案取自字符串资源。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding；外层由宿主限高，滚动内容区以 weight(1f, fill = false) 自适应，可继续滚动时底部叠 32dp surface 渐隐提示，底部「完成」按钮固定于滚动区之外始终可见。
+[OUTPUT]: 导出 TrackSelectionSheetContent（音轨与字幕弹层内容，顶部固定共享 PlayerSheetHeader 标题 + 来源副标题 + 关闭 ×，外层支持宿主限高与卡片宽度、内容区垂直滚动、底部固定「完成」按钮，含外挂字幕编码选择与时间偏移控件、切换超时回滚与失败提示、Android 11+ 无已关联字幕/歌词时的目录授权自动匹配入口）、LocalPlayerMediaType 与文件内私有 TrackOptionRow；另接收 subtitleAutoMatchDirectory、lyricsAutoMatchDirectory 与 onRemoveAuthorizedTree，授权入口仅在无关联、目录可定位且未被覆盖时展示并附选择范围说明，已授权文件夹列表提供移除，入口消失时焦点交还稳定按钮；移除按钮带目录名可访问名称，入口消失与移除后按实际焦点状态重试交还焦点
+[POS]: ui/player 弹层集合的音轨与字幕层。顶部固定共享 PlayerSheetHeader（标题 + 来源说明副标题 + 关闭 ×，onClose 同时承载底部「完成」按钮）；按音轨/字幕两节渲染经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环的 selectableGroup 单选行（外带「音轨选项」「字幕选项」组级描述）并本地乐观更新选中态，经 InteractionTiming.TrackSwitchConfirmDelayMs（1.2 秒）未确认切换时回滚并通过 onTrackSelectionFailed 提示；按 LocalPlayerMediaType 隐藏不适用外挂入口（音频隐藏外挂字幕节、视频隐藏外挂歌词节）；外挂字幕节展示当前标签与记住提示，提供自动/UTF-8/GBK/Big5 编码选择与 ±0.5s/±1s 时间偏移控制（步进按钮带当前偏移 stateDescription）；外挂歌词节保留选择/更换/移除操作；外挂字幕/歌词尚无已关联文件且调用方提供目录授权回调时展示「授权目录以自动匹配」入口（恢复已有关联后隐藏）；各节标题统一使用 PlayerSheetSectionTitle，全部文案取自字符串资源。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding；外层由宿主限高，滚动内容区以 weight(1f, fill = false) 自适应，可继续滚动时底部叠 32dp surface 渐隐提示，底部「完成」按钮固定于滚动区之外始终可见。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -46,7 +46,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -182,8 +181,14 @@ internal fun TrackSelectionSheetContent(
     val showExternalSubtitleSection = mediaType != MediaType.AUDIO
     val showLyricsSection = mediaType != MediaType.VIDEO
     val scrollState = rememberScrollState()
-    // 外层限高容器由宿主提供；内容区可滚动，底部「完成」按钮固定在滚动区之外始终可见。
+    // 外层限高容器由宿主提供；固定头部在滚动区之外，内容区可滚动，底部「完成」按钮固定在滚动区之外始终可见。
     Column(modifier = Modifier.fillMaxWidth()) {
+        PlayerSheetHeader(
+            title = stringResource(R.string.player_tracks_and_subtitles),
+            subtitle = stringResource(R.string.player_tracks_source),
+            onClose = onClose,
+        )
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -199,19 +204,6 @@ internal fun TrackSelectionSheetContent(
                         bottom = AppSpacing.sheetBottom,
                     ),
             ) {
-                Text(
-                    text = stringResource(R.string.player_tracks_and_subtitles),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = appColors.textPrimary,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                Text(
-                    text = stringResource(R.string.player_tracks_source),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
-                )
-                Spacer(Modifier.height(AppSpacing.sectionGap))
                 PlayerSheetSectionTitle(text = stringResource(R.string.player_audio_track))
                 Spacer(Modifier.height(Spacing.s8))
                 if (audioChoices.isEmpty()) {

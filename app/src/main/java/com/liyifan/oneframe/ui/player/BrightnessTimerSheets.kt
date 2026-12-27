@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 MaterialTheme、foundation（selectable/selectableGroup/clickable/background/verticalScroll/rememberScrollState）、foundation.interaction.MutableInteractionSource、图标 AppIcons.Check/Remove/Add、ui.components.AppFocusIconButton、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res（pluralStringResource、stringResource）、ui.semantics（heading、semantics、stateDescription）、R.string 与 plural 的 player_timer_* 资源、domain（SleepTimerOption、SleepTimerPolicy）与同包 PlayerSheetCommon.SheetTextAction
-[OUTPUT]: 导出 SleepTimerSheetContent 与文件内私有 TimerOptionRow、CustomDurationSection、CustomStepButton
-[POS]: ui/player 弹层集合的定时层（亮度改为播放设置面板内联滑杆后，亮度独立弹层与 stepBrightness 已删除）。定时弹层渲染 selectableGroup 内的可选中定时行与自定义时长标题行（经 rememberAppFocusIndicationForShape(extraSmall) 对齐形状焦点环，选中勾选图标仅装饰，不重复 contentDescription；自定义时长的选中 stateDescription 挂在可选 radio 标题行上并并入同一单选组；定时时长与自定义激活分钟数文案使用 tabular() 等宽数字）、自定义时长 −5/+5 步进（带当前分钟数 stateDescription）与开始按钮、强调色选中态与关闭定时操作；标题带 heading 语义，分钟数与自定义时长文案经 plurals 资源，全部文案取自字符串资源；关闭定时行作为非破坏性操作使用 textPrimary 而非 error。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
+[INPUT]: 依赖 Compose Material3 MaterialTheme、foundation（selectable/selectableGroup/clickable/background/verticalScroll/rememberScrollState）、foundation.interaction.MutableInteractionSource、图标 AppIcons.Check/Remove/Add、ui.components.AppFocusIconButton、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res（pluralStringResource、stringResource）、ui.semantics（heading、semantics、stateDescription）、R.string 与 plural 的 player_timer_* 资源、domain（SleepTimerOption、SleepTimerPolicy）与同包 PlayerSheetHeader/SheetTextAction
+[OUTPUT]: 导出 SleepTimerSheetContent（固定 PlayerSheetHeader 标题 + 说明 + 关闭 ×，含可选 onDismiss）与文件内私有 SleepTimerOptionList/TimerOptionRow、CustomDurationSection、CustomStepButton
+[POS]: ui/player 弹层集合的定时层（亮度改为播放设置面板内联滑杆后，亮度独立弹层与 stepBrightness 已删除）。顶部固定共享 PlayerSheetHeader（标题 + 说明副标题 + 关闭 ×，onDismiss 默认空操作）；定时弹层渲染 selectableGroup 内的可选中定时行与自定义时长标题行（经 rememberAppFocusIndicationForShape(extraSmall) 对齐形状焦点环，选中勾选图标仅装饰，不重复 contentDescription；自定义时长的选中 stateDescription 挂在可选 radio 标题行上并并入同一单选组；定时时长与自定义激活分钟数文案使用 tabular() 等宽数字）、自定义时长 −5/+5 步进（带当前分钟数 stateDescription）与开始按钮、强调色选中态与关闭定时操作；标题带 heading 语义，分钟数与自定义时长文案经 plurals 资源，全部文案取自字符串资源；关闭定时行作为非破坏性操作使用 textPrimary 而非 error。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -63,81 +62,92 @@ fun SleepTimerSheetContent(
     onSelect: (SleepTimerOption?) -> Unit,
     activeCustomMinutes: Int? = null,
     onSelectCustom: (Int) -> Unit = {},
+    onDismiss: () -> Unit = {},
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(
-                start = AppSpacing.sheetHorizontal,
-                end = AppSpacing.sheetHorizontal,
-                bottom = AppSpacing.sheetBottom,
-            ),
-    ) {
-        Text(
-            text = stringResource(R.string.player_sleep_timer_title),
-            style = MaterialTheme.typography.titleLarge,
-            color = appColors.textPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(Modifier.height(AppSpacing.tightGap))
-        Text(
-            text = stringResource(R.string.player_sleep_timer_description),
-            style = MaterialTheme.typography.bodySmall,
-            color = appColors.textTertiary,
+    Column(modifier = Modifier.fillMaxWidth()) {
+        PlayerSheetHeader(
+            title = stringResource(R.string.player_sleep_timer_title),
+            subtitle = stringResource(R.string.player_sleep_timer_description),
+            onClose = onDismiss,
         )
         Spacer(Modifier.height(AppSpacing.sectionGap))
-        val choices = listOf(
-            SleepTimerOption.FIFTEEN to pluralStringResource(
-                R.plurals.player_timer_minutes_format,
-                15,
-                15,
-            ),
-            SleepTimerOption.THIRTY to pluralStringResource(
-                R.plurals.player_timer_minutes_format,
-                30,
-                30,
-            ),
-            SleepTimerOption.FORTY_FIVE to pluralStringResource(
-                R.plurals.player_timer_minutes_format,
-                45,
-                45,
-            ),
-            SleepTimerOption.SIXTY to pluralStringResource(
-                R.plurals.player_timer_minutes_format,
-                60,
-                60,
-            ),
-            SleepTimerOption.END_OF_CURRENT to stringResource(R.string.player_timer_end_of_current),
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
-            Column(
-                modifier = Modifier.selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-            ) {
-                choices.forEach { (option, title) ->
-                    TimerOptionRow(
-                        title = title,
-                        selected = activeOption == option,
-                        onClick = { onSelect(option) },
-                    )
-                }
-                Spacer(Modifier.height(Spacing.s8))
-                CustomDurationSection(
-                    active = activeOption == SleepTimerOption.CUSTOM,
-                    activeCustomMinutes = activeCustomMinutes,
-                    onSelectCustom = onSelectCustom,
-                )
-            }
-            if (activeOption != null) {
-                Spacer(Modifier.height(Spacing.s8))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = AppSpacing.sheetHorizontal,
+                    end = AppSpacing.sheetHorizontal,
+                    bottom = AppSpacing.sheetBottom,
+                ),
+        ) {
+            SleepTimerOptionList(
+                activeOption = activeOption,
+                onSelect = onSelect,
+                activeCustomMinutes = activeCustomMinutes,
+                onSelectCustom = onSelectCustom,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SleepTimerOptionList(
+    activeOption: SleepTimerOption?,
+    onSelect: (SleepTimerOption?) -> Unit,
+    activeCustomMinutes: Int?,
+    onSelectCustom: (Int) -> Unit,
+) {
+    val choices = listOf(
+        SleepTimerOption.FIFTEEN to pluralStringResource(
+            R.plurals.player_timer_minutes_format,
+            15,
+            15,
+        ),
+        SleepTimerOption.THIRTY to pluralStringResource(
+            R.plurals.player_timer_minutes_format,
+            30,
+            30,
+        ),
+        SleepTimerOption.FORTY_FIVE to pluralStringResource(
+            R.plurals.player_timer_minutes_format,
+            45,
+            45,
+        ),
+        SleepTimerOption.SIXTY to pluralStringResource(
+            R.plurals.player_timer_minutes_format,
+            60,
+            60,
+        ),
+        SleepTimerOption.END_OF_CURRENT to stringResource(R.string.player_timer_end_of_current),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+        Column(
+            modifier = Modifier.selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+        ) {
+            choices.forEach { (option, title) ->
                 TimerOptionRow(
-                    title = stringResource(R.string.player_timer_off),
-                    selected = false,
-                    isDismiss = true,
-                    onClick = { onSelect(null) },
+                    title = title,
+                    selected = activeOption == option,
+                    onClick = { onSelect(option) },
                 )
             }
+            Spacer(Modifier.height(Spacing.s8))
+            CustomDurationSection(
+                active = activeOption == SleepTimerOption.CUSTOM,
+                activeCustomMinutes = activeCustomMinutes,
+                onSelectCustom = onSelectCustom,
+            )
+        }
+        if (activeOption != null) {
+            Spacer(Modifier.height(Spacing.s8))
+            TimerOptionRow(
+                title = stringResource(R.string.player_timer_off),
+                selected = false,
+                isDismiss = true,
+                onClick = { onSelect(null) },
+            )
         }
     }
 }
