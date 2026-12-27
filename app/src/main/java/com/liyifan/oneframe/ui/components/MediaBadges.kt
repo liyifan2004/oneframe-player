@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、background、clip、布局、Box、padding）、geometry（Offset、Size）、material3（MaterialTheme、Text）、semantics（progressBarRangeInfo、semantics）、platform.LocalLayoutDirection 与 ui.unit（Dp、LayoutDirection）；依赖 ui.formatDuration、ui.theme（MediaOverlayTokens、AppComponentTokens、AppRadii、AppTextStyles、Spacing、AppTransparent、appDesignPalette、tabular()）
-[OUTPUT]: 导出 DurationBadge（micro 等宽白字 + 媒体遮罩 scrim 圆角 8dp 时长角标）、AppLinearProgress（线性进度条基础组件，默认 surface 场景 trackColor 取 surfaceSunken、progressColor 取 accent、圆形胶囊轨道 AppRadii.pill、默认不绘制分隔带）与 PlaybackProgressBar（续播进度条）及 internal PlaybackProgressBarTotalHeight、shouldDrawTrackOverlay、resolveProgressBoundaryX、clampProgressSeparatorLeft 纯规则
+[OUTPUT]: 导出 DurationBadge（micro 等宽白字 + 媒体遮罩 scrim 圆角 8dp 时长角标，compact 收紧横向内边距）、AppLinearProgress（线性进度条基础组件，默认 surface 场景 trackColor 取 surfaceSunken、progressColor 取 accent、圆形胶囊轨道 AppRadii.pill、默认不绘制分隔带）与 PlaybackProgressBar（续播进度条）及 internal PlaybackProgressBarTotalHeight、shouldDrawTrackOverlay、resolveProgressBoundaryX、clampProgressSeparatorLeft 纯规则
 [POS]: ui/components 的媒体卡片叠加信息组件。首页最近观看/最近播放、目录网格与列表卡片共用，统一角标底色 MediaOverlayTokens.scrim 与 shapes.extraSmall（AppRadii.small 8dp）；主题表面上的线性进度条默认以 surfaceSunken 为轨道、accent 为已播填充，不再使用旧高对比轨道与双色分隔带（保留可选参数与纯规则供调用方兼容）；PlaybackProgressBar 外层为 1dp scrimStrong 深色衬底（总高 PlaybackProgressBarTotalHeight）、内层复用 AppLinearProgress（ProgressHeight 4dp 胶囊形、CardProgressTrack 中性浅灰轨道 + 主题 accent 已播填充），并暴露 progressBarRangeInfo(0..1) 供 TalkBack 播报进度；时长角标底部留出 PlaybackProgressBarTotalHeight + s4 间距避免压住进度条。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -42,14 +42,16 @@ import com.liyifan.oneframe.ui.theme.tabular
 fun DurationBadge(
     durationMs: Long,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
+    val horizontalPadding = if (compact) Spacing.s4 else Spacing.s8
     Box(
         modifier = modifier
             .background(
                 color = MediaOverlayTokens.scrim,
                 shape = RoundedCornerShape(AppRadii.small),
             )
-            .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
+            .padding(horizontal = horizontalPadding, vertical = Spacing.s4),
     ) {
         Text(
             text = formatDuration(durationMs),

@@ -236,7 +236,6 @@ private fun FavoriteRow(
     onHide: () -> Unit,
     stackActions: Boolean,
 ) {
-    val palette = appDesignPalette
     val haptics = LocalAppHaptics.current
     val item = entry.item
     var menuExpanded by remember { mutableStateOf(false) }
@@ -356,15 +355,6 @@ private fun FavoriteRow(
         progressFraction = progress,
         stackActions = stackActions,
         titleAdornment = selectionAdornment,
-        subtitle = {
-            Text(
-                text = favoriteLocationText(entry.locationLabel, entry.isLibraryRoot),
-                style = AppTextStyles.caption,
-                color = palette.textSecondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
         status = {
             WatchStatusBadge(
                 positionMs = item.positionMs,

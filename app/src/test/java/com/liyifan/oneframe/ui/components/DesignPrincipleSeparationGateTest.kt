@@ -108,7 +108,10 @@ class DesignPrincipleSeparationGateTest {
         val updateRaw = rawSource("ui/update/UpdatePrompt.kt")
         val updateBannerStart = updateRaw.indexOf("UpdateGlobalBannerKind")
         assertTrue("UpdatePrompt 仍保留更新横幅", updateBannerStart >= 0)
-        assertTrue("全局更新横幅保留 surfaceElevated 底色容器", updateCode.contains("appColors.surfaceElevated"))
+        assertTrue(
+            "全局更新横幅使用标准静态卡片 surface 底色，使整行 surfaceSunken 进度轨道可见",
+            updateCode.contains("color = appDesignPalette.surface"),
+        )
     }
 
     @Test

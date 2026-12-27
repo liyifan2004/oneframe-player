@@ -410,7 +410,7 @@
     <string name="player_speed_step_increase">提高倍速 0.05×</string>
     <string name="player_speed_reset_one">恢复 1.0×</string>
     <string name="player_settings_speed_preserve_pitch">保持音高</string>
-    <string name="player_settings_speed_preserve_pitch_desc">改变倍速时保持原始音高，关闭后音调随倍速变化</string>
+    <string name="player_settings_speed_preserve_pitch_desc">保持原始音高，关闭后音调随倍速变化</string>
     <string name="player_settings_gesture_step_seek_title">单击后长按逐秒位移</string>
     <string name="player_settings_gesture_step_seek_subtitle">先单击画面再长按，按秒连续快退或快进</string>
     <string name="player_settings_long_press_speed_level">长按倍速档位</string>

@@ -121,8 +121,8 @@ class MediaBadgesTest {
         listOf("ui/components/MediaListRow.kt", "ui/components/tv/TvMediaListRow.kt").forEach { path ->
             val row = codeOf(path)
             assertTrue(
-                "$path 时长角标底部必须让出进度条总高与 4dp 间距避免重叠",
-                row.contains("bottom = PlaybackProgressBarTotalHeight + AppSpacing.tightGap"),
+                "$path 时长角标贴在缩略图右下角，底部仅让出进度条总高与 2dp 间距避免重叠",
+                row.contains("bottom = PlaybackProgressBarTotalHeight + AppComponentTokens.BadgeContentGap"),
             )
         }
     }

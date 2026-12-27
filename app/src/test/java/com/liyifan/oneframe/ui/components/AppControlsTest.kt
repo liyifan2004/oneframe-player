@@ -150,7 +150,7 @@ class AppControlsTest {
         val palette = appDesignPalette(AppThemeMode.LIGHT, AppAccentId.AMBER)
         assertEquals(palette.accent, resolveAppCheckboxFillColor(palette, checked = true, indeterminate = false, enabled = true))
         assertNull(resolveAppCheckboxFillColor(palette, checked = false, indeterminate = false, enabled = true))
-        assertEquals(palette.borderControl, resolveAppCheckboxBorderColor(palette, checked = false, indeterminate = false, enabled = true))
+        assertEquals(palette.textTertiary, resolveAppCheckboxBorderColor(palette, checked = false, indeterminate = false, enabled = true))
         assertNull(resolveAppCheckboxBorderColor(palette, checked = true, indeterminate = false, enabled = true))
         assertEquals(palette.onAccent, resolveAppCheckboxMarkColor(palette, enabled = true))
         assertEquals(palette.textTertiary, resolveAppCheckboxMarkColor(palette, enabled = false))

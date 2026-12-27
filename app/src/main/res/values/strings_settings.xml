@@ -111,7 +111,7 @@
     <string name="settings_gesture_horizontal_title">横向滑动调进度</string>
     <string name="settings_gesture_horizontal_subtitle">在播放画面左右滑动跳转播放进度</string>
     <string name="settings_gesture_double_tap_title">双击快进 / 快退</string>
-    <string name="settings_gesture_double_tap_subtitle">双击画面左右两侧跳转进度，中间双击切换播放暂停</string>
+    <string name="settings_gesture_double_tap_subtitle">双击两侧跳转进度，中间双击播放或暂停</string>
     <string name="settings_gesture_long_press_title">长按临时倍速</string>
     <string name="settings_gesture_long_press_subtitle">长按画面按设定倍速播放，松手恢复原速</string>
     <string name="settings_gesture_haptics_title">触觉反馈</string>

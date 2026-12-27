@@ -254,8 +254,8 @@ class ImportScreenSemanticsTest {
         assertTrue("应找到 CurrentFolderCard", start >= 0 && end > start)
         val body = code.substring(start, end)
         assertTrue(
-            "当前文件夹卡标题使用页面级 title 字阶且选区背景使用 Motion spring",
-            body.contains("style = AppTextStyles.title") &&
+            "当前文件夹卡标题降到 heading 字阶且选区背景使用 Motion spring",
+            body.contains("style = AppTextStyles.heading") &&
                 body.contains("animationSpec = Motion.microSpring<Color>()") &&
                 !body.contains("tween("),
         )

@@ -269,13 +269,14 @@ private fun TvListRowItem(
                         if (durationMs > 0L) {
                             DurationBadge(
                                 durationMs = durationMs,
+                                compact = true,
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .padding(
                                         start = Spacing.s4,
                                         top = Spacing.s4,
                                         end = Spacing.s4,
-                                        bottom = PlaybackProgressBarTotalHeight + AppSpacing.tightGap,
+                                        bottom = PlaybackProgressBarTotalHeight + AppComponentTokens.BadgeContentGap,
                                     ),
                             )
                         }

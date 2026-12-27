@@ -45,7 +45,7 @@
     <string name="about_privacy_no_account_or_tracking">无账号、无广告、无统计上报、无内嵌追踪。</string>
     <string name="about_privacy_network_usage">网络仅用于检查更新、从 GitHub 下载安装包，以及你主动发起的网络媒体播放；不会自动上传本地媒体信息。</string>
     <string name="about_privacy_cloud_backup_disabled">系统云备份已关闭，数据不会随系统备份离开本机。</string>
-    <string name="about_privacy_settings_export">导出设置只在用户主动选择文件后写入本地，不会自动上传任何内容。</string>
+    <string name="about_privacy_settings_export">导出设置仅写入本地，不会自动上传任何内容。</string>
     <string name="about_privacy_library_backup">媒体库备份包含媒体条目标识、播放进度、最近播放时间、收藏、隐藏状态与标签，只在你主动导出时写入本地文件，不包含文件名与路径。</string>
     <string name="about_license_section_title">开源许可</string>
     <string name="about_license_intro">本应用基于以下开源组件构建：</string>

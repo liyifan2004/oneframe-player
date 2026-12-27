@@ -45,7 +45,7 @@
     <string name="about_privacy_no_account_or_tracking">No accounts, no ads, no analytics, no embedded tracking.</string>
     <string name="about_privacy_network_usage">Network access is used only to check for updates, download installers from GitHub, and play network media you start yourself. Local media details are never uploaded automatically.</string>
     <string name="about_privacy_cloud_backup_disabled">System cloud backup is turned off, so your data never leaves this device through system backup.</string>
-    <string name="about_privacy_settings_export">Exported settings are written locally only after the user picks a file. Nothing is uploaded automatically.</string>
+    <string name="about_privacy_settings_export">Exported settings are written to local files only. Nothing is uploaded automatically.</string>
     <string name="about_privacy_library_backup">Media library backups contain media entry identifiers, playback progress, last played times, favorites, hidden state, and tags. They are written to a local file only when you ask, and never include file names or paths.</string>
     <string name="about_license_section_title">Open-source licenses</string>
     <string name="about_license_intro">This app is built with the following open-source components:</string>

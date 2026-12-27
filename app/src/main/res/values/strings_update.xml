@@ -20,6 +20,8 @@
     <string name="update_downloaded_percent">已下载 %1$d%%</string>
     <string name="update_download_progress_description">更新下载进度</string>
     <string name="update_bottom_progress_open_settings">打开软件更新</string>
+    <string name="update_bottom_progress_label">正在下载 %1$d%%</string>
+    <string name="update_banner_dismiss">关闭更新提示</string>
     <string name="update_now_to_version">立即更新到 v%1$s</string>
     <string name="update_offline_mode_effect">离线模式下不会检查更新或下载安装包，关闭后可继续检查更新。</string>
     <string name="update_disable_offline_mode">去关闭离线模式</string>
@@ -111,4 +113,5 @@
     <string name="update_notification_permission_title">通知权限未开启</string>
     <string name="update_notification_permission_message">播放与更新通知共用同一通知权限。未开启时更新仍会继续下载，但下载进度与完成提醒不会显示在通知栏。</string>
     <string name="update_notification_permission_action">开启通知</string>
+    <string name="update_notification_permission_compact">未开启通知，下载进度不会显示在通知栏</string>
 </resources>

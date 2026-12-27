@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、onNodeWithText、assertDoesNotExist）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、domain（AppAccentId、AppAppearance、AppThemeMode）、ui.navigation（CurrentAppRoute、RootTab、RootTabShell、Routes）、ui.settings（CurrentSettingsPage、SettingsPage、SettingsPageRequest）、ui.theme（AppSpacing、AppTextStyles、appDesignPalette）、ui.update（LocalUpdateManager、UpdateBannerCallbacks、UpdateBannerDismissState、UpdatePromptHost、UpdateSettingsCard、UpdateStatusBanner、bannerKey）、ui.components.AppTopBar、update（UpdateDownloadSessionStore、UpdateDownloadSession、UpdateDownloadSessionState、UpdateDownloadFiles、UpdateDownloader、UpdateManager、UpdateReadyPackageVerifier、UpdateGlobalBannerKind、UpdateUiState）、同包 ScreenshotVersionFixture（pinUpdateManagerVersion 把当前版本固定为 0.0.0）与测试替身 CountingReleaseSource/FakeHttpTransport，R.string.settings_section_updates
-[OUTPUT]: 导出 UpdateW20ScreenshotTest（W20 更新体验 golden 截图：提示卡收起后的底栏细进度条下载中/完成 × 浅深、设置软件更新页内更新不弹提示卡 × 浅深、手动与自动取消文案 × 浅深，共 12 张 PNG 到 app/src/test/screenshots）
+[OUTPUT]: 导出 UpdateW20ScreenshotTest（W20 更新体验 golden 截图：提示卡收起后的导航栏上方下载进度卡下载中/完成 × 浅深、设置软件更新页内更新不弹提示卡 × 浅深、设置卡等待 Wi-Fi 两动作并排 × 浅深、手动与自动取消文案 × 浅深，共 14 张 PNG 到 app/src/test/screenshots）
 [POS]: test/ui/screenshots 的 W20 更新体验 Roborazzi 截图回归测试。仅在 Roborazzi record/verify/compare 任务下执行，普通 testDebugUnitTest 经前置假设跳过；使用真实 RootTabShell、UpdateSettingsCard、UpdatePromptHost 与 UpdateStatusBanner 组合验证。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -358,6 +358,69 @@ class UpdateW20ScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(
             filePath = "update_settings_updates_no_prompt_dark_w400dp.png",
+            roborazziOptions = roborazziOptions,
+        )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun overrideManagerState(manager: UpdateManager, transform: (UpdateUiState) -> UpdateUiState) {
+        val stateField = UpdateManager::class.java.getDeclaredField("_state")
+        stateField.isAccessible = true
+        val stateFlow = stateField.get(manager) as kotlinx.coroutines.flow.MutableStateFlow<UpdateUiState>
+        stateFlow.value = transform(stateFlow.value)
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-xhdpi")
+    fun capture_settings_card_waiting_wifi() {
+        val created = createReadyManager()
+        overrideManagerState(created) { state ->
+            state.copy(
+                readyVersionName = null,
+                readyApkPath = null,
+                availableVersionName = "99.0.0",
+                waitingForWifi = true,
+                needsInstallPermission = false,
+                promptSuspended = true,
+            )
+        }
+        var currentAppearance by mutableStateOf(lightAppearance)
+        val settingsRepository = AppSettingsRepository(context.applicationContext)
+        composeRule.setContent {
+            OneFrameTheme(appearance = currentAppearance, fontScale = 1f) {
+                CompositionLocalProvider(
+                    LocalUpdateManager provides created,
+                    LocalAppSettingsRepository provides settingsRepository,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(appDesignPalette.bg),
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            AppTopBar(
+                                title = stringResource(R.string.settings_section_updates),
+                                onBack = null,
+                            )
+                            Box(Modifier.padding(AppSpacing.screenHorizontal)) {
+                                UpdateSettingsCard(created)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("连接 Wi-Fi 后自动下载新版本").assertExists()
+        composeRule.onNodeWithText("使用移动网络下载").assertExists()
+        composeRule.onRoot().captureRoboImage(
+            filePath = "update_settings_card_waiting_light_w400dp.png",
+            roborazziOptions = roborazziOptions,
+        )
+        composeRule.runOnUiThread { currentAppearance = darkAppearance }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = "update_settings_card_waiting_dark_w400dp.png",
             roborazziOptions = roborazziOptions,
         )
     }
