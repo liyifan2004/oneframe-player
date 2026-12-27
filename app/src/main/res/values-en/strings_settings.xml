@@ -111,7 +111,7 @@
     <string name="settings_gesture_horizontal_title">Horizontal swipe to seek</string>
     <string name="settings_gesture_horizontal_subtitle">Swipe left or right on the video to seek</string>
     <string name="settings_gesture_double_tap_title">Double-tap to seek</string>
-    <string name="settings_gesture_double_tap_subtitle">Double-tap the left or right side to seek; double-tap the center to play or pause</string>
+    <string name="settings_gesture_double_tap_subtitle">Double-tap either side to seek; double-tap the center to play or pause</string>
     <string name="settings_gesture_long_press_title">Hold for temporary speed</string>
     <string name="settings_gesture_long_press_subtitle">Hold the video to play at the set speed; release to resume normal speed</string>
     <string name="settings_gesture_haptics_title">Haptic feedback</string>

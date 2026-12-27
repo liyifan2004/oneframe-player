@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.14
+  version: 3.15
 
 palette:
   modes: [system, light, dark, black]
@@ -612,7 +612,7 @@ omitted: []
 | `MediaListRow` | 媒体/文件夹/设置列表行 | 媒体行 / 文件夹行 / 设置项行 / 开关行 | 默认 / 按下 / 选中 / 禁用 | 左右 16dp、上下 12dp，最小高 64dp；缩略图 96×54dp 圆角 `radiusSmall` 8dp；文字与缩略图间距 12dp；标题 `item` 15/500 最多 2 行，副信息 `caption`；行尾图标按钮热区 48dp、视觉 40dp；分隔线 1dp 左右缩进 16dp | `bg` 底、按下 `surfaceSunken`、选中 `accentSoft`；分隔线 `borderHairline`；缩略图无静态描边 | 详情正文用页面段落；空态用 `EmptyState`。 |
 | `AppChoiceChip` | 单选/多选/筛选芯片 | 单选 / 开关筛选 / 标签筛选 | 未选 / 选中 / 禁用 | 热区 48dp、视觉 36dp，最小宽 44dp，左右 12dp，圆角 `radiusSmall` 8dp；文字 `label` 13/500；图标 20dp；芯片间距 8dp | 未选：`surface` 底 + 1dp `borderControl` + `textSecondary`；选中：`accentSoft` 底 + `onAccentSoft` + 1dp `accent`；禁用 `surfaceSunken` + `textTertiary` + `borderHairline` | 长文字选项或 ≥4 项用底部弹层单选列表；纯执行操作不用芯片。 |
 | `AppSwitch` | 布尔开关 | 设置行内 / 独立 | 开 / 关 / 禁用 | 轨道 40×24dp 圆角 `radiusPill`，滑块 20dp，热区 48dp | 开：`accent` 轨道 + `surface` 滑块；关：`surfaceSunken` 轨道 + 1dp `borderControl`；禁用 `textTertiary` | 多选一用分段芯片；立即执行动作不用开关。 |
-| `AppCheckbox` / `AppRadio` | 勾选与单选 | 复选框 / 单选圆点 / 三态 | 未选 / 选中 / 部分 / 禁用 | 图形 20dp，热区 48dp；复选框 `radiusSmall` 8dp，单选 `radiusPill` | 选中 `accent` 填充 + `onAccent` `Check` 20dp；未选 1dp `borderControl` | 单个布尔项用 `AppSwitch`；选项少且需全宽点击用列表行单选。 |
+| `AppCheckbox` / `AppRadio` | 勾选与单选 | 复选框 / 单选圆点 / 三态 | 未选 / 选中 / 部分 / 禁用 | 图形 20dp，热区 48dp；复选框 `radiusSmall` 8dp，单选 `radiusPill` | 选中 `accent` 填充 + `onAccent` `Check` 20dp；未选 1dp `textTertiary`（复选框例外，对三级表面 ≥3:1）；`AppRadio` 未选仍用 `borderControl` | 单个布尔项用 `AppSwitch`；选项少且需全宽点击用列表行单选。 |
 | `AppSlider` / `AppSeekBar` / `AppLinearProgress` | 滑杆与进度条 | 带滑块滑杆 / 进度条 / 常驻细条 / 线性进度 | 默认 / 拖动 / 禁用 | 进度条高 4dp 圆角 `radiusPill`；滑块 16dp 圆形；触摸热区高 48dp；拖动时间气泡用 `caption` | 轨道 `surfaceSunken`；已播 `accent`；缓冲 `borderControl`；滑块 `accent` + 2dp `surface` 边；下载进度不覆盖颜色 | 精确数值输入用步进按钮 + 数字；多档离散用芯片或弹层；无进度数据用 `AppSpinner`。 |
 | `AppBottomSheet` | 底部弹层 | 设置面板 / 选择列表 / 详情 | 展开 / 关闭中 | 顶角 `radiusSheet` 24dp；左右 20dp、底部 24dp + 导航栏安全区；拖柄 32×4dp；最大高 90% 屏高 | `surface` 底；`scrim` 遮罩；拖柄 `borderControl`；无投影 | 仅确认用 `AppConfirmSheet`；必须输入表单且屏幕空间不足用 `AppAlertDialog`。 |
 | `AppConfirmSheet` | 确认弹层 | 普通确认 / 破坏确认 | 确认中（防重复） | 同底部弹层；标题 `heading` 17/600；正文 `body` 15/400 `textSecondary`；按钮高 44dp，间距 8dp，纵向全宽或横向等宽 | 确认用 `primary` 或 `danger`；取消用 `ghost`/`secondary`；默认焦点在取消；可下滑关闭 | 可逆操作不用它（直接执行给撤销提示）；设置选择不用它。 |
@@ -675,7 +675,7 @@ omitted: []
 
 ## 16. 速查卡（一页）
 - **主题**：4 模式（跟随系统 / 浅色 / 深色 / 纯黑）× 3 强调色（琥珀默认 / 墨绿 / 莓红）；无蓝、无 success 色。
-- **颜色**：`bg` → `surface` → `surfaceSunken` 三层；1dp 控件描边 `borderControl` 是发丝，与 `borderHairline` 同值；弹层只用 `scrim` 不投影。
+- **颜色**：`bg` → `surface` → `surfaceSunken` 三层；1dp 控件描边 `borderControl` 是发丝，与 `borderHairline` 同值（未勾选复选框例外，用 `textTertiary` 达 ≥3:1）；弹层只用 `scrim` 不投影。
 - **字阶**：11 / 13 / 15 / 17 / 22 / 28；行高 ×1.35；八角色：display 28/600 · title 22/600 · heading 17/600 · item 15/500 · body 15/400 · caption 13/400 · label 13/500 · micro 11/500。
 - **层级**：分组标题 17/600 白 > 条目标题 15/500 白 > 说明 13/400 灰。
 - **形状**：小 8 · 控件 12 · 卡片 16 · 弹层顶角 24 · 按钮（含主操作）12dp；开关/进度条/导航选中胶囊全圆角；图标按钮热区 48dp、视觉 40dp。
@@ -702,10 +702,13 @@ omitted: []
 | 10 | 组件尺寸 | 全部采纳（按钮 44dp、输入 48dp、顶栏 56dp、芯片 36dp、卡片内边距 16dp、列表缩略图 96×54dp 等）。 |
 | 12 | 播放设置去重 | 音轨与字幕、定时停止、播放队列只保留底部控制条入口，播放设置删除这三项。理由：底栏已有入口；播放界面做减法；面板保持单层。亮度改为面板内联滑杆，不属于去重。 |
 | 13 | P2a 一致性批次 | 按钮（含旧主按钮）圆角统一 `radiusControl` 12dp；文件夹卡、子文件夹卡与媒体卡一律无描边并用 `surface` 底色（可点击 `AppCard` 保留 1dp 边界，播放器设置面板基线不变），全局提示条 `AppNoticeHost` 去描边，描边只留给可点击/可输入控件与锚定菜单/气泡弱边界；文字按钮与状态标签改用 `textSecondary`，首页与历史「清空」统一 Ghost 文字按钮 + 确认；顶栏图标统一 1.5dp Lucide 描边源；目录媒体网格卡 ⋮ 移回封面右上角；外观页「视频」胶囊改中性描边 + `textSecondary`、预览卡「播放」改 `surfaceSunken` 中性实底、未选中强调色色卡样张强调色彩度保持 40%；底部导航按压覆盖层改中性灰（`textPrimary` 10%）、选中指示改图标背后 `surfaceSunken` 胶囊（高 32dp、底栏宽 64dp、侧栏宽 56dp、距底 ≥16dp）、页签图标统一 outline 填充策略。 |
+| 14 | P2b 一致性批次 | 未勾选复选框描边改用 `textTertiary`（对 `bg`/`surface`/`surfaceSunken` ≥3:1，作为控件发丝描边规则的单点例外，其余控件仍用 `borderControl`）；更新横幅使用 `surface` 底 + 整行 `surfaceSunken` 轨道进度条、主操作 `AppButton` Primary、每态右上角关闭入口、下载态百分比与取消同行左右分布；导航栏上方下载进度卡以 `surface` 卡 + `borderHairline` 边界 + 整行轨道与「正在下载 N%」承载，完成或取消后按设计消失并由顶部就绪横幅接管；关于页拆为版本更新卡与通知权限卡（间距 12dp），权限入口压成一行提示 + `textSecondary` 文字按钮，两卡总高不超过屏幕四分之一；导入页当前文件夹卡标题用 `item` 15/500 低于区块标题；顶部队列菜单触发图标与全局提示动作文字改中性（筛选/搜索激活态仍用强调色）；目录网格卡更多按钮统一衬 `scrim` 60% 黑圆底；列表缩略图占位类型图标左对齐让开右下角紧凑时长角标。 |
+
 
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.15 | active | P2b 一致性批次：复选框未选描边改 `textTertiary` 达 ≥3:1；更新横幅改 `surface` 底 + 整行进度轨道 + 主操作实底 + 每态关闭入口 + 等待态两动作并排 + 下载态百分比与取消同行；底部下载进度卡抬到导航栏上方并以 `surface` 卡底 + `borderHairline` 边界承载可见整行轨道与「正在下载 N%」文案（完成或取消后消失，由顶部就绪横幅接管）；收藏行删去与分组标题重复的位置副标题；导入卡标题用 `item` 15/500 且复选框与标题行顶部对齐；孤字孤词四处文案与断行保护修正；关于页拆为版本更新卡与通知权限卡（间距 12dp）并压缩到屏高四分之一内；提示动作文字改 `textPrimary` 中性、网格卡更多按钮衬 60% 黑 `scrim` 圆底、列表时长角标紧凑贴右下角且占位类型图标左对齐零重叠、顶栏队列菜单图标改中性。 |
 | 3.14 | active | P2a 一致性批次：按钮（含主操作）圆角统一 12dp；文件夹卡、子文件夹卡、媒体卡与全局提示条去描边统一 `surface` 底色，可点击 `AppCard` 保留原 1dp 边界；文字按钮与状态标签改 `textSecondary`，两处「清空」统一中性文字按钮 + 确认；顶栏图标统一 1.5dp Lucide 描边源；目录网格卡 ⋮ 移回封面右上角；外观页「视频」胶囊中性化、预览卡「播放」改中性实底、未选中色卡去饱和；底部导航按压中性灰、选中指示改图标背后 `surfaceSunken` 胶囊（距底 ≥16dp）、页签图标统一 outline 填充策略。 |
 | 3.13 | active | P1 验收打回二次整改：常驻细进度条未播轨道提亮至 `ProgressCollapsedTrack` 白 38%、新增缓冲段 `ProgressCollapsedBuffered` 白 72%，在纯黑与 #0F0E0D 暗画面上均 ≥3:1 且已播 > 缓冲 > 未播；音轨字幕弹层可继续滚动时底部叠 32dp surface 渐隐提示。 |
 | 3.12 | active | P1 审计整改：卡片封面进度条轨道改 `CardProgressTrack` 并叠 1dp `scrimStrong` 深色衬底、已播段改主题 `accent`，时长角标底部让出进度条总高避免重叠；播放器顶部呼出遮罩改 `scrimStrong` 起点 144dp 渐变（亮画面图标 ≥3:1）；常驻细条轨道改 `ProgressCollapsedTrack` 12% 白；音轨字幕弹层改限高卡片、滚动内容区与固定「完成」按钮。 |

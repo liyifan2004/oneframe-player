@@ -410,7 +410,7 @@
     <string name="player_speed_step_increase">Increase speed by 0.05×</string>
     <string name="player_speed_reset_one">Reset to 1.0×</string>
     <string name="player_settings_speed_preserve_pitch">Preserve pitch</string>
-    <string name="player_settings_speed_preserve_pitch_desc">Keep the original pitch when changing speed; turn off to let pitch follow speed</string>
+    <string name="player_settings_speed_preserve_pitch_desc">Keep original pitch; turn off to let pitch follow speed</string>
     <string name="player_settings_gesture_step_seek_title">Press and hold after tap to step seek</string>
     <string name="player_settings_gesture_step_seek_subtitle">Tap the video then press and hold to rewind or fast-forward second by second</string>
     <string name="player_settings_long_press_speed_level">Hold speed level</string>

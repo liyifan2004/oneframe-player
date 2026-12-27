@@ -9,7 +9,7 @@ members:
   QueueSheetScreenshotTest.kt: Roborazzi + Robolectric 队列面板 golden 截图回归（长队列/短队列/空队列 × 浅色/深色 × 竖屏 w400dp 与横屏 w800dp_land 共 12 张，另含真实长按拖动三态拿起/拖动中/落下后 × 浅色/深色 × 竖屏 w400dp 共 6 张，输出 90% 最大高度 surface 弹层舞台中的 QueueSheetContent）
   PlayerSettingsScreenshotTest.kt: Roborazzi + Robolectric 播放设置面板 golden 截图回归（浅色/深色 × 顶部、常驻显示分区与快退/快进步长分区共 6 张，竖屏 w400dp）
   UndoFeedbackScreenshotTest.kt: Roborazzi + Robolectric B4 撤销提示 golden 截图回归（真实 TagsRoute 删除标签后撤销提示与 HiddenMediaScreen 全部恢复后撤销提示 × 浅色/深色共 4 张，叠加真实 AppNoticeHost 与真实撤销摘要文案）
-  UpdateW20ScreenshotTest.kt: Roborazzi + Robolectric W20 更新体验 golden 截图回归（横幅收起后底栏细下载进度条下载中/完成 × 浅深、设置软件更新页内更新不弹提示卡 × 浅深、手动与自动取消文案 × 浅深共 12 张，使用真实 RootTabShell/UpdateSettingsCard/UpdatePromptHost/UpdateStatusBanner，当前版本经 ScreenshotVersionFixture 固定为 0.0.0）
+  UpdateW20ScreenshotTest.kt: Roborazzi + Robolectric W20 更新体验 golden 截图回归（横幅收起后导航栏上方下载进度卡下载中/完成 × 浅深、设置软件更新页内更新不弹提示卡 × 浅深、设置卡等待 Wi-Fi 两动作并排 × 浅深、手动与自动取消文案 × 浅深共 14 张，使用真实 RootTabShell/UpdateSettingsCard/UpdatePromptHost/UpdateStatusBanner，当前版本经 ScreenshotVersionFixture 固定为 0.0.0）
   SettingsOverviewScreenshotTest.kt: Roborazzi + Robolectric 设置概览外观矩阵 golden 截图回归（浅色/深色 × 琥珀/墨绿/莓红共 6 张 w400dp，渲染真实 SettingsOverviewPreviewContent，验证中性入口图标与三组分组结构）
   PlaybackHistoryScreenshotTest.kt: Roborazzi + Robolectric D1 播放记录详情 golden 截图回归（有记录/空态 × 浅深 4 张、目录更多菜单入口与播放设置媒体信息入口各浅深 2 张，固定 Asia/Shanghai 时区与固定时间戳，共 8 张输出到 app/src/test/screenshots）
   NaturalSortScreenshotTest.kt: Roborazzi + Robolectric F-33 自然排序（数字）golden 截图回归（真实 AppSortMenu 展开态与经 MediaBrowsePolicy.compareMedia(NATURAL_DIGITS) 排序的真实 FolderListContent 列表，浅色/深色 w400dp 共 4 张）

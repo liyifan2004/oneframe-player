@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Foundation（Image/background/border/clip）、Animation、Material3（Icon、MaterialTheme）、android.graphics.Bitmap；依赖 data.ThumbnailStore、domain.MediaType、ui.theme（AppIconSize、AppComponentTokens、AppIcons、Motion、appDesignPalette）与同包 MediaPlaceholderCover
 [OUTPUT]: 导出 LocalThumbnailStore（CompositionLocal）与 MediaThumbnail 可组合函数（shape 为 null 时取 AppRadii.card 圆角，iconSize 默认 AppIconSize.nav 24dp，showBorder 默认 false 控制可选 1dp borderHairline 描边，showPlaceholderIcon 控制占位类型图标）
-[POS]: ui/components 的缩略图展示组件。首页封面拼图、最近播放卡片、目录媒体卡片与播放器音频封面共用它；加载中占位为 surfaceSunken + 24dp textTertiary 类型图标，加载完成按 Motion.short 淡入真实画面，加载失败无画面时回落到按当前主题模式取色的中性灰阶生成封面 MediaPlaceholderCover；默认不绘制静态描边。
+[POS]: ui/components 的缩略图展示组件。首页封面拼图、最近播放卡片、目录媒体卡片与播放器音频封面共用它；加载中占位为 surfaceSunken + 24dp textTertiary 类型图标，加载完成按 Motion.short 淡入真实画面，加载失败无画面时回落到按当前主题模式取色的中性灰阶生成封面 MediaPlaceholderCover；默认不绘制静态描边，MediaThumbnailIconPlacement 默认居中零内边距，供列表小缩略图把类型图标左移让开右下角时长角标。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -45,6 +47,17 @@ val LocalThumbnailStore = staticCompositionLocalOf<ThumbnailStore> {
     error("LocalThumbnailStore 未提供：请在 MainActivity 注入 AppContainer.thumbnailStore")
 }
 
+data class MediaThumbnailIconPlacement(
+    val alignment: Alignment = Alignment.Center,
+    val padding: PaddingValues = PaddingValues(),
+)
+
+private data class ThumbnailPlaceholderSpec(
+    val iconSize: Dp,
+    val iconAlignment: Alignment,
+    val iconPadding: PaddingValues,
+)
+
 @Composable
 fun MediaThumbnail(
     uri: String,
@@ -55,6 +68,7 @@ fun MediaThumbnail(
     iconSize: Dp = AppIconSize.nav,
     showBorder: Boolean = false,
     showPlaceholderIcon: Boolean = true,
+    iconPlacement: MediaThumbnailIconPlacement = MediaThumbnailIconPlacement(),
 ) {
     val palette = appDesignPalette
     val resolvedShape = shape ?: RoundedCornerShape(AppRadii.card)
@@ -89,11 +103,11 @@ fun MediaThumbnail(
         val imageBitmap = bitmap?.asImageBitmap()
         if (imageBitmap == null) {
             MediaThumbnailPlaceholder(
-                uri = uri,
-                typeIcon = typeIcon,
-                iconSize = iconSize,
-                showPlaceholderIcon = showPlaceholderIcon,
-                loadCompleted = loadCompleted,
+                uri,
+                typeIcon,
+                ThumbnailPlaceholderSpec(iconSize, iconPlacement.alignment, iconPlacement.padding),
+                showPlaceholderIcon,
+                loadCompleted,
             )
         }
         val imageAlpha = animateFloatAsState(
@@ -118,7 +132,7 @@ fun MediaThumbnail(
 private fun BoxScope.MediaThumbnailPlaceholder(
     uri: String,
     typeIcon: ImageVector,
-    iconSize: Dp,
+    spec: ThumbnailPlaceholderSpec,
     showPlaceholderIcon: Boolean,
     loadCompleted: Boolean,
 ) {
@@ -127,15 +141,21 @@ private fun BoxScope.MediaThumbnailPlaceholder(
             seed = uri,
             icon = typeIcon,
             modifier = Modifier.matchParentSize(),
-            iconSize = iconSize,
-            showIcon = showPlaceholderIcon,
+            iconSize = spec.iconSize,
+            showIcon = false,
         )
-    } else if (showPlaceholderIcon) {
-        Icon(
-            imageVector = typeIcon,
-            contentDescription = null,
-            tint = appDesignPalette.textTertiary,
-            modifier = Modifier.size(iconSize),
-        )
+    }
+    if (showPlaceholderIcon) {
+        Box(
+            modifier = Modifier.matchParentSize().padding(spec.iconPadding),
+            contentAlignment = spec.iconAlignment,
+        ) {
+            Icon(
+                imageVector = typeIcon,
+                contentDescription = null,
+                tint = appDesignPalette.textTertiary,
+                modifier = Modifier.size(spec.iconSize),
+            )
+        }
     }
 }

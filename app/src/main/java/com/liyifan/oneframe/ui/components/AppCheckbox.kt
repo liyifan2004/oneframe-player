@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、border、BorderStroke、interaction.MutableInteractionSource、collectIsPressedAsState、selection.triStateToggleable、layout.Box/size）、animation.core.animateFloatAsState、Material3.Icon、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color/Shape/graphicsLayer、semantics.Role/contentDescription/semantics、state.ToggleableState）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppRadii、Motion、appDesignPalette、rememberAppFocusIndication）与同包（LocalAppHaptics、HapticTier）
-[OUTPUT]: 导出 AppCheckboxOptions(enabled, indeterminate, contentDescription) 与 AppCheckbox(checked, onCheckedChange, modifier, options) 自绘复选框（图形 20dp radiusSmall 8dp、热区 48dp、选中 accent 填充 + onAccent Check 20dp、未选 1dp borderControl、三态、SELECT 触觉）与 internal 纯规则 resolveAppCheckboxFillColor、resolveAppCheckboxBorderColor、resolveAppCheckboxMarkColor
+[OUTPUT]: 导出 AppCheckboxOptions(enabled, indeterminate, contentDescription) 与 AppCheckbox(checked, onCheckedChange, modifier, options) 自绘复选框（图形 20dp radiusSmall 8dp、热区 48dp、选中 accent 填充 + onAccent Check 20dp、未选 1dp textTertiary 描边（对 surface ≥3:1）、三态、SELECT 触觉）与 internal 纯规则 resolveAppCheckboxFillColor、resolveAppCheckboxBorderColor、resolveAppCheckboxMarkColor
 [POS]: ui/components 的新设计复选框唯一实现。使用 triStateToggleable 暴露 ToggleableState 语义（On/Off/Indeterminate）与 Role.Checkbox，不使用 M3 Checkbox 外观，按压 0.98、焦点环 radiusSmall、无 ripple 不投影。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -74,7 +74,7 @@ internal fun resolveAppCheckboxBorderColor(
     enabled: Boolean,
 ): Color? = when {
     checked || indeterminate -> null
-    enabled -> palette.borderControl
+    enabled -> palette.textTertiary
     else -> palette.borderHairline
 }
 

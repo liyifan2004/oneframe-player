@@ -54,7 +54,7 @@ class UpdateBannerSwipeInteractionTest {
     )
 
     @Test
-    fun banner_has_no_close_icon_and_cancel_text_button_only_cancels() {
+    fun banner_close_button_dismisses_and_cancel_text_button_only_cancels() {
         var dismissCount = 0
         var cancelCount = 0
         val manualDownloadingState = downloadingState.copy(downloadUserInitiated = true)
@@ -79,13 +79,18 @@ class UpdateBannerSwipeInteractionTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("取消下载").assertExists()
-        composeRule.onNodeWithContentDescription("关闭更新提示").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("关闭更新提示").assertExists()
         composeRule.onNodeWithContentDescription("取消自动下载").assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription("关闭更新提示").performClick()
+        composeRule.waitForIdle()
+        assertEquals("点击关闭入口只触发收起回调", 1, dismissCount)
+        assertEquals("点击关闭入口不触发取消下载", 0, cancelCount)
 
         composeRule.onNodeWithText("取消下载").performClick()
         composeRule.waitForIdle()
         assertEquals("点击「取消下载」只触发取消下载回调", 1, cancelCount)
-        assertEquals("点击「取消下载」不触发收起回调", 0, dismissCount)
+        assertEquals("点击「取消下载」不触发收起回调", 1, dismissCount)
     }
 
     @Test

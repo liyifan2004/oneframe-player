@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、FlowRow、background、clickable、toggleable、selection、semantics、LocalIndication）、animation（animateColorAsState、fadeIn/fadeOut、slideInVertically/slideOutVertically、EnterTransition/ExitTransition）、Material3（Icon、Surface、Text）、runtime（Composable、CompositionLocalProvider、getValue、remember）、LocalLayoutDirection、LocalDensity、ui.res.stringResource 与 R.string/R.plurals 导入页资源；依赖 ui.components（AppCheckbox、AppCheckboxOptions、AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppStatusBanner、AppStatusBannerOptions、AppStatusBannerTone、AppTextButton、LocalAppHaptics、HapticTier、appFocusRing）、ui.formatDuration、ui.theme（appDesignPalette、AppRadii、AppComponentTokens、AppIconSize、AppIcons、AppSize、AppSpacing、AppTextStyles、AppList、Motion、Spacing、rememberAppFocusIndicationForShape、tabular）；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
-[OUTPUT]: 提供 rememberImportEnterTransition/rememberImportExitTransition（Motion.Enter / Motion.Exit 淡入 + 位移预设）、ImportBottomBarState/ImportBottomBarActions 与 ImportBottomBar（单行已选摘要、管理入口、导入进度条与取消按钮、错误状态条）、LimitedAccessBanner（AppStatusBanner 警告档 + 主操作「选择更多视频」与次级「去设置」）、GroupedRowContainer、CurrentFolderCard（页面级标题 title 22/600、统一元信息 caption 与 SELECT 触觉）、FolderNodeRow（AppCheckbox 勾选、item 标题、caption 说明与可选路径标签、TAP 触觉）、DirectMediaRow（item 标题与 caption 时长）、ImportedFolderMarkerLabel（micro 标记，统一 textSecondary 前景）；提供内部纯函数 shouldShowImportBottomBar、shouldShowImportTopBarRefresh、folderSelectionStateDescription、importedFolderStatus、normalizeImportedFolderPaths 与 selectedFolderRelativeLabel 供单元测试
-[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn、底栏与底部弹层调用这些组件；层级统一为当前文件夹 title 22/600、子文件夹与直属媒体 item 15/500、说明与计数 caption 13/400；状态提示统一复用 W0 AppStatusBanner（错误 Error 档、权限受限 Warning 档）；底栏管理入口、权限横幅「去设置」与已导入标记统一使用 textSecondary 前景；所有背景过渡用 Motion.microSpring<Color>()、进出过渡用 Motion.Enter/Motion.Exit 预设与 Motion.shortSpring<IntOffset>()/Motion.microSpring<IntOffset>() 位移规格；Custom toggleable 与 clickable 接入 LocalAppHaptics 语义挡位（SELECT / TAP），W0 组件自带触觉不重复添加；图标只用 AppIconSize 四档语义尺寸。
+[OUTPUT]: 提供 rememberImportEnterTransition/rememberImportExitTransition（Motion.Enter / Motion.Exit 淡入 + 位移预设）、ImportBottomBarState/ImportBottomBarActions 与 ImportBottomBar（单行已选摘要、管理入口、导入进度条与取消按钮、错误状态条）、LimitedAccessBanner（AppStatusBanner 警告档 + 主操作「选择更多视频」与次级「去设置」）、GroupedRowContainer、CurrentFolderCard（卡片标题 item 15/500、统一元信息 caption、复选框与标题行顶部对齐与 SELECT 触觉）、FolderNodeRow（AppCheckbox 勾选、item 标题、caption 说明与可选路径标签、TAP 触觉）、DirectMediaRow（item 标题与 caption 时长）、ImportedFolderMarkerLabel（micro 标记，统一 textSecondary 前景）；提供内部纯函数 shouldShowImportBottomBar、shouldShowImportTopBarRefresh、folderSelectionStateDescription、importedFolderStatus、normalizeImportedFolderPaths 与 selectedFolderRelativeLabel 供单元测试
+[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn、底栏与底部弹层调用这些组件；层级统一为页面标题与区块标题 heading 17/600、当前文件夹标题、子文件夹与直属媒体 item 15/500、说明与计数 caption 13/400；状态提示统一复用 W0 AppStatusBanner（错误 Error 档、权限受限 Warning 档）；底栏管理入口、权限横幅「去设置」与已导入标记统一使用 textSecondary 前景；所有背景过渡用 Motion.microSpring<Color>()、进出过渡用 Motion.Enter/Motion.Exit 预设与 Motion.shortSpring<IntOffset>()/Motion.microSpring<IntOffset>() 位移规格；Custom toggleable 与 clickable 接入 LocalAppHaptics 语义挡位（SELECT / TAP），W0 组件自带触觉不重复添加；图标只用 AppIconSize 四档语义尺寸。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -571,17 +572,18 @@ internal fun CurrentFolderCard(
                         },
                     )
                     .padding(start = Spacing.s4, end = Spacing.s16, top = Spacing.s12, bottom = Spacing.s12),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
             ) {
                 AppCheckbox(
                     checked = checked,
                     onCheckedChange = { onToggleSelection() },
+                    modifier = Modifier.offset(y = -AppComponentTokens.CheckboxTitleAlignOffset),
                     options = AppCheckboxOptions(enabled = selectionEnabled),
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.import_current_folder_format, node.name),
-                        style = AppTextStyles.title,
+                        style = AppTextStyles.item,
                         color = primaryColor,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -667,7 +669,7 @@ internal fun FolderNodeRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(backgroundColor),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
         AppCheckbox(
             checked = checked,

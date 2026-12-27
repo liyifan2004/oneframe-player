@@ -131,11 +131,11 @@ class FolderMetaAndActionGateTest {
                 !grid.contains("Spacer(Modifier.height(AppComponentTokens.TouchTarget))"),
         )
         assertTrue(
-            "视频封面更多按钮衬 scrimSoft 圆底并取 overlayTextPrimary 图标色，非视频取 textSecondary",
-            grid.contains("MediaOverlayTokens.scrimSoft") &&
+            "网格卡更多按钮不论视频或音频统一衬 60% 黑 scrim 圆底并取 overlayTextPrimary 图标色",
+            grid.contains("MediaOverlayTokens.scrim)") &&
                 grid.contains("MediaOverlayTokens.OverlayTextPrimary") &&
-                grid.contains("tint = appDesignPalette.textSecondary") &&
-                grid.contains("val hasCover = item.mediaType == MediaType.VIDEO"),
+                !grid.contains("MediaOverlayTokens.scrimSoft") &&
+                !grid.contains("val hasCover"),
         )
     }
 

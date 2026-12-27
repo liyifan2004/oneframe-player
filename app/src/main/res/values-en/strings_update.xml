@@ -20,6 +20,8 @@
     <string name="update_downloaded_percent">Downloaded %1$d%%</string>
     <string name="update_download_progress_description">Update download progress</string>
     <string name="update_bottom_progress_open_settings">Open software update</string>
+    <string name="update_bottom_progress_label">Downloading %1$d%%</string>
+    <string name="update_banner_dismiss">Dismiss update banner</string>
     <string name="update_now_to_version">Update now to v%1$s</string>
     <string name="update_offline_mode_effect">Offline mode stops update checks and downloads. Turn it off to check for updates.</string>
     <string name="update_disable_offline_mode">Turn off offline mode</string>
@@ -111,4 +113,5 @@
     <string name="update_notification_permission_title">Notifications are off</string>
     <string name="update_notification_permission_message">Playback and update notifications share one notification permission. Updates still download without it, but download progress and completion reminders won\'t appear in the notification shade.</string>
     <string name="update_notification_permission_action">Turn on notifications</string>
+    <string name="update_notification_permission_compact">Notifications are off; download progress won\'t appear in the notification shade</string>
 </resources>

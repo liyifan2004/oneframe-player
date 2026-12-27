@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（layout）、Material3（Box/HorizontalDivider/Icon/Text）、runtime（mutableStateOf/remember/getValue/setValue）、ui.graphics.vector.ImageVector、semantics（stateDescription）、ui.focus（FocusRequester/focusRequester）、ui.theme（AppComponentTokens、AppIconSize、AppIcons? 无、AppTextStyles、Spacing、appDesignPalette）；菜单容器与菜单项复用同包 AppDropdownMenu/AppDropdownMenuItem，触发按钮复用同包 AppFocusIconButton
 [OUTPUT]: 导出 AppPlayQueueMenuItem（标签、图标、回调、可选 stateDescription、启用态与破坏性着色）与 AppPlayQueueMenu（触发图标按钮、状态描述、可选 visible/外部 triggerFocusRequester 与按组分隔的菜单项列表）
-[POS]: ui/components 的共享播放队列菜单。目录与收藏顶栏唯一播放/导出/导入/清除菜单实现：48dp 强调色图标触发按钮（24dp 图标、长按说明 tooltip）以 stateDescription 播报当前可见条数，AppDropdownMenu 按组渲染 AppDropdownMenuItem（44dp 项、20dp 图标、body 文字、可选 stateDescription、禁用态 textTertiary 与破坏项 danger），组间以 borderHairline 发丝分隔线分区，关闭后经 returnFocusRequester 把焦点归还触发按钮；全部文案与复数描述由调用方按页面资源传入，只接受状态与回调，不持有业务状态。
+[POS]: ui/components 的共享播放队列菜单。目录与收藏顶栏唯一播放/导出/导入/清除菜单实现：48dp 中性 textSecondary 图标触发按钮（24dp 图标、长按说明 tooltip）以 stateDescription 播报当前可见条数，AppDropdownMenu 按组渲染 AppDropdownMenuItem（44dp 项、20dp 图标、body 文字、可选 stateDescription、禁用态 textTertiary 与破坏项 danger），组间以 borderHairline 发丝分隔线分区，关闭后经 returnFocusRequester 把焦点归还触发按钮；全部文案与复数描述由调用方按页面资源传入，只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -69,7 +69,7 @@ internal fun AppPlayQueueMenu(
             Icon(
                 imageVector = triggerIcon,
                 contentDescription = triggerContentDescription,
-                tint = palette.accent,
+                tint = palette.textSecondary,
                 modifier = Modifier.size(AppIconSize.nav),
             )
         }

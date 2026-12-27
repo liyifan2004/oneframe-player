@@ -363,7 +363,7 @@ private fun NoticeActionButton(
         Text(
             text = label,
             style = AppTextStyles.label,
-            color = palette.accent,
+            color = palette.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

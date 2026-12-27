@@ -127,7 +127,7 @@ class UpdateBannerSwipePolicyTest {
     }
 
     @Test
-    fun host_swipe_path_never_cancels_download_and_no_close_icon_remains() {
+    fun host_swipe_and_close_paths_never_cancel_download() {
         val update = codeOf("ui/update/UpdatePrompt.kt")
         val hostStart = update.indexOf("fun UpdateStatusBannerHost(")
         val hostEnd = update.indexOf("internal fun isUpdateBannerVisible(")
@@ -147,12 +147,13 @@ class UpdateBannerSwipePolicyTest {
                 dismissBlock.contains("clearTransientError()"),
         )
         assertTrue(
-            "横幅只把 onDismiss 交给滑动容器，取消下载只绑定文字按钮回调",
+            "横幅每态右上角提供明确关闭入口，关闭与滑动都只走 onDismiss，取消下载只绑定文字按钮回调",
             update.contains("dragKey = presentation.dragKey") &&
                 update.contains("onSwipeDismiss = callbacks.onDismiss") &&
-                update.contains("onClick = view.onCancelAutoDownload") &&
-                !update.contains("AppIcons.Close") &&
-                !update.contains("AppFocusIconButton"),
+                update.contains("AppIcons.Close") &&
+                update.contains("R.string.update_banner_dismiss") &&
+                update.contains("onClick = view.onDismiss") &&
+                update.contains("onClick = view.onCancelAutoDownload"),
         )
     }
 }

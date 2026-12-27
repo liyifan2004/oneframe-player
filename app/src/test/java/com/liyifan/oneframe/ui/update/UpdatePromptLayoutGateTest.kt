@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Compose ui.unit.dp、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/update/UpdatePrompt.kt 源码与 ui/theme/Spacing.kt
-[OUTPUT]: 导出 UpdatePromptLayoutGateTest（更新就绪弹层经 AppBottomSheet 承载并声明 paneTitle、主操作/稍后/忽略按钮变体与忽略/稍后 FlowRow 换行门禁、等待 Wi-Fi 两个全宽按钮间距 ≥8dp 门禁、横幅操作 FlowRow 纵向间距 8dp 门禁、横幅动态顶栏遮挡与字体倍率搜索框避让状态接线门禁，3 个用例）
+[OUTPUT]: 导出 UpdatePromptLayoutGateTest（更新就绪弹层经 AppBottomSheet 承载并声明 paneTitle、主操作/稍后/忽略按钮变体与忽略/稍后 FlowRow 换行门禁、设置卡等待 Wi-Fi 两动作并排一行门禁、横幅每态关闭入口与主操作强调实底、整行轨道进度条、三向滑动收起接线、横幅动态顶栏遮挡与字体倍率搜索框避让状态接线门禁，3 个用例）
 [POS]: test/ui/update 的更新弹层与横幅大字号布局门禁。锁定 200% 字体或窄屏下按钮可读可点，全宽按钮之间保持 8dp 控件间距，横幅按 AppTopBarObstruction 动态状态与字体倍率避让顶栏附加内容与搜索框。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -70,13 +70,16 @@ class UpdatePromptLayoutGateTest {
         )
         val waiting = block(
             code,
-            "else if (state.waitingForWifi) {",
-            "else if (canCancelAutoDownload(state)) {",
+            "private fun UpdateSettingsWaitingWifiAction(",
+            "private fun UpdateSettingsCheckUpdatesAction(",
         )
-        assertEquals(
-            "等待 Wi-Fi 区块两个全宽按钮前后都必须使用 8dp 控件间距",
-            2,
-            Regex("""Spacer\(Modifier\.height\(AppSpacing\.controlGap\)\)""").findAll(waiting).count(),
+        assertTrue(
+            "等待 Wi-Fi 区块两个动作并排一行，主操作强调实底、取消为次按钮，间距 8dp",
+            waiting.contains("Row(") &&
+                waiting.contains("horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
+                waiting.contains("AppPrimaryButton(") &&
+                waiting.contains("AppSecondaryButton(") &&
+                Regex("""Modifier\s*\.weight\(1f\)""").findAll(waiting).count() >= 2,
         )
         assertFalse(
             "等待 Wi-Fi 区块不得保留 4dp tightGap 挤在按钮之间",
@@ -85,18 +88,34 @@ class UpdatePromptLayoutGateTest {
     }
 
     @Test
-    fun banner_has_no_close_icon_uses_text_cancel_and_swipe_dismiss() {
+    fun banner_has_explicit_close_primary_action_and_full_width_progress_track() {
         val code = code()
-        assertFalse(
-            "横幅不得再渲染右上角关闭图标",
-            code.contains("AppIcons.Close") || code.contains("AppFocusIconButton"),
+        assertBannerCloseEntry(code)
+        assertBannerCancelEntry(code)
+        assertBannerSwipeDismiss(code)
+        assertBannerPrimaryAction(code)
+        assertBannerFullWidthProgressTrack(code)
+    }
+
+    private fun assertBannerCloseEntry(code: String) {
+        assertTrue(
+            "横幅每态右上角提供明确关闭入口，关闭只触发 onDismiss",
+            code.contains("AppIcons.Close") &&
+                code.contains("R.string.update_banner_dismiss") &&
+                code.contains("onClick = view.onDismiss"),
         )
+    }
+
+    private fun assertBannerCancelEntry(code: String) {
         assertTrue(
             "下载与等待 Wi-Fi 时以明确文字按钮「取消下载」提供取消操作",
             code.contains("showCancelDownload") &&
                 code.contains("R.string.update_banner_cancel_download") &&
                 code.contains("onCancelAutoDownload"),
         )
+    }
+
+    private fun assertBannerSwipeDismiss(code: String) {
         assertTrue(
             "横幅支持左、右、上滑动收起，滑动收起只调用 onDismiss 而不触发取消下载",
             code.contains("detectDragGestures(") &&
@@ -105,12 +124,26 @@ class UpdatePromptLayoutGateTest {
                 code.contains("dragKey = presentation.dragKey") &&
                 code.contains("onSwipeDismiss = callbacks.onDismiss"),
         )
+    }
+
+    private fun assertBannerPrimaryAction(code: String) {
         assertTrue(
-            "进度条与百分比在同一行，百分比不再挤占消息文本行",
-            code.contains("AppLinearProgress(") &&
-                code.contains("progressPercentText") &&
+            "主操作使用强调实底 AppButton Primary",
+            code.contains("variant = AppButtonVariant.Primary") &&
+                Regex("""AppButton\(\s*text = action\.label,""").containsMatchIn(code),
+        )
+    }
+
+    private fun assertBannerFullWidthProgressTrack(code: String) {
+        val progressRow = block(code, "private fun UpdateBannerProgressRow(", "private fun UpdateBannerActions(")
+        assertTrue(
+            "横幅进度条使用新 AppLinearProgress 的 fraction 轨道补满整行并按百分比填充，百分比在条下方另起一行",
+            progressRow.contains("AppLinearProgress(") &&
+                progressRow.contains("fraction = progress ?: 0f") &&
+                progressRow.contains("fillMaxWidth()") &&
+                progressRow.contains("progressPercentText") &&
                 code.contains("UpdateBannerProgressRow(") &&
-                code.contains("verticalAlignment = Alignment.CenterVertically"),
+                !Regex("""AppLinearProgress\(\s*progress =""").containsMatchIn(progressRow),
         )
     }
 
