@@ -188,3 +188,19 @@ v0.11.26 已发的底栏在验收里留下一条观感问题：工具行槽位 4
 
 - 常驻 2dp 细进度条新增 1dp 不透明深色衬底 `ProgressCollapsedBacking`（槽位 6dp，含两端端点圆点 1dp 描边）：纯白与高亮帧可读，暗画面既有对比度不回退，保持已播 > 缓冲 > 未播。
 - 单测：`PlayerProgressContrastTest` 覆盖纯白帧与高亮帧（#FFE066）；截图：纯白/高亮/暗帧 × 横屏/竖屏，见 `docs/backlog/redesign-2026-12/player-chrome-bright-2026-12-27/evidence/` 与 `app/src/test/screenshots/`。
+
+### 7.7 P5b 播放器 chrome 观察收尾（2026-12-28）
+
+处理 7.5 / 7.6 验收留下的非阻断观察与 P1 证据缺口，不改三段式结构、图标尺寸与其余 chrome。
+
+- **进度条绘制内缩统一**：呼出与常驻改为同一内缩 `max(16dp, 屏幕底部圆角半径 + 4dp；读不到兜底 16dp)`。旧版外层容器始终保留 16dp 内缩，常驻细条又叠加圆角内缩，导致收起时两端各多内缩约 14dp；P5b 让 `PlayerSeekBar` 在展开与常驻两态使用同一 `trackEndInset`，不再乘展开分数。`bounds-report.md` 的「常驻细条左右内缩均 42px」口径改为容器 / 轨道 / 端点圆环外缘三组实测值（见 `player-chrome-tighten-2026-12-26/bounds-report.md` 竖屏常驻 F-41 / O1 行）。
+- **激活态非颜色信号**：倍速 ≠ 1.0、定时已设、锁定已开三种激活态在 `appDesignPalette.accent` 着色之外统一叠加 `accentSoft` 视觉底色块 + 1dp `accent` 描边（图标按钮 40dp 视觉盒经 `AppFocusIconButton(active = true)`，倍速胶囊同款；倍速激活继续以文字标签替代图标）。非激活态保持中性无底色无描边。
+- **横屏呼出底栏遮罩加强**：`BottomBarScrimStops` 由 0→60% 线性改为 `0f → 0f`、`0.45f → scrim (60%)`、`1f → scrimDense (88%)`，高度仍为 112dp。纯白帧上底栏工具区（距底 24–72dp）`overlayText` 88% 白图标最低对比 3.23:1（原 60% 底边约 2.5–2.6:1），逐 dp 断言锁定在 `PlayerOverlayContrastTest`。
+- **常驻端点圆点**：右端 8–10px 白色小块即 `SeekBarEndpointMarkerRadius`（2dp 半径）端点圆点，是有意端帽而非进度；旧版填充恒取已播纯白，纯白帧上会被读成「已播到此」。P5b 改为轨道色填充，并先于缓冲/已播段绘制，已播纯白段覆盖处不再显示白点；1dp `ProgressCollapsedBacking` 描边圆环保留，作为中性端帽写入设计规范 §10 与 §1.7。
+- **竖屏路径省略号**：`PlayerTitleHeader` 主行与路径行均显式 `maxLines = 1`、`softWrap = false`、`overflow = TextOverflow.Ellipsis`；证据图以超长路径验证单行「…」截断。说明：旧现场截图中的 `content://media/external/video/media` 是 `externalMediaDirectory` 去掉文件名段后的完整外部媒体目录，并非硬截断。
+- **中灰帧证据与断言**：`SubtitlePreviewBackground #5E5953` 上实测衬底对画面 2.70:1（最亮可辨元素，旧未播轨道 2.41 降为 1.32）、缓冲段 4.76:1（旧 5.36）。新增中灰证据图（w800dp / w400dp）与 `PlayerProgressContrastTest` 中灰断言：衬底 ≥2.5、未播对画面 ≥1.3、缓冲对画面 ≥4.5、轨道/缓冲/已播对 1dp 衬底 ≥3 且保持已播 > 缓冲 > 未播；纯白/高亮帧既有 ≥3 阈值不变。设计规范 §1.7 与 3.18 的对比度口径改写为「对 1dp 衬底不低于 3:1，对画面由衬底勾边保证可见」。
+- **展开态槽位对照**：P4 把常驻槽位由 2dp 升至 6dp 只影响常驻态；展开态槽位插值终值恒为 48dp `TouchTarget`（与旧 2dp 常驻槽位无关），工具行在展开态位置不变。新增浅/深展开态证据图（含超长路径省略号与定时激活非颜色信号）及 `PlayerChromePolishTest` 几何断言。
+- **亮底证据图性质与范围**：P4 的 6 张亮底图是 Roborazzi 合成色块（只画进度条，无顶栏/底栏遮罩），不能当作全屏 chrome 证据。P4 重录 6 张全屏 golden 与重录前逐像素比对：变化仅落在底部进度条槽位 12 行（w800dp xhdpi 下 6dp 槽位 = 12px，行 788–799；w400dp 行 1588–1599），顶栏与圆角区 0 像素变化。
+- **P1 证据缺口**：legacy2 真实底栏遮罩合成帧由 P4 `PlayerChromeEvidenceScreenshotTest` 的 30% / 85% 白帧真实遮罩合成图补齐；legacy1/legacy2 dark 与 light 逐字节相同的原因（覆盖层独立于浅深主题）已在 `player-chrome-tighten-2026-12-26/bounds-report.md` 记录并复算 SHA-1 指纹一致（ca3a4e7d… / 376f3832… / 05b9cf86…）；U-01 / U-03 / U-12 截图已从最新 main golden 基线重出（`p1-ui-fixes-2026-12-26/screenshots/`）；进度状态由 30% 与 85% 两态真实遮罩合成帧覆盖。
+
+交付证据与逐条绝对路径见 `docs/backlog/redesign-2026-12/player-chrome-polish-2026-12-28/README.md`。

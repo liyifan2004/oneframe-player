@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、android.content.pm.ActivityInfo、androidx.compose.ui.unit.dp/sp、testing.KotlinSourceScanner、ui.player 三段式布局模型（PlayerChromeOrientation、playerChromeMetrics、resolvePlayerChromeOrientation、resolvePlayerChromeInsets、resolvePlayerCalloutHeights、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PLAYER_TOOL_SLOT_WIDTH、PLAYER_PORTRAIT_TRANSPORT_EDGE、resolveSeekBarCornerTreatment、resolveSeekBarCollapsedEndInset、resolvePlayerTitleTypography、resolveAnimatedPlayerTitleTypography、PERSISTENT_TITLE_SIZE_SP/PERSISTENT_PATH_SIZE_SP 等）与 ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、MediaOverlayTokens、Spacing）
-[OUTPUT]: 导出 PlayerChromeLayoutTest（三段式安全区 O1–O3 对称内缩与状态栏/导航栏 inset、A 顶部层 A1→A2 与全屏退出不依赖允许判定、B1 横屏绝对居中与竖屏靠左、C 底部层进度条对称与时间靠左工具靠右 4dp 簇间距与 48dp 槽位 52dp 图标中心距、标题 13/11sp↔17/13sp 与同一曲线过渡、呼出态 60% 黑 96–120dp 遮罩、锁定图标光学修正、工具行固定槽位靠右，13 个用例）
+[INPUT]: 依赖 JUnit 4、android.content.pm.ActivityInfo、androidx.compose.ui.unit.dp/sp、testing.KotlinSourceScanner、ui.player 三段式布局模型（PlayerChromeOrientation、playerChromeMetrics、resolvePlayerChromeOrientation、resolvePlayerChromeInsets、resolvePlayerCalloutHeights、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PLAYER_TOOL_SLOT_WIDTH、PLAYER_PORTRAIT_TRANSPORT_EDGE、resolvePlayerTitleTypography、resolveAnimatedPlayerTitleTypography、PERSISTENT_TITLE_SIZE_SP/PERSISTENT_PATH_SIZE_SP 等）与 ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、MediaOverlayTokens、Spacing）
+[OUTPUT]: 导出 PlayerChromeLayoutTest（三段式安全区 O1–O3 对称内缩与状态栏/导航栏 inset、A 顶部层 A1→A2 与全屏退出不依赖允许判定、B1 横屏绝对居中与竖屏靠左、C 底部层进度条对称与时间靠左工具靠右 4dp 簇间距与 48dp 槽位 52dp 图标中心距、标题 13/11sp↔17/13sp 与同一曲线过渡、呼出态底栏 0→scrim→scrimDense 96–120dp 遮罩、锁定图标光学修正、工具行固定槽位靠右，11 个用例；统一内缩、端点色、展开槽位与激活态非颜色信号见 PlayerChromePolishTest）
 [POS]: test/ui/player 的播放器 chrome 三段式重排门禁，覆盖 F-36/F-37/F-38/F-39/F-40/F-41/F-42 与视觉硬约束 O1–O7。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -441,9 +441,10 @@ class PlayerChromeLayoutTest {
         val bottomStops = MediaOverlayTokens.BottomBarScrimStops
         assertTrue("底栏遮罩必须包含透明端点", bottomStops.any { it.second == 0f })
         assertTrue(
-            "底栏遮罩 alpha 不得超过 scrim（60% 黑）且必须达到 60% 黑边缘",
-            bottomStops.all { it.second <= MediaOverlayTokens.scrim.alpha + 0.002f } &&
-                bottomStops.any { kotlin.math.abs(it.second - MediaOverlayTokens.scrim.alpha) < 0.002f },
+            "底栏遮罩中段达到 scrim（60% 黑）且贴底加强到 scrimDense（88% 黑），不得超过 scrimDense",
+            bottomStops.all { it.second <= MediaOverlayTokens.scrimDense.alpha + 0.002f } &&
+                bottomStops.any { kotlin.math.abs(it.second - MediaOverlayTokens.scrim.alpha) < 0.002f } &&
+                bottomStops.last().second == MediaOverlayTokens.scrimDense.alpha,
         )
         val topStops = MediaOverlayTokens.TopBarScrimStops
         assertTrue("顶栏遮罩必须包含透明端点", topStops.any { it.second == 0f })
@@ -483,54 +484,6 @@ class PlayerChromeLayoutTest {
     }
 
     @Test
-    fun persistentSeekBarEndsStayInsideScreenCornerSafeAreaInBothOrientations() {
-        val layers = source("ui/player/PlayerScreenControlLayers.kt")
-        assertTrue(
-            "底部控制层按三段式安全区贴底并保留 96–120dp 底部渐变遮罩",
-            layers.contains("rememberPlayerChromeInsets(") &&
-                layers.contains("BottomBarScrimStops") &&
-                !layers.contains("SeekBarCornerTreatment.ScreenCornerClip"),
-        )
-        listOf(PlayerChromeOrientation.Portrait, PlayerChromeOrientation.Landscape).forEach { orientation ->
-            assertTrue("${orientation.name} 必须共用底部控制层装配", playerChromeMetrics(orientation).horizontalPadding.value > 0f)
-        }
-        val corner = source("ui/player/PlayerSeekBarCornerTreatment.kt")
-        assertTrue(
-            "常驻细条始终内缩到屏幕圆角安全区并绘制圆头收尾，不再使用屏幕边缘裁切形状",
-            corner.contains("resolveSeekBarCornerTreatment(") &&
-                corner.contains("resolveSeekBarCollapsedEndInset(") &&
-                corner.contains("resolveSeekBarEndpointMarkerAlpha(") &&
-                corner.contains("rememberScreenBottomCornerRadiusDp()") &&
-                !corner.contains("BottomCornerClipShape") &&
-                !corner.contains("shape = clipShape"),
-        )
-        val styled = resolveSeekBarCornerTreatment(36.dp)
-        assertEquals(40.dp, styled.collapsedEndInset)
-        assertEquals(40.dp, resolveSeekBarCollapsedEndInset(styled, expansionFraction = 0f))
-        assertEquals(0.dp, resolveSeekBarCollapsedEndInset(styled, expansionFraction = 1f))
-        val floatDensityBarWidthDp = 400f
-        assertTrue(
-            "400dp 竖屏下两端内缩后轨道仍有可见长度",
-            floatDensityBarWidthDp - 2 * styled.collapsedEndInset.value > 0f,
-        )
-        val landscapeWidthDp = 800f
-        assertTrue(
-            "800dp 横屏下两端内缩后轨道仍有可见长度",
-            landscapeWidthDp - 2 * styled.collapsedEndInset.value > 0f,
-        )
-        val fallback = resolveSeekBarCornerTreatment(null)
-        assertEquals(16.dp, fallback.collapsedEndInset)
-        assertEquals(16.dp, resolveSeekBarCollapsedEndInset(fallback, expansionFraction = 0f))
-        assertEquals(1f, resolveSeekBarEndpointMarkerAlpha(expansionFraction = 0f), 0f)
-        val chrome = source("ui/player/PlayerBottomChrome.kt")
-        assertTrue(
-            "唯一进度条继续接线圆角安全区内缩与端点样式",
-            chrome.contains("seekBarScreenCornerClip") == false &&
-                chrome.contains("LocalSeekBarCollapsedEndStyle provides collapsedEndStyle"),
-        )
-    }
-
-    @Test
     fun lockIconUsesOpticalCorrectionAndIconsUseTwentyFourDpGrid() {
         assertEquals(AppIconSize.s18, PLAYER_UTILITY_ICON_SIZE)
         assertEquals(AppIconSize.s16, PLAYER_LOCK_ICON_SIZE)
@@ -566,28 +519,5 @@ class PlayerChromeLayoutTest {
         val portrait = playerChromeMetrics(PlayerChromeOrientation.Portrait)
         val landscape = playerChromeMetrics(PlayerChromeOrientation.Landscape)
         assertEquals(portrait.horizontalPadding, landscape.horizontalPadding)
-    }
-
-    @Test
-    fun activeTintsUseDesignPaletteAccentAndInactiveUseNeutralOverlayTokens() {
-        val controls = source("ui/player/PlayerControls.kt")
-        assertTrue(
-            "激活态使用 appDesignPalette.accent（倍速 ≠ 1.0、定时已设、锁定已开）",
-            controls.contains("val accentToken = appDesignPalette.accent") &&
-                controls.contains("activeTint = appDesignPalette.accent") &&
-                controls.contains("overlayAccent = accentToken") &&
-                controls.contains("tint = if (controlsLocked) accentToken else MediaOverlayTokens.overlayText"),
-        )
-        assertTrue(
-            "非激活态使用中性 overlayText / OverlayTextPrimary",
-            controls.contains("val iconTint = if (darkOverlay) MediaOverlayTokens.overlayText else appColors.textSecondary") &&
-                controls.contains("normalTint = if (darkOverlay) MediaOverlayTokens.overlayText else appColors.textSecondary"),
-        )
-        assertFalse("不得硬编码颜色值", controls.contains("Color(0x") || controls.contains("Color.White"))
-        val layers = source("ui/player/PlayerScreenControlLayers.kt")
-        assertTrue(
-            "播放底部层同时写入 controlsLocked 激活态",
-            layers.contains("controlsLocked = ui.isControlsLocked"),
-        )
     }
 }

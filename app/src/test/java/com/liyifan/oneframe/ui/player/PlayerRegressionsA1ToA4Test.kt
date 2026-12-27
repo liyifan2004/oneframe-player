@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Compose foundation（Box、fillMaxSize、width、background）、runtime（getValue/mutableFloatStateOf/mutableStateOf/setValue）、ui（Alignment、Modifier、graphics.Color、unit.dp）、Compose UI Test（createComposeRule、onAllNodesWithText、onNodeWithContentDescription、onNodeWithText、getUnclippedBoundsInRoot、assertExists）、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、domain（MediaType、VolumeGainPolicy）、testing（DebugVariantComposeUiRule、makeMediaItem）、ui.player（TopBarOverlay、PlayerTopBarTransitionState、LocalPlayerTopBarTransition、PlayerBottomControlsLive、PLAYER_LOCK_ICON_SIZE、PLAYER_UTILITY_ICON_SIZE、resolveSeekBarCornerTreatment、resolveSeekBarCollapsedEndInset、playerUtilityButtonDescription、PlayerChromeOrientation、playerChromeMetrics）与 ui.theme（MediaOverlayTokens、Spacing）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Compose foundation（Box、fillMaxSize、width、background）、runtime（getValue/mutableFloatStateOf/mutableStateOf/setValue）、ui（Alignment、Modifier、graphics.Color、unit.dp）、Compose UI Test（createComposeRule、onAllNodesWithText、onNodeWithContentDescription、onNodeWithText、getUnclippedBoundsInRoot、assertExists）、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、domain（MediaType、VolumeGainPolicy）、testing（DebugVariantComposeUiRule、makeMediaItem）、ui.player（TopBarOverlay、PlayerTopBarTransitionState、LocalPlayerTopBarTransition、PlayerBottomControlsLive、PLAYER_LOCK_ICON_SIZE、PLAYER_UTILITY_ICON_SIZE、resolveSeekBarCornerTreatment、resolveSeekBarEndInset、playerUtilityButtonDescription、PlayerChromeOrientation、playerChromeMetrics）与 ui.theme（MediaOverlayTokens、Spacing）
 [OUTPUT]: 导出 PlayerRegressionsA1ToA4Test（竖屏 320/360/400dp × 1.0/1.5/2.0 字号底栏工具行恒为单行且音量仅图标、常驻与呼出标题顶部位置一致、锁定图标按光学尺寸渲染、常驻进度条两端内缩安全区纯规则，4 个用例，含常驻收起态 A1 按钮退出无障碍树回归）
 [POS]: test/ui/player 的 A1–A4 播放器回归门禁测试，经真实 Compose 渲染测距并校验纯规则，防止底栏换行、标题上下跳动、进度条出屏与锁定图标偏大复发。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -284,25 +284,30 @@ class PlayerRegressionsA1ToA4Test {
         val portrait = playerChromeMetrics(PlayerChromeOrientation.Portrait)
         val landscape = playerChromeMetrics(PlayerChromeOrientation.Landscape)
         val treatment = resolveSeekBarCornerTreatment(36.dp)
-        val collapsedInset = resolveSeekBarCollapsedEndInset(treatment, expansionFraction = 0f)
+        val unifiedInset = resolveSeekBarEndInset(portrait.horizontalPadding, treatment)
         listOf(
             "portrait" to 320f,
             "landscape" to 800f,
         ).forEach { (orientation, screenWidthDp) ->
             assertTrue(
                 "$orientation 窄屏下两端内缩必须大于屏幕圆角半径",
-                collapsedInset.value > 36f,
+                unifiedInset.value > 36f,
             )
-            val trackWidthDp = screenWidthDp - collapsedInset.value * 2f - portrait.horizontalPadding.value * 2f
+            val trackWidthDp = screenWidthDp - unifiedInset.value * 2f
             assertTrue(
                 "$orientation 方向下轨道两端必须都落在屏幕可见范围内：trackWidth=$trackWidthDp",
                 trackWidthDp > 0f,
             )
         }
         assertEquals(
-            "展开后两端内缩归零，完整进度条恢复边距",
-            0f,
-            resolveSeekBarCollapsedEndInset(treatment, expansionFraction = 1f).value,
+            "呼出与常驻进度条绘制内缩统一为同一值（不再按展开分数额外叠加）",
+            unifiedInset,
+            resolveSeekBarEndInset(landscape.horizontalPadding, treatment),
+        )
+        assertEquals(
+            "常见 10dp 圆角设备上统一内缩等于 O1 基础内缩 16dp",
+            16f,
+            resolveSeekBarEndInset(portrait.horizontalPadding, resolveSeekBarCornerTreatment(10.dp)).value,
             0.0001f,
         )
         assertTrue("横竖屏内边距同为 16dp，竖屏工具间距为 4dp", landscape.horizontalPadding == portrait.horizontalPadding)

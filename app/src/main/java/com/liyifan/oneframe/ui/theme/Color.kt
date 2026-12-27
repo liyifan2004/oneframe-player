@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3（ColorScheme、darkColorScheme、lightColorScheme）、androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color、domain.AppAccentId、domain.AppThemeMode 与同包 DesignTokens（AppDesignPalette、appDesignPalette、withHighContrast、controlTrack、deepColor、mixColors）
-[OUTPUT]: 导出兼容层 AppColors（19 个 legacy 字段 + isLight，逐字段重指向 AppDesignPalette 语义 token，全部标注 legacy，W1–W4 迁移后删除）、LocalAppColors/appColors、派生扩展 widgetProgressTrack（挂件进度底轨，textTertiary 以 75% 叠 surface）、updateBannerBorder（横幅浮层边界，borderHairline 叠 textPrimary 4 成，三模式对页面底 ≥3:1）、controlBorder/inactiveTrackSeparator/playerAudioSeekBarColors/thumbnailPlaceholderIcon/hiddenLabelSlotColor/themePreviewPrimaryLine/themePreviewSecondaryLine/errorContainerColor/scrim/overlayAccent/overlayWarning/withHighContrast、Color.withOverlayAlpha、toColorScheme、AppTransparent、PlaceholderCoverTokens（forSeed 按模式取中性灰阶 4 档双色封面）与 MediaOverlayTokens（含 ProgressCollapsedBacking 不透明暖黑深色衬底）
+[OUTPUT]: 导出兼容层 AppColors（19 个 legacy 字段 + isLight，逐字段重指向 AppDesignPalette 语义 token，全部标注 legacy，W1–W4 迁移后删除）、LocalAppColors/appColors、派生扩展 widgetProgressTrack（挂件进度底轨，textTertiary 以 75% 叠 surface）、updateBannerBorder（横幅浮层边界，borderHairline 叠 textPrimary 4 成，三模式对页面底 ≥3:1）、controlBorder/inactiveTrackSeparator/playerAudioSeekBarColors/thumbnailPlaceholderIcon/hiddenLabelSlotColor/themePreviewPrimaryLine/themePreviewSecondaryLine/errorContainerColor/scrim/overlayAccent/overlayWarning/withHighContrast、Color.withOverlayAlpha、toColorScheme、AppTransparent、PlaceholderCoverTokens（forSeed 按模式取中性灰阶 4 档双色封面）与 MediaOverlayTokens（含 ProgressCollapsedBacking 不透明暖黑深色衬底、顶栏 scrimStrong→scrim→0 与底栏 0→scrim→scrimDense 分段线性渐变色标）
 [POS]: ui/theme 的旧颜色兼容边界。唯一配色真相源已迁移至 DesignTokens.appDesignPalette；本文件只做旧名字到新语义 token 的重指向与 Material3 ColorScheme 桥接，派生色仍在 Color.kt 统一构造（界面禁止就地 copy(alpha)）。legacy inactiveTrack 重指向 controlTrack，surfaceHigh 重指向 surfaceSunken；LocalAppColors 默认值由工厂 LIGHT + AMBER 生成。PlaceholderCoverTokens 按 resolvedMode 取浅深中性灰阶 4 档「底色 + 更暗一档的斜切第二色」，与强调色无关，颜色 R=G=B 无彩度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -308,12 +308,14 @@ object MediaOverlayTokens {
     )
 
     /**
-     * 视频底部控制栏遮罩色标（位置 0..1 → alpha）：呼出态底部一条线性渐变遮罩，上沿归零、贴底为 60% 黑，
-     * 高度由 PlayerChromeLayout 限制为 96–120dp，只承托底栏区域、保证时间与工具行可读。
+     * 视频底部控制栏遮罩色标（位置 0..1 → alpha）：呼出态底部一条分段线性渐变遮罩，上沿归零，
+     * 45% 高度到 scrim（60% 黑），贴底加到 scrimDense（88% 黑）；高度 112dp 由 PlayerChromeLayout 限制在 96–120dp。
+     * 纯白帧上底栏工具区（距底 24–72dp）内 overlayText 88% 白图标对比最低约 3.23:1，保证 ≥3:1。
      */
     val BottomBarScrimStops: List<Pair<Float, Float>> = listOf(
         0f to 0f,
-        1f to scrim.alpha,
+        BOTTOM_BAR_SCRIM_MIDPOINT to scrim.alpha,
+        1f to scrimDense.alpha,
     )
 
     /** 将遮罩色标（位置→alpha）转换为纯黑半透明色标；Hero/顶栏/底栏/常驻标题遮罩统一入口。 */
@@ -334,6 +336,7 @@ object MediaOverlayTokens {
 
 private const val CARD_PROGRESS_TRACK_COLOR: Long = 0xFFD0D0D0
 private const val TOP_BAR_SCRIM_MIDPOINT: Float = 0.5f
+private const val BOTTOM_BAR_SCRIM_MIDPOINT: Float = 0.45f
 private const val OverlayTextMinimumContrast = 4.55
 
 private fun relativeLuminance(color: Color): Double {

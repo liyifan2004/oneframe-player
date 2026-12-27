@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、ui.player 纯规则（resolveBottomCornerRadiusDp、resolveSeekBarCornerTreatment、resolveSeekBarCollapsedEndInset、resolveSeekBarEndpointMarkerAlpha、SeekBarCornerTreatment、FallbackCornerSafeInset、resolvePlayerTitleTypography、PERSISTENT_TITLE_ALPHA、PERSISTENT_PATH_ALPHA）、ui.components（SeekBarEndpointMarkerRadius、seekBarTrackCenterY）与 ui.theme（AppTextStyles、AppComponentTokens、MediaOverlayTokens）
-[OUTPUT]: 导出 PlayerPersistentChromeAdaptationTest（底部圆角像素换算与非法输入、圆角可用与不可用两条路径的统一安全区内缩与端点标记量、常驻与呼出两态标题字号与不透明度、常驻进度条与标题接线源码门禁、常驻细条 38%/72% 白轨道与缓冲段源码与 token 门禁、ProgressCollapsedBacking 不透明深色衬底与 ProgressCollapsedOutlineWidth 描边门禁、6dp 槽位与轨道中心及细条底边距门禁，9 个用例）
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、ui.player 纯规则（resolveBottomCornerRadiusDp、resolveSeekBarCornerTreatment、resolveSeekBarEndInset、resolveSeekBarExtraEndInset、resolveSeekBarEndpointMarkerAlpha、SeekBarCornerTreatment、FallbackCornerSafeInset、resolvePlayerTitleTypography、PERSISTENT_TITLE_ALPHA、PERSISTENT_PATH_ALPHA）、ui.components（SeekBarEndpointMarkerRadius、seekBarTrackCenterY）与 ui.theme（AppTextStyles、AppComponentTokens、MediaOverlayTokens）
+[OUTPUT]: 导出 PlayerPersistentChromeAdaptationTest（底部圆角像素换算与非法输入、圆角可用与不可用两条路径的统一安全区内缩（展开与常驻相同）与端点标记量、常驻与呼出两态标题字号与不透明度、常驻进度条与标题接线源码门禁、常驻细条 38%/72% 白轨道与缓冲段源码与 token 门禁、ProgressCollapsedBacking 不透明深色衬底与 ProgressCollapsedOutlineWidth 描边门禁、轨道色端点圆点与 6dp 槽位及细条底边距门禁，9 个用例）
 [POS]: test/ui/player 的常驻进度条圆角适配与常驻标题弱化纯规则与结构门禁测试，覆盖系统圆角安全区内缩与兜底内缩两条路径，并锁定常驻细条深色衬底与槽位几何。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -56,13 +56,19 @@ class PlayerPersistentChromeAdaptationTest {
         )
         cases.forEach { case ->
             val treatment = resolveSeekBarCornerTreatment(case.radius)
-            assertEquals("收起内缩量必须落在屏幕圆角安全区内：${case.radius}", case.expectedInset, treatment.collapsedEndInset)
-            assertEquals(case.expectedInset, resolveSeekBarCollapsedEndInset(treatment, expansionFraction = 0f))
-            assertEquals(0.dp, resolveSeekBarCollapsedEndInset(treatment, expansionFraction = 1f))
+            assertEquals("圆角安全内缩量必须落在屏幕圆角安全区内：${case.radius}", case.expectedInset, treatment.cornerSafeInset)
+            val unified = resolveSeekBarEndInset(horizontalInset = 16.dp, treatment = treatment)
+            assertEquals("统一内缩取 O1 基础内缩与圆角安全区较大值：${case.radius}", maxOf(16.dp, case.expectedInset), unified)
+            assertEquals(unified, resolveSeekBarEndInset(horizontalInset = 16.dp, treatment = treatment))
+            assertEquals(
+                "相对外层容器追加的内缩 = 统一内缩 - 基础内缩",
+                (unified - 16.dp).coerceAtLeast(0.dp),
+                resolveSeekBarExtraEndInset(horizontalInset = 16.dp, treatment = treatment),
+            )
             val radius = case.radius ?: 0.dp
             assertTrue(
-                "内缩后的端点必须落在圆角内侧：radius=$radius inset=${treatment.collapsedEndInset}",
-                treatment.collapsedEndInset > radius,
+                "内缩后的端点必须落在圆角内侧：radius=$radius inset=${treatment.cornerSafeInset}",
+                treatment.cornerSafeInset > radius,
             )
         }
     }
@@ -71,9 +77,10 @@ class PlayerPersistentChromeAdaptationTest {
     fun fallbackShortensBothEndsWithVisibleEndpointMarkers() {
         val treatment = resolveSeekBarCornerTreatment(screenCornerRadius = null)
         assertEquals(16.dp, FallbackCornerSafeInset)
-        assertEquals(16.dp, resolveSeekBarCollapsedEndInset(treatment, expansionFraction = 0f))
-        assertEquals(8.dp, resolveSeekBarCollapsedEndInset(treatment, expansionFraction = 0.5f))
-        assertEquals(0.dp, resolveSeekBarCollapsedEndInset(treatment, expansionFraction = 1f))
+        assertEquals(16.dp, resolveSeekBarEndInset(horizontalInset = 16.dp, treatment = treatment))
+        assertEquals(0.dp, resolveSeekBarExtraEndInset(horizontalInset = 16.dp, treatment = treatment))
+        assertEquals(16.dp, resolveSeekBarEndInset(horizontalInset = 0.dp, treatment = treatment))
+        assertEquals(16.dp, resolveSeekBarExtraEndInset(horizontalInset = 0.dp, treatment = treatment))
         assertEquals(1f, resolveSeekBarEndpointMarkerAlpha(expansionFraction = 0f), 0f)
         assertEquals(0.5f, resolveSeekBarEndpointMarkerAlpha(expansionFraction = 0.5f), 0f)
         assertEquals(0f, resolveSeekBarEndpointMarkerAlpha(expansionFraction = 1f), 0f)
@@ -134,7 +141,9 @@ class PlayerPersistentChromeAdaptationTest {
             "常驻细条不再按屏幕边缘裁切，而是统一按圆角半径加安全间距内缩两端",
             corner.contains("resolveSeekBarCornerTreatment(") &&
                 corner.contains("ScreenCornerSafeGap") &&
-                corner.contains("collapsedEndInset") &&
+                corner.contains("cornerSafeInset") &&
+                corner.contains("resolveSeekBarEndInset(") &&
+                corner.contains("resolveSeekBarExtraEndInset(") &&
                 !corner.contains("BottomCornerClipShape") &&
                 !corner.contains("seekBarScreenCornerClip"),
         )
@@ -144,12 +153,16 @@ class PlayerPersistentChromeAdaptationTest {
     fun seekBarDrawsVisibleEndInsetAndRoundedEndpointMarkers() {
         val seekBar = source("ui/components/PlayerSeekBar.kt")
         assertTrue(
-            "常驻细条两端按 LocalSeekBarCollapsedEndStyle 内缩并绘制圆头端点圆点",
-            seekBar.contains("LocalSeekBarCollapsedEndStyle.current") &&
+            "常驻细条两端按 LocalSeekBarEndStyle 统一内缩并绘制轨道色端点圆点（非纯白进度点）",
+            seekBar.contains("LocalSeekBarEndStyle.current") &&
+                seekBar.contains("val edgeInsetPx = with(density) { trackEndInset.toPx() }") &&
+                !seekBar.contains("collapsedEndInset.toPx()") &&
                 seekBar.contains("collapsedEndpointMarkers && expansion < 1f") &&
                 seekBar.contains("SeekBarEndpointMarkerRadius") &&
                 seekBar.contains("Offset(trackLeft, centerY)") &&
-                seekBar.contains("Offset(trackLeft + trackWidth, centerY)"),
+                seekBar.contains("Offset(trackLeft + trackWidth, centerY)") &&
+                seekBar.contains("val markerColor = collapsedTrackColor.withOverlayAlpha(collapsedTrackColor.alpha * markerAlpha)") &&
+                !seekBar.contains("activeColor.withOverlayAlpha"),
         )
     }
 
@@ -198,12 +211,13 @@ class PlayerPersistentChromeAdaptationTest {
         val chrome = source("ui/player/PlayerBottomChrome.kt")
         val corner = source("ui/player/PlayerSeekBarCornerTreatment.kt")
         assertTrue(
-            "唯一进度条按系统圆角选择裁切或缩短策略并把样式传给 PlayerSeekBar",
-            chrome.contains("rememberSeekBarCornerAdaptation()") &&
-                chrome.contains("LocalSeekBarCollapsedEndStyle provides collapsedEndStyle") &&
+            "唯一进度条按系统圆角计算统一内缩并把端点样式传给 PlayerSeekBar",
+            chrome.contains("rememberSeekBarCornerAdaptation(horizontalInset)") &&
+                chrome.contains("LocalSeekBarEndStyle provides endStyle") &&
+                chrome.contains("horizontalInset: Dp = Spacing.none") &&
                 !chrome.contains("seekBarScreenCornerClip") &&
                 corner.contains("resolveSeekBarCornerTreatment(radius)") &&
-                corner.contains("resolveSeekBarCollapsedEndInset(") &&
+                corner.contains("resolveSeekBarExtraEndInset(horizontalInset, treatment)") &&
                 corner.contains("LocalScreenCornerRadiusOverride"),
         )
     }

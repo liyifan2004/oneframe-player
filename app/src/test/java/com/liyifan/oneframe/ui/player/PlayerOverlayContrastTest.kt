@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4 与 Compose ui.graphics.Color；依赖 ui.theme.MediaOverlayTokens（scrim、TopBarScrimStops、BottomBarScrimStops）与 AppPlayerLayout.chromeScrimHeight
-[OUTPUT]: 导出 PlayerOverlayContrastTest（底栏呼出态线性渐变 60% 黑 scrim 边缘起点与端点归零、高度 96–120dp；顶栏渐变 scrimStrong 起点、高度 132–144dp 且在亮画面上退出全屏图标 ≥3:1；视频表面不得整屏压暗遮罩；中心次级控制按钮 scrim 圆底白图标 ≥3:1 与 overlayText 步长文字 ≥4.5:1；中心主播放键 scrimStrong 深色圆盘白图标 ≥4.5:1）
+[INPUT]: 依赖 JUnit 4 与 Compose ui.graphics.Color；依赖 ui.theme.MediaOverlayTokens（scrim、scrimDense、TopBarScrimStops、BottomBarScrimStops）与 AppPlayerLayout.chromeScrimHeight
+[OUTPUT]: 导出 PlayerOverlayContrastTest（底栏呼出态分段线性渐变 0→scrim 60%→scrimDense 88% 与高度 96–120dp、亮画面底栏工具区 overlayText 88% 白图标 ≥3:1；顶栏渐变 scrimStrong 起点、高度 132–144dp 且在亮画面上退出全屏图标 ≥3:1；视频表面不得整屏压暗遮罩；中心次级控制按钮 scrim 圆底白图标 ≥3:1 与 overlayText 步长文字 ≥4.5:1；中心主播放键 scrimStrong 深色圆盘白图标 ≥4.5:1）
 [POS]: test/ui/player 的媒体遮罩对比度门禁。锁定 DS-02 顶栏/底部/常驻标题遮罩在亮画面上的可读性，防止后续调整 alpha 时无声跌破 WCAG AA。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -33,7 +33,7 @@ class PlayerOverlayContrastTest {
             val upperBound = if (name == "TopBarScrimStops") {
                 MediaOverlayTokens.scrimStrong.alpha
             } else {
-                MediaOverlayTokens.scrim.alpha
+                MediaOverlayTokens.scrimDense.alpha
             }
             assertTrue(
                 "$name 所有色标 alpha 必须在 0..$upperBound 内：$stops",
@@ -56,9 +56,12 @@ class PlayerOverlayContrastTest {
                 MediaOverlayTokens.TopBarScrimStops.last().second == 0f,
         )
         assertTrue(
-            "底栏渐变自下沿向上归零",
+            "底栏渐变自上沿归零，中段通过 scrim 档、贴底达到 scrimDense 档",
             MediaOverlayTokens.BottomBarScrimStops.first().second == 0f &&
-                MediaOverlayTokens.BottomBarScrimStops.last().second == MediaOverlayTokens.scrim.alpha,
+                MediaOverlayTokens.BottomBarScrimStops.last().second == MediaOverlayTokens.scrimDense.alpha &&
+                MediaOverlayTokens.BottomBarScrimStops.any {
+                    kotlin.math.abs(it.second - MediaOverlayTokens.scrim.alpha) < 0.002f
+                },
         )
         assertTrue(
             "底部呼出态遮罩高度必须落在 96–120dp 区间：${AppPlayerLayout.chromeScrimHeight}",
@@ -105,6 +108,36 @@ class PlayerOverlayContrastTest {
             val ratio = contrast(icon, backdrop)
             assertTrue(
                 "纯白帧退出全屏图标 y=${yDp}dp 对比 ${"%.2f".format(ratio)} < 3",
+                ratio >= 3.0,
+            )
+        }
+    }
+
+    @Test
+    fun bottom_bar_scrim_keeps_white_tool_icons_readable_on_pure_white_frame() {
+        val stops = MediaOverlayTokens.BottomBarScrimStops
+        val heightDp = AppPlayerLayout.chromeScrimHeight.value
+        fun scrimAlphaAt(heightFraction: Float): Float {
+            val clamped = heightFraction.coerceIn(0f, 1f)
+            val lower = stops.lastOrNull { it.first <= clamped } ?: stops.first()
+            val upper = stops.firstOrNull { it.first >= clamped } ?: stops.last()
+            if (upper.first == lower.first) return upper.second
+            val progress = (clamped - lower.first) / (upper.first - lower.first)
+            return lower.second + (upper.second - lower.second) * progress
+        }
+        // 横屏底栏工具行位于距底 24–72dp（导航栏 24dp + 48dp 槽位）；纯白帧上逐 dp 断言最坏点。
+        val whiteFrame = Color.White
+        (24..72).forEach { distanceFromBottomDp ->
+            val heightFraction = (heightDp - distanceFromBottomDp) / heightDp
+            val backdrop = blackScrimOver(whiteFrame, scrimAlphaAt(heightFraction))
+            val icon = overlayColor(
+                MediaOverlayTokens.OverlayTextPrimary,
+                MediaOverlayTokens.overlayText.alpha,
+                backdrop,
+            )
+            val ratio = contrast(icon, backdrop)
+            assertTrue(
+                "纯白帧底栏工具图标距底 ${distanceFromBottomDp}dp 对比 ${"%.2f".format(ratio)} < 3",
                 ratio >= 3.0,
             )
         }

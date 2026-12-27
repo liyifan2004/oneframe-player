@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Compose ui.graphics.Color、domain（AppThemeMode、AppAccentId）、ui.theme（appDesignPalette、toLegacyAppColors、AppColors.playerAudioSeekBarColors、controlBorder、overlayAccent、MediaOverlayTokens）
-[OUTPUT]: 导出 PlayerProgressContrastTest（三已解析模式 × 三强调色音频页进度条底轨/缓冲/已播/滑块对比度门禁、视频最坏白帧+底栏遮罩下 ScrubTrack/ScrubBufferedTrack/白填充对比度门禁、HUD 24% 白底轨与白填充对比度门禁、常驻细条 38% 白轨道与 72% 白缓冲段叠 ProgressCollapsedBacking 不透明深色衬底在纯黑与 #0F0E0D 暗画面上 ≥3:1 且对比度不低于无衬底旧模型且已播 > 缓冲 > 未播、纯白帧与高亮帧 #FFE066 上衬底与轨道/缓冲/已播均 ≥3:1）
+[OUTPUT]: 导出 PlayerProgressContrastTest（三已解析模式 × 三强调色音频页进度条底轨/缓冲/已播/滑块对比度门禁、视频最坏白帧+底栏遮罩下 ScrubTrack/ScrubBufferedTrack/白填充对比度门禁、HUD 24% 白底轨与白填充对比度门禁、常驻细条 38% 白轨道与 72% 白缓冲段叠 ProgressCollapsedBacking 不透明深色衬底在纯黑与 #0F0E0D 暗画面上 ≥3:1 且对比度不低于无衬底旧模型且已播 > 缓冲 > 未播、纯白帧与高亮帧 #FFE066 上衬底与轨道/缓冲/已播均 ≥3:1、中灰帧 #5E5953 上衬底对画面 ≥2.5:1、缓冲段对画面 ≥4.5:1、未播轨道对画面 ≥1.3:1 且对衬底 ≥3:1）
 [POS]: test/ui/player 的播放进度条对比度门禁。锁定音频进度配色与视频/HUD 进度 token 不跌破非文本 3:1 对比度（视频进度以 scrim 深底验证层级，不依赖已移除的整屏底栏压暗），并锁定常驻细条深色衬底在亮画面可读、暗画面不回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -216,5 +216,52 @@ class PlayerProgressContrastTest {
             )
             assertCollapsedHierarchy(name, trackPixel, bufferedPixel, fillPixel)
         }
+    }
+
+    @Test
+    fun collapsed_persistent_progress_on_mid_gray_frame_keeps_backing_visible_and_hierarchy() {
+        val track = MediaOverlayTokens.ProgressCollapsedTrack
+        val buffered = MediaOverlayTokens.ProgressCollapsedBuffered
+        val fill = MediaOverlayTokens.ScrubFill
+        val backing = MediaOverlayTokens.ProgressCollapsedBacking
+        val background = MediaOverlayTokens.SubtitlePreviewBackground
+        val backingPixel = alphaOver(backing, background)
+        val trackPixel = alphaOver(track, backingPixel)
+        val bufferedPixel = alphaOver(buffered, trackPixel)
+        val fillPixel = alphaOver(fill, bufferedPixel)
+        // 中灰帧亮度介于深/亮画面之间：最暗 token（衬底 #14120F）对画面无法达到 3:1，按实测判据锁定
+        // 衬底勾边可辨（≥2.5，实测 2.70）、缓冲段对画面 ≥4.5（实测 4.76）、未播轨道对画面 ≥1.3（实测 1.32），
+        // 且轨道/缓冲/已播对衬底仍维持既有 3:1 阈值与已播 > 缓冲 > 未播层级。
+        val backingContrast = contrast(backingPixel, background)
+        assertTrue(
+            "中灰帧深色衬底对画面对比 ${"%.2f".format(backingContrast)} < 2.5",
+            backingContrast >= 2.5,
+        )
+        val trackContrast = contrast(trackPixel, background)
+        assertTrue(
+            "中灰帧未播轨道对画面对比 ${"%.2f".format(trackContrast)} < 1.3",
+            trackContrast >= 1.3,
+        )
+        val bufferedContrast = contrast(bufferedPixel, background)
+        assertTrue(
+            "中灰帧缓冲段对画面对比 ${"%.2f".format(bufferedContrast)} < 4.5",
+            bufferedContrast >= 4.5,
+        )
+        val trackOnBacking = contrast(trackPixel, backingPixel)
+        assertTrue(
+            "中灰帧常驻未播轨道对衬底对比 ${"%.2f".format(trackOnBacking)} < 3",
+            trackOnBacking >= 3.0,
+        )
+        val bufferedOnBacking = contrast(bufferedPixel, backingPixel)
+        assertTrue(
+            "中灰帧常驻缓冲段对衬底对比 ${"%.2f".format(bufferedOnBacking)} < 3",
+            bufferedOnBacking >= 3.0,
+        )
+        val fillOnBacking = contrast(fillPixel, backingPixel)
+        assertTrue(
+            "中灰帧常驻已播对衬底对比 ${"%.2f".format(fillOnBacking)} < 3",
+            fillOnBacking >= 3.0,
+        )
+        assertCollapsedHierarchy("中灰帧 #5E5953", trackPixel, bufferedPixel, fillPixel)
     }
 }
