@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Android（content.pm.ActivityInfo）、Compose（foundation.background、foundation.layout.WindowInsets/displayCutout/navigationBars/statusBarsIgnoringVisibility、runtime.Composable/compositionLocalOf/remember、ui.Modifier/focus.FocusRequester/graphics.Color/graphicsLayer、ui.platform.LocalDensity/LocalLayoutDirection、ui.unit.Dp）、ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、AppSpacing、MediaOverlayTokens、Spacing、appColors）
-[OUTPUT]: 导出三段式布局模型（PlayerChromeOrientation、PlayerChromeEdge Start/Center/End 与竖屏传输/时间/工具靠边常量、PlayerChromeInsets/PlayerChromeSystemInsets 与 resolvePlayerChromeInsets、rememberPlayerChromeInsets、PlayerChromeMetrics 与 playerChromeMetrics、resolvePlayerChromeOrientation、PlayerCalloutHeights 与 resolvePlayerCalloutHeights、chrome 容器测试标签常量）、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PLAYER_TOOL_SLOT_WIDTH、PlayerTopBarTransitionState 与 LocalPlayerTopBarTransition、TopBarPalette 与 resolveTopBarPalette、topBarDownFocusModifier、TopBarScrimLayer
+[OUTPUT]: 导出三段式布局模型（PlayerChromeOrientation、PlayerChromeEdge Start/Center/End 与竖屏传输/时间/工具靠边常量、PlayerChromeInsets/PlayerChromeSystemInsets 与 resolvePlayerChromeInsets、rememberPlayerChromeInsets、PlayerChromeMetrics 与 playerChromeMetrics、resolvePlayerChromeOrientation、PlayerCalloutHeights 与 resolvePlayerCalloutHeights（横屏顶部按 landscapeCompactTitleHeight 估算、有效拆行扣除可同行的时间与工具行）、chrome 容器测试标签常量）、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PLAYER_TOOL_SLOT_WIDTH、PlayerTopBarTransitionState 与 LocalPlayerTopBarTransition、TopBarPalette 与 resolveTopBarPalette、topBarDownFocusModifier、TopBarScrimLayer
 [POS]: ui/player 的三段式播放器 chrome 布局唯一来源：A 顶部层（A1 按钮行 + A2 标题块）、B 画面层（B1 传输控件）与 C 底部层（C1 进度条 + C2 时间 + C3 工具按钮行）共用同一套安全区边距（O1 左右对称 max(left,right)+16dp、O2 顶部状态栏 inset、O3 底部导航栏 inset）与簇间距（组内 4dp、行间 8dp）；内容盒左右缘是展开态进度条、时间、工具组与标题的对齐基准，竖屏传输组按 Center 常量居中且时间恒靠左、工具组恒靠右；常驻收起进度条圆角安全内缩规则见 PlayerChromeCornerInsets.kt；所有布局组件与测试共同读取此唯一来源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -231,6 +231,12 @@ internal fun resolvePlayerChromeOrientation(isLandscape: Boolean): PlayerChromeO
     PlayerChromeOrientation.Portrait
 }
 
+/** 展开态进度条轨道中心：横屏取 landscapeSeekBarCenterY（36dp，贴近底栏），竖屏取 seekBarCenterY（28dp）。 */
+internal fun resolveExpandedSeekBarCenterY(orientation: PlayerChromeOrientation): Dp = when (orientation) {
+    PlayerChromeOrientation.Landscape -> AppPlayerLayout.landscapeSeekBarCenterY
+    PlayerChromeOrientation.Portrait -> AppPlayerLayout.seekBarCenterY
+}
+
 /** 呼出控件上下两段高度预算：A 顶部层与 C 底部层（竖屏计入传输组）。 */
 internal data class PlayerCalloutHeights(
     val top: Dp,
@@ -241,8 +247,8 @@ internal data class PlayerCalloutHeights(
 
 /**
  * 按三段式模型估算呼出态上下层高度：
- * A 层 = A1 按钮行 48dp + 行间 8dp + A2 标题块 48dp；
- * C 层 = 竖屏传输组 72dp + 行间 8dp + 进度条槽位 48dp + 时间与工具行（窄宽或大字号拆行时再加 48dp 与行间 8dp）+ 可选定时行 48dp。
+ * A 层 = A1 按钮行 48dp + 行间 8dp + A2 标题块（竖屏 48dp、横屏单行标题 24dp）；
+ * C 层 = 竖屏传输组 72dp + 行间 8dp + 进度条槽位 48dp + 时间与工具行（窄宽或大字号拆行且无法合回同一行时再加 48dp 与行间 8dp）+ 可选定时行 48dp。
  */
 internal fun resolvePlayerCalloutHeights(
     orientation: PlayerChromeOrientation,
@@ -252,9 +258,15 @@ internal fun resolvePlayerCalloutHeights(
 ): PlayerCalloutHeights {
     val metrics = playerChromeMetrics(orientation)
     val rowHeight = AppComponentTokens.TouchTarget * fontScale.coerceAtLeast(1f)
-    val top = AppComponentTokens.IconButtonSize + metrics.rowGap + AppComponentTokens.TouchTarget
+    val titleHeight = if (orientation == PlayerChromeOrientation.Landscape) {
+        AppPlayerLayout.landscapeCompactTitleHeight
+    } else {
+        AppComponentTokens.TouchTarget
+    }
+    val top = AppComponentTokens.IconButtonSize + metrics.rowGap + titleHeight
     val usableWidth = bottomBarUsableWidthDp(layoutWidthDp, metrics.horizontalPadding.value)
-    val stacked = shouldStackBottomControls(fontScale = fontScale, availableWidthDp = usableWidth)
+    val stacked = shouldStackBottomControls(fontScale = fontScale, availableWidthDp = usableWidth) &&
+        !shouldInlineTimeAndTools(fontScale = fontScale, availableWidthDp = usableWidth)
     val controlsRows = rowHeight + if (stacked) metrics.bottomRowGap + rowHeight else Spacing.none
     val transportRow = if (orientation == PlayerChromeOrientation.Portrait) {
         AppPlayerLayout.primaryButtonSize + metrics.rowGap
