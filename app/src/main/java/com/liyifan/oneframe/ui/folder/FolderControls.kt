@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BorderStroke/布局）、Material3（Icon/Text）、ui.components（AppClickableSurface、AppShapeSmall、AppTextButton、ChoiceChip、FilterToggleChip、TagFilterChip）、semantics（stateDescription/contentDescription）、TextOverflow、stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 domain（PlaybackFilter、MediaTypeFilter、TagSummary）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppTextStyles、Spacing、appDesignPalette）
 [OUTPUT]: 导出可组合 FolderFilterToggle、FilterChipsRow、ActiveFiltersSummaryRow 与 internal activeFolderFilterCount 纯规则；文件内私有可组合 playbackFilterLabel 与 mediaTypeFilterLabel
-[POS]: ui/folder 的筛选控件层。FolderFilterToggle 是单行紧凑筛选入口（FilterList 20dp 图标 + 「筛选」或「筛选 · 激活数」，AppClickableSurface 提供 Button 角色、焦点环、48dp 触达、TAP 触觉与展开/收起 stateDescription，有激活筛选时取 accentSoft 底与 accent 描边、无筛选时取 surface 底与 borderControl 描边，标签文字用 AppTextStyles.label）；FilterChipsRow 可经 expanded/onExpandedChange 受控或内部 rememberSaveable 折叠，showToggle=false 时不渲染入口只渲染展开面板，展开后以 Column 分组：标签筛选与收藏开关各自独立全宽 FlowRow，播放状态与媒体类型各为「组标题独占一行 + 全宽 FlowRow 芯片」，FlowRow 间距 8dp 并带 selectableGroup 与分组标题 contentDescription；ActiveFiltersSummaryRow 展示当前筛选摘要（caption textSecondary）与一键清除（清除文字取 textSecondary），摘要行显隐时机由 FolderScreen 持有筛选面板展开状态决定。
+[POS]: ui/folder 的筛选控件层。FolderFilterToggle 是单行紧凑筛选入口（FilterList 20dp 图标 + 「筛选」或「筛选 · 激活数」，AppClickableSurface 提供 Button 角色、焦点环、48dp 触达、TAP 触觉与展开/收起 stateDescription，有激活筛选时取 accentSoft 底与 accent 描边、无筛选时取 surface 底与 borderControl 描边，标签文字用 AppTextStyles.label）；FilterChipsRow 可经 expanded/onExpandedChange 受控或内部 rememberSaveable 折叠，showToggle=false 时不渲染入口只渲染展开面板，展开后以 Column 分组：标签筛选与收藏开关各自独立全宽 FlowRow，播放状态与媒体类型各为「组标题独占一行 + 全宽 FlowRow 芯片」，FlowRow 间距 8dp 并带 selectableGroup 与分组标题 contentDescription；ActiveFiltersSummaryRow 展示当前筛选摘要（caption textSecondary）与一键清除（AppTextButton 默认 accent 可点按文字，不覆盖文字色），摘要行显隐时机由 FolderScreen 持有筛选面板展开状态决定。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -312,10 +312,7 @@ internal fun ActiveFiltersSummaryRow(
             onClick = onClearFilters,
             modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         ) {
-            Text(
-                text = stringResource(R.string.folder_clear_filters),
-                color = palette.textSecondary,
-            )
+            Text(text = stringResource(R.string.folder_clear_filters))
         }
     }
 }

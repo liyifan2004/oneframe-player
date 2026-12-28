@@ -233,10 +233,7 @@ internal fun ImportNoMediaState(context: ImportBodyContext) {
                             onClick = actions.onOpenSettings,
                             modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                         ) {
-                            Text(
-                                text = stringResource(R.string.import_go_to_settings),
-                                color = appDesignPalette.textSecondary,
-                            )
+                            Text(text = stringResource(R.string.import_go_to_settings))
                         }
                     } else {
                         AppPrimaryButton(

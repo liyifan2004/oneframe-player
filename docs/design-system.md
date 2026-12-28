@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.22
+  version: 3.23
 
 palette:
   modes: [system, light, dark, black]
@@ -290,6 +290,16 @@ omitted: []
 **兼容过渡（W0）**：W0 期间旧的公开名字（`AppColors` 旧字段、`AppTypography` 旧角色、`AppShapes` 旧槽位、`AppIconSize` 旧档位、`MotionDuration` / `MotionEasing`）全部保留为指向新 token 的兼容别名，保证业务页面继续编译；统一标注 `legacy`，待 W1–W4 迁完后由 W5 删除。上表「删除」指界面不再使用，不是立刻删符号。
 
 旧字距 0.1 / 0.2 / 0.3sp 全部归零。
+
+### 2.5 可点按文字与纯文本（G-04）
+| 类别 | 视觉语言 | 组件载体 | 约束 |
+|---|---|---|---|
+| 可点按文字 | 无底无框，`accent` 字（破坏性 `danger`，禁用 `textTertiary`），`label` 13/500，按下 0.98 缩放 + 16% accent / 12% onAccent 按压覆盖层，TAP 触觉，48dp 热区，`Role.Button` | `AppTextButton` 默认参数；`AppButton` 的 `Ghost` / `Destructive` 变体 | 页面不得用裸 `Text` + `clickable` 模拟文字按钮，也不得在 `AppTextButton` 内单独覆盖文字色、字阶或字重 |
+| 纯文本 | 使用 `body` / `caption` / `item` / `heading` 角色与 `textPrimary` / `textSecondary` / `textTertiary` 色 | 普通 `Text` | 不挂点击语义与按压反馈；普通文案不使用 `accent`（选中/激活状态语义除外） |
+
+- 可点按文字包括面包屑父级、弹窗与提示条动作、区块标题行尾操作、行内「管理 / 移除 / 取消隐藏 / 清楚筛选 / 清空」等；全部归位到同一视觉语言。
+- 破坏性可点按文字（清空最近播放、清空历史、清空播放记录等）使用 `danger` 字，仍配二次确认，不使用实底胶囊。
+- 视频播放器覆盖层内的图标 + 文字控件沿用 `overlayText` / `OverlayTextPrimary` 以保证画面上的对比度，不套用主题表面的 `accent` 文字色。
 
 ## 3. 形状
 | Token | 值 | 用途 |
@@ -608,12 +618,12 @@ omitted: []
 | 组件 | 用途 | 变体 | 状态 | 尺寸与内边距 | Token 用法 | 何时不用 |
 |---|---|---|---|---|---|---|
 | `AppTopBar` | 页面顶栏 | 标准 / 带副标题 / 搜索态 / 多选态 | 默认 | 高 56dp，左右 20dp；可选 `contentMaxWidth` 使标题行随内容列限宽居中（设置页取 640dp）；返回与操作图标按钮热区 48dp、视觉 40dp；标题 `title` 22/600，副标题 `caption`；操作间距 8dp | `bg` 底、无底线、标题 `textPrimary`、副标题 `textSecondary` | 播放器沉浸页（用覆盖层顶栏）；空态页可用标题块代替。 |
-| `AppButton` | 文字按钮唯一组件 | `primary` / `secondary` / `destructive` / `ghost` | 默认 / 按下 / 禁用 / 加载 | 热区 48dp、视觉 44dp（`destructive` 与 `ghost` 视觉 40dp），最小宽 88dp，左右内边距 20dp；文字 `label` 13/500；图标 16dp；图标间距 8dp；按钮间距 8dp | `primary`：`accent` 底 `onAccent` 字 `radiusControl` 12dp；`secondary`：`surface` 底 1dp `borderControl` `textPrimary` `radiusControl`；`destructive`：无底无框 `danger` 字文字按钮；`ghost`：无底无框 `textSecondary` 字 | 列表行整行操作用行点击；图标专用操作用图标按钮；破坏性操作必须配确认。 |
-| `AppIconButton` | 图标按钮 | 顶栏 / 列表行次要操作 / 圆形（播放器） | 默认 / 按下 / 选中 / 禁用 | 热区 48×48dp、视觉 40×40dp，圆角 `radiusControl` 12dp（圆形变体 `radiusPill`）；图标 24dp（列表行 20dp）；按下缩放 0.98 | `textSecondary` 默认，激活 `textPrimary` 或 `accent`，禁用 `textTertiary`；按下底 `surfaceSunken` | 有文字含义更清楚的操作用 `AppButton` 或菜单文字项；禁止无说明图标按钮。 |
+| `AppButton` | 文字按钮唯一组件 | `primary` / `secondary` / `destructive` / `ghost` | 默认 / 按下 / 禁用 / 加载 | 热区 48dp、视觉 44dp（`destructive` 与 `ghost` 视觉 40dp），最小宽 88dp，左右内边距 20dp；文字 `label` 13/500；图标 16dp；图标间距 8dp；按钮间距 8dp | `primary`：`accent` 底 `onAccent` 字 `radiusControl` 12dp；`secondary`：`surface` 底 1dp `borderControl` `textPrimary` `radiusControl`；`destructive`：无底无框 `danger` 字可点按文字；`ghost`：无底无框 `accent` 字可点按文字；可点按文字统一 0.98 + 按压覆盖层（见 §2.5） | 列表行整行操作用行点击；图标专用操作用图标按钮；破坏性操作必须配确认。 |
+| `AppIconButton` | 图标按钮 | 顶栏 / 列表行次要操作 / 圆形（播放器） | 默认 / 按下 / 选中 / 禁用 | 热区 48×48dp、视觉 40×40dp，圆角 `radiusControl` 12dp（圆形变体 `radiusPill`）；图标 24dp（列表行 20dp）；按下缩放 0.98 | `textSecondary` 默认，激活 `textPrimary` 或 `accent`，禁用 `textTertiary`；按下底 `surfaceSunken` 40dp 单层；共享指示层只画焦点环，不叠加按压覆盖层 | 有文字含义更清楚的操作用 `AppButton` 或菜单文字项；禁止无说明图标按钮。 |
 | `AppTextField` | 单行/多行输入 | 标准 / 错误 / 多行 / 搜索框 | 默认 / 聚焦 / 错误 / 禁用 | 高 48dp，左右内边距 16dp，圆角 `radiusControl` 12dp；输入文字 `body` 15/400 `textPrimary`；标签/占位 `caption`；前置图标 20dp | `surface` 底 + 1dp `borderControl`；聚焦 2dp `focusRing`；错误 1dp `danger` + `caption` `danger`；禁用 `surfaceSunken` + `textTertiary` | 只读信息用文本行；无需输入的筛选用芯片。 |
 | `AppSearchField` | 搜索输入 | 折叠 / 展开 | 默认 / 聚焦 / 有内容 | 高 44dp，左右 12dp，圆角 `radiusControl` 12dp；前导 `Search` 20dp；清除 `Close` 20dp 图标按钮热区 48dp、视觉 40dp | `surfaceSunken` 底无描边；聚焦 2dp `focusRing` | 全局搜索入口用顶栏图标按钮；单项筛选用芯片。 |
 | `AppCard` | 内容卡片 | 静态 / 可点击 | 默认 / 按下 / 选中 | 圆角 `radiusCard` 16dp，内边距 16dp；卡片间距 12dp；可点击卡 1dp 描边 | 静态：`surface` 底无描边；可点击：1dp `borderHairline`（例外：卡片靠标题文字标识可点击性）；按下底 `surfaceSunken` + 0.98；选中 `accentSoft` 底 | 单个条目用列表行；不做无意义卡片套卡片。 |
-| `MediaListRow` | 媒体/文件夹/设置列表行 | 媒体行 / 文件夹行 / 设置项行 / 开关行 | 默认 / 按下 / 选中 / 禁用 | 左右 16dp、上下 12dp，最小高 64dp；缩略图 96×54dp 圆角 `radiusSmall` 8dp；文字与缩略图间距 12dp；标题 `item` 15/500 最多 2 行，副信息 `caption`；行尾图标按钮热区 48dp、视觉 40dp；分隔线 1dp 左右缩进 16dp | `bg` 底、按下 `surfaceSunken`、选中 `accentSoft`；分隔线 `borderHairline`；缩略图无静态描边 | 详情正文用页面段落；空态用 `EmptyState`。 |
+| `MediaListRow` | 媒体/文件夹/设置列表行 | 媒体行 / 文件夹行 / 设置项行 / 开关行 | 默认 / 按下 / 选中 / 禁用 | 左右 16dp、上下 12dp，最小高 64dp；缩略图 96×54dp 圆角 `radiusSmall` 8dp；文字与缩略图间距 12dp；标题 `item` 15/500 最多 2 行，副信息 `caption`；行尾图标按钮热区 48dp、视觉 40dp；分隔线 1dp 左右缩进 16dp | `bg` 底、按下整行单层 `surfaceSunken`、选中整行 `accentSoft`；指示层只画焦点环；分隔线 `borderHairline`；缩略图无静态描边 | 详情正文用页面段落；空态用 `EmptyState`。 |
 | `AppChoiceChip` | 单选/多选/筛选芯片 | 单选 / 开关筛选 / 标签筛选 / 倍速预设档 | 未选 / 选中 / 禁用 | 热区 48dp、视觉 36dp，最小宽 44dp，左右 12dp，圆角 `radiusSmall` 8dp；文字 `label` 13/500；图标 20dp；芯片间距 8dp；倍速面板预设档例外：视觉高 48dp、4 列等宽网格（4×2，末格留空占位）、去掉勾选线索 | 未选：`surface` 底 + 1dp `borderControl` + `textSecondary`；选中：`accentSoft` 底 + `onAccentSoft` + 1dp `accent`；禁用 `surfaceSunken` + `textTertiary` + `borderHairline`；预设档选中只换描边/底色不改宽度 | 长文字选项或 ≥4 项用底部弹层单选列表；纯执行操作不用芯片。 |
 | `AppSwitch` | 布尔开关 | 设置行内 / 独立 | 开 / 关 / 禁用 | 轨道 40×24dp 圆角 `radiusPill`，滑块 20dp，热区 48dp | 开：`accent` 轨道 + `surface` 滑块；关：`surfaceSunken` 轨道 + 1dp `borderControl`；禁用 `textTertiary` | 多选一用分段芯片；立即执行动作不用开关。 |
 | `AppCheckbox` / `AppRadio` | 勾选与单选 | 复选框 / 单选圆点 / 三态 | 未选 / 选中 / 部分 / 禁用 | 图形 20dp，热区 48dp；复选框 `radiusSmall` 8dp，单选 `radiusPill` | 选中 `accent` 填充 + `onAccent` `Check` 20dp；未选 1dp `textTertiary`（复选框例外，对三级表面 ≥3:1）；`AppRadio` 未选仍用 `borderControl` | 单个布尔项用 `AppSwitch`；选项少且需全宽点击用列表行单选。 |
@@ -628,7 +638,7 @@ omitted: []
 | `EmptyState` | 空态与错误态 | 空 / 无结果 / 错误 / 权限 | 默认 / 带主操作 | 图标容器 56dp 圆角 `radiusCard` 16dp，内图标 32dp；图标与标题间距 16dp；标题 `heading` 17/600，说明 `caption`；主操作 `AppButton(primary)` | 容器 `surfaceSunken`，图标 `textSecondary`（错误 `danger`，警告 `warning`）；居中且可滚动 | 列表已有内容时不用整页空态；小范围无结果可用单行说明。 |
 | `SelectionActionBar` | 多选底部操作条 | 单选操作 / 批量操作 | 显示 / 隐藏 | 固定底部导航上方，高 56dp + 安全区，左右 20dp；操作按钮热区 48dp、视觉 40dp；文字 `label` | `surface` 底 + 1dp `borderHairline`；数量 `textSecondary`；破坏项 `danger` | 普通浏览态不显示；不把主操作常驻在列表行内。 |
 | `AppSpinner` / `DelayedLoadingIndicator` | 加载指示 | 行内 / 居中 | 加载 | 20dp 直径，2dp 线宽；延迟 180ms 后淡入 | `textSecondary` 或 `accent`；进出用 `motionShort` / `motionMicro` | 已知 0ms 完成不显示；骨架列表用骨架占位。 |
-| `NavigationBar` / `NavigationRail` | 一级页签导航 | 底栏 / 侧栏 | 选中 / 未选 | 底栏高 64dp + 安全区；侧栏宽 80dp；图标 24dp；标签 `micro` 11/500；选中指示为图标背后中性胶囊（高 32dp，底栏宽 64dp、侧栏宽 56dp，距底 ≥16dp） | `surface` 底、无顶部描边；选中 `textPrimary` + `surfaceSunken` 胶囊底，未选 `textTertiary`；按压覆盖层为中性灰（`textPrimary` 10%）；页签图标统一 Lucide 描边填充策略 | 二级页不显示一级页签；层级高于 2 不用底栏。 |
+| `NavigationBar` / `NavigationRail` | 一级页签导航 | 底栏 / 侧栏 | 选中 / 未选 | 底栏高 64dp + 安全区；侧栏宽 80dp；图标 24dp；标签 `micro` 11/500；选中指示为图标背后中性胶囊（高 32dp，底栏宽 64dp、侧栏宽 56dp，距底 ≥16dp） | `surface` 底、无顶部描边；选中 `textPrimary` + `surfaceSunken` 胶囊底，未选 `textTertiary`；按压覆盖层为中性灰（`textPrimary` 10%），与选中胶囊同形状同尺寸同范围；页签图标统一 Lucide 描边填充策略 | 二级页不显示一级页签；层级高于 2 不用底栏。 |
 | `MediaThumbnail` | 缩略图与角标 | 16:9 / 16:10 / 封面拼图 | 加载中 / 已加载 / 占位 | 内嵌圆角 `radiusSmall` 8dp；列表缩略图 96×54dp；时长角标 `micro` 11/500 白字 + `scrim` 圆角 8dp | 占位 `surfaceSunken` + 24dp `textTertiary` 类型图标；静态缩略图无描边 | 大图封面用卡片；无缩略图时用生成封面，不用纯色块。 |
 | `BreadcrumbBar` | 路径导航 | 横向滚动路径 | 当前 / 父级 | 每级热区 48dp 高；文字 `label` 13/500；分隔 `ChevronRight` 16dp | 当前 `textPrimary`，父级 `textSecondary`；无底色 | 只有一级时隐藏；禁止做成横向滑动筛选条。 |
 
@@ -711,12 +721,14 @@ omitted: []
 | 17 | P5a 列表与设置收尾批次 | 队列空态补 `AppButton(primary)`「去媒体库」入口（退场动画后关闭面板并退出播放页）；队列拖动抬升行改中性 `surfaceSunken` 抬升底，正在播放行独占 `accentSoft` + `accent` 强调（同屏一个强调焦点）；设置页顶栏新增可选 `contentMaxWidth` 按 640dp 内容列居中；关于页「隐私说明」改为 `AppCardContainer` 卡内 `heading` 标题；顶部更新横幅边界改用派生 token `updateBannerBorder`（三模式对页面底与卡底 ≥3:1）；底部下载进度卡已播段对比断言覆盖三模式 × 三强调色。 |
 | 16 | P3b 建议项与更新卡观察批次 | 播放记录详情单一结论与中性清空；队列空态引导与禁用状态行；固定头部 hairline 分隔与 AppSheetShape 仅顶部圆角；底部更新进度卡采用逆向表面 token 满足卡底/轨道/填充/文字四组对比；设置概览卡内标题、分割线文字起点内缩、摘要间隔号与全状态、大屏 640dp 居中；隐藏页 16dp 栅格对齐；收藏标签行与历史一致、队列触发图标 PlaylistPlay；排序菜单对称内边距；顶栏图标 24dp 光学网格；破坏性语义色与品牌图标豁免写入视觉硬约束。 |
 | 18 | 播放器 chrome 修正（2026-12-28 打回） | 撤销 v0.11.27/v0.11.34 的常驻进度条衬底与端帽、v0.11.35 的工具按钮激活底块/描边，以及圆角安全区额外内缩；落单一对齐网格：进度条、时间、传输组、工具组与标题同用三段式内容盒左右缘（竖屏 16dp、横屏 max(cutout, nav)+16dp），进度条轨道不再有任何额外绘制内缩；常驻进度条 2dp 贴屏幕底边且不加导航栏 inset、无衬底无描边无端帽，展开与常驻同用中性灰轨道 + accent 填充；移除「常驻显示标题与路径」设置项与其行为，收起控件时标题路径与控件一起淡出且不做上移缩小；工具激活态只改图标/文字颜色，倍速文字 48dp 槽位居中定宽；竖屏传输组左对齐做成可翻转常量，横屏传输组保持居中。 |
+| 20 | Q1 交互反馈与可点按语义（2026-12-28 反馈 G-01–G-04） | 底部导航按压态改为只高亮图标胶囊，与选中态同形状同尺寸同范围；列表长按/按压只保留整行一层 `surfaceSunken` 高亮，指示层只画焦点环；播放器底栏五按钮去掉圆形指示覆盖与 40dp 圆角矩形的嵌套，保留单一按压层；新增 §2.5「可点按文字与纯文本」规则：可点按文字统一 `accent`（破坏性 `danger`）+ `label` 13/500 + 0.98 缩放/按压覆盖层，纯文本用正文/次级/三级色且无按压反馈，页面 AppTextButton 不得再单独覆盖颜色与字阶。 |
 | 19 | 播放器 chrome 二次修正（v0.11.38 反馈） | 竖屏呼出态传输组改为整体水平居中（组中心与屏幕中心差 ≤1dp），时间仍靠左、工具组仍靠右、横屏传输组保持居中；常驻（收起态）进度条左右内缩改为 `max(内容盒内缩, 屏幕底部圆角半径 + 2dp)`，API 31+ 读平台 `WindowInsets.getRoundedCorner` 左右下角较大值，API < 31 回退固定 32dp 安全内缩；展开态进度条保持与内容盒同缘，常驻/展开内缩差随现有 spring 展开分数连续过渡；不恢复端帽、不加衬底/描边/外框。 |
 
 
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.23 | active | Q1 交互反馈与可点按语义批次（G-01–G-04）：底部导航按压覆盖层改挂图标胶囊，与选中态 `surfaceSunken` 胶囊同形状、同尺寸、同范围；列表行按压/长按只保留整行单层 `surfaceSunken` 高亮（MediaListRow 指示层只画焦点环），AppCard/AppClickableSurface/AppIconButton/AppFocusIconButton 自绘按压底色时关闭指示层按压覆盖层，任一屏只出现一层按压反馈；播放器底栏图标工具按钮去掉圆形覆盖层与 40dp 圆角矩形的嵌套；新增 §2.5「可点按文字与纯文本」规则：可点按文字统一 `accent`（破坏性 `danger`、禁用 `textTertiary`）+ `label` 13/500 + 0.98 缩放 + 按压覆盖层 + TAP 触觉，纯文本用正文色无按压反馈；AppButton Ghost 改 accent、页面内清空类破坏性文字改 Destructive danger、AppTextButton 调用点移除文字色与字阶覆盖、面包屑父级与音频目录入口改用 AppTextButton、提示动作改 AppTextButton。 |
 | 3.22 | active | 播放器 chrome R8/R9 修正（v0.11.38 真机反馈）：R8 竖屏呼出态传输组整体水平居中（`PlayerChromeEdge.Center`，组中心 = 屏幕中心 ±1dp），时间恒靠左、工具组恒靠右、横屏不变；R9 常驻收起态进度条左右内缩 = `max(内容盒内缩, 屏幕底部圆角半径 + 2dp)`，圆角半径 API 31+ 经 `WindowInsets.getRoundedCorner(POSITION_BOTTOM_LEFT/RIGHT)` 取较大值，API < 31 回退 32dp 安全内缩，展开态进度条仍与内容盒同缘且内缩差随 spring 展开分数连续过渡；不恢复端帽、不加衬底/描边/外框。 |
 | 3.21 | active | 播放器 chrome 修正（用户 2026-12-28 真机打回）：常驻进度条改贴屏幕底边 2dp 细条，无衬底/描边/端帽；展开与常驻同色（`ProgressTrack` 中性灰 #808080 60% + `ProgressBufferedTrack` 85% + 主题 `accent` 填充），删除 `ProgressCollapsedTrack`/`ProgressCollapsedBuffered`/`ProgressCollapsedBacking`/`ScrubTrack`/`ScrubBufferedTrack`/`ScrubFill`；进度条轨道与内容盒左右缘完全重合，删除圆角安全区额外内缩；移除常驻显示标题与路径设置项与常驻标题层，顶栏标题固定 heading 17/caption 13 仅随控件淡出；工具按钮激活态去掉实心底块与描边，仅图标或文字用 accent；倍速文字固定 48dp 槽位居中；竖屏传输组按可翻转常量左对齐内容盒，横屏保持居中。 |
 | 3.20 | active | P5b 播放器 chrome 收尾批次：呼出与常驻进度条共用同一绘制内缩（O1 基础内缩 16dp 与屏幕圆角半径 + 4dp 取较大值，兜底 16dp），常驻端点圆点改取轨道色并先于缓冲/已播段绘制作为中性端帽；激活态（倍速、定时、锁定）补 `accentSoft` 底色块 + 1dp `accent` 描边非颜色信号；横屏呼出底栏遮罩 `BottomBarScrimStops` 改为 0→45% 高度 `scrim` 60%→贴底 `scrimDense` 88%，纯白帧底栏工具图标 ≥3:1；常驻细条对比度口径改写为「对 1dp 衬底 ≥3:1、对画面由衬底勾边保证可见」并补中灰帧 #5E5953 断言（衬底 2.70、未播 1.32、缓冲 4.76）与证据；竖屏路径显式单行省略号截断；补展开态浅深对照证据。 |

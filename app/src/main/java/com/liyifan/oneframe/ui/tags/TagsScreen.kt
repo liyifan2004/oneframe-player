@@ -627,13 +627,9 @@ private fun EditTagDialog(
                     Icon(
                         imageVector = AppIcons.Merge,
                         contentDescription = null,
-                        tint = if (busy) appDesignPalette.textTertiary else appDesignPalette.accent,
                     )
                     Spacer(Modifier.width(Spacing.s8))
-                    Text(
-                        text = stringResource(R.string.tags_merge_entry),
-                        color = if (busy) appDesignPalette.textTertiary else appDesignPalette.accent,
-                    )
+                    Text(text = stringResource(R.string.tags_merge_entry))
                 }
             }
         },
@@ -659,18 +655,12 @@ private fun EditTagDialog(
                 },
                 enabled = !busy,
             ) {
-                Text(
-                    text = stringResource(R.string.tags_save),
-                    color = if (busy) appDesignPalette.textTertiary else appDesignPalette.accent,
-                )
+                Text(text = stringResource(R.string.tags_save))
             }
         },
         dismissButton = {
             AppTextButton(onClick = onDismiss, enabled = !busy) {
-                Text(
-                    stringResource(R.string.tags_cancel),
-                    color = if (busy) appDesignPalette.textTertiary else appDesignPalette.textSecondary,
-                )
+                Text(stringResource(R.string.tags_cancel))
             }
         },
     )
@@ -832,20 +822,12 @@ private fun MergeTagDialog(
                     } else {
                         stringResource(R.string.tags_merge)
                     },
-                    color = if (!busy && selectedTarget != null) {
-                        appDesignPalette.accent
-                    } else {
-                        appDesignPalette.textTertiary
-                    },
                 )
             }
         },
         dismissButton = {
             AppTextButton(onClick = onDismiss, enabled = !busy) {
-                Text(
-                    stringResource(R.string.tags_cancel),
-                    color = if (busy) appDesignPalette.textTertiary else appDesignPalette.textSecondary,
-                )
+                Text(stringResource(R.string.tags_cancel))
             }
         },
     )

@@ -772,10 +772,7 @@ internal fun NetworkMediaDialog(
                     enabled = canSaveEdit,
                     modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                 ) {
-                    Text(
-                        text = stringResource(R.string.home_rename_save),
-                        color = if (canSaveEdit) palette.accent else palette.textTertiary,
-                    )
+                    Text(text = stringResource(R.string.home_rename_save))
                 }
             },
             dismissButton = {
@@ -783,10 +780,7 @@ internal fun NetworkMediaDialog(
                     onClick = { editingEntryUrl = null },
                     modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                 ) {
-                    Text(
-                        text = stringResource(R.string.home_cancel),
-                        color = palette.textSecondary,
-                    )
+                    Text(text = stringResource(R.string.home_cancel))
                 }
             },
         )

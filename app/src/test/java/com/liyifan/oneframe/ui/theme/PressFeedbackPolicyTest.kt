@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/theme/AppFocusIndication.kt 与 ui/theme/Theme.kt
-[OUTPUT]: 导出 PressFeedbackPolicyTest（按压覆盖层 token 16% accent + 12% onAccent 与中性 10% 变体、AppFocusIndication 默认启用覆盖层与主题 LocalIndication 注入门禁，2 个用例）
+[OUTPUT]: 导出 PressFeedbackPolicyTest（按压覆盖层 token 16% accent + 12% onAccent 与中性 10% 变体、自绘按压底色组件关闭指示层覆盖层、AppFocusIndication 默认启用覆盖层与主题 LocalIndication 注入门禁，3 个用例）
 [POS]: test/ui/theme 的按压反馈单一策略纯 JVM 单测。锁定全局唯一按压视觉为 AppFocusIndication 圆角覆盖层，防止主题改回 Material3 ripple 或关闭覆盖层导致组件观感分裂。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -41,6 +41,22 @@ class PressFeedbackPolicyTest {
                 indication.contains("pressTintColor = { currentNeutralPress }") &&
                 indication.contains("color = tint().copy(alpha = AppFocusDefaults.NeutralPressAlpha),"),
         )
+    }
+
+    @Test
+    fun pressed_background_components_disable_indication_overlay() {
+        listOf(
+            "ui/components/AppCard.kt",
+            "ui/components/AppClickableSurface.kt",
+            "ui/components/AppFocusIconButton.kt",
+            "ui/components/AppIconButton.kt",
+            "ui/components/MediaListRow.kt",
+        ).forEach { path ->
+            assertTrue(
+                "$path 自绘按压底色时必须关闭指示层按压覆盖层，任一屏只保留一层按压反馈",
+                codeOf(path).contains("drawPressOverlay = false"),
+            )
+        }
     }
 
     @Test

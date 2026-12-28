@@ -332,8 +332,9 @@ class PlayerEleventhRoundStructureTest {
         )
         val audio = source("ui/player/PlayerAudioLayout.kt")
         assertTrue(
-            "音频目录链接至少 48dp 宽",
-            audio.contains("widthIn(min = AppComponentTokens.TouchTarget)"),
+            "音频目录链接复用 AppTextButton 并保持至少 48dp 最小宽",
+            audio.contains("AppTextButton(") &&
+                audio.contains("minWidth = AppComponentTokens.TouchTarget"),
         )
     }
 

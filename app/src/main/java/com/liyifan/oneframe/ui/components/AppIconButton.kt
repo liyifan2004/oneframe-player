@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（ExperimentalFoundationApi、background、combinedClickable、hoverable、interaction.MutableInteractionSource、collectIsPressedAsState、layout.Box/padding/size）、animation.core.animateFloatAsState、Material3.Icon、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color/Shape/graphicsLayer、graphics.vector.ImageVector、semantics.Role/contentDescription/selected/semantics、unit.Dp、platform.testTag）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、Motion、appDesignPalette、rememberAppFocusIndication）与同包（LocalAppHaptics、HapticTier、rememberHintVisibilityState、ProvideHintLongPressTimeout、HintBubblePopup、hideHintOnPointerMove）
 [OUTPUT]: 导出 AppIconButtonOptions(enabled, selected, circular, iconSize 兼容保留, tint) 与 AppIconButton(icon, hint 必填, onClick, modifier, options) 图标按钮：48dp 热区、40dp 视觉容器、统一 24dp 图标与四周 8dp 留白（光学网格对齐）、radiusControl 12dp（圆形变体 radiusPill）、按下 surfaceSunken + 0.98 缩放、颜色 textSecondary/textPrimary/textTertiary，长按 400ms 弹 AppHintBubble 并给一次 TAP 轻触觉、悬停 500ms 弹气泡，长按后松手不触发点击、移动超过触摸容差隐藏气泡，hint 同时作为 contentDescription
-[POS]: ui/components 的新设计图标按钮唯一入口。替代旧 AppFocusIconButton 供顶栏、列表行与播放器图标操作使用；说明参数必填杜绝无语义图标按钮，内置 TAP 触觉与 rememberAppFocusIndication 焦点环/按压覆盖层（无 ripple）、不投影。
+[POS]: ui/components 的新设计图标按钮唯一入口。替代旧 AppFocusIconButton 供顶栏、列表行与播放器图标操作使用；说明参数必填杜绝无语义图标按钮，内置 TAP 触觉与 rememberAppFocusIndication 焦点环（drawPressOverlay = false，无 ripple），按下仅由 40dp 视觉容器铺 surfaceSunken 底与 0.98 缩放表达单层按压反馈、不投影。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -139,7 +139,7 @@ fun AppIconButton(
         animationSpec = Motion.micro,
         label = "appIconButtonPressScale",
     )
-    val focusIndication = rememberAppFocusIndication(visual.focusCornerRadius, drawPressOverlay = true)
+    val focusIndication = rememberAppFocusIndication(visual.focusCornerRadius, drawPressOverlay = false)
     ProvideHintLongPressTimeout {
         Box(
             modifier = modifier

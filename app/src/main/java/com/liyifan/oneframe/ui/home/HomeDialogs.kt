@@ -243,10 +243,7 @@ internal fun RenameFolderDialog(
                         enabled = !busy,
                         modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                     ) {
-                        Text(
-                            text = stringResource(R.string.home_rename_use_default),
-                            color = if (busy) palette.textTertiary else palette.accent,
-                        )
+                        Text(text = stringResource(R.string.home_rename_use_default))
                     }
                 }
             }
@@ -261,7 +258,6 @@ internal fun RenameFolderDialog(
                     text = stringResource(
                         if (busy) R.string.home_rename_saving else R.string.home_rename_save,
                     ),
-                    color = if (canSubmit) palette.accent else palette.textTertiary,
                 )
             }
         },
@@ -271,10 +267,7 @@ internal fun RenameFolderDialog(
                 enabled = !busy,
                 modifier = Modifier.heightIn(min = AppSize.TouchTarget),
             ) {
-                Text(
-                    stringResource(R.string.home_cancel),
-                    color = if (busy) palette.textTertiary else palette.textSecondary,
-                )
+                Text(stringResource(R.string.home_cancel))
             }
         },
     )
@@ -313,10 +306,7 @@ internal fun FolderOrganizeConfirmDialog(
                 onClick = onConfirm,
                 modifier = Modifier.heightIn(min = AppSize.TouchTarget),
             ) {
-                Text(
-                    text = confirmLabel,
-                    color = palette.accent,
-                )
+                Text(text = confirmLabel)
             }
         },
         dismissButton = {
@@ -324,10 +314,7 @@ internal fun FolderOrganizeConfirmDialog(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = AppSize.TouchTarget),
             ) {
-                Text(
-                    text = stringResource(R.string.home_cancel),
-                    color = palette.textSecondary,
-                )
+                Text(text = stringResource(R.string.home_cancel))
             }
         },
     )

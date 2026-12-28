@@ -149,7 +149,7 @@ class AppButtonTest {
             resolveAppButtonContentColor(palette, AppButtonVariant.Destructive, enabled = true, loading = false),
         )
         assertEquals(
-            palette.textSecondary,
+            palette.accent,
             resolveAppButtonContentColor(palette, AppButtonVariant.Ghost, enabled = true, loading = false),
         )
         assertEquals(

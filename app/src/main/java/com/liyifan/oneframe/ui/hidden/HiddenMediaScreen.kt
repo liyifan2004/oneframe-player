@@ -281,11 +281,7 @@ internal fun HiddenMediaScreen(
                             contentPadding = PaddingValues(horizontal = Spacing.none),
                             minWidth = Spacing.none,
                         ) {
-                            Text(
-                                text = stringResource(R.string.hidden_unhide_all),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (operationBusy) appColors.textTertiary else appColors.textSecondary,
-                            )
+                            Text(text = stringResource(R.string.hidden_unhide_all))
                         }
                     }
                 },
@@ -656,11 +652,7 @@ private fun HiddenMediaUnhideButton(
             .semantics { contentDescription = description },
         contentPadding = PaddingValues(horizontal = Spacing.s16),
     ) {
-        Text(
-            text = stringResource(R.string.hidden_unhide),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (enabled) appColors.textSecondary else appColors.textTertiary,
-        )
+        Text(text = stringResource(R.string.hidden_unhide))
     }
 }
 

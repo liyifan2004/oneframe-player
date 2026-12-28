@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、background、clip、layout、LazyColumn）、Material3（Icon、Scaffold、Text）、runtime（Composable、getValue、mutableStateOf、remember、rememberSaveable、setValue）、ui（Alignment、Modifier、graphics、res.stringResource、semantics、text.style.TextOverflow）、lifecycle-runtime-compose.collectAsStateWithLifecycle、R.string.playback_history_*、domain（PlaybackSessionRecord、PlaybackSessionSource、ScreenLayoutPolicy）、ui.components（AppButton、AppButtonOptions、AppButtonVariant、AppCard、AppConfirmSheet、AppConfirmSheetOptions、AppConfirmSheetTexts、AppTopBar、DelayedLoadingIndicator、EmptyState、SectionHeader）、ui.formatPlaybackTime、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppRadii、AppSpacing、AppTextStyles、Spacing、appDesignPalette、tabular）
 [OUTPUT]: 导出 PlaybackHistoryRoute 与 PlaybackHistoryScreen 可组合函数（详情页顶栏、媒体名与累计覆盖率卡片、已看完徽标、会话卡片起止时间/来源/区间分段条/播完状态、空态、加载与错误态、清空二次确认）
-[POS]: ui/playbackhistory 的播放记录详情界面层。数据与回调由 PlaybackHistoryViewModel 提供；区间条按媒体时长比例在一条轨道上绘制区间高亮，空态说明仅记录自本次更新起的播放，清空经中性文字按钮触发并由 AppConfirmSheet 二次确认。
+[POS]: ui/playbackhistory 的播放记录详情界面层。数据与回调由 PlaybackHistoryViewModel 提供；区间条按媒体时长比例在一条轨道上绘制区间高亮，空态说明仅记录自本次更新起的播放，清空经 AppButton Destructive（danger 可点按文字）触发并由 AppConfirmSheet 二次确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -324,7 +324,7 @@ private fun PlaybackHistoryClearAction(
         AppButton(
             text = stringResource(R.string.playback_history_clear_action),
             onClick = onRequestClear,
-            variant = AppButtonVariant.Ghost,
+            variant = AppButtonVariant.Destructive,
             options = AppButtonOptions(
                 enabled = !isClearing,
                 loading = isClearing,

@@ -28,7 +28,7 @@ class ComponentRound19GateTest {
         assertTrue(
             "MediaListRow 主点击目标必须接入共享 interactionSource 与 rememberAppFocusIndicationForShape 焦点环",
             Regex("""interactionSource[^\n]*remember \{ MutableInteractionSource\(\) \}""").containsMatchIn(row) &&
-                row.contains("val focusIndication = rememberAppFocusIndicationForShape(shape)") &&
+                row.contains("val focusIndication = rememberAppFocusIndicationForShape(shape, drawPressOverlay = false)") &&
                 row.contains("interactionSource = interactionSource,") &&
                 row.contains("indication = focusIndication,"),
         )

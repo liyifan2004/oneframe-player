@@ -664,10 +664,7 @@ private fun RecentSearches(
                 AppTextButton(
                     onClick = onClear,
                 ) {
-                    Text(
-                        text = stringResource(R.string.search_clear_history),
-                        color = palette.textSecondary,
-                    )
+                    Text(text = stringResource(R.string.search_clear_history))
                 }
             }
         }
