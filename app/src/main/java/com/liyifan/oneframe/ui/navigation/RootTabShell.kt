@@ -1,15 +1,15 @@
 /*
 [INPUT]: 依赖 ui.theme 的 appDesignPalette、AppIcons、AppIconSize、AppSize、AppComponentTokens、AppRadii、AppTextStyles、Spacing、rememberNeutralPressIndication；依赖 ui.components 的 HapticTier、LocalAppHaptics、interactivePointerIcon、rememberAppWindowSize；依赖 domain 的 ScreenWidthClass 与 FontScaleOption；依赖 R.string 的 home_nav_* 文案
 [OUTPUT]: 导出 RootTabShell 组件（页签根页面共用的常驻底栏或侧栏骨架，紧凑底栏上方与展开布局内容区底部挂载 UpdateBottomProgressBar，点击请求 SettingsPageRequest(SettingsPage.UPDATES) 并切到设置页签），依赖同包 RootTab
-[POS]: ui/navigation 的一级页签骨架。四个页签根页面（媒体库、历史、收藏、设置）共用同一套导航条，下钻页面不使用，保证导航条在页签之间常驻、形态一致；底栏与侧栏 surface 底色无顶部描边，页签项使用 AppRadii.control 裁切与焦点环，选中态由一级文字色与图标后的 surfaceSunken 中性胶囊指示共同表达（底栏宽 NavigationBarIndicatorWidth、侧栏宽 NavigationRailIndicatorWidth，高 NavigationIndicatorHeight）、未选三级文字色，标签使用 micro 字阶，图标 AppIconSize.nav；按压反馈经 rememberNeutralPressIndication 使用 10% textPrimary 中性覆盖层并挂在同一图标胶囊上（与选中态同形状、同尺寸、同范围），页签项指示层只画焦点环（drawPressOverlay = false），页签切换触发 SELECT 触觉，不接入 TV 焦点缩放。
+[POS]: ui/navigation 的一级页签骨架。四个页签根页面（媒体库、历史、收藏、设置）共用同一套导航条，下钻页面不使用，保证导航条在页签之间常驻、形态一致；底栏与侧栏 surface 底色无顶部描边，页签项使用 AppRadii.control 裁切与焦点环，图标胶囊（底栏宽 NavigationBarIndicatorWidth、侧栏宽 NavigationRailIndicatorWidth，高 NavigationIndicatorHeight）在选中或按压时都铺同一 surfaceSunken 中性底色（同宽同高同圆角，统一同一套底色），选中态由一级文字色共同表达、未选三级文字色，标签使用 micro 字阶，图标 AppIconSize.nav；页签项指示层只画焦点环（drawPressOverlay = false），按压胶囊复用共享 interactionSource 的 collectIsPressedAsState，页签切换触发 SELECT 触觉，不接入 TV 焦点缩放。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
 
 package com.liyifan.oneframe.ui.navigation
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +39,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -202,12 +203,8 @@ private fun RootTabItem(
     val tabShape = RoundedCornerShape(AppRadii.control)
     val interactionSource = remember { MutableInteractionSource() }
     val focusIndication = rememberNeutralPressIndication(cornerRadius = AppRadii.control, drawPressOverlay = false)
-    val capsulePressIndication = rememberNeutralPressIndication(
-        cornerRadius = AppSize.NavigationIndicatorHeight / 2f,
-        drawPressOverlay = true,
-    )
-    val fontScale = LocalDensity.current.fontScale
-    val wrapLabel = fontScale >= FontScaleOption.XLARGE.scale
+    val pressed by interactionSource.collectIsPressedAsState()
+    val wrapLabel = LocalDensity.current.fontScale >= FontScaleOption.XLARGE.scale
     val contentColor = if (selected) palette.textPrimary else palette.textTertiary
     Column(
         modifier = modifier
@@ -236,8 +233,13 @@ private fun RootTabItem(
                 .width(indicatorWidth)
                 .height(AppSize.NavigationIndicatorHeight)
                 .clip(AppRadii.pill)
-                .then(if (selected) Modifier.background(palette.surfaceSunken, AppRadii.pill) else Modifier)
-                .indication(interactionSource = interactionSource, indication = capsulePressIndication),
+                .then(
+                    if (selected || pressed) {
+                        Modifier.background(palette.surfaceSunken, AppRadii.pill)
+                    } else {
+                        Modifier
+                    },
+                ),
         )
         Spacer(Modifier.height(Spacing.s4))
         Text(

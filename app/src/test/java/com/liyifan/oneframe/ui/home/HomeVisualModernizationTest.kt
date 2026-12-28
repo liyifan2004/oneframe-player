@@ -202,9 +202,9 @@ class HomeVisualModernizationTest {
     fun clear_recently_played_uses_text_button_with_confirm_sheet() {
         val rails = codeOf("ui/home/HomeRails.kt")
         assertTrue(
-            "最近播放清空入口使用 AppButton Destructive 破坏性文字按钮（与可点按文字同一视觉语言）",
+            "最近播放清空入口使用 AppButton Neutral 中性文字按钮（页面正文破坏性触发器不用 danger 红）",
             rails.contains("R.string.home_clear") &&
-                Regex("""text = stringResource\(R\.string\.home_clear\),[\s\S]{0,120}variant = AppButtonVariant\.Destructive""")
+                Regex("""text = stringResource\(R\.string\.home_clear\),[\s\S]{0,120}variant = AppButtonVariant\.Neutral""")
                     .containsMatchIn(rails),
         )
         val home = codeOf("ui/home/HomeScreen.kt")

@@ -529,7 +529,7 @@ internal fun NetworkMediaDialog(
                                 AppButton(
                                     text = stringResource(R.string.home_network_clear_recent),
                                     onClick = { showClearRecentConfirm = true },
-                                    variant = AppButtonVariant.Destructive,
+                                    variant = AppButtonVariant.Neutral,
                                 )
                             }
                         }

@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、onAllNodes、onNodeWithTag、onNodeWithText、onRoot、performTouchInput）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、domain（AppAccentId、AppAppearance、AppThemeMode、AbRepeatState、Breadcrumb、MediaType）、ui.navigation（RootTab、RootTabShell）、ui.components（MediaListRow、AppButton、AppButtonVariant、AppTextButton、BreadcrumbBar、LocalThumbnailStore）、ui.player（PlayerBottomControlsLive、PlayerBottomChromeState、LocalPlayerBottomChromeState、LocalPlayerScreenCornerRadius、PlayerScreenCornerRadiusSource）、ui.theme（MediaOverlayTokens、AppTextStyles、Spacing、appDesignPalette）与同包 NoThumbnailStore
-[OUTPUT]: 导出 Q1PressFeedbackScreenshotTest（G-01 底部导航按压浅/深 2 张、G-02 媒体列表按压与长按浅/深 4 张、G-03 播放器底栏五按钮按压浅/深 10 张、G-04 可点按文字常态与按压浅/深 4 张，共 20 张 q1_* PNG 到 app/src/test/screenshots）
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onAllNodes、onNodeWithTag、onNodeWithText、onRoot、performTouchInput）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、domain（AppAccentId、AppAppearance、AppThemeMode、AbRepeatState、Breadcrumb、MediaType）、ui.navigation（RootTab、RootTabShell）、ui.components（MediaListRow、AppButton、AppButtonVariant、AppTextButton、AppIconButton、AppIconButtonOptions、AppIcons、BreadcrumbBar、LocalThumbnailStore）、ui.player（PlayerBottomControlsLive、PlayerBottomChromeState、LocalPlayerBottomChromeState、LocalPlayerScreenCornerRadius、PlayerScreenCornerRadiusSource）、ui.theme（MediaOverlayTokens、AppTextStyles、Spacing、appDesignPalette）与同包 NoThumbnailStore
+[OUTPUT]: 导出 Q1PressFeedbackScreenshotTest（G-01 底部导航按压浅/深 2 张、G-02 媒体列表按压与长按浅/深 4 张、G-02 带 ⋮ 溢出按钮媒体行按压与长按浅/深 4 张、G-03 播放器底栏五按钮按压浅/深 10 张、G-03 w600dp 与横屏播放器按压浅/深各 2 张共 4 张、G-04 可点按文字常态与按压浅/深 4 张，共 28 张 q1_* PNG 到 app/src/test/screenshots）
 [POS]: test/ui/screenshots 的 Q1 交互反馈与可点按语义（G-01–G-04）Roborazzi 验收证据测试。仅用于主控看图验收与回归对照，使用真实共享组件与真实触摸按下状态；仅在 Roborazzi record/verify/compare 任务下执行，普通单测经 RuleChain 前置假设跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -51,6 +52,8 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.components.AppButton
 import com.liyifan.oneframe.ui.components.AppButtonVariant
+import com.liyifan.oneframe.ui.components.AppIconButton
+import com.liyifan.oneframe.ui.components.AppIconButtonOptions
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.BreadcrumbBar
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
@@ -67,8 +70,8 @@ import com.liyifan.oneframe.ui.player.PLAYER_CHROME_TOOL_VOLUME_TAG
 import com.liyifan.oneframe.ui.player.PlayerBottomChromeState
 import com.liyifan.oneframe.ui.player.PlayerBottomControlsLive
 import com.liyifan.oneframe.ui.player.PlayerScreenCornerRadiusSource
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppTextStyles
-import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
@@ -176,6 +179,39 @@ class Q1PressFeedbackScreenshotTest {
     }
 
     @Test
+    fun capture_g02_media_list_with_overflow_press_and_long_press_light_and_dark() {
+        var appearance by mutableStateOf(lightAppearance)
+        var longPressed by mutableStateOf(false)
+        val thumbnailStore = NoThumbnailStore(ApplicationProvider.getApplicationContext<Application>())
+        composeRule.setContent {
+            MediaListOverflowStage(
+                appearance = appearance,
+                thumbnailStore = thumbnailStore,
+                onLongPress = { longPressed = true },
+            )
+        }
+        listOf(lightAppearance to "light", darkAppearance to "dark").forEach { (target, suffix) ->
+            composeRule.runOnUiThread {
+                appearance = target
+                longPressed = false
+            }
+            composeRule.waitForIdle()
+            val row = composeRule.onNodeWithText("第二集：长按与按压测试")
+            row.performTouchInput { down(center) }
+            composeRule.waitForIdle()
+            capture("q1_g02_overflow_press_${suffix}_w400dp.png")
+            composeRule.mainClock.advanceTimeBy(700L)
+            composeRule.waitForIdle()
+            composeRule.runOnIdle {
+                assertTrue("按住 700ms 必须触发 MediaListRow onLongClick（长按与按压共享同一层高亮）", longPressed)
+            }
+            capture("q1_g02_overflow_long_press_${suffix}_w400dp.png")
+            row.performTouchInput { up() }
+            composeRule.waitForIdle()
+        }
+    }
+
+    @Test
     fun capture_g03_player_bottom_five_buttons_pressed_light_and_dark() {
         var appearance by mutableStateOf(lightAppearance)
         composeRule.setContent {
@@ -201,6 +237,43 @@ class Q1PressFeedbackScreenshotTest {
                 node.performTouchInput { up() }
                 composeRule.waitForIdle()
             }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w600dp-h800dp-port-xhdpi")
+    fun capture_g03_player_bottom_w600dp_pressed_light_and_dark() {
+        captureRepresentativePlayerPress(
+            filePrefix = "q1_g03_player_bottom_w600dp_queue_pressed",
+            sizeSuffix = "w600dp",
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w800dp-h400dp-land-xhdpi")
+    fun capture_g03_player_bottom_landscape_pressed_light_and_dark() {
+        captureRepresentativePlayerPress(
+            filePrefix = "q1_g03_player_bottom_landscape_queue_pressed",
+            sizeSuffix = "w800dp",
+        )
+    }
+
+    private fun captureRepresentativePlayerPress(filePrefix: String, sizeSuffix: String) {
+        var appearance by mutableStateOf(lightAppearance)
+        composeRule.setContent {
+            OneFrameTheme(appearance = appearance, fontScale = 1f) {
+                PlayerBottomStage()
+            }
+        }
+        listOf(lightAppearance to "light", darkAppearance to "dark").forEach { (target, suffix) ->
+            composeRule.runOnUiThread { appearance = target }
+            composeRule.waitForIdle()
+            val queue = composeRule.onNodeWithTag(PLAYER_CHROME_TOOL_QUEUE_TAG)
+            queue.performTouchInput { down(center) }
+            composeRule.waitForIdle()
+            capture("${filePrefix}_${suffix}_$sizeSuffix.png")
+            queue.performTouchInput { up() }
+            composeRule.waitForIdle()
         }
     }
 
@@ -234,6 +307,8 @@ class Q1PressFeedbackScreenshotTest {
     }
 }
 
+private val Q1_VIDEO_BACKDROP: Color = Color(0xFFD5D1CB)
+
 @Composable
 private fun PlayerBottomStage() {
     val expansion = remember { mutableFloatStateOf(1f) }
@@ -241,7 +316,7 @@ private fun PlayerBottomStage() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MediaOverlayTokens.VideoBackground),
+            .background(Q1_VIDEO_BACKDROP),
     ) {
         CompositionLocalProvider(
             LocalPlayerBottomChromeState provides chromeState,
@@ -356,4 +431,61 @@ private fun MediaListStage(
             }
         }
     }
+}
+
+@Composable
+private fun MediaListOverflowStage(
+    appearance: AppAppearance,
+    thumbnailStore: NoThumbnailStore,
+    onLongPress: () -> Unit,
+) {
+    CompositionLocalProvider(LocalThumbnailStore provides thumbnailStore) {
+        OneFrameTheme(appearance = appearance, fontScale = 1f) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(appDesignPalette.bg)
+                    .padding(top = Spacing.s32),
+            ) {
+                OverflowMediaRow(title = "第一集：列表普通行", uri = "content://sample/1")
+                OverflowMediaRow(
+                    title = "第二集：长按与按压测试",
+                    uri = "content://sample/2",
+                    onLongClick = onLongPress,
+                )
+                OverflowMediaRow(
+                    title = "第三集：列表普通行",
+                    uri = "content://sample/3",
+                    showDivider = false,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverflowMediaRow(
+    title: String,
+    uri: String,
+    showDivider: Boolean = true,
+    onLongClick: () -> Unit = {},
+) {
+    val palette = appDesignPalette
+    MediaListRow(
+        title = title,
+        uri = uri,
+        mediaType = MediaType.VIDEO,
+        durationMs = 2_430_000L,
+        onClick = {},
+        onLongClick = onLongClick,
+        showDivider = showDivider,
+        trailing = {
+            AppIconButton(
+                icon = AppIcons.MoreVert,
+                hint = "更多操作",
+                onClick = {},
+                options = AppIconButtonOptions(tint = palette.textTertiary),
+            )
+        },
+    )
 }

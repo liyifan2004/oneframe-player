@@ -203,6 +203,7 @@ class HistoryUxRegressionTest {
             exportAction.contains("R.string.history_clear_action") &&
                 exportAction.contains("R.string.history_export_action") &&
                 exportAction.contains("AppButtonVariant.Ghost") &&
+                exportAction.contains("AppButtonVariant.Neutral") &&
                 exportAction.contains("AppButton(") &&
                 !exportAction.contains("AppFocusIconButton(") &&
                 !exportAction.contains("AppIcons.FileDownload") &&

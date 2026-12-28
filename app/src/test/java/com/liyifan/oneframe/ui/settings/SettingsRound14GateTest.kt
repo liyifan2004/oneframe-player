@@ -220,7 +220,7 @@ class SettingsRound14GateTest {
             .filter { block -> block.text.contains("onReset") }
         assertTrue("恢复默认设置危险按钮必须复用 AppButton", buttons.size == 1)
         val button = buttons.single().text
-        assertTrue("必须使用 destructive 变体保留危险外观", button.contains("variant = AppButtonVariant.Destructive"))
+        assertTrue("页面正文破坏性触发器必须使用 Neutral 中性文字按钮变体", button.contains("variant = AppButtonVariant.Neutral"))
         assertTrue(
             "必须保留禁用/进行中状态与全宽",
             button.contains("options = AppButtonOptions(enabled = resetEnabled)") &&
@@ -256,8 +256,8 @@ class SettingsRound14GateTest {
             val code = KotlinSourceScanner.maskNonCode(sources.getValue(path))
             assertEquals("$path 迁移到 AppButton 的调用数", expectedCalls, Regex("""\bAppButton\(""").findAll(code).count())
         }
-        assertTrue(sources.getValue("ui/settings/SettingsResetSection.kt").contains("variant = AppButtonVariant.Destructive"))
-        assertTrue(sources.getValue("ui/settings/SettingsMissingMediaSection.kt").contains("variant = AppButtonVariant.Destructive"))
+        assertTrue(sources.getValue("ui/settings/SettingsResetSection.kt").contains("variant = AppButtonVariant.Neutral"))
+        assertTrue(sources.getValue("ui/settings/SettingsMissingMediaSection.kt").contains("variant = AppButtonVariant.Neutral"))
     }
 
     @Test

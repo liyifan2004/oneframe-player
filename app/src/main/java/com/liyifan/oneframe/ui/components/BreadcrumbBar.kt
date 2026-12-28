@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation 的 horizontalScroll、rememberScrollState、layout、shape、ui.unit.LayoutDirection；依赖 material3 图标 ChevronRight、Text；依赖 LocalLayoutDirection 判断 RTL；依赖 domain.Breadcrumb；依赖 ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppTextStyles、Motion、Spacing、appDesignPalette）与同包 AppTextButton
-[OUTPUT]: 导出 BreadcrumbBar 可组合函数（横向滚动路径，当前层级为 textPrimary 纯文本，父级经 AppTextButton 渲染为 accent 可点按文字（label 13/500、按压反馈与 TAP 触觉），分隔 ChevronRight 16dp，每级高 48dp 热区，自动滚到末尾并镜像方向箭头）
+[OUTPUT]: 导出 BreadcrumbBar 可组合函数（横向滚动路径，当前层级为 textPrimary 纯文本，父级经 AppTextButton 渲染为 accent 可点按文字（强调色 + 按压反馈与 TAP 触觉），分隔 ChevronRight 16dp，每级高 48dp 热区，自动滚到末尾并镜像方向箭头）
 [POS]: ui/components 的路径导航统一组件。目录浏览页与导入页共用，可点父级统一复用 AppTextButton（AppShapeSmall 8dp 圆角、48dp 最小宽高、accent 字与按压反馈），当前层级保留 textPrimary 纯文本无点击语义；ChevronRight 在 RTL 下用 scaleX 水平镜像，切换后延迟 Motion.Delay.BreadcrumbScrollMs 以 Motion.medium 滚动到末尾。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

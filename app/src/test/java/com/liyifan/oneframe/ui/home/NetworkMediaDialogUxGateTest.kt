@@ -179,12 +179,12 @@ class NetworkMediaDialogUxGateTest {
         )
         val anchor = dialog.indexOf("R.string.home_network_clear_recent")
         assertTrue("应找到清空最近入口", anchor >= 0)
-        val destructiveButton = Regex(
-            """AppButton\(\s*text = stringResource\(R\.string\.home_network_clear_recent\),\s*onClick = \{ showClearRecentConfirm = true \},\s*variant = AppButtonVariant\.Destructive,?\s*\)""",
+        val neutralButton = Regex(
+            """AppButton\(\s*text = stringResource\(R\.string\.home_network_clear_recent\),\s*onClick = \{ showClearRecentConfirm = true \},\s*variant = AppButtonVariant\.Neutral,?\s*\)""",
         )
         assertTrue(
-            "清空最近按钮使用 AppButton Destructive 变体",
-            destructiveButton.containsMatchIn(dialog),
+            "清空最近按钮使用 AppButton Neutral 中性文字按钮变体（页面正文破坏性触发器不用 danger）",
+            neutralButton.containsMatchIn(dialog),
         )
     }
 

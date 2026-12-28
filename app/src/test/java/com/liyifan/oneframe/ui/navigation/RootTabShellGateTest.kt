@@ -134,13 +134,14 @@ class RootTabShellGateTest {
         assertTrue("找不到 RootTabItem 实现", itemStart >= 0)
         val item = shell.substring(itemStart)
         assertTrue(
-            "页签项指示层只绘制焦点环，按压反馈改由图标胶囊承担（与选中态同形状同范围）",
+            "页签项指示层只绘制焦点环；按压与选中统一用同一 surfaceSunken 图标胶囊（同宽同高同圆角）",
             item.contains("rememberNeutralPressIndication(") &&
                 item.contains("cornerRadius = AppRadii.control") &&
                 item.contains("drawPressOverlay = false") &&
-                item.contains("cornerRadius = AppSize.NavigationIndicatorHeight / 2f") &&
-                item.contains("drawPressOverlay = true") &&
-                item.contains(".indication(interactionSource = interactionSource, indication = capsulePressIndication)") &&
+                item.contains("val pressed by interactionSource.collectIsPressedAsState()") &&
+                item.contains("if (selected || pressed)") &&
+                item.contains("Modifier.background(palette.surfaceSunken, AppRadii.pill)") &&
+                !item.contains("capsulePressIndication") &&
                 !item.contains("rememberAppFocusIndication("),
         )
     }
@@ -150,11 +151,11 @@ class RootTabShellGateTest {
         val shell = codeOf("ui/navigation/RootTabShell.kt")
         val item = shell.substring(shell.indexOf("private fun RootTabItem("))
         assertTrue(
-            "选中页签在图标背后显示 surfaceSunken 中性胶囊，底栏宽 64dp、侧栏宽 56dp、高 32dp；按压层挂同一胶囊尺寸",
+            "选中页签在图标背后显示 surfaceSunken 中性胶囊，底栏宽 64dp、侧栏宽 56dp、高 32dp；按压态复用同一胶囊尺寸与底色",
             item.contains("indicatorWidth: Dp") &&
                 item.contains(".width(indicatorWidth)") &&
                 item.contains(".height(AppSize.NavigationIndicatorHeight)") &&
-                item.contains("if (selected)") &&
+                item.contains("if (selected || pressed)") &&
                 item.contains("Modifier.background(palette.surfaceSunken, AppRadii.pill)") &&
                 item.contains(".clip(AppRadii.pill)") &&
                 item.contains("private fun RootTabIcon("),

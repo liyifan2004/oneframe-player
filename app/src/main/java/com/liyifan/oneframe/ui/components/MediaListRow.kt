@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable、combinedClickable、interaction.MutableInteractionSource、collectIsPressedAsState、FlowRow、heightIn、background、布局）、Material3（LocalContentColor、MaterialTheme、ProvideTextStyle）、runtime（Composable、CompositionLocalProvider、remember）、domain.MediaType、ui.components（DurationBadge、HighlightedText、MediaThumbnail、PlaybackProgressBar、HapticTier、LocalAppHaptics）、ui.theme（AppSpacing、Spacing、AppComponentTokens、AppList、AppIconSize、AppTextStyles、AppTransparent、appDesignPalette、rememberAppFocusIndicationForShape）与同包 InputDeviceFocus.interactivePointerIcon
 [OUTPUT]: 导出 MediaListRow 共享平铺媒体行（可选前导槽、96×54 圆角 8dp 无描边缩略图、左右 16 上下 12 最小高 64 行内边距、底部 1dp borderHairline 缩进 16 分隔线、时长角标、续播进度条、item 字阶两行高亮标题、caption 副信息默认字阶与色、长按与选中态、尾部操作插槽、可访问名称与 onClickLabel、共享形状焦点环、桌面手型指针、整行点击 tap 触觉、紧凑堆叠）
-[POS]: ui/components 的六页共享平铺媒体行。搜索、收藏、历史、隐藏与目录页统一经由它渲染无描边缩略图、16/12 行内边距、64dp 最小行高、Role.Button 点击语义与 onClickLabel、经 rememberAppFocusIndicationForShape(shape, drawPressOverlay = false) 按 small 圆角对齐的共享焦点环（指示层不画按压覆盖层）与 item 字阶标题两行省略；整行可点击时触发 tap 档触觉；按压与长按仅在整行绘制单层 surfaceSunken 底色，选中态底色 accentSoft 且不叠加静态描边，不得出现主题色块套灰块；副信息与元信息槽默认承接 caption 字阶与次级文字色，页面显式样式仍优先；progressFraction 大于 0 时在缩略图底部叠加 PlaybackProgressBar（accent 已播 + CardProgressTrack 轨道 + 1dp scrimStrong 衬底），缩略图占位类型图标左对齐（CenterStart + 8dp 横向内边距）避开右下角时长角标，时长角标用紧凑横向内边距贴右下角并让出进度条总高 + BadgeContentGap（2dp）；stackActions 为 true 时尾部操作右对齐移至正文下方；onLongClick 启用长按（目录页长按开菜单或切换选择），selected 非空时声明选中语义，leading 承载目录选择标记；调用方以插槽保留页面特有内容（星标、文件名提示、位置高亮、进度文案、菜单与恢复按钮），不持有业务状态。
+[POS]: ui/components 的六页共享平铺媒体行。搜索、收藏、历史、隐藏与目录页统一经由它渲染无描边缩略图、16/12 行内边距、64dp 最小行高、Role.Button 点击语义与 onClickLabel、经 rememberAppFocusIndicationForShape(shape, drawPressOverlay = false) 按 small 圆角对齐的共享焦点环（指示层不画按压覆盖层）与 item 字阶标题两行省略；整行可点击时触发 tap 档触觉；按压与长按仅在内容同宽范围内绘制单层 surfaceSunken 卡片圆角高亮（drawBehind 左右各内缩 16dp、上下内缩 4dp、圆角 16dp、无描边，避免与分隔线相贴形成描边感），选中态同范围底色 accentSoft 且不叠加静态描边，不得出现主题色块套灰块；副信息与元信息槽默认承接 caption 字阶与次级文字色，页面显式样式仍优先；progressFraction 大于 0 时在缩略图底部叠加 PlaybackProgressBar（accent 已播 + CardProgressTrack 轨道 + 1dp scrimStrong 衬底），缩略图占位类型图标左对齐（CenterStart + 8dp 横向内边距）避开右下角时长角标，时长角标用紧凑横向内边距贴右下角并让出进度条总高 + BadgeContentGap（2dp）；stackActions 为 true 时尾部操作右对齐移至正文下方；onLongClick 启用长按（目录页长按开菜单或切换选择），selected 非空时声明选中语义，leading 承载目录选择标记；调用方以插槽保留页面特有内容（星标、文件名提示、位置高亮、进度文案、菜单与恢复按钮），不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,6 +36,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -83,12 +88,16 @@ fun MediaListRow(
 ) {
     val palette = appDesignPalette
     val clampedProgress = progressFraction.coerceIn(0f, 1f)
-    val rowShape = RoundedCornerShape(AppRadii.control)
     val pressed by interactionSource.collectIsPressedAsState()
-    val rowBackground = when {
-        selected == true -> Modifier.background(palette.accentSoft, rowShape)
-        pressed -> Modifier.background(palette.surfaceSunken, rowShape)
-        else -> Modifier
+    val highlightColor: Color? = when {
+        selected == true -> palette.accentSoft
+        pressed -> palette.surfaceSunken
+        else -> null
+    }
+    val rowBackground = if (highlightColor != null) {
+        Modifier.mediaRowHighlight(highlightColor)
+    } else {
+        Modifier
     }
     val mainRow: @Composable (Modifier) -> Unit = { rowModifier ->
         MediaListRowMain(
@@ -334,5 +343,22 @@ private fun MediaListRowMain(
                 }
             }
         }
+    }
+}
+
+/** 列表按压/长按/选中高亮：整行内绘制单层卡片圆角底色（左右 16dp、上下 4dp 内缩、圆角 16dp，无描边）。 */
+private fun Modifier.mediaRowHighlight(color: Color): Modifier = drawBehind {
+    val horizontalInset = AppList.mediaRowPaddingHorizontal.toPx()
+    val verticalInset = AppSpacing.tightGap.toPx()
+    val highlightWidth = size.width - horizontalInset * 2f
+    val highlightHeight = size.height - verticalInset * 2f
+    if (highlightWidth > 0f && highlightHeight > 0f) {
+        val cornerRadius = CornerRadius(AppRadii.card.toPx(), AppRadii.card.toPx())
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(horizontalInset, verticalInset),
+            size = Size(highlightWidth, highlightHeight),
+            cornerRadius = cornerRadius,
+        )
     }
 }

@@ -1,16 +1,18 @@
 /*
 [INPUT]: 依赖 Compose BoxWithConstraints/布局/语义/焦点/图形、runtime（derivedStateOf/getValue）、domain.AbRepeatPolicy/AbRepeatState/VolumeGainPolicy、ui.components（AppFocusIconButton、AppTooltip、rememberAppWindowSize、rememberTelevisionDevice/Overscan）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、Spacing、MediaOverlayTokens、appColors、appDesignPalette、playerAudioSeekBarColors、rememberAppFocusIndicationForShape、tabular）、同包 PlayerBottomChromeState/LocalPlayerBottomChromeState/AlwaysExpandedChromeExpansion/PlayerUnifiedSeekBar/PlayerUtilityButtonRow/playerChromeSectionCollapse/PlayerChromeCollapsibleSection/playerChromeProgressHorizontalInset/PlayerLockEntryButton、rememberPlayerChromeInsets/playerChromeMetrics/resolvePlayerChromeOrientation/PLAYER_PORTRAIT_TRANSPORT_EDGE/PlayerChromeEdge/rememberPlayerScreenCornerRadiusDp/resolveCollapsedPlayerProgressHorizontalInset、PlayerHaptics、formatPlaybackTime、formatPlaybackSpeed、bottomBarUsableWidthDp、shouldStackBottomControls、formatPlaybackDurationLabel、playerUtilityButtonDescription 与 R.string.player_* 资源
 [OUTPUT]: 导出 PlayerBottomControls、internal PlayerBottomControlsLive；文件内私有可组合 PlayerIconUtilityButton、PlayerVolumeUtilityButton、PlayerSpeedUtilityButton、BottomTimerLabelRow、LivePlaybackTimeTexts 与 PlayerUtilityButton（参数对象 PlayerUtilityButtonParams/PlayerIconUtilityParams）；C 层竖屏传输组与时间/工具行子区段由 PlayerBottomChrome 的 BottomPortraitTransportSection/BottomTimeAndToolsSection 承接
-[POS]: ui/player 的 C 底部层唯一实现（横竖屏同构）：C1 进度条展开态左右缘与内容盒完全重合（竖屏 16dp、横屏 max(cutout,nav)+16dp），常驻收起态左右内缩取 max(内容盒内缩, 屏幕底部圆角半径 + 2dp；API < 31 回退 32dp) 并经 playerChromeProgressHorizontalInset 随 spring 展开分数连续过渡、C2 时间靠左、C3 工具按钮行固定 48dp 等宽槽位（含倍速文字三态等宽）+ 4dp 簇间距 + 靠右 + 顺序 队列→倍速→定时→音量→锁定；竖屏额外在 C 层最上方渲染 B1 传输组（PLAYER_PORTRAIT_TRANSPORT_EDGE 居中，4dp 簇间距）；作品根节点挂手势屏障消费指针事件；经 LocalPlayerBottomChromeState 读取展开分数驱动唯一进度条与可折叠区段同步收放；激活态（倍速 ≠ 1.0、定时已设、锁定已开、音量 >100%）只把图标或文字染成 appDesignPalette.accent，不画任何实心底块或描边，非激活态中性色；视频深色遮罩进度条使用 accent 填充与中性灰轨道（展开与常驻同色），音频页使用 playerAudioSeekBarColors。
+[POS]: ui/player 的 C 底部层唯一实现（横竖屏同构）：C1 进度条展开态左右缘与内容盒完全重合（竖屏 16dp、横屏 max(cutout,nav)+16dp），常驻收起态左右内缩取 max(内容盒内缩, 屏幕底部圆角半径 + 2dp；API < 31 回退 32dp) 并经 playerChromeProgressHorizontalInset 随 spring 展开分数连续过渡、C2 时间靠左、C3 工具按钮行固定 48dp 等宽槽位（含倍速文字三态等宽）+ 4dp 簇间距 + 靠右 + 顺序 队列→倍速→定时→音量→锁定；竖屏额外在 C 层最上方渲染 B1 传输组（PLAYER_PORTRAIT_TRANSPORT_EDGE 居中，4dp 簇间距）；作品根节点挂手势屏障消费指针事件；经 LocalPlayerBottomChromeState 读取展开分数驱动唯一进度条与可折叠区段同步收放；激活态（倍速 ≠ 1.0、定时已设、锁定已开、音量 >100%）只把图标或文字染成 appDesignPalette.accent，不画任何实心底块或描边，非激活态中性色；五个工具按钮统一 48dp 槽位内居中 40dp 视觉按压框（PlayerToolSlotVisual，12dp 圆角），视频遮罩按压底色使用 MediaOverlayTokens.OverlayControlPressed（78% 深色半透明，禁止复用页面 surfaceSunken），音频页使用 surfaceSunken，按压框距屏幕底边保留槽位内边距；视频深色遮罩进度条使用 accent 填充与中性灰轨道（展开与常驻同色），音频页使用 playerAudioSeekBarColors。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,6 +41,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -55,6 +58,7 @@ import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.AppShapeControl
 import com.liyifan.oneframe.ui.components.AppTooltip
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
@@ -66,6 +70,7 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.LocalAppColors
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appDesignPalette
@@ -75,6 +80,7 @@ import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.abs
 
 private const val PLAYER_SPEED_NEUTRAL_EPSILON: Float = 0.005f
+private const val PLAYER_TOOL_PRESS_SCALE: Float = 0.98f
 
 @Composable
 fun PlayerBottomControls(
@@ -205,6 +211,7 @@ internal fun PlayerBottomControlsLive(
         contentInset = horizontalPadding,
         screenCornerRadius = screenCornerRadiusDp,
     )
+    val iconPressedContainerColor = MediaOverlayTokens.OverlayControlPressed.takeIf { darkOverlay }
     val utilityButtons: @Composable () -> Unit = {
         val iconTint = if (darkOverlay) MediaOverlayTokens.overlayText else appColors.textSecondary
         val timerActive = timerLabel() != null
@@ -219,6 +226,7 @@ internal fun PlayerBottomControlsLive(
                 active = false,
                 testTag = PLAYER_CHROME_TOOL_QUEUE_TAG,
                 upFocusRequester = upFocusRequester,
+                pressedContainerColor = iconPressedContainerColor,
                 onClick = onQueueClick,
             ),
         )
@@ -240,6 +248,7 @@ internal fun PlayerBottomControlsLive(
                 active = timerActive,
                 testTag = PLAYER_CHROME_TOOL_TIMER_TAG,
                 upFocusRequester = upFocusRequester,
+                pressedContainerColor = iconPressedContainerColor,
                 onClick = onTimerClick,
             ),
         )
@@ -411,6 +420,7 @@ private data class PlayerIconUtilityParams(
     val active: Boolean,
     val testTag: String,
     val upFocusRequester: FocusRequester?,
+    val pressedContainerColor: Color?,
     val onClick: () -> Unit,
 )
 
@@ -434,6 +444,7 @@ private fun PlayerIconUtilityButton(params: PlayerIconUtilityParams) {
         focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
         tooltip = params.tooltip.label,
         tooltipDescription = params.tooltip.description,
+        pressedContainerColor = params.pressedContainerColor,
     ) {
         Icon(
             imageVector = params.icon,
@@ -467,6 +478,7 @@ private fun PlayerVolumeUtilityButton(
             upFocusRequester = upFocusRequester,
             triggerModifier = triggerModifier,
             testTag = PLAYER_CHROME_TOOL_VOLUME_TAG,
+            pressedContainerColor = if (darkOverlay) MediaOverlayTokens.OverlayControlPressed else appDesignPalette.surfaceSunken,
             showIcon = true,
             showLabel = false,
             onClick = onClick,
@@ -498,6 +510,7 @@ private fun PlayerSpeedUtilityButton(
             upFocusRequester = upFocusRequester,
             triggerModifier = triggerModifier,
             testTag = PLAYER_CHROME_TOOL_SPEED_TAG,
+            pressedContainerColor = if (darkOverlay) MediaOverlayTokens.OverlayControlPressed else appDesignPalette.surfaceSunken,
             showIcon = !active,
             showLabel = active,
             onClick = onClick,
@@ -668,6 +681,7 @@ private data class PlayerUtilityButtonParams(
     val activeTint: Color,
     val normalTint: Color,
     val normalText: Color,
+    val pressedContainerColor: Color,
     val tooltipDescription: String? = null,
     val upFocusRequester: FocusRequester? = null,
     val triggerModifier: Modifier = Modifier,
@@ -680,23 +694,34 @@ private data class PlayerUtilityButtonParams(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PlayerUtilityButton(params: PlayerUtilityButtonParams) {
-    val tint = if (params.active) params.activeTint else params.normalTint
     val upRequester = params.upFocusRequester
     val upFocusModifier = if (upRequester != null) {
         Modifier.focusProperties { up = upRequester }
     } else {
         Modifier
     }
-    val shape = MaterialTheme.shapes.extraSmall
     val interactionSource = remember { MutableInteractionSource() }
-    val focusIndication = rememberAppFocusIndicationForShape(shape)
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) PLAYER_TOOL_PRESS_SCALE else 1f,
+        animationSpec = Motion.micro,
+        label = "playerUtilityPressScale",
+    )
+    val focusIndication = rememberAppFocusIndicationForShape(
+        shape = AppShapeControl,
+        drawPressOverlay = false,
+    )
     val accessibleName = playerUtilityButtonDescription(params.contentDescription, params.label)
     AppTooltip(label = params.contentDescription, description = params.tooltipDescription) {
-        Row(
+        Box(
             modifier = Modifier
                 .then(params.triggerModifier)
                 .then(if (params.testTag.isNotEmpty()) Modifier.testTag(params.testTag) else Modifier)
                 .size(AppComponentTokens.TouchTarget)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
                 .then(upFocusModifier)
                 .semantics { this.contentDescription = accessibleName }
                 .combinedClickable(
@@ -709,30 +734,58 @@ private fun PlayerUtilityButton(params: PlayerUtilityButtonParams) {
                     },
                     onClick = params.onClick,
                 ),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
+            contentAlignment = Alignment.Center,
         ) {
+            PlayerToolSlotVisual(
+                pressed = pressed,
+                pressedBackground = params.pressedContainerColor,
+            ) {
+                PlayerUtilityButtonContent(params = params, pressed = pressed)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerUtilityButtonContent(
+    params: PlayerUtilityButtonParams,
+    pressed: Boolean,
+) {
+    val pressedOnOverlay = pressed && params.pressedContainerColor == MediaOverlayTokens.OverlayControlPressed
+    val tint = when {
+        pressedOnOverlay -> MediaOverlayTokens.OverlayTextPrimary
+        params.active -> params.activeTint
+        else -> params.normalTint
+    }
+    val labelColor = when {
+        pressedOnOverlay -> MediaOverlayTokens.OverlayTextPrimary
+        params.active -> params.activeTint
+        else -> params.normalText
+    }
+    Row(
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (params.showIcon) {
+            Icon(
+                imageVector = params.icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(PLAYER_UTILITY_ICON_SIZE),
+            )
+        }
+        if (params.showLabel) {
             if (params.showIcon) {
-                Icon(
-                    imageVector = params.icon,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(PLAYER_UTILITY_ICON_SIZE),
-                )
+                Spacer(Modifier.width(Spacing.s4))
             }
-            if (params.showLabel) {
-                if (params.showIcon) {
-                    Spacer(Modifier.width(Spacing.s4))
-                }
-                Text(
-                    text = params.label,
-                    style = MaterialTheme.typography.labelMedium.tabular(),
-                    color = if (params.active) params.activeTint else params.normalText,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Clip,
-                )
-            }
+            Text(
+                text = params.label,
+                style = MaterialTheme.typography.labelMedium.tabular(),
+                color = labelColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+            )
         }
     }
 }

@@ -1,13 +1,14 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、layout（Box/BoxWithConstraints/Layout/Row、fillMaxWidth）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment/Modifier、draw.clipToBounds、geometry、graphics.Color/ImageBitmap/TransformOrigin/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Constraints/Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、MediaOverlayTokens、Spacing）、domain（AbRepeatPolicy、AbRepeatState）
-[OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、Modifier.playerChromeProgressHorizontalInset、PlayerUnifiedSeekBar、PlayerUtilityButtonRow、BottomPortraitTransportSection、BottomTimeAndToolsSection 与 BottomTimeAndToolsStyle
-[POS]: ui/player 的 C 底部层唯一进度条与工具行排版载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerChromeProgressHorizontalInset 以展开分数在常驻圆角安全内缩与展开内容盒内缩之间连续插值，spring 过渡不硬切；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 视觉高、贴底无衬底无描边无端帽、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；进度条绘制不做任何额外左右内缩，轨道左右缘贴合外层内容盒；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；BottomPortraitTransportSection 在 C 层最上方按 PLAYER_PORTRAIT_TRANSPORT_EDGE（Center 居中）对齐内容盒渲染竖屏 B1 传输组且不挂手势屏障；BottomTimeAndToolsSection 把时间按 PLAYER_PORTRAIT_TIME_EDGE 靠左、工具行靠右排成同一行或上下两行；PlayerUtilityButtonRow 以固定 48dp 等宽槽位、4dp 簇间距、靠右对齐单行呈现全部工具按钮，取消横向滚动区，放不下时整行等比缩小，绝不换行。
+[OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、Modifier.playerChromeProgressHorizontalInset、PlayerUnifiedSeekBar、PlayerUtilityButtonRow、PlayerToolSlotVisual、BottomPortraitTransportSection、BottomTimeAndToolsSection 与 BottomTimeAndToolsStyle
+[POS]: ui/player 的 C 底部层唯一进度条与工具行排版载体；PlayerToolSlotVisual 为底栏工具按钮提供统一 48dp 槽位内居中 40dp 视觉按压框（AppShapeControl 12dp 圆角，按压底色由调用方传入，视频遮罩使用 MediaOverlayTokens.OverlayControlPressed、音频页使用 surfaceSunken），五个工具按钮共用同一视觉框尺寸与圆角且按压框不贴屏幕底边。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerChromeProgressHorizontalInset 以展开分数在常驻圆角安全内缩与展开内容盒内缩之间连续插值，spring 过渡不硬切；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 视觉高、贴底无衬底无描边无端帽、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；进度条绘制不做任何额外左右内缩，轨道左右缘贴合外层内容盒；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；BottomPortraitTransportSection 在 C 层最上方按 PLAYER_PORTRAIT_TRANSPORT_EDGE（Center 居中）对齐内容盒渲染竖屏 B1 传输组且不挂手势屏障；BottomTimeAndToolsSection 把时间按 PLAYER_PORTRAIT_TIME_EDGE 靠左、工具行靠右排成同一行或上下两行；PlayerUtilityButtonRow 以固定 48dp 等宽槽位、4dp 簇间距、靠右对齐单行呈现全部工具按钮，取消横向滚动区，放不下时整行等比缩小，绝不换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +17,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -41,6 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
+import com.liyifan.oneframe.ui.components.AppShapeControl
 import com.liyifan.oneframe.ui.components.LocalSeekBarExpansion
 import com.liyifan.oneframe.ui.components.PlayerSeekBar
 import com.liyifan.oneframe.ui.components.SeekBarExpansionState
@@ -51,6 +55,25 @@ import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.lerp as lerpDp
+
+/** 底栏工具按钮统一视觉框：48dp 槽位内居中的 40dp 视觉框（AppShapeControl 12dp 圆角），按下时铺调用方指定的遮罩或页面按压底色。 */
+@Composable
+internal fun PlayerToolSlotVisual(
+    pressed: Boolean,
+    pressedBackground: Color,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .size(AppComponentTokens.IconButtonVisualSize)
+            .clip(AppShapeControl)
+            .then(if (pressed) Modifier.background(pressedBackground, AppShapeControl) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
 
 /** 其余底部控件收起时高度与透明度同步过渡：收起过程只裁剪高度和淡出，不引入第二套可见性状态。 */
 internal fun Modifier.playerChromeSectionCollapse(expansion: State<Float>): Modifier = this
