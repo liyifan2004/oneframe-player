@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、layout（Box/BoxWithConstraints/Layout/Row、fillMaxWidth）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment/Modifier、draw.clipToBounds、geometry、graphics.Color/ImageBitmap/TransformOrigin/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Constraints/Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、MediaOverlayTokens、Spacing）、domain（AbRepeatPolicy、AbRepeatState）
-[OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、PlayerUnifiedSeekBar、PlayerUtilityButtonRow、BottomPortraitTransportSection、BottomTimeAndToolsSection 与 BottomTimeAndToolsStyle
-[POS]: ui/player 的 C 底部层唯一进度条与工具行排版载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 视觉高、贴底无衬底无描边无端帽、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；进度条绘制不做任何额外左右内缩，轨道左右缘与外层内容盒完全重合；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；BottomPortraitTransportSection 在 C 层最上方按可翻转常量 PLAYER_PORTRAIT_TRANSPORT_EDGE 靠内容盒边渲染竖屏 B1 传输组且不挂手势屏障；BottomTimeAndToolsSection 按可用宽度把时间靠边与工具行靠右排成同一行或上下两行；PlayerUtilityButtonRow 以固定 48dp 等宽槽位、4dp 簇间距、靠右对齐单行呈现全部工具按钮，取消横向滚动区，放不下时整行等比缩小，绝不换行。
+[OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、Modifier.playerChromeProgressHorizontalInset、PlayerUnifiedSeekBar、PlayerUtilityButtonRow、BottomPortraitTransportSection、BottomTimeAndToolsSection 与 BottomTimeAndToolsStyle
+[POS]: ui/player 的 C 底部层唯一进度条与工具行排版载体。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerChromeProgressHorizontalInset 以展开分数在常驻圆角安全内缩与展开内容盒内缩之间连续插值，spring 过渡不硬切；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 视觉高、贴底无衬底无描边无端帽、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；进度条绘制不做任何额外左右内缩，轨道左右缘贴合外层内容盒；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；BottomPortraitTransportSection 在 C 层最上方按 PLAYER_PORTRAIT_TRANSPORT_EDGE（Center 居中）对齐内容盒渲染竖屏 B1 传输组且不挂手势屏障；BottomTimeAndToolsSection 把时间按 PLAYER_PORTRAIT_TIME_EDGE 靠左、工具行靠右排成同一行或上下两行；PlayerUtilityButtonRow 以固定 48dp 等宽槽位、4dp 簇间距、靠右对齐单行呈现全部工具按钮，取消横向滚动区，放不下时整行等比缩小，绝不换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -111,6 +111,36 @@ internal fun Modifier.playerChromeExpansionPaddings(
         )
         layout(width, placeable.height + topPx + bottomPx) {
             placeable.placeRelative(horizontalPx, topPx)
+        }
+    }
+}
+
+/**
+ * 进度条横向内缩：展开分数为 0 时取常驻圆角安全内缩，为 1 时取内容盒内缩，
+ * 中间值由外层 Motion.medium spring 驱动连续插值，避免收起/展开硬切。
+ */
+internal fun Modifier.playerChromeProgressHorizontalInset(
+    expansion: State<Float>,
+    contentInset: Dp,
+    collapsedInset: Dp,
+): Modifier = layout { measurable, constraints ->
+    if (!constraints.hasBoundedWidth) {
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+    } else {
+        val fraction = expansion.value.coerceIn(0f, 1f)
+        val insetPx = lerpDp(collapsedInset, contentInset, fraction).roundToPx()
+        val width = constraints.maxWidth
+        val childWidth = (width - insetPx * 2).coerceAtLeast(0)
+        val placeable = measurable.measure(
+            constraints.copy(
+                minWidth = constraints.minWidth.coerceAtMost(childWidth),
+                maxWidth = childWidth,
+                minHeight = 0,
+            ),
+        )
+        layout(width, placeable.height) {
+            placeable.placeRelative(insetPx, 0)
         }
     }
 }
@@ -306,10 +336,10 @@ internal fun BottomPortraitTransportSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = rowGap),
-            contentAlignment = if (PLAYER_PORTRAIT_TRANSPORT_EDGE == PlayerChromeEdge.Start) {
-                Alignment.CenterStart
-            } else {
-                Alignment.CenterEnd
+            contentAlignment = when (PLAYER_PORTRAIT_TRANSPORT_EDGE) {
+                PlayerChromeEdge.Start -> Alignment.CenterStart
+                PlayerChromeEdge.Center -> Alignment.Center
+                PlayerChromeEdge.End -> Alignment.CenterEnd
             },
         ) {
             content()
@@ -317,7 +347,7 @@ internal fun BottomPortraitTransportSection(
     }
 }
 
-/** C2 时间与 C3 工具行：时间靠传输组同侧、工具组靠右；窄宽或大字号拆成上下两行。 */
+/** C2 时间与 C3 工具行：时间按 PLAYER_PORTRAIT_TIME_EDGE 恒靠左、工具组恒靠右；窄宽或大字号拆成上下两行。 */
 @Composable
 internal fun BottomTimeAndToolsSection(
     stackControls: Boolean,
@@ -331,10 +361,10 @@ internal fun BottomTimeAndToolsSection(
                 modifier = Modifier
                     .testTag(PLAYER_CHROME_TIME_TAG)
                     .align(
-                        if (PLAYER_PORTRAIT_TRANSPORT_EDGE == PlayerChromeEdge.Start) {
-                            Alignment.Start
-                        } else {
-                            Alignment.End
+                        when (PLAYER_PORTRAIT_TIME_EDGE) {
+                            PlayerChromeEdge.Start -> Alignment.Start
+                            PlayerChromeEdge.Center -> Alignment.CenterHorizontally
+                            PlayerChromeEdge.End -> Alignment.End
                         },
                     ),
             ) {

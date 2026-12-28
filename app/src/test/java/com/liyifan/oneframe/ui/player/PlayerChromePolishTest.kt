@@ -35,18 +35,25 @@ class PlayerChromePolishTest {
         val controls = source("ui/player/PlayerControls.kt")
         val progressBox = controls.substringAfter("// C1 进度条").substringBefore("seekBarContent()")
         assertTrue(
-            "C1 进度条外层内容盒与时间/工具区共用同一 horizontalPadding",
-            progressBox.contains(".padding(horizontal = horizontalPadding)") &&
+            "C1 进度条展开态内缩取内容盒 horizontalPadding，常驻态取圆角安全内缩并随展开分数插值",
+            progressBox.contains(".playerChromeProgressHorizontalInset(") &&
+                progressBox.contains("contentInset = horizontalPadding") &&
+                progressBox.contains("collapsedInset = collapsedProgressInset") &&
                 progressBox.contains("PLAYER_CHROME_PROGRESS_TAG") &&
-                controls.contains("horizontalPadding = horizontalPadding"),
+                controls.contains("horizontalPadding = horizontalPadding") &&
+                controls.contains("resolveCollapsedPlayerProgressHorizontalInset("),
         )
         assertFalse("底部层不再向唯一进度条传额外端点内缩", controls.contains("horizontalInset = horizontalPadding"))
         val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
         assertFalse(
-            "唯一进度条不再接圆角安全区内缩",
+            "唯一进度条不再使用旧圆角适配器",
             bottomChrome.contains("rememberSeekBarCornerAdaptation") ||
-                bottomChrome.contains("LocalSeekBarEndStyle") ||
-                bottomChrome.contains("horizontalInset"),
+                bottomChrome.contains("LocalSeekBarEndStyle"),
+        )
+        assertTrue(
+            "常驻进度条圆角内缩经独立 modifier 按展开分数连续过渡",
+            bottomChrome.contains("internal fun Modifier.playerChromeProgressHorizontalInset(") &&
+                bottomChrome.contains("lerpDp(collapsedInset, contentInset, fraction)"),
         )
         val seekBar = source("ui/components/PlayerSeekBar.kt")
         assertTrue(

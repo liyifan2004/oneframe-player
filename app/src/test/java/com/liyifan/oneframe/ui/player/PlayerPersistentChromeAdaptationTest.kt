@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、androidx.compose.ui.unit.dp、testing.KotlinSourceScanner、ui.player（PLAYER_PORTRAIT_TRANSPORT_EDGE、PLAYER_PORTRAIT_TOOL_EDGE、PlayerChromeEdge、playerChromeMetrics、PlayerChromeOrientation、resolvePlayerChromeInsets、PlayerChromeSystemInsets）、ui.components.seekBarTrackCenterY 与 ui.theme（AppComponentTokens、AppPlayerLayout、MediaOverlayTokens）
-[OUTPUT]: 导出 PlayerPersistentChromeAdaptationTest（播放器 chrome 修正门禁 R1–R6：单一对齐网格与无额外内缩、常驻细条 2dp 贴底无衬底无描边无端帽、两态同色中性灰轨道与 accent 填充、常驻标题层与设置项一键移除并只随控件淡出、工具按钮激活态只用颜色、竖屏传输组靠左常量与横屏居中，9 个用例）
-[POS]: test/ui/player 的播放器 chrome 修正结构门禁，锁定 2026-12-28 规格 R1–R6 的源码与 token 契约，防止对齐网格再次分叉、常驻标题复活、进度条再加衬底/描边/端帽或工具按钮再加激活底块。
+[INPUT]: 依赖 JUnit 4、java.io.File、androidx.compose.ui.unit.dp、testing.KotlinSourceScanner、ui.player（PLAYER_PORTRAIT_TRANSPORT_EDGE、PLAYER_PORTRAIT_TIME_EDGE、PLAYER_PORTRAIT_TOOL_EDGE、PlayerChromeEdge、resolveCollapsedPlayerProgressHorizontalInset、playerChromeMetrics、PlayerChromeOrientation、resolvePlayerChromeInsets、PlayerChromeSystemInsets）、ui.components.seekBarTrackCenterY 与 ui.theme（AppComponentTokens、AppPlayerLayout、MediaOverlayTokens）
+[OUTPUT]: 导出 PlayerPersistentChromeAdaptationTest（播放器 chrome 修正门禁 R1–R9：单一对齐网格、展开态进度条与内容盒同缘、常驻进度条按圆角安全内缩含 API < 31 回退、常驻细条 2dp 贴底无衬底无描边无端帽、两态同色中性灰轨道与 accent 填充、常驻标题层与设置项一键移除并只随控件淡出、工具按钮激活态只用颜色、竖屏传输组居中且时间靠左工具靠右、横屏居中，10 个用例）
+[POS]: test/ui/player 的播放器 chrome 修正结构门禁，锁定 2026-12-28 规格 R1–R9 的源码与 token 契约，防止对齐网格再次分叉、常驻进度条被屏幕圆角裁切、常驻标题复活、进度条再加衬底/描边/端帽或工具按钮再加激活底块。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,7 +33,7 @@ class PlayerPersistentChromeAdaptationTest {
     fun r1ProgressTrackSpansFullContentBoxWithoutExtraInset() {
         val seekBar = source("ui/components/PlayerSeekBar.kt")
         assertTrue(
-            "进度条轨道必须从可用宽度 0 铺到 width，不再追加任何端点内缩",
+            "进度条轨道必须从可用宽度 0 铺到 width，不在 PlayerSeekBar 内追加任何端点内缩",
             seekBar.contains("topLeft = Offset(0f, trackTop)") &&
                 seekBar.contains("size = Size(width, trackHeight)") &&
                 !seekBar.contains("trackEndInset") &&
@@ -41,21 +41,71 @@ class PlayerPersistentChromeAdaptationTest {
                 !seekBar.contains("edgeInsetPx"),
         )
         val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
+        assertTrue(
+            "展开态内容盒内缩由 playerChromeProgressHorizontalInset 以展开分数连续插值",
+            bottomChrome.contains("internal fun Modifier.playerChromeProgressHorizontalInset(") &&
+                bottomChrome.contains("lerpDp(collapsedInset, contentInset, fraction)") &&
+                bottomChrome.contains("placeable.placeRelative(insetPx, 0)"),
+        )
         assertFalse(
-            "统一进度条不再经圆角安全区追加左右内缩",
+            "统一进度条不再使用旧圆角适配器",
             bottomChrome.contains("rememberSeekBarCornerAdaptation") ||
-                bottomChrome.contains("LocalSeekBarEndStyle") ||
-                bottomChrome.contains("horizontalInset"),
+                bottomChrome.contains("LocalSeekBarEndStyle"),
         )
         val controls = source("ui/player/PlayerControls.kt")
         assertTrue(
-            "进度条外层内容盒与时间/工具区共用同一 horizontalPadding",
-            controls.contains(".padding(horizontal = horizontalPadding)") &&
-                Regex("""padding\(horizontal = horizontalPadding\)""").findAll(controls).count() >= 3 &&
+            "展开态进度条内缩仍取内容盒 horizontalPadding，常驻态取圆角安全内缩",
+            controls.contains(".playerChromeProgressHorizontalInset(") &&
+                controls.contains("contentInset = horizontalPadding") &&
+                controls.contains("collapsedInset = collapsedProgressInset") &&
+                controls.contains("resolveCollapsedPlayerProgressHorizontalInset(") &&
+                Regex("""padding\(horizontal = horizontalPadding\)""").findAll(controls).count() >= 2 &&
                 controls.contains("horizontalPadding = horizontalPadding"),
         )
         val cornerFile = File(mainJavaDir, "com/liyifan/oneframe/ui/player/PlayerSeekBarCornerTreatment.kt")
         assertFalse("旧的圆角安全区内缩文件必须删除", cornerFile.exists())
+    }
+
+    @Test
+    fun r9CollapsedProgressInsetRespectsScreenCornerRadiusWithApiFallback() {
+        assertEquals(
+            "内容盒 16dp + 圆角 24dp + 2dp 安全间隙 = 26dp",
+            26.dp,
+            resolveCollapsedPlayerProgressHorizontalInset(contentInset = 16.dp, screenCornerRadius = 24.dp),
+        )
+        assertEquals(
+            "圆角 8dp + 2dp 小于内容盒 16dp 时保持内容盒内缩",
+            16.dp,
+            resolveCollapsedPlayerProgressHorizontalInset(contentInset = 16.dp, screenCornerRadius = 8.dp),
+        )
+        assertEquals(
+            "API < 31 读不到圆角时回退固定 32dp 安全内缩",
+            32.dp,
+            resolveCollapsedPlayerProgressHorizontalInset(contentInset = 16.dp, screenCornerRadius = null),
+        )
+        assertEquals(
+            "横屏内容盒 57dp 大于圆角安全值时不收缩",
+            57.dp,
+            resolveCollapsedPlayerProgressHorizontalInset(contentInset = 57.dp, screenCornerRadius = 24.dp),
+        )
+        assertEquals("圆角安全间隙 2dp", 2.dp, AppPlayerLayout.collapsedProgressCornerGap)
+        assertEquals("API < 31 回退安全内缩 32dp", 32.dp, AppPlayerLayout.collapsedProgressFallbackInset)
+        val chrome = source("ui/player/PlayerChromeCornerInsets.kt")
+        assertTrue(
+            "圆角读数走 API 31+ WindowInsets 左右下角取较大值，低版本回退 32dp token",
+            chrome.contains("getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)") &&
+                chrome.contains("getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)") &&
+                chrome.contains("maxOf(bottomLeft, bottomRight)") &&
+                chrome.contains("PLAYER_COLLAPSED_PROGRESS_FALLBACK_INSET: Dp = AppPlayerLayout.collapsedProgressFallbackInset") &&
+                chrome.contains("Build.VERSION_CODES.S"),
+        )
+        val controls = source("ui/player/PlayerControls.kt")
+        assertTrue(
+            "常驻与展开的内缩差经现有 spring 展开分数驱动，不硬切",
+            controls.contains("playerChromeProgressHorizontalInset(") &&
+                controls.contains("expansion = expansion") &&
+                controls.contains("rememberPlayerScreenCornerRadiusDp()"),
+        )
     }
 
     @Test
@@ -260,16 +310,24 @@ class PlayerPersistentChromeAdaptationTest {
     }
 
     @Test
-    fun r6PortraitTransportAlignmentIsFlippableConstantAndLandscapeCentered() {
-        assertEquals(PlayerChromeEdge.Start, PLAYER_PORTRAIT_TRANSPORT_EDGE)
+    fun r6r8PortraitTransportAlignmentIsCenteredAndTimeToolsStayPinned() {
+        assertEquals(PlayerChromeEdge.Center, PLAYER_PORTRAIT_TRANSPORT_EDGE)
+        assertEquals(PlayerChromeEdge.Start, PLAYER_PORTRAIT_TIME_EDGE)
         assertEquals(PlayerChromeEdge.End, PLAYER_PORTRAIT_TOOL_EDGE)
         val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
         assertTrue(
-            "竖屏传输组按可翻转常量对齐内容盒左缘/右缘",
-            bottomChrome.contains("PLAYER_PORTRAIT_TRANSPORT_EDGE == PlayerChromeEdge.Start") &&
-                bottomChrome.contains("Alignment.CenterStart") &&
-                bottomChrome.contains("Alignment.CenterEnd") &&
+            "竖屏传输组按可翻转常量在 Start/Center/End 间切换，当前 Center 居中",
+            bottomChrome.contains("PLAYER_PORTRAIT_TRANSPORT_EDGE") &&
+                bottomChrome.contains("PlayerChromeEdge.Center -> Alignment.Center") &&
+                bottomChrome.contains("PlayerChromeEdge.Start -> Alignment.CenterStart") &&
+                bottomChrome.contains("PlayerChromeEdge.End -> Alignment.CenterEnd") &&
                 bottomChrome.contains("padding(horizontal = horizontalPadding)"),
+        )
+        assertTrue(
+            "竖屏时间恒靠左对齐内容盒，不随传输组居中漂移",
+            bottomChrome.contains("PLAYER_PORTRAIT_TIME_EDGE") &&
+                bottomChrome.contains("PlayerChromeEdge.Start -> Alignment.Start") &&
+                !bottomChrome.contains("PLAYER_PORTRAIT_TRANSPORT_EDGE == PlayerChromeEdge.Start"),
         )
         val layers = source("ui/player/PlayerScreenControlLayers.kt")
         assertTrue(

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、Compose foundation（background、Box、fillMaxSize、fillMaxWidth）、runtime（CompositionLocalProvider、remember、mutableFloatStateOf、mutableStateOf、getValue、setValue）、ui（Alignment、Modifier、graphics.Color）、OneFrameTheme、domain（AppAccentId、AppAppearance、AppThemeMode、AbRepeatState、MediaType）、testing（DebugVariantComposeUiRule、makeMediaItem）与 ui.player（TopBarOverlay、PlayerTopBarTransitionState、LocalPlayerTopBarTransition、PlayerCenterControls、PlayerBottomControlsLive、PlayerBottomChromeState、LocalPlayerBottomChromeState、PlayerVideoBottomControlsLayer、PlayerFoldPosture、SubtitleSafeAreaController、BottomControlsHeightHolder、TabletopCenterControlsPlacement）与 ui.theme.MediaOverlayTokens
-[OUTPUT]: 导出 PlayerChromeFixScreenshotTest（8 张播放器 chrome 修正验收截图：竖屏/横屏 × 呼出/常驻 × 浅色/深色，输出 player_chrome_fix_* PNG 到 app/src/test/screenshots）
-[POS]: test/ui/screenshots 的播放器 chrome 修正 Roborazzi 证据测试，使用真实三段式 chrome 组件渲染四态八张图，供逐像素实测 R1–R6 与主控看图验收；仅在 Roborazzi record/verify/compare 任务下执行，普通单测经 RuleChain 前置假设跳过。
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、Compose foundation（background、Box、fillMaxSize、fillMaxWidth）、runtime（CompositionLocalProvider、remember、mutableFloatStateOf、mutableStateOf、getValue、setValue）、ui（Alignment、Modifier、graphics.Color、unit.dp）、OneFrameTheme、domain（AppAccentId、AppAppearance、AppThemeMode、AbRepeatState、MediaType）、testing（DebugVariantComposeUiRule、makeMediaItem）与 ui.player（TopBarOverlay、PlayerTopBarTransitionState、LocalPlayerTopBarTransition、PlayerCenterControls、PlayerBottomControlsLive、PlayerBottomChromeState、LocalPlayerBottomChromeState、LocalPlayerScreenCornerRadius、PlayerScreenCornerRadiusSource、PlayerVideoBottomControlsLayer、PlayerFoldPosture、SubtitleSafeAreaController、BottomControlsHeightHolder、TabletopCenterControlsPlacement）与 ui.theme.MediaOverlayTokens
+[OUTPUT]: 导出 PlayerChromeFixScreenshotTest（8 张播放器 chrome 修正验收截图：竖屏/横屏 × 呼出/常驻 × 浅色/深色，输出 player_chrome_fix_* PNG 到 app/src/test/screenshots；测试舞台注入屏幕圆角 24dp 以覆盖 R9 常驻条内缩 26dp）
+[POS]: test/ui/screenshots 的播放器 chrome 修正 Roborazzi 证据测试，使用真实三段式 chrome 组件渲染四态八张图，供逐像素实测 R1–R9 与主控看图验收；仅在 Roborazzi record/verify/compare 任务下执行，普通单测经 RuleChain 前置假设跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -39,11 +40,13 @@ import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.testing.makeMediaItem
 import com.liyifan.oneframe.ui.player.BottomControlsHeightHolder
 import com.liyifan.oneframe.ui.player.LocalPlayerBottomChromeState
+import com.liyifan.oneframe.ui.player.LocalPlayerScreenCornerRadius
 import com.liyifan.oneframe.ui.player.LocalPlayerTopBarTransition
 import com.liyifan.oneframe.ui.player.PlayerBottomChromeState
 import com.liyifan.oneframe.ui.player.PlayerBottomControlsLive
 import com.liyifan.oneframe.ui.player.PlayerCenterControls
 import com.liyifan.oneframe.ui.player.PlayerFoldPosture
+import com.liyifan.oneframe.ui.player.PlayerScreenCornerRadiusSource
 import com.liyifan.oneframe.ui.player.PlayerTopBarTransitionState
 import com.liyifan.oneframe.ui.player.PlayerVideoBottomControlsLayer
 import com.liyifan.oneframe.ui.player.SubtitleSafeAreaController
@@ -185,7 +188,10 @@ private fun ChromeStage(
         if (expanded) {
             ChromeExpandedOverlay(item = item, isLandscape = isLandscape)
         }
-        CompositionLocalProvider(LocalPlayerBottomChromeState provides chromeState) {
+        CompositionLocalProvider(
+            LocalPlayerBottomChromeState provides chromeState,
+            LocalPlayerScreenCornerRadius provides PlayerScreenCornerRadiusSource.Fixed(24.dp),
+        ) {
             ChromeBottomLayer(
                 expanded = expanded,
                 isLandscape = isLandscape,

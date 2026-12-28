@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、android.content.pm.ActivityInfo、androidx.compose.ui.unit.dp/sp、testing.KotlinSourceScanner、ui.player 三段式布局模型（PlayerChromeOrientation、playerChromeMetrics、resolvePlayerChromeOrientation、resolvePlayerChromeInsets、resolvePlayerCalloutHeights、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PLAYER_TOOL_SLOT_WIDTH、PLAYER_PORTRAIT_TRANSPORT_EDGE）与 ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、MediaOverlayTokens、Spacing）
-[OUTPUT]: 导出 PlayerChromeLayoutTest（三段式安全区 O1–O3 对称内缩与状态栏/导航栏 inset、A 顶部层 A1→A2 固定标题块与全屏退出不依赖允许判定、B1 横屏绝对居中与竖屏靠左、C 底部层进度条对称与时间靠左工具靠右 4dp 簇间距与 48dp 槽位 52dp 图标中心距、顶栏标题固定 17/13sp 并随控件淡出、呼出态底栏 0→scrim→scrimDense 96–120dp 遮罩、锁定图标光学修正、工具行固定槽位靠右，11 个用例；统一内缩、无衬底端帽、展开槽位与激活态颜色见 PlayerChromePolishTest 与 PlayerPersistentChromeAdaptationTest）
+[OUTPUT]: 导出 PlayerChromeLayoutTest（三段式安全区 O1–O3 对称内缩与状态栏/导航栏 inset、A 顶部层 A1→A2 固定标题块与全屏退出不依赖允许判定、B1 横屏绝对居中与竖屏传输组居中、C 底部层进度条对称与时间靠左工具靠右 4dp 簇间距与 48dp 槽位 52dp 图标中心距、顶栏标题固定 17/13sp 并随控件淡出、呼出态底栏 0→scrim→scrimDense 96–120dp 遮罩、锁定图标光学修正、工具行固定槽位靠右，11 个用例；统一内缩、无衬底端帽、展开槽位与激活态颜色见 PlayerChromePolishTest 与 PlayerPersistentChromeAdaptationTest）
 [POS]: test/ui/player 的播放器 chrome 三段式重排门禁，覆盖 F-36/F-37/F-38/F-39/F-40/F-41/F-42 与视觉硬约束 O1–O7。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -310,12 +310,14 @@ class PlayerChromeLayoutTest {
         val controls = source("ui/player/PlayerControls.kt")
         val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
         assertTrue(
-            "竖屏传输组靠边可翻转常量控制",
+            "竖屏传输组按可切换常量居中，时间恒靠左",
             bottomChrome.contains("PLAYER_PORTRAIT_TRANSPORT_EDGE") &&
+                bottomChrome.contains("PLAYER_PORTRAIT_TIME_EDGE") &&
                 controls.contains("portraitTransport") &&
                 layout.contains("PLAYER_CHROME_TRANSPORT_TAG"),
         )
-        assertEquals(PlayerChromeEdge.Start, PLAYER_PORTRAIT_TRANSPORT_EDGE)
+        assertEquals(PlayerChromeEdge.Center, PLAYER_PORTRAIT_TRANSPORT_EDGE)
+        assertEquals(PlayerChromeEdge.Start, PLAYER_PORTRAIT_TIME_EDGE)
         assertEquals(PlayerChromeEdge.End, PLAYER_PORTRAIT_TOOL_EDGE)
     }
 
