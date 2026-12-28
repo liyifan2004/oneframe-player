@@ -101,18 +101,19 @@ class SettingsRound20GateTest {
     }
 
     @Test
-    fun player_settings_panel_carries_tracks_entry_and_persistent_switches() {
+    fun player_settings_panel_carries_tracks_entry_and_persistent_progress_switch() {
         val settingsPanel = rawSource("ui/player/PlayerSettingsSheet.kt")
         val playbackPage = rawSource("ui/settings/SettingsPlaybackPage.kt")
         assertTrue(
-            "播放设置面板提供音轨与字幕入口与常驻显示两个开关",
+            "播放设置面板提供音轨与字幕入口与常驻进度条开关，常驻标题开关已移除",
             settingsPanel.contains("PlayerTracksSection(") &&
                 settingsPanel.contains("R.string.player_tracks_and_subtitles") &&
-                settingsPanel.contains("PlayerPersistentChromeSection(") &&
-                settingsPanel.contains("callbacks.onPersistentTitleChange") &&
+                settingsPanel.contains("PlayerPersistentProgressSection(") &&
+                !settingsPanel.contains("callbacks.onPersistentTitleChange") &&
                 settingsPanel.contains("callbacks.onPersistentProgressChange") &&
-                settingsPanel.contains("state.settings.persistentPlayerTitle") &&
-                settingsPanel.contains("state.settings.persistentPlayerProgress"),
+                !settingsPanel.contains("state.settings.persistentPlayerTitle") &&
+                settingsPanel.contains("state.settings.persistentPlayerProgress") &&
+                !settingsPanel.contains("player_settings_persistent_title_title"),
         )
         assertFalse(
             "软件设置播放页不再承载常驻显示开关（不允许两处各留一份）",

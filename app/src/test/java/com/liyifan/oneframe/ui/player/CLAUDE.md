@@ -24,7 +24,7 @@ members:
   PlayerOverlayContrastTest.kt: 播放器顶栏/底栏/常驻标题遮罩 token 对比度门禁（底栏 BottomBarScrimStops 中段 scrim 60%→贴底 scrimDense 88% 与纯白帧底栏工具区 88% 白图标逐 dp ≥3:1、顶栏渐变 scrimStrong 起点与纯白帧退出全屏图标逐 dp ≥3:1、白/中灰/黑帧合成白字 ≥4.5:1、视频表面无整屏压暗、中心次级与主播放键白图标对比，5 个用例
   PlayerLifecyclePolicyTest.kt: 播放生命周期与 TV 锁屏纯规则测试（退出清理仅在用户退出或 Activity finishing 触发，配置重建与系统回收后台 Activity 保持后台播放、服务端进度落盘准入要求正 mediaId/已知时长/无前台观察者/非无痕、解锁浮层仅触屏非 TalkBack 自动隐藏，3 个用例）
   PlaybackSessionHolderTest.kt: 共享睡眠定时持有器单测（保留队列处理器至显式释放或会话结束广播清理、处理器替换与过滤释放、有活跃 owner 时服务会话结束广播保留定时并注销保留处理器、背景控制器替换释放与过期释放幂等、多 owner 共享同一协调器与 StateFlow、最后一个释放清理持久化、keepSession 释放保留会话供系统回收后台页面后复用、PlaybackSessionLifecycle 会话结束广播清理定时、新会话不恢复旧记录、注入恢复调度器验证异步恢复不阻塞、有活跃 PlayerViewModel 持有者时服务销毁广播保留定时、无活跃持有者时才清理、用户退出显式清理，9 个用例）
-  PlayerProgressContrastTest.kt: 播放进度条对比度门禁（3 已解析模式 × 3 强调色音频进度底轨/缓冲/已播/滑块 ≥3:1 与缓冲/已播 ≥1.5:1、视频最坏白帧+底栏遮罩 ScrubTrack/ScrubBufferedTrack/白填充对比、HUD 24% 白底轨与白填充 ≥3:1、常驻细条叠 ProgressCollapsedBacking 深色衬底在纯白与高亮 #FFE066 帧上衬底/轨道/缓冲/已播均 ≥3:1 且保持已播 > 缓冲 > 未播、纯黑与暗画面 ≥3:1 且对比度不低于无衬底旧模型、中灰帧 #5E5953 上衬底 ≥2.5/未播对画面 ≥1.3/缓冲对画面 ≥4.5 且对衬底 ≥3:1，6 个用例）
+  PlayerProgressContrastTest.kt: 播放器进度条配色门禁（3 已解析模式 × 3 强调色音频进度对比度、视频进度中性灰轨道 #808080 60% 与 85% 缓冲段 + 主题 accent 填充、展开与常驻同色源码门禁、无衬底无描边无端帽门禁、HUD 进度对比度，5 个用例）
   PlayerDeepLinkTargetTest.kt: 播放页同目标深链忽略规则测试（同路由参数或引擎当前媒体忽略、不同目标或其他页面不忽略，1 个用例）
   PlayerMediaSharePolicyTest.kt: 媒体外部动作纯规则单测（http/https 网络直链分流分享链接/浏览器打开、content/file/自定义 scheme 保持文件分享/外部打开、动作一致性、分享 URI 分类 content/file/UNSUPPORTED、resolveMediaStoreFileLookup 从存储根解析 DISPLAY_NAME/RELATIVE_PATH 与拒绝目录/穿越路径、PlayerMediaFileActions 净化 file:// 经 MediaStore 转换且不外露门禁与 suspend 入口/无 runBlocking/withContext(Dispatchers.IO) 查询门禁，7 个用例）
   PlayerSessionSnapshotTest.kt: 会话快照与进程恢复单测（内部/外部快照编解码往返、坏数据与越界拒绝、有界编码 Full/Degraded/Skipped 与 64KiB 上限、超大队列写入 SavedStateHandle 自动降级并安全恢复当前条目、SavedStateHandle 恢复内部队列索引位置重复随机状态且内部媒体恢复以库进度覆盖旧快照位置、外部队列无交接恢复且 resumePaused 暂停、会话方向覆盖经 SavedStateHandle 跨重建保持与清除，9 个用例）
@@ -33,7 +33,7 @@ members:
   ExternalSubtitleTransformTest.kt: 外挂字幕编码与时间偏移纯规则单测（GBK/Big5/UTF-8 BOM 解码、SRT/VTT/ASS/TTML 时间轴偏移与负偏移夹取、偏好编解码与偏移标签、换新字幕重置 AUTO/0 并清除旧偏好与同字幕沿用已存偏好 7 个用例）
   PlayerBrightnessPersistenceTest.kt: 播放亮度持久化纯规则与写入时序单测（夹取/跟随系统、编解码损坏回退、系统亮度换算、写入协调器代际丢弃过期在途写入与乱序旧写入不覆盖最新值，5 个用例）
   PlayerTrackPreferencesTest.kt: 单媒体手动轨道选择纯规则单测（指纹匹配、编解码转义往返、轨道存在校验与关闭字幕互斥 4 个用例）
-  PlayerPlaybackPoliciesTest.kt: 播放页纯规则单测（字幕安全区/方向键 RTL/AB 回环/配置重建复用与后台准备失效重准备/紧凑设备与方向判定/队列命令准备/切集落盘/字幕 fraction/错误恢复/时长分隔/媒体键/恢复完成置位与选择快照校验/焦点追踪/加载失败主操作与本地-网络缺失分流/无痕徽标布局，以及定时播完 HUD 保留、离开播放页停播原因、ViewModel 清理释放会话判定、恢复起点库进度优先与续播回退实时读取、画面比例仅视频、底栏大字号或窄宽拆行与可用宽度扣除内边距阈值 360dp、seekIconScaleX RTL 镜像，35 个用例）
+  PlayerPlaybackPoliciesTest.kt: 播放页纯规则单测（字幕安全区/方向键 RTL/AB 回环/配置重建/紧凑设备与方向/队列命令/切集落盘/字幕 fraction/错误恢复/时长分隔/媒体键/字幕歌词恢复/焦点追踪/加载失败主操作/无痕徽标顶栏流与兜底布局/定时播完 HUD、离开停播、清理会话判定、恢复起点与续播回退、画面比例、底栏拆行、RTL 镜像，35 个用例）
   QueueSheetDismissStateTest.kt: 队列下拉关闭与拖动触觉纯规则单测（列表滚动起点关闭锁存、下拉消耗条件、阻尼位移递减阻力与向上 1:1 收回、阈值边界、滚动态手势不消耗不关闭、顶部态累积过阈值触发唯一关闭回调、触觉跟踪器拿起/越过/落下各一次与取消静默、PRIMARY/TAP/SELECT 三档分档，8 个用例）
   QueueSheetInteractionTest.kt: 队列面板 Robolectric + Compose UI 真实触摸行为测试（列表滚动后下拉不关闭、列表位于顶部下拉关闭、右上角关闭图标触发关闭回调、拖动排序触发拿起 PRIMARY→越过 TAP→落下 SELECT 且各一次、默认不显示恢复自动排序入口、手动排序时点击恢复自动排序触发回调、空队列「去媒体库」主操作按钮回调、PlayerQueueSheetHost 弹层宿主渲染并经关闭图标回调 onQueueDismiss，8 个用例）
   QueueOrderStoreTest.kt: 队列顺序持久化与拖动状态纯规则单测（顺序编解码往返与损坏拒绝、队列标识同源稳定与随来源筛选变化、applyQueueOrder 保留现存丢弃缺失稳定追加新条目、SharedPreferences 队列顺序存储跨实例重启保留与按 SHA-256 摘要存键、QueueDragState 跟手位移与槽位补偿/回弹、resolveQueueAutoScrollIntent 上下边缘倾向与滚动边界，7 个用例）
@@ -77,14 +77,14 @@ members:
   gesture/CLAUDE.md: 手势引擎单元测试子包（事件驱动封装、区域/点击/累加/逐秒位移/倍速/锁定/拖动/开关重置与纯计算测试）
   rotation/CLAUDE.md: 旋转过渡单元测试子包（PlayerRotationTransition 行为测试与 MainActivity 旋转不重建配置验证）
   PlayerSpeedSheetTest.kt: 倍速专属面板交互测试（滑杆按下后连续拖动实时预览并吸附到 0.05、−/+ 每次 ±0.05 且长按连续加速、常用档位点击即选且高亮、面板不展开其他播放设置项、倍速入口只打开倍速弹层而不打开播放设置，5 个用例）
-  PlayerSettingsBatchG2bTest.kt: G2b 批量反馈回归测试（播放设置承载音轨字幕入口且底栏无字幕图标、快退/快进步长双分段行与中心控制按钮显示及跳转一致、常驻标题与常驻进度条开关在播放设置生效且软件设置不重复、双击与按钮共源步长源码门禁，4 个用例）
+  PlayerSettingsBatchG2bTest.kt: G2b 批量反馈回归测试（播放设置承载音轨字幕入口且底栏无字幕图标、快退/快进步长双分段行与中心控制按钮一致、常驻进度条开关生效而常驻标题开关已移除、双击与按钮共源步长源码门禁，4 个用例）
   PlayerSettingsRowContainerGateTest.kt: 播放设置行容器门禁（播放设置行只在面板文件声明；全部行必须走 PlayerSettingsRowFrame，未走容器的行必须为空集，2 个用例）
-  PlayerPersistentChromeAdaptationTest.kt: 常驻进度条圆角安全区适配与常驻标题弱化纯规则与源码门禁（底部圆角像素取最大正半径与非法输入、圆角加 4dp 安全间距与兜底 16dp 的统一内缩参数化且展开与常驻共用 resolveSeekBarEndInset、相对容器追加量 resolveSeekBarExtraEndInset、2dp 轨道色端点圆点及淡出、常驻 item 15sp/0.60/0.45 与呼出 heading 17sp/1.0/0.88 两态字号与不透明度及连续插值、不再使用屏幕边缘裁切形状、端点绘制与同一标题元素过渡接线、ProgressCollapsedBacking 不透明深色衬底与 ProgressCollapsedOutlineWidth 描边源码门禁、6dp 槽位等于细条加四倍描边且轨道中心为槽位一半且细条底边距槽位底边不超过 2dp，9 个用例）
-  PlayerPersistentChromeRenderTest.kt: 常驻进度条与常驻标题 Robolectric + Compose 渲染测试（圆角可用与兜底模式渲染常驻进度条并切换展开分数、默认读取系统圆角路径、控制层隐藏时渲染小字号标题与含文件夹名路径，4 个用例）
+  PlayerPersistentChromeAdaptationTest.kt: 播放器 chrome 修正 R1–R6 结构与纯规则门禁（单一对齐网格与进度条无额外内缩、常驻细条 2dp 贴底无衬底无描边无端帽、两态同色中性灰轨道 + accent 填充、常驻标题层/设置项/字符串移除与固定标题淡出、工具按钮激活态只用颜色、竖屏传输组靠左常量与横屏居中，9 个用例）
+  PlayerPersistentChromeRenderTest.kt: 常驻细条到完整进度条 Robolectric + Compose 渲染测试（深色与浅色外观下连续展开渲染贴底细条，2 个用例）
   PlayerControlsTapPolicyTest.kt: 单击显隐选区与锁定默认态纯规则测试（未呼出全屏单击呼出、呼出后点工具行或进度条及其以下不收起、呼出后点进度条以上空白收起、位置未测得时不收起、闭锁图标低调不透明度与锁定默认收起状态，6 个用例）
   PlayerLockOverlayTest.kt: 锁定态图标与解除锁定 Robolectric + Compose UI 测试（默认只显示低调闭锁图标、单击图标展开屏幕已锁定提示与解锁按钮、单击其他区域收起、仅解锁按钮解除锁定，4 个用例）
-  PlayerChromeLayoutTest.kt: 播放器 chrome 三段式重排门禁（横竖屏独立度量与 4dp 簇间距：竖屏传输组 4dp、工具行 4dp、操作行 4dp、`bottomRowGap` 保持 8dp、槽位 48dp 与图标中心距 52dp；A1→A2 顶部层与横屏退出全屏不依赖允许判定、B1 横屏画面中心与竖屏靠左、C1/C2/C3 对称与工具行固定槽位靠右、呼出高度占比与 0→scrim→scrimDense 分段渐变遮罩、标题 13/11sp↔17/13sp 同一曲线过渡、锁定图标 16dp 光学修正、工具行固定槽位靠右，11 个用例；统一内缩、端点色、展开槽位与激活态非颜色信号见 PlayerChromePolishTest）
-  PlayerChromePolishTest.kt: P5b 播放器等 chrome 收尾结构与纯规则门禁（呼出与常驻进度条统一内缩 resolveSeekBarEndInset/ExtraEndInset 与 PlayerSeekBar 不再按展开分数叠加内缩、端点圆点填充轨道色且前于缓冲/已播绘制、常驻槽位 6dp 只影响常驻态而展开态槽位恒为 48dp 不推挤工具行、激活态倍速/定时/锁定带 accentSoft 底色块与 1dp accent 描边非颜色信号，6 个用例）
+  PlayerChromeLayoutTest.kt: 播放器 chrome 三段式重排门禁（横竖屏独立度量与 4dp 簇间距、A1→A2 固定标题块、横屏传输组居中与竖屏靠左、C1/C2/C3 对称与工具行固定槽位靠右、顶栏标题固定 heading/caption 仅随控件淡出、遮罩与锁定图标光学修正，11 个用例；对齐网格与激活态见 PlayerPersistentChromeAdaptationTest 与 PlayerChromePolishTest）
+  PlayerChromePolishTest.kt: 播放器 chrome 修正结构门禁（进度条轨道铺满内容盒无额外内缩、常驻细条无衬底无描边无端帽且 2dp 槽位贴底、视频底部导航栏 inset 随展开分数收放、激活态只用 accent 颜色无底色块描边、展开态槽位恒为 48dp，6 个用例）
   VolumeSheetVisibilityTest.kt: 音量面板可见性 Robolectric + Compose UI 测试（首屏可见均衡器标题与开关、>100% 时可见软件增益标识，2 个用例）
-  PlayerRegressionsA1ToA4Test.kt: A1–A4 播放器回归 Robolectric + Compose 与纯规则门禁（竖屏 320/360/400dp × 1.0/1.5/2.0 字号底栏工具行恒为单行且音量仅图标、常驻与呼出标题顶部位置一致、锁定图标 16dp 光学尺寸、常驻进度条两端内缩安全区，4 个用例）
+  PlayerRegressionsA1ToA4Test.kt: A1–A4 播放器回归 Robolectric + Compose 与纯规则门禁（竖屏 320/360/400dp × 1.0/1.5/2.0 字号底栏工具行恒为单行且音量仅图标、顶栏标题固定在 A1 下方不随呼出分数移动或缩放、锁定图标 16dp 光学尺寸、进度条轨道横跨内容盒无额外内缩，4 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

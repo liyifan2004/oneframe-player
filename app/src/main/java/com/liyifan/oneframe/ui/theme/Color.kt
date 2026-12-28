@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3（ColorScheme、darkColorScheme、lightColorScheme）、androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color、domain.AppAccentId、domain.AppThemeMode 与同包 DesignTokens（AppDesignPalette、appDesignPalette、withHighContrast、controlTrack、deepColor、mixColors）
-[OUTPUT]: 导出兼容层 AppColors（19 个 legacy 字段 + isLight，逐字段重指向 AppDesignPalette 语义 token，全部标注 legacy，W1–W4 迁移后删除）、LocalAppColors/appColors、派生扩展 widgetProgressTrack（挂件进度底轨，textTertiary 以 75% 叠 surface）、updateBannerBorder（横幅浮层边界，borderHairline 叠 textPrimary 4 成，三模式对页面底 ≥3:1）、controlBorder/inactiveTrackSeparator/playerAudioSeekBarColors/thumbnailPlaceholderIcon/hiddenLabelSlotColor/themePreviewPrimaryLine/themePreviewSecondaryLine/errorContainerColor/scrim/overlayAccent/overlayWarning/withHighContrast、Color.withOverlayAlpha、toColorScheme、AppTransparent、PlaceholderCoverTokens（forSeed 按模式取中性灰阶 4 档双色封面）与 MediaOverlayTokens（含 ProgressCollapsedBacking 不透明暖黑深色衬底、顶栏 scrimStrong→scrim→0 与底栏 0→scrim→scrimDense 分段线性渐变色标）
+[OUTPUT]: 导出兼容层 AppColors（19 个 legacy 字段 + isLight，逐字段重指向 AppDesignPalette 语义 token，全部标注 legacy，W1–W4 迁移后删除）、LocalAppColors/appColors、派生扩展 widgetProgressTrack（挂件进度底轨，textTertiary 以 75% 叠 surface）、updateBannerBorder（横幅浮层边界，borderHairline 叠 textPrimary 4 成，三模式对页面底 ≥3:1）、controlBorder/inactiveTrackSeparator/playerAudioSeekBarColors/thumbnailPlaceholderIcon/hiddenLabelSlotColor/themePreviewPrimaryLine/themePreviewSecondaryLine/errorContainerColor/scrim/overlayAccent/overlayWarning/withHighContrast、Color.withOverlayAlpha、toColorScheme、AppTransparent、PlaceholderCoverTokens（forSeed 按模式取中性灰阶 4 档双色封面）与 MediaOverlayTokens（含 ProgressTrack/ProgressBufferedTrack 视频进度中性灰轨道、顶栏 scrimStrong→scrim→0 与底栏 0→scrim→scrimDense 分段线性渐变色标）
 [POS]: ui/theme 的旧颜色兼容边界。唯一配色真相源已迁移至 DesignTokens.appDesignPalette；本文件只做旧名字到新语义 token 的重指向与 Material3 ColorScheme 桥接，派生色仍在 Color.kt 统一构造（界面禁止就地 copy(alpha)）。legacy inactiveTrack 重指向 controlTrack，surfaceHigh 重指向 surfaceSunken；LocalAppColors 默认值由工厂 LIGHT + AMBER 生成。PlaceholderCoverTokens 按 resolvedMode 取浅深中性灰阶 4 档「底色 + 更暗一档的斜切第二色」，与强调色无关，颜色 R=G=B 无彩度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -221,40 +221,16 @@ object MediaOverlayTokens {
     val CardProgressTrack = Color(CARD_PROGRESS_TRACK_COLOR)
 
     /**
-     * 播放器常驻细进度条轨道：38% 白，在纯黑 letterbox 与 #0F0E0D 暗画面上均 ≥3:1；
-     * 已播填充为纯白，展开后过渡到 ScrubTrack。
+     * 播放器视频进度条轨道（展开与常驻同色）：中性灰 #808080、60% 不透明度。
+     * 纯白画面合成后约 #B3B3B3、纯黑画面合成后约 #4D4D4D，不依赖深色衬底或描边。
      */
-    val ProgressCollapsedTrack = Color.White.copy(alpha = 0.38f)
+    val ProgressTrack = Color(PROGRESS_TRACK_COLOR).copy(alpha = PROGRESS_TRACK_ALPHA)
 
     /**
-     * 播放器常驻细进度条缓冲段：72% 白，叠在未播轨道上同步提亮，与纯白已播段保持层级可辨。
+     * 播放器视频进度条缓冲段（展开与常驻同色）：同色相中性灰提亮到 85% 不透明度，
+     * 与未播轨道保持可辨层级；已播填充使用当前主题 accent。
      */
-    val ProgressCollapsedBuffered = Color.White.copy(alpha = 0.72f)
-
-    /**
-     * 播放器常驻细进度条深色衬底：不透明暖黑，铺在 2dp 细条与两端端点圆点下方并外扩 1dp 作为描边。
-     * 在纯白与高亮画面上为未播轨道 / 缓冲段 / 已播段提供 ≥3:1 的局部深底；
-     * 在纯黑与 #0F0E0D 暗画面上几乎不可见，既有对比度不回退。
-     */
-    val ProgressCollapsedBacking = Color(0xFF14120F)
-
-    /**
-     * 视频进度条深色底轨：38% 白，叠在最亮白帧 + 最低 78% 黑底栏遮罩合成底（#383838）上
-     * 对比约 3.12:1，满足非文本 3:1。
-     */
-    val ScrubTrack = Color.White.copy(alpha = 0.38f)
-
-    /**
-     * 视频进度条深色缓冲轨道：88% 白，与 ScrubTrack 合成后对比约 3.16:1，
-     * 并在最坏白帧 + 底栏遮罩下对画面保持 ≥3:1。
-     */
-    val ScrubBufferedTrack = Color.White.copy(alpha = 0.88f)
-
-    /**
-     * 视频进度条已播填充：固定纯白，对 ScrubTrack（最坏合成底上）对比约 3.9:1；
-     * 暗色主题不再使用主题强调色作为填充，避免 accent 与高对比底轨不足 3:1。
-     */
-    val ScrubFill = Color.White
+    val ProgressBufferedTrack = Color(PROGRESS_TRACK_COLOR).copy(alpha = PROGRESS_BUFFERED_ALPHA)
 
     /**
      * 播放器 HUD 进度条底轨：44% 白，叠在 scrimStrong 78% 黑 HUD 胶囊底 + 最坏纯白帧合成底（#383838）上
@@ -318,7 +294,7 @@ object MediaOverlayTokens {
         1f to scrimDense.alpha,
     )
 
-    /** 将遮罩色标（位置→alpha）转换为纯黑半透明色标；Hero/顶栏/底栏/常驻标题遮罩统一入口。 */
+    /** 将遮罩色标（位置→alpha）转换为纯黑半透明色标；Hero/顶栏/底栏遮罩统一入口。 */
     fun scrimColors(stops: List<Pair<Float, Float>>): List<Pair<Float, Color>> = stops.map { (position, alpha) -> position to Color.Black.copy(alpha = alpha) }
 
     /** 遮罩禁用图标着色：保留着色 RGB，透明度固定为 overlayTextSoft 的 64%。 */
@@ -335,6 +311,9 @@ object MediaOverlayTokens {
 }
 
 private const val CARD_PROGRESS_TRACK_COLOR: Long = 0xFFD0D0D0
+private const val PROGRESS_TRACK_COLOR: Long = 0xFF808080
+private const val PROGRESS_TRACK_ALPHA: Float = 0.60f
+private const val PROGRESS_BUFFERED_ALPHA: Float = 0.85f
 private const val TOP_BAR_SCRIM_MIDPOINT: Float = 0.5f
 private const val BOTTOM_BAR_SCRIM_MIDPOINT: Float = 0.45f
 private const val OverlayTextMinimumContrast = 4.55

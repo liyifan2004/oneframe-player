@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player（GestureHintItem、gestureHintItems）与 ui.theme（MediaOverlayTokens）；读取 ui/player 的 PlayerScreenLayout、PlayerOverlays、PlayerControls、PlayerLockOverlay、PlayerAudioLayout、PlayerStateViews、PlayerSettingsSpeedSection、TrackSelectionSheet、BrightnessTimerSheets、VolumeSheets、PlayerSettingsSheet 与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerUiRefinementTest（手势提示顶栏槽位与逐项卡片样式、音频封面无描边与标题层级及 tonal 占位徽章、视频顶栏与常驻标题共用 PlayerTitleHeader（display 文件名去扩展名 + caption 已导入文件夹名加相对路径单行元数据，文件夹名缺失时退回相对路径）、控制层主播放键 72dp、步进按钮自适应胶囊 52dp 最小高度/宽度与 28dp 圆形焦点圆角、48dp 次级按钮及等宽时间工具行、终态/错误遮罩图标容器、弹层分区标题与间距统一的结构门禁与纯规则断言）
+[OUTPUT]: 导出 PlayerUiRefinementTest（手势提示顶栏槽位与逐项卡片样式、音频封面无描边与标题层级及 tonal 占位徽章、视频顶栏标题行改用 PlayerTitleHeader（heading 17sp 文件名去扩展名 + caption 13sp 已导入文件夹名加相对路径单行元数据，文件夹名缺失时退回相对路径）、控制层主播放键 72dp、步进按钮自适应胶囊 52dp 最小高度/宽度与 28dp 圆形焦点圆角、48dp 次级按钮及等宽时间工具行、终态/错误遮罩图标容器、弹层分区标题与间距统一的结构门禁与纯规则断言）
 [POS]: test/ui/player 的新版播放页视觉精修结构门禁。锁定顶栏手势提示不再遮挡中央控制、音频封面去边框、控制层尺寸与排版统一、遮罩图标容器和弹层分区标题复用，防止后续视觉回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -157,9 +157,9 @@ class PlayerUiRefinementTest {
         val controls = source("ui/player/PlayerTopBarControls.kt")
         val titleHeader = controls.substringAfter("internal fun PlayerTitleHeader(")
         assertTrue(
-            "共用标题组件大字取 AppTextStyles.display、小字取 AppTextStyles.caption 且两行均单行省略",
-            titleHeader.contains("LocalPlayerTitleTypography.current") &&
-                titleHeader.contains("style = typography.pathStyle") &&
+            "共用标题组件大字取 AppTextStyles.heading、小字取 AppTextStyles.caption 且两行均单行省略",
+            titleHeader.contains("style = AppTextStyles.heading") &&
+                titleHeader.contains("style = AppTextStyles.caption") &&
                 Regex("""maxLines = 1,""").findAll(titleHeader).count() >= 2 &&
                 !titleHeader.contains("maxLines = 2"),
         )
@@ -171,13 +171,11 @@ class PlayerUiRefinementTest {
                 controls.contains("if (folder != null) return") &&
                 controls.contains("return if (relative == item.fileName)"),
         )
-        val persistent = source("ui/player/PlayerPersistentChrome.kt")
         assertTrue(
-            "常驻标题与顶栏共用 PlayerTitleHeader 且保持覆盖层文字层级",
-            persistent.contains("PlayerTitleHeader(") &&
-                persistent.contains("foreground = MediaOverlayTokens.OverlayTextPrimary") &&
-                persistent.contains("secondaryForeground = MediaOverlayTokens.overlayText") &&
-                !persistent.contains("PersistentProgressBar"),
+            "顶栏标题直接以覆盖层文字层级渲染 PlayerTitleHeader，不再有常驻标题层",
+            controls.contains("foreground = titleForeground") &&
+                controls.contains("secondaryForeground = titleSecondaryForeground") &&
+                !File(mainJavaDir, "com/liyifan/oneframe/ui/player/PlayerPersistentChrome.kt").exists(),
         )
     }
 
@@ -195,12 +193,12 @@ class PlayerUiRefinementTest {
         )
         val titleBlock = topBarControls.substringAfter("internal fun PlayerTitleHeader(")
         assertTrue(
-            "顶栏与常驻标题共用大字 display 形成清晰标题层级",
-            titleBlock.contains("LocalPlayerTitleTypography.current"),
+            "顶栏标题主行取 heading 17sp 形成清晰标题层级",
+            titleBlock.contains("style = AppTextStyles.heading"),
         )
         assertTrue(
-            "顶栏与常驻标题共用小字 caption 形成清晰副标题层级",
-            titleBlock.contains("style = typography.pathStyle"),
+            "顶栏路径副行取 caption 13sp 形成清晰副标题层级",
+            titleBlock.contains("style = AppTextStyles.caption"),
         )
         val center = centerControls.substringAfter("fun PlayerCenterControls")
             .substringBefore("fun PlayerBottomControls(")

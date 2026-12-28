@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、android.content.pm.ActivityInfo、androidx.compose.ui.unit.dp/sp、testing.KotlinSourceScanner、ui.player 三段式布局模型（PlayerChromeOrientation、playerChromeMetrics、resolvePlayerChromeOrientation、resolvePlayerChromeInsets、resolvePlayerCalloutHeights、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PLAYER_TOOL_SLOT_WIDTH、PLAYER_PORTRAIT_TRANSPORT_EDGE、resolvePlayerTitleTypography、resolveAnimatedPlayerTitleTypography、PERSISTENT_TITLE_SIZE_SP/PERSISTENT_PATH_SIZE_SP 等）与 ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、MediaOverlayTokens、Spacing）
-[OUTPUT]: 导出 PlayerChromeLayoutTest（三段式安全区 O1–O3 对称内缩与状态栏/导航栏 inset、A 顶部层 A1→A2 与全屏退出不依赖允许判定、B1 横屏绝对居中与竖屏靠左、C 底部层进度条对称与时间靠左工具靠右 4dp 簇间距与 48dp 槽位 52dp 图标中心距、标题 13/11sp↔17/13sp 与同一曲线过渡、呼出态底栏 0→scrim→scrimDense 96–120dp 遮罩、锁定图标光学修正、工具行固定槽位靠右，11 个用例；统一内缩、端点色、展开槽位与激活态非颜色信号见 PlayerChromePolishTest）
+[INPUT]: 依赖 JUnit 4、android.content.pm.ActivityInfo、androidx.compose.ui.unit.dp/sp、testing.KotlinSourceScanner、ui.player 三段式布局模型（PlayerChromeOrientation、playerChromeMetrics、resolvePlayerChromeOrientation、resolvePlayerChromeInsets、resolvePlayerCalloutHeights、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PLAYER_TOOL_SLOT_WIDTH、PLAYER_PORTRAIT_TRANSPORT_EDGE）与 ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、MediaOverlayTokens、Spacing）
+[OUTPUT]: 导出 PlayerChromeLayoutTest（三段式安全区 O1–O3 对称内缩与状态栏/导航栏 inset、A 顶部层 A1→A2 固定标题块与全屏退出不依赖允许判定、B1 横屏绝对居中与竖屏靠左、C 底部层进度条对称与时间靠左工具靠右 4dp 簇间距与 48dp 槽位 52dp 图标中心距、顶栏标题固定 17/13sp 并随控件淡出、呼出态底栏 0→scrim→scrimDense 96–120dp 遮罩、锁定图标光学修正、工具行固定槽位靠右，11 个用例；统一内缩、无衬底端帽、展开槽位与激活态颜色见 PlayerChromePolishTest 与 PlayerPersistentChromeAdaptationTest）
 [POS]: test/ui/player 的播放器 chrome 三段式重排门禁，覆盖 F-36/F-37/F-38/F-39/F-40/F-41/F-42 与视觉硬约束 O1–O7。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,7 +9,6 @@ package com.liyifan.oneframe.ui.player
 
 import android.content.pm.ActivityInfo
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -191,10 +190,12 @@ class PlayerChromeLayoutTest {
                 topBar.contains("horizontalArrangement = Arrangement.spacedBy(params.actionSpacing)"),
         )
         assertTrue(
-            "A2 标题块位于 A1 下方并随呼出分数位移到安全区顶边",
+            "A2 标题块固定在 A1 下方 8dp 处，不做上移或缩小动画",
             layout.contains(".padding(top = metrics.rowGap)") &&
-                layout.contains(".offset {") &&
-                layout.contains("y = -(collapseDistancePx * (1f - expansionFraction)).roundToInt()"),
+                layout.contains("PLAYER_CHROME_TOP_TITLE_TAG") &&
+                !layout.contains(".offset {") &&
+                !layout.contains("collapseDistancePx") &&
+                !layout.contains("resolveAnimatedPlayerTitleTypography"),
         )
     }
 
@@ -330,9 +331,10 @@ class PlayerChromeLayoutTest {
         )
         val layers = source("ui/player/PlayerScreenControlLayers.kt")
         assertTrue(
-            "底部层不再使用单侧自定义 playerBottomChromeInsets",
+            "底部层不再使用单侧自定义 playerBottomChromeInsets，底部导航栏 inset 随展开分数收放",
             !layers.contains("playerBottomChromeInsets") &&
-                layers.contains("padding(bottom = insets.bottom)"),
+                layers.contains("playerChromeExpansionPaddings(") &&
+                layers.contains("bottom = insets.bottom"),
         )
         val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
         assertUtilityToolRowLayout(bottomChrome)
@@ -396,43 +398,42 @@ class PlayerChromeLayoutTest {
     }
 
     @Test
-    fun titleTypographyMatchesPersistentThirteenAndExpandedSeventeenWithSingleCurve() {
-        val persistent = resolvePlayerTitleTypography(controlsVisible = false)
-        val expanded = resolvePlayerTitleTypography(controlsVisible = true)
-        assertEquals(13.sp, persistent.titleStyle.fontSize)
-        assertEquals(11.sp, persistent.pathStyle.fontSize)
-        assertEquals(17.sp, expanded.titleStyle.fontSize)
-        assertEquals(13.sp, expanded.pathStyle.fontSize)
-        assertEquals(1f, expanded.titleAlpha, 0.0001f)
-        assertEquals(0.72f, persistent.titleAlpha, 0.0001f)
-        assertEquals(0.55f, persistent.pathAlpha, 0.0001f)
-        assertEquals(MediaOverlayTokens.overlayText.alpha, expanded.pathAlpha, 0.0001f)
-        val start = resolveAnimatedPlayerTitleTypography(0f)
-        val middle = resolveAnimatedPlayerTitleTypography(0.5f)
-        val end = resolveAnimatedPlayerTitleTypography(1f)
-        assertEquals(persistent.titleStyle.fontSize, start.titleStyle.fontSize)
-        assertEquals(expanded.titleStyle.fontSize, end.titleStyle.fontSize)
-        assertEquals(persistent.pathStyle.fontSize, start.pathStyle.fontSize)
-        assertEquals(expanded.pathStyle.fontSize, end.pathStyle.fontSize)
-        assertEquals(persistent.titleAlpha, start.titleAlpha, 0.0001f)
-        assertEquals(expanded.titleAlpha, end.titleAlpha, 0.0001f)
-        assertEquals(persistent.pathAlpha, start.pathAlpha, 0.0001f)
-        assertEquals(expanded.pathAlpha, end.pathAlpha, 0.0001f)
-        assertTrue(middle.titleStyle.fontSize.value in 13f..17f)
-        assertTrue(middle.titleStyle.fontSize.value > 13f && middle.titleStyle.fontSize.value < 17f)
-        assertTrue(middle.pathStyle.fontSize.value in 11f..13f)
-        assertTrue(middle.titleAlpha > PERSISTENT_TITLE_ALPHA && middle.titleAlpha < 1f)
-        assertTrue(middle.pathAlpha > PERSISTENT_PATH_ALPHA && middle.pathAlpha < MediaOverlayTokens.overlayText.alpha)
-        val overlays = source("ui/player/PlayerOverlays.kt")
-        val transition = overlays.substringAfter("val titleExpansionFraction by animateFloatAsState(")
-            .substringBefore("val transitionState")
+    fun topBarTitleIsFixedExpandedTypographyAndFadesWithControls() {
+        val topBar = source("ui/player/PlayerTopBarControls.kt")
+        val header = topBar.substringAfter("internal fun PlayerTitleHeader(")
+            .substringBefore("/** 将 MediaOverlayTokens")
         assertTrue(
-            "收起与呼出共用 Motion.medium 同一曲线驱动标题位移、缩放与透明度",
-            transition.contains("animationSpec = Motion.medium") &&
-                transition.contains("val actionsAlpha = titleExpansionFraction") &&
-                transition.contains("val scrimAlpha = if (isVideo) titleExpansionFraction else 0f") &&
-                overlays.contains("PlayerTopBarTransitionState(") &&
-                source("ui/player/PlayerTopBarControls.kt").contains("LocalPlayerTopBarTransition.current"),
+            "顶栏标题主行 heading 17sp、路径行 caption 13sp 固定排版，不做字号插值",
+            header.contains("style = AppTextStyles.heading") &&
+                header.contains("style = AppTextStyles.caption") &&
+                header.contains("color = foreground") &&
+                header.contains("color = secondaryForeground") &&
+                Regex("""maxLines = 1,""").findAll(header).count() >= 2 &&
+                !topBar.contains("LocalPlayerTitleTypography") &&
+                !topBar.contains("resolveAnimatedPlayerTitleTypography"),
+        )
+        val overlays = source("ui/player/PlayerOverlays.kt")
+        assertTopBarFadesWithControls(overlays, topBar)
+        val layout = source("ui/player/PlayerScreenLayout.kt")
+        assertFalse("播放页不再注入常驻标题开关", layout.contains("persistentTitle"))
+    }
+
+    private fun assertTopBarFadesWithControls(overlays: String, topBar: String) {
+        val tokens = listOf(
+            "none { it } &&",
+            "controlsVisible",
+            "animationSpec = Motion.medium",
+            "val actionsAlpha = expansionFraction",
+            "val scrimAlpha = if (isVideo) expansionFraction else 0f",
+            "PlayerTopBarTransitionState(",
+            "LocalPlayerTopBarTransition provides transitionState",
+        )
+        assertTrue(
+            "顶栏仅在 controlsVisible 时显示并随 Motion.medium 淡入淡出，收起态不保留标题：缺少 ${tokens.filterNot(overlays::contains)}",
+            tokens.all(overlays::contains) &&
+                !overlays.contains("LocalPlayerPersistentTitle") &&
+                !overlays.contains("titleExpansionFraction") &&
+                topBar.contains("LocalPlayerTopBarTransition.current"),
         )
     }
 
@@ -463,12 +464,13 @@ class PlayerChromeLayoutTest {
         )
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertFalse("播放页不得再挂整屏压暗遮罩", layout.contains("MediaOverlayTokens.scrimSoft"))
-        val persistent = source("ui/player/PlayerPersistentChrome.kt")
-        assertFalse(
-            "常驻标题不得带整宽阴影",
-            persistent.contains("overlayScrimBrush") || persistent.contains("ScrimStops"),
-        )
         val topBar = source("ui/player/PlayerTopBarControls.kt")
+        assertFalse(
+            "顶栏标题块不得叠加整宽阴影遮罩",
+            topBar.substringAfter("fun TopBarOverlay(")
+                .substringBefore("private data class TopBarActionParams")
+                .contains("overlayScrimBrush"),
+        )
         val chromeLayout = source("ui/player/PlayerChromeLayout.kt")
         val layers = source("ui/player/PlayerScreenControlLayers.kt")
         assertTrue(

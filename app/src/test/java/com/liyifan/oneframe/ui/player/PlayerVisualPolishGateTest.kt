@@ -118,10 +118,11 @@ class PlayerVisualPolishGateTest {
             .substringAfter("private fun PlayerVolumeUtilityButton(")
             .substringBefore("private fun PlayerSpeedUtilityButton(")
         assertTrue(
-            "音量 >100% 仅以中性 primaryText 图标与正文提示",
+            "音量 >100% 激活态只把图标染成主题 accent，非激活态保持中性 primaryText，不画底色块",
             volumeButton.contains("active = level > 1f") &&
-                volumeButton.contains("activeTint = primaryText") &&
-                volumeButton.contains("normalText = primaryText"),
+                volumeButton.contains("activeTint = appDesignPalette.accent") &&
+                volumeButton.contains("normalText = primaryText") &&
+                !volumeButton.contains("accentSoft"),
         )
         assertFalse(
             "音量增益按钮不得再使用 warning 或 overlayWarning 作为第二强调色",

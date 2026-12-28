@@ -24,8 +24,8 @@ members:
   SettingsOverviewSearchTest.kt: 设置概览搜索纯 JVM 测试与源码门禁（5 个用例）
   AppearanceModePolicyTest.kt: 模式四档与强调色三档 testTag 契约、模式与强调色互不联动值选择、模式与强调色区块源码门禁与旧主题网格移除、外观页声明顺序与独立 copy 单字段经 repository::setAppearance 落库源码门禁、标签映射与中英资源齐备（9 个用例）
   SettingsRound18GateTest.kt: 第十八轮验收回归门禁（概览与二级页复用唯一 SettingsEntryRow、图标样式网格大字号单列、选项组间距统一、手势副标题去内部术语、返回迁移 AppNavigationBackHandler 保留概览焦点恢复、失效媒体设置入口以 suppressPause = false 经外部 Activity 守卫且备份选择器保持默认守卫，6 个用例）
-  SettingsRound20GateTest.kt: 第二十轮验收回归门禁（软件设置不再重复倍速范围/双击步长/手势开关/长按倍速而由播放设置面板承载、字幕概览短标签摘要与中英资源、通知/失效媒体单向系统设置跳转 suppressPause = false 且备份结果型选择器保持抑制暂停，4 个用例）
-  SettingsRound21GateTest.kt: 第二十一轮验收回归门禁（备份导出/导入进行中按钮文案与加载/stateDescription/liveRegion 与中英资源、概览首块顶留白 8dp、字幕预览标题 AppTextStyles.item 与 SettingLabel 对齐、统计视频/音频值占位符资源化、observeLibraryStats flowOn(Dispatchers.Default) 后台聚合、设计规范 v3.14 与实现同构门禁（静态/内容卡片无描边），6 个用例）
+  SettingsRound20GateTest.kt: 第二十轮验收回归门禁（软件设置不再重复倍速范围/双击步长/手势开关/长按倍速而由播放设置面板承载、播放设置保留音轨字幕入口与常驻进度条开关且常驻标题开关已移除、字幕概览短标签摘要与中英资源、通知/失效媒体单向系统设置跳转 suppressPause = false 且备份结果型选择器保持抑制暂停）
+  SettingsRound21GateTest.kt: 第二十一轮验收回归门禁（备份导出/导入进行中按钮文案与加载/stateDescription/liveRegion 与中英资源、概览首块顶留白 8dp、字幕预览标题 AppTextStyles.item 与 SettingLabel 对齐、统计视频/音频值占位符资源化、observeLibraryStats flowOn(Dispatchers.Default) 后台聚合、设计规范 v3.21 与实现同构门禁（含 ProgressTrack/ProgressBufferedTrack 视频进度 token），6 个用例）
   SettingsRound22GateTest.kt: 第二十二轮验收回归门禁（已导入文件夹专用复数资源、图标样式选中卡 Check 徽标用 appDesignPalette.onAccent、设计规范 v3.1 同构、设置备份确认中英列出应用语言、字幕无背景/描边透明与四色前景 ≥4.5:1、§1.7/§1.8 token 同步、恢复默认直接执行可撤销重置与缓存清理 ViewModel 作用域且失败事件经 AppNoticeBus 投递，8 个用例）
   SettingsResetViewModelTest.kt: 恢复默认设置 ViewModel JVM 单测（点击直接执行并传本地化摘要、进行中防重复、成功不发额外事件、失败/异常结果事件与 isFailure 标记、跨收集者保留消费清空，5 个用例）
   SettingsResetUndoTest.kt: 恢复默认设置 ViewModel + 真实仓库 Robolectric 集成测试（成功直接执行产生带摘要的撤销 offer、撤销还原全部设置与界面语言且无额外结果事件、缺少撤销仓库失败事件带 isFailure，2 个用例）

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation（AnimatedVisibility/fadeIn/fadeOut）、foundation（background/layout.height/onSizeChanged）、runtime（Composable/State）、ui（Alignment/Modifier/Color/ImageBitmap/Density/IntOffset/graphicsLayer）、Media3 Player、domain（SleepTimerPolicy/SleepTimerState）、ui.theme（AppPlayerLayout/MediaOverlayTokens/Motion/Spacing）、ui.components.rememberAppWindowSize、同包 PlayerCenterControls、PlayerBottomControlsLive、PlayerSheet、LocalPlayerBottomChromeState、AlwaysExpandedChromeExpansion、rememberPlayerChromeInsets、resolvePlayerChromeOrientation、overlayScrimBrush、PlayerFoldPosture、TabletopCenterControlsPlacement、SubtitleSafeAreaController
 [OUTPUT]: 导出 internal BottomControlsHeightHolder、playerCenterControlsContent、playerBottomControlsContent、PlayerVideoCenterControlsLayer、PlayerVideoBottomControlsLayer
-[POS]: ui/player 的控制层装配：音频与视频共用的 B1 传输组与 C 底部层内容建造器（音量与倍速经 provider lambda 下沉读取，底栏透传定时音量倍速锁定与播放队列入口）；横屏 B1 传输组对齐画面层绝对中心（±0dp 偏移，容差 ±4dp）且不依赖底栏高度，折叠屏 tabletop 保留下区夹取；C 底部层按三段式安全区贴底（底部导航栏 inset，底部呼出态 96–120dp 线性渐变遮罩随展开分数淡入，常驻收起无遮罩）并回写实测高度。
+[POS]: ui/player 的控制层装配：音频与视频共用的 B1 传输组与 C 底部层内容建造器（音量与倍速经 provider lambda 下沉读取，底栏透传定时音量倍速锁定与播放队列入口）；横屏 B1 传输组对齐画面层绝对中心（±0dp 偏移，容差 ±4dp）且不依赖底栏高度，折叠屏 tabletop 保留下区夹取；C 底部层按三段式安全区贴底，底部导航栏 inset 随展开分数收放（常驻收起态为 0dp 使细进度条贴屏幕底边，展开态保留 inset），底部呼出态 96–120dp 线性渐变遮罩随展开分数淡入，常驻收起无遮罩，并回写实测高度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
@@ -37,6 +36,7 @@ import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Motion
+import com.liyifan.oneframe.ui.theme.Spacing
 
 /** 底栏实测高度的非快照持有器：布局回调写入、offset lambda 布局期读取，避免快照回写触发额外布局。 */
 internal class BottomControlsHeightHolder {
@@ -274,7 +274,12 @@ internal fun BoxScope.PlayerVideoBottomControlsLayer(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(bottom = insets.bottom),
+                    .playerChromeExpansionPaddings(
+                        expansion = expansion,
+                        horizontal = Spacing.none,
+                        top = Spacing.none,
+                        bottom = insets.bottom,
+                    ),
             ) {
                 content(portraitTransport, transportVisible)
             }

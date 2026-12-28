@@ -21,7 +21,6 @@ object KotlinSourceScanner {
         "player/PlayerScreenTabletopControls.kt",
         "player/PlayerScreenLayout.kt",
         "player/PlayerVideoSurfaceLayer.kt",
-        "player/PlayerPersistentChrome.kt",
         "player/PlayerOverlayLayers.kt",
         "player/PlayerScreenControlLayers.kt",
         "player/PlayerBottomChrome.kt",

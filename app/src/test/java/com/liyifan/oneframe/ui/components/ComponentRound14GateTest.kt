@@ -149,10 +149,10 @@ class ComponentRound14GateTest {
             holderCode.contains("mutableStateOf") || holderCode.contains("mutableFloatStateOf"),
         )
         assertTrue(
-            "RTL 镜像轨道与触摸映射不得回归（以内缩后的轨道起点 trackLeft 与宽度 trackWidth 为基准）",
-            code.contains("if (isRtl) trackLeft + trackWidth - activeWidth else trackLeft") &&
-                code.contains("trackLeft + trackWidth * (1f - fraction)") &&
-                code.contains("trackLeft + trackWidth * fraction"),
+            "RTL 镜像轨道与触摸映射不得回归（轨道铺满内容盒宽度 width，无额外内缩）",
+            code.contains("if (isRtl) width - activeWidth else 0f") &&
+                code.contains("width * (1f - fraction)") &&
+                code.contains("width * fraction"),
         )
         assertTrue(
             "TalkBack 语义与标准 SetProgress 动作不得回归",

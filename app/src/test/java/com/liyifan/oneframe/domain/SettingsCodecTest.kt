@@ -271,19 +271,13 @@ class SettingsCodecTest {
     }
 
     @Test
-    fun persistent_player_title_and_progress_keys_default_true_and_preserve_explicit_false() {
-        assertEquals("persistent_player_title", SettingsCodec.KEY_PERSISTENT_PLAYER_TITLE)
+    fun persistent_player_progress_key_defaults_true_and_preserves_explicit_false() {
         assertEquals("persistent_player_progress", SettingsCodec.KEY_PERSISTENT_PLAYER_PROGRESS)
         assertEquals("persistent_player_chrome", SettingsCodec.LEGACY_KEY_PERSISTENT_PLAYER_CHROME)
-        assertTrue(SettingsCodec.DEFAULT_PERSISTENT_PLAYER_TITLE)
         assertTrue(SettingsCodec.DEFAULT_PERSISTENT_PLAYER_PROGRESS)
-        assertTrue(SettingsCodec.parsePersistentPlayerTitle(null))
-        assertTrue(SettingsCodec.parsePersistentPlayerTitle(true))
-        assertFalse(SettingsCodec.parsePersistentPlayerTitle(false))
         assertTrue(SettingsCodec.parsePersistentPlayerProgress(null))
         assertTrue(SettingsCodec.parsePersistentPlayerProgress(true))
         assertFalse(SettingsCodec.parsePersistentPlayerProgress(false))
-        assertTrue(AppSettings().persistentPlayerTitle)
         assertTrue(AppSettings().persistentPlayerProgress)
     }
 

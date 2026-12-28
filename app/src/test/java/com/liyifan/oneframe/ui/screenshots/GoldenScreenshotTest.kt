@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppAppearance、AppThemeMode、AppAccentId、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、cancelAndJoinScope、cancelViewModelScopeAndJoin）、kotlinx.coroutines（CoroutineScope、Dispatchers.Main、SupervisorJob、launch）、kotlinx-coroutines-test.UnconfinedTestDispatcher、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
-[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0 与深色 1.0 两态、竖屏/横屏独立布局的视频播放控制层（横屏单行控制条）、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 148 张 golden 截图（含倍速面板浅深两张与视频页常驻标题/常驻进度条圆角裁切、兜底缩短、呼出态各浅深共 6 张，更新横幅下载中/等待网络/可安装三态浅深共 6 张，锁定态低调闭锁图标/展开解锁小控件/解锁后各浅深共 6 张，横屏全屏 800×400dp 常驻/呼出/锁定各浅深 6 张、音量面板含均衡器入口与软件增益浅深 2 张，W18 底栏正常/按压态与图标按钮展示浅深共 6 张））
+[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色默认外观下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；400dp 下新增 3 已解析模式 × 3 强调色共 9 套已解析外观 × 首页/目录网格/设置外观页/音频播放页共 36 张、文件名带 mode_accent；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0 与深色 1.0 两态、竖屏/横屏独立布局的视频播放控制层（横屏单行控制条）、搜索页、目录空态、首页错误态、首页 RTL 与顶部固定手势提示栈的倍速引导态和下划锁定态 × 1.0/1.5，共 148 张 golden 截图（含倍速面板浅深两张与视频页常驻进度条与呼出态各浅深共 4 张，更新横幅下载中/等待网络/可安装三态浅深共 6 张，锁定态低调闭锁图标/展开解锁小控件/解锁后各浅深共 6 张，横屏全屏 800×400dp 常驻/呼出/锁定各浅深 6 张、音量面板含均衡器入口与软件增益浅深 2 张，W18 底栏正常/按压态与图标按钮展示浅深共 6 张））
 [POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（浅色默认无标记、深色带 _dark，12 组合矩阵带 mode_accent）、宽度与字体倍率；播放页夹具传入已导入文件夹名以覆盖含文件夹名的路径行与根目录音频路径。截图用的 SearchViewModel 与其仓库外部作用域注入共享 TestCoroutineScheduler 的 UnconfinedTestDispatcher 保持同步渲染，用例结束前在主线程协程发起 viewModelScope 与外部作用域取消并等待完成，循环 idle Robolectric 主线程消息避免 runBlocking 阻塞死锁。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -50,7 +50,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.up
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -64,7 +63,6 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaTagCrossRef
 import com.liyifan.oneframe.data.TagEntity
-import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.AppThemeMode
@@ -97,11 +95,11 @@ import com.liyifan.oneframe.ui.player.AutoMatchDirectoryState
 import com.liyifan.oneframe.ui.player.LocalPlayerBottomChromeState
 import com.liyifan.oneframe.ui.player.LocalPlayerMediaType
 import com.liyifan.oneframe.ui.player.LocalPlayerTopBarTransition
-import com.liyifan.oneframe.ui.player.LocalScreenCornerRadiusOverride
 import com.liyifan.oneframe.ui.player.PLAYER_SHEET_CARD_HORIZONTAL_INSET
 import com.liyifan.oneframe.ui.player.PLAYER_SHEET_CARD_MAX_HEIGHT_FRACTION
 import com.liyifan.oneframe.ui.player.PlayerBottomChromeState
 import com.liyifan.oneframe.ui.player.PlayerBottomControls
+import com.liyifan.oneframe.ui.player.PlayerBottomControlsLive
 import com.liyifan.oneframe.ui.player.PlayerCenterControls
 import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackStack
 import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackState
@@ -110,8 +108,6 @@ import com.liyifan.oneframe.ui.player.PlayerSpeedLockRing
 import com.liyifan.oneframe.ui.player.PlayerSpeedSheetContent
 import com.liyifan.oneframe.ui.player.PlayerTemporarySpeedHud
 import com.liyifan.oneframe.ui.player.PlayerTopBarTransitionState
-import com.liyifan.oneframe.ui.player.PlayerUnifiedSeekBar
-import com.liyifan.oneframe.ui.player.ScreenCornerRadiusOverride
 import com.liyifan.oneframe.ui.player.SubtitleEncodingOption
 import com.liyifan.oneframe.ui.player.TopBarOverlay
 import com.liyifan.oneframe.ui.player.TrackSelectionSheetContent
@@ -414,7 +410,7 @@ class GoldenScreenshotTest {
         val lightAppearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)
         val darkAppearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)
         var currentAppearance by mutableStateOf(darkAppearance)
-        var currentShot by mutableStateOf(PlayerChromeShot.PERSISTENT_ROUNDED)
+        var currentShot by mutableStateOf(PlayerChromeShot.PERSISTENT)
         composeRule.setContent {
             OneFrameTheme(appearance = currentAppearance, fontScale = 1f) {
                 Box(
@@ -424,16 +420,7 @@ class GoldenScreenshotTest {
                 ) {
                     key(currentShot) {
                         when (currentShot) {
-                            PlayerChromeShot.PERSISTENT_ROUNDED -> VideoPersistentChromeSample(
-                                item = videoItem,
-                                folderName = videoFolderName,
-                                screenCornerRadius = 36.dp,
-                            )
-                            PlayerChromeShot.PERSISTENT_FALLBACK -> VideoPersistentChromeSample(
-                                item = videoItem,
-                                folderName = videoFolderName,
-                                screenCornerRadius = null,
-                            )
+                            PlayerChromeShot.PERSISTENT -> VideoPersistentChromeSample()
                             PlayerChromeShot.EXPANDED -> VideoPlayerControlsSample(videoItem, videoFolderName)
                             PlayerChromeShot.LOCKED_COLLAPSED -> VideoLockOverlaySample(unlockOverlayVisible = false)
                             PlayerChromeShot.LOCKED_EXPANDED -> VideoLockOverlaySample(unlockOverlayVisible = true)
@@ -444,10 +431,8 @@ class GoldenScreenshotTest {
             }
         }
         val captures = listOf(
-            PlayerChromeCapture(PlayerChromeShot.PERSISTENT_ROUNDED, lightAppearance, "player_video_persistent_rounded_light_w400dp.png"),
-            PlayerChromeCapture(PlayerChromeShot.PERSISTENT_ROUNDED, darkAppearance, "player_video_persistent_rounded_dark_w400dp.png"),
-            PlayerChromeCapture(PlayerChromeShot.PERSISTENT_FALLBACK, lightAppearance, "player_video_persistent_fallback_light_w400dp.png"),
-            PlayerChromeCapture(PlayerChromeShot.PERSISTENT_FALLBACK, darkAppearance, "player_video_persistent_fallback_dark_w400dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.PERSISTENT, lightAppearance, "player_video_persistent_light_w400dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.PERSISTENT, darkAppearance, "player_video_persistent_dark_w400dp.png"),
             PlayerChromeCapture(PlayerChromeShot.EXPANDED, lightAppearance, "player_video_expanded_light_w400dp.png"),
             PlayerChromeCapture(PlayerChromeShot.EXPANDED, darkAppearance, "player_video_expanded_dark_w400dp.png"),
             PlayerChromeCapture(PlayerChromeShot.LOCKED_COLLAPSED, lightAppearance, "player_video_locked_collapsed_light_w400dp.png"),
@@ -475,7 +460,7 @@ class GoldenScreenshotTest {
         val lightAppearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER)
         val darkAppearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)
         var currentAppearance by mutableStateOf(darkAppearance)
-        var currentShot by mutableStateOf(PlayerChromeShot.PERSISTENT_ROUNDED)
+        var currentShot by mutableStateOf(PlayerChromeShot.PERSISTENT)
         composeRule.setContent {
             OneFrameTheme(appearance = currentAppearance, fontScale = 1f) {
                 Box(
@@ -485,16 +470,7 @@ class GoldenScreenshotTest {
                 ) {
                     key(currentShot) {
                         when (currentShot) {
-                            PlayerChromeShot.PERSISTENT_ROUNDED -> VideoPersistentChromeSample(
-                                item = videoItem,
-                                folderName = videoFolderName,
-                                screenCornerRadius = 36.dp,
-                            )
-                            PlayerChromeShot.PERSISTENT_FALLBACK -> VideoPersistentChromeSample(
-                                item = videoItem,
-                                folderName = videoFolderName,
-                                screenCornerRadius = null,
-                            )
+                            PlayerChromeShot.PERSISTENT -> VideoPersistentChromeSample()
                             PlayerChromeShot.EXPANDED -> VideoPlayerControlsSample(videoItem, videoFolderName)
                             PlayerChromeShot.LOCKED_COLLAPSED -> VideoLockOverlaySample(unlockOverlayVisible = false)
                             PlayerChromeShot.LOCKED_EXPANDED -> VideoLockOverlaySample(unlockOverlayVisible = true)
@@ -505,8 +481,8 @@ class GoldenScreenshotTest {
             }
         }
         val captures = listOf(
-            PlayerChromeCapture(PlayerChromeShot.PERSISTENT_ROUNDED, lightAppearance, "player_landscape_persistent_light_w800dp.png"),
-            PlayerChromeCapture(PlayerChromeShot.PERSISTENT_ROUNDED, darkAppearance, "player_landscape_persistent_dark_w800dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.PERSISTENT, lightAppearance, "player_landscape_persistent_light_w800dp.png"),
+            PlayerChromeCapture(PlayerChromeShot.PERSISTENT, darkAppearance, "player_landscape_persistent_dark_w800dp.png"),
             PlayerChromeCapture(PlayerChromeShot.EXPANDED, lightAppearance, "player_landscape_expanded_light_w800dp.png"),
             PlayerChromeCapture(PlayerChromeShot.EXPANDED, darkAppearance, "player_landscape_expanded_dark_w800dp.png"),
             PlayerChromeCapture(PlayerChromeShot.LOCKED_COLLAPSED, lightAppearance, "player_landscape_locked_light_w800dp.png"),
@@ -961,11 +937,7 @@ class GoldenScreenshotTest {
     }
 
     @Composable
-    private fun VideoPersistentChromeSample(
-        item: MediaItemEntity,
-        folderName: String,
-        screenCornerRadius: Dp?,
-    ) {
+    private fun VideoPersistentChromeSample() {
         val expansion = remember { mutableFloatStateOf(0f) }
         val chromeState = remember { PlayerBottomChromeState(expansion = expansion, expanded = false) }
         Box(
@@ -973,53 +945,25 @@ class GoldenScreenshotTest {
                 .fillMaxSize()
                 .background(MediaOverlayTokens.SubtitlePreviewBackground),
         ) {
-            Box(modifier = Modifier.align(Alignment.TopCenter)) {
-                CompositionLocalProvider(
-                    LocalPlayerTopBarTransition provides PlayerTopBarTransitionState(
-                        actionsVisible = false,
-                        actionsAlpha = 0f,
-                        titleExpansionFraction = 0f,
-                        scrimAlpha = 0f,
-                    ),
-                ) {
-                    TopBarOverlay(
-                        item = item,
-                        folderName = folderName,
-                        onBack = {},
-                        withScrim = true,
-                        showTitle = true,
-                        showPipButton = true,
-                        showFullscreenButton = true,
-                        showSettingsButton = true,
-                        isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE,
-                    )
-                }
-            }
-            CompositionLocalProvider(
-                LocalPlayerBottomChromeState provides chromeState,
-                LocalScreenCornerRadiusOverride provides ScreenCornerRadiusOverride.Fixed(screenCornerRadius),
-            ) {
-                Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                    PlayerUnifiedSeekBar(
-                        expanded = false,
-                        expansion = expansion,
-                        positionMs = { 754_000L },
-                        bufferedPositionMs = { 1_200_000L },
-                        durationMs = { 2_700_000L },
-                        isScrubbing = false,
-                        onScrubStart = {},
-                        onScrub = {},
-                        onScrubEnd = {},
-                        onScrubCancel = {},
-                        darkOverlay = true,
-                        onAccessibilitySeek = null,
-                        scrubPreview = null,
-                        keyboardSeekStepMs = 10_000L,
-                        abRepeatState = AbRepeatState(),
-                        abRepeatEnabled = false,
-                        markerColor = MediaOverlayTokens.OverlayTextPrimary,
-                    )
-                }
+            CompositionLocalProvider(LocalPlayerBottomChromeState provides chromeState) {
+                PlayerBottomControlsLive(
+                    positionMs = { 754_000L },
+                    bufferedPositionMs = { 1_200_000L },
+                    durationMs = { 2_700_000L },
+                    timerLabel = { null },
+                    speed = { 1f },
+                    volumeLevel = { 1f },
+                    isScrubbing = false,
+                    onScrubStart = {},
+                    onScrub = {},
+                    onScrubEnd = {},
+                    onSpeedClick = {},
+                    onVolumeClick = {},
+                    onTimerClick = {},
+                    darkOverlay = true,
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                    transportVisible = false,
+                )
             }
         }
     }
@@ -1053,7 +997,7 @@ class GoldenScreenshotTest {
         ) {
             Box(modifier = Modifier.align(Alignment.TopCenter)) {
                 CompositionLocalProvider(
-                    LocalPlayerTopBarTransition provides PlayerTopBarTransitionState(titleExpansionFraction = 1f),
+                    LocalPlayerTopBarTransition provides PlayerTopBarTransitionState(),
                 ) {
                     TopBarOverlay(
                         item = item, folderName = folderName,
@@ -1539,8 +1483,7 @@ class GoldenScreenshotTest {
     )
 
     private enum class PlayerChromeShot {
-        PERSISTENT_ROUNDED,
-        PERSISTENT_FALLBACK,
+        PERSISTENT,
         EXPANDED,
         LOCKED_COLLAPSED,
         LOCKED_EXPANDED,

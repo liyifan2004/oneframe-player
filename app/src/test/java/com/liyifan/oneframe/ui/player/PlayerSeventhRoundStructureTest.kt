@@ -166,7 +166,8 @@ class PlayerSeventhRoundStructureTest {
             "视频底部控制层按三段式对称安全区避让开孔与导航栏并保留 96–120dp 底部渐变遮罩",
             controlLayers.contains("overlayScrimBrush(MediaOverlayTokens.BottomBarScrimStops)") &&
                 controlLayers.contains("rememberPlayerChromeInsets(") &&
-                controlLayers.contains("padding(bottom = insets.bottom)") &&
+                controlLayers.contains("playerChromeExpansionPaddings(") &&
+                controlLayers.contains("bottom = insets.bottom") &&
                 chromeLayout.contains("displayCutout.getLeft(density, layoutDirection)") &&
                 chromeLayout.contains("displayCutout.getRight(density, layoutDirection)") &&
                 chromeLayout.contains("maxOf(leftInset, rightInset) + AppSpacing.screenHorizontal"),
@@ -174,7 +175,6 @@ class PlayerSeventhRoundStructureTest {
         assertTrue(
             "常驻细条与完整进度条收敛为底部控制层唯一 PlayerUnifiedSeekBar，不再保留独立 PersistentProgressBar",
             controls.contains("PlayerUnifiedSeekBar(") &&
-                !source("ui/player/PlayerPersistentChrome.kt").contains("PersistentProgressBar") &&
                 !layout.contains("PersistentProgressBar("),
         )
     }

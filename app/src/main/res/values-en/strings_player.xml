@@ -399,8 +399,6 @@
     <string name="player_settings_rewind_step_desc">How far each double-tap on the left or rewind button goes back</string>
     <string name="player_settings_forward_step_title">Forward step</string>
     <string name="player_settings_forward_step_desc">How far each double-tap on the right or forward button goes ahead</string>
-    <string name="player_settings_persistent_title_title">Always show title &amp; path</string>
-    <string name="player_settings_persistent_title_hint">Keep the media title and path visible at the top while playing</string>
     <string name="player_settings_persistent_progress_title">Always show progress bar</string>
     <string name="player_settings_persistent_progress_hint">Show a thin progress bar at the bottom while playing</string>
     <string name="player_settings_section_tools">Media tools</string>

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、androidx.compose.ui.unit.dp、androidx.compose.ui.unit.lerp、testing.KotlinSourceScanner、ui.components.seekBarTrackCenterY、ui.player（resolveSeekBarCornerTreatment、resolveSeekBarEndInset、resolveSeekBarExtraEndInset、resolveSeekBarEndpointMarkerAlpha、playerChromeMetrics）与 ui.theme（AppComponentTokens、AppPlayerLayout）
-[OUTPUT]: 导出 PlayerChromePolishTest（P5b 播放器 chrome 收尾门禁：呼出与常驻进度条统一绘制内缩、端点圆点取轨道色而非纯白、展开态槽位恒为 48dp 不受常驻槽位高度影响、激活态倍速/定时/锁定带 accentSoft 底色块与 1dp accent 描边非颜色信号，6 个用例）
-[POS]: test/ui/player 的 P5b chrome 观察收尾结构门禁与纯规则测试，防止进度条内缩分叉、端点被误读为已播进度、折叠槽位变更推挤展开态工具行与激活态只剩颜色线索。
+[INPUT]: 依赖 JUnit 4、androidx.compose.ui.unit.dp、androidx.compose.ui.unit.lerp、testing.KotlinSourceScanner、ui.components.seekBarTrackCenterY、ui.player（playerChromeMetrics、PlayerChromeOrientation）与 ui.theme（AppComponentTokens、AppPlayerLayout、MediaOverlayTokens）
+[OUTPUT]: 导出 PlayerChromePolishTest（播放器 chrome 修正收尾门禁：进度条轨道铺满内容盒无额外内缩、常驻细条无衬底无描边无端帽且 2dp 贴底、底部控制层视频导航栏 inset 随展开分数收放且保留渐变遮罩、工具按钮激活态只用 accent 颜色无底色块与描边、展开态槽位恒为 48dp 不受常驻 2dp 槽位影响，6 个用例）
+[POS]: test/ui/player 的播放器 chrome 修正结构门禁与纯规则测试，防止进度条内缩分叉、常驻细条重新加衬底/描边/端帽、折叠槽位推挤展开态工具行与激活态重新出现实心底块。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.components.seekBarTrackCenterY
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -30,66 +31,61 @@ class PlayerChromePolishTest {
     }
 
     @Test
-    fun progressBarInsetIsUnifiedAcrossExpandedAndCollapsedStates() {
-        val styled = resolveSeekBarCornerTreatment(36.dp)
-        assertEquals(40.dp, styled.cornerSafeInset)
-        assertEquals("圆角大于基础内缩时展开与常驻共用 40dp 绘制内缩", 40.dp, resolveSeekBarEndInset(16.dp, styled))
-        assertEquals(24.dp, resolveSeekBarExtraEndInset(16.dp, styled))
-        val smallCorner = resolveSeekBarCornerTreatment(10.dp)
-        assertEquals("圆角安全区小于基础内缩时两侧均为 16dp，不再叠加收起内缩", 16.dp, resolveSeekBarEndInset(16.dp, smallCorner))
-        assertEquals(0.dp, resolveSeekBarExtraEndInset(16.dp, smallCorner))
-        val fallback = resolveSeekBarCornerTreatment(null)
-        assertEquals(16.dp, fallback.cornerSafeInset)
-        assertEquals(16.dp, resolveSeekBarEndInset(16.dp, fallback))
-        assertEquals(0.dp, resolveSeekBarExtraEndInset(16.dp, fallback))
-        assertTrue(
-            "400dp 竖屏下两端内缩后轨道仍有可见长度",
-            400f - 2 * resolveSeekBarEndInset(16.dp, styled).value > 0f,
-        )
-        assertTrue(
-            "800dp 横屏下两端内缩后轨道仍有可见长度",
-            800f - 2 * resolveSeekBarEndInset(16.dp, styled).value > 0f,
-        )
+    fun progressBarTrackSpansFullContentBoxInBothStates() {
         val controls = source("ui/player/PlayerControls.kt")
+        val progressBox = controls.substringAfter("// C1 进度条").substringBefore("seekBarContent()")
         assertTrue(
-            "底部层把 O1 基础内缩传给唯一进度条参与统一计算",
-            controls.contains("horizontalInset = horizontalPadding"),
+            "C1 进度条外层内容盒与时间/工具区共用同一 horizontalPadding",
+            progressBox.contains(".padding(horizontal = horizontalPadding)") &&
+                progressBox.contains("PLAYER_CHROME_PROGRESS_TAG") &&
+                controls.contains("horizontalPadding = horizontalPadding"),
+        )
+        assertFalse("底部层不再向唯一进度条传额外端点内缩", controls.contains("horizontalInset = horizontalPadding"))
+        val bottomChrome = source("ui/player/PlayerBottomChrome.kt")
+        assertFalse(
+            "唯一进度条不再接圆角安全区内缩",
+            bottomChrome.contains("rememberSeekBarCornerAdaptation") ||
+                bottomChrome.contains("LocalSeekBarEndStyle") ||
+                bottomChrome.contains("horizontalInset"),
         )
         val seekBar = source("ui/components/PlayerSeekBar.kt")
         assertTrue(
-            "PlayerSeekBar 绘制内缩不再随展开分数变化",
-            seekBar.contains("val edgeInsetPx = with(density) { trackEndInset.toPx() }"),
+            "PlayerSeekBar 轨道从 0 铺到 width，展开与常驻一致",
+            seekBar.contains("val trackLeft") == false &&
+                seekBar.contains("topLeft = Offset(0f, trackTop)") &&
+                seekBar.contains("size = Size(width, trackHeight)"),
         )
-        assertFalse("PlayerSeekBar 不得保留按展开分数叠加的常驻内缩", seekBar.contains("collapsedEndInset.toPx()"))
+        assertFalse(
+            "PlayerSeekBar 不得保留按展开分数或圆角叠加的内缩",
+            seekBar.contains("collapsedEndInset") || seekBar.contains("trackEndInset"),
+        )
     }
 
     @Test
-    fun progressBarEndpointMarkersUseTrackColorAsNeutralCaps() {
-        val corner = source("ui/player/PlayerSeekBarCornerTreatment.kt")
-        assertTrue(
-            "进度条圆角安全区以统一内缩规则接入",
-            corner.contains("resolveSeekBarCornerTreatment(") &&
-                corner.contains("resolveSeekBarEndInset(") &&
-                corner.contains("resolveSeekBarExtraEndInset(") &&
-                corner.contains("resolveSeekBarEndpointMarkerAlpha(") &&
-                corner.contains("rememberScreenBottomCornerRadiusDp()"),
-        )
-        assertFalse("不得回到屏幕边缘裁切形状", corner.contains("BottomCornerClipShape") || corner.contains("shape = clipShape"))
-        val chrome = source("ui/player/PlayerBottomChrome.kt")
-        assertTrue(
-            "唯一进度条继续接线统一内缩与端点样式",
-            chrome.contains("LocalSeekBarEndStyle provides endStyle") &&
-                chrome.contains("rememberSeekBarCornerAdaptation(horizontalInset)"),
-        )
-        assertFalse("唯一进度条不得再使用边缘裁切", chrome.contains("seekBarScreenCornerClip"))
+    fun persistentProgressBarHasNoBackingOutlineOrEndpoints() {
         val seekBar = source("ui/components/PlayerSeekBar.kt")
-        assertTrue(
-            "端点圆点填充取轨道色并先于缓冲与已播段绘制",
-            seekBar.contains("val markerColor = collapsedTrackColor.withOverlayAlpha(collapsedTrackColor.alpha * markerAlpha)") &&
-                seekBar.contains("collapsedEndpointMarkers && expansion < 1f"),
+        assertFalse(
+            "常驻细条不再绘制衬底、描边或端帽圆点",
+            seekBar.contains("ProgressCollapsedBacking") ||
+                seekBar.contains("ProgressCollapsedOutlineWidth") ||
+                seekBar.contains("collapsedEndpointMarkers") ||
+                seekBar.contains("SeekBarEndpointMarkerRadius") ||
+                seekBar.contains("markerColor"),
         )
-        assertFalse("端点圆点不得再使用已播纯白色", seekBar.contains("val markerColor = activeColor.withOverlayAlpha"))
-        assertEquals(1f, resolveSeekBarEndpointMarkerAlpha(expansionFraction = 0f), 0f)
+        assertTrue(
+            "常驻细条槽位 2dp 等于细条高度且中心 1dp，底边贴槽位底边",
+            AppComponentTokens.ProgressCollapsedSlotHeight == AppComponentTokens.ProgressThinHeight,
+        )
+        assertEquals(2.dp, AppComponentTokens.ProgressCollapsedSlotHeight)
+        assertEquals(1.dp, seekBarTrackCenterY(0f))
+        assertEquals(
+            AppComponentTokens.ProgressCollapsedSlotHeight,
+            seekBarTrackCenterY(0f) + AppComponentTokens.ProgressThinHeight / 2f,
+        )
+        val track = MediaOverlayTokens.ProgressTrack
+        assertEquals(0.60f, track.alpha, 0.0005f)
+        assertEquals(0x80 / 255f, track.red, 0.0005f)
+        assertTrue(MediaOverlayTokens.ProgressBufferedTrack.alpha > track.alpha)
     }
 
     @Test
@@ -99,9 +95,15 @@ class PlayerChromePolishTest {
             "底部控制层按三段式安全区贴底并保留底部渐变遮罩",
             layers.contains("rememberPlayerChromeInsets(") && layers.contains("BottomBarScrimStops"),
         )
+        assertTrue(
+            "视频底部导航栏 inset 随展开分数收放，常驻收起态为 0dp 贴底",
+            layers.contains("playerChromeExpansionPaddings(") &&
+                layers.contains("bottom = insets.bottom") &&
+                !layers.contains("padding(bottom = insets.bottom)"),
+        )
         assertFalse(
             "底部控制层不得使用旧的屏幕圆角裁切策略",
-            layers.contains("SeekBarCornerTreatment.ScreenCornerClip"),
+            layers.contains("SeekBarCornerTreatment"),
         )
         listOf(PlayerChromeOrientation.Portrait, PlayerChromeOrientation.Landscape).forEach { orientation ->
             assertTrue("${orientation.name} 必须共用底部控制层装配", playerChromeMetrics(orientation).horizontalPadding.value > 0f)
@@ -112,7 +114,7 @@ class PlayerChromePolishTest {
     fun activeTintsUseDesignPaletteAccentAndInactiveUseNeutralOverlayTokens() {
         val controls = source("ui/player/PlayerControls.kt")
         assertTrue(
-            "激活态使用 appDesignPalette.accent（倍速 ≠ 1.0、定时已设、锁定已开）",
+            "激活态使用 appDesignPalette.accent（倍速 ≠ 1.0、定时已设、锁定已开、音量 >100%）",
             controls.contains("val accentToken = appDesignPalette.accent") &&
                 controls.contains("activeTint = appDesignPalette.accent") &&
                 controls.contains("overlayAccent = accentToken") &&
@@ -132,40 +134,38 @@ class PlayerChromePolishTest {
     }
 
     @Test
-    fun activeStatesCarryNonColorBlocksAndBorderBeyondAccentTint() {
+    fun activeStatesUseColorOnlyWithoutSolidBlocksOrBorders() {
         val controls = source("ui/player/PlayerControls.kt")
-        assertTrue(
-            "工具按钮激活态带 accentSoft 底色块与 1dp accent 描边",
-            controls.contains("private fun Modifier.playerUtilityActiveFrame") &&
-                controls.contains(".background(if (active) appDesignPalette.accentSoft else AppTransparent, shape)") &&
-                controls.contains("width = AppComponentTokens.HairlineWidth") &&
-                controls.contains("color = if (active) appDesignPalette.accent else AppTransparent"),
+        assertFalse(
+            "工具按钮激活态不再画 accentSoft 底色块或 1dp 描边",
+            controls.contains("playerUtilityActiveFrame") ||
+                controls.contains("accentSoft") ||
+                controls.contains(".border(") ||
+                controls.contains("background("),
         )
         assertTrue(
-            "定时与锁定图标按钮传入 active 激活态，倍速激活显示文字而非图标",
-            controls.contains("active = params.active,") &&
-                controls.contains("active = controlsLocked,") &&
+            "定时与锁定图标按钮仅按 active 切换图标 tint，倍速激活显示文字而非图标",
+            controls.contains("val resolvedTint = if (params.active) appDesignPalette.accent else params.tint") &&
                 controls.contains("showIcon = !active") &&
-                controls.contains("showLabel = active"),
+                controls.contains("showLabel = active") &&
+                !controls.contains("active = params.active"),
         )
-        val iconButton = source("ui/components/AppFocusIconButton.kt")
-        assertTrue(
-            "图标按钮激活态以 accentSoft 视觉底色块 + 1dp accent 描边提供非颜色线索",
-            iconButton.contains("active: Boolean = false") &&
-                iconButton.contains("active -> palette.accentSoft") &&
-                iconButton.contains("Modifier.border(AppComponentTokens.HairlineWidth, palette.accent, AppShapeControl)"),
+        val lock = source("ui/player/PlayerLockOverlay.kt")
+        assertFalse(
+            "锁定入口不传 active 底色态",
+            lock.contains("active: Boolean = false") || lock.contains("active = active"),
         )
     }
 
     @Test
     fun expandedChromeGeometryIsIndependentOfCollapsedSlotHeight() {
         assertEquals(
-            "展开态进度条槽位恒为 48dp TouchTarget，与常驻槽位 6dp 无关",
+            "展开态进度条槽位恒为 48dp TouchTarget，与常驻 2dp 槽位无关",
             AppComponentTokens.TouchTarget,
             lerpDp(AppComponentTokens.ProgressCollapsedSlotHeight, AppComponentTokens.TouchTarget, 1f),
         )
         assertEquals(
-            "即便常驻槽位是旧 2dp，展开态槽位仍为 48dp，工具行相对位置不变",
+            "即便常驻槽位是旧 6dp，展开态槽位仍为 48dp，工具行相对位置不变",
             AppComponentTokens.TouchTarget,
             lerpDp(AppComponentTokens.ProgressThinHeight, AppComponentTokens.TouchTarget, 1f),
         )

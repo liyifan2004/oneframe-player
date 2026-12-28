@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Foundation 手势/focusable/Canvas/布局、foundation.interaction.MutableInteractionSource、androidx.compose.ui.AbsoluteAlignment、androidx.compose.ui.geometry、platform.LocalDensity/LocalLayoutDirection、ui.unit（Dp、LayoutDirection、lerp）、ui.layout.onSizeChanged、ui.input.key（Key、KeyEventType、key、onKeyEvent、type）、semantics（progressBarRangeInfo/customActions/setProgress/stateDescription/clearAndSetSemantics）、runtime（State、compositionLocalOf、getValue、rememberUpdatedState）、ui.graphics.lerp、ui.res.stringResource 与 R.string.components_seek_*、R.string.player_time_unknown、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime、ui.theme（appDesignPalette、MediaOverlayTokens、AppComponentTokens、AppPlayerLayout、AppTextStyles、tabular()）与同包 LocalAppHaptics/appFocusRing
-[OUTPUT]: 导出 PlayerSeekBar 可组合函数（AppComponentTokens.TouchTarget 48dp 展开触控高度、已播/缓冲/底轨三层轨道、拖动手柄光晕经 MediaOverlayTokens.scrubThumbHalo、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡最小宽随内容与字体倍率加宽、标准 SetProgress 语义动作与按 keyboardSeekStepMs 动态本地化文案的前进/后退自定义动作、状态描述、D-pad 左右键按可配置 keyboardSeekStepMs（默认 10 秒）跳转的焦点支持与聚焦焦点环；轨道与触点分数按布局方向水平镜像，拖动气泡绝对左上锚定后按物理分数水平放置；经 LocalSeekBarExpansion 读取展开分数 0..1 与 interactive 标志，同一条元素在常驻细条（槽位 6dp 内 2dp 细条距底 2dp、ProgressCollapsedBacking 不透明暖黑 1dp 衬底包围细条与两端圆点、ProgressCollapsedTrack 38% 白轨道与 ProgressCollapsedBuffered 72% 白缓冲段、无滑块、无交互语义）与完整进度条（4/6dp 轨道、滑块与完整交互）间插值轨道中心、粗细、颜色与滑块半径；展开与常驻共用同一 endInset（由 LocalSeekBarEndStyle 提供，不再随展开分数变化），showMarkers 在细条两端绘制 SeekBarEndpointMarkerRadius 端点圆点（填充取轨道色、随展开淡出，前于缓冲/已播段绘制），深色背景下先以 ProgressCollapsedBacking 绘制半径加 1dp 的端点描边圆环）与 internal SeekBarExpansionState、LocalSeekBarExpansion、seekBarTrackCenterY、SemanticProgressThrottle、resolveSeekStepMs、seekStepLabelSeconds、clampSetProgressFraction、seekRelativeTargetPositionMs、clampSeekBubbleOffset、resolveSeekBubbleFraction 与 SeekBarEndpointMarkerRadius 纯规则
-[POS]: ui/components 的播放器进度条组件。视频轨道使用 MediaOverlayTokens.ScrubTrack 38% 白 / ScrubBufferedTrack 88% 白 / ScrubFill 纯白（最坏白帧+底栏遮罩下 ≥3:1），收起常驻细条切到 ProgressCollapsedTrack 38% 白轨道与 ProgressCollapsedBuffered 72% 白缓冲段以在纯黑与暗画面上 ≥3:1 且三者可区分；常驻细条由 1dp ProgressCollapsedBacking 深色衬底包围 2dp 细条与端点圆点，在纯白/高亮/中灰画面可读、暗画面不回退；端点圆点为轨道色端帽而非纯白进度点；呼出与常驻绘制内缩统一；音频页使用 appDesignPalette 的 surfaceSunken 轨道 / borderControl 缓冲 / accent 已播 token；拖动时滑块光晕经 MediaOverlayTokens.scrubThumbHalo 着色（ScrubThumbHaloAlpha 24%），起步与端点磁吸触觉经 LocalAppHaptics 发出 tap 档；经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作与标准 setProgress 动作优先调用 onAccessibilitySeek 直接定位，未提供时经 onScrubStart/onScrub/onScrubEnd 提交夹取后的分数；自定义前后动作步长取 resolveSeekStepMs(keyboardSeekStepMs) 并以 components_seek_back_format/components_seek_forward_format 动态秒数文案本地化；非拖动时无障碍进度语义经 SemanticProgressThrottle 在 remember 中按输入键值节流计算（1 秒差值或拖动状态变化才更新，不写 snapshot 状态、无 SideEffect），时长已知时 stateDescription 使用 components_seek_state_format 拼装并暴露 progressBarRangeInfo、setProgress 与四个自定义动作；durationMs <= 0（时长未知）时 stateDescription 使用 player_time_unknown 中英资源，不设置 progressBarRangeInfo、setProgress 与自定义动作，避免播报虚假 00:00 或暴露必然返回 false 的无障碍动作，可见布局不变；进度条宽度经 Modifier.onSizeChanged 写入非快照持有器而不使用 BoxWithConstraints（进度每 200ms 更新不触发约束子组合与额外测量），拖动气泡布局期从持有器读取宽度，气泡宽度以 widthIn(min = AppComponentTokens.ScrubBubbleWidth/ScrubBubblePreviewWidth) 为最小宽，经 Modifier.layout 测量实际宽度后夹取偏移避免溢出，不在布局阶段写状态；气泡以 AbsoluteAlignment.TopLeft 锚定物理左上角，再经 resolveSeekBubbleFraction 把逻辑分数按布局方向镜像为物理分数（RTL 取 1 - fraction）水平放置，与滑块物理位置同源且不被 RTL 布局方向二次偏移；时间气泡与帧预览圆角引用 shapes.small/extraSmall，时间文本单行省略号兜底；focusable 与 appFocusRing 共享同一 InteractionSource，聚焦时绘制 AppFocusIndication 焦点描边且不叠加按压覆盖层。LTR 轨道自左向右填充，RTL 轨道自右向左填充且触点 x 映射为 1 - x/width，时间气泡跟随滑块并夹取在条内。
+[INPUT]: 依赖 Compose Foundation 手势/focusable/Canvas/布局、foundation.interaction.MutableInteractionSource、androidx.compose.ui.AbsoluteAlignment、androidx.compose.ui.geometry、platform.LocalDensity/LocalLayoutDirection、ui.unit（Dp、LayoutDirection、lerp）、ui.layout.onSizeChanged、ui.input.key（Key、KeyEventType、key、onKeyEvent、type）、semantics（progressBarRangeInfo/customActions/setProgress/stateDescription/clearAndSetSemantics）、runtime（State、compositionLocalOf、getValue、rememberUpdatedState）、ui.res.stringResource 与 R.string.components_seek_*、R.string.player_time_unknown、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime、ui.theme（appDesignPalette、MediaOverlayTokens、AppComponentTokens、AppPlayerLayout、AppTextStyles、tabular()）与同包 LocalAppHaptics/appFocusRing
+[OUTPUT]: 导出 PlayerSeekBar 可组合函数（AppComponentTokens.TouchTarget 48dp 展开触控高度、已播/缓冲/底轨三层轨道、拖动手柄光晕经 MediaOverlayTokens.scrubThumbHalo、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡最小宽随内容与字体倍率加宽、标准 SetProgress 语义动作与按 keyboardSeekStepMs 动态本地化文案的前进/后退自定义动作、状态描述、D-pad 左右键按可配置 keyboardSeekStepMs（默认 10 秒）跳转的焦点支持与聚焦焦点环；轨道与触点分数按布局方向水平镜像，拖动气泡绝对左上锚定后按物理分数水平放置；经 LocalSeekBarExpansion 读取展开分数 0..1 与 interactive 标志，同一条元素在常驻细条（槽位 2dp、无滑块、无交互语义）与完整进度条（4/6dp 轨道、滑块与完整交互）间插值轨道中心、粗细与滑块半径，颜色两态一致；轨道从宽度 0 起铺满整个可用宽度）与 internal SeekBarExpansionState、LocalSeekBarExpansion、seekBarTrackCenterY、SemanticProgressThrottle、resolveSeekStepMs、seekStepLabelSeconds、clampSetProgressFraction、seekRelativeTargetPositionMs、clampSeekBubbleOffset 与 resolveSeekBubbleFraction 纯规则
+[POS]: ui/components 的播放器进度条组件。视频轨道展开与常驻两态同色：MediaOverlayTokens.ProgressTrack 中性灰（#808080 60%）为轨道、ProgressBufferedTrack（#808080 85%）为缓冲段、填充与滑块均取当前主题 accent；常驻细条 2dp 高且贴底，无衬底、无描边、无端帽圆点，两端最多 1dp 圆角；轨道左右缘不做任何绘制内缩，与外层内容盒完全重合；音频页使用 appDesignPalette 的 surfaceSunken 轨道 / borderControl 缓冲 / accent 已播 token；拖动时滑块光晕经 MediaOverlayTokens.scrubThumbHalo 着色（ScrubThumbHaloAlpha 24%），起步与端点磁吸触觉经 LocalAppHaptics 发出 tap 档；经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作与标准 setProgress 动作优先调用 onAccessibilitySeek 直接定位，未提供时经 onScrubStart/onScrub/onScrubEnd 提交夹取后的分数；自定义前后动作步长取 resolveSeekStepMs(keyboardSeekStepMs) 并以 components_seek_back_format/components_seek_forward_format 动态秒数文案本地化；非拖动时无障碍进度语义经 SemanticProgressThrottle 在 remember 中按输入键值节流计算（1 秒差值或拖动状态变化才更新，不写 snapshot 状态、无 SideEffect），时长已知时 stateDescription 使用 components_seek_state_format 拼装并暴露 progressBarRangeInfo、setProgress 与四个自定义动作；durationMs <= 0（时长未知）时 stateDescription 使用 player_time_unknown 中英资源，不设置 progressBarRangeInfo、setProgress 与自定义动作，避免播报虚假 00:00 或暴露必然返回 false 的无障碍动作，可见布局不变；进度条宽度经 Modifier.onSizeChanged 写入非快照持有器而不使用 BoxWithConstraints（进度每 200ms 更新不触发约束子组合与额外测量），拖动气泡布局期从持有器读取宽度，气泡宽度以 widthIn(min = AppComponentTokens.ScrubBubbleWidth/ScrubBubblePreviewWidth) 为最小宽，经 Modifier.layout 测量实际宽度后夹取偏移避免溢出，不在布局阶段写状态；气泡以 AbsoluteAlignment.TopLeft 锚定物理左上角，再经 resolveSeekBubbleFraction 把逻辑分数按布局方向镜像为物理分数（RTL 取 1 - fraction）水平放置，与滑块物理位置同源且不被 RTL 布局方向二次偏移；时间气泡与帧预览圆角引用 shapes.small/extraSmall，时间文本单行省略号兜底；focusable 与 appFocusRing 共享同一 InteractionSource，聚焦时绘制 AppFocusIndication 焦点描边且不叠加按压覆盖层。LTR 轨道自左向右填充，RTL 轨道自右向左填充且触点 x 映射为 1 - x/width，时间气泡跟随滑块并夹取在条内。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -73,20 +73,15 @@ import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
-import com.liyifan.oneframe.ui.theme.withOverlayAlpha
 import kotlinx.coroutines.CancellationException
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.unit.lerp as lerpDp
 
 private val SeekBarHeight = AppComponentTokens.TouchTarget
 private const val SEMANTIC_PROGRESS_STEP_MS = 1_000L
 private const val KEYBOARD_SEEK_STEP_MS = 10_000L
 private const val SCRUB_HALO_RADIUS_MULTIPLIER = 1.9f
-
-/** 兜底模式常驻细条两端端点圆点半径：4dp 直径，在 2dp 细条两端清晰可辨。 */
-internal val SeekBarEndpointMarkerRadius: Dp = AppComponentTokens.ProgressThinHeight
 
 /** 进度条展开状态：fraction 为 0（底部常驻细条）..1（完整进度条）的动画分数，interactive 为 false 时关闭手势与无障碍动作。 */
 internal class SeekBarExpansionState(
@@ -97,18 +92,7 @@ internal class SeekBarExpansionState(
 /** 由 PlayerUnifiedSeekBar 提供展开状态；未提供时按完整展开、可交互的默认进度条渲染。 */
 internal val LocalSeekBarExpansion = compositionLocalOf<SeekBarExpansionState?> { null }
 
-/** 进度条两端适配样式：inset 为展开与常驻共用的额外绘制内缩，showMarkers 在常驻细条两端绘制端点圆点。 */
-internal class SeekBarEndStyle(
-    val inset: Dp,
-    val showMarkers: Boolean,
-)
-
-/** 由 PlayerUnifiedSeekBar 按屏幕圆角策略提供；未提供时不额外内缩、不绘制端点圆点。 */
-internal val LocalSeekBarEndStyle = compositionLocalOf<SeekBarEndStyle> {
-    SeekBarEndStyle(inset = Spacing.none, showMarkers = false)
-}
-
-/** 轨道中心相对槽位顶部的位置：常驻细条居中于含 1dp 深色衬底的槽位（3dp），随展开插值到 AppPlayerLayout.seekBarCenterY。 */
+/** 轨道中心相对槽位顶部的位置：常驻细条居中于 2dp 槽位（1dp，轨道贴槽位底边），随展开插值到 AppPlayerLayout.seekBarCenterY。 */
 internal fun seekBarTrackCenterY(expansionFraction: Float): Dp = lerpDp(
     AppComponentTokens.ProgressCollapsedSlotHeight / 2f,
     AppPlayerLayout.seekBarCenterY,
@@ -195,17 +179,12 @@ fun PlayerSeekBar(
     keyboardSeekStepMs: Long = KEYBOARD_SEEK_STEP_MS,
 ) {
     val palette = appDesignPalette
-    val accent = if (darkBackground) MediaOverlayTokens.OverlayTextPrimary else palette.accent
-    val trackColor = if (darkBackground) MediaOverlayTokens.ScrubTrack else palette.surfaceSunken
-    val bufferedColor = if (darkBackground) MediaOverlayTokens.ScrubBufferedTrack else palette.borderControl
-    val collapsedTrackColor = if (darkBackground) MediaOverlayTokens.ProgressCollapsedTrack else trackColor
-    val collapsedBufferedColor = if (darkBackground) MediaOverlayTokens.ProgressCollapsedBuffered else bufferedColor
-    val activeColor = if (darkBackground) MediaOverlayTokens.ScrubFill else palette.accent
+    val accent = palette.accent
+    val trackColor = if (darkBackground) MediaOverlayTokens.ProgressTrack else palette.surfaceSunken
+    val bufferedColor = if (darkBackground) MediaOverlayTokens.ProgressBufferedTrack else palette.borderControl
+    val activeColor = palette.accent
     val thumbColor = if (darkBackground) MediaOverlayTokens.OverlayTextPrimary else palette.accent
     val expansionState = LocalSeekBarExpansion.current
-    val endStyle = LocalSeekBarEndStyle.current
-    val trackEndInset = endStyle.inset
-    val collapsedEndpointMarkers = endStyle.showMarkers
     val expansionFraction: () -> Float = remember(expansionState) {
         { expansionState?.fraction?.value ?: 1f }
     }
@@ -370,77 +349,27 @@ fun PlayerSeekBar(
             }
             val trackCorner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
             val trackTop = centerY - trackHeight / 2f
-            val edgeInsetPx = with(density) { trackEndInset.toPx() }
-            val trackLeft = edgeInsetPx
-            val trackWidth = (width - edgeInsetPx * 2f).coerceAtLeast(0f)
-            val collapsedOutlinePx = with(density) { AppComponentTokens.ProgressCollapsedOutlineWidth.toPx() }
-            val collapsedBackingAlpha = (1f - expansion).coerceIn(0f, 1f)
-            if (darkBackground && collapsedBackingAlpha > 0f) {
-                val backingColor = MediaOverlayTokens.ProgressCollapsedBacking.withOverlayAlpha(
-                    MediaOverlayTokens.ProgressCollapsedBacking.alpha * collapsedBackingAlpha,
-                )
-                val backingHeight = trackHeight + collapsedOutlinePx * 2f
-                drawRoundRect(
-                    color = backingColor,
-                    topLeft = Offset(trackLeft - collapsedOutlinePx, trackTop - collapsedOutlinePx),
-                    size = Size(trackWidth + collapsedOutlinePx * 2f, backingHeight),
-                    cornerRadius = CornerRadius(backingHeight / 2f, backingHeight / 2f),
-                )
-            }
-
+            // 轨道从内容盒左缘铺到右缘：不做任何额外内缩；收缩态 2dp 高、两端最多 1dp 圆角。
             drawRoundRect(
-                color = lerpColor(collapsedTrackColor, trackColor, expansion),
-                topLeft = Offset(trackLeft, trackTop),
-                size = Size(trackWidth, trackHeight),
+                color = trackColor,
+                topLeft = Offset(0f, trackTop),
+                size = Size(width, trackHeight),
                 cornerRadius = trackCorner,
             )
-            // 常驻两端端点圆点是中性端帽：填充取轨道色并衬深色描边圆环，先于缓冲/已播段绘制。
-            // 已播纯白段覆盖处不再显示白色端点，避免右端被误读为「已播到此」。
-            if (collapsedEndpointMarkers && expansion < 1f && trackWidth > 0f) {
-                val markerAlpha = (1f - expansion).coerceIn(0f, 1f)
-                val markerRadius = with(density) { SeekBarEndpointMarkerRadius.toPx() }
-                if (darkBackground) {
-                    val outlineColor = MediaOverlayTokens.ProgressCollapsedBacking.withOverlayAlpha(
-                        MediaOverlayTokens.ProgressCollapsedBacking.alpha * markerAlpha,
-                    )
-                    val outlineRadius = markerRadius + collapsedOutlinePx
-                    drawCircle(
-                        color = outlineColor,
-                        radius = outlineRadius,
-                        center = Offset(trackLeft, centerY),
-                    )
-                    drawCircle(
-                        color = outlineColor,
-                        radius = outlineRadius,
-                        center = Offset(trackLeft + trackWidth, centerY),
-                    )
-                }
-                val markerColor = collapsedTrackColor.withOverlayAlpha(collapsedTrackColor.alpha * markerAlpha)
-                drawCircle(
-                    color = markerColor,
-                    radius = markerRadius,
-                    center = Offset(trackLeft, centerY),
-                )
-                drawCircle(
-                    color = markerColor,
-                    radius = markerRadius,
-                    center = Offset(trackLeft + trackWidth, centerY),
-                )
-            }
-            val bufferedWidth = trackWidth * bufferedFraction
+            val bufferedWidth = width * bufferedFraction
             if (bufferedWidth > 0f) {
                 drawRoundRect(
-                    color = lerpColor(collapsedBufferedColor, bufferedColor, expansion),
-                    topLeft = Offset(if (isRtl) trackLeft + trackWidth - bufferedWidth else trackLeft, trackTop),
+                    color = bufferedColor,
+                    topLeft = Offset(if (isRtl) width - bufferedWidth else 0f, trackTop),
                     size = Size(bufferedWidth, trackHeight),
                     cornerRadius = trackCorner,
                 )
             }
-            val activeWidth = trackWidth * fraction
+            val activeWidth = width * fraction
             if (activeWidth > 0f) {
                 drawRoundRect(
                     color = activeColor,
-                    topLeft = Offset(if (isRtl) trackLeft + trackWidth - activeWidth else trackLeft, trackTop),
+                    topLeft = Offset(if (isRtl) width - activeWidth else 0f, trackTop),
                     size = Size(activeWidth, trackHeight),
                     cornerRadius = trackCorner,
                 )
@@ -449,15 +378,13 @@ fun PlayerSeekBar(
                 (if (isScrubbing) AppPlayerLayout.seekBarScrubThumbRadius else AppPlayerLayout.seekBarThumbRadius).toPx() * expansion
             }
             val thumbProgressX = if (isRtl) {
-                trackLeft + trackWidth * (1f - fraction)
+                width * (1f - fraction)
             } else {
-                trackLeft + trackWidth * fraction
+                width * fraction
             }
             if (expansion > 0f) {
-                val thumbX = thumbProgressX.coerceIn(
-                    trackLeft + thumbRadius,
-                    (trackLeft + trackWidth - thumbRadius).coerceAtLeast(trackLeft + thumbRadius),
-                )
+                // 滑块圆心只允许在轨道两端之间移动，圆点半径可溢出内容盒。
+                val thumbX = thumbProgressX.coerceIn(thumbRadius, (width - thumbRadius).coerceAtLeast(thumbRadius))
                 if (isScrubbing) {
                     drawCircle(
                         color = MediaOverlayTokens.scrubThumbHalo(accent),

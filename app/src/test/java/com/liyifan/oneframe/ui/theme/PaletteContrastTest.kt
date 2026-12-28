@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖 Compose ui.graphics.Color、domain（AppThemeMode、AppAccentId、SubtitleBackground、SubtitleStylePolicy、SubtitleTextColor）与 ui.theme（AppDesignPalette、appDesignPalette、withHighContrast、toLegacyAppColors、MediaOverlayTokens、controlTrack、controlBorder、inactiveTrackSeparator、themePreviewPrimaryLine、themePreviewSecondaryLine、hiddenLabelSlotColor、thumbnailPlaceholderIcon、errorContainerColor、scrim、overlayAccent、overlayWarning）
-[OUTPUT]: 导出 PaletteContrastTest（遍历 3 已解析模式 × 3 强调色断言一级文字对三级表面 ≥7:1、controlTrack 对 surface 与 bg 对比度在 1.8–3.0 之间、次级与三级文字 ≥4.5:1、强调色色相差 ≥30° 且两两 hex 不同、onAccent/accent、onDanger/danger、onAccentSoft/accentSoft 与 surface、danger/dangerSoft、textPrimary/textSecondary 对 accentSoft/dangerSoft、borderControl 与 borderHairline 同值、focusRing ≥3:1、accentSoft/dangerSoft 由 compositeOver(surface) 合成、scrim 按模式 40%/60%/70%、禁止蓝紫色相、新语义色板与 legacy AppColors 高对比模式增强；媒体遮罩 SubtitleTextColor、Hero/顶栏/底栏遮罩、Scrub/Hud 进度、锁定遮罩与派生透明度门禁）
+[OUTPUT]: 导出 PaletteContrastTest（遍历 3 已解析模式 × 3 强调色断言一级文字对三级表面 ≥7:1、controlTrack 对 surface 与 bg 对比度在 1.8–3.0 之间、次级与三级文字 ≥4.5:1、强调色色相差 ≥30° 且两两 hex 不同、onAccent/accent、onDanger/danger、onAccentSoft/accentSoft 与 surface、danger/dangerSoft、textPrimary/textSecondary 对 accentSoft/dangerSoft、borderControl 与 borderHairline 同值、focusRing ≥3:1、accentSoft/dangerSoft 由 compositeOver(surface) 合成、scrim 按模式 40%/60%/70%、禁止蓝紫色相、新语义色板与 legacy AppColors 高对比模式增强；媒体遮罩 SubtitleTextColor、Hero/顶栏/底栏遮罩、视频进度中性灰轨道与缓冲段、HUD 进度、锁定遮罩与派生透明度门禁）
 [POS]: ui/theme 新色板契约的对比度单元测试门禁。锁定四档模式 × 三强调色工厂产物的语义对比度与合成规则，旧九套字面色值断言已移除；MediaOverlayTokens 的媒体覆盖层对比度与固定透明度派生继续由本测试守护。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -448,21 +448,29 @@ class PaletteContrastTest {
     }
 
     @Test
-    fun scrub_track_buffered_and_fill_meet_contrast_over_worst_case_backdrop() {
-        val brightBackdrop = blackScrimOver(Color.White, MediaOverlayTokens.scrimStrong.alpha)
-        val trackOverBackdrop = alphaOver(MediaOverlayTokens.ScrubTrack, brightBackdrop)
-        val bufferedOverBackdrop = alphaOver(MediaOverlayTokens.ScrubBufferedTrack, brightBackdrop)
-        assertContrast("ScrubTrack 对最坏底", trackOverBackdrop, brightBackdrop, 3.0)
-        assertContrast("ScrubBufferedTrack 对 ScrubTrack", bufferedOverBackdrop, trackOverBackdrop, 3.0)
-        assertContrast("ScrubFill 对 ScrubTrack", MediaOverlayTokens.ScrubFill, trackOverBackdrop, 3.0)
-        assertContrast("ScrubFill 对最坏底", MediaOverlayTokens.ScrubFill, brightBackdrop, 3.0)
-        val fillVsBuffered = contrast(MediaOverlayTokens.ScrubFill, bufferedOverBackdrop)
-        assertTrue("ScrubFill 与 ScrubBufferedTrack 需保持可辨层级 $fillVsBuffered < 1.15", fillVsBuffered >= 1.15)
+    fun video_progress_track_tokens_are_neutral_gray_with_distinct_buffer_layer() {
+        val track = MediaOverlayTokens.ProgressTrack
+        val buffered = MediaOverlayTokens.ProgressBufferedTrack
         assertTrue(
-            "ScrubTrack alpha 必须 ≥0.32 且缓冲轨 alpha 高于 ScrubTrack",
-            MediaOverlayTokens.ScrubTrack.alpha >= 0.32f &&
-                MediaOverlayTokens.ScrubBufferedTrack.alpha > MediaOverlayTokens.ScrubTrack.alpha,
+            "视频进度轨道必须为中性灰 #808080、60% 不透明度",
+            track.red == track.green &&
+                track.green == track.blue &&
+                kotlin.math.abs(track.red - 0x80 / 255f) < 0.001f &&
+                kotlin.math.abs(track.alpha - 0.60f) < 0.001f,
         )
+        assertTrue(
+            "缓冲段保持同一中性灰色相且不透明度高于轨道",
+            buffered.red == track.red &&
+                buffered.green == track.green &&
+                buffered.blue == track.blue &&
+                buffered.alpha > track.alpha,
+        )
+        listOf("纯黑帧" to Color.Black, "纯白帧" to Color.White).forEach { (name, backdrop) ->
+            val trackPixel = alphaOver(track, backdrop)
+            val bufferedPixel = alphaOver(buffered, trackPixel)
+            val level = contrast(bufferedPixel, trackPixel)
+            assertTrue("$name 缓冲段与轨道可辨层级 $level < 1.15", level >= 1.15)
+        }
     }
 
     @Test

@@ -100,7 +100,6 @@ data class PlayerSettingsCallbacks(
     val onLongPressSpeedChange: (Float) -> Unit = {},
     val onSeekBackwardStepSelect: (Long) -> Unit = {},
     val onSeekForwardStepSelect: (Long) -> Unit = {},
-    val onPersistentTitleChange: (Boolean) -> Unit = {},
     val onPersistentProgressChange: (Boolean) -> Unit = {},
     val onTracksClick: (() -> Unit)? = null,
     val onRotationTransitionSelect: (RotationTransition) -> Unit = {},
@@ -164,7 +163,7 @@ fun PlayerSettingsSheetContent(
                 Spacer(Modifier.height(AppSpacing.sectionGap))
                 PlayerPictureSection(state = state, callbacks = callbacks)
                 Spacer(Modifier.height(AppSpacing.sectionGap))
-                PlayerPersistentChromeSection(state = state, callbacks = callbacks)
+                PlayerPersistentProgressSection(state = state, callbacks = callbacks)
                 Spacer(Modifier.height(AppSpacing.sectionGap))
                 PlayerGestureSection(state = state, callbacks = callbacks)
                 if (hasOtherRows(callbacks)) {
@@ -493,18 +492,11 @@ private fun PlayerTracksSection(onTracksClick: () -> Unit) {
 }
 
 @Composable
-private fun PlayerPersistentChromeSection(
+private fun PlayerPersistentProgressSection(
     state: PlayerSettingsState,
     callbacks: PlayerSettingsCallbacks,
 ) {
     PlayerSettingsSection(title = stringResource(R.string.player_settings_section_persistent)) {
-        PlayerSettingsSwitchRow(
-            title = stringResource(R.string.player_settings_persistent_title_title),
-            description = stringResource(R.string.player_settings_persistent_title_hint),
-            checked = state.settings.persistentPlayerTitle,
-            onCheckedChange = callbacks.onPersistentTitleChange,
-        )
-        PlayerSettingsDivider()
         PlayerSettingsSwitchRow(
             title = stringResource(R.string.player_settings_persistent_progress_title),
             description = stringResource(R.string.player_settings_persistent_progress_hint),

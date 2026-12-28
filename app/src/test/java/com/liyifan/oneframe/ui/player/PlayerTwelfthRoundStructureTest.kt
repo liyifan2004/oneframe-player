@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 domain（DoubleTapAction、EqualizerPreset、PlayerGesturePolicy）、ui.player（PlayerChromeState、PlayerScreenState、shouldStopPlaybackOnDispose、GestureHintItem、gestureHintItems）；读取 ui/player 源码与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerTwelfthRoundStructureTest（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度、常驻标题复用共用组件并保持 OverlayText 层级、ErrorOverlay 与 EndedOverlay 经 Motion.Enter/Exit 淡入淡出且不得含 tween、唤出层 contentDescription 结构门禁）
+[OUTPUT]: 导出 PlayerTwelfthRoundStructureTest（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度、顶栏标题保持 OverlayText 层级且无独立常驻标题层、ErrorOverlay 与 EndedOverlay 经 Motion.Enter/Exit 淡入淡出且不得含 tween、唤出层 contentDescription 结构门禁）
 [POS]: test/ui/player 的第十二轮复验结构门禁与纯规则。经纯函数断言与词法遮蔽源码扫描锁定本轮修复的接线，防止回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -307,16 +307,20 @@ class PlayerTwelfthRoundStructureTest {
     }
 
     @Test
-    fun persistentTitleUsesOverlayTextHierarchy() {
-        val persistent = source("ui/player/PlayerPersistentChrome.kt")
+    fun topBarTitleUsesOverlayTextHierarchyWithoutPersistentTitleLayer() {
         val titleControls = source("ui/player/PlayerTopBarControls.kt")
+        val overlays = source("ui/player/PlayerOverlays.kt")
         assertTrue(
-            "常驻标题复用共用标题组件并以 OverlayTextPrimary / overlayText 呈现标题与路径",
-            persistent.contains("PlayerTitleHeader(") &&
-                persistent.contains("foreground = MediaOverlayTokens.OverlayTextPrimary") &&
-                persistent.contains("secondaryForeground = MediaOverlayTokens.overlayText") &&
-                !persistent.contains("PersistentProgressBar") &&
-                !persistent.contains("color = Color.White"),
+            "顶栏标题取调色板 OverlayTextPrimary / overlayText，且收起态不渲染常驻标题",
+            titleControls.contains("val titleForeground = palette.foreground") &&
+                titleControls.contains("val titleSecondaryForeground = palette.secondaryForeground") &&
+                titleControls.contains("foreground = titleForeground") &&
+                titleControls.contains("secondaryForeground = titleSecondaryForeground") &&
+                !overlays.contains("LocalPlayerPersistentTitle") &&
+                !File(
+                    KotlinSourceScanner.resolveMainJavaDir(workingDir),
+                    "com/liyifan/oneframe/ui/player/PlayerPersistentChrome.kt",
+                ).exists(),
         )
         val header = titleControls.substringAfter("internal fun PlayerTitleHeader(")
         assertTrue(

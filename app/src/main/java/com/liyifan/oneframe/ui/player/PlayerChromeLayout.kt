@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Android（content.pm.ActivityInfo）、Compose（foundation.background、foundation.layout.WindowInsets/displayCutout/navigationBars/statusBarsIgnoringVisibility、runtime.Composable/compositionLocalOf、ui.Modifier/focus.FocusRequester/graphics.Color/graphicsLayer、ui.platform.LocalDensity/LocalLayoutDirection、ui.unit.Dp）、ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、AppSpacing、MediaOverlayTokens、Spacing、appColors、withOverlayAlpha）
-[OUTPUT]: 导出三段式布局模型（PlayerChromeOrientation、PlayerChromeEdge 与竖屏靠边常量、PlayerChromeInsets/PlayerChromeSystemInsets 与 resolvePlayerChromeInsets、rememberPlayerChromeInsets、PlayerChromeMetrics 与 playerChromeMetrics、resolvePlayerChromeOrientation、PlayerCalloutHeights 与 resolvePlayerCalloutHeights、chrome 容器测试标签常量）、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PLAYER_TOOL_SLOT_WIDTH、PlayerTopBarTransitionState 与 LocalPlayerTopBarTransition、LocalPlayerPersistentTitle、TopBarPalette 与 resolveTopBarPalette、TopBarTitleColors 与 resolveTopBarTitleColors、topBarDownFocusModifier、TopBarScrimLayer
-[POS]: ui/player 的三段式播放器 chrome 布局唯一来源：A 顶部层（A1 按钮行 + A2 标题块）、B 画面层（B1 传输控件）与 C 底部层（C1 进度条 + C2 时间 + C3 工具按钮行）共用同一套安全区边距（O1 左右对称 max(left,right)+16dp、O2 顶部状态栏 inset、O3 底部导航栏 inset）与簇间距（组内 4dp、行间 8dp）；所有布局组件与测试共同读取此唯一来源。
+[INPUT]: 依赖 Android（content.pm.ActivityInfo）、Compose（foundation.background、foundation.layout.WindowInsets/displayCutout/navigationBars/statusBarsIgnoringVisibility、runtime.Composable/compositionLocalOf、ui.Modifier/focus.FocusRequester/graphics.Color/graphicsLayer、ui.platform.LocalDensity/LocalLayoutDirection、ui.unit.Dp）、ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、AppSpacing、MediaOverlayTokens、Spacing、appColors）
+[OUTPUT]: 导出三段式布局模型（PlayerChromeOrientation、PlayerChromeEdge 与竖屏靠边常量、PlayerChromeInsets/PlayerChromeSystemInsets 与 resolvePlayerChromeInsets、rememberPlayerChromeInsets、PlayerChromeMetrics 与 playerChromeMetrics、resolvePlayerChromeOrientation、PlayerCalloutHeights 与 resolvePlayerCalloutHeights、chrome 容器测试标签常量）、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PLAYER_TOOL_SLOT_WIDTH、PlayerTopBarTransitionState 与 LocalPlayerTopBarTransition、TopBarPalette 与 resolveTopBarPalette、topBarDownFocusModifier、TopBarScrimLayer
+[POS]: ui/player 的三段式播放器 chrome 布局唯一来源：A 顶部层（A1 按钮行 + A2 标题块）、B 画面层（B1 传输控件）与 C 底部层（C1 进度条 + C2 时间 + C3 工具按钮行）共用同一套安全区边距（O1 左右对称 max(left,right)+16dp、O2 顶部状态栏 inset、O3 底部导航栏 inset）与簇间距（组内 4dp、行间 8dp）；内容盒左右缘是进度条、时间、传输组与标题的唯一对齐基准；所有布局组件与测试共同读取此唯一来源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,7 +32,6 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.withOverlayAlpha
 
 /** 播放页独立布局方向：竖屏与横屏分别取各自度量，不互相拉伸。 */
 enum class PlayerChromeOrientation {
@@ -263,28 +262,19 @@ internal fun resolvePlayerCalloutHeights(
     return PlayerCalloutHeights(top = top, bottom = bottom)
 }
 
-/** 顶栏呼出动画状态：操作区显隐、标题常驻↔呼出插值分数与呼出态渐变透明度。 */
+/** 顶栏呼出动画状态：操作区显隐、操作区透明度与呼出态渐变遮罩透明度。 */
 internal data class PlayerTopBarTransitionState(
     val actionsVisible: Boolean = true,
     val actionsAlpha: Float = 1f,
-    val titleExpansionFraction: Float? = null,
     val scrimAlpha: Float = 1f,
 )
 
 internal val LocalPlayerTopBarTransition = compositionLocalOf { PlayerTopBarTransitionState() }
 
-/** 常驻标题联动开关：由播放页以 CompositionLocal 下发，顶栏始终保留同一标题元素。 */
-internal val LocalPlayerPersistentTitle = compositionLocalOf { false }
-
 internal data class TopBarPalette(
     val foreground: Color,
     val secondaryForeground: Color,
     val actionTint: Color,
-)
-
-internal data class TopBarTitleColors(
-    val title: Color,
-    val secondary: Color,
 )
 
 @Composable
@@ -299,19 +289,6 @@ internal fun resolveTopBarPalette(withScrim: Boolean): TopBarPalette = if (withS
         foreground = appColors.textPrimary,
         secondaryForeground = appColors.textSecondary,
         actionTint = appColors.textSecondary,
-    )
-}
-
-internal fun resolveTopBarTitleColors(
-    typography: PlayerTitleTypography?,
-    fallbackTitle: Color,
-    fallbackSecondary: Color,
-): TopBarTitleColors = if (typography == null) {
-    TopBarTitleColors(title = fallbackTitle, secondary = fallbackSecondary)
-} else {
-    TopBarTitleColors(
-        title = MediaOverlayTokens.OverlayTextPrimary.withOverlayAlpha(typography.titleAlpha),
-        secondary = MediaOverlayTokens.overlayText.withOverlayAlpha(typography.pathAlpha),
     )
 }
 
