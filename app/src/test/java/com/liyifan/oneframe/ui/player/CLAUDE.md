@@ -79,11 +79,11 @@ members:
   PlayerSpeedSheetTest.kt: 倍速专属面板交互测试（滑杆按下后连续拖动实时预览并吸附到 0.05、−/+ 每次 ±0.05 且长按连续加速、常用档位点击即选且高亮、面板不展开其他播放设置项、倍速入口只打开倍速弹层而不打开播放设置，5 个用例）
   PlayerSettingsBatchG2bTest.kt: G2b 批量反馈回归测试（播放设置承载音轨字幕入口且底栏无字幕图标、快退/快进步长双分段行与中心控制按钮一致、常驻进度条开关生效而常驻标题开关已移除、双击与按钮共源步长源码门禁，4 个用例）
   PlayerSettingsRowContainerGateTest.kt: 播放设置行容器门禁（播放设置行只在面板文件声明；全部行必须走 PlayerSettingsRowFrame，未走容器的行必须为空集，2 个用例）
-  PlayerPersistentChromeAdaptationTest.kt: 播放器 chrome 修正 R1–R6 结构与纯规则门禁（单一对齐网格与进度条无额外内缩、常驻细条 2dp 贴底无衬底无描边无端帽、两态同色中性灰轨道 + accent 填充、常驻标题层/设置项/字符串移除与固定标题淡出、工具按钮激活态只用颜色、竖屏传输组靠左常量与横屏居中，9 个用例）
+  PlayerPersistentChromeAdaptationTest.kt: 播放器 chrome 修正 R1–R9 结构与纯规则门禁（单一对齐网格与展开态进度条无额外内缩、R9 常驻圆角安全内缩含 24dp/8dp/API<31 回退 32dp 纯规则与平台读数源码、常驻细条 2dp 贴底无衬底无描边无端帽、两态同色中性灰轨道 + accent 填充、常驻标题层/设置项/字符串移除与固定标题淡出、工具按钮激活态只用颜色、竖屏传输组 Center 居中且时间恒靠左工具恒靠右与横屏居中，10 个用例）
   PlayerPersistentChromeRenderTest.kt: 常驻细条到完整进度条 Robolectric + Compose 渲染测试（深色与浅色外观下连续展开渲染贴底细条，2 个用例）
   PlayerControlsTapPolicyTest.kt: 单击显隐选区与锁定默认态纯规则测试（未呼出全屏单击呼出、呼出后点工具行或进度条及其以下不收起、呼出后点进度条以上空白收起、位置未测得时不收起、闭锁图标低调不透明度与锁定默认收起状态，6 个用例）
   PlayerLockOverlayTest.kt: 锁定态图标与解除锁定 Robolectric + Compose UI 测试（默认只显示低调闭锁图标、单击图标展开屏幕已锁定提示与解锁按钮、单击其他区域收起、仅解锁按钮解除锁定，4 个用例）
-  PlayerChromeLayoutTest.kt: 播放器 chrome 三段式重排门禁（横竖屏独立度量与 4dp 簇间距、A1→A2 固定标题块、横屏传输组居中与竖屏靠左、C1/C2/C3 对称与工具行固定槽位靠右、顶栏标题固定 heading/caption 仅随控件淡出、遮罩与锁定图标光学修正，11 个用例；对齐网格与激活态见 PlayerPersistentChromeAdaptationTest 与 PlayerChromePolishTest）
+  PlayerChromeLayoutTest.kt: 播放器 chrome 三段式重排门禁（横竖屏独立度量与 4dp 簇间距、A1→A2 固定标题块、横屏传输组居中与竖屏传输组居中、C1/C2/C3 对称与工具行固定槽位靠右、顶栏标题固定 heading/caption 仅随控件淡出、遮罩与锁定图标光学修正，11 个用例；对齐网格、R9 圆角内缩与激活态见 PlayerPersistentChromeAdaptationTest 与 PlayerChromePolishTest）
   PlayerChromePolishTest.kt: 播放器 chrome 修正结构门禁（进度条轨道铺满内容盒无额外内缩、常驻细条无衬底无描边无端帽且 2dp 槽位贴底、视频底部导航栏 inset 随展开分数收放、激活态只用 accent 颜色无底色块描边、展开态槽位恒为 48dp，6 个用例）
   VolumeSheetVisibilityTest.kt: 音量面板可见性 Robolectric + Compose UI 测试（首屏可见均衡器标题与开关、>100% 时可见软件增益标识，2 个用例）
   PlayerRegressionsA1ToA4Test.kt: A1–A4 播放器回归 Robolectric + Compose 与纯规则门禁（竖屏 320/360/400dp × 1.0/1.5/2.0 字号底栏工具行恒为单行且音量仅图标、顶栏标题固定在 A1 下方不随呼出分数移动或缩放、锁定图标 16dp 光学尺寸、进度条轨道横跨内容盒无额外内缩，4 个用例）

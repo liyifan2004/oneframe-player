@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Android（content.pm.ActivityInfo）、Compose（foundation.background、foundation.layout.WindowInsets/displayCutout/navigationBars/statusBarsIgnoringVisibility、runtime.Composable/compositionLocalOf、ui.Modifier/focus.FocusRequester/graphics.Color/graphicsLayer、ui.platform.LocalDensity/LocalLayoutDirection、ui.unit.Dp）、ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、AppSpacing、MediaOverlayTokens、Spacing、appColors）
-[OUTPUT]: 导出三段式布局模型（PlayerChromeOrientation、PlayerChromeEdge 与竖屏靠边常量、PlayerChromeInsets/PlayerChromeSystemInsets 与 resolvePlayerChromeInsets、rememberPlayerChromeInsets、PlayerChromeMetrics 与 playerChromeMetrics、resolvePlayerChromeOrientation、PlayerCalloutHeights 与 resolvePlayerCalloutHeights、chrome 容器测试标签常量）、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PLAYER_TOOL_SLOT_WIDTH、PlayerTopBarTransitionState 与 LocalPlayerTopBarTransition、TopBarPalette 与 resolveTopBarPalette、topBarDownFocusModifier、TopBarScrimLayer
-[POS]: ui/player 的三段式播放器 chrome 布局唯一来源：A 顶部层（A1 按钮行 + A2 标题块）、B 画面层（B1 传输控件）与 C 底部层（C1 进度条 + C2 时间 + C3 工具按钮行）共用同一套安全区边距（O1 左右对称 max(left,right)+16dp、O2 顶部状态栏 inset、O3 底部导航栏 inset）与簇间距（组内 4dp、行间 8dp）；内容盒左右缘是进度条、时间、传输组与标题的唯一对齐基准；所有布局组件与测试共同读取此唯一来源。
+[INPUT]: 依赖 Android（content.pm.ActivityInfo）、Compose（foundation.background、foundation.layout.WindowInsets/displayCutout/navigationBars/statusBarsIgnoringVisibility、runtime.Composable/compositionLocalOf/remember、ui.Modifier/focus.FocusRequester/graphics.Color/graphicsLayer、ui.platform.LocalDensity/LocalLayoutDirection、ui.unit.Dp）、ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、AppSpacing、MediaOverlayTokens、Spacing、appColors）
+[OUTPUT]: 导出三段式布局模型（PlayerChromeOrientation、PlayerChromeEdge Start/Center/End 与竖屏传输/时间/工具靠边常量、PlayerChromeInsets/PlayerChromeSystemInsets 与 resolvePlayerChromeInsets、rememberPlayerChromeInsets、PlayerChromeMetrics 与 playerChromeMetrics、resolvePlayerChromeOrientation、PlayerCalloutHeights 与 resolvePlayerCalloutHeights、chrome 容器测试标签常量）、resolveFullscreenOrientationRequest、PLAYER_UTILITY_ICON_SIZE、PLAYER_LOCK_ICON_SIZE、PLAYER_TOOL_SLOT_WIDTH、PlayerTopBarTransitionState 与 LocalPlayerTopBarTransition、TopBarPalette 与 resolveTopBarPalette、topBarDownFocusModifier、TopBarScrimLayer
+[POS]: ui/player 的三段式播放器 chrome 布局唯一来源：A 顶部层（A1 按钮行 + A2 标题块）、B 画面层（B1 传输控件）与 C 底部层（C1 进度条 + C2 时间 + C3 工具按钮行）共用同一套安全区边距（O1 左右对称 max(left,right)+16dp、O2 顶部状态栏 inset、O3 底部导航栏 inset）与簇间距（组内 4dp、行间 8dp）；内容盒左右缘是展开态进度条、时间、工具组与标题的对齐基准，竖屏传输组按 Center 常量居中且时间恒靠左、工具组恒靠右；常驻收起进度条圆角安全内缩规则见 PlayerChromeCornerInsets.kt；所有布局组件与测试共同读取此唯一来源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,9 +39,10 @@ enum class PlayerChromeOrientation {
     Landscape,
 }
 
-/** 播放器底部层靠边方向：Start 为左、End 为右，翻转只需改 PLAYER_PORTRAIT_TRANSPORT_EDGE 一处。 */
+/** 播放器底部层对齐方向：Start 为左、Center 为居中、End 为右。 */
 enum class PlayerChromeEdge {
     Start,
+    Center,
     End,
 }
 
@@ -58,15 +59,18 @@ internal const val PLAYER_CHROME_TOOL_TIMER_TAG: String = "player_chrome_tool_ti
 internal const val PLAYER_CHROME_TOOL_VOLUME_TAG: String = "player_chrome_tool_volume"
 internal const val PLAYER_CHROME_TOOL_LOCK_TAG: String = "player_chrome_tool_lock"
 
-/** 竖屏 C 层传输组与时间的靠边侧（主控拍板默认靠左）；工具组恒占相反侧。 */
-internal val PLAYER_PORTRAIT_TRANSPORT_EDGE: PlayerChromeEdge = PlayerChromeEdge.Start
+/** 竖屏 C 层传输组对齐侧（R8 拍板居中）；只需改这一处即可切换左/中/右。 */
+internal val PLAYER_PORTRAIT_TRANSPORT_EDGE: PlayerChromeEdge = PlayerChromeEdge.Center
 
-/** 竖屏 C 层工具组靠边侧：与传输组相对。 */
+/** 竖屏 C 层时间靠边侧：恒左对齐内容盒，不随传输组对齐侧变化。 */
+internal val PLAYER_PORTRAIT_TIME_EDGE: PlayerChromeEdge = PlayerChromeEdge.Start
+
+/** 竖屏 C 层工具组靠边侧：传输组居中时仍恒靠右。 */
 internal val PLAYER_PORTRAIT_TOOL_EDGE: PlayerChromeEdge
-    get() = if (PLAYER_PORTRAIT_TRANSPORT_EDGE == PlayerChromeEdge.Start) {
-        PlayerChromeEdge.End
-    } else {
-        PlayerChromeEdge.Start
+    get() = when (PLAYER_PORTRAIT_TRANSPORT_EDGE) {
+        PlayerChromeEdge.Start -> PlayerChromeEdge.End
+        PlayerChromeEdge.Center -> PlayerChromeEdge.End
+        PlayerChromeEdge.End -> PlayerChromeEdge.Start
     }
 
 /**
