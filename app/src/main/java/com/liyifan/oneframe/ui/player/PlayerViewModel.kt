@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel/ViewModelProvider/creation.createSavedStateHandle/SavedStateHandle、kotlinx.coroutines；依赖 data.MediaRepository、AppSettingsRepository、MediaItemEntity；依赖 domain（PlaybackResumePolicy、PlaybackQueuePolicy、QueueMoveResult、QueueRemovalResult、QueueRestoreResult、PlaybackShufflePolicy、QueuePlaybackPolicy、PlaybackSpeedPolicy、RepeatMode、SpeedScopePolicy、NaturalOrder、MediaType）；依赖 playback（PlaybackEngine、PlaybackQueueCommands、PlaybackQueueCommandHandler）与 util.AppLog；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID、externalMediaItemId、isExternalMediaId、PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem、PlayerBackgroundPlaybackController、ActivePlaybackScreenRegistry、PlaybackSessionHolder、PlayerSleepTimerCoordinator、SleepTimerStorage、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、shouldReleasePlaybackSessionOnCleared、resetTrackSelection 与 applyTrackLanguagePreferences
-[OUTPUT]: 导出 PlayerViewModel（含 sessionResumePositionMs、replayCurrent(persistProgress)、retryCurrent、retryLoad、loadExternalUrl、removeCurrentMediaFromLibrary、mediaRemovalState、clearMediaRemovalFailure、consumeMediaRemovalResult、recordPlaybackState、toggleShuffle/setShuffle、removeQueueIndex、moveQueueIndex、resetQueueOrder、undoQueueRemoval、markPlayRequestHandled/handledPlayRequestId、setForegroundPlaybackEndedHandler、setPlaybackScreenActive、setOrientationOverride/clearOrientationOverride、clearSleepTimerSession、markUserExit、recordHostActivityDestroyState、markEndedBySleepTimer/clearEndedBySleepTimer、sleepTimer 协调器）、PlayerExternalMediaProvenance、PlayerUiState（resumePaused 标记进程恢复暂停态、endedBySleepTimer 记录后台 END_OF_CURRENT 停止标志、queueOrderIsManual 标记当前队列存在手动排序；hasPrevious/hasNext 以 NONE 线程安全 lazy 缓存）、QueueUndo、PlayerMediaRemovalState（removingMediaId/failedMediaId/removedMediaId）与 PlayerLoadError（EXTERNAL_LOCAL_MEDIA_MISSING 区分本地外部文件缺失）
-[POS]: ui/player 的状态持有者。removeCurrentMediaFromLibrary 登记在途媒体 id 与等待回调、把进行中/失败/成功结果收敛到 mediaRemovalState StateFlow 供旋转恢复，同一媒体在途重复调用等待同一结果且各回调仅触发一次、失败保留 failedMediaId 并支持清除后重试；mediaId 为负值时消费 ExternalMediaHandoff 构造外部队列，否则经 loadInternalMedia 消费 PlaybackQueueHandoff 整队列并回退同目录同类型兄弟队列；进程重建且交接为空时从 SavedStateHandle 恢复经 encodeBounded 有界写入的会话快照（超 64KiB 降级仅保留当前条目，单条仍超限跳过写入避免过大事务）并还原队列/当前项/重复与随机状态且置 resumePaused 禁止自动开播，内部媒体起点以刚加载的媒体库进度经 resolveRestoredPlaybackStartPositionMs 计算（快照位置只用于外部媒体）；外部媒体加载与修改链接时经 PlayerExternalMediaProvenance 与 SavedStateHandle 记录最近外部 URI，外部媒体缺失经 resolveExternalMediaMissingLoadError 区分本地文件与网络直链；所有续播起点每次实时经 resolveLiveResumeRewindMs 读取 settingsRepository.settings.value.resumeRewindSeconds 换算并在缺失时回退构造值；retryLoad 对内部媒体重置 Loading 后重新查库重建队列（外部媒体交接已消费不重试）；loadExternalUrl 递增 playRequestId、替换外部队列 URI 并清理引擎待附加字幕配置，驱动播放页按新 itemId+uri 重置并恢复字幕/歌词关联；removeCurrentMediaFromLibrary 仅对内部媒体经 repository.removeMediaByIdsReversible 可逆移除当前条目并回调结果，对同一媒体在途移除经 removalInFlightMediaIds 去重防止重复 delete；管理原始顺序、随机洗牌、移除/撤销、重复模式与重播/重试起点（重播与重试清空 errorMessage/loadError，loadExternalUrl 以全新状态清空错误）；hasPrevious/hasNext 惰性缓存；队列命令处理器随 ViewModel 存活并在切集前落盘当前引擎进度，离开播放页组合时由 ViewModel 直接调用 engine.prepareAndPlay 准备目标媒体（前台组合存在时由 PlayerScreen LaunchedEffect 准备避免重复），队列可切状态变化经 PlaybackQueueCommands.notifyChanged 刷新 MediaSession；睡眠定时协调器经 PlaybackSessionHolder 在应用内多 ViewModel 间共享唯一实例与唯一任务，onCleared 按 shouldReleasePlaybackSessionOnCleared 判定：用户退出或 Activity finish 时释放并在最后一个持有者退出时清理持久化，系统回收后台 Activity（未 finish）时保留共享会话、后台播放协调器并把队列命令处理器移交 PlaybackSessionHolder.retainQueueHandler 直至会话结束广播或前台恢复新 ViewModel 时注销（init 注册前先释放保留旧处理器避免重复）；注入引擎与设置仓库时创建 PlayerBackgroundPlaybackController（经 markEndedBySleepTimer 回调记录后台定时停止）并登记到 PlaybackSessionHolder 在离开播放页组合后维护播完自动连播与 END_OF_CURRENT 停止，重播/重试/切集清空 endedBySleepTimer，并以 handledPlayRequestId 区分配置重建复用与用户新请求；会话横竖屏覆盖与进程恢复快照经 SavedStateHandle 持久化；handoff/恢复队列经 repository.getItemsByIds 批量查库，内部队列同时经 repository.getFolderNames 单次读取队列涉及文件夹 id 的名称写入 PlayerUiState.folderNames 供标题副行显示含已导入文件夹名的完整路径（外部媒体不查库、失败记录日志回退空映射）；不持有 ExoPlayer 实例本身。 后台队列切集经 engine.prepareAndPlay 准备目标媒体并标记播放会话来源为队列连播。队列顺序持久化：注入 QueueOrderStorage，交接携带 queueKey 或兄弟队列按 folderId+parentPath+mediaType 生成标识，载入时用 applyQueueOrder 应用保存顺序（缺失丢弃、新条目稳定追加），手动拖动后立即 save，显式 resetQueueOrder 清除保存顺序、恢复来源默认顺序并关闭随机播放；queueKey 写入 SavedStateHandle 供进程恢复后继续持久化；外部媒体队列不持久化手动顺序。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel/ViewModelProvider/creation.createSavedStateHandle/SavedStateHandle、kotlinx.coroutines；依赖 data.MediaRepository、AppSettingsRepository、MediaItemEntity；依赖 domain（PlaybackResumePolicy、PlaybackQueuePolicy、QueueMoveResult、QueueRemovalResult、QueueRestoreResult、PlaybackShufflePolicy、QueuePlaybackPolicy、PlaybackSpeedPolicy、RepeatMode、SpeedScopePolicy、MediaType）；依赖 playback（PlaybackEngine、PlaybackQueueCommands、PlaybackQueueCommandHandler）与 util.AppLog；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID、externalMediaItemId、isExternalMediaId、PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem、PlayerBackgroundPlaybackController、ActivePlaybackScreenRegistry、PlaybackSessionHolder、PlayerSleepTimerCoordinator、SleepTimerStorage、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、shouldReleasePlaybackSessionOnCleared、resetTrackSelection 与 applyTrackLanguagePreferences
+[OUTPUT]: 导出 PlayerViewModel（含 sessionResumePositionMs、replayCurrent(persistProgress)、retryCurrent、retryLoad、loadExternalUrl、removeCurrentMediaFromLibrary、mediaRemovalState、clearMediaRemovalFailure、consumeMediaRemovalResult、recordPlaybackState、toggleShuffle/setShuffle、removeQueueIndex、moveQueueIndex、resetQueueOrder、clearQueue、undoQueueRemoval、markPlayRequestHandled/handledPlayRequestId、setForegroundPlaybackEndedHandler、setPlaybackScreenActive、setOrientationOverride/clearOrientationOverride、clearSleepTimerSession、markUserExit、recordHostActivityDestroyState、markEndedBySleepTimer/clearEndedBySleepTimer、sleepTimer 协调器）、PlayerExternalMediaProvenance、PlayerUiState（resumePaused 标记进程恢复暂停态、endedBySleepTimer 记录后台 END_OF_CURRENT 停止标志、queueOrderIsManual 标记当前队列存在手动排序；hasPrevious/hasNext 以 NONE 线程安全 lazy 缓存）、QueueUndo、PlayerMediaRemovalState（removingMediaId/failedMediaId/removedMediaId）与 PlayerLoadError（EXTERNAL_LOCAL_MEDIA_MISSING 区分本地外部文件缺失）
+[POS]: ui/player 的状态持有者。removeCurrentMediaFromLibrary 登记在途媒体 id 与等待回调、把进行中/失败/成功结果收敛到 mediaRemovalState StateFlow 供旋转恢复，同一媒体在途重复调用等待同一结果且各回调仅触发一次、失败保留 failedMediaId 并支持清除后重试；mediaId 为负值时消费 ExternalMediaHandoff 构造外部队列，否则经 loadInternalMedia 消费 PlaybackQueueHandoff 整队列并回退同目录同类型兄弟队列；进程重建且交接为空时从 SavedStateHandle 恢复经 encodeBounded 有界写入的会话快照（超 64KiB 降级仅保留当前条目，单条仍超限跳过写入避免过大事务）并还原队列/当前项/重复与随机状态且置 resumePaused 禁止自动开播，内部媒体起点以刚加载的媒体库进度经 resolveRestoredPlaybackStartPositionMs 计算（快照位置只用于外部媒体）；外部媒体加载与修改链接时经 PlayerExternalMediaProvenance 与 SavedStateHandle 记录最近外部 URI，外部媒体缺失经 resolveExternalMediaMissingLoadError 区分本地文件与网络直链；所有续播起点每次实时经 resolveLiveResumeRewindMs 读取 settingsRepository.settings.value.resumeRewindSeconds 换算并在缺失时回退构造值；retryLoad 对内部媒体重置 Loading 后重新查库重建队列（外部媒体交接已消费不重试）；loadExternalUrl 递增 playRequestId、替换外部队列 URI 并清理引擎待附加字幕配置，驱动播放页按新 itemId+uri 重置并恢复字幕/歌词关联；removeCurrentMediaFromLibrary 仅对内部媒体经 repository.removeMediaByIdsReversible 可逆移除当前条目并回调结果，对同一媒体在途移除经 removalInFlightMediaIds 去重防止重复 delete；管理原始顺序、随机洗牌、移除/撤销、重复模式与重播/重试起点（重播与重试清空 errorMessage/loadError，loadExternalUrl 以全新状态清空错误）；hasPrevious/hasNext 惰性缓存；队列命令处理器随 ViewModel 存活并在切集前落盘当前引擎进度，离开播放页组合时由 ViewModel 直接调用 engine.prepareAndPlay 准备目标媒体（前台组合存在时由 PlayerScreen LaunchedEffect 准备避免重复），队列可切状态变化经 PlaybackQueueCommands.notifyChanged 刷新 MediaSession；睡眠定时协调器经 PlaybackSessionHolder 在应用内多 ViewModel 间共享唯一实例与唯一任务，onCleared 按 shouldReleasePlaybackSessionOnCleared 判定：用户退出或 Activity finish 时释放并在最后一个持有者退出时清理持久化，系统回收后台 Activity（未 finish）时保留共享会话、后台播放协调器并把队列命令处理器移交 PlaybackSessionHolder.retainQueueHandler 直至会话结束广播或前台恢复新 ViewModel 时注销（init 注册前先释放保留旧处理器避免重复）；注入引擎与设置仓库时创建 PlayerBackgroundPlaybackController（经 markEndedBySleepTimer 回调记录后台定时停止）并登记到 PlaybackSessionHolder 在离开播放页组合后维护播完自动连播与 END_OF_CURRENT 停止，重播/重试/切集清空 endedBySleepTimer，并以 handledPlayRequestId 区分配置重建复用与用户新请求；会话横竖屏覆盖与进程恢复快照经 SavedStateHandle 持久化；handoff/恢复队列经 repository.getItemsByIds 批量查库，内部队列同时经 repository.getFolderNames 单次读取队列涉及文件夹 id 的名称写入 PlayerUiState.folderNames 供标题副行显示含已导入文件夹名的完整路径（外部媒体不查库、失败记录日志回退空映射）；不持有 ExoPlayer 实例本身。 后台队列切集经 engine.prepareAndPlay 准备目标媒体并标记播放会话来源为队列连播。队列顺序持久化：注入 QueueOrderStorage，交接携带 queueKey 或兄弟队列按 folderId+parentPath+mediaType 生成标识，载入时用 applyQueueOrder 应用保存顺序（缺失丢弃、新条目稳定追加），手动拖动后立即同步保存，显式 resetQueueOrder 与 clearQueue 清除保存顺序并分别恢复来源默认顺序/仅保留当前条目；兄弟队列回退经注入的 queueSortPreferenceProvider 读取持久化目录排序偏好，用 sortSiblingQueue 按相同排序规则排序，并以 QueueOrderIdentity.siblingFolderQueueKey 还原的目录队列标识为主标识、兄弟队列标识为别名同步读写，使继续播放入口与目录入口共享手动顺序且不回落名称排序；queueKey 写入 SavedStateHandle 供进程恢复后继续持久化；外部媒体队列不持久化手动顺序。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,7 +18,6 @@ import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.MediaType
-import com.liyifan.oneframe.domain.NaturalOrder
 import com.liyifan.oneframe.domain.PlaybackQueuePolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.PlaybackSessionSource
@@ -137,6 +136,7 @@ class PlayerViewModel internal constructor(
     private val settingsRepository: AppSettingsRepository? = null,
     sleepTimerStorage: SleepTimerStorage = NoOpSleepTimerStorage,
     private val queueOrderStorage: QueueOrderStorage = NoOpQueueOrderStorage,
+    private val queueSortPreferenceProvider: suspend () -> QueueSortPreference = { QueueSortPreference() },
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -247,8 +247,11 @@ class PlayerViewModel internal constructor(
     /** 首次加载完成后的原始队列顺序，关闭随机播放时用于恢复。 */
     private var originalSiblings: List<MediaItemEntity> = emptyList()
 
-    /** 当前队列的顺序持久化标识；外部媒体队列与无标识交接为空，不持久化手动顺序。 */
+    /** 当前队列的顺序持久化主标识；外部媒体队列与无标识交接为空，不持久化手动顺序。 */
     private var queueOrderKey: String? = null
+
+    /** 与主标识同步读写的最多一组别名标识（兄弟队列回退同时读写目录队列标识与兄弟队列标识）。 */
+    private var queueOrderExtraKeys: List<String> = emptyList()
 
     /** 来源默认顺序的条目 id 列表，显式恢复自动排序时以其重排当前队列。 */
     private var autoQueueOrderIds: List<Long> = emptyList()
@@ -314,7 +317,10 @@ class PlayerViewModel internal constructor(
             if (handoffQueue != null) {
                 setQueueOrderKey(pendingQueue.queueKey)
                 autoQueueOrderIds = handoffQueue.siblings.map { it.id }
-                val (ordered, manual) = applySavedQueueOrder(handoffQueue.siblings, pendingQueue.queueKey)
+                val (ordered, manual) = applySavedQueueOrder(
+                    items = handoffQueue.siblings,
+                    queueKeys = listOfNotNull(pendingQueue.queueKey),
+                )
                 originalSiblings = ordered
                 val startId = handoffQueue.siblings[handoffQueue.index].id
                 val currentIndex = ordered.indexOfFirst { it.id == startId }.takeIf { it >= 0 } ?: handoffQueue.index
@@ -363,8 +369,9 @@ class PlayerViewModel internal constructor(
             siblings
         }
         queueOrderKey = savedStateHandle?.get(KEY_QUEUE_ORDER_KEY)
+        queueOrderExtraKeys = savedStateHandle?.get<ArrayList<String>>(KEY_QUEUE_ORDER_EXTRA_KEYS)?.toList().orEmpty()
         autoQueueOrderIds = originalSiblings.map { it.id }
-        val manual = queueOrderKey?.let { queueOrderStorage.load(it) } != null
+        val manual = queueOrderKeys().any { key -> queueOrderStorage.load(key) != null }
         _uiState.value = restoredUiState(
             siblings = siblings,
             currentIndex = restoredIndex,
@@ -792,21 +799,21 @@ class PlayerViewModel internal constructor(
             )
             return
         }
+        val sortPreference = loadQueueSortPreference()
         val rawSiblings = runCatching { repository.getSiblings(item) }.getOrDefault(emptyList())
-        val siblings = (
-            if (rawSiblings.any { it.id == item.id } || rawSiblings.isEmpty()) {
+        val siblings = sortSiblingQueue(
+            items = if (rawSiblings.any { it.id == item.id } || rawSiblings.isEmpty()) {
                 rawSiblings
             } else {
                 rawSiblings + item
-            }
-            ).sortedWith { first, second ->
-            val nameComparison = NaturalOrder.compare(first.fileName, second.fileName)
-            if (nameComparison != 0) nameComparison else first.id.compareTo(second.id)
-        }
+            },
+            preference = sortPreference,
+        )
         autoQueueOrderIds = siblings.map { it.id }
-        val queueKey = QueueOrderIdentity.sibling(item.folderId, item.parentPath, item.mediaType.name)
-        setQueueOrderKey(queueKey)
-        val (ordered, manual) = applySavedQueueOrder(siblings, queueKey)
+        val folderKey = QueueOrderIdentity.siblingFolderQueueKey(item, sortPreference)
+        val siblingKey = QueueOrderIdentity.sibling(item.folderId, item.parentPath, item.mediaType.name)
+        setQueueOrderKey(folderKey, extraKeys = listOf(siblingKey))
+        val (ordered, manual) = applySavedQueueOrder(siblings, queueOrderKeys())
         val index = ordered.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
         val current = ordered.getOrNull(index) ?: item
         originalSiblings = ordered
@@ -1039,7 +1046,7 @@ class PlayerViewModel internal constructor(
             }
         }
         if (!state.shuffleEnabled) {
-            queueOrderKey?.let { key -> queueOrderStorage.save(key, persistedIds) }
+            saveQueueOrder(persistedIds)
         }
         _uiState.update {
             it.copy(
@@ -1098,7 +1105,7 @@ class PlayerViewModel internal constructor(
     fun resetQueueOrder() {
         val state = _uiState.value
         if (state.siblings.isEmpty()) return
-        queueOrderKey?.let { key -> queueOrderStorage.clear(key) }
+        clearSavedQueueOrder()
         val autoOrdered = applyQueueOrder(autoQueueOrderIds, state.siblings) { it.id }
         val currentId = state.item?.id
         val restoredIndex = autoOrdered.indexOfFirst { it.id == currentId }
@@ -1116,23 +1123,70 @@ class PlayerViewModel internal constructor(
         persistSessionSnapshot()
     }
 
-    /** 记录当前队列的顺序持久化标识并同步到 SavedStateHandle，进程恢复后仍可继续保存手动顺序。 */
-    private fun setQueueOrderKey(key: String?) {
+    /**
+     * 清空播放队列：仅保留当前播放条目并停止对其他条目的连续播放，当前播放不中断、不重新准备。
+     * 同时清除该队列已保存的手动顺序、关闭随机播放与撤销移除记录，并把来源默认顺序收敛为仅当前条目。
+     */
+    fun clearQueue() {
+        val state = _uiState.value
+        val current = state.item ?: return
+        val onlyCurrentItem = state.siblings.size <= 1 && state.siblings.firstOrNull()?.id == current.id
+        val noPendingQueueChange = onlyCurrentItem && !state.shuffleEnabled && !state.queueOrderIsManual
+        if (noPendingQueueChange && state.undoQueueRemoval == null) return
+        clearSavedQueueOrder()
+        originalSiblings = listOf(current)
+        autoQueueOrderIds = listOf(current.id)
+        _uiState.update {
+            it.copy(
+                siblings = listOf(current),
+                currentIndex = 0,
+                shuffleEnabled = false,
+                queueOrderIsManual = false,
+                undoQueueRemoval = null,
+            )
+        }
+        persistSessionSnapshot()
+    }
+
+    /** 记录当前队列的顺序持久化主标识与别名标识并同步主标识到 SavedStateHandle，进程恢复后仍可继续保存手动顺序。 */
+    private fun setQueueOrderKey(key: String?, extraKeys: List<String> = emptyList()) {
         queueOrderKey = key
+        queueOrderExtraKeys = if (key == null) emptyList() else extraKeys.distinct()
         if (key == null) {
             savedStateHandle?.remove<String>(KEY_QUEUE_ORDER_KEY)
+            savedStateHandle?.remove<ArrayList<String>>(KEY_QUEUE_ORDER_EXTRA_KEYS)
         } else {
             savedStateHandle?.set(KEY_QUEUE_ORDER_KEY, key)
+            savedStateHandle?.set(KEY_QUEUE_ORDER_EXTRA_KEYS, ArrayList(queueOrderExtraKeys))
         }
     }
 
-    /** 按队列标识读取已保存顺序并应用到来源默认条目列表；无保存顺序时原样返回。 */
+    private fun queueOrderKeys(): List<String> = (listOfNotNull(queueOrderKey) + queueOrderExtraKeys).distinct()
+
+    private fun saveQueueOrder(ids: List<Long>) {
+        queueOrderKeys().forEach { key -> queueOrderStorage.save(key, ids) }
+    }
+
+    private fun clearSavedQueueOrder() {
+        queueOrderKeys().forEach { key -> queueOrderStorage.clear(key) }
+    }
+
+    /** 读取持久化目录排序偏好供兄弟队列回退排序与队列标识还原；读取失败记录日志并回退名称自然升序。 */
+    private suspend fun loadQueueSortPreference(): QueueSortPreference = try {
+        queueSortPreferenceProvider()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: Exception) {
+        AppLog.w(TAG, "读取目录排序偏好失败，回退默认排序", error)
+        QueueSortPreference()
+    }
+
+    /** 按队列标识依次读取已保存顺序并应用到来源默认条目列表；全部无保存顺序时原样返回。 */
     private fun applySavedQueueOrder(
         items: List<MediaItemEntity>,
-        queueKey: String?,
+        queueKeys: List<String>,
     ): Pair<List<MediaItemEntity>, Boolean> {
-        if (queueKey == null) return items to false
-        val saved = queueOrderStorage.load(queueKey) ?: return items to false
+        val saved = queueKeys.firstNotNullOfOrNull { key -> queueOrderStorage.load(key) } ?: return items to false
         return applyQueueOrder(saved, items) { it.id } to true
     }
 
@@ -1278,6 +1332,7 @@ class PlayerViewModel internal constructor(
         private const val KEY_ORIENTATION_OVERRIDE = "player_orientation_override_v1"
         private const val KEY_LAST_EXTERNAL_URI = "player_last_external_uri_v1"
         private const val KEY_QUEUE_ORDER_KEY = "player_queue_order_key_v1"
+        private const val KEY_QUEUE_ORDER_EXTRA_KEYS = "player_queue_order_extra_keys_v1"
 
         internal fun factory(
             repository: MediaRepository,
@@ -1287,6 +1342,7 @@ class PlayerViewModel internal constructor(
             settingsRepository: AppSettingsRepository? = null,
             sleepTimerStorage: SleepTimerStorage = NoOpSleepTimerStorage,
             queueOrderStorage: QueueOrderStorage = NoOpQueueOrderStorage,
+            queueSortPreferenceProvider: suspend () -> QueueSortPreference = { QueueSortPreference() },
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 PlayerViewModel(
@@ -1298,6 +1354,7 @@ class PlayerViewModel internal constructor(
                     settingsRepository = settingsRepository,
                     sleepTimerStorage = sleepTimerStorage,
                     queueOrderStorage = queueOrderStorage,
+                    queueSortPreferenceProvider = queueSortPreferenceProvider,
                 )
             }
         }

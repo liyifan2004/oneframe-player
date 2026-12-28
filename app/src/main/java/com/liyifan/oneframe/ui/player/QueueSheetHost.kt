@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（ModalBottomSheet、SheetState、MaterialTheme）、animation.core.Animatable、foundation（focusGroup、gestures.detectVerticalDragGestures、layout（Box、BoxWithConstraints、Column、WindowInsets、fillMaxWidth、heightIn、imePadding、size、windowInsetsPadding）、platform.testTag）、runtime（Composable、CompositionLocalProvider、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui（Alignment、Modifier、MotionDurationScale、draw.clip、focus.FocusDirection、graphics.graphicsLayer、input.pointer.pointerInput、platform.LocalDensity/LocalFocusManager、unit.Dp）、ui.components（appSheetWindowInsets、rememberTelevisionOrKeyboardInput）、ui.notice.AppNoticeHost、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppTransparent、Motion、appDesignPalette）、domain（InteractionTiming、RepeatMode）、data.MediaItemEntity、util.AppLog、kotlinx.coroutines（currentCoroutineContext、delay）与同包 QueueSheetContent、QueueSheetDismissState、LocalQueueSheetDismissState、rememberQueueSheetDismissState、QueueSheetDismissThreshold、QUEUE_SHEET_DRAG_HANDLE_TEST_TAG
-[OUTPUT]: 导出 internal PlayerQueueSheetHost（播放队列弹层专用宿主，使用仅顶部圆角的 AppSheetShape）与私有 QueueSheetHostData、QueueSheetHostActions、QueueSheetHostContent、QueueSheetModal、QueueSheetSurface、QueueSheetInitialFocusEffect、QueueSheetHandle
-[POS]: ui/player 播放队列弹层的专用宿主。只服务队列面板：透明底 M3 ModalBottomSheet 关闭自带拖拽手势与默认拖柄，由 QueueSheetDismissState 驱动自绘 surface 的进场、阻尼跟手位移与退场淡出，最大高度为可用高度的 90%，横屏按 AppPlayerLayout.queueSheetLandscapeMaxWidth（400dp）限宽并靠右形成侧栏，拖柄与内容经 appSheetWindowInsets 避让底部系统栏与 TV 过扫描；内容经 LocalQueueSheetDismissState 注入同一关闭状态，列表头部状态 QueueSheetHostListState 透传恢复自动排序入口与撤销移除入口，选中条目与空态「去媒体库」先播退场动画再分别回调 onQueueDismiss 与 onSelectQueueIndex/onGoToLibrary；其余弹层仍走 PlayerSheets.kt 的 PlayerBottomSheetHost。
+[OUTPUT]: 导出 internal PlayerQueueSheetHost（播放队列弹层专用宿主，使用仅顶部圆角的 AppSheetShape，透传 onClearQueue 供队列清空确认后仅保留当前条目）、internal QueueSheetClearQueueConfirm（清空队列破坏性确认弹层）与私有 QueueSheetHostData、QueueSheetHostActions、QueueSheetOrderActions、QueueSheetHostContent、QueueSheetModal、QueueSheetSurface、QueueSheetInitialFocusEffect、QueueSheetHandle
+[POS]: ui/player 播放队列弹层的专用宿主。只服务队列面板：透明底 M3 ModalBottomSheet 关闭自带拖拽手势与默认拖柄，由 QueueSheetDismissState 驱动自绘 surface 的进场、阻尼跟手位移与退场淡出，最大高度为可用高度的 90%，横屏按 AppPlayerLayout.queueSheetLandscapeMaxWidth（400dp）限宽并靠右形成侧栏，拖柄与内容经 appSheetWindowInsets 避让底部系统栏与 TV 过扫描；内容经 LocalQueueSheetDismissState 注入同一关闭状态，列表头部状态 QueueSheetHostListState 透传恢复自动排序入口、清空队列回调与撤销移除入口，选中条目与空态「去媒体库」先播退场动画再分别回调 onQueueDismiss 与 onSelectQueueIndex/onGoToLibrary；其余弹层仍走 PlayerSheets.kt 的 PlayerBottomSheetHost。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,9 +44,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.InteractionTiming
 import com.liyifan.oneframe.domain.RepeatMode
+import com.liyifan.oneframe.ui.components.AppConfirmSheet
+import com.liyifan.oneframe.ui.components.AppConfirmSheetOptions
+import com.liyifan.oneframe.ui.components.AppConfirmSheetTexts
 import com.liyifan.oneframe.ui.components.appSheetWindowInsets
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
@@ -82,13 +88,19 @@ private class QueueSheetHostData(
     val listState: QueueSheetHostListState,
 )
 
+/** 队列排序相关动作：显式恢复自动排序与清空队列。 */
+private class QueueSheetOrderActions(
+    val onResetQueueOrder: () -> Unit,
+    val onClearQueue: () -> Unit,
+)
+
 /** 队列弹层用户动作回调集合。 */
 private class QueueSheetHostActions(
     val onRepeatModeChange: (RepeatMode) -> Unit,
     val onShuffleToggle: () -> Unit,
     val onRemoveQueueIndex: (Int) -> Unit,
     val onMoveQueueIndex: (Int, Int) -> Unit,
-    val onResetQueueOrder: () -> Unit,
+    val orderActions: QueueSheetOrderActions,
     val onUndoRemove: () -> Unit,
 )
 
@@ -124,6 +136,7 @@ internal fun PlayerQueueSheetHost(
     onUndoRemove: () -> Unit,
     canResetQueueOrder: () -> Boolean = { false },
     onResetQueueOrder: () -> Unit = {},
+    onClearQueue: () -> Unit = {},
     onGoToLibrary: () -> Unit = {},
 ) {
     var rendered by remember { mutableStateOf(false) }
@@ -153,7 +166,10 @@ internal fun PlayerQueueSheetHost(
             onShuffleToggle = onShuffleToggle,
             onRemoveQueueIndex = onRemoveQueueIndex,
             onMoveQueueIndex = onMoveQueueIndex,
-            onResetQueueOrder = onResetQueueOrder,
+            orderActions = QueueSheetOrderActions(
+                onResetQueueOrder = onResetQueueOrder,
+                onClearQueue = onClearQueue,
+            ),
             onUndoRemove = onUndoRemove,
         ),
         navigation = QueueSheetHostNavigation(
@@ -290,7 +306,8 @@ private fun QueueSheetSurface(
                     onRemoveIndex = actions.onRemoveQueueIndex,
                     onMoveIndex = actions.onMoveQueueIndex,
                     canResetQueueOrder = data.listState.canResetQueueOrder(),
-                    onResetQueueOrder = actions.onResetQueueOrder,
+                    onResetQueueOrder = actions.orderActions.onResetQueueOrder,
+                    onClearQueue = actions.orderActions.onClearQueue,
                     canUndoRemove = data.listState.canUndoRemove(),
                     undoRemoveTitle = data.listState.undoRemoveTitle(),
                     onUndoRemove = actions.onUndoRemove,
@@ -332,4 +349,28 @@ private fun QueueSheetHandle(
                 .background(appDesignPalette.borderControl),
         )
     }
+}
+
+/** 清空队列破坏性确认弹层：展示将移除的当前条目外数量，确认走危险确认按钮并在取消/关闭时回调 onDismiss。 */
+@Composable
+internal fun QueueSheetClearQueueConfirm(
+    removableCount: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AppConfirmSheet(
+        texts = AppConfirmSheetTexts(
+            title = stringResource(R.string.player_queue_clear_confirm_title),
+            message = pluralStringResource(
+                R.plurals.player_queue_clear_confirm_message_format,
+                removableCount,
+                removableCount,
+            ),
+            confirmText = stringResource(R.string.player_queue_clear_confirm_action),
+            dismissText = stringResource(R.string.player_queue_clear_cancel),
+        ),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        options = AppConfirmSheetOptions(destructive = true),
+    )
 }

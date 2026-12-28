@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、主源码 ui.player（QueueOrderCodec、QueueOrderIdentity、applyQueueOrder、SharedPreferencesQueueOrderStorage、QueueDragState、resolveQueueAutoScrollIntent、QUEUE_DRAG_LIFT_SCALE）与 data.AppPreferences/PreferenceFile/PreferenceEditor
-[OUTPUT]: 导出 QueueOrderStoreTest（顺序编解码往返与损坏拒绝、队列标识分隔符无歧义且随来源筛选变化、保存顺序合并丢弃缺失并稳定追加新条目、SharedPreferences 存储跨实例重启保留与清除、拖动状态槽位补偿与回弹、边缘自动滚动倾向 6 个用例）
+[INPUT]: 依赖 JUnit 4、主源码 ui.player（QueueOrderCodec、QueueOrderIdentity、QueueSortPreference、sortSiblingQueue、applyQueueOrder、SharedPreferencesQueueOrderStorage、QueueDragState、resolveQueueAutoScrollIntent、QUEUE_DRAG_LIFT_SCALE）与 data（AppPreferences、PreferenceFile、PreferenceEditor、MediaItemEntity）、domain（MediaSortField、SortDirection、MediaType）
+[OUTPUT]: 导出 QueueOrderStoreTest（顺序编解码往返与损坏拒绝、队列标识分隔符无歧义且随来源筛选变化、保存顺序合并丢弃缺失并稳定追加新条目、SharedPreferences 存储跨实例重启保留与清除且写入走同步 commit、兄弟队列沿用持久化目录排序偏好并还原目录队列标识、拖动状态槽位补偿与回弹、边缘自动滚动倾向 8 个用例）
 [POS]: test/ui/player 的队列顺序持久化纯规则与拖动状态单测；锁定 F-35 手动顺序存储格式与合并语义，以及 F-34 拖动位移补偿与自动滚动判定。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,8 +8,12 @@
 package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.data.AppPreferences
+import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.PreferenceEditor
 import com.liyifan.oneframe.data.PreferenceFile
+import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.SortDirection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -55,10 +59,12 @@ class QueueOrderStoreTest {
         }
 
         override fun apply() {
+            file.applyCalls += 1
             commit()
         }
 
         override fun commit(): Boolean {
+            file.commitCalls += 1
             if (clearRequested) file.values.clear()
             removals.forEach { file.values.remove(it) }
             file.values.putAll(pending)
@@ -68,6 +74,8 @@ class QueueOrderStoreTest {
 
     private class FakePreferenceFile(initial: Map<String, Any?> = emptyMap()) : PreferenceFile {
         val values: MutableMap<String, Any?> = initial.toMutableMap()
+        var applyCalls: Int = 0
+        var commitCalls: Int = 0
 
         override fun getString(key: String, defaultValue: String?): String? = values[key] as? String ?: defaultValue
 
@@ -294,6 +302,75 @@ class QueueOrderStoreTest {
             0.001f,
         )
         assertEquals("中部不滚动", 0f, resolveQueueAutoScrollIntent(draggedCenterY = 300f, window = window), 0f)
+    }
+
+    @Test
+    fun queue_order_storage_writes_use_synchronous_commit() {
+        val file = FakePreferenceFile()
+        val storage = storage(file)
+        storage.save("folder|A", listOf(2L, 1L))
+        storage.clear("folder|A")
+        assertEquals("保存与清除均走 commit 同步落盘，杀进程不丢顺序", 2, file.commitCalls)
+        assertEquals("队列顺序写入不使用异步 apply", 0, file.applyCalls)
+    }
+
+    @Test
+    fun sibling_queue_uses_persisted_folder_sort_preference() {
+        fun item(id: Long, fileName: String) = MediaItemEntity(
+            id = id,
+            folderId = 1L,
+            uri = "file:///test/$fileName",
+            title = fileName.substringBeforeLast('.'),
+            fileName = fileName,
+            mediaType = MediaType.VIDEO,
+            durationMs = 60_000L,
+            sizeBytes = 1024L,
+            relativePath = fileName,
+            parentPath = "",
+            addedAt = 0L,
+        )
+        val items = listOf(
+            item(1L, "第一集.mp4"),
+            item(2L, "第三集.mp4"),
+            item(3L, "第二集.mp4"),
+            item(4L, "第十集.mp4"),
+        )
+        assertEquals(
+            "目录持久化自然排序（数字）按数值顺序返回，不回落名称排序",
+            listOf(1L, 3L, 2L, 4L),
+            sortSiblingQueue(items, QueueSortPreference(MediaSortField.NATURAL_DIGITS, SortDirection.ASC)).map { it.id },
+        )
+        assertEquals(
+            "排序方向沿用持久化偏好",
+            listOf(4L, 2L, 3L, 1L),
+            sortSiblingQueue(items, QueueSortPreference(MediaSortField.NATURAL_DIGITS, SortDirection.DESC)).map { it.id },
+        )
+        assertEquals(
+            "默认名称排序保持旧行为",
+            listOf(1L, 2L, 3L, 4L),
+            sortSiblingQueue(items, QueueSortPreference(MediaSortField.NAME, SortDirection.ASC)).map { it.id },
+        )
+        val folderItem = item(3L, "第二集.mp4").copy(parentPath = "Season 1/")
+        val preference = QueueSortPreference(MediaSortField.NATURAL_DIGITS, SortDirection.DESC)
+        val folderKey = QueueOrderIdentity.folder(
+            QueueOrderFolderScope(
+                folderId = 1L,
+                relativePath = "Season 1",
+                searchQuery = "",
+                searchRecursive = false,
+                playbackFilter = "ALL",
+                mediaTypeFilter = "ALL",
+                onlyFavorites = false,
+                selectedTagId = null,
+                sortField = MediaSortField.NATURAL_DIGITS.name,
+                sortDirection = SortDirection.DESC.name,
+            ),
+        )
+        assertEquals(
+            "继续播放入口还原的目录队列标识与目录页同一排序下一致",
+            folderKey,
+            QueueOrderIdentity.siblingFolderQueueKey(folderItem, preference),
+        )
     }
 
     @Test

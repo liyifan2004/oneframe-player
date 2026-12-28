@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（CoroutineScope/SupervisorJob/flow.first）、kotlinx.coroutines.test（UnconfinedTestDispatcher/runTest）、主源码 PlayerViewModel/PlaybackQueueHandoff/QueueOrderStorage/QueueOrderIdentity/ExternalMediaHandoff/PlayerExternalMediaProvenance/PlaybackSessionHolder、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）、testing（FakeImportedFolderDao/FakeMediaItemDao/FakeTagDao/MainDispatcherRule/cancelAndJoinScope/cancelViewModelScopeAndJoin/makeMediaItem）
-[OUTPUT]: 导出 QueueOrderPersistenceTest（手动拖动立即持久化并跨 ViewModel/进程重启保留、来源保存顺序应用且新条目追加末尾缺失条目丢弃、显式恢复自动排序才重置并清除保存顺序、默认顺序队列未保存顺序时不受其他队列影响、回退兄弟队列按文件夹与媒体类型标识持久化顺序 5 个用例）
+[OUTPUT]: 导出 QueueOrderPersistenceTest（手动拖动立即持久化并跨 ViewModel/进程重启保留、来源保存顺序应用且新条目追加末尾缺失条目丢弃、显式恢复自动排序才重置并清除保存顺序、默认顺序队列未保存顺序时不受其他队列影响、回退兄弟队列按文件夹与媒体类型标识持久化顺序、继续播放入口沿用目录排序偏好且与目录入口双向共享手动顺序、清空队列仅保留当前条目并清除保存顺序与随机播放 9 个用例）
 [POS]: test/ui/player 的 F-35 队列手动顺序持久化集成单测；以真实 MediaRepository 与 PlayerViewModel 驱动队列交接、拖动、重置与重新进入流程，注入内存队列顺序存储模拟 SharedPreferences 跨进程重启。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,7 +10,9 @@ package com.liyifan.oneframe.ui.player
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
@@ -84,8 +86,18 @@ class QueueOrderPersistenceTest {
         val externalScope: CoroutineScope,
     )
 
-    private fun fixture(testScheduler: kotlinx.coroutines.test.TestCoroutineScheduler): Fixture {
-        val mediaDao = FakeMediaItemDao(initial = items())
+    private fun chineseItems(): List<MediaItemEntity> = listOf(
+        makeMediaItem(id = 1L, folderId = 1L, title = "第一集", fileName = "第一集.mp4", mediaType = MediaType.VIDEO, relativePath = "第一集.mp4", parentPath = "", durationMs = 60_000L),
+        makeMediaItem(id = 2L, folderId = 1L, title = "第三集", fileName = "第三集.mp4", mediaType = MediaType.VIDEO, relativePath = "第三集.mp4", parentPath = "", durationMs = 60_000L),
+        makeMediaItem(id = 3L, folderId = 1L, title = "第二集", fileName = "第二集.mp4", mediaType = MediaType.VIDEO, relativePath = "第二集.mp4", parentPath = "", durationMs = 60_000L),
+        makeMediaItem(id = 4L, folderId = 1L, title = "第十集", fileName = "第十集.mp4", mediaType = MediaType.VIDEO, relativePath = "第十集.mp4", parentPath = "", durationMs = 60_000L),
+    )
+
+    private fun fixture(
+        testScheduler: kotlinx.coroutines.test.TestCoroutineScheduler,
+        initialItems: List<MediaItemEntity> = items(),
+    ): Fixture {
+        val mediaDao = FakeMediaItemDao(initial = initialItems)
         val folderDao = FakeImportedFolderDao(
             initial = listOf(
                 ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 1L),
@@ -107,9 +119,10 @@ class QueueOrderPersistenceTest {
 
     private suspend fun TestScope.withFixture(
         queueOrderStorage: QueueOrderStorage,
+        initialItems: List<MediaItemEntity> = items(),
         block: suspend TestScope.(Fixture, QueueOrderStorage) -> Unit,
     ) {
-        val created = fixture(testScheduler)
+        val created = fixture(testScheduler, initialItems)
         try {
             block(created, queueOrderStorage)
         } finally {
@@ -304,6 +317,139 @@ class QueueOrderPersistenceTest {
                 assertTrue(state.queueOrderIsManual)
             } finally {
                 reentered.cancelViewModelScopeAndJoin()
+            }
+        }
+    }
+
+    @Test
+    fun continue_playing_entry_uses_persisted_folder_sort_preference() = runTest(mainDispatcherRule.testDispatcher) {
+        val storage = InMemoryQueueOrderStorage()
+        val preference = QueueSortPreference(MediaSortField.NATURAL_DIGITS, SortDirection.ASC)
+        withFixture(storage, initialItems = chineseItems()) { fixture, orderStorage ->
+            val viewModel = PlayerViewModel(
+                repository = fixture.repository,
+                mediaId = 1L,
+                queueOrderStorage = orderStorage,
+                queueSortPreferenceProvider = { preference },
+            )
+            try {
+                val loaded = viewModel.awaitLoaded()
+                assertEquals(
+                    "继续播放入口按持久化自然排序（数字）排列，不回落名称排序",
+                    listOf(1L, 3L, 2L, 4L),
+                    loaded.siblings.map { it.id },
+                )
+            } finally {
+                viewModel.cancelViewModelScopeAndJoin()
+            }
+        }
+    }
+
+    @Test
+    fun manual_order_from_folder_entry_loads_in_continue_playing() = runTest(mainDispatcherRule.testDispatcher) {
+        val storage = InMemoryQueueOrderStorage()
+        val preference = QueueSortPreference(MediaSortField.NATURAL_DIGITS, SortDirection.ASC)
+        val folderKey = QueueOrderIdentity.siblingFolderQueueKey(chineseItems().first(), preference)
+        val naturalOrderIds = listOf(1L, 3L, 2L, 4L)
+        withFixture(storage, initialItems = chineseItems()) { fixture, orderStorage ->
+            PlaybackQueueHandoff.set(naturalOrderIds, initialMediaId = 1L, queueKey = folderKey)
+            val folderEntry = PlayerViewModel(
+                repository = fixture.repository,
+                mediaId = 1L,
+                queueOrderStorage = orderStorage,
+                queueSortPreferenceProvider = { preference },
+            )
+            try {
+                folderEntry.awaitLoaded()
+                folderEntry.moveQueueIndex(fromIndex = 2, toIndex = 0)
+                assertEquals("目录入口手动排序写入目录队列标识", listOf(2L, 1L, 3L, 4L), orderStorage.load(folderKey))
+            } finally {
+                folderEntry.cancelViewModelScopeAndJoin()
+            }
+
+            val continueEntry = PlayerViewModel(
+                repository = fixture.repository,
+                mediaId = 1L,
+                queueOrderStorage = orderStorage,
+                queueSortPreferenceProvider = { preference },
+            )
+            try {
+                val loaded = continueEntry.awaitLoaded()
+                assertEquals("继续播放入口读取目录入口保存的手动顺序", listOf(2L, 1L, 3L, 4L), loaded.siblings.map { it.id })
+                assertTrue("继续播放入口识别为手动排序", loaded.queueOrderIsManual)
+            } finally {
+                continueEntry.cancelViewModelScopeAndJoin()
+            }
+        }
+    }
+
+    @Test
+    fun manual_order_from_continue_playing_loads_in_folder_entry() = runTest(mainDispatcherRule.testDispatcher) {
+        val storage = InMemoryQueueOrderStorage()
+        val preference = QueueSortPreference(MediaSortField.NATURAL_DIGITS, SortDirection.ASC)
+        val folderKey = QueueOrderIdentity.siblingFolderQueueKey(chineseItems().first(), preference)
+        val siblingKey = QueueOrderIdentity.sibling(folderId = 1L, parentPath = "", mediaType = MediaType.VIDEO.name)
+        val naturalOrderIds = listOf(1L, 3L, 2L, 4L)
+        withFixture(storage, initialItems = chineseItems()) { fixture, orderStorage ->
+            val continueEntry = PlayerViewModel(
+                repository = fixture.repository,
+                mediaId = 1L,
+                queueOrderStorage = orderStorage,
+                queueSortPreferenceProvider = { preference },
+            )
+            try {
+                continueEntry.awaitLoaded()
+                continueEntry.moveQueueIndex(fromIndex = 0, toIndex = 3)
+                assertEquals("继续播放入口手动排序同步写入目录队列标识", listOf(3L, 2L, 4L, 1L), orderStorage.load(folderKey))
+                assertEquals("继续播放入口手动排序同步写入兄弟队列标识", listOf(3L, 2L, 4L, 1L), orderStorage.load(siblingKey))
+            } finally {
+                continueEntry.cancelViewModelScopeAndJoin()
+            }
+
+            PlaybackQueueHandoff.set(naturalOrderIds, initialMediaId = 1L, queueKey = folderKey)
+            val folderReentry = PlayerViewModel(
+                repository = fixture.repository,
+                mediaId = 1L,
+                queueOrderStorage = orderStorage,
+                queueSortPreferenceProvider = { preference },
+            )
+            try {
+                val loaded = folderReentry.awaitLoaded()
+                assertEquals("目录再次进入读取继续播放入口保存的手动顺序", listOf(3L, 2L, 4L, 1L), loaded.siblings.map { it.id })
+            } finally {
+                folderReentry.cancelViewModelScopeAndJoin()
+            }
+        }
+    }
+
+    @Test
+    fun clear_queue_keeps_current_item_clears_saved_order_and_disables_shuffle() = runTest(mainDispatcherRule.testDispatcher) {
+        val storage = InMemoryQueueOrderStorage()
+        val queueKey = "folder:clear"
+        withFixture(storage) { fixture, orderStorage ->
+            PlaybackQueueHandoff.set(listOf(1L, 2L, 3L, 4L), initialMediaId = 2L, queueKey = queueKey)
+            val viewModel = PlayerViewModel(
+                repository = fixture.repository,
+                mediaId = 2L,
+                queueOrderStorage = orderStorage,
+            )
+            try {
+                viewModel.awaitLoaded()
+                viewModel.moveQueueIndex(fromIndex = 0, toIndex = 2)
+                assertEquals(listOf(2L, 3L, 1L, 4L), viewModel.uiState.value.siblings.map { it.id })
+                viewModel.setShuffle(true)
+                viewModel.removeQueueIndex(index = viewModel.uiState.value.siblings.indexOfFirst { it.id != 2L })
+                viewModel.clearQueue()
+                val state = viewModel.uiState.value
+                assertEquals("清空后仅保留当前播放条目", listOf(2L), state.siblings.map { it.id })
+                assertEquals(0, state.currentIndex)
+                assertEquals(2L, state.item?.id)
+                assertFalse("清空后关闭随机播放", state.shuffleEnabled)
+                assertFalse("清空后不再标记手动排序", state.queueOrderIsManual)
+                assertNull("清空后清除撤销移除记录", state.undoQueueRemoval)
+                assertNull("清空后清除已保存手动顺序", orderStorage.load(queueKey))
+            } finally {
+                viewModel.cancelViewModelScopeAndJoin()
             }
         }
     }

@@ -204,6 +204,14 @@
     <string name="player_queue_undo_remove_state">Restores the most recently removed item to its original queue position</string>
     <string name="player_queue_restore_auto_order">Restore automatic order</string>
     <string name="player_queue_restore_auto_order_state">Clears the manual order and restores the source default order</string>
+    <string name="player_queue_clear_action">Clear queue</string>
+    <string name="player_queue_clear_confirm_title">Clear queue?</string>
+    <plurals name="player_queue_clear_confirm_message_format">
+        <item quantity="one">This removes %1$d queued item other than the current one. Current playback continues.</item>
+        <item quantity="other">This removes %1$d queued items other than the current one. Current playback continues.</item>
+    </plurals>
+    <string name="player_queue_clear_confirm_action">Clear</string>
+    <string name="player_queue_clear_cancel">Cancel</string>
     <string name="player_ab_repeat_title">A-B loop</string>
     <string name="player_ab_repeat_description">Loops between points A and B after you set them</string>
     <string name="player_ab_point_a_label">Point A %1$s</string>

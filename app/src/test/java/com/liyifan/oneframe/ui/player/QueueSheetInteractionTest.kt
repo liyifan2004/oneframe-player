@@ -76,12 +76,17 @@ class QueueSheetInteractionTest {
         addedAt = 0L,
     )
 
+    private data class QueueContentCallbacks(
+        val onResetQueueOrder: () -> Unit = {},
+        val onGoToLibrary: () -> Unit = {},
+        val onClearQueue: () -> Unit = {},
+    )
+
     private fun setQueueContent(
         itemCount: Int,
         currentMediaId: Long = 1L,
         canResetQueueOrder: Boolean = false,
-        onResetQueueOrder: () -> Unit = {},
-        onGoToLibrary: () -> Unit = {},
+        callbacks: QueueContentCallbacks = QueueContentCallbacks(),
     ) {
         val items = (1..itemCount).map { index -> queueItem(index.toLong(), "第 $index 集") }
         composeRule.setContent {
@@ -97,9 +102,10 @@ class QueueSheetInteractionTest {
                             onRepeatModeChange = {},
                             onSelectIndex = {},
                             canResetQueueOrder = canResetQueueOrder,
-                            onResetQueueOrder = onResetQueueOrder,
+                            onResetQueueOrder = callbacks.onResetQueueOrder,
                             onClose = { dismissed += 1 },
-                            onGoToLibrary = onGoToLibrary,
+                            onGoToLibrary = callbacks.onGoToLibrary,
+                            onClearQueue = callbacks.onClearQueue,
                         )
                     }
                 }
@@ -184,7 +190,7 @@ class QueueSheetInteractionTest {
     @Test
     fun empty_queue_go_to_library_action_invokes_callback() {
         var goToLibraryCount = 0
-        setQueueContent(itemCount = 0, onGoToLibrary = { goToLibraryCount += 1 })
+        setQueueContent(itemCount = 0, callbacks = QueueContentCallbacks(onGoToLibrary = { goToLibraryCount += 1 }))
         val label = ApplicationProvider.getApplicationContext<Application>()
             .getString(R.string.player_queue_empty_go_library)
         composeRule.onNodeWithText(label).assertExists().performClick()
@@ -206,13 +212,46 @@ class QueueSheetInteractionTest {
         setQueueContent(
             itemCount = 3,
             canResetQueueOrder = true,
-            onResetQueueOrder = { resetCount += 1 },
+            callbacks = QueueContentCallbacks(onResetQueueOrder = { resetCount += 1 }),
         )
         val label = ApplicationProvider.getApplicationContext<Application>()
             .getString(R.string.player_queue_restore_auto_order)
         composeRule.onNodeWithText(label).assertExists().performClick()
         composeRule.waitForIdle()
         assertEquals("点击恢复自动排序调用重置回调", 1, resetCount)
+    }
+
+    @Test
+    fun clear_queue_action_confirms_before_invoking_callback() {
+        var clearCount = 0
+        setQueueContent(itemCount = 4, callbacks = QueueContentCallbacks(onClearQueue = { clearCount += 1 }))
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val triggerLabel = context.getString(R.string.player_queue_clear_action)
+        composeRule.onNodeWithText(triggerLabel).assertExists().performClick()
+        composeRule.waitForIdle()
+        assertEquals("点击清空队列先弹出确认弹层，不立即清空", 0, clearCount)
+        val confirmLabel = context.getString(R.string.player_queue_clear_confirm_action)
+        composeRule.onNodeWithText(confirmLabel).assertExists().performClick()
+        composeRule.waitForIdle()
+        assertEquals("确认清空后调用清空回调一次", 1, clearCount)
+    }
+
+    @Test
+    fun clear_queue_action_is_hidden_for_single_item_queue() {
+        setQueueContent(itemCount = 1)
+        val triggerLabel = ApplicationProvider.getApplicationContext<Application>()
+            .getString(R.string.player_queue_clear_action)
+        composeRule.onNodeWithText(triggerLabel).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w800dp-h400dp-land-xhdpi")
+    fun landscape_compact_top_hides_mode_summary_row() {
+        setQueueContent(itemCount = 4)
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        composeRule.onNodeWithText(context.getString(R.string.player_queue_section_list)).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.player_queue_section_mode)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.player_repeat_all)).assertExists()
     }
 
     @OptIn(ExperimentalMaterial3Api::class)

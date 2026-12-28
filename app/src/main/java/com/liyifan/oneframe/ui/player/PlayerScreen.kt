@@ -1055,6 +1055,7 @@ internal fun PlayerScreen(
         onRemoveQueueIndex = viewModel::removeQueueIndex,
         onMoveQueueIndex = viewModel::moveQueueIndex,
         onResetQueueOrder = viewModel::resetQueueOrder,
+        onClearQueue = viewModel::clearQueue,
         onUndoQueueRemove = viewModel::undoQueueRemoval,
         onGoToLibrary = { actions.onBack() },
         isRecording = screenRecording.isRecording.value,

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 ButtonDefaults/Icon/MaterialTheme/Text、foundation.layout（Column/PaddingValues/Row/Spacer/height/fillMaxWidth/heightIn/padding/size/width）、runtime.Composable、ui（Alignment、Modifier、graphics.vector.ImageVector、res.stringResource、semantics（contentDescription、heading、semantics））、ui.components（AppFocusIconButton、AppTextButton）与 ui.theme（AppIconSize、AppIcons、AppComponentTokens、AppSpacing、AppTextStyles、Spacing、appColors、appDesignPalette）与 R.string.components_dismiss 资源
-[OUTPUT]: 导出 internal 的共享面板固定头部 PlayerSheetHeader（标题 + 可选说明副标题 + 可选行尾插槽 + 48dp 触控 20dp textTertiary 关闭 ×，标题带 heading 语义与关闭可访问名称；头部下方附内缩 20dp 的 hairline 分隔线隔离滚动内容）与共享滚动区顶部渐隐容器 PlayerSheetScrollTopFade 与可复用文本操作按钮 SheetTextAction（可选 modifier 与 leadingIcon；48dp 最小触达高度，禁用态使用三级文字色，复用 AppTextButton 统一焦点环与内置 ripple，图标仅装饰不重复朗读）
-[POS]: ui/player 弹层集合的共享基础组件。PlayerSheetHeader 固定在各播放器面板滚动区之外，由播放设置、音轨与字幕、音量、定时停止、倍速与播放队列面板统一复用，滚动只作用于内容区；PlayerSheetScrollTopFade 为固定头部下方滚动区提供 12dp surface 顶部渐隐；SheetTextAction 被 PlayerSettingsSpeedSection、VolumeSheets、BrightnessTimerSheets、TrackSelectionSheet 与 QueueSheet 引用，继续统一各弹层底部文本按钮与队列撤销按钮的排版、可选前置图标、圆角点击态与禁用配色（复用 AppTextButton 默认 accent 字、label 字阶与按压反馈，不再覆盖文字色或字阶），不再维护自定义 indication=null、裸 TextButton 与局部圆角常量。
+[INPUT]: 依赖 Compose Material3 ButtonDefaults/Icon/MaterialTheme/Text、foundation.layout（Column/PaddingValues/Row/Spacer/height/fillMaxWidth/heightIn/padding/size/width）、runtime.Composable、ui（Alignment、Modifier、graphics.vector.ImageVector、res.stringResource、text.style.TextOverflow、semantics（contentDescription、heading、semantics））、ui.components（AppFocusIconButton、AppTextButton）与 ui.theme（AppIconSize、AppIcons、AppComponentTokens、AppSpacing、AppTextStyles、Spacing、appColors、appDesignPalette）与 R.string.components_dismiss 资源
+[OUTPUT]: 导出 internal 的共享面板固定头部 PlayerSheetHeader（标题 + 可选说明副标题 + 可选行尾插槽 + 48dp 触控 20dp textTertiary 关闭 ×，标题带 heading 语义与关闭可访问名称；头部下方附内缩 20dp 的 hairline 分隔线隔离滚动内容）、横屏队列单行紧凑头部 PlayerSheetCompactHeader（标题与说明同行）与共享滚动区顶部渐隐容器 PlayerSheetScrollTopFade 与可复用文本操作按钮 SheetTextAction（可选 modifier 与 leadingIcon；48dp 最小触达高度，禁用态使用三级文字色，复用 AppTextButton 统一焦点环与内置 ripple，图标仅装饰不重复朗读）
+[POS]: ui/player 弹层集合的共享基础组件。PlayerSheetHeader 固定在各播放器面板滚动区之外，由播放设置、音轨与字幕、音量、定时停止、倍速与播放队列面板统一复用，滚动只作用于内容区；PlayerSheetCompactHeader 供横屏队列弹层将标题与数量同行单行展示；PlayerSheetScrollTopFade 为固定头部下方滚动区提供 12dp surface 顶部渐隐；SheetTextAction 被 PlayerSettingsSpeedSection、VolumeSheets、BrightnessTimerSheets、TrackSelectionSheet 与 QueueSheet 引用，继续统一各弹层底部文本按钮与队列撤销按钮的排版、可选前置图标、圆角点击态与禁用配色（复用 AppTextButton 默认 accent 字、label 字阶与按压反馈，不再覆盖文字色或字阶），不再维护自定义 indication=null、裸 TextButton 与局部圆角常量。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppTextButton
@@ -159,5 +160,68 @@ internal fun SheetTextAction(
             Spacer(Modifier.width(Spacing.s4))
         }
         Text(text = text)
+    }
+}
+
+/** 横屏队列等紧凑面板单行头部：标题与说明副标题同行居中对齐，右侧关闭 × 与共享头部同规格，下方附内缩 hairline 分隔线。 */
+@Composable
+internal fun PlayerSheetCompactHeader(
+    title: String,
+    subtitle: String,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val closeLabel = stringResource(R.string.components_dismiss)
+    val palette = appDesignPalette
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = AppSpacing.sheetHorizontal,
+                    end = AppSpacing.sheetHorizontal,
+                    top = Spacing.s4,
+                    bottom = Spacing.s4,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = AppTextStyles.title,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            Spacer(Modifier.width(AppSpacing.controlGap))
+            Text(
+                text = subtitle,
+                style = AppTextStyles.caption,
+                color = palette.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            AppFocusIconButton(
+                onClick = onClose,
+                modifier = Modifier.semantics { contentDescription = closeLabel },
+                focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
+                tooltip = closeLabel,
+            ) {
+                Icon(
+                    imageVector = AppIcons.Close,
+                    contentDescription = null,
+                    tint = palette.textTertiary,
+                    modifier = Modifier.size(AppIconSize.s20),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppSpacing.sheetHorizontal)
+                .height(AppComponentTokens.HairlineWidth)
+                .background(palette.borderHairline),
+        )
     }
 }

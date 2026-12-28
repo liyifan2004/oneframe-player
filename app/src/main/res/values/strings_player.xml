@@ -204,6 +204,14 @@
     <string name="player_queue_undo_remove_state">将最近移除的条目恢复到原队列位置</string>
     <string name="player_queue_restore_auto_order">恢复自动排序</string>
     <string name="player_queue_restore_auto_order_state">清除手动排序并恢复来源默认顺序</string>
+    <string name="player_queue_clear_action">清空队列</string>
+    <string name="player_queue_clear_confirm_title">清空队列？</string>
+    <plurals name="player_queue_clear_confirm_message_format">
+        <item quantity="one">将移除除当前播放外的 %1$d 个队列条目，当前播放不会中断。</item>
+        <item quantity="other">将移除除当前播放外的 %1$d 个队列条目，当前播放不会中断。</item>
+    </plurals>
+    <string name="player_queue_clear_confirm_action">清空</string>
+    <string name="player_queue_clear_cancel">取消</string>
     <string name="player_ab_repeat_title">A-B 循环</string>
     <string name="player_ab_repeat_description">选择片段后将循环播放 A 到 B 之间内容</string>
     <string name="player_ab_point_a_label">A 点 %1$s</string>
