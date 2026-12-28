@@ -203,11 +203,15 @@ class PlayerRound22StructureTest {
                 hudPill.contains("if (hud.mirrorInRtl) seekIconScaleX(isRtl) else 1f"),
         )
         val gesture = source("ui/player/PlayerGestureHost.kt")
+        val dragSeekMove = gesture
+            .substringAfter("private fun handleDragSeekMove(")
+            .substringBefore("private fun handleVerticalAdjustStart(")
         assertTrue(
-            "手势横滑进度 HUD 标记 mirrorInRtl 使用方向性图标镜像",
-            gesture.contains("mirrorInRtl = true") &&
-                gesture.contains("AppIcons.FastForward") &&
-                gesture.contains("AppIcons.FastRewind"),
+            "手势横滑进度不再弹居中 HUD（进度信息由进度条气泡承载），RTL 下位移方向需反向",
+            !gesture.contains("mirrorInRtl = true") &&
+                !dragSeekMove.contains("showHud(") &&
+                !dragSeekMove.contains("PlayerHud(") &&
+                gesture.contains("logicalDxFraction = if (isRtl) -dxFraction else dxFraction"),
         )
         val actions = source("ui/player/PlayerScreenActions.kt")
         val seekTo = actions

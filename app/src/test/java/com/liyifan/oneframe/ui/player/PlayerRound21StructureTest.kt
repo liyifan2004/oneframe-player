@@ -123,10 +123,12 @@ class PlayerRound21StructureTest {
         )
         val gesture = source("ui/player/PlayerGestureHost.kt")
         val gestureRaw = rawSource("ui/player/PlayerGestureHost.kt")
+        val seekBar = source("ui/components/PlayerSeekBar.kt")
         assertTrue(
-            "手势进度 HUD 经字符串模板拼接",
-            gesture.contains("R.string.player_hud_seek_time_format") &&
-                !gestureRaw.contains("/ \${formatPlaybackTime(ui.durationMs)}"),
+            "手势横滑进度改由进度条拖动时间气泡经 formatPlaybackTime 本地化，不再弹模板拼接的居中 HUD",
+            !gesture.contains("player_hud_seek_time_format") &&
+                !gestureRaw.contains("/ \${formatPlaybackTime(ui.durationMs)}") &&
+                seekBar.contains("formatPlaybackTime(positionMs)"),
         )
         val mediaInfo = source("ui/player/QueueMediaInfoSection.kt")
         val mediaInfoRaw = rawSource("ui/player/QueueMediaInfoSection.kt")

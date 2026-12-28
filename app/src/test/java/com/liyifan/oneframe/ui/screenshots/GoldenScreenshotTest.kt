@@ -106,7 +106,6 @@ import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackState
 import com.liyifan.oneframe.ui.player.PlayerLockOverlay
 import com.liyifan.oneframe.ui.player.PlayerSpeedLockRing
 import com.liyifan.oneframe.ui.player.PlayerSpeedSheetContent
-import com.liyifan.oneframe.ui.player.PlayerTemporarySpeedHud
 import com.liyifan.oneframe.ui.player.PlayerTopBarTransitionState
 import com.liyifan.oneframe.ui.player.SubtitleEncodingOption
 import com.liyifan.oneframe.ui.player.TopBarOverlay
@@ -1119,9 +1118,6 @@ class GoldenScreenshotTest {
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = AppPlayerLayout.recordingIndicatorTop),
-                speedCapsule = {
-                    PlayerTemporarySpeedHud(visible = true, speed = 2f)
-                },
                 lockRing = {
                     PlayerSpeedLockRing(
                         visible = lockInProgress,

@@ -1,13 +1,12 @@
 /*
-[INPUT]: 依赖 Compose foundation（Canvas、layout（Box/BoxWithConstraints/Layout/Row、fillMaxWidth）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment/Modifier、draw.clipToBounds、geometry、graphics.Color/ImageBitmap/TransformOrigin/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Constraints/Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、MediaOverlayTokens、Spacing）、domain（AbRepeatPolicy、AbRepeatState）
-[OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、Modifier.playerChromeProgressHorizontalInset、PlayerUnifiedSeekBar、PlayerUtilityButtonRow、PlayerToolSlotVisual、BottomPortraitTransportSection、BottomTimeAndToolsSection 与 BottomTimeAndToolsStyle
-[POS]: ui/player 的 C 底部层唯一进度条与工具行排版载体；PlayerToolSlotVisual 为底栏工具按钮提供统一 48dp 槽位内居中 40dp 视觉按压框（AppShapeControl 12dp 圆角，按压底色由调用方传入，视频遮罩使用 MediaOverlayTokens.OverlayControlPressed、音频页使用 surfaceSunken），五个工具按钮共用同一视觉框尺寸与圆角且按压框不贴屏幕底边。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerChromeProgressHorizontalInset 以展开分数在常驻圆角安全内缩与展开内容盒内缩之间连续插值，spring 过渡不硬切；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 视觉高、贴底无衬底无描边无端帽、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；进度条绘制不做任何额外左右内缩，轨道左右缘贴合外层内容盒；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；BottomPortraitTransportSection 在 C 层最上方按 PLAYER_PORTRAIT_TRANSPORT_EDGE（Center 居中）对齐内容盒渲染竖屏 B1 传输组且不挂手势屏障；BottomTimeAndToolsSection 把时间按 PLAYER_PORTRAIT_TIME_EDGE 靠左、工具行靠右排成同一行（非 stacked 行间距取 style.inlineGap）或上下两行（stacked 行间 Spacer 取 style.rowGap）；PlayerUnifiedSeekBar 接收 expandedTrackCenterY 驱动展开态轨道中心并经 A-B 标记层同步；PlayerUtilityButtonRow 以固定 48dp 等宽槽位、4dp 簇间距、靠右对齐单行呈现全部工具按钮，取消横向滚动区，放不下时整行等比缩小，绝不换行。
+[INPUT]: 依赖 Compose foundation（Canvas、layout（Box/BoxWithConstraints/Layout/Row、fillMaxWidth）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment/Modifier、draw.clipToBounds、geometry、graphics.Color/ImageBitmap/TransformOrigin/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Constraints/Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、MediaOverlayTokens、Spacing）、domain（AbRepeatPolicy、AbRepeatState）与同包 PlayerGestureProgressBubble、PlayerSeekBarGestureBubble
+[OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、Modifier.playerChromeProgressHorizontalInset、PlayerUnifiedSeekBar、PlayerUtilityButtonRow、PlayerToolSlotVisual、BottomPortraitTransportSection、BottomTimeAndToolsSection 与 BottomTimeAndToolsStyle（底部层显隐规则与手势气泡布局规则在 PlayerGestureProgress.kt）
+[POS]: ui/player 的 C 底部层唯一进度条与工具行排版载体；PlayerToolSlotVisual 为底栏工具按钮提供统一 48dp 槽位内居中 40dp 视觉按压框（AppShapeControl 12dp 圆角，按压底色由调用方传入，视频遮罩使用 MediaOverlayTokens.OverlayControlPressed、音频页使用 surfaceSunken），五个工具按钮共用同一视觉框尺寸与圆角且按压框不贴屏幕底边。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerChromeProgressHorizontalInset 以展开分数在常驻圆角安全内缩与展开内容盒内缩之间连续插值，spring 过渡不硬切；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 视觉高、贴底无衬底无描边无端帽、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；进度条绘制不做任何额外左右内缩，轨道左右缘贴合外层内容盒；PlayerUnifiedSeekBar 在进度条当前进度位置调用 PlayerSeekBarGestureBubble 叠加手势气泡（倍速/位移累计，气泡中心对齐进度并夹取在轨道内，垂直位于轨道顶上方 8dp，RTL 镜像物理分数），气泡不新增衬底/描边/端帽；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；BottomPortraitTransportSection 在 C 层最上方按 PLAYER_PORTRAIT_TRANSPORT_EDGE（Center 居中）对齐内容盒渲染竖屏 B1 传输组且不挂手势屏障；BottomTimeAndToolsSection 把时间按 PLAYER_PORTRAIT_TIME_EDGE 靠左、工具行靠右排成同一行（非 stacked 行间距取 style.inlineGap）或上下两行（stacked 行间 Spacer 取 style.rowGap）；PlayerUnifiedSeekBar 接收 expandedTrackCenterY 驱动展开态轨道中心并经 A-B 标记层同步；PlayerUtilityButtonRow 以固定 48dp 等宽槽位、4dp 簇间距、靠右对齐单行呈现全部工具按钮，取消横向滚动区，放不下时整行等比缩小，绝不换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,8 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
@@ -36,22 +33,17 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.ui.components.AppShapeControl
 import com.liyifan.oneframe.ui.components.LocalSeekBarExpansion
 import com.liyifan.oneframe.ui.components.PlayerSeekBar
 import com.liyifan.oneframe.ui.components.SeekBarExpansionState
-import com.liyifan.oneframe.ui.components.seekBarTrackCenterY
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
-import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.lerp as lerpDp
@@ -173,6 +165,7 @@ internal fun Modifier.playerChromeProgressHorizontalInset(
  * 同一个 PlayerSeekBar 与 A-B 标记层在常驻细条（2dp 视觉高、槽位 2dp 贴底、无衬底无描边无端帽）
  * 与完整进度条（48dp 槽位）之间插值槽位高度、轨道高度、位置与滑块半径；两态同色（accent 填充 + 中性灰轨道）。
  * 轨道左右缘与外层内容盒左右缘完全重合，不做额外绘制内缩。
+ * 可选 gestureBubble 在进度条当前进度位置绘制手势气泡（不新增衬底、描边或端帽）。
  */
 @Composable
 internal fun PlayerUnifiedSeekBar(
@@ -194,8 +187,16 @@ internal fun PlayerUnifiedSeekBar(
     abRepeatEnabled: Boolean,
     markerColor: Color,
     expandedTrackCenterY: Dp = AppPlayerLayout.seekBarCenterY,
+    gestureBubble: PlayerGestureProgressBubble? = null,
 ) {
+    val totalPositionMs = positionMs()
+    val totalBufferedPositionMs = bufferedPositionMs()
     val totalDurationMs = durationMs()
+    val barFraction = if (totalDurationMs > 0L) {
+        (totalPositionMs.toFloat() / totalDurationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
     val onSeekBarPositioned = LocalPlayerBottomChromeState.current?.onSeekBarPositioned
     val expansionState = remember(expansion, expanded, expandedTrackCenterY) {
         SeekBarExpansionState(
@@ -208,27 +209,12 @@ internal fun PlayerUnifiedSeekBar(
         modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { coordinates -> onSeekBarPositioned?.invoke(coordinates.positionInRoot().y) }
-            .layout { measurable, constraints ->
-                if (!constraints.hasBoundedWidth) {
-                    val placeable = measurable.measure(constraints)
-                    layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
-                } else {
-                    val fraction = expansion.value.coerceIn(0f, 1f)
-                    val slotHeight = lerpDp(
-                        AppComponentTokens.ProgressCollapsedSlotHeight,
-                        AppComponentTokens.TouchTarget,
-                        fraction,
-                    ).roundToPx()
-                    val width = constraints.maxWidth
-                    val placeable = measurable.measure(Constraints.fixed(width, slotHeight))
-                    layout(width, slotHeight) { placeable.placeRelative(0, 0) }
-                }
-            },
+            .playerSeekBarSlotLayout(expansion),
     ) {
         CompositionLocalProvider(LocalSeekBarExpansion provides expansionState) {
             PlayerSeekBar(
-                positionMs = positionMs(),
-                bufferedPositionMs = bufferedPositionMs(),
+                positionMs = totalPositionMs,
+                bufferedPositionMs = totalBufferedPositionMs,
                 durationMs = totalDurationMs,
                 isScrubbing = isScrubbing,
                 onScrubStart = onScrubStart,
@@ -250,56 +236,15 @@ internal fun PlayerUnifiedSeekBar(
                 modifier = Modifier.matchParentSize(),
             )
         }
-    }
-}
-
-@Composable
-private fun AbRepeatMarkerOverlay(
-    state: AbRepeatState,
-    durationMs: Long,
-    markerColor: Color,
-    expansion: State<Float>,
-    modifier: Modifier = Modifier,
-) {
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val density = LocalDensity.current
-    val expandedTrackCenterY = LocalSeekBarExpansion.current?.expandedTrackCenterY ?: AppPlayerLayout.seekBarCenterY
-    Canvas(modifier = modifier) {
-        val width = size.width
-        if (width <= 0f || durationMs <= 0L) return@Canvas
-        val aMs = state.aMs ?: return@Canvas
-        val bMs = state.bMs ?: return@Canvas
-        val fraction = expansion.value.coerceIn(0f, 1f)
-        if (fraction <= 0f) return@Canvas
-        val aFraction = (aMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-        val bFraction = (bMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-        fun xFor(value: Float): Float = if (isRtl) width * (1f - value) else width * value
-        val xA = xFor(aFraction)
-        val xB = xFor(bFraction)
-        val left = minOf(xA, xB)
-        val right = maxOf(xA, xB)
-        val centerY = with(density) { seekBarTrackCenterY(fraction, expandedTrackCenterY).toPx() }
-        val trackHalf = with(density) { AppPlayerLayout.abTrackHalfHeight.toPx() } * fraction
-        val markerHalf = with(density) { AppPlayerLayout.abMarkerHalfSize.toPx() } * fraction
-        val markerHalfWidth = with(density) { AppPlayerLayout.abMarkerHalfWidth.toPx() }
-        drawRect(
-            color = MediaOverlayTokens.abLoopHighlight(markerColor),
-            topLeft = Offset(left, centerY - trackHalf),
-            size = Size((right - left).coerceAtLeast(0f), trackHalf * 2f),
-            alpha = fraction,
-        )
-        drawRect(
-            color = markerColor,
-            topLeft = Offset(xA - markerHalfWidth, centerY - markerHalf),
-            size = Size(markerHalfWidth * 2f, markerHalf * 2f),
-            alpha = fraction,
-        )
-        drawRect(
-            color = markerColor,
-            topLeft = Offset(xB - markerHalfWidth, centerY - markerHalf),
-            size = Size(markerHalfWidth * 2f, markerHalf * 2f),
-            alpha = fraction,
-        )
+        if (gestureBubble != null) {
+            PlayerSeekBarGestureBubble(
+                barFraction = barFraction,
+                expansion = expansion,
+                expandedTrackCenterY = expandedTrackCenterY,
+                gestureBubble = gestureBubble,
+                modifier = Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft),
+            )
+        }
     }
 }
 

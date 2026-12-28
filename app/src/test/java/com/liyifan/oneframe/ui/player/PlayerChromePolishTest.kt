@@ -178,12 +178,14 @@ class PlayerChromePolishTest {
         )
         assertEquals(AppPlayerLayout.seekBarCenterY, seekBarTrackCenterY(1f))
         val chrome = source("ui/player/PlayerBottomChrome.kt")
+        val overlay = source("ui/player/PlayerSeekBarOverlay.kt")
         assertTrue(
-            "PlayerUnifiedSeekBar 以常驻槽位到 TouchTarget 的插值驱动槽位高度，展开态只取 TouchTarget",
-            chrome.contains("lerpDp(") &&
-                chrome.contains("AppComponentTokens.ProgressCollapsedSlotHeight") &&
-                chrome.contains("AppComponentTokens.TouchTarget") &&
-                chrome.contains("expansion.value.coerceIn(0f, 1f)"),
+            "PlayerUnifiedSeekBar 经 playerSeekBarSlotLayout 以常驻槽位到 TouchTarget 的插值驱动槽位高度，展开态只取 TouchTarget",
+            chrome.contains(".playerSeekBarSlotLayout(expansion)") &&
+                overlay.contains("lerpDp(") &&
+                overlay.contains("AppComponentTokens.ProgressCollapsedSlotHeight") &&
+                overlay.contains("AppComponentTokens.TouchTarget") &&
+                overlay.contains("expansion.value.coerceIn(0f, 1f)"),
         )
     }
 
