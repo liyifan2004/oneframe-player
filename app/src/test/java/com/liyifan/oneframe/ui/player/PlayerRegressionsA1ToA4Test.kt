@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Compose foundation（Box、fillMaxSize、width、background）、runtime（getValue/mutableFloatStateOf/mutableStateOf/setValue）、ui（Alignment、Modifier、graphics.Color、unit.dp）、Compose UI Test（createComposeRule、onAllNodesWithText、onNodeWithContentDescription、onNodeWithText、getUnclippedBoundsInRoot、assertExists）、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、domain（MediaType、VolumeGainPolicy）、testing（DebugVariantComposeUiRule、makeMediaItem）、ui.player（TopBarOverlay、PlayerTopBarTransitionState、LocalPlayerTopBarTransition、PlayerBottomControlsLive、PLAYER_LOCK_ICON_SIZE、PLAYER_UTILITY_ICON_SIZE、resolveSeekBarCornerTreatment、resolveSeekBarEndInset、playerUtilityButtonDescription、PlayerChromeOrientation、playerChromeMetrics）与 ui.theme（MediaOverlayTokens、Spacing）
-[OUTPUT]: 导出 PlayerRegressionsA1ToA4Test（竖屏 320/360/400dp × 1.0/1.5/2.0 字号底栏工具行恒为单行且音量仅图标、常驻与呼出标题顶部位置一致、锁定图标按光学尺寸渲染、常驻进度条两端内缩安全区纯规则，4 个用例，含常驻收起态 A1 按钮退出无障碍树回归）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Compose foundation（Box、fillMaxSize、width）、runtime（getValue/mutableFloatStateOf/mutableStateOf/setValue）、ui（Alignment、Modifier、unit.dp）、Compose UI Test（createComposeRule、onAllNodesWithText、onAllNodesWithContentDescription、onNodeWithContentDescription、onNodeWithText、getUnclippedBoundsInRoot、assertExists）、OneFrameTheme、AppAppearance/AppThemeMode/AppAccentId、domain（MediaType、VolumeGainPolicy）、testing（DebugVariantComposeUiRule、makeMediaItem）、ui.player（TopBarOverlay、PlayerTopBarTransitionState、LocalPlayerTopBarTransition、PlayerBottomControlsLive、PLAYER_LOCK_ICON_SIZE、PLAYER_UTILITY_ICON_SIZE、playerUtilityButtonDescription、PlayerChromeOrientation、playerChromeMetrics、resolvePlayerChromeInsets、PlayerChromeSystemInsets）与 ui.theme（Spacing）与 testing.KotlinSourceScanner
+[OUTPUT]: 导出 PlayerRegressionsA1ToA4Test（竖屏 320/360/400dp × 1.0/1.5/2.0 字号底栏工具行恒为单行且音量仅图标、顶栏标题固定在 A1 下方不随呼出分数位移或缩小、锁定图标按光学尺寸渲染、进度条轨道横跨内容盒且无额外内缩，4 个用例，含收起态 A1 按钮退出无障碍树回归）
 [POS]: test/ui/player 的 A1–A4 播放器回归门禁测试，经真实 Compose 渲染测距并校验纯规则，防止底栏换行、标题上下跳动、进度条出屏与锁定图标偏大复发。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -33,6 +33,7 @@ import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
+import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.testing.makeMediaItem
 import com.liyifan.oneframe.ui.formatPlaybackSpeed
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
@@ -44,6 +45,7 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 
 private val BOTTOM_ROW_PORTRAIT_WIDTHS: List<Float> = listOf(320f, 360f, 400f)
 private val BOTTOM_ROW_FONT_SCALES: List<Float> = listOf(1f, 1.5f, 2f)
@@ -148,7 +150,7 @@ class PlayerRegressionsA1ToA4Test {
     }
 
     @Test
-    fun titleStaysAtTopSafeAreaInBothPersistentAndExpandedStates() {
+    fun titleStaysFixedBelowActionRowAndFadesWithControlsWithoutMovingOrShrinking() {
         val item = makeMediaItem(
             id = 5L,
             folderId = 1L,
@@ -161,7 +163,6 @@ class PlayerRegressionsA1ToA4Test {
             positionMs = 754_000L,
             uri = "content://sample/5",
         )
-        var expansionFraction by mutableFloatStateOf(0f)
         var controlsVisible by mutableStateOf(false)
         composeRule.setContent {
             OneFrameTheme(appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER)) {
@@ -170,8 +171,7 @@ class PlayerRegressionsA1ToA4Test {
                         LocalPlayerTopBarTransition provides PlayerTopBarTransitionState(
                             actionsVisible = controlsVisible,
                             actionsAlpha = if (controlsVisible) 1f else 0f,
-                            titleExpansionFraction = expansionFraction,
-                            scrimAlpha = expansionFraction,
+                            scrimAlpha = if (controlsVisible) 1f else 0f,
                         ),
                     ) {
                         TopBarOverlay(
@@ -190,22 +190,37 @@ class PlayerRegressionsA1ToA4Test {
             }
         }
         composeRule.waitForIdle()
-        val persistentBounds = composeRule.onNodeWithText("深潜第一集").getUnclippedBoundsInRoot()
+        val hiddenTitle = composeRule.onNodeWithText("深潜第一集").getUnclippedBoundsInRoot()
+        val hiddenPath = composeRule.onNodeWithText("电影收藏/第 1 季/深潜第一集.mp4")
+            .getUnclippedBoundsInRoot()
         assertTrue(
-            "常驻标题必须贴在顶部安全区，不得悬在画面中部：$persistentBounds",
-            persistentBounds.top.value <= 32f,
+            "标题块必须位于 A1 按钮行下方（48dp 按钮 + 8dp 行距）：$hiddenTitle",
+            hiddenTitle.top.value >= 55f,
         )
-        val pathTop = composeRule.onNodeWithText("电影收藏/第 1 季/深潜第一集.mp4")
-            .getUnclippedBoundsInRoot().top.value
-        assertTrue("常驻路径必须紧随标题位于顶部安全区", pathTop <= 64f)
+        assertTrue("路径行紧跟在标题下方", hiddenPath.top.value > hiddenTitle.top.value)
         assertTopBarActionAccessibility(expectedPresent = false)
-        composeRule.runOnUiThread {
-            expansionFraction = 1f
-            controlsVisible = true
-        }
+        composeRule.runOnUiThread { controlsVisible = true }
         composeRule.waitForIdle()
         assertTopBarActionAccessibility(expectedPresent = true)
-        assertTitleKeepsPosition(persistentBounds.top.value, persistentBounds.left.value)
+        assertTitleDidNotMoveOrShrink(hiddenTitle, hiddenPath)
+    }
+
+    private fun assertTitleDidNotMoveOrShrink(
+        hiddenTitle: androidx.compose.ui.unit.DpRect,
+        hiddenPath: androidx.compose.ui.unit.DpRect,
+    ) {
+        val shownTitle = composeRule.onNodeWithText("深潜第一集").getUnclippedBoundsInRoot()
+        val shownPath = composeRule.onNodeWithText("电影收藏/第 1 季/深潜第一集.mp4")
+            .getUnclippedBoundsInRoot()
+        assertEquals("呼出/收起切换时标题位置不得移动", hiddenTitle.top.value, shownTitle.top.value, 0.5f)
+        assertEquals("呼出/收起切换时标题左缘不得移动", hiddenTitle.left.value, shownTitle.left.value, 0.5f)
+        assertEquals("呼出/收起切换时路径位置不得移动", hiddenPath.top.value, shownPath.top.value, 0.5f)
+        assertEquals(
+            "标题字号不得随呼出分数缩放",
+            (hiddenTitle.bottom - hiddenTitle.top).value,
+            (shownTitle.bottom - shownTitle.top).value,
+            0.5f,
+        )
     }
 
     private fun assertTopBarActionAccessibility(expectedPresent: Boolean) {
@@ -220,22 +235,11 @@ class PlayerRegressionsA1ToA4Test {
                 assertTrue("呼出态 A1 按钮（$label）必须恢复可访问", nodes.isNotEmpty())
             } else {
                 assertTrue(
-                    "常驻收起态 A1 按钮（$label）与标题容器重合时不得留在无障碍树中",
+                    "收起态 A1 按钮（$label）不得留在无障碍树中",
                     nodes.isEmpty(),
                 )
             }
         }
-    }
-
-    private fun assertTitleKeepsPosition(persistentTop: Float, persistentLeft: Float) {
-        val expandedBounds = composeRule.onNodeWithText("深潜第一集").getUnclippedBoundsInRoot()
-        assertEquals(
-            "呼出态标题必须位于 A1 按钮行下方 48dp + 8dp 行距处（相对常驻顶边上移 56dp）",
-            persistentTop + 56f,
-            expandedBounds.top.value,
-            1f,
-        )
-        assertEquals("呼出态标题左侧位置必须与常驻态一致", persistentLeft, expandedBounds.left.value, 0.5f)
     }
 
     @Test
@@ -280,36 +284,43 @@ class PlayerRegressionsA1ToA4Test {
     }
 
     @Test
-    fun collapsedSeekBarEndsInsetInsideCornerSafeAreaInBothOrientations() {
+    fun seekBarTrackSpansContentBoxInBothOrientations() {
         val portrait = playerChromeMetrics(PlayerChromeOrientation.Portrait)
-        val landscape = playerChromeMetrics(PlayerChromeOrientation.Landscape)
-        val treatment = resolveSeekBarCornerTreatment(36.dp)
-        val unifiedInset = resolveSeekBarEndInset(portrait.horizontalPadding, treatment)
-        listOf(
-            "portrait" to 320f,
-            "landscape" to 800f,
-        ).forEach { (orientation, screenWidthDp) ->
-            assertTrue(
-                "$orientation 窄屏下两端内缩必须大于屏幕圆角半径",
-                unifiedInset.value > 36f,
-            )
-            val trackWidthDp = screenWidthDp - unifiedInset.value * 2f
-            assertTrue(
-                "$orientation 方向下轨道两端必须都落在屏幕可见范围内：trackWidth=$trackWidthDp",
-                trackWidthDp > 0f,
-            )
-        }
+        val landscapeInset = resolvePlayerChromeInsets(
+            orientation = PlayerChromeOrientation.Landscape,
+            system = PlayerChromeSystemInsets(
+                statusBarTop = 24.dp,
+                displayCutoutTop = 0.dp,
+                displayCutoutLeft = 41.dp,
+                displayCutoutRight = 0.dp,
+                navigationBarBottom = 24.dp,
+            ),
+        )
+        assertEquals("竖屏内容盒左右边距 16dp", 16.dp, portrait.horizontalPadding)
+        assertEquals("横屏内容盒左右边距 = max(cutout, nav) + 16dp", 57.dp, landscapeInset.horizontal)
         assertEquals(
-            "呼出与常驻进度条绘制内缩统一为同一值（不再按展开分数额外叠加）",
-            unifiedInset,
-            resolveSeekBarEndInset(landscape.horizontalPadding, treatment),
+            "竖屏 400dp 屏幕轨道从 16dp 铺到 384dp（无额外内缩）",
+            368f,
+            400f - 2f * portrait.horizontalPadding.value,
+            0.001f,
         )
         assertEquals(
-            "常见 10dp 圆角设备上统一内缩等于 O1 基础内缩 16dp",
-            16f,
-            resolveSeekBarEndInset(portrait.horizontalPadding, resolveSeekBarCornerTreatment(10.dp)).value,
-            0.0001f,
+            "横屏 800dp 屏幕轨道从 57dp 铺到 743dp（无额外内缩）",
+            686f,
+            800f - 2f * landscapeInset.horizontal.value,
+            0.001f,
         )
-        assertTrue("横竖屏内边距同为 16dp，竖屏工具间距为 4dp", landscape.horizontalPadding == portrait.horizontalPadding)
+        val seekBar = KotlinSourceScanner.maskNonCode(
+            File(
+                KotlinSourceScanner.resolveMainJavaDir(File(System.getProperty("user.dir") ?: ".").absoluteFile),
+                "com/liyifan/oneframe/ui/components/PlayerSeekBar.kt",
+            ).readText(Charsets.UTF_8),
+        )
+        assertTrue(
+            "轨道绘制从 0 到 width，不再有端点内缩",
+            seekBar.contains("topLeft = Offset(0f, trackTop)") &&
+                seekBar.contains("size = Size(width, trackHeight)") &&
+                !seekBar.contains("trackEndInset"),
+        )
     }
 }

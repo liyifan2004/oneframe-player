@@ -624,18 +624,14 @@ class PlayerPlaybackPoliciesTest {
     }
 
     @Test
-    fun incognitoBadgeFollowsTopBarThenPersistentTitleFlowAndStandaloneFallback() {
+    fun incognitoBadgeFollowsTopBarFlowAndStandaloneFallback() {
         assertEquals(
             IncognitoBadgePlacement.TOP_BAR_FLOW,
-            incognitoBadgePlacement(controlsShown = true, persistentTitleVisible = false),
-        )
-        assertEquals(
-            IncognitoBadgePlacement.PERSISTENT_TITLE_FLOW,
-            incognitoBadgePlacement(controlsShown = false, persistentTitleVisible = true),
+            incognitoBadgePlacement(controlsShown = true),
         )
         assertEquals(
             IncognitoBadgePlacement.STANDALONE,
-            incognitoBadgePlacement(controlsShown = false, persistentTitleVisible = false),
+            incognitoBadgePlacement(controlsShown = false),
         )
     }
 

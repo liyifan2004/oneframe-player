@@ -145,7 +145,6 @@ class AppSettingsRepositoryTest {
         val repository = repository(file, synced)
 
         assertEquals(AppSettings(), repository.snapshot())
-        assertTrue(repository.snapshot().persistentPlayerTitle)
         assertTrue(repository.snapshot().persistentPlayerProgress)
         assertEquals(listOf(AppLanguage.SYSTEM), synced)
     }
@@ -220,7 +219,6 @@ class AppSettingsRepositoryTest {
         file.values[SettingsCodec.KEY_INCOGNITO_PLAYBACK] = true
         file.values[SettingsCodec.KEY_AUTO_PIP_ENABLED] = true
         file.values[SettingsCodec.KEY_AUTO_PLAY_NEXT] = false
-        file.values[SettingsCodec.KEY_PERSISTENT_PLAYER_TITLE] = false
         file.values[SettingsCodec.KEY_PERSISTENT_PLAYER_PROGRESS] = true
         file.values[SettingsCodec.KEY_AB_REPEAT_ENABLED] = true
         file.values[SettingsCodec.KEY_APP_ICON_STYLE] = "inverted"
@@ -262,7 +260,6 @@ class AppSettingsRepositoryTest {
         assertTrue(settings.incognitoPlayback)
         assertTrue(settings.autoPipEnabled)
         assertFalse(settings.autoPlayNext)
-        assertFalse(settings.persistentPlayerTitle)
         assertTrue(settings.persistentPlayerProgress)
         assertTrue(settings.abRepeatEnabled)
         assertEquals(AppIconStyle.INVERTED, settings.appIconStyle)
@@ -293,13 +290,11 @@ class AppSettingsRepositoryTest {
         file.values[SettingsCodec.KEY_APP_LANGUAGE] = "klingon"
         file.values[SettingsCodec.KEY_ROTATION_TRANSITION] = "fade"
         file.values[SettingsCodec.KEY_SPEED_GESTURE_GUIDE_COUNT] = -1
-        file.values[SettingsCodec.KEY_PERSISTENT_PLAYER_TITLE] = false
         file.values[SettingsCodec.KEY_PERSISTENT_PLAYER_PROGRESS] = false
 
         val settings = repository(file).snapshot()
 
         assertEquals(RotationTransition.SMOOTH, settings.rotationTransition)
-        assertFalse(settings.persistentPlayerTitle)
         assertFalse(settings.persistentPlayerProgress)
         assertEquals(0, settings.speedGestureGuideCount)
         assertEquals(AppIconStyle.BLACK_FRAME, settings.appIconStyle)
@@ -343,7 +338,6 @@ class AppSettingsRepositoryTest {
         repository.setIncognitoPlayback(true)
         repository.setAutoPipEnabled(true)
         repository.setAutoPlayNext(false)
-        repository.setPersistentPlayerTitle(false)
         repository.setPersistentPlayerProgress(false)
         repository.setAbRepeatEnabled(true)
         repository.setAppIconStyle(AppIconStyle.DEFAULT)
@@ -385,7 +379,6 @@ class AppSettingsRepositoryTest {
         assertTrue(settings.incognitoPlayback)
         assertTrue(settings.autoPipEnabled)
         assertFalse(settings.autoPlayNext)
-        assertFalse(settings.persistentPlayerTitle)
         assertFalse(settings.persistentPlayerProgress)
         assertTrue(settings.abRepeatEnabled)
         assertEquals(AppIconStyle.DEFAULT, settings.appIconStyle)
@@ -472,7 +465,6 @@ class AppSettingsRepositoryTest {
                 incognitoPlayback = true,
                 autoPipEnabled = true,
                 autoPlayNext = false,
-                persistentPlayerTitle = false,
                 persistentPlayerProgress = false,
                 abRepeatEnabled = true,
                 appIconStyle = AppIconStyle.INVERTED,
@@ -512,7 +504,6 @@ class AppSettingsRepositoryTest {
         assertTrue(applied.incognitoPlayback)
         assertTrue(applied.autoPipEnabled)
         assertFalse(applied.autoPlayNext)
-        assertFalse(applied.persistentPlayerTitle)
         assertFalse(applied.persistentPlayerProgress)
         assertTrue(applied.abRepeatEnabled)
         assertEquals(AppIconStyle.INVERTED, applied.appIconStyle)

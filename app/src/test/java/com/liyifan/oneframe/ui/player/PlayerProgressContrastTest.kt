@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Compose ui.graphics.Color、domain（AppThemeMode、AppAccentId）、ui.theme（appDesignPalette、toLegacyAppColors、AppColors.playerAudioSeekBarColors、controlBorder、overlayAccent、MediaOverlayTokens）
-[OUTPUT]: 导出 PlayerProgressContrastTest（三已解析模式 × 三强调色音频页进度条底轨/缓冲/已播/滑块对比度门禁、视频最坏白帧+底栏遮罩下 ScrubTrack/ScrubBufferedTrack/白填充对比度门禁、HUD 24% 白底轨与白填充对比度门禁、常驻细条 38% 白轨道与 72% 白缓冲段叠 ProgressCollapsedBacking 不透明深色衬底在纯黑与 #0F0E0D 暗画面上 ≥3:1 且对比度不低于无衬底旧模型且已播 > 缓冲 > 未播、纯白帧与高亮帧 #FFE066 上衬底与轨道/缓冲/已播均 ≥3:1、中灰帧 #5E5953 上衬底对画面 ≥2.5:1、缓冲段对画面 ≥4.5:1、未播轨道对画面 ≥1.3:1 且对衬底 ≥3:1）
-[POS]: test/ui/player 的播放进度条对比度门禁。锁定音频进度配色与视频/HUD 进度 token 不跌破非文本 3:1 对比度（视频进度以 scrim 深底验证层级，不依赖已移除的整屏底栏压暗），并锁定常驻细条深色衬底在亮画面可读、暗画面不回退。
+[INPUT]: 依赖 JUnit 4、Compose ui.graphics.Color、domain（AppThemeMode、AppAccentId）、ui.theme（appDesignPalette、toLegacyAppColors、AppColors.playerAudioSeekBarColors、overlayAccent、MediaOverlayTokens）与 testing.KotlinSourceScanner
+[OUTPUT]: 导出 PlayerProgressContrastTest（三已解析模式 × 三强调色音频页进度条底轨/缓冲/已播/滑块对比度门禁、视频进度条中性灰轨道与缓冲段 token 数值与层级门禁、展开与常驻两态同色源码门禁、HUD 24% 白底轨与白填充 ≥3:1、常驻进度条无衬底无描边无端帽门禁，5 个用例）
+[POS]: test/ui/player 的播放器进度条配色门禁。锁定音频进度配色与视频进度中性灰轨道 + accent 填充（展开与常驻同色，不再使用白填充或深色衬底），并保留 HUD 进度对比度断言。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,13 +10,17 @@ package com.liyifan.oneframe.ui.player
 import androidx.compose.ui.graphics.Color
 import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppThemeMode
+import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.overlayAccent
 import com.liyifan.oneframe.ui.theme.playerAudioSeekBarColors
 import com.liyifan.oneframe.ui.theme.toLegacyAppColors
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import kotlin.math.pow
 
 class PlayerProgressContrastTest {
@@ -49,27 +53,13 @@ class PlayerProgressContrastTest {
         alpha = 1f,
     )
 
-    private fun assertCollapsedHierarchy(
-        name: String,
-        trackPixel: Color,
-        bufferedPixel: Color,
-        fillPixel: Color,
-    ) {
-        val fillLuminance = relativeLuminance(fillPixel)
-        val bufferedLuminance = relativeLuminance(bufferedPixel)
-        val trackLuminance = relativeLuminance(trackPixel)
-        assertTrue(
-            "$name 三者必须保持已播 > 缓冲 > 未播：$fillLuminance / $bufferedLuminance / $trackLuminance",
-            fillLuminance > bufferedLuminance && bufferedLuminance > trackLuminance,
+    private fun source(relativePath: String): String {
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(
+            File(System.getProperty("user.dir") ?: ".").absoluteFile,
         )
-        assertTrue(
-            "$name 缓冲段与未播轨道可区分 ${"%.2f".format(contrast(bufferedPixel, trackPixel))} < 1.5",
-            contrast(bufferedPixel, trackPixel) >= 1.5,
-        )
-        assertTrue(
-            "$name 已播与缓冲段可区分 ${"%.2f".format(contrast(fillPixel, bufferedPixel))} < 1.15",
-            contrast(fillPixel, bufferedPixel) >= 1.15,
-        )
+        val file = File(mainJavaDir, "com/liyifan/oneframe/$relativePath")
+        assertTrue("找不到源码：$relativePath", file.isFile)
+        return KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
     }
 
     @Test
@@ -97,15 +87,70 @@ class PlayerProgressContrastTest {
     }
 
     @Test
-    fun video_dark_scrub_track_and_buffered_track_meet_three_to_one_on_worst_backdrop() {
-        val backdrop = blackScrimOver(Color.White, MediaOverlayTokens.scrimStrong.alpha)
-        val track = alphaOver(MediaOverlayTokens.ScrubTrack, backdrop)
-        val buffered = alphaOver(MediaOverlayTokens.ScrubBufferedTrack, backdrop)
-        val fill = MediaOverlayTokens.OverlayTextPrimary
-        assertTrue("ScrubTrack/最坏底 ${contrast(track, backdrop)}", contrast(track, backdrop) >= 3.0)
-        assertTrue("ScrubBufferedTrack/ScrubTrack ${contrast(buffered, track)} < 3", contrast(buffered, track) >= 3.0)
-        assertTrue("填充/ScrubTrack ${contrast(fill, track)} < 3", contrast(fill, track) >= 3.0)
-        assertTrue("缓冲/填充 ${contrast(buffered, fill)} < 1.2", contrast(buffered, fill) >= 1.2)
+    fun video_progress_track_is_neutral_gray_sixty_percent_and_buffer_is_lighter() {
+        val track = MediaOverlayTokens.ProgressTrack
+        val buffered = MediaOverlayTokens.ProgressBufferedTrack
+        assertEquals("轨道色相为中性灰 #808080", 0x80 / 255f, track.red, 0.0005f)
+        assertEquals(track.red, track.green, 0.0005f)
+        assertEquals(track.red, track.blue, 0.0005f)
+        assertEquals("轨道不透明度 60%", 0.60f, track.alpha, 0.0005f)
+        assertEquals(buffered.red, track.red, 0.0005f)
+        assertEquals(buffered.green, track.green, 0.0005f)
+        assertEquals(buffered.blue, track.blue, 0.0005f)
+        assertTrue("缓冲段同色相、透明度高于未播轨道", buffered.alpha > track.alpha)
+        listOf("纯黑帧" to Color.Black, "纯白帧" to Color.White).forEach { (name, backdrop) ->
+            val trackPixel = alphaOver(track, backdrop)
+            val bufferedPixel = alphaOver(buffered, backdrop)
+            assertTrue(
+                "$name 缓冲段与未播轨道可区分 ${contrast(bufferedPixel, trackPixel)} < 1.15",
+                contrast(bufferedPixel, trackPixel) >= 1.15,
+            )
+        }
+    }
+
+    @Test
+    fun video_progress_fill_and_track_are_identical_in_expanded_and_collapsed_states() {
+        val seekBar = source("ui/components/PlayerSeekBar.kt")
+        assertTrue(
+            "视频轨道/缓冲/填充只有单套颜色，展开与常驻共用",
+            seekBar.contains("val trackColor = if (darkBackground) MediaOverlayTokens.ProgressTrack else palette.surfaceSunken") &&
+                seekBar.contains("val bufferedColor = if (darkBackground) MediaOverlayTokens.ProgressBufferedTrack else palette.borderControl") &&
+                seekBar.contains("val activeColor = palette.accent") &&
+                !seekBar.contains("collapsedTrackColor") &&
+                !seekBar.contains("collapsedBufferedColor") &&
+                !seekBar.contains("ScrubFill") &&
+                !seekBar.contains("OverlayTextPrimary\n"),
+        )
+        listOf(AppThemeMode.LIGHT, AppThemeMode.DARK, AppThemeMode.BLACK).forEach { mode ->
+            AppAccentId.entries.forEach { accent ->
+                val fill = appDesignPalette(mode, accent).accent
+                assertTrue("$mode/$accent 进度填充必须为不透明主题强调色", fill.alpha == 1f)
+                assertFalse(
+                    "$mode/$accent 进度填充不得回退为中性灰轨道色",
+                    fill.red == MediaOverlayTokens.ProgressTrack.red &&
+                        fill.green == MediaOverlayTokens.ProgressTrack.green &&
+                        fill.blue == MediaOverlayTokens.ProgressTrack.blue,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun collapsed_progress_bar_has_no_backing_outline_or_endpoint_markers() {
+        val seekBar = source("ui/components/PlayerSeekBar.kt")
+        assertFalse(
+            "常驻进度条不得再绘制深色衬底、描边或端帽圆点",
+            seekBar.contains("ProgressCollapsedBacking") ||
+                seekBar.contains("ProgressCollapsedOutlineWidth") ||
+                seekBar.contains("collapsedEndpointMarkers") ||
+                seekBar.contains("SeekBarEndpointMarkerRadius") ||
+                seekBar.contains("markerColor"),
+        )
+        assertTrue(
+            "常驻细条与展开进度条共享同一 PlayerSeekBar 绘制且随展开插值高度",
+            seekBar.contains("lerpDp(AppComponentTokens.ProgressThinHeight, expandedTrackHeight, expansion)") &&
+                seekBar.contains("seekBarTrackCenterY(expansion)"),
+        )
     }
 
     @Test
@@ -119,149 +164,5 @@ class PlayerProgressContrastTest {
             "HUD 轨道应为 44% 白",
             kotlin.math.abs(MediaOverlayTokens.HudProgressTrack.alpha - 0.44f) < 0.001f,
         )
-    }
-
-    @Test
-    fun collapsed_persistent_progress_track_and_buffer_meet_three_to_one_on_black_and_dark_frames() {
-        val track = MediaOverlayTokens.ProgressCollapsedTrack
-        val buffered = MediaOverlayTokens.ProgressCollapsedBuffered
-        val fill = MediaOverlayTokens.ScrubFill
-        val backing = MediaOverlayTokens.ProgressCollapsedBacking
-        assertTrue(
-            "常驻细条轨道与缓冲段必须为白色系",
-            track.red == 1f &&
-                track.green == 1f &&
-                track.blue == 1f &&
-                buffered.red == 1f &&
-                buffered.green == 1f &&
-                buffered.blue == 1f,
-        )
-        assertTrue(
-            "常驻细条轨道透明度必须约 38%：${track.alpha}",
-            track.alpha in 0.35f..0.42f,
-        )
-        assertTrue(
-            "常驻细条缓冲段透明度必须明显高于轨道且低于纯白：${buffered.alpha}",
-            buffered.alpha in 0.65f..0.85f && buffered.alpha > track.alpha,
-        )
-        assertTrue(
-            "常驻细条深色衬底必须为不透明深色：alpha=${backing.alpha} 亮度=${relativeLuminance(backing)}",
-            backing.alpha == 1f && relativeLuminance(backing) < 0.05,
-        )
-        val darkFrame = Color(0xFF0F0E0D)
-        listOf("纯黑帧" to Color.Black, "暗画面 #0F0E0D" to darkFrame).forEach { (name, background) ->
-            val legacyTrackPixel = alphaOver(track, background)
-            val legacyBufferedPixel = alphaOver(buffered, legacyTrackPixel)
-            val backingPixel = alphaOver(backing, background)
-            val trackPixel = alphaOver(track, backingPixel)
-            val bufferedPixel = alphaOver(buffered, trackPixel)
-            val fillPixel = alphaOver(fill, bufferedPixel)
-            val trackContrast = contrast(trackPixel, background)
-            val bufferedContrast = contrast(bufferedPixel, background)
-            assertTrue(
-                "$name 常驻未播轨道对比 ${"%.2f".format(trackContrast)} < 3",
-                trackContrast >= 3.0,
-            )
-            assertTrue(
-                "$name 常驻缓冲段对比 ${"%.2f".format(bufferedContrast)} < 3",
-                bufferedContrast >= 3.0,
-            )
-            assertCollapsedHierarchy(name, trackPixel, bufferedPixel, fillPixel)
-            assertTrue(
-                "$name 未播轨道对比不得回退：新 ${"%.2f".format(trackContrast)} < 旧 ${"%.2f".format(contrast(legacyTrackPixel, background))}",
-                trackContrast >= contrast(legacyTrackPixel, background),
-            )
-            assertTrue(
-                "$name 缓冲段对比不得回退：新 ${"%.2f".format(bufferedContrast)} < 旧 ${"%.2f".format(contrast(legacyBufferedPixel, background))}",
-                bufferedContrast >= contrast(legacyBufferedPixel, background),
-            )
-        }
-    }
-
-    @Test
-    fun collapsed_persistent_progress_track_and_buffer_meet_three_to_one_on_pure_white_and_highlight_frames() {
-        val track = MediaOverlayTokens.ProgressCollapsedTrack
-        val buffered = MediaOverlayTokens.ProgressCollapsedBuffered
-        val fill = MediaOverlayTokens.ScrubFill
-        val backing = MediaOverlayTokens.ProgressCollapsedBacking
-        listOf("纯白帧" to Color.White, "高亮帧 #FFE066" to Color(0xFFFFE066)).forEach { (name, background) ->
-            val backingPixel = alphaOver(backing, background)
-            val trackPixel = alphaOver(track, backingPixel)
-            val bufferedPixel = alphaOver(buffered, trackPixel)
-            val fillPixel = alphaOver(fill, bufferedPixel)
-            val backingContrast = contrast(backingPixel, background)
-            assertTrue(
-                "$name 深色衬底对背景对比 ${"%.2f".format(backingContrast)} < 3",
-                backingContrast >= 3.0,
-            )
-            val trackContrast = contrast(trackPixel, background)
-            assertTrue(
-                "$name 常驻未播轨道对背景对比 ${"%.2f".format(trackContrast)} < 3",
-                trackContrast >= 3.0,
-            )
-            val trackOnBacking = contrast(trackPixel, backingPixel)
-            assertTrue(
-                "$name 常驻未播轨道对衬底对比 ${"%.2f".format(trackOnBacking)} < 3",
-                trackOnBacking >= 3.0,
-            )
-            val bufferedOnBacking = contrast(bufferedPixel, backingPixel)
-            assertTrue(
-                "$name 常驻缓冲段对衬底对比 ${"%.2f".format(bufferedOnBacking)} < 3",
-                bufferedOnBacking >= 3.0,
-            )
-            val fillOnBacking = contrast(fillPixel, backingPixel)
-            assertTrue(
-                "$name 常驻已播对衬底对比 ${"%.2f".format(fillOnBacking)} < 3",
-                fillOnBacking >= 3.0,
-            )
-            assertCollapsedHierarchy(name, trackPixel, bufferedPixel, fillPixel)
-        }
-    }
-
-    @Test
-    fun collapsed_persistent_progress_on_mid_gray_frame_keeps_backing_visible_and_hierarchy() {
-        val track = MediaOverlayTokens.ProgressCollapsedTrack
-        val buffered = MediaOverlayTokens.ProgressCollapsedBuffered
-        val fill = MediaOverlayTokens.ScrubFill
-        val backing = MediaOverlayTokens.ProgressCollapsedBacking
-        val background = MediaOverlayTokens.SubtitlePreviewBackground
-        val backingPixel = alphaOver(backing, background)
-        val trackPixel = alphaOver(track, backingPixel)
-        val bufferedPixel = alphaOver(buffered, trackPixel)
-        val fillPixel = alphaOver(fill, bufferedPixel)
-        // 中灰帧亮度介于深/亮画面之间：最暗 token（衬底 #14120F）对画面无法达到 3:1，按实测判据锁定
-        // 衬底勾边可辨（≥2.5，实测 2.70）、缓冲段对画面 ≥4.5（实测 4.76）、未播轨道对画面 ≥1.3（实测 1.32），
-        // 且轨道/缓冲/已播对衬底仍维持既有 3:1 阈值与已播 > 缓冲 > 未播层级。
-        val backingContrast = contrast(backingPixel, background)
-        assertTrue(
-            "中灰帧深色衬底对画面对比 ${"%.2f".format(backingContrast)} < 2.5",
-            backingContrast >= 2.5,
-        )
-        val trackContrast = contrast(trackPixel, background)
-        assertTrue(
-            "中灰帧未播轨道对画面对比 ${"%.2f".format(trackContrast)} < 1.3",
-            trackContrast >= 1.3,
-        )
-        val bufferedContrast = contrast(bufferedPixel, background)
-        assertTrue(
-            "中灰帧缓冲段对画面对比 ${"%.2f".format(bufferedContrast)} < 4.5",
-            bufferedContrast >= 4.5,
-        )
-        val trackOnBacking = contrast(trackPixel, backingPixel)
-        assertTrue(
-            "中灰帧常驻未播轨道对衬底对比 ${"%.2f".format(trackOnBacking)} < 3",
-            trackOnBacking >= 3.0,
-        )
-        val bufferedOnBacking = contrast(bufferedPixel, backingPixel)
-        assertTrue(
-            "中灰帧常驻缓冲段对衬底对比 ${"%.2f".format(bufferedOnBacking)} < 3",
-            bufferedOnBacking >= 3.0,
-        )
-        val fillOnBacking = contrast(fillPixel, backingPixel)
-        assertTrue(
-            "中灰帧常驻已播对衬底对比 ${"%.2f".format(fillOnBacking)} < 3",
-            fillOnBacking >= 3.0,
-        )
-        assertCollapsedHierarchy("中灰帧 #5E5953", trackPixel, bufferedPixel, fillPixel)
     }
 }

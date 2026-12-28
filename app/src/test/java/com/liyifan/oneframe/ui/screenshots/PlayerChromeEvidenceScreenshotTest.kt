@@ -26,13 +26,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.liyifan.oneframe.data.MediaItemEntity
-import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.AppThemeMode
@@ -42,15 +40,12 @@ import com.liyifan.oneframe.testing.makeMediaItem
 import com.liyifan.oneframe.ui.player.BottomControlsHeightHolder
 import com.liyifan.oneframe.ui.player.LocalPlayerBottomChromeState
 import com.liyifan.oneframe.ui.player.LocalPlayerTopBarTransition
-import com.liyifan.oneframe.ui.player.LocalScreenCornerRadiusOverride
 import com.liyifan.oneframe.ui.player.PlayerBottomChromeState
 import com.liyifan.oneframe.ui.player.PlayerBottomControlsLive
 import com.liyifan.oneframe.ui.player.PlayerCenterControls
 import com.liyifan.oneframe.ui.player.PlayerFoldPosture
 import com.liyifan.oneframe.ui.player.PlayerTopBarTransitionState
-import com.liyifan.oneframe.ui.player.PlayerUnifiedSeekBar
 import com.liyifan.oneframe.ui.player.PlayerVideoBottomControlsLayer
-import com.liyifan.oneframe.ui.player.ScreenCornerRadiusOverride
 import com.liyifan.oneframe.ui.player.SubtitleSafeAreaController
 import com.liyifan.oneframe.ui.player.TabletopCenterControlsPlacement
 import com.liyifan.oneframe.ui.player.TopBarOverlay
@@ -158,10 +153,7 @@ class PlayerChromeEvidenceScreenshotTest {
         val background = mutableStateOf(Color.White)
         composeRule.setContent {
             OneFrameTheme(appearance = darkAppearance, fontScale = 1f) {
-                PersistentProgressFrame(
-                    background = background.value,
-                    cornerRadius = 36.dp,
-                )
+                PersistentProgressFrame(background = background.value)
             }
         }
         // 暗画面帧使用 #0F0E0D 与旧 legacy2 暗画面同一灰阶。
@@ -258,7 +250,7 @@ private fun PlayerChromeEvidenceStage(
 private fun BoxScope.EvidenceTopBar(item: MediaItemEntity) {
     Box(modifier = Modifier.align(Alignment.TopCenter)) {
         CompositionLocalProvider(
-            LocalPlayerTopBarTransition provides PlayerTopBarTransitionState(titleExpansionFraction = 1f),
+            LocalPlayerTopBarTransition provides PlayerTopBarTransitionState(),
         ) {
             TopBarOverlay(
                 item = item,
@@ -324,10 +316,7 @@ private fun BoxScope.EvidenceBottomControls(
 }
 
 @Composable
-private fun PersistentProgressFrame(
-    background: Color,
-    cornerRadius: androidx.compose.ui.unit.Dp?,
-) {
+private fun PersistentProgressFrame(background: Color) {
     val expansion = remember { mutableFloatStateOf(0f) }
     val chromeState = remember { PlayerBottomChromeState(expansion = expansion, expanded = false) }
     Box(
@@ -335,31 +324,25 @@ private fun PersistentProgressFrame(
             .fillMaxSize()
             .background(background),
     ) {
-        CompositionLocalProvider(
-            LocalPlayerBottomChromeState provides chromeState,
-            LocalScreenCornerRadiusOverride provides ScreenCornerRadiusOverride.Fixed(cornerRadius),
-        ) {
-            Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                PlayerUnifiedSeekBar(
-                    expanded = false,
-                    expansion = expansion,
-                    positionMs = { 810_000L },
-                    bufferedPositionMs = { 1_620_000L },
-                    durationMs = { 2_700_000L },
-                    isScrubbing = false,
-                    onScrubStart = {},
-                    onScrub = {},
-                    onScrubEnd = {},
-                    onScrubCancel = {},
-                    darkOverlay = true,
-                    onAccessibilitySeek = null,
-                    scrubPreview = null,
-                    keyboardSeekStepMs = 10_000L,
-                    abRepeatState = AbRepeatState(),
-                    abRepeatEnabled = false,
-                    markerColor = MediaOverlayTokens.OverlayTextPrimary,
-                )
-            }
+        CompositionLocalProvider(LocalPlayerBottomChromeState provides chromeState) {
+            PlayerBottomControlsLive(
+                positionMs = { 810_000L },
+                bufferedPositionMs = { 1_620_000L },
+                durationMs = { 2_700_000L },
+                timerLabel = { null },
+                speed = { 1f },
+                volumeLevel = { 1f },
+                isScrubbing = false,
+                onScrubStart = {},
+                onScrub = {},
+                onScrubEnd = {},
+                onSpeedClick = {},
+                onVolumeClick = {},
+                onTimerClick = {},
+                darkOverlay = true,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                transportVisible = false,
+            )
         }
     }
 }
@@ -387,7 +370,7 @@ private fun ExpandedControlsEvidenceFrame() {
     ) {
         Box(modifier = Modifier.align(Alignment.TopCenter)) {
             CompositionLocalProvider(
-                LocalPlayerTopBarTransition provides PlayerTopBarTransitionState(titleExpansionFraction = 1f),
+                LocalPlayerTopBarTransition provides PlayerTopBarTransitionState(),
             ) {
                 TopBarOverlay(
                     item = item,

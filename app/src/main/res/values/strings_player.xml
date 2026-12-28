@@ -399,8 +399,6 @@
     <string name="player_settings_rewind_step_desc">双击左侧或快退按钮每次后退的时长</string>
     <string name="player_settings_forward_step_title">快进步长</string>
     <string name="player_settings_forward_step_desc">双击右侧或快进按钮每次前进的时长</string>
-    <string name="player_settings_persistent_title_title">常驻显示标题与路径</string>
-    <string name="player_settings_persistent_title_hint">播放时始终在画面上方显示标题与路径</string>
     <string name="player_settings_persistent_progress_title">常驻显示进度条</string>
     <string name="player_settings_persistent_progress_hint">播放时在屏幕底部显示细进度条</string>
     <string name="player_settings_section_tools">媒体工具</string>

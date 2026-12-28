@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose 布局/背景/焦点与无障碍语义（invisibleToUser、clearAndSetSemantics、focusProperties）/图标与文本（TextStyle）、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、LocalDensity、MediaOverlayTokens、AppTextStyles、AppSpacing、AppComponentTokens、domain.MediaType、data.MediaItemEntity、同包 rememberPlayerChromeInsets、playerChromeMetrics、resolvePlayerChromeOrientation、resolveAnimatedPlayerTitleTypography 与 R.string.player_* 资源
+[INPUT]: 依赖 Compose 布局/背景/焦点与无障碍语义（invisibleToUser、clearAndSetSemantics、focusProperties）/图标与文本、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、MediaOverlayTokens、AppTextStyles、AppSpacing、AppComponentTokens、domain.MediaType、data.MediaItemEntity、同包 rememberPlayerChromeInsets、playerChromeMetrics、resolvePlayerChromeOrientation 与 R.string.player_* 资源
 [OUTPUT]: 导出 TopBarOverlay、MediaItemEntity.displayDirectory、PlayerTitleHeader 与 playerTitleText/playerPathText/externalMediaDirectory 纯规则；文件内私有可组合 TopBarActionParams、TopBarActionButtons、TopBarBackButton、TopBarTitleBlock 与 overlayScrimBrush
-[POS]: ui/player 的 A 顶部层唯一实现（横竖屏同构）：A1 按钮行（左返回，右全屏/画中画/设置，4dp 簇间距）恒在安全区最上方；A2 标题块位于 A1 下方，随 titleExpansionFraction 以同一曲线位移到安全区顶边并缩小变淡，常驻态贴顶；全屏按钮仅按视频与应用状态显隐（不因窗口尺寸或方向能力隐藏或禁用），图标与说明文案随当前横屏状态在进入全屏 / 退出全屏间切换；顶部渐变遮罩覆盖 topBarScrimHeight（144dp）高度；收起常驻态 A1 按钮行显式退出无障碍树与焦点遍历并禁用工具提示；PlayerTitleHeader 主行与路径行均 maxLines=1、softWrap=false、overflow=Ellipsis 单行省略。
+[POS]: ui/player 的 A 顶部层唯一实现（横竖屏同构）：A1 按钮行（左返回，右全屏/画中画/设置，4dp 簇间距）恒在安全区最上方；A2 标题块固定在 A1 下方 8dp 处（heading 17sp 主行 + caption 13sp 路径），随控件一起淡入淡出，不做位移或字号缩放；全屏按钮仅按视频与媒体类型显隐，图标与说明文案随当前横屏状态在进入全屏 / 退出全屏间切换；顶部渐变遮罩覆盖 topBarScrimHeight（144dp）高度；收起态 A1 按钮行显式退出无障碍树与焦点遍历并禁用工具提示；PlayerTitleHeader 主行与路径行均 maxLines=1、softWrap=false、overflow=Ellipsis 单行省略且左缘贴三段式内容盒。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,13 +17,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -34,7 +32,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -44,7 +41,6 @@ import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaType
@@ -57,9 +53,9 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Motion
-import kotlin.math.roundToInt
 
 /** 媒体相对路径的所在目录部分；根目录文件返回空字符串。 */
 fun MediaItemEntity.displayDirectory(): String = relativePath.substringBeforeLast('/', missingDelimiterValue = "")
@@ -96,7 +92,7 @@ internal fun externalMediaDirectory(uri: String): String {
     return withoutQuery.substring(0, lastSlash)
 }
 
-/** 顶栏与常驻标题共用的两行标题组件：大字文件名去扩展名，小字含已导入文件夹名的完整路径。 */
+/** 顶栏两行标题组件：主行文件名去扩展名（heading 17sp），副行含已导入文件夹名的完整路径（caption 13sp）。 */
 @Composable
 internal fun PlayerTitleHeader(
     item: MediaItemEntity,
@@ -107,14 +103,13 @@ internal fun PlayerTitleHeader(
 ) {
     val title = playerTitleText(item)
     val path = playerPathText(item, folderName)
-    val typography = LocalPlayerTitleTypography.current
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
             text = title,
-            style = typography.titleStyle,
+            style = AppTextStyles.heading,
             color = foreground,
             maxLines = 1,
             softWrap = false,
@@ -125,7 +120,7 @@ internal fun PlayerTitleHeader(
             Spacer(Modifier.height(AppSpacing.tightGap))
             Text(
                 text = path,
-                style = typography.pathStyle,
+                style = AppTextStyles.caption,
                 color = secondaryForeground,
                 maxLines = 1,
                 softWrap = false,
@@ -159,16 +154,9 @@ fun TopBarOverlay(
     downFocusRequester: FocusRequester? = null,
 ) {
     val transition = LocalPlayerTopBarTransition.current
-    val expansionFraction = (transition.titleExpansionFraction ?: 1f).coerceIn(0f, 1f)
     val palette = resolveTopBarPalette(withScrim)
-    val animatedTypography = resolveAnimatedPlayerTitleTypography(expansionFraction)
-    val titleColors = resolveTopBarTitleColors(
-        typography = animatedTypography,
-        fallbackTitle = palette.foreground,
-        fallbackSecondary = palette.secondaryForeground,
-    )
-    val titleForeground = titleColors.title
-    val titleSecondaryForeground = titleColors.secondary
+    val titleForeground = palette.foreground
+    val titleSecondaryForeground = palette.secondaryForeground
     val actionTint = palette.actionTint
     val windowSize = rememberAppWindowSize()
     val context = LocalContext.current
@@ -191,9 +179,6 @@ fun TopBarOverlay(
         animationSpec = Motion.microSpring(),
         label = "fullscreen-icon-rotation",
     )
-    val collapseDistancePx = with(LocalDensity.current) {
-        (AppComponentTokens.IconButtonSize + metrics.rowGap).toPx()
-    }
     val actionParams = TopBarActionParams(
         item = item,
         showFullscreenButton = showFullscreenButton,
@@ -254,29 +239,21 @@ fun TopBarOverlay(
                 Spacer(Modifier.weight(1f))
                 TopBarActionButtons(actionParams)
             }
-            // A2 标题块：呼出态位于 A1 下方；随呼出分数沿同一曲线位移到安全区顶边并缩小变淡。
+            // A2 标题块：固定在 A1 下方 8dp 处，收起时随顶栏一起淡出，不做上移或缩小动画。
             if (showTitle) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = metrics.rowGap)
-                        .offset {
-                            IntOffset(
-                                x = 0,
-                                y = -(collapseDistancePx * (1f - expansionFraction)).roundToInt(),
-                            )
-                        }
                         .testTag(PLAYER_CHROME_TOP_TITLE_TAG),
                 ) {
-                    CompositionLocalProvider(LocalPlayerTitleTypography provides animatedTypography) {
-                        TopBarTitleBlock(
-                            item = item,
-                            folderName = folderName,
-                            foreground = titleForeground,
-                            secondaryForeground = titleSecondaryForeground,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                    TopBarTitleBlock(
+                        item = item,
+                        folderName = folderName,
+                        foreground = titleForeground,
+                        secondaryForeground = titleSecondaryForeground,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、Compose runtime（getValue/mutableStateOf/remember/setValue）、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、onAllNodesWithText、performClick、performScrollTo、assertExists、assertIsDisplayed）、OneFrameTheme、AppAppearance、domain（AppSettings、MediaType）、testing（DebugVariantComposeUiRule、KotlinSourceScanner、makeMediaItem）、同包 PlayerSettingsSheetContent/PlayerSettingsState/PlayerSettingsCallbacks/PlayerCenterControls 与 R.string.player_*、testing.DebugVariantComposeUiRule
-[OUTPUT]: 导出 PlayerSettingsBatchG2bTest（F-07 音轨字幕入口在播放设置且底栏无字幕图标、F-09 快退/快进步长设置与中心控制按钮显示及行为一致、F-11 常驻标题与进度条开关在播放设置且软件设置不重复，4 个用例）
+[OUTPUT]: 导出 PlayerSettingsBatchG2bTest（F-07 音轨字幕入口在播放设置且底栏无字幕图标、F-09 快退/快进步长设置与中心控制按钮显示及行为一致、F-11 常驻进度条开关在播放设置且常驻标题开关已移除、软件设置不重复，4 个用例）
 [POS]: test/ui/player 的 G2b 批量反馈回归测试。以真实 Compose 渲染验证播放设置面板与中心控制组交互，并以源码门禁锁定双击与按钮共源步长与常驻开关接线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -109,10 +109,9 @@ class PlayerSettingsBatchG2bTest {
     }
 
     @Test
-    fun player_settings_panel_exposes_both_seek_steps_and_persistent_switches() {
+    fun player_settings_panel_exposes_both_seek_steps_and_persistent_progress_switch() {
         var backwardSelected: Long? = null
         var forwardSelected: Long? = null
-        var titleToggle: Boolean? = null
         var progressToggle: Boolean? = null
         composeRule.setContent {
             OneFrameTheme(appearance = AppAppearance()) {
@@ -130,10 +129,6 @@ class PlayerSettingsBatchG2bTest {
                             onSeekForwardStepSelect = { step ->
                                 forwardSelected = step
                                 settings = settings.copy(seekForwardStepMs = step)
-                            },
-                            onPersistentTitleChange = { checked ->
-                                titleToggle = checked
-                                settings = settings.copy(persistentPlayerTitle = checked)
                             },
                             onPersistentProgressChange = { checked ->
                                 progressToggle = checked
@@ -156,13 +151,13 @@ class PlayerSettingsBatchG2bTest {
         assertEquals(15_000L, forwardSelected)
 
         composeRule.onNodeWithContentDescription(
-            context.getString(R.string.player_settings_persistent_title_title),
-        ).performScrollTo().performClick()
-        assertEquals(false, titleToggle)
-        composeRule.onNodeWithContentDescription(
             context.getString(R.string.player_settings_persistent_progress_title),
         ).performScrollTo().performClick()
         assertEquals(false, progressToggle)
+        assertTrue(
+            "常驻显示标题与路径开关已移除",
+            composeRule.onAllNodesWithText("常驻显示标题与路径").fetchSemanticsNodes().isEmpty(),
+        )
     }
 
     @Test
@@ -265,29 +260,37 @@ class PlayerSettingsBatchG2bTest {
     }
 
     @Test
-    fun persistent_switches_drive_chrome_and_are_not_duplicated_in_software_settings() {
+    fun persistent_progress_switch_drives_chrome_and_title_switch_is_removed() {
         val screen = rawSource("ui/player/PlayerScreen.kt")
         val layout = rawSource("ui/player/PlayerScreenLayout.kt")
         assertTrue(
-            "常驻标题与常驻进度条分别由设置中的开关控制布局",
-            screen.contains("persistentTitle = settings.persistentPlayerTitle") &&
-                screen.contains("persistentProgress = settings.persistentPlayerProgress") &&
-                layout.contains("LocalPlayerPersistentTitle provides (isVideo && persistentTitle)") &&
+            "常驻进度条由设置中的开关控制布局，常驻标题已移除",
+            screen.contains("persistentProgress = settings.persistentPlayerProgress") &&
+                !screen.contains("persistentTitle") &&
+                !layout.contains("persistentTitle") &&
+                !layout.contains("LocalPlayerPersistentTitle") &&
                 layout.contains("val persistentBottomChrome = isVideo && persistentProgress && chromeAvailable"),
         )
         val playbackSettingsPage = rawSource("ui/settings/SettingsPlaybackPage.kt")
         assertFalse(
-            "软件设置播放页不再保留常驻显示开关",
+            "软件设置播放页不保留常驻显示开关",
             playbackSettingsPage.contains("persistentPlayer") ||
                 playbackSettingsPage.contains("persistent_chrome") ||
                 playbackSettingsPage.contains("onPersistentPlayer"),
         )
         val binding = rawSource("ui/player/PlayerSheetsBinding.kt")
         assertTrue(
-            "播放设置面板绑定音轨入口与两个常驻开关回调",
+            "播放设置面板绑定音轨入口与常驻进度条回调，不再绑定常驻标题",
             binding.contains("onTracksClick = actions.openTracksSheet") &&
-                binding.contains("onPersistentTitleChange = settingsRepository::setPersistentPlayerTitle") &&
+                !binding.contains("onPersistentTitleChange") &&
                 binding.contains("onPersistentProgressChange = settingsRepository::setPersistentPlayerProgress"),
+        )
+        val settingsPanel = rawSource("ui/player/PlayerSettingsSheet.kt")
+        assertFalse(
+            "播放设置面板移除常驻标题开关",
+            settingsPanel.contains("onPersistentTitleChange") ||
+                settingsPanel.contains("persistentPlayerTitle") ||
+                settingsPanel.contains("player_settings_persistent_title"),
         )
     }
 }
