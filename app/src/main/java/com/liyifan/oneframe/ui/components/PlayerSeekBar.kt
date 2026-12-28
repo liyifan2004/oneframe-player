@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose Foundation 手势/focusable/Canvas/布局、foundation.interaction.MutableInteractionSource、androidx.compose.ui.AbsoluteAlignment、androidx.compose.ui.geometry、platform.LocalDensity/LocalLayoutDirection、ui.unit（Dp、LayoutDirection、lerp）、ui.layout.onSizeChanged、ui.input.key（Key、KeyEventType、key、onKeyEvent、type）、semantics（progressBarRangeInfo/customActions/setProgress/stateDescription/clearAndSetSemantics）、runtime（State、compositionLocalOf、getValue、rememberUpdatedState）、ui.res.stringResource 与 R.string.components_seek_*、R.string.player_time_unknown、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime、ui.theme（appDesignPalette、MediaOverlayTokens、AppComponentTokens、AppPlayerLayout、AppTextStyles、tabular()）与同包 LocalAppHaptics/appFocusRing
-[OUTPUT]: 导出 PlayerSeekBar 可组合函数（AppComponentTokens.TouchTarget 48dp 展开触控高度、已播/缓冲/底轨三层轨道、拖动手柄光晕经 MediaOverlayTokens.scrubThumbHalo、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡最小宽随内容与字体倍率加宽、标准 SetProgress 语义动作与按 keyboardSeekStepMs 动态本地化文案的前进/后退自定义动作、状态描述、D-pad 左右键按可配置 keyboardSeekStepMs（默认 10 秒）跳转的焦点支持与聚焦焦点环；轨道与触点分数按布局方向水平镜像，拖动气泡绝对左上锚定后按物理分数水平放置；经 LocalSeekBarExpansion 读取展开分数 0..1 与 interactive 标志，同一条元素在常驻细条（槽位 2dp、无滑块、无交互语义）与完整进度条（4/6dp 轨道、滑块与完整交互）间插值轨道中心、粗细与滑块半径，颜色两态一致；轨道从宽度 0 起铺满整个可用宽度）与 internal SeekBarExpansionState、LocalSeekBarExpansion、seekBarTrackCenterY、SemanticProgressThrottle、resolveSeekStepMs、seekStepLabelSeconds、clampSetProgressFraction、seekRelativeTargetPositionMs、clampSeekBubbleOffset 与 resolveSeekBubbleFraction 纯规则
+[OUTPUT]: 导出 PlayerSeekBar 可组合函数（AppComponentTokens.TouchTarget 48dp 展开触控高度、已播/缓冲/底轨三层轨道、拖动手柄光晕经 MediaOverlayTokens.scrubThumbHalo、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡最小宽随内容与字体倍率加宽、标准 SetProgress 语义动作与按 keyboardSeekStepMs 动态本地化文案的前进/后退自定义动作、状态描述、D-pad 左右键按可配置 keyboardSeekStepMs（默认 10 秒）跳转的焦点支持与聚焦焦点环；轨道与触点分数按布局方向水平镜像，拖动气泡绝对左上锚定后按物理分数水平放置；经 LocalSeekBarExpansion 读取展开分数 0..1 与 interactive 标志，同一条元素在常驻细条（槽位 2dp、无滑块、无交互语义）与完整进度条（4/6dp 轨道、滑块与完整交互）间插值轨道中心、粗细与滑块半径（展开态中心默认 AppPlayerLayout.seekBarCenterY，可经 SeekBarExpansionState.expandedTrackCenterY 覆盖为横屏 36dp），颜色两态一致；轨道从宽度 0 起铺满整个可用宽度）与 internal SeekBarExpansionState、LocalSeekBarExpansion、seekBarTrackCenterY、SemanticProgressThrottle、resolveSeekStepMs、seekStepLabelSeconds、clampSetProgressFraction、seekRelativeTargetPositionMs、clampSeekBubbleOffset 与 resolveSeekBubbleFraction 纯规则
 [POS]: ui/components 的播放器进度条组件。视频轨道展开与常驻两态同色：MediaOverlayTokens.ProgressTrack 中性灰（#808080 60%）为轨道、ProgressBufferedTrack（#808080 85%）为缓冲段、填充与滑块均取当前主题 accent；常驻细条 2dp 高且贴底，无衬底、无描边、无端帽圆点，两端最多 1dp 圆角；轨道左右缘不做任何绘制内缩，与外层内容盒完全重合；音频页使用 appDesignPalette 的 surfaceSunken 轨道 / borderControl 缓冲 / accent 已播 token；拖动时滑块光晕经 MediaOverlayTokens.scrubThumbHalo 着色（ScrubThumbHaloAlpha 24%），起步与端点磁吸触觉经 LocalAppHaptics 发出 tap 档；经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作与标准 setProgress 动作优先调用 onAccessibilitySeek 直接定位，未提供时经 onScrubStart/onScrub/onScrubEnd 提交夹取后的分数；自定义前后动作步长取 resolveSeekStepMs(keyboardSeekStepMs) 并以 components_seek_back_format/components_seek_forward_format 动态秒数文案本地化；非拖动时无障碍进度语义经 SemanticProgressThrottle 在 remember 中按输入键值节流计算（1 秒差值或拖动状态变化才更新，不写 snapshot 状态、无 SideEffect），时长已知时 stateDescription 使用 components_seek_state_format 拼装并暴露 progressBarRangeInfo、setProgress 与四个自定义动作；durationMs <= 0（时长未知）时 stateDescription 使用 player_time_unknown 中英资源，不设置 progressBarRangeInfo、setProgress 与自定义动作，避免播报虚假 00:00 或暴露必然返回 false 的无障碍动作，可见布局不变；进度条宽度经 Modifier.onSizeChanged 写入非快照持有器而不使用 BoxWithConstraints（进度每 200ms 更新不触发约束子组合与额外测量），拖动气泡布局期从持有器读取宽度，气泡宽度以 widthIn(min = AppComponentTokens.ScrubBubbleWidth/ScrubBubblePreviewWidth) 为最小宽，经 Modifier.layout 测量实际宽度后夹取偏移避免溢出，不在布局阶段写状态；气泡以 AbsoluteAlignment.TopLeft 锚定物理左上角，再经 resolveSeekBubbleFraction 把逻辑分数按布局方向镜像为物理分数（RTL 取 1 - fraction）水平放置，与滑块物理位置同源且不被 RTL 布局方向二次偏移；时间气泡与帧预览圆角引用 shapes.small/extraSmall，时间文本单行省略号兜底；focusable 与 appFocusRing 共享同一 InteractionSource，聚焦时绘制 AppFocusIndication 焦点描边且不叠加按压覆盖层。LTR 轨道自左向右填充，RTL 轨道自右向左填充且触点 x 映射为 1 - x/width，时间气泡跟随滑块并夹取在条内。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -83,19 +83,23 @@ private const val SEMANTIC_PROGRESS_STEP_MS = 1_000L
 private const val KEYBOARD_SEEK_STEP_MS = 10_000L
 private const val SCRUB_HALO_RADIUS_MULTIPLIER = 1.9f
 
-/** 进度条展开状态：fraction 为 0（底部常驻细条）..1（完整进度条）的动画分数，interactive 为 false 时关闭手势与无障碍动作。 */
+/** 进度条展开状态：fraction 为 0（底部常驻细条）..1（完整进度条）的动画分数，interactive 为 false 时关闭手势与无障碍动作，expandedTrackCenterY 为展开态轨道中心相对 48dp 槽位顶部位置。 */
 internal class SeekBarExpansionState(
     val fraction: State<Float>,
     val interactive: Boolean,
+    val expandedTrackCenterY: Dp = AppPlayerLayout.seekBarCenterY,
 )
 
 /** 由 PlayerUnifiedSeekBar 提供展开状态；未提供时按完整展开、可交互的默认进度条渲染。 */
 internal val LocalSeekBarExpansion = compositionLocalOf<SeekBarExpansionState?> { null }
 
-/** 轨道中心相对槽位顶部的位置：常驻细条居中于 2dp 槽位（1dp，轨道贴槽位底边），随展开插值到 AppPlayerLayout.seekBarCenterY。 */
-internal fun seekBarTrackCenterY(expansionFraction: Float): Dp = lerpDp(
+/** 轨道中心相对槽位顶部的位置：常驻细条居中于 2dp 槽位（1dp，轨道贴槽位底边），随展开插值到 expandedTrackCenterY（默认 AppPlayerLayout.seekBarCenterY）。 */
+internal fun seekBarTrackCenterY(
+    expansionFraction: Float,
+    expandedTrackCenterY: Dp = AppPlayerLayout.seekBarCenterY,
+): Dp = lerpDp(
     AppComponentTokens.ProgressCollapsedSlotHeight / 2f,
-    AppPlayerLayout.seekBarCenterY,
+    expandedTrackCenterY,
     expansionFraction.coerceIn(0f, 1f),
 )
 
@@ -188,6 +192,7 @@ fun PlayerSeekBar(
     val expansionFraction: () -> Float = remember(expansionState) {
         { expansionState?.fraction?.value ?: 1f }
     }
+    val expandedTrackCenterY = expansionState?.expandedTrackCenterY ?: AppPlayerLayout.seekBarCenterY
     val interactive = expansionState?.interactive ?: true
     val currentInteractive by rememberUpdatedState(interactive)
     val fraction = if (durationMs > 0L) {
@@ -338,7 +343,12 @@ fun PlayerSeekBar(
             val width = size.width
             if (width <= 0f) return@Canvas
             val expansion = expansionFraction().coerceIn(0f, 1f)
-            val centerY = with(density) { seekBarTrackCenterY(expansion).toPx() }
+            val centerYDp = if (expandedTrackCenterY == AppPlayerLayout.seekBarCenterY) {
+                seekBarTrackCenterY(expansion)
+            } else {
+                seekBarTrackCenterY(expansion, expandedTrackCenterY)
+            }
+            val centerY = with(density) { centerYDp.toPx() }
             val expandedTrackHeight = if (isScrubbing) {
                 AppPlayerLayout.seekBarScrubTrackHeight
             } else {

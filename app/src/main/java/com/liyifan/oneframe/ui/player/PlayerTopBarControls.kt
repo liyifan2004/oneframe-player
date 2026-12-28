@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose 布局/背景/焦点与无障碍语义（invisibleToUser、clearAndSetSemantics、focusProperties）/图标与文本、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、MediaOverlayTokens、AppTextStyles、AppSpacing、AppComponentTokens、domain.MediaType、data.MediaItemEntity、同包 rememberPlayerChromeInsets、playerChromeMetrics、resolvePlayerChromeOrientation 与 R.string.player_* 资源
-[OUTPUT]: 导出 TopBarOverlay、MediaItemEntity.displayDirectory、PlayerTitleHeader 与 playerTitleText/playerPathText/externalMediaDirectory 纯规则；文件内私有可组合 TopBarActionParams、TopBarActionButtons、TopBarBackButton、TopBarTitleBlock 与 overlayScrimBrush
-[POS]: ui/player 的 A 顶部层唯一实现（横竖屏同构）：A1 按钮行（左返回，右全屏/画中画/设置，4dp 簇间距）恒在安全区最上方；A2 标题块固定在 A1 下方 8dp 处（heading 17sp 主行 + caption 13sp 路径），随控件一起淡入淡出，不做位移或字号缩放；全屏按钮仅按视频与媒体类型显隐，图标与说明文案随当前横屏状态在进入全屏 / 退出全屏间切换；顶部渐变遮罩覆盖 topBarScrimHeight（144dp）高度；收起态 A1 按钮行显式退出无障碍树与焦点遍历并禁用工具提示；PlayerTitleHeader 主行与路径行均 maxLines=1、softWrap=false、overflow=Ellipsis 单行省略且左缘贴三段式内容盒。
+[OUTPUT]: 导出 TopBarOverlay、MediaItemEntity.displayDirectory、PlayerTitleHeader 与 playerTitleText/playerPathText/externalMediaDirectory 纯规则；文件内私有可组合 TopBarActionParams、TopBarActionButtons、TopBarBackButton、TopBarTitleBlock（singleLine 控制横屏单行标题）与 overlayScrimBrush
+[POS]: ui/player 的 A 顶部层唯一实现（横竖屏同构）：A1 按钮行（左返回，右全屏/画中画/设置，4dp 簇间距）恒在安全区最上方；A2 标题块固定在 A1 下方 8dp 处（竖屏两行：heading 17sp 主行 + caption 13sp 路径；横屏单行：标题与路径同行并由路径占满剩余宽度），随控件一起淡入淡出，不做位移或字号缩放；全屏按钮仅按视频与媒体类型显隐，图标与说明文案随当前横屏状态在进入全屏 / 退出全屏间切换；顶部渐变遮罩覆盖 topBarScrimHeight（144dp）高度；收起态 A1 按钮行显式退出无障碍树与焦点遍历并禁用工具提示；PlayerTitleHeader 主行与路径行均 maxLines=1、softWrap=false、overflow=Ellipsis 单行省略且左缘贴三段式内容盒。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -252,7 +253,7 @@ fun TopBarOverlay(
                         folderName = folderName,
                         foreground = titleForeground,
                         secondaryForeground = titleSecondaryForeground,
-                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = isLandscape,
                     )
                 }
             }
@@ -419,13 +420,44 @@ private fun TopBarTitleBlock(
     folderName: String?,
     foreground: Color,
     secondaryForeground: Color,
-    modifier: Modifier,
+    singleLine: Boolean,
 ) {
-    PlayerTitleHeader(
-        item = item,
-        foreground = foreground,
-        secondaryForeground = secondaryForeground,
-        folderName = folderName,
-        modifier = modifier,
-    )
+    if (!singleLine) {
+        PlayerTitleHeader(
+            item = item,
+            foreground = foreground,
+            secondaryForeground = secondaryForeground,
+            folderName = folderName,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        return
+    }
+    val title = playerTitleText(item)
+    val path = playerPathText(item, folderName)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = AppTextStyles.heading,
+            color = foreground,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (path.isNotEmpty()) {
+            Spacer(Modifier.width(AppSpacing.tightGap))
+            Text(
+                text = path,
+                style = AppTextStyles.caption,
+                color = secondaryForeground,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
 }

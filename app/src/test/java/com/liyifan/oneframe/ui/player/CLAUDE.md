@@ -87,4 +87,5 @@ members:
   PlayerChromePolishTest.kt: 播放器 chrome 修正结构门禁（进度条轨道铺满内容盒无额外内缩、常驻细条无衬底无描边无端帽且 2dp 槽位贴底、视频底部导航栏 inset 随展开分数收放、激活态只用 accent 颜色无底色块描边、底栏五按钮使用遮罩专用 OverlayControlPressed 与统一 40dp 视觉框、展开态槽位恒为 48dp，7 个用例）
   VolumeSheetVisibilityTest.kt: 音量面板可见性 Robolectric + Compose UI 测试（首屏可见均衡器标题与开关、>100% 时可见软件增益标识，2 个用例）
   PlayerRegressionsA1ToA4Test.kt: A1–A4 播放器回归 Robolectric + Compose 与纯规则门禁（竖屏 320/360/400dp × 1.0/1.5/2.0 字号底栏工具行恒为单行且音量仅图标、顶栏标题固定在 A1 下方不随呼出分数移动或缩放、锁定图标 16dp 光学尺寸、进度条轨道横跨内容盒无额外内缩，4 个用例）
+  Q3PlayerCompactTest.kt: Q3 播放器紧凑化批次（G-05–G-08）纯规则、Robolectric + Compose 渲染测距与源码门禁（shouldInlineTimeAndTools 阈值矩阵、400dp 竖屏时间与工具同行且工具未缩放、resolvePlayerCalloutHeights 横 176dp/竖 280dp 预算、seekBarTrackCenterY 横屏 36dp 与默认 28dp、横屏 TopBarOverlay 单行标题与容器高度 ≤32dp、PlayerGestureFeedbackLayer 仅消费顶部 inset 且左侧 40dp cutout 下倍速 HUD 水平居中、播放设置滚动区顶部让位与首项播放速度可见，8 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
