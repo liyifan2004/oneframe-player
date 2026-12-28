@@ -1,13 +1,12 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、gestures.awaitEachGesture/awaitFirstDown、layout Box/BoxScope/Column/FlowRow/PaddingValues/Row/Spacer/fillMaxWidth/height/padding/size/width/weight、lazy LazyColumn/itemsIndexed/rememberLazyListState、selection.selectableGroup）、Material3（Icon、MaterialTheme、Text）、runtime（getValue、remember、rememberUpdatedState）、ui（Alignment、ExperimentalComposeUiApi、Modifier、draw.clip、focus.focusRestorer、geometry.Offset、graphics.Brush/graphicsLayer、hapticfeedback 经 LocalAppHaptics、input.pointer.PointerEventPass/pointerInput、input.nestedscroll（NestedScrollConnection、NestedScrollSource、nestedScroll）、platform.LocalDensity/testTag、res.pluralStringResource/stringResource、semantics heading/semantics/contentDescription、unit.IntOffset、unit.Velocity、zIndex）、图标 AppIcons.Undo、ui.components（AppButton、AppButtonVariant、ChoiceChip、FilterToggleChip、HapticTier、LocalAppHaptics、rememberAppWindowSize）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSize、AppSpacing、Motion、Spacing、appColors、appDesignPalette、withOverlayAlpha）、R.string.player_* 与 player_repeat_* 资源、data.MediaItemEntity、domain.RepeatMode 与同包 QueueItemRow、QueueDragState、QueueDragCallbacks、queueDragHapticTier、QueueDragHandle、resolveQueueDropTargetIndex、QueueSheetDismissState、LocalQueueSheetDismissState、rememberQueueSheetDismissState、QueueSheetDismissThreshold、PlayerSheetHeader、PlayerSheetSectionTitle、SheetTextAction
-[OUTPUT]: 导出 QUEUE_SHEET_LIST_TEST_TAG（LazyColumn 测试标签）、QueueSheetContent（紧凑队列弹层：顶部固定共享 PlayerSheetHeader 标题 + 数量副标题 + 关闭 ×，列表区容纳播放顺序/随机、撤销移除与队列条目并占据主要空间，无底部占位按钮；空队列隐藏播放顺序区并以 EmptyState 展示空态标题、引导说明与「去媒体库」主操作按钮（回调 onGoToLibrary 由宿主在退场动画后关闭面板并退出到媒体库）；横竖屏统一按标题/芯片组/摘要说明行排列；可继续滚动时内容区底部叠 32dp surface 渐隐；手动排序生效时显示「恢复自动排序」；下拉关闭与拖动排序三档触觉；拖动偏移非零时在目标槽位沿方向绘制 2dp accent 插入指示线并跟随抬升缩放宽度；当前项标「正在播放」且行尾保留禁用 ×、下一首标「即将播放」；旧参数兼容重载保留）与 internal resolveQueueUpNextIndex
-[POS]: ui/player 弹层的播放队列层。根 Box 挂载 rememberQueueSheetNestedScrollConnection 与手势起点锁存 pointerInput：列表在手势起点可向前滚动时忽略下拉关闭，列表位于顶部时下拉经 QueueSheetDismissState 阻尼跟手并在松手达阈值后回调关闭（宿主经 LocalQueueSheetDismissState 注入状态，独立渲染自建）；顶部标题行经共享 PlayerSheetHeader 固定不随列表滚动（48dp 触达、20dp textTertiary 关闭 ×）；LazyColumn 经 weight(1f, fill = false) 短队列自适应、长队列滚动并声明稳定 contentType，经 focusRestorer 恢复焦点；循环模式经 selectableGroup 分组，随机播放复用 FilterToggleChip；撤销移除复用 SheetTextAction；队列条目经 QueueDragState/queueDragReorder 与 QueueDragHandle 支持长按拖动排序与三档触觉，拿起时 graphicsLayer 经 Motion.short 抬升放大（无投影）、拖起卡片改中性 surfaceSunken 抬升底而当前播放项保持 accentSoft + accent 强调（一屏仅一个强调焦点）、空队列 EmptyState 提供 AppButton Primary「去媒体库」入口，插入指示线经 QueueDragInsertionLine 绘制，松手经 QueueSheetDragEffects 以 Motion.medium 弹簧回弹；横屏限宽与侧栏由宿主 PlayerQueueSheetHost 负责；A-B 循环与媒体信息/工具位于 PlayerSettingsSheetContent；底部安全区由宿主 appSheetWindowInsets 提供。
+[INPUT]: 依赖 Compose foundation（background、gestures.awaitEachGesture/awaitFirstDown、layout Box/BoxScope/Column/FlowRow/PaddingValues/Row/Spacer/fillMaxWidth/height/padding/size/width/weight、lazy LazyColumn/itemsIndexed/rememberLazyListState、selection.selectableGroup）、Material3（Icon、Text）、runtime（getValue、mutableStateOf、remember、rememberSaveable、rememberUpdatedState、setValue）、ui（Alignment、ExperimentalComposeUiApi、Modifier、draw.clip、focus.focusRestorer、geometry.Offset、graphics.Brush/graphicsLayer、hapticfeedback 经 LocalAppHaptics、input.pointer.PointerEventPass/pointerInput、input.nestedscroll（NestedScrollConnection、NestedScrollSource、nestedScroll）、platform.LocalDensity/testTag、res.pluralStringResource/stringResource、semantics contentDescription/heading/semantics/stateDescription、text.style.TextOverflow、unit.IntOffset、unit.Velocity、zIndex）、图标 AppIcons（Close/Undo）、ui.components（AppButton、AppButtonVariant、AppConfirmSheet、AppConfirmSheetOptions、AppConfirmSheetTexts、AppFocusIconButton、ChoiceChip、FilterToggleChip、HapticTier、LocalAppHaptics、rememberAppWindowSize）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSize、AppSpacing、AppTextStyles、Motion、Spacing、appColors、appDesignPalette、withOverlayAlpha）、R.string.player_* 与 player_repeat_* 资源、data.MediaItemEntity、domain.RepeatMode 与同包 QueueItemRow、QueueDragState、QueueDragCallbacks、queueDragHapticTier、QueueDragHandle、resolveQueueDropTargetIndex、QueueSheetDismissState、LocalQueueSheetDismissState、rememberQueueSheetDismissState、QueueSheetDismissThreshold、PlayerSheetHeader、PlayerSheetCompactHeader、PlayerSheetSectionTitle、SheetTextAction、QueueSheetDraggableItem、QueueSheetDragRenderState、QueueSheetItemPresentation、QueueSheetItemQueueActions、QueueSheetModeBlock、QueueSheetUndoBlock、QueueSheetEmptyBlock、QueueSheetListHeader、QueueSheetClearQueueConfirm
+[OUTPUT]: 导出 QUEUE_SHEET_LIST_TEST_TAG（LazyColumn 测试标签）、QueueSheetContent（紧凑队列弹层：竖屏顶部固定共享 PlayerSheetHeader 标题 + 数量副标题 + 关闭 ×，模式区压缩为单行「播放顺序」标签 + 本地化模式摘要与一行循环/随机芯片；横屏改用 PlayerSheetCompactHeader 标题与数量同行单行头并收起摘要行；列表头右侧同时承载「恢复自动排序」与多条目时的 AppButton Neutral「清空队列」入口，点击后经破坏性 AppConfirmSheet 二次确认回调 onClearQueue；空队列隐藏播放顺序区并以 EmptyState 展示空态标题、引导说明与「去媒体库」主操作按钮（回调 onGoToLibrary 由宿主在退场动画后关闭面板并退出到媒体库）；可继续滚动时内容区底部叠 32dp surface 渐隐；下拉关闭与拖动排序三档触觉；拖动偏移非零时在目标槽位沿方向绘制 2dp accent 插入指示线并跟随抬升缩放宽度；当前项标「正在播放」且行尾保留禁用 ×、下一首标「即将播放」；旧参数兼容重载保留）与 internal resolveQueueUpNextIndex
+[POS]: ui/player 弹层的播放队列层。根 Box 挂载 rememberQueueSheetNestedScrollConnection 与手势起点锁存 pointerInput：列表在手势起点可向前滚动时忽略下拉关闭，列表位于顶部时下拉经 QueueSheetDismissState 阻尼跟手并在松手达阈值后回调关闭（宿主经 LocalQueueSheetDismissState 注入状态，独立渲染自建）；顶部标题行竖屏经共享 PlayerSheetHeader、横屏经单行 PlayerSheetCompactHeader 固定不随列表滚动（48dp 触达、20dp textTertiary 关闭 ×）；顶部模式区竖屏合并为单行模式摘要 + 芯片行、横屏仅保留芯片行，移除堆叠分区标题与说明段；列表头右侧按需显示恢复自动排序与清空队列（清空先弹破坏性确认弹层，确认仅移除当前播放外条目）；LazyColumn 经 weight(1f, fill = false) 短队列自适应、长队列滚动并声明稳定 contentType，经 focusRestorer 恢复焦点；循环模式经 selectableGroup 分组，随机播放复用 FilterToggleChip；撤销移除复用 SheetTextAction；队列条目经 QueueDragState/queueDragReorder 与 QueueDragHandle 支持长按拖动排序与三档触觉，拿起时 graphicsLayer 经 Motion.short 抬升放大（无投影）、拖起卡片改中性 surfaceSunken 抬升底而当前播放项保持 accentSoft + accent 强调（一屏仅一个强调焦点）、空队列 EmptyState 提供 AppButton Primary「去媒体库」入口，插入指示线经 QueueDragInsertionLine 绘制，松手经 QueueSheetDragEffects 以 Motion.medium 弹簧回弹；横屏限宽与侧栏由宿主 PlayerQueueSheetHost 负责；A-B 循环与媒体信息/工具位于 PlayerSettingsSheetContent；底部安全区由宿主 appSheetWindowInsets 提供。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -24,23 +23,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -50,26 +50,20 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.zIndex
+import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.ui.components.AppButton
 import com.liyifan.oneframe.ui.components.AppButtonVariant
 import com.liyifan.oneframe.ui.components.ChoiceChip
-import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.FilterToggleChip
 import com.liyifan.oneframe.ui.components.LocalAppHaptics
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.Motion
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.withOverlayAlpha
 
@@ -94,7 +88,9 @@ fun QueueSheetContent(
     onUndoRemove: () -> Unit = {},
     onClose: () -> Unit = {},
     onGoToLibrary: () -> Unit = {},
+    onClearQueue: () -> Unit = {},
 ) {
+    var showClearConfirm by rememberSaveable { mutableStateOf(false) }
     val lazyListState = rememberLazyListState()
     val dragState = remember { QueueDragState() }
     val draggingItemId = dragState.draggingItemId
@@ -153,12 +149,20 @@ fun QueueSheetContent(
                     bottom = AppSpacing.sheetBottom,
                 ),
         ) {
-            PlayerSheetHeader(
-                title = stringResource(R.string.player_playback_queue),
-                subtitle = queueSubtitle,
-                onClose = { dismissState.requestDismiss() },
-            )
-            Spacer(Modifier.height(Spacing.s8))
+            val queueTitle = stringResource(R.string.player_playback_queue)
+            if (compactLayout) {
+                PlayerSheetCompactHeader(
+                    title = queueTitle,
+                    subtitle = queueSubtitle,
+                    onClose = { dismissState.requestDismiss() },
+                )
+            } else {
+                PlayerSheetHeader(
+                    title = queueTitle,
+                    subtitle = queueSubtitle,
+                    onClose = { dismissState.requestDismiss() },
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -174,6 +178,7 @@ fun QueueSheetContent(
                     if (items.isNotEmpty()) {
                         item(key = "queue_mode", contentType = "queue_mode") {
                             QueueSheetModeBlock(
+                                compactLayout = compactLayout,
                                 repeatMode = repeatMode,
                                 shuffleEnabled = shuffleEnabled,
                                 onRepeatModeChange = onRepeatModeChange,
@@ -194,6 +199,8 @@ fun QueueSheetContent(
                             compactLayout = compactLayout,
                             canResetQueueOrder = canResetQueueOrder,
                             onResetQueueOrder = onResetQueueOrder,
+                            canClearQueue = items.size > 1,
+                            onClearQueue = { showClearConfirm = true },
                         )
                     }
                     if (items.isEmpty()) {
@@ -206,83 +213,41 @@ fun QueueSheetContent(
                             key = { _, queueItem -> queueItem.id },
                             contentType = { _, _ -> "queue_item" },
                         ) { index, queueItem ->
-                            val isCurrent = queueItem.id == currentMediaId
-                            val isDraggingOrSettling = dragState.draggingItemId == queueItem.id
-                            val isActiveDrag = isDraggingOrSettling && !dragState.isSettling
-                            val liftFraction = animateFloatAsState(
-                                targetValue = if (isActiveDrag) 1f else 0f,
-                                animationSpec = Motion.short,
-                                label = "queueDragLift",
+                            QueueSheetDraggableItem(
+                                index = index,
+                                item = queueItem,
+                                drag = QueueSheetDragRenderState(
+                                    dragState = dragState,
+                                    lazyListState = lazyListState,
+                                    callbacks = dragCallbacks,
+                                    itemIds = { currentItemIds },
+                                ),
+                                presentation = QueueSheetItemPresentation(
+                                    currentMediaId = currentMediaId,
+                                    itemCount = items.size,
+                                    upNextIndex = upNextIndex,
+                                    onSelectIndex = onSelectIndex,
+                                ),
+                                queueActions = QueueSheetItemQueueActions(
+                                    onRemoveIndex = onRemoveIndex,
+                                    onMoveIndex = onMoveIndex,
+                                ),
                             )
-                            val dragGestureModifier = Modifier.queueDragReorder(
-                                itemId = queueItem.id,
-                                dragState = dragState,
-                                lazyListState = lazyListState,
-                                itemIds = { currentItemIds },
-                                callbacks = dragCallbacks,
-                            )
-                            val placementModifier = if (isDraggingOrSettling) {
-                                Modifier
-                            } else {
-                                Modifier.animateItem(
-                                    fadeInSpec = Motion.Enter.spec,
-                                    fadeOutSpec = Motion.Exit.spec,
-                                    placementSpec = Motion.shortSpring<IntOffset>(),
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .zIndex(if (isDraggingOrSettling) 1f else 0f)
-                                    .then(placementModifier),
-                            ) {
-                                Box(modifier = Modifier.padding(bottom = Spacing.s4)) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .graphicsLayer {
-                                                translationY = if (isDraggingOrSettling) dragState.dragOffsetY else 0f
-                                                val scale = 1f + (QUEUE_DRAG_LIFT_SCALE - 1f) * liftFraction.value
-                                                scaleX = scale
-                                                scaleY = scale
-                                            },
-                                    ) {
-                                        QueueItemRow(
-                                            title = queueItem.title,
-                                            durationMs = queueItem.durationMs,
-                                            isCurrent = isCurrent,
-                                            isUpNext = index == upNextIndex,
-                                            onClick = { onSelectIndex(index) },
-                                            canRemove = items.size > 1,
-                                            removeEnabled = !isCurrent,
-                                            onRemove = { onRemoveIndex(index) },
-                                            isDragging = isActiveDrag,
-                                            dragHandle = if (items.size > 1) {
-                                                {
-                                                    QueueDragHandle(
-                                                        title = queueItem.title,
-                                                        index = index,
-                                                        itemCount = items.size,
-                                                        onMoveIndex = onMoveIndex,
-                                                        gestureModifier = dragGestureModifier,
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
-                                        )
-                                    }
-                                }
-                                QueueDragInsertionLine(
-                                    visible = isActiveDrag && dragState.dragOffsetY != 0f,
-                                    draggingDown = dragState.isDraggingDown,
-                                    liftFraction = { liftFraction.value },
-                                )
-                            }
                         }
                     }
                 }
                 QueueSheetScrollHintFade(visible = lazyListState.canScrollForward)
             }
+        }
+        if (showClearConfirm) {
+            QueueSheetClearQueueConfirm(
+                removableCount = (items.size - 1).coerceAtLeast(0),
+                onConfirm = {
+                    showClearConfirm = false
+                    onClearQueue()
+                },
+                onDismiss = { showClearConfirm = false },
+            )
         }
     }
 }
@@ -353,29 +318,10 @@ private fun BoxScope.QueueSheetScrollHintFade(visible: Boolean) {
     )
 }
 
-@Composable
-private fun BoxScope.QueueDragInsertionLine(
-    visible: Boolean,
-    draggingDown: Boolean,
-    liftFraction: () -> Float,
-) {
-    if (!visible) return
-    Box(
-        modifier = Modifier
-            .align(if (draggingDown) Alignment.BottomCenter else Alignment.TopCenter)
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = 1f + (QUEUE_DRAG_LIFT_SCALE - 1f) * liftFraction()
-            }
-            .height(AppComponentTokens.SelectionBorderWidth)
-            .clip(AppRadii.pill)
-            .background(appDesignPalette.accent),
-    )
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QueueSheetModeBlock(
+internal fun QueueSheetModeBlock(
+    compactLayout: Boolean,
     repeatMode: RepeatMode,
     shuffleEnabled: Boolean,
     onRepeatModeChange: (RepeatMode) -> Unit,
@@ -401,19 +347,34 @@ private fun QueueSheetModeBlock(
         shuffleSummary,
     )
     Column {
-        PlayerSheetSectionTitle(text = stringResource(R.string.player_queue_section_mode))
-        Spacer(Modifier.height(Spacing.s8))
+        Spacer(Modifier.height(if (compactLayout) Spacing.s4 else Spacing.s8))
+        if (!compactLayout) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlayerSheetSectionTitle(
+                    text = stringResource(R.string.player_queue_section_mode),
+                    style = AppTextStyles.label,
+                    color = appDesignPalette.textSecondary,
+                )
+                Spacer(Modifier.width(Spacing.s8))
+                Text(
+                    text = summaryText,
+                    style = AppTextStyles.caption,
+                    color = appDesignPalette.textTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(Spacing.s4))
+        }
         ModeChips(
             repeatMode = repeatMode,
             shuffleEnabled = shuffleEnabled,
             onRepeatModeChange = onRepeatModeChange,
             onShuffleToggle = onShuffleToggle,
-        )
-        Spacer(Modifier.height(Spacing.s8))
-        Text(
-            text = summaryText,
-            style = MaterialTheme.typography.bodySmall,
-            color = appColors.textTertiary,
         )
     }
 }
@@ -454,55 +415,17 @@ private fun ModeChips(
     }
 }
 
-@Composable
-private fun QueueSheetUndoBlock(
-    undoRemoveTitle: String?,
-    onUndoRemove: () -> Unit,
-) {
-    val undoLabel = if (undoRemoveTitle.isNullOrBlank()) {
-        stringResource(R.string.player_queue_undo_remove)
-    } else {
-        stringResource(R.string.player_queue_undo_remove_format, undoRemoveTitle)
-    }
-    val undoStateLabel = stringResource(R.string.player_queue_undo_remove_state)
-    Column {
-        Spacer(Modifier.height(Spacing.s8))
-        SheetTextAction(
-            text = undoLabel,
-            enabled = true,
-            onClick = onUndoRemove,
-            modifier = Modifier.semantics { stateDescription = undoStateLabel },
-            leadingIcon = AppIcons.Undo,
-        )
-    }
-}
-
-@Composable
-private fun QueueSheetEmptyBlock(onGoToLibrary: () -> Unit) {
-    EmptyState(
-        icon = AppIcons.QueueMusic,
-        title = stringResource(R.string.player_queue_empty),
-        description = stringResource(R.string.player_queue_empty_description),
-        modifier = Modifier.padding(vertical = Spacing.s8),
-        action = {
-            AppButton(
-                text = stringResource(R.string.player_queue_empty_go_library),
-                onClick = onGoToLibrary,
-                variant = AppButtonVariant.Primary,
-            )
-        },
-    )
-}
-
-/** 队列列表分区标题行：手动排序生效时在右侧显示显式「恢复自动排序」文字按钮。 */
+/** 队列列表分区标题行：紧凑间距；手动排序生效时显示「恢复自动排序」，多条目时显示「清空队列」中性文字入口。 */
 @Composable
 internal fun QueueSheetListHeader(
     compactLayout: Boolean,
     canResetQueueOrder: Boolean,
     onResetQueueOrder: () -> Unit,
+    canClearQueue: Boolean = false,
+    onClearQueue: () -> Unit = {},
 ) {
     Column {
-        Spacer(Modifier.height(if (compactLayout) Spacing.s8 else AppSpacing.blockGap))
+        Spacer(Modifier.height(if (compactLayout) Spacing.s4 else Spacing.s8))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -520,7 +443,14 @@ internal fun QueueSheetListHeader(
                     modifier = Modifier.semantics { stateDescription = restoreStateLabel },
                 )
             }
+            if (canClearQueue) {
+                AppButton(
+                    text = stringResource(R.string.player_queue_clear_action),
+                    onClick = onClearQueue,
+                    variant = AppButtonVariant.Neutral,
+                )
+            }
         }
-        Spacer(Modifier.height(Spacing.s8))
+        Spacer(Modifier.height(Spacing.s4))
     }
 }

@@ -93,7 +93,7 @@ domain（纯 Kotlin，无 Android 依赖）
 
 ### 播放器交互（TDD 规则 → UI）
 
-1. **队列与进度**：`PlayerViewModel` 加载同目录同类型兄弟队列（自然排序），切换前记录进度；`PlaybackResumePolicy` 负责续播起点与片尾 3 秒归零。
+1. **队列与进度**：`PlayerViewModel` 加载同目录同类型兄弟队列时按注入的持久化目录排序偏好（`FolderPreferences` 字段/方向，经 `sortSiblingQueue` 复用 `MediaBrowsePolicy.compareMedia`）排序；队列手动顺序经 `SharedPreferencesQueueOrderStorage` 同步 commit 持久化，兄弟队列回退以 `QueueOrderIdentity.siblingFolderQueueKey` 还原的目录队列标识为主标识、兄弟队列标识为别名同步读写，使目录入口与继续播放入口共享同一手动顺序；`resetQueueOrder` 恢复来源默认顺序，`clearQueue` 仅保留当前播放条目并清除保存顺序与随机播放；切换前记录进度，`PlaybackResumePolicy` 负责续播起点与片尾 3 秒归零。
 2. **倍速**：`PlaybackSpeedPolicy` 提供 0.25x–4x 夹取、0.05x 步进、预设吸附、磁吸与格式化，`playbackParameters` 按 `speedPreservePitch` 生成保持音高或音调随速的播放参数；`SpeedScopePolicy` 决定新媒体的初始倍速与是否持久化。`PlayerScreen` 以 `remember(item.id)` 初始化倍速；播放设置面板内联滑杆可预览（`onPreview`）并在松手时提交（`onCommit`，按作用域写回 `rememberedSpeed`）。长按临时倍速与锁定倍速由 `ui/player/gesture/` 状态机输出效果，经 `PlayerGestureHost` 写入播放器（`setPlaybackParameters`）；进入倍率恒等于播放设置的「长按倍速」设定值，横向 48dp 一档 0.5× 吸附调速（0.5×–4.0×），下划约 0.5 秒圆环锁定，上划取消，松手未锁定回原速；临时倍速与锁定倍速均不写入持久状态。
 3. **区域与序列手势**：`PlayerGestureEngine` 先按画面宽度三等分判左 / 中 / 右区，再维护 `PENDING_TAP` / `ACCUMULATING` / `STEP_SEEK` / `SPEED_ADJUST` / `SPEED_LOCKED` / `DRAG_SEEK` / `VERTICAL_ADJUST` 相位；左 / 右区单击延迟 200ms 判定显隐，中区不延迟；左区双击快退 5 秒、右区双击快进 10 秒、中区双击播放暂停，双击后 1.2 秒内同区点击累加步长；左 / 右区单击抬起后 600ms 内同区再按并保持 ≥250ms 进入逐秒位移（0.5 秒起步，间隔 0.5→0.3→0.2→0.15→0.12→0.10 秒封顶，进入时暂停播放、松手恢复）；长按 250ms 进入临时倍速；四个手势开关组位于播放设置，关闭时引擎清理对应相位并发出恢复效果。步长来自设置，中心快进 / 快退按钮共用该步长并显示「N 秒」标签。
 4. **音量手势与弹层**：右侧纵向拖动由 `VolumeGainPolicy.adjustByDrag` 把整屏高度映射为 0–300% 变化；HUD 进度条按 0–300% 归一；底部音量按钮打开滑杆与 0/50/100/150/200/250/300% 预设，弹层关闭时持久化当前音量。

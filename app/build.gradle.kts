@@ -43,6 +43,7 @@ gradle.taskGraph.whenReady {
         "com.liyifan.oneframe.ui.screenshots.NaturalSortScreenshotTest",
         "com.liyifan.oneframe.ui.screenshots.PlaybackHistoryScreenshotTest",
         "com.liyifan.oneframe.ui.screenshots.Q1PressFeedbackScreenshotTest",
+        "com.liyifan.oneframe.ui.screenshots.Q2QueueScreenshotTest",
     )
     tasks.withType<Test>().configureEach {
         filter {
