@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、Compose foundation（background、Box、BoxWithConstraints、Column、clip、fillMaxSize、fillMaxWidth、heightIn）、runtime（CompositionLocalProvider、getValue、mutableFloatStateOf、mutableStateOf、remember、setValue）、ui（Alignment、Modifier、unit.dp）、OneFrameTheme、domain（AbRepeatState、AppAccentId、AppAppearance、AppSettings、AppThemeMode、MediaType）、testing（DebugVariantComposeUiRule、makeMediaItem）、ui.player（TopBarOverlay、PlayerTopBarTransitionState、LocalPlayerTopBarTransition、PlayerCenterControls、PlayerBottomControlsLive、PlayerBottomChromeState、LocalPlayerBottomChromeState、LocalPlayerScreenCornerRadius、PlayerScreenCornerRadiusSource、PlayerVideoBottomControlsLayer、PlayerFoldPosture、SubtitleSafeAreaController、BottomControlsHeightHolder、TabletopCenterControlsPlacement、PlayerGestureFeedbackLayer、PlayerGestureFeedbackState、PlayerTemporarySpeedHud、PlayerSettingsSheetContent、PlayerSettingsState、PlayerSettingsCallbacks）与 ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSheetShape、MediaOverlayTokens、appColors、controlBorder）
-[OUTPUT]: 导出 Q3PlayerCompactScreenshotTest（G-05 竖屏 400dp 浅/深 2 张、G-06 横屏 800dp 浅/深 2 张、G-07 横屏倍速 HUD 纯黑背景浅/深 2 张、G-08 播放设置底部弹层浅/深 2 张，共 8 张 q3_* PNG 到 app/src/test/screenshots）
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、Compose foundation（background、Box、BoxWithConstraints、Column、clip、fillMaxSize、fillMaxWidth、heightIn、padding）、runtime（CompositionLocalProvider、getValue、mutableFloatStateOf、mutableStateOf、remember、setValue）、ui（Alignment、Modifier、unit.dp）、OneFrameTheme、domain（AbRepeatState、AppAccentId、AppAppearance、AppSettings、AppThemeMode、MediaType）、testing（DebugVariantComposeUiRule、makeMediaItem）、ui.player（TopBarOverlay、PlayerTopBarTransitionState、LocalPlayerTopBarTransition、PlayerCenterControls、PlayerBottomControlsLive、PlayerBottomChromeState、LocalPlayerBottomChromeState、LocalPlayerScreenCornerRadius、PlayerScreenCornerRadiusSource、PlayerVideoBottomControlsLayer、PlayerFoldPosture、SubtitleSafeAreaController、BottomControlsHeightHolder、TabletopCenterControlsPlacement、PlayerUnifiedSeekBar、PlayerGestureProgressBubble、PlayerSettingsSheetContent、PlayerSettingsState、PlayerSettingsCallbacks）与 ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、AppRadii、AppSheetShape、MediaOverlayTokens、appColors、controlBorder）
+[OUTPUT]: 导出 Q3PlayerCompactScreenshotTest（G-05 竖屏 400dp 浅/深 2 张、G-06 横屏 800dp 浅/深 2 张、G-07 横屏倍速气泡位于进度条当前进度位置（Q4 G-09 迁移后）浅/深 2 张、G-08 播放设置底部弹层浅/深 2 张，共 8 张 q3_* PNG 到 app/src/test/screenshots）
 [POS]: test/ui/screenshots 的 Q3 播放器紧凑化批次（G-05–G-08）Roborazzi 验收证据测试，复用真实播放器 chrome 组件、手势反馈层与播放设置面板渲染，仅在 Roborazzi record/verify/compare 任务下执行，普通单测经 RuleChain 前置假设跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -52,20 +53,20 @@ import com.liyifan.oneframe.ui.player.PlayerBottomChromeState
 import com.liyifan.oneframe.ui.player.PlayerBottomControlsLive
 import com.liyifan.oneframe.ui.player.PlayerCenterControls
 import com.liyifan.oneframe.ui.player.PlayerFoldPosture
-import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackLayer
-import com.liyifan.oneframe.ui.player.PlayerGestureFeedbackState
+import com.liyifan.oneframe.ui.player.PlayerGestureProgressBubble
 import com.liyifan.oneframe.ui.player.PlayerScreenCornerRadiusSource
 import com.liyifan.oneframe.ui.player.PlayerSettingsCallbacks
 import com.liyifan.oneframe.ui.player.PlayerSettingsSheetContent
 import com.liyifan.oneframe.ui.player.PlayerSettingsState
-import com.liyifan.oneframe.ui.player.PlayerTemporarySpeedHud
 import com.liyifan.oneframe.ui.player.PlayerTopBarTransitionState
+import com.liyifan.oneframe.ui.player.PlayerUnifiedSeekBar
 import com.liyifan.oneframe.ui.player.PlayerVideoBottomControlsLayer
 import com.liyifan.oneframe.ui.player.SubtitleSafeAreaController
 import com.liyifan.oneframe.ui.player.TabletopCenterControlsPlacement
 import com.liyifan.oneframe.ui.player.TopBarOverlay
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSheetShape
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
@@ -151,20 +152,36 @@ class Q3PlayerCompactScreenshotTest {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(MediaOverlayTokens.VideoBackground),
+                        .background(MediaOverlayTokens.SubtitlePreviewBackground),
                 ) {
-                    PlayerGestureFeedbackLayer(
-                        state = PlayerGestureFeedbackState(
-                            guideVisible = false,
-                            guideFirstTime = false,
-                            lockInProgress = false,
-                        ),
-                        tvOverscanVertical = 0.dp,
-                        speedCapsule = {
-                            PlayerTemporarySpeedHud(visible = true, speed = 3f)
-                        },
-                        lockRing = {},
-                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 26.dp),
+                    ) {
+                        PlayerUnifiedSeekBar(
+                            expanded = false,
+                            expansion = remember { mutableFloatStateOf(0f) },
+                            positionMs = { 1_184_000L },
+                            bufferedPositionMs = { 1_420_000L },
+                            durationMs = { 2_368_000L },
+                            isScrubbing = false,
+                            onScrubStart = {},
+                            onScrub = {},
+                            onScrubEnd = {},
+                            onScrubCancel = {},
+                            darkOverlay = true,
+                            onAccessibilitySeek = null,
+                            scrubPreview = null,
+                            keyboardSeekStepMs = 10_000L,
+                            abRepeatState = AbRepeatState(),
+                            abRepeatEnabled = false,
+                            markerColor = MediaOverlayTokens.OverlayTextPrimary,
+                            expandedTrackCenterY = AppPlayerLayout.landscapeSeekBarCenterY,
+                            gestureBubble = PlayerGestureProgressBubble.TemporarySpeed(3f),
+                        )
+                    }
                 }
             }
         }

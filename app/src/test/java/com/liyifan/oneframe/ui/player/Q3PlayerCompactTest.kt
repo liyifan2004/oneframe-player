@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、androidx.activity.ComponentActivity、androidx.compose.ui.test.junit4.createAndroidComposeRule、Compose foundation（Box、fillMaxSize、fillMaxWidth、width）、runtime（Composable、CompositionLocalProvider、MutableState、mutableStateOf）、ui（Alignment、Modifier、graphics.Color、platform.LocalContext/LocalResources/LocalConfiguration、unit.dp）、Compose UI Test（onNodeWithTag、onNodeWithText、onRoot、getUnclippedBoundsInRoot、assertExists、assertIsDisplayed）、OneFrameTheme、domain（AppAccentId、AppAppearance、AppSettings、AppThemeMode、MediaType、VolumeGainPolicy）、testing（DebugVariantComposeUiRule、KotlinSourceScanner、makeMediaItem）、ui.components.seekBarTrackCenterY、ui.player（PlayerBottomControlsLive、TopBarOverlay、PlayerTopBarTransitionState、LocalPlayerTopBarTransition、PlayerSettingsSheetContent、PlayerSettingsState、PlayerSettingsCallbacks、PlayerGestureFeedbackLayer、PlayerGestureFeedbackState、PlayerTemporarySpeedHud、PLAYER_CHROME_TIME_TAG、PLAYER_CHROME_TOOLS_TAG、PLAYER_CHROME_TOP_TITLE_TAG、playerUtilityButtonDescription、shouldInlineTimeAndTools、bottomBarUsableWidthDp、resolvePlayerCalloutHeights、PlayerChromeOrientation）与 ui.theme（AppPlayerLayout、OneFrameTheme、Spacing）、androidx.core.view（ViewCompat、WindowInsetsCompat）、androidx.core.graphics.Insets、android.view（DisplayCutout、View、ViewGroup）与 R.string.player_* 资源
-[OUTPUT]: 导出 Q3PlayerCompactTest（G-05 shouldInlineTimeAndTools 阈值矩阵、400dp 竖屏时间与工具同行且工具未缩放、resolvePlayerCalloutHeights 横竖屏预算、G-06 seekBarTrackCenterY 横屏 36dp 与默认 28dp、横屏 TopBarOverlay 单行标题与容器高度、G-07 手势反馈层源码门禁与默认/不对称 cutout 水平居中、G-08 播放设置滚动区顶部让位源码门禁与首项播放速度可见，8 个用例）
-[POS]: test/ui/player 的 Q3 播放器紧凑化批次（G-05–G-08）回归测试。混合纯规则断言、Robolectric + Compose 真实渲染测距与源码门禁，验证竖屏时间工具同行、横屏标题单行与进度轨道下移、手势 HUD 居中及播放设置首项完整可见。
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、androidx.activity.ComponentActivity、androidx.compose.ui.test.junit4.createAndroidComposeRule、Compose foundation（Box、fillMaxSize、fillMaxWidth、width）、runtime（Composable、CompositionLocalProvider、MutableState、mutableStateOf）、ui（Alignment、Modifier、graphics.Color、platform.LocalContext/LocalResources/LocalConfiguration、unit.dp）、Compose UI Test（onNodeWithTag、onNodeWithText、onNodeWithContentDescription、onRoot、getUnclippedBoundsInRoot、assertExists、assertIsDisplayed）、OneFrameTheme、domain（AppAccentId、AppAppearance、AppSettings、AppThemeMode、MediaType、VolumeGainPolicy）、testing（DebugVariantComposeUiRule、KotlinSourceScanner、makeMediaItem）、ui.components.seekBarTrackCenterY、ui.player（PlayerBottomControlsLive、TopBarOverlay、PlayerTopBarTransitionState、LocalPlayerTopBarTransition、PlayerSettingsSheetContent、PlayerSettingsState、PlayerSettingsCallbacks、PlayerGestureFeedbackLayer、PlayerGestureFeedbackState、PlayerSpeedLockRing、PLAYER_CHROME_TIME_TAG、PLAYER_CHROME_TOOLS_TAG、PLAYER_CHROME_TOP_TITLE_TAG、playerUtilityButtonDescription、shouldInlineTimeAndTools、bottomBarUsableWidthDp、resolvePlayerCalloutHeights、PlayerChromeOrientation）与 ui.theme（AppPlayerLayout、OneFrameTheme、Spacing）、androidx.core.view（ViewCompat、WindowInsetsCompat）、androidx.core.graphics.Insets、android.view（DisplayCutout、View、ViewGroup）与 R.string.player_* 资源
+[OUTPUT]: 导出 Q3PlayerCompactTest（G-05 shouldInlineTimeAndTools 阈值矩阵、400dp 竖屏时间与工具同行且工具未缩放、resolvePlayerCalloutHeights 横竖屏预算、G-06 seekBarTrackCenterY 横屏 36dp 与默认 28dp、横屏 TopBarOverlay 单行标题与容器高度、G-07 手势反馈层源码门禁与默认/不对称 cutout 下锁定圆环槽水平居中（倍速信息已迁至进度条气泡）、G-08 播放设置滚动区顶部让位源码门禁与首项播放速度可见，8 个用例）
+[POS]: test/ui/player 的 Q3 播放器紧凑化批次（G-05–G-08）回归测试。混合纯规则断言、Robolectric + Compose 真实渲染测距与源码门禁，验证竖屏时间工具同行、横屏标题单行与进度轨道下移、手势反馈顶部栈居中及播放设置首项完整可见。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -298,7 +298,7 @@ class Q3PlayerCompactTest {
 
     @Test
     @Config(qualifiers = "zh-rCN-w800dp-h400dp-land-xhdpi")
-    fun gesture_speed_hud_stays_horizontally_centered_under_asymmetric_cutout() {
+    fun gesture_feedback_layer_stays_centered_under_asymmetric_cutout() {
         composeRule.setContent {
             OneFrameTheme(
                 appearance = AppAppearance(mode = AppThemeMode.DARK, accent = AppAccentId.AMBER),
@@ -309,19 +309,18 @@ class Q3PlayerCompactTest {
                         state = PlayerGestureFeedbackState(
                             guideVisible = false,
                             guideFirstTime = false,
-                            lockInProgress = false,
+                            lockInProgress = true,
                         ),
                         tvOverscanVertical = 0.dp,
-                        speedCapsule = {
-                            PlayerTemporarySpeedHud(visible = true, speed = 3f)
+                        lockRing = {
+                            PlayerSpeedLockRing(visible = true, progress = 0.6f, locked = false)
                         },
-                        lockRing = {},
                     )
                 }
             }
         }
         composeRule.waitForIdle()
-        assertSpeedHudCentered("默认 inset")
+        assertFeedbackRingCentered("默认 inset")
 
         val density = composeRule.activity.resources.displayMetrics.density
         val leftCutoutPx = (40f * density).toInt()
@@ -338,19 +337,20 @@ class Q3PlayerCompactTest {
             ViewCompat.dispatchApplyWindowInsets(composeRule.activity.window.decorView, insets)
         }
         composeRule.waitForIdle()
-        assertSpeedHudCentered("左侧 40dp 不对称 cutout")
+        assertFeedbackRingCentered("左侧 40dp 不对称 cutout")
     }
 
-    private fun assertSpeedHudCentered(label: String) {
+    private fun assertFeedbackRingCentered(label: String) {
         val root = composeRule.onRoot().getUnclippedBoundsInRoot()
         val rootCenterX = (root.left.value + root.right.value) / 2f
-        val hud = composeRule.onNodeWithText("3.0\u00D7")
+        val ringLabel = context.getString(R.string.player_speed_lock_ring_label)
+        val ring = composeRule.onNodeWithContentDescription(ringLabel)
             .assertExists()
             .getUnclippedBoundsInRoot()
-        val hudCenterX = (hud.left.value + hud.right.value) / 2f
+        val ringCenterX = (ring.left.value + ring.right.value) / 2f
         assertTrue(
-            "$label 下手势倍速 HUD 需水平居中：rootCenterX=$rootCenterX hudCenterX=$hudCenterX",
-            abs(rootCenterX - hudCenterX) <= 1f,
+            "$label 下手势反馈顶部栈槽需水平居中：rootCenterX=$rootCenterX ringCenterX=$ringCenterX",
+            abs(rootCenterX - ringCenterX) <= 1f,
         )
     }
 

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation.core.animateFloatAsState、foundation（Canvas、layout.Box/fillMaxSize/size）、Material3 Icon、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、ui.res.stringResource、ui（Alignment、Modifier、geometry.Offset/Size、graphics.StrokeCap、graphics.drawscope.Stroke、graphics.graphicsLayer、semantics.ProgressBarRangeInfo/contentDescription/progressBarRangeInfo/semantics/stateDescription）、ui.player.gesture.PlayerGestureUiState、R.string.player_speed_lock_ring_label/locked_state 资源、ui.theme（AppComponentTokens、AppIconSize、AppIcons、MediaOverlayTokens、Motion）、kotlinx.coroutines.delay
 [OUTPUT]: 导出 PlayerSpeedLockRing(visible, progress, locked, modifier) 固定 48dp 槽位内的下划锁定圆环与锁图标：圆环与锁图标同心居中且不读手指坐标，2dp HudTrack 轨道 + 2dp HudFill 圆头进度弧自 12 点起顺时针填充，锁图标取 AppIcons.Lock 20dp 与 OverlayTextPrimary，未锁定时透明度 0.64、缩放 0.94，locked 时经 Motion.short 回到不透明与 1.0，进度经 Motion.micro，停留 600ms 后经 Motion.Exit 淡出；visible=false 或 progress<=0 时不渲染语义节点，槽位尺寸恒定；节点声明 ProgressBarRangeInfo、locked 时 stateDescription；另导出 internal PlayerGestureLockRingHost（仅接收 PlayerGestureUiState）与 resolveSpeedLockRingVisible / resolveSpeedLockRingLocked / shouldShowLockContinueHint 纯规则
-[POS]: ui/player 的区域 + 序列手势锁定进度纯展示组件，无播放器依赖、不拦截触摸。由 PlayerGestureFeedbackStack 的 48dp 锁定圆环槽承载并把手势状态映射为可见性、进度与 locked；锁定「继续下划」提示由同栈槽 1 的 PlayerSpeedGuideOverlay 按 shouldShowLockContinueHint 互斥呈现；环形色彩统一取自 MediaOverlayTokens 线性 HUD token，无实心圆盘底。
+[POS]: ui/player 的区域 + 序列手势锁定进度纯展示组件，无播放器依赖、不拦截触摸。由 PlayerGestureFeedbackStack 的 48dp 锁定圆环槽水平居中承载并把手势状态映射为可见性、进度与 locked；锁定「继续下划」提示由同栈槽 1 的 PlayerSpeedGuideOverlay 按 shouldShowLockContinueHint 互斥呈现；环形色彩统一取自 MediaOverlayTokens 线性 HUD token，无实心圆盘底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

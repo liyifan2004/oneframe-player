@@ -255,6 +255,7 @@ class PlayerTwelfthRoundStructureTest {
         val controls = listOf(
             "ui/player/PlayerControls.kt",
             "ui/player/PlayerBottomChrome.kt",
+            "ui/player/PlayerSeekBarOverlay.kt",
             "ui/player/PlayerTopBarControls.kt",
             "ui/player/PlayerCenterControls.kt",
             "ui/player/PlayerHudViews.kt",
