@@ -96,5 +96,6 @@ meta:
 - `docs/architecture.md`
 - `docs/backlog/redesign-2026-12/q4-gesture-hud-2026-12-29/README.md`（本文件）
 - `docs/backlog/redesign-2026-12/q4-gesture-hud-2026-12-29/bounds-report.md`
+- `docs/backlog/redesign-2026-12/q4-gesture-hud-2026-12-29/redline-self-check.md`（主控四条红线自检与相对边界实测表）
 - `docs/backlog/redesign-2026-12/q4-gesture-hud-2026-12-29/screenshots/g10_*.png`（4 张模拟器实拍）
 - `app/src/test/screenshots/q4_g09_*`（6 张新增）、`q3_g07_speed_hud_*`（2 张重录）、`player_speed_hud_guide_*`/`player_speed_hud_lock_*`（4 张重录）
