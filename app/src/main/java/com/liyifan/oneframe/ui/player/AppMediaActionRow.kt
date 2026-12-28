@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable、layout、shape clip）、Material3（Icon、MaterialTheme、Text）、ui（Alignment、Modifier、graphics.Color）、ui.graphics.vector.ImageVector、ui.semantics（Role、semantics、stateDescription）、ui.theme（AppComponentTokens、AppIconSize、Spacing、appColors）与同包 seekPressRepeat
-[OUTPUT]: 导出 internal 可组合 AppMediaActionRow（图标 + 可见文字 + 可选长按重复点击；onClickLabel 与可见文字一致，仅以 stateDescription 补充状态，不额外声明重复 contentDescription）
+[OUTPUT]: 导出 internal 可组合 AppMediaActionRow（图标 + 可见 AppTextStyles.label 文字 + accent 着色 + 可选长按重复点击；onClickLabel 与可见文字一致，仅以 stateDescription 补充状态，不额外声明重复 contentDescription）
 [POS]: ui/player 媒体信息操作行的统一实现（点击经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环，长按重复经 seekPressRepeat 使用 AppComponentTokens.ShapeCornerRadiusExtraSmall）。QueueMediaInfoSection 的录制屏幕/保存当前画面/逐帧步进/分享时间点/分享文件或链接/外部打开或浏览器打开六个操作全部复用本组件，避免点击语义、触达高度、禁用色与重复朗读规则漂移。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
@@ -86,7 +87,7 @@ internal fun AppMediaActionRow(
         Spacer(Modifier.width(Spacing.s4))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = AppTextStyles.label,
             color = tint,
         )
     }

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、androidx.compose.ui.unit.dp、androidx.compose.ui.unit.lerp、testing.KotlinSourceScanner、ui.components.seekBarTrackCenterY、ui.player（playerChromeMetrics、PlayerChromeOrientation）与 ui.theme（AppComponentTokens、AppPlayerLayout、MediaOverlayTokens）
-[OUTPUT]: 导出 PlayerChromePolishTest（播放器 chrome 修正收尾门禁：进度条轨道铺满内容盒无额外内缩、常驻细条无衬底无描边无端帽且 2dp 贴底、底部控制层视频导航栏 inset 随展开分数收放且保留渐变遮罩、工具按钮激活态只用 accent 颜色无底色块与描边、展开态槽位恒为 48dp 不受常驻 2dp 槽位影响，6 个用例）
+[OUTPUT]: 导出 PlayerChromePolishTest（播放器 chrome 修正收尾门禁：进度条轨道铺满内容盒无额外内缩、常驻细条无衬底无描边无端帽且 2dp 贴底、底部控制层视频导航栏 inset 随展开分数收放且保留渐变遮罩、工具按钮激活态只用 accent 颜色无底色块与描边、底栏五按钮使用遮罩专用按压 token 与统一 40dp 视觉框、展开态槽位恒为 48dp 不受常驻 2dp 槽位影响，7 个用例）
 [POS]: test/ui/player 的播放器 chrome 修正结构门禁与纯规则测试，防止进度条内缩分叉、常驻细条重新加衬底/描边/端帽、折叠槽位推挤展开态工具行与激活态重新出现实心底块。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -184,6 +184,33 @@ class PlayerChromePolishTest {
                 chrome.contains("AppComponentTokens.ProgressCollapsedSlotHeight") &&
                 chrome.contains("AppComponentTokens.TouchTarget") &&
                 chrome.contains("expansion.value.coerceIn(0f, 1f)"),
+        )
+    }
+
+    @Test
+    fun bottom_tools_use_overlay_pressed_token_and_unified_visual_frame() {
+        val controls = source("ui/player/PlayerControls.kt")
+        assertTrue(
+            "视频遮罩底栏工具按压底色必须使用遮罩专用 OverlayControlPressed，不得复用页面 surfaceSunken",
+            controls.contains("MediaOverlayTokens.OverlayControlPressed.takeIf { darkOverlay }") &&
+                controls.contains("pressedContainerColor = if (darkOverlay) MediaOverlayTokens.OverlayControlPressed else appDesignPalette.surfaceSunken") &&
+                controls.contains("PlayerToolSlotVisual("),
+        )
+        val lock = source("ui/player/PlayerLockOverlay.kt")
+        val entry = lock.substringAfter("internal fun PlayerLockEntryButton")
+            .substringBefore("internal fun BoxScope.PlayerLockOverlay")
+        assertTrue(
+            "锁定入口按钮按下按压底色同样使用 OverlayControlPressed 且不加圆形裁切，保持 40dp 视觉框",
+            entry.contains("pressedContainerColor = MediaOverlayTokens.OverlayControlPressed") &&
+                !entry.contains(".clip(CircleShape)"),
+        )
+        val chrome = source("ui/player/PlayerBottomChrome.kt")
+        assertTrue(
+            "五按钮共享 PlayerToolSlotVisual：40dp 视觉框（AppShapeControl 12dp 圆角）居中于 48dp 槽位",
+            chrome.contains("internal fun PlayerToolSlotVisual(") &&
+                chrome.contains(".size(AppComponentTokens.IconButtonVisualSize)") &&
+                chrome.contains(".clip(AppShapeControl)") &&
+                chrome.contains(".background(pressedBackground, AppShapeControl)"),
         )
     }
 }

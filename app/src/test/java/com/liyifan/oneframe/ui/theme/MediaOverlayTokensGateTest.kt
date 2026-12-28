@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、androidx.compose.ui.graphics.Color 与 ui.theme.MediaOverlayTokens；读取 ui/theme/Color.kt 与 app/src 下全部 Kotlin 源码
-[OUTPUT]: 导出 MediaOverlayTokensGateTest（MediaOverlayTokens 每个 token 在 Color.kt 外至少被引用一次、纯黑遮罩只允许 scrimSoft 40%/scrim 60%/scrimStrong 78%/scrimDense 88% 四档并覆盖播放器呼出态 60% 边缘渐变、白色半透明文字叠层只允许 overlayTextSoft 64%/overlayText 88% 两档、渐变遮罩色标只引用四档 alpha、AbLoopHighlight 35% 白属性、全部遮罩文字与次级图标最坏合成底对比度门禁，3 个用例）
+[OUTPUT]: 导出 MediaOverlayTokensGateTest（MediaOverlayTokens 每个 token 在 Color.kt 外至少被引用一次、纯黑遮罩只允许 scrimSoft 40%/scrim 60%/scrimStrong 78%/scrimDense 88% 四档并覆盖播放器呼出态 60% 边缘渐变、白色半透明文字叠层只允许 overlayTextSoft 64%/overlayText 88% 两档、渐变遮罩色标只引用四档 alpha、AbLoopHighlight 35% 白属性、OverlayControlPressed 78% 深色半透明按压底色与纯白图标/文字最坏合成底 ≥4.5:1、全部遮罩文字与次级图标最坏合成底对比度门禁，4 个用例）
 [POS]: test/ui/theme 的媒体遮罩 token 门禁。防止 Color.kt 声明后无人引用的孤立 token，锁定四档黑遮罩与两档白色叠层的收敛边界，并锁定遮罩文字 ≥4.5:1、次级图标 ≥3:1 的对比度下限。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -173,6 +173,33 @@ class MediaOverlayTokensGateTest {
                 MediaOverlayTokens.scrimSoft.green == 0f &&
                 MediaOverlayTokens.scrimSoft.blue == 0f &&
                 MediaOverlayTokens.scrimSoft.alpha < 1f,
+        )
+    }
+
+    @Test
+    fun overlay_control_pressed_backdrop_meets_contrast_floor() {
+        val controlPressedBackdrop = blackScrimOver(Color.White, MediaOverlayTokens.OverlayControlPressed.alpha)
+        assertTrue(
+            "OverlayControlPressed 必须是 78% 纯黑半透明遮罩专用按压底色（与 scrimStrong 同档）",
+            MediaOverlayTokens.OverlayControlPressed.alpha >= 0.78f &&
+                MediaOverlayTokens.OverlayControlPressed.red == 0f &&
+                MediaOverlayTokens.OverlayControlPressed.green == 0f &&
+                MediaOverlayTokens.OverlayControlPressed.blue == 0f,
+        )
+        listOf(
+            "OverlayTextPrimary" to MediaOverlayTokens.OverlayTextPrimary,
+            "overlayText" to MediaOverlayTokens.overlayText,
+            "overlayTextSoft" to MediaOverlayTokens.overlayTextSoft,
+        ).forEach { (name, foreground) ->
+            val composite = alphaOver(foreground, controlPressedBackdrop)
+            assertTrue(
+                "$name 在 OverlayControlPressed + 纯白画面最坏合成底上对比度必须 ≥4.5:1",
+                contrast(composite, controlPressedBackdrop) >= 4.5,
+            )
+        }
+        assertTrue(
+            "OverlayControlPressed 对纯白画面的最坏合成底不得为近白浅色",
+            relativeLuminance(controlPressedBackdrop) <= 0.05,
         )
     }
 

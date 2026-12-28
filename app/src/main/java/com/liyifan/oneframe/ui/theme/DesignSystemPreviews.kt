@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -403,13 +404,19 @@ fun DesignSystemPreviewConfirmDialog() {
                 )
             },
             confirmButton = {
-                AppTextButton(onClick = {}) {
-                    Text(text = "移除", color = appColors.error)
+                AppTextButton(
+                    onClick = {},
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = appDesignPalette.danger,
+                        disabledContentColor = appDesignPalette.textTertiary,
+                    ),
+                ) {
+                    Text(text = "移除")
                 }
             },
             dismissButton = {
                 AppTextButton(onClick = {}) {
-                    Text(text = "取消", color = appColors.textPrimary)
+                    Text(text = "取消")
                 }
             },
             initialFocus = AlertDialogInitialFocus.DISMISS,
@@ -494,7 +501,7 @@ private fun SheetPreviewContent(appearance: AppAppearance) {
                             horizontalArrangement = Arrangement.spacedBy(Spacing.s8, Alignment.End),
                         ) {
                             AppTextButton(onClick = {}) {
-                                Text(text = "恢复 1x", color = appColors.textPrimary)
+                                Text(text = "恢复 1x")
                             }
                             AppPrimaryButton(text = "完成", onClick = {})
                         }

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/components 源码与 ui/theme 源码
-[OUTPUT]: 导出 ComponentRound19GateTest（MediaListRow 接入共享形状焦点环并保留 Role.Button/onClickLabel/48dp、AppOutlinedTextField 空值垂直居中校正与固定高度稳定、ChoiceChip 允许三行不截断，3 个用例）
+[OUTPUT]: 导出 ComponentRound19GateTest（MediaListRow 接入共享形状焦点环并保留 Role.Button/onClickLabel/48dp、列表按压/长按高亮为内容同宽 16dp 圆角单层卡片底色无描边、AppOutlinedTextField 空值垂直居中校正与固定高度稳定、ChoiceChip 允许三行不截断，4 个用例）
 [POS]: test/ui/components 的第十九轮验收修复门禁。锁定共享媒体行焦点环、输入框空值对齐与芯片三行展示不回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,6 +8,7 @@
 package com.liyifan.oneframe.ui.components
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -28,7 +29,7 @@ class ComponentRound19GateTest {
         assertTrue(
             "MediaListRow 主点击目标必须接入共享 interactionSource 与 rememberAppFocusIndicationForShape 焦点环",
             Regex("""interactionSource[^\n]*remember \{ MutableInteractionSource\(\) \}""").containsMatchIn(row) &&
-                row.contains("val focusIndication = rememberAppFocusIndicationForShape(shape)") &&
+                row.contains("val focusIndication = rememberAppFocusIndicationForShape(shape, drawPressOverlay = false)") &&
                 row.contains("interactionSource = interactionSource,") &&
                 row.contains("indication = focusIndication,"),
         )
@@ -80,5 +81,19 @@ class ComponentRound19GateTest {
                 chip.contains("overflow = TextOverflow.Ellipsis,") &&
                 chip.contains("heightIn(min = AppChipHeight)"),
         )
+    }
+
+    @Test
+    fun media_list_row_highlight_is_content_width_card_rounded_without_border() {
+        val row = codeOf("ui/components/MediaListRow.kt")
+        assertTrue(
+            "列表按压/长按/选中高亮经 drawBehind 在内容同宽范围内绘制单层圆角底色",
+            row.contains("Modifier.mediaRowHighlight(highlightColor)") &&
+                row.contains("drawRoundRect(") &&
+                row.contains("AppList.mediaRowPaddingHorizontal.toPx()") &&
+                row.contains("AppSpacing.tightGap.toPx()") &&
+                row.contains("CornerRadius(AppRadii.card.toPx(), AppRadii.card.toPx())"),
+        )
+        assertFalse("列表高亮不得绘制 1dp 描边或边线", row.contains(".border("))
     }
 }

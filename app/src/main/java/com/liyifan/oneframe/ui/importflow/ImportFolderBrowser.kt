@@ -47,9 +47,7 @@ import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appDesignPalette
 
 @Composable
 internal fun ImportContentBody(
@@ -104,7 +102,6 @@ private fun ImportScanFailedBanner(context: ImportBodyContext) {
     val safeEnd = insets.safeEnd
     val actions = context.input.actions
     val errorMessageText = context.derived.errorMessageText
-    val palette = appDesignPalette
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -131,11 +128,7 @@ private fun ImportScanFailedBanner(context: ImportBodyContext) {
             onClick = actions.onRefresh,
             modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         ) {
-            Text(
-                text = stringResource(R.string.import_retry),
-                style = AppTextStyles.label,
-                color = palette.textSecondary,
-            )
+            Text(text = stringResource(R.string.import_retry))
         }
     }
 }

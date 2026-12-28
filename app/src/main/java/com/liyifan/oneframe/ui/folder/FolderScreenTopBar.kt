@@ -291,7 +291,6 @@ private fun FolderFilterEntryButton(
 
 @Composable
 private fun FolderEnterSelectionButton(onEnterSelection: () -> Unit) {
-    val palette = appDesignPalette
     val enterSelectionState = stringResource(R.string.folder_enter_selection_state)
     AppTextButton(
         onClick = onEnterSelection,
@@ -299,10 +298,7 @@ private fun FolderEnterSelectionButton(onEnterSelection: () -> Unit) {
             .heightIn(min = AppComponentTokens.TouchTarget)
             .semantics { stateDescription = enterSelectionState },
     ) {
-        Text(
-            text = stringResource(R.string.folder_enter_selection),
-            color = palette.textSecondary,
-        )
+        Text(text = stringResource(R.string.folder_enter_selection))
     }
 }
 

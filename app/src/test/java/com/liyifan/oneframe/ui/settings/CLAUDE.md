@@ -15,7 +15,7 @@ members:
   SettingsRound12GateTest.kt: 概览返回重聚焦纯规则矩阵、历史/收藏/设置首焦与 Resume 补焦不随输入模式翻转重跑、选项读屏描述中英模板化（含外观明暗模式）与无硬编码全角冒号、应用图标切换 liveRegion polite 与禁用可聚焦焦点迁移源码门禁（4 个用例）
   SettingsMissingMediaRescanTest.kt: 失效媒体清理授权返回自动重检纯规则矩阵与 MissingMediaTransientState/LifecycleResume 经 clearScanOutcome 清扫描结果/重检接线、权限策略委托源码门禁（2 个用例）
   SettingsBackupExportPreflightTest.kt: 媒体库备份导出预检先于系统文件选择器（startLibraryBackupExport 校验 payload 与 ViewModel Ready 才发 picker 请求、effect 消费请求后启动 CreateDocument）、结果回调超限删空文件、2MB 常量同源与重试或少量精简文案源码门禁（2 个用例）
-  SettingsRound14GateTest.kt: 离开页面清空一次性事件纯规则、备份与失效媒体 ViewModel 作用域旋转续跑、备份结果不常驻、设置 Lazy 列表 contentType、概览三组单卡（heading textPrimary 组标题、24dp 上间距、appDesignPalette.borderHairline 分割线、唯一 SettingsEntryRow）、入口行摘要按 settingsSummaryMaxLines 单行/≥1.3× 两行、媒体库页去嵌套与 borderHairline 分层、播放页通知状态 FlowRow 换行、恢复按钮复用破坏性 AppButton 并经 onReset 直接执行、设置页按钮统一迁移 AppButton 且无旧 AppSecondaryButton、按 page 经 SaveableStateProvider 保留 LazyListState 源码门禁（10 个用例）
+  SettingsRound14GateTest.kt: 离开页面清空一次性事件纯规则、备份与失效媒体 ViewModel 作用域旋转续跑、备份结果不常驻、设置 Lazy 列表 contentType、概览三组单卡（heading textPrimary 组标题、24dp 上间距、appDesignPalette.borderHairline 分割线、唯一 SettingsEntryRow）、入口行摘要按 settingsSummaryMaxLines 单行/≥1.3× 两行、媒体库页去嵌套与 borderHairline 分层、播放页通知状态 FlowRow 换行、恢复按钮复用 Neutral 中性文字按钮 AppButton 并经 onReset 直接执行、设置页按钮统一迁移 AppButton 且无旧 AppSecondaryButton、按 page 经 SaveableStateProvider 保留 LazyListState 源码门禁（10 个用例）
   SettingsThemeGridPolicyTest.kt: 外观选择器源码门禁（四档模式与三强调色枚举及稳定 testTag、外观预览卡按当前外观色板取色、强调色色卡与 AppearancePreviewParts.kt 迷你样张按当前模式 × 强调色色板取色、三张强调色色卡等高单行与共享选中描边及勾选徽标、模式与强调色中英资源齐备，6 个用例）
   AppIconStyleApplyCoordinatorTest.kt: 应用图标切换协调器纯 JVM 测试与设置页经进程级协调器提交源码门禁（6 个用例）
   SettingsRound15GateTest.kt: 图标卡与主题卡选中描边动画 State 仅在 drawWithContent 绘制阶段读取与禁用组合期 by 委托、主题卡复用共享选中描边与 RadioButton 选中态及勾选（1 个用例）

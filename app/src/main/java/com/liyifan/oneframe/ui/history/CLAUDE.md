@@ -12,7 +12,7 @@ members:
   HistoryFiltering.kt: 历史标签筛选纯规则（effectiveHistoryTagId、filterHistoryByTag、filterHistoryRecords 叠加 HistoryFilter 与 MediaBrowsePolicy 标签规则并保持顺序）
   HistoryFilterControls.kt: 历史筛选控件 HistoryFilterChips（Column 分组间距 8dp：标签下拉复用共享 TagFilterChip 独立全宽 FlowRow，类型 ChoiceChip 单选筛选位于 FlowRow 换行的 selectableGroup 内，标签 FlowRow 与类型 FlowRow 互不嵌套）
   HistoryPlaylistExporter.kt: 历史 M3U 导出协调器（按日期分组展示顺序展平可见历史、CreateDocument audio/x-mpegurl、IO UTF-8 写 buildM3u、导出中防重复）
-  HistoryExportAction.kt: 历史顶栏导出与清空文字按钮组件（AppButton Ghost 清空与导出，导出中或可见条目为空时禁用并以复数 stateDescription 播报范围；导出结果经 LocalAppNoticeController 投递全局提示）
+  HistoryExportAction.kt: 历史顶栏导出与清空文字按钮组件（清空为 AppButton Neutral textSecondary 中性文字按钮（页面正文破坏性触发器）、导出为 AppButton Ghost accent 可点按文字，导出中或可见条目为空时禁用并以复数 stateDescription 播报范围；导出结果经 LocalAppNoticeController 投递全局提示）
   HistoryMinuteRefresh.kt: 整分钟刷新纯规则（HISTORY_MINUTE_MS=60000ms、HISTORY_MINUTE_MIN_WAIT_MS=1000ms、historyMinuteWaitMs 计算距下一整分钟且最低等待 1 秒、shouldRefreshHistoryMinute 仅分钟桶变化时触发更新），供 HistoryScreen 生命周期感知定时器调用
 （M3U 导出复用 ui.components.M3uPlaylistExportController，仅保留条目映射与结果文案）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

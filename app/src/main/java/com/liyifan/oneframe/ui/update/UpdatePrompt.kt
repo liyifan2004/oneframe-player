@@ -849,10 +849,7 @@ private fun UpdateBannerDownloadingFooter(view: UpdateBannerViewState) {
             onClick = view.onCancelAutoDownload,
             modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         ) {
-            Text(
-                text = view.cancelDownloadLabel,
-                color = appColors.textSecondary,
-            )
+            Text(text = view.cancelDownloadLabel)
         }
     }
 }
@@ -899,10 +896,7 @@ private fun UpdateBannerActions(view: UpdateBannerViewState) {
                 onClick = view.onCancelAutoDownload,
                 modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
             ) {
-                Text(
-                    text = view.cancelDownloadLabel,
-                    color = appColors.textSecondary,
-                )
+                Text(text = view.cancelDownloadLabel)
             }
         }
     }
@@ -960,10 +954,7 @@ private fun UpdateBannerTextColumn(
                 onClick = view.onOpenNotificationSettings,
                 modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
             ) {
-                Text(
-                    text = stringResource(R.string.update_notification_permission_action),
-                    color = appColors.textPrimary,
-                )
+                Text(text = stringResource(R.string.update_notification_permission_action))
             }
         }
         if (view.kind == UpdateGlobalBannerKind.DOWNLOADING) {
@@ -1662,10 +1653,7 @@ fun UpdateNotificationPermissionCard(
                 onClick = { openUpdateNotificationSettings(context) },
                 modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
             ) {
-                Text(
-                    text = stringResource(R.string.update_notification_permission_action),
-                    color = appColors.textSecondary,
-                )
+                Text(text = stringResource(R.string.update_notification_permission_action))
             }
         }
     }

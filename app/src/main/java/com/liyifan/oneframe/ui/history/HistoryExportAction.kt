@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime（Composable、getValue、rememberUpdatedState）、ui.Modifier、ui.res（pluralStringResource、stringResource）、semantics.stateDescription、R.string/R.plurals 的 history_* 字符串资源、ui.notice（AppNotice、LocalAppNoticeController）、ui.components（AppButton、AppButtonOptions、AppButtonVariant）；依赖同包 HistoryEntry、HistoryPlaylistExport、rememberHistoryPlaylistExport、historyPlaylistEntries
 [OUTPUT]: 导出 HistoryPlaylistExportAction、rememberHistoryPlaylistExportAction 与 HistoryTopBarActions
-[POS]: ui/history 的导出入口与顶栏操作层。rememberHistoryPlaylistExportAction 把当前可见历史条目快照交给导出协调器，导出成功/失败结果经 LocalAppNoticeController 投递全局提示；HistoryTopBarActions 在历史页有记录时渲染顶栏「清空」与「导出」两个 AppButton ghost 文字按钮，导出中或可见条目为空时禁用导出并用复数 stateDescription 播报范围。
+[POS]: ui/history 的导出入口与顶栏操作层。rememberHistoryPlaylistExportAction 把当前可见历史条目快照交给导出协调器，导出成功/失败结果经 LocalAppNoticeController 投递全局提示；HistoryTopBarActions 在历史页有记录时渲染顶栏「清空」AppButton Neutral（textSecondary 中性文字按钮，页面正文破坏性触发器）与「导出」AppButton Ghost（accent 可点按文字），导出中或可见条目为空时禁用导出并用复数 stateDescription 播报范围。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -63,7 +63,7 @@ internal fun HistoryTopBarActions(
     AppButton(
         text = stringResource(R.string.history_clear_action),
         onClick = onClearRequest,
-        variant = AppButtonVariant.Ghost,
+        variant = AppButtonVariant.Neutral,
     )
     val exportEnabled = visibleEntryCount > 0 && !isExportingPlaylist
     val exportStateDescription = if (isExportingPlaylist) {

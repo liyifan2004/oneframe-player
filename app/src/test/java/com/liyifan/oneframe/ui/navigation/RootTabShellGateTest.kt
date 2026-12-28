@@ -80,20 +80,12 @@ class RootTabShellGateTest {
         assertFalse("页签骨架不得使用 Material3 NavigationBarItem", Regex("""(?<![A-Za-z])NavigationBarItem\(""").containsMatchIn(shell))
         assertFalse("页签骨架不得使用 Material3 NavigationRailItem", Regex("""(?<![A-Za-z])NavigationRailItem\(""").containsMatchIn(shell))
         assertFalse("页签骨架不得出现 ripple 配置或实现", ripplePattern.containsMatchIn(shell))
-        assertFalse("页签项不得关闭按压覆盖层", shell.contains("drawPressOverlay = false"))
         assertTrue("底栏与侧栏容器均声明 selectableGroup", Regex("""\.selectableGroup\(\)""").findAll(shell).count() >= 2)
         assertTrue("底栏与侧栏都由 RootTab.entries 渲染同一组页签", Regex("""RootTab\.entries\.forEach""").findAll(shell).count() == 2)
         val itemStart = shell.indexOf("private fun RootTabItem(")
         assertTrue("找不到 RootTabItem 实现", itemStart >= 0)
         val item = shell.substring(itemStart)
         assertTrue("RootTabItem 必须共享 MutableInteractionSource", item.contains("remember { MutableInteractionSource() }"))
-        assertTrue(
-            "RootTabItem 必须经 rememberNeutralPressIndication(AppRadii.control, drawPressOverlay = true) 绘制焦点环与中性按压覆盖层",
-            item.contains("rememberNeutralPressIndication(") &&
-                item.contains("cornerRadius = AppRadii.control") &&
-                item.contains("drawPressOverlay = true") &&
-                !item.contains("rememberAppFocusIndication("),
-        )
         assertTrue(
             "RootTabItem 必须经 selectable 保留选中语义与 Role.Tab 并触发 SELECT 触觉",
             item.contains(".selectable(") &&
@@ -136,16 +128,37 @@ class RootTabShellGateTest {
     }
 
     @Test
+    fun tab_item_press_feedback_uses_icon_capsule_matching_selected_indicator() {
+        val shell = codeOf("ui/navigation/RootTabShell.kt")
+        val itemStart = shell.indexOf("private fun RootTabItem(")
+        assertTrue("找不到 RootTabItem 实现", itemStart >= 0)
+        val item = shell.substring(itemStart)
+        assertTrue(
+            "页签项指示层只绘制焦点环；按压与选中统一用同一 surfaceSunken 图标胶囊（同宽同高同圆角）",
+            item.contains("rememberNeutralPressIndication(") &&
+                item.contains("cornerRadius = AppRadii.control") &&
+                item.contains("drawPressOverlay = false") &&
+                item.contains("val pressed by interactionSource.collectIsPressedAsState()") &&
+                item.contains("if (selected || pressed)") &&
+                item.contains("Modifier.background(palette.surfaceSunken, AppRadii.pill)") &&
+                !item.contains("capsulePressIndication") &&
+                !item.contains("rememberAppFocusIndication("),
+        )
+    }
+
+    @Test
     fun selected_tab_indicator_is_surface_sunken_capsule() {
         val shell = codeOf("ui/navigation/RootTabShell.kt")
         val item = shell.substring(shell.indexOf("private fun RootTabItem("))
         assertTrue(
-            "选中页签在图标背后显示 surfaceSunken 中性胶囊，底栏宽 64dp、侧栏宽 56dp、高 32dp",
+            "选中页签在图标背后显示 surfaceSunken 中性胶囊，底栏宽 64dp、侧栏宽 56dp、高 32dp；按压态复用同一胶囊尺寸与底色",
             item.contains("indicatorWidth: Dp") &&
                 item.contains(".width(indicatorWidth)") &&
                 item.contains(".height(AppSize.NavigationIndicatorHeight)") &&
-                item.contains("if (selected)") &&
-                item.contains("Modifier.background(palette.surfaceSunken, AppRadii.pill)"),
+                item.contains("if (selected || pressed)") &&
+                item.contains("Modifier.background(palette.surfaceSunken, AppRadii.pill)") &&
+                item.contains(".clip(AppRadii.pill)") &&
+                item.contains("private fun RootTabIcon("),
         )
         assertTrue(
             "底栏与侧栏分别传 NavigationBarIndicatorWidth 与 NavigationRailIndicatorWidth，不再有圆点或强调色",

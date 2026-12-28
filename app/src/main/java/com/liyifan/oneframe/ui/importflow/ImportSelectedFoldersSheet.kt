@@ -96,11 +96,7 @@ internal fun SelectedFoldersSheetContent(
             .fillMaxWidth()
             .heightIn(min = AppSize.TouchTarget),
     ) {
-        Text(
-            text = stringResource(R.string.import_close),
-            style = AppTextStyles.label,
-            color = palette.textSecondary,
-        )
+        Text(text = stringResource(R.string.import_close))
     }
 }
 
@@ -136,11 +132,7 @@ private fun SelectedFolderSheetRow(
                 .heightIn(min = AppSize.TouchTarget)
                 .semantics { contentDescription = removeDescription },
         ) {
-            Text(
-                text = stringResource(R.string.import_selected_folder_remove),
-                style = AppTextStyles.label,
-                color = if (enabled) palette.textSecondary else palette.textTertiary,
-            )
+            Text(text = stringResource(R.string.import_selected_folder_remove))
         }
     }
 }

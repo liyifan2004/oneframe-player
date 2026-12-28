@@ -84,7 +84,7 @@ members:
   PlayerControlsTapPolicyTest.kt: 单击显隐选区与锁定默认态纯规则测试（未呼出全屏单击呼出、呼出后点工具行或进度条及其以下不收起、呼出后点进度条以上空白收起、位置未测得时不收起、闭锁图标低调不透明度与锁定默认收起状态，6 个用例）
   PlayerLockOverlayTest.kt: 锁定态图标与解除锁定 Robolectric + Compose UI 测试（默认只显示低调闭锁图标、单击图标展开屏幕已锁定提示与解锁按钮、单击其他区域收起、仅解锁按钮解除锁定，4 个用例）
   PlayerChromeLayoutTest.kt: 播放器 chrome 三段式重排门禁（横竖屏独立度量与 4dp 簇间距、A1→A2 固定标题块、横屏传输组居中与竖屏传输组居中、C1/C2/C3 对称与工具行固定槽位靠右、顶栏标题固定 heading/caption 仅随控件淡出、遮罩与锁定图标光学修正，11 个用例；对齐网格、R9 圆角内缩与激活态见 PlayerPersistentChromeAdaptationTest 与 PlayerChromePolishTest）
-  PlayerChromePolishTest.kt: 播放器 chrome 修正结构门禁（进度条轨道铺满内容盒无额外内缩、常驻细条无衬底无描边无端帽且 2dp 槽位贴底、视频底部导航栏 inset 随展开分数收放、激活态只用 accent 颜色无底色块描边、展开态槽位恒为 48dp，6 个用例）
+  PlayerChromePolishTest.kt: 播放器 chrome 修正结构门禁（进度条轨道铺满内容盒无额外内缩、常驻细条无衬底无描边无端帽且 2dp 槽位贴底、视频底部导航栏 inset 随展开分数收放、激活态只用 accent 颜色无底色块描边、底栏五按钮使用遮罩专用 OverlayControlPressed 与统一 40dp 视觉框、展开态槽位恒为 48dp，7 个用例）
   VolumeSheetVisibilityTest.kt: 音量面板可见性 Robolectric + Compose UI 测试（首屏可见均衡器标题与开关、>100% 时可见软件增益标识，2 个用例）
   PlayerRegressionsA1ToA4Test.kt: A1–A4 播放器回归 Robolectric + Compose 与纯规则门禁（竖屏 320/360/400dp × 1.0/1.5/2.0 字号底栏工具行恒为单行且音量仅图标、顶栏标题固定在 A1 下方不随呼出分数移动或缩放、锁定图标 16dp 光学尺寸、进度条轨道横跨内容盒无额外内缩，4 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
