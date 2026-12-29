@@ -602,10 +602,7 @@ private fun AppNavHostContent(
                         .map { it.resumeRewindSeconds }
                         .distinctUntilChanged()
                 }.collectAsStateWithLifecycle(initialValue = initialResumeRewindSeconds)
-                MediaSharedRouteHost(
-                    animatedVisibilityScope = this,
-                    isPlayerRoute = true,
-                ) {
+                MediaSharedRouteHost(animatedVisibilityScope = this) {
                     PlayerRoute(
                         viewModel = viewModel(
                             key = "player-$mediaId",

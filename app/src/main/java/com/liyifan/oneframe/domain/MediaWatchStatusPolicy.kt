@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖同包 PlaybackResumePolicy.END_THRESHOLD_MS
-[OUTPUT]: 导出 MediaWatchStatus（UNWATCHED / IN_PROGRESS / WATCHED）与 MediaWatchStatusPolicy（status、isWatched、isUnfinished、progressPercent；支持持久已看完标记 isWatchedCompleted）
+[OUTPUT]: 导出 MediaWatchStatus（UNWATCHED / IN_PROGRESS / WATCHED）与 MediaWatchStatusPolicy（status、isWatched、isUnfinished、progressPercent、unfinishedProgressFraction；支持持久已看完标记 isWatchedCompleted）
 [POS]: domain 层的媒体观看状态权威纯规则。目录、搜索、收藏、历史与首页统一据此判定「未看/观看中/已看完」：持久已看完标记成立即永远 WATCHED；否则正进度按片尾 3 秒阈值判定，零进度但存在播放时间与有效时长视为自然播完归零后的已看完；HistoryPolicy 与 MediaBrowsePolicy 均委托本规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -56,6 +56,18 @@ object MediaWatchStatusPolicy {
         lastPlayedAt: Long? = null,
         isWatchedCompleted: Boolean = false,
     ): Boolean = status(positionMs, durationMs, lastPlayedAt, isWatchedCompleted) == MediaWatchStatus.IN_PROGRESS
+
+    /** 缩略图续播进度条比例：仅观看中条目显示进度，未看/已看完返回 0 不绘制进度条。 */
+    fun unfinishedProgressFraction(
+        positionMs: Long,
+        durationMs: Long,
+        lastPlayedAt: Long? = null,
+        isWatchedCompleted: Boolean = false,
+    ): Float = if (status(positionMs, durationMs, lastPlayedAt, isWatchedCompleted) == MediaWatchStatus.IN_PROGRESS) {
+        HistoryPolicy.progressFraction(positionMs, durationMs)
+    } else {
+        0f
+    }
 
     /** 观看百分比（0..100），仅用于观看中状态；无有效时长返回 null。 */
     fun progressPercent(positionMs: Long, durationMs: Long): Int? {

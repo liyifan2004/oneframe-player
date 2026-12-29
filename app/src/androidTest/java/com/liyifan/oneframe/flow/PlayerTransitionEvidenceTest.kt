@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.graphics.Bitmap、android.net.Uri、MainActivity、OneFrameApplication、domain 导入模型、Compose UI Test（createAndroidComposeRule、onAllNodesWithText、onAllNodesWithContentDescription、onNodeWithContentDescription、onRoot、performClick、mainClock、captureToImage）、Robolectric 无关的 androidx.test.ext.junit.runners.AndroidJUnit4、InstrumentationRegistry 与 R.string 播放页文案
-[OUTPUT]: 导出 PlayerTransitionEvidenceTest（仅在 instrumentation 参数 q6Capture=true 时执行：逐帧导出竖屏进入/退出与横屏退出回转 + 折叠帧 PNG 到应用外部目录 q6frames，默认跳过）
+[OUTPUT]: 导出 PlayerTransitionEvidenceTest（仅在 instrumentation 参数 q6Capture=true 时执行：逐帧导出竖屏进入/退出与横屏退出回转 + 折叠帧与转场落定帧 PNG 到应用外部目录 q6frames，默认跳过）
 [POS]: androidTest/flow 的 G-19 转场逐帧取证辅助测试。复用生产 MainActivity 与 AppNavHost，冻结 Compose 测试时钟逐帧推进并 captureToImage 写盘，供人工验收转场连续性；CI 无 q6Capture 参数时经 Assume 跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -150,10 +150,10 @@ class PlayerTransitionEvidenceTest {
             }
         }
         val pauseLabel = context.getString(R.string.player_pause)
-        composeRule.waitUntil(timeoutMillis = 20_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             onMain { player.isPlaying && player.currentPosition > 0L }
         }
-        composeRule.waitUntil(timeoutMillis = 20_000L) { hasNodeWithContentDescription(pauseLabel) }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { hasNodeWithContentDescription(pauseLabel) }
     }
 
     private fun ensureControlsVisible() {
@@ -195,12 +195,13 @@ class PlayerTransitionEvidenceTest {
         val enterLabel = context.getString(R.string.player_force_landscape)
         val exitLabel = context.getString(R.string.player_exit_fullscreen)
 
-        composeRule.waitUntil(timeoutMillis = 20_000L) { hasNodeWithText("Q6 转场素材") }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { hasNodeWithText("Q6 转场素材") }
         composeRule.waitForIdle()
         composeRule.onNode(hasText("Q6 转场素材") and hasClickAction()).performClick()
         composeRule.waitForIdle()
-        composeRule.waitUntil(timeoutMillis = 20_000L) { hasNodeWithText("Q6 转场视频") }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { hasNodeWithText("Q6 转场视频") }
         composeRule.waitForIdle()
+        saveFrame("tile_start", 0)
 
         // 竖屏进入：冻结时钟逐帧采集。
         composeRule.mainClock.autoAdvance = false
@@ -219,13 +220,14 @@ class PlayerTransitionEvidenceTest {
         ensureControlsVisible()
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithContentDescription(backLabel).performClick()
-        for (index in 0 until 40) {
+        for (index in 0 until 55) {
             composeRule.mainClock.advanceTimeBy(16L)
             saveFrame("exit", index)
         }
         composeRule.mainClock.autoAdvance = true
-        composeRule.waitUntil(timeoutMillis = 20_000L) { hasFolderContent() }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { hasFolderContent() }
         composeRule.waitForIdle()
+        reopenFolderAndSaveSettled("tile_landed_settled")
 
         // 再次进入并切横屏。
         composeRule.onNode(hasText("Q6 转场视频") and hasClickAction()).performClick()
@@ -233,10 +235,10 @@ class PlayerTransitionEvidenceTest {
         composeRule.waitForIdle()
         ensureControlsVisible()
         composeRule.onNodeWithContentDescription(enterLabel).performClick()
-        composeRule.waitUntil(timeoutMillis = 20_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             activityOrientation() == Configuration.ORIENTATION_LANDSCAPE
         }
-        composeRule.waitUntil(timeoutMillis = 20_000L) { hasNodeWithContentDescription(exitLabel) }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { hasNodeWithContentDescription(exitLabel) }
         composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(1_000L)
         composeRule.waitForIdle()
@@ -258,7 +260,7 @@ class PlayerTransitionEvidenceTest {
             composeRule.mainClock.advanceTimeBy(16L)
             saveFrame("landscape_exit", frame)
             if (collapseFramesRemaining < 0 && hasFolderContent()) {
-                collapseFramesRemaining = 30
+                collapseFramesRemaining = 65
             } else if (collapseFramesRemaining > 0) {
                 collapseFramesRemaining -= 1
             } else if (collapseFramesRemaining == 0) {
@@ -267,5 +269,23 @@ class PlayerTransitionEvidenceTest {
             frame += 1
         }
         composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        reopenFolderAndSaveSettled("landscape_landed_settled")
+    }
+
+    /**
+     * 转场完全落定后回到首页再进入同一目录页采集静止落定帧：
+     * 转场结束时模拟器键盘输入模式会把焦点还给目录返回键，静止采集会带焦点环与气泡；
+     * 重新进入目录页可得到与 tile_start 同源的干净静止页面，仍包含落定后的 Finished 角标且无控件/进度残影。
+     */
+    private fun reopenFolderAndSaveSettled(prefix: String) {
+        val folderBackLabel = context.getString(R.string.folder_back)
+        composeRule.onNodeWithContentDescription(folderBackLabel).performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000L) { hasNodeWithText("Q6 转场素材") }
+        composeRule.waitForIdle()
+        composeRule.onNode(hasText("Q6 转场素材") and hasClickAction()).performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000L) { hasNodeWithText("Q6 转场视频") }
+        composeRule.waitForIdle()
+        saveFrame(prefix, 0)
     }
 }

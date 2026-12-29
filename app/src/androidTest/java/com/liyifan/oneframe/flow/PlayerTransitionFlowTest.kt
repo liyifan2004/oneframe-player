@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Android 清单权限与 Configuration、ActivityScenario/InstrumentationRegistry、Compose UI Test（hasClickAction、hasText、onAllNodesWithContentDescription、onNodeWithContentDescription、onNodeWithText、performClick、waitUntil）、Room 真实生产容器 OneFrameApplication/AppContainer、AppSettingsRepository、MediaRepository、domain（AppAccentId、AppAppearance、AppThemeMode、MediaCandidate、MediaType、PlannedImportFolder、PlannedImportItem）、PlaybackService、MainActivity 与 R.string 的 player_* 与 folder_* 文案
-[OUTPUT]: 导出 PlayerTransitionFlowTest（真实 MainActivity + 应用容器 + ExoPlayer：竖屏目录 ↔ 视频播放页进入退出回到目录且播放器停止；横屏全屏播放页退出时先回转竖屏再出栈回到竖屏目录，2 个用例）
-[POS]: androidTest/flow 的播放页转场端到端仪器测试。经 TestRule 在 MainActivity 启动前向生产容器导入测试视频文件夹（assets/q6_transition_clip.mp4 复制到缓存目录），锁定 G-19 共享容器转场入口与横屏退出先回转再返回的时序。
+[OUTPUT]: 导出 PlayerTransitionFlowTest（真实 MainActivity + 应用容器 + ExoPlayer：竖屏目录 ↔ 视频播放页进入退出回到目录且播放器停止、播放器控件层清零；横屏全屏播放页退出时先回转竖屏再出栈回到竖屏目录并铺满窗口，2 个用例）
+[POS]: androidTest/flow 的播放页转场端到端仪器测试。经 TestRule 在 MainActivity 启动前向生产容器导入测试视频文件夹（assets/q6_transition_clip.mp4 复制到缓存目录），锁定 G-19 共享容器转场入口、横屏退出先回转再返回的时序、落定后播放器控件层无残留以及根内容与窗口的几何铺满关系。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,7 +14,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -33,6 +35,9 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlannedImportFolder
 import com.liyifan.oneframe.domain.PlannedImportItem
 import com.liyifan.oneframe.playback.PlaybackService
+import com.liyifan.oneframe.ui.player.PLAYER_CHROME_PROGRESS_TAG
+import com.liyifan.oneframe.ui.player.PLAYER_CHROME_TOP_ACTIONS_TAG
+import com.liyifan.oneframe.ui.player.PLAYER_CHROME_TRANSPORT_TAG
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -118,11 +123,11 @@ class PlayerTransitionFlowTest {
     private fun openFolderAndMedia() {
         val folderName = "Q6 转场素材"
         val mediaTitle = "Q6 转场视频"
-        composeRule.waitUntil(timeoutMillis = 20_000L) { hasNodeWithText(folderName) }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { hasNodeWithText(folderName) }
         composeRule.waitForIdle()
         composeRule.onNode(hasText(folderName) and hasClickAction()).performClick()
         composeRule.waitForIdle()
-        composeRule.waitUntil(timeoutMillis = 20_000L) { hasNodeWithText(mediaTitle) }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { hasNodeWithText(mediaTitle) }
         composeRule.waitForIdle()
         composeRule.onNode(hasText(mediaTitle) and hasClickAction()).performClick()
     }
@@ -132,10 +137,10 @@ class PlayerTransitionFlowTest {
     private fun waitForPlaybackStarted() {
         val player = playbackEnginePlayer()
         val pauseLabel = context.getString(R.string.player_pause)
-        composeRule.waitUntil(timeoutMillis = 20_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             onMain { player.isPlaying && player.currentPosition > 0L }
         }
-        composeRule.waitUntil(timeoutMillis = 20_000L) { hasNodeWithContentDescription(pauseLabel) }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { hasNodeWithContentDescription(pauseLabel) }
     }
 
     private fun showPlayerControlsIfHidden() {
@@ -152,6 +157,36 @@ class PlayerTransitionFlowTest {
 
     private fun hasFolderContent(): Boolean = composeRule.onAllNodes(hasText("Q6 转场视频") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
 
+    private fun hasPlayerChrome(): Boolean {
+        val chromeTags = listOf(
+            PLAYER_CHROME_PROGRESS_TAG,
+            PLAYER_CHROME_TOP_ACTIONS_TAG,
+            PLAYER_CHROME_TRANSPORT_TAG,
+        )
+        return chromeTags.any { tag ->
+            composeRule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun assertRootFillsWindow(expectLandscape: Boolean) {
+        composeRule.waitForIdle()
+        val decorView = composeRule.activity.window.decorView
+        val windowWidth = decorView.width
+        val windowHeight = decorView.height
+        val rootBounds = composeRule.onAllNodes(isRoot()).fetchSemanticsNodes()
+            .maxBy { node -> node.boundsInRoot.width * node.boundsInRoot.height }
+            .boundsInRoot
+        assertEquals("根内容宽度必须铺满窗口", windowWidth.toFloat(), rootBounds.width, 1f)
+        assertEquals("根内容高度必须铺满窗口", windowHeight.toFloat(), rootBounds.height, 1f)
+        if (expectLandscape) {
+            assertTrue("横屏窗口宽度必须大于高度", windowWidth > windowHeight)
+            assertTrue("横屏根内容必须为横向几何", rootBounds.width > rootBounds.height)
+        } else {
+            assertTrue("竖屏窗口高度必须大于宽度", windowHeight > windowWidth)
+            assertTrue("竖屏根内容必须为纵向几何", rootBounds.height > rootBounds.width)
+        }
+    }
+
     @Test
     fun portrait_player_enter_and_exit_returns_to_folder_and_stops_playback() {
         val backLabel = context.getString(R.string.player_back)
@@ -160,14 +195,16 @@ class PlayerTransitionFlowTest {
         openFolderAndMedia()
         waitForPlaybackStarted()
 
-        composeRule.waitUntil(timeoutMillis = 20_000L) { !hasFolderContent() }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { !hasFolderContent() }
         assertFalse("进入播放页后目录媒体卡不在台上", hasFolderContent())
         showPlayerControlsIfHidden()
         composeRule.onNodeWithContentDescription(backLabel).performClick()
-        composeRule.waitUntil(timeoutMillis = 20_000L) { hasFolderContent() }
-        composeRule.waitUntil(timeoutMillis = 20_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) { hasFolderContent() }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { !hasPlayerChrome() }
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             onMain { player.currentMediaItem == null && !player.isPlaying }
         }
+        assertFalse("竖屏退出落定后播放器控件层不得残留", hasPlayerChrome())
         assertTrue(hasNodeWithText("Q6 转场视频"))
     }
 
@@ -181,22 +218,23 @@ class PlayerTransitionFlowTest {
         waitForPlaybackStarted()
 
         showPlayerControlsIfHidden()
-        composeRule.waitUntil(timeoutMillis = 20_000L) { hasNodeWithContentDescription(enterFullscreenLabel) }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { hasNodeWithContentDescription(enterFullscreenLabel) }
         composeRule.onNodeWithContentDescription(enterFullscreenLabel).performClick()
-        composeRule.waitUntil(timeoutMillis = 20_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             activityOrientation() == Configuration.ORIENTATION_LANDSCAPE
         }
-        composeRule.waitUntil(timeoutMillis = 20_000L) { hasNodeWithContentDescription(exitFullscreenLabel) }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { hasNodeWithContentDescription(exitFullscreenLabel) }
         composeRule.waitForIdle()
 
         assertTrue("横屏播放页处于横屏窗口", activityOrientation() == Configuration.ORIENTATION_LANDSCAPE)
         assertEquals(Configuration.ORIENTATION_LANDSCAPE, activityOrientation())
+        assertRootFillsWindow(expectLandscape = true)
         val player = playbackEnginePlayer()
         composeRule.onNodeWithContentDescription(backLabel).performClick()
 
         val stillPlayingAtPortraitFlip = java.util.concurrent.atomic.AtomicBoolean(false)
         val observedPortraitFlip = java.util.concurrent.atomic.AtomicBoolean(false)
-        composeRule.waitUntil(timeoutMillis = 20_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             if (activityOrientation() == Configuration.ORIENTATION_PORTRAIT) {
                 if (observedPortraitFlip.compareAndSet(false, true)) {
                     stillPlayingAtPortraitFlip.set(onMain { player.currentMediaItem != null })
@@ -211,11 +249,14 @@ class PlayerTransitionFlowTest {
             "回转落定前不得停播出栈",
             stillPlayingAtPortraitFlip.get(),
         )
-        composeRule.waitUntil(timeoutMillis = 20_000L) { hasFolderContent() }
-        composeRule.waitUntil(timeoutMillis = 20_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) { hasFolderContent() }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { !hasPlayerChrome() }
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             onMain { player.currentMediaItem == null && !player.isPlaying }
         }
+        assertFalse("横屏退出落定后播放器控件层不得残留", hasPlayerChrome())
         assertEquals(Configuration.ORIENTATION_PORTRAIT, activityOrientation())
+        assertRootFillsWindow(expectLandscape = false)
     }
 
     private fun activityOrientation(): Int = composeRule.activity.resources.configuration.orientation

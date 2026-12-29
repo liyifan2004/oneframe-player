@@ -47,7 +47,7 @@ members:
   MediaSelectionPolicy.kt: 目录页多选、全选与批量操作规则
   MediaTitlePolicy.kt: 媒体显示标题规范化、校验与回退规则；回退标题与校验/结果文案经 UserFacingText 读取资源
   MediaType.kt: 媒体类型枚举 VIDEO/AUDIO
-  MediaWatchStatusPolicy.kt: 媒体观看状态权威判定规则（可选 isWatchedCompleted 持久已看完标记优先判定 WATCHED）
+  MediaWatchStatusPolicy.kt: 媒体观看状态权威判定规则（可选 isWatchedCompleted 持久已看完标记优先判定 WATCHED）；unfinishedProgressFraction 仅观看中条目返回进度比例，已看完与未看返回 0 用于目录缩略图进度条
   NaturalOrder.kt: 文件名自然排序比较器
   NumeralOrder.kt: 阿拉伯数字与中文数字统一按数值比较的自然排序比较器 NumeralOrder 与纯函数 parseChineseNumeral（解析十二/一百零五/一〇二/两/万/亿，同值按原文字兜底，单个中文数字后紧跟量词起个次样些点般时不视为数字，无法解析片段回退文字比较）
   NetworkMediaPolicy.kt: 网络媒体 HTTPS 直链校验与音视频类型推断；回退标题与 URL 错误文案经 UserFacingText 读取资源
