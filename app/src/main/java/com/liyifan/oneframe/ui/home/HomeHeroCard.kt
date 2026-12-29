@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、interaction.MutableInteractionSource、Brush/布局/FlowRow）、Material3（Icon、Text）、runtime（remember）、ui（Modifier、testTag、semantics.Role、platform.LocalDensity）、ui.res.stringResource 与 R.string.home_* 资源；依赖同包 ContinueCardState、WIDE_HERO_ASPECT_RATIO、wideHeroMinHeight、heroProgressStacksVertically；依赖 ui.components（MediaThumbnail、PlaybackProgressBar、AppIconButton、AppIconButtonOptions、AppClickableSurface、LocalAppHaptics、HapticTier、interactivePointerIcon）、ui.formatDuration、ui.theme（AppRadii、Spacing、AppSpacing、AppComponentTokens、AppIconSize、AppIcons、AppHomeLayout、AppLayout、AppTextStyles、AppTransparent、MediaOverlayTokens、rememberAppFocusIndication、tabular）、data.progressFraction 与 domain.MediaItemEntity
+[INPUT]: 依赖 Compose foundation（clickable、interaction.MutableInteractionSource、Brush/布局/FlowRow）、Material3（Icon、Text）、runtime（remember）、ui（Modifier、testTag、semantics.Role、platform.LocalDensity）、ui.res.stringResource 与 R.string.home_* 资源；依赖同包 ContinueCardState、WIDE_HERO_ASPECT_RATIO、wideHeroMinHeight、heroProgressStacksVertically；依赖 ui.components（MediaThumbnail、PlaybackProgressBar、AppIconButton、AppIconButtonOptions、AppClickableSurface、LocalAppHaptics、HapticTier、interactivePointerIcon）、ui.navigation.rememberMediaSharedContainerModifier、ui.formatDuration、ui.theme（AppRadii、Spacing、AppSpacing、AppComponentTokens、AppIconSize、AppIcons、AppHomeLayout、AppLayout、AppTextStyles、AppTransparent、MediaOverlayTokens、rememberAppFocusIndication、tabular）、data.progressFraction 与 domain.MediaItemEntity
 [OUTPUT]: 导出 internal 可组合 ContinueHeroCard 与测试标签常量 HERO_CARD_TAG、HERO_PRIMARY_ACTION_TAG、HERO_NEXT_ACTION_TAG；文件内私有可组合 HeroPrimaryButton
-[POS]: ui/home 的继续观看 Hero 卡片。整卡为 Role.Button 可点击表面：根 Box 经 clip(AppRadii.card) 后挂 clickable + rememberAppFocusIndication(cornerRadius = AppRadii.card, drawPressOverlay = true)，按压覆盖层覆盖整卡并触发 TAP 触觉播放主媒体；内部主播放/下一项/打开目录按钮各自独立消费点击且不触发整卡。展示当前主媒体封面与四段渐变遮罩、继续观看/接下来观看标签、display 字阶标题与 caption 等宽数字观看进度（大字号 ≥1.3× 改为上下两行）、主播放按钮与可选的下一项次级按钮；宽屏 ≥840dp 经 BoxWithConstraints 以可用宽与 AppLayout.bannerMaxWidth 限制并按 maxOf(w / 16:9, wideHeroMinHeight(fontScale)) 显式定高；卡片圆角与按钮圆角取 AppRadii.card / AppRadii.control；封面经 MediaThumbnail 隐藏占位图标（showPlaceholderIcon=false）直接露出生成封面；目录按钮为带必填 hint 的 AppIconButton（overlayText 图标色），主按钮使用主题 accent 实底 + onAccent 文字与 12dp 圆角、按压切遮罩专用 OverlayControlPressed 底色并接收 primaryActionModifier 供初始焦点直达，次级按钮取 AppTransparent 底无描边 + overlayText 文字，按压底色使用 OverlayControlPressed，按钮图标 16dp。
+[POS]: ui/home 的继续观看 Hero 卡片。整卡为 Role.Button 可点击表面：根 Box 经 clip(AppRadii.card) 后挂 clickable + rememberAppFocusIndication(cornerRadius = AppRadii.card, drawPressOverlay = true)，并经 rememberMediaSharedContainerModifier(primary.id, AppRadii.card) 挂载播放页共享容器（heroModifier.clip(shape).testTag(HERO_CARD_TAG).then(sharedContainerModifier) 后接点击语义），按压覆盖层覆盖整卡并触发 TAP 触觉播放主媒体；内部主播放/下一项/打开目录按钮各自独立消费点击且不触发整卡。展示当前主媒体封面与四段渐变遮罩、继续观看/接下来观看标签、display 字阶标题与 caption 等宽数字观看进度（大字号 ≥1.3× 改为上下两行）、主播放按钮与可选的下一项次级按钮；宽屏 ≥840dp 经 BoxWithConstraints 以可用宽与 AppLayout.bannerMaxWidth 限制并按 maxOf(w / 16:9, wideHeroMinHeight(fontScale)) 显式定高；卡片圆角与按钮圆角取 AppRadii.card / AppRadii.control；封面经 MediaThumbnail 隐藏占位图标（showPlaceholderIcon=false）直接露出生成封面；目录按钮为带必填 hint 的 AppIconButton（overlayText 图标色），主按钮使用主题 accent 实底 + onAccent 文字与 12dp 圆角、按压切遮罩专用 OverlayControlPressed 底色并接收 primaryActionModifier 供初始焦点直达，次级按钮取 AppTransparent 底无描边 + overlayText 文字，按压底色使用 OverlayControlPressed，按钮图标 16dp。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
 
@@ -52,6 +52,7 @@ import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
 import com.liyifan.oneframe.ui.components.interactivePointerIcon
 import com.liyifan.oneframe.ui.formatDuration
+import com.liyifan.oneframe.ui.navigation.rememberMediaSharedContainerModifier
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppHomeLayout
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -120,6 +121,10 @@ internal fun ContinueHeroCard(
         cornerRadius = AppRadii.card,
         drawPressOverlay = true,
     )
+    val sharedContainerModifier = rememberMediaSharedContainerModifier(
+        mediaId = primary.id,
+        clipShape = shape,
+    )
 
     val heroContainerModifier = if (wideLayout) {
         modifier
@@ -153,6 +158,7 @@ internal fun ContinueHeroCard(
             modifier = heroModifier
                 .clip(shape)
                 .testTag(HERO_CARD_TAG)
+                .then(sharedContainerModifier)
                 .interactivePointerIcon()
                 .clickable(
                     interactionSource = interactionSource,
