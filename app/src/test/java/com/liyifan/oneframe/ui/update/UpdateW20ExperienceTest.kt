@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 update.UpdatePromptPolicy、ui.update.UpdatePrompt 纯规则与 ui/update、ui/navigation、ui/settings 源码
-[OUTPUT]: 导出 UpdateW20ExperienceTest（设置软件更新页内抑制提示、手动与自动下载取消文案区分、底栏分界处常驻下载进度条可见性纯规则与宿主接线、设置页导航请求源码门禁，6 个用例）
-[POS]: test/ui/update 的 W20 更新体验门禁。锁定 C1 底栏进度条、C2 设置页内不弹卡与 C3 手动/自动取消文案的决策规则和真实接线。
+[OUTPUT]: 导出 UpdateW20ExperienceTest（设置软件更新页内抑制提示、手动与自动下载取消文案区分、底栏分界处常驻下载进度细线可见性纯规则与宿主接线、底栏细线不依赖设置页导航请求源码门禁，6 个用例）
+[POS]: test/ui/update 的更新体验门禁。锁定 G-20 底栏 2dp 下载进度细线挂载、C2 设置页内不弹卡与 C3 手动/自动取消文案的决策规则和真实接线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -144,24 +144,31 @@ class UpdateW20ExperienceTest {
     }
 
     @Test
-    fun bottom_progress_bar_is_mounted_at_tab_bar_boundary_and_opens_updates() {
+    fun bottom_progress_line_is_mounted_at_tab_bar_boundary_without_card_or_text() {
         val shell = codeOf("ui/navigation/RootTabShell.kt")
         assertTrue(
-            "页签骨架必须挂载底栏分界处下载进度条",
+            "页签骨架必须在紧凑底栏上边界与展开内容区底部挂载下载进度细线",
             Regex("""UpdateBottomProgressBar\(""").findAll(shell).count() >= 2 &&
                 shell.contains("LocalUpdateManager.current") &&
-                shell.contains("Modifier.align(Alignment.BottomCenter)"),
+                shell.contains("Modifier.align(Alignment.BottomCenter)") &&
+                shell.contains("Modifier.align(Alignment.TopCenter)"),
         )
-        assertTrue(
-            "点击底栏进度条请求设置软件更新页并切到设置页签",
-            shell.contains("SettingsPageRequest.request(SettingsPage.UPDATES)") &&
-                shell.contains("onTabSelected(RootTab.SETTINGS)"),
+        assertFalse(
+            "下载进度细线不再点击跳转软件更新，页签骨架不依赖设置页请求",
+            shell.contains("SettingsPageRequest") || shell.contains("SettingsPage.UPDATES"),
         )
         val prompt = codeOf("ui/update/UpdatePrompt.kt")
         assertTrue(
-            "底栏进度条点击后跳转软件更新页的文案资源存在",
-            prompt.contains("R.string.update_bottom_progress_open_settings") &&
-                prompt.contains("R.string.update_download_progress_description"),
+            "底部下载进度细线保留无障碍进度描述且不再使用旧卡片文案资源",
+            prompt.contains("R.string.update_download_progress_description") &&
+                !prompt.contains("R.string.update_bottom_progress_label") &&
+                !prompt.contains("R.string.update_bottom_progress_open_settings"),
+        )
+        assertTrue(
+            "底部下载进度细线使用 2dp 高度与中性灰轨道/强调色填充 token",
+            prompt.contains("AppComponentTokens.ProgressThinHeight") &&
+                prompt.contains("MediaOverlayTokens.ProgressTrack") &&
+                prompt.contains("palette.accent"),
         )
     }
 

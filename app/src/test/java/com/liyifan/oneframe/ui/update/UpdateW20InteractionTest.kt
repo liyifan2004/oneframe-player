@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、assertExists/assertDoesNotExist/performClick）、Compose runtime（CompositionLocalProvider）、OneFrameTheme、domain.AppAppearance/AppAccentId/AppThemeMode、ui.navigation（CurrentAppRoute、RootTab、RootTabShell、Routes）、ui.settings（CurrentSettingsPage、SettingsPage、SettingsPageRequest）、ui.update（UpdateBottomProgressBarContent、UpdatePromptHost、UpdateBannerDismissState、LocalUpdateManager、bannerKey）、update（UpdateManager、UpdateDownloadSessionStore、UpdateDownloadSession、UpdateDownloadSessionState、UpdateGlobalBannerKind、UpdateReadyPackageVerifier、UpdateDownloader、UpdateDownloadFiles）与测试替身 FakeHttpTransport/CountingReleaseSource
-[OUTPUT]: 导出 UpdateW20InteractionTest（底栏进度条点击回调与无障碍描述、横幅收起后 RootTabShell 分界处显示进度条并可跳转软件更新、设置软件更新页内不弹更新提示卡且离开页面恢复，3 个用例）
-[POS]: test/ui/update 的 W20 更新体验 Robolectric 交互行为测试。锁定 C1 底栏进度条真实挂载与点击、C2 设置软件更新页内抑制弹窗。
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、onAllNodesWithText、assertExists/assertDoesNotExist/assertIsDisplayed/assertHasNoClickAction/getUnclippedBoundsInRoot）、Compose foundation.layout（Box、fillMaxSize、size）与 ui.unit.dp、Compose runtime（CompositionLocalProvider）、OneFrameTheme、domain.AppAppearance/AppAccentId/AppThemeMode、ui.navigation（CurrentAppRoute、RootTab、RootTabShell、Routes）、ui.settings（CurrentSettingsPage、SettingsPage、SettingsPageRequest）、ui.update（UpdateBottomProgressBarContent、UpdatePromptHost、UpdateBannerDismissState、LocalUpdateManager、bannerKey）、update（UpdateManager、UpdateDownloadSessionStore、UpdateDownloadSession、UpdateDownloadSessionState、UpdateGlobalBannerKind、UpdateReadyPackageVerifier、UpdateDownloader、UpdateDownloadFiles）与测试替身 FakeHttpTransport/CountingReleaseSource
+[OUTPUT]: 导出 UpdateW20InteractionTest（底栏 2dp 进度细线 2dp 高、全宽、带无障碍进度描述且不可点击；横幅收起后 RootTabShell 导航条上边界显示细线且不重叠页签、清除收起键后淡出消失；设置软件更新页内不弹更新提示卡且离开页面恢复，3 个用例）
+[POS]: test/ui/update 的更新体验 Robolectric 交互行为测试。锁定 G-20 底栏下载进度细线挂载几何与无交互干扰、C2 设置软件更新页内抑制弹窗。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,14 +11,17 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.domain.AppAccentId
@@ -50,6 +53,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -164,24 +168,28 @@ class UpdateW20InteractionTest {
     }
 
     @Test
-    fun bottom_progress_content_is_clickable_with_progress_description() {
-        var clicks = 0
+    fun bottom_progress_line_is_two_dp_full_width_with_progress_description_and_no_click_action() {
         composeRule.setContent {
             OneFrameTheme(
                 appearance = AppAppearance(mode = AppThemeMode.LIGHT, accent = AppAccentId.AMBER),
                 fontScale = 1f,
             ) {
-                UpdateBottomProgressBarContent(progress = 0.42f, onClick = { clicks++ })
+                Box(modifier = Modifier.size(width = 400.dp, height = 100.dp)) {
+                    UpdateBottomProgressBarContent(progress = 0.42f)
+                }
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription("更新下载进度").assertIsDisplayed().performClick()
-        composeRule.waitForIdle()
-        assertEquals("点击底栏进度条触发跳转软件更新回调", 1, clicks)
+        val line = composeRule.onNodeWithContentDescription("更新下载进度").assertIsDisplayed()
+        line.assertHasNoClickAction()
+        val bounds = line.getUnclippedBoundsInRoot()
+        assertEquals("底栏进度细线必须全宽铺满", 400f, (bounds.right - bounds.left).value, 0.5f)
+        assertEquals("底栏进度细线高 2dp", 2f, (bounds.bottom - bounds.top).value, 0.5f)
+        assertTrue("底栏进度细线位于顶部边界而不是卡片位置", bounds.top.value <= 0.5f)
     }
 
     @Test
-    fun dismissed_banner_shows_bottom_progress_and_opens_updates_page() {
+    fun dismissed_banner_shows_bottom_progress_line_at_nav_bar_top_without_overlapping_tabs() {
         val created = createDownloadingManager()
         CurrentAppRoute.route = Routes.HOME
         UpdateBannerDismissState.dismissedKey = bannerKey(
@@ -206,14 +214,23 @@ class UpdateW20InteractionTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription("更新下载进度").assertExists().performClick()
-        composeRule.waitForIdle()
-        assertEquals("点击进度条切到设置页签", RootTab.SETTINGS, selectedTab)
-        assertEquals("点击进度条请求打开设置软件更新页", SettingsPage.UPDATES, SettingsPageRequest.pending)
+        val line = composeRule.onNodeWithContentDescription("更新下载进度").assertExists()
+        line.assertHasNoClickAction()
+        val lineBounds = line.getUnclippedBoundsInRoot()
+        val libraryTabBounds = composeRule.onNodeWithText("媒体库").assertExists().getUnclippedBoundsInRoot()
+        assertEquals("底栏进度细线高 2dp", 2f, (lineBounds.bottom - lineBounds.top).value, 0.5f)
+        assertEquals("底栏进度细线横跨导航条整宽", 400f, (lineBounds.right - lineBounds.left).value, 0.5f)
+        assertEquals("底栏进度细线左缘贴屏幕左缘", 0f, lineBounds.left.value, 0.5f)
+        assertTrue(
+            "底栏进度细线位于导航条上边界且不进入页签/选中胶囊区域：line=$lineBounds tab=$libraryTabBounds",
+            lineBounds.bottom.value <= libraryTabBounds.top.value + 0.5f,
+        )
 
         composeRule.runOnIdle { UpdateBannerDismissState.dismissedKey = null }
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("更新下载进度").assertDoesNotExist()
+        assertEquals("底栏进度细线不承担页签切换", null, selectedTab)
+        assertEquals("底栏进度细线不请求打开设置软件更新页", null, SettingsPageRequest.pending)
     }
 
     @Test

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 ui.theme 的 appDesignPalette、AppIcons、AppIconSize、AppSize、AppComponentTokens、AppRadii、AppTextStyles、Spacing、rememberNeutralPressIndication；依赖 ui.components 的 HapticTier、LocalAppHaptics、interactivePointerIcon、rememberAppWindowSize；依赖 domain 的 ScreenWidthClass 与 FontScaleOption；依赖 R.string 的 home_nav_* 文案
-[OUTPUT]: 导出 RootTabShell 组件（页签根页面共用的常驻底栏或侧栏骨架，紧凑底栏上方与展开布局内容区底部挂载 UpdateBottomProgressBar，点击请求 SettingsPageRequest(SettingsPage.UPDATES) 并切到设置页签），依赖同包 RootTab
-[POS]: ui/navigation 的一级页签骨架。四个页签根页面（媒体库、历史、收藏、设置）共用同一套导航条，下钻页面不使用，保证导航条在页签之间常驻、形态一致；底栏与侧栏 surface 底色无顶部描边，页签项使用 AppRadii.control 裁切与焦点环，图标胶囊（底栏宽 NavigationBarIndicatorWidth、侧栏宽 NavigationRailIndicatorWidth，高 NavigationIndicatorHeight）在选中或按压时都铺同一 surfaceSunken 中性底色（同宽同高同圆角，统一同一套底色），选中态由一级文字色共同表达、未选三级文字色，标签使用 micro 字阶，图标 AppIconSize.nav；页签项指示层只画焦点环（drawPressOverlay = false），按压胶囊复用共享 interactionSource 的 collectIsPressedAsState，页签切换触发 SELECT 触觉，不接入 TV 焦点缩放。
+[OUTPUT]: 导出 RootTabShell 组件（页签根页面共用的常驻底栏或侧栏骨架，紧凑底栏上边界叠放 UpdateBottomProgressBar 下载进度细线与展开布局内容区底部挂载细线），依赖同包 RootTab
+[POS]: ui/navigation 的一级页签骨架。四个页签根页面（媒体库、历史、收藏、设置）共用同一套导航条，下钻页面不使用，保证导航条在页签之间常驻、形态一致；底栏与侧栏 surface 底色无顶部描边，紧凑底栏在导航条上边界叠放 2dp 下载进度细线（不进入页签按压与选中胶囊区域、不参与触摸），展开布局细线位于内容区底部；页签项使用 AppRadii.control 裁切与焦点环，图标胶囊（底栏宽 NavigationBarIndicatorWidth、侧栏宽 NavigationRailIndicatorWidth，高 NavigationIndicatorHeight）在选中或按压时都铺同一 surfaceSunken 中性底色（同宽同高同圆角，统一同一套底色），选中态由一级文字色共同表达、未选三级文字色，标签使用 micro 字阶，图标 AppIconSize.nav；页签项指示层只画焦点环（drawPressOverlay = false），按压胶囊复用共享 interactionSource 的 collectIsPressedAsState，页签切换触发 SELECT 触觉，不接入 TV 焦点缩放。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
 
@@ -58,8 +58,6 @@ import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.LocalAppHaptics
 import com.liyifan.oneframe.ui.components.interactivePointerIcon
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
-import com.liyifan.oneframe.ui.settings.SettingsPage
-import com.liyifan.oneframe.ui.settings.SettingsPageRequest
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppRadii
@@ -101,10 +99,6 @@ fun RootTabShell(
                 content()
                 UpdateBottomProgressBar(
                     updateManager = LocalUpdateManager.current,
-                    onOpenUpdates = {
-                        SettingsPageRequest.request(SettingsPage.UPDATES)
-                        onTabSelected(RootTab.SETTINGS)
-                    },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
@@ -119,13 +113,6 @@ fun RootTabShell(
             ) {
                 content()
             }
-            UpdateBottomProgressBar(
-                updateManager = LocalUpdateManager.current,
-                onOpenUpdates = {
-                    SettingsPageRequest.request(SettingsPage.UPDATES)
-                    onTabSelected(RootTab.SETTINGS)
-                },
-            )
             RootTabBar(currentTab = currentTab, onTabSelected = onTabSelected)
         }
     }
@@ -142,22 +129,28 @@ private fun RootTabBar(
             .background(appDesignPalette.surface)
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = AppSize.NavigationBarMinHeight)
-                .selectableGroup(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RootTab.entries.forEach { tab ->
-                RootTabItem(
-                    selected = tab == currentTab,
-                    onClick = { onTabSelected(tab) },
-                    tab = tab,
-                    indicatorWidth = AppSize.NavigationBarIndicatorWidth,
-                    modifier = Modifier.weight(1f),
-                )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = AppSize.NavigationBarMinHeight)
+                    .selectableGroup(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RootTab.entries.forEach { tab ->
+                    RootTabItem(
+                        selected = tab == currentTab,
+                        onClick = { onTabSelected(tab) },
+                        tab = tab,
+                        indicatorWidth = AppSize.NavigationBarIndicatorWidth,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
+            UpdateBottomProgressBar(
+                updateManager = LocalUpdateManager.current,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
     }
 }

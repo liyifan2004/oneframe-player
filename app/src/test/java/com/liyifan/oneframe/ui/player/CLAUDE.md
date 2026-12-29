@@ -90,4 +90,5 @@ members:
   PlayerRegressionsA1ToA4Test.kt: A1–A4 播放器回归 Robolectric + Compose 与纯规则门禁（竖屏 320/360/400dp × 1.0/1.5/2.0 字号底栏工具行恒为单行且音量仅图标、顶栏标题固定在 A1 下方不随呼出分数移动或缩放、锁定图标 16dp 光学尺寸、进度条轨道横跨内容盒无额外内缩，4 个用例）
   Q3PlayerCompactTest.kt: Q3 播放器紧凑化批次（G-05–G-08）纯规则、Robolectric + Compose 渲染测距与源码门禁（shouldInlineTimeAndTools 阈值矩阵、400dp 竖屏时间与工具同行且工具未缩放、resolvePlayerCalloutHeights 横 176dp/竖 280dp 预算、seekBarTrackCenterY 横屏 36dp 与默认 28dp、横屏 TopBarOverlay 单行标题与容器高度 ≤32dp、PlayerGestureFeedbackLayer 仅消费顶部 inset 且左侧 40dp cutout 下锁定圆环槽居中（倍速信息已迁至进度条气泡）、播放设置滚动区顶部让位与首项播放速度可见，8 个用例）
   Q4PlayerGestureHudTest.kt: Q4 手势气泡与系统栏批次（G-09、G-10）纯规则、Robolectric + Compose 渲染测距与源码门禁（底部层显隐矩阵、手势气泡解析与手势进行中规则、系统栏隐藏矩阵与长按不呼出、气泡在常驻收起细条/展开进度条/临时细条/RTL 下对齐当前进度位置且底边位于轨道顶上方 8dp、收起态拖动时间气泡不出屏、布局与手势宿主接线，10 个用例）
+  Q8GestureBubbleTest.kt: Q8 反馈批次（G-22）源码与对比度门禁（手势信息气泡取主题强调色实心背景 appDesignPalette.accent + onAccent 前景并沿用 AppRadii.pill，不得回退 scrimStrong/OverlayTextPrimary，3 模式 × 3 强调色 onAccent/accent 对比 ≥4.5:1；G-09 进度位置对齐与 8dp 间距、G-10 系统栏隐藏规则源码不回退，3 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

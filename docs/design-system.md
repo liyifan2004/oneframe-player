@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.30
+  version: 3.31
 
 palette:
   modes: [system, light, dark, black]
@@ -515,7 +515,7 @@ omitted: []
 - 逐秒位移进入：左 / 右区单击抬起后 600ms 内，同区域再次按下并保持 ≥250ms 进入；超过窗口或换区按普通长按处理（进入临时倍速）。单击生效只作废双击资格，不作废本序列窗口。
 - 逐秒位移节奏：按住累计 0.5 秒移动第 1 秒；移动间隔依次为 0.5 → 0.3 → 0.2 → 0.15 → 0.12 → 0.10 秒，0.10 秒封顶。
 - 逐秒位移触觉：每移动 1 秒触发一次 `tap`，同一档强度，不随加速变强。
-- 逐秒位移与双击累加气泡：显示累计位移（如 `−3s` / `+7s`），数字用等宽字体；以进度条气泡展示在当前进度位置上方（数字不逐 tick 播报），不悬在画面中部、不遮挡字幕与画面中心。
+- 逐秒位移与双击累加气泡：显示累计位移（如 `−3s` / `+7s`），数字用等宽字体；以进度条气泡展示在当前进度位置上方（数字不逐 tick 播报），不悬在画面中部、不遮挡字幕与画面中心；气泡为主题强调色实心胶囊（背景 `accent`、前景 `onAccent`，圆角 `radiusPill`，对比度 ≥4.5:1）。
 - 进度条气泡规则：进度条常驻开启时无论是否呼出控件，气泡始终显示在进度条当前进度位置；常驻关闭且控件收起时，操作期间底部临时出现与常驻同款的 2dp 细进度条（无衬底、无描边、无外框、无端帽）并显示气泡，操作结束随临时细条淡出；横向滑动进度由进度条自身的拖动时间气泡（含帧预览）承担，不再弹居中 HUD 胶囊；气泡中心对齐当前进度位置（两端在轨道内夹取），底边位于轨道顶上方 8dp。
 - 逐秒位移播放状态：进入时暂停播放；松手提交位移并恢复播放；进入前本就暂停则保持暂停；位移期间画面静止。
 - 退出：松手即停。
@@ -527,7 +527,7 @@ omitted: []
 - 调速：进入后保持按住横向滑动，每 48dp 一档，步长 0.5×，范围 0.5×–4.0×，吸附到档位，向右更快；长按态下横向滑动一律解释为调速，不再是进度 / 音量 / 亮度手势；每跨一档一次 `tap`。
 - 滑动死区：进入临时倍速态后位移 < 12dp 不判为滑动。
 - 锁定：保持按住向下划动，圆环进度约 0.5 秒填满即锁定当前倍率；锁图标由虚变实并伴随一次 `select`；锁定后松手倍率保持。
-- 临时倍速气泡：进入临时倍速态后，当前倍率以进度条气泡显示在当前播放进度位置上方（与亮度和音量居中 HUD 分离），不再使用顶部居中倍速胶囊；下划锁定圆环保留顶部固定栈槽 2 水平居中。
+- 临时倍速气泡：进入临时倍速态后，当前倍率以进度条气泡显示在当前播放进度位置上方（与亮度和音量居中 HUD 分离），气泡为主题强调色实心胶囊（背景 `accent`、前景 `onAccent`，圆角 `radiusPill`，对比度 ≥4.5:1），不再使用顶部居中倍速胶囊；下划锁定圆环保留顶部固定栈槽 2 水平居中。
 - 常驻倍速胶囊：锁定后播放页常驻一个倍速胶囊（如 `1.5×`），点击取消锁定并回到进入前倍速。
 - 取消：上划取消临时倍速并回到原速；松手未锁定同样回到原速。
 - 持久化：临时倍速与锁定倍速都不写入该视频的持久播放状态，下次打开回到默认。
@@ -564,7 +564,7 @@ omitted: []
 
 | 元素 | 规约 |
 |---|---|
-| 进度条 | 播放页唯一进度条元素：同一元素在常驻细条（2dp 视觉高、槽位 2dp、贴屏幕最底边 bottom 0dp 且不加导航栏 inset；无衬底、无描边、无外框、无端帽圆点，两端最多 1dp 圆角；无滑块、无交互）与完整进度条（48dp 热区、A-B 标记、拖动帧预览与时间码）之间连续过渡；展开与常驻同色：轨道 `ProgressTrack`（`#808080` 60%）与缓冲 `ProgressBufferedTrack`（`#808080` 85%），填充取主题 `accent`；展开态轨道左右缘与内容盒完全重合（竖屏 16dp、横屏 max(cutout 左右, 导航栏水平) + 16dp），常驻收起态轨道左右内缩取 `max(内容盒内缩, 屏幕底部圆角半径 + 2dp)`（API 31+ 读 `WindowInsets.getRoundedCorner` 左右下角较大值，API < 31 读不到时回退 32dp 安全内缩），收起/展开内缩差随现有 spring 展开分数连续过渡，`PlayerSeekBar` 内部不做额外绘制内缩；滑块圆心只在轨道两端之间移动，圆点半径允许溢出内容盒；常驻细条不接收点击，热区在展开后的完整进度条上。手势倍速与位移累计以进度条气泡显示在当前进度位置（气泡中心对齐当前进度并夹取在轨道内，底边位于轨道顶上方 8dp，RTL 镜像物理分数），气泡不新增衬底、描边、外框或端帽，也不增加实心激活底块。 |
+| 进度条 | 播放页唯一进度条元素：同一元素在常驻细条（2dp 视觉高、槽位 2dp、贴屏幕最底边 bottom 0dp 且不加导航栏 inset；无衬底、无描边、无外框、无端帽圆点，两端最多 1dp 圆角；无滑块、无交互）与完整进度条（48dp 热区、A-B 标记、拖动帧预览与时间码）之间连续过渡；展开与常驻同色：轨道 `ProgressTrack`（`#808080` 60%）与缓冲 `ProgressBufferedTrack`（`#808080` 85%），填充取主题 `accent`；展开态轨道左右缘与内容盒完全重合（竖屏 16dp、横屏 max(cutout 左右, 导航栏水平) + 16dp），常驻收起态轨道左右内缩取 `max(内容盒内缩, 屏幕底部圆角半径 + 2dp)`（API 31+ 读 `WindowInsets.getRoundedCorner` 左右下角较大值，API < 31 读不到时回退 32dp 安全内缩），收起/展开内缩差随现有 spring 展开分数连续过渡，`PlayerSeekBar` 内部不做额外绘制内缩；滑块圆心只在轨道两端之间移动，圆点半径允许溢出内容盒；常驻细条不接收点击，热区在展开后的完整进度条上。手势倍速与位移累计以进度条气泡显示在当前进度位置（气泡中心对齐当前进度并夹取在轨道内，底边位于轨道顶上方 8dp，RTL 镜像物理分数），气泡为主体强调色实心胶囊（背景 `accent`、前景 `onAccent`，圆角 `radiusPill`，对比度 ≥4.5:1），不新增衬底、描边、外框或端帽，也不增加实心激活底块。 |
 | 对齐网格 | 播放器 chrome 共用三段式内容盒：竖屏左右 16dp，横屏左右 `max(cutout 左右, 导航栏水平) + 16dp`；展开态进度条、时间、传输组、工具组与标题同用内容盒左右缘。竖屏呼出态传输组（上一首/快退/播放暂停/快进/下一首）整体水平居中于内容盒与屏幕中心（±1dp），时间恒靠左对齐内容盒，工具组恒靠右对齐内容盒；横屏传输组居中于画面层。 |
 | 标题区 | 顶栏标题固定在 A1 按钮行下方 8dp 处，仅随控件一起淡入淡出，不做上移或缩小动画；主行取去扩展名的文件名，用 `heading` 17/600；副行取含已导入文件夹名的完整路径（`A/B/c.mp4`，根目录文件同样显示 `A/c.mp4`），用 `caption` 13/400；均为单行省略且左缘对齐内容盒；文件夹名缺失或空白时退回仅相对路径且根目录文件不重复显示副行；外部媒体保持 URI 所在目录。 |
 | 常驻显示 | 设置只保留「常驻显示进度条」开关（默认开启，显式关闭保持关闭）；收起控件时标题与路径完全隐藏，只保留贴屏幕底边的常驻细进度条，与完整进度条为同一元素的状态过渡。常驻关闭且控件收起时，手势操作期间底部临时显示与常驻同款的 2dp 收起细条承载气泡，操作结束淡出；常驻开启时无论是否呼出控件，气泡始终显示在进度条上。 |
@@ -590,7 +590,8 @@ omitted: []
 | `AppConfirmSheet` | 确认与破坏性操作 | 优先于对话框；标题 `heading`、正文 `body`；默认焦点在取消；可下滑关闭等于取消；破坏操作按钮用 `danger` 实底。 |
 | `AppAlertDialog` | 仅输入表单等必须模态且不适合弹层的场景 | 宽最大 360dp，`radiusCard` 16dp，`surface` 底，`scrim` 遮罩，无投影，内边距 24dp，按钮右对齐间距 8dp。 |
 | HUD | 播放器瞬时状态（音量、位移、倍速、定时） | 仅播放器覆盖层使用；无操作 1.1s 自动消失；锁定倍速胶囊常驻到取消；不承载可撤销操作。 |
-| 手势进度条气泡 | 播放器手势倍速（如 `2.0×`）与位移累计（如 `−3s` / `+7s`）瞬时信息 | 进度条气泡承载，不悬在画面中部；常驻进度条开启时无论是否呼出控件都在进度条上显示；常驻关闭且控件收起时操作期间底部临时出现同款 2dp 收起细条并显示气泡；气泡中心对齐当前进度位置（轨道内夹取）、底边位于轨道顶上方 8dp，RTL 镜像；不新增衬底、描边、外框、端帽或实心激活底块；不承载可撤销操作。 |
+| 手势进度条气泡 | 播放器手势倍速（如 `2.0×`）与位移累计（如 `−3s` / `+7s`）瞬时信息 | 进度条气泡承载，不悬在画面中部；常驻进度条开启时无论是否呼出控件都在进度条上显示；常驻关闭且控件收起时操作期间底部临时出现同款 2dp 收起细条并显示气泡；气泡中心对齐当前进度位置（轨道内夹取）、底边位于轨道顶上方 8dp，RTL 镜像；主题强调色实心胶囊（背景 `accent`、前景 `onAccent`，圆角 `radiusPill`，对比 ≥4.5:1）；不新增衬底、描边、外框、端帽或实心激活底块；不承载可撤销操作。 |
+| 更新提示与下载进度细线 | 顶部更新横幅（发现/下载中/等待 Wi-Fi/失败/就绪）与底栏下载进度细线 | 横幅 `surface` 底 + `updateBannerBorder` 边界 + `AppRadii.card`；无操作 5 秒自动淡出收起（记录当前横幅键不重复弹出），用户点击/滑动/按按钮取消本次计时；收起后仍可在「设置 → 软件更新」查看与操作。下载中且横幅收起时，在底部导航条上边界画 2dp 进度细线（强调色填充 + `ProgressTrack` 中性灰半透明轨道，无衬底、无描边、无端帽、无文字卡片、无点击交互，不进入导航按压/选中胶囊区域），下载完成或失败后淡出消失。 |
 
 ## 12. 可逆性与撤销
 ### 12.1 判定规则
@@ -736,6 +737,7 @@ omitted: []
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.31 | active | Q8 反馈批次（G-20–G-22）：G-20 去掉底部下载进度卡片与百分比文案，改为导航条上边界 2dp 进度细线（`UpdateBottomProgressBarContent` 以 Canvas 全宽绘制，强调色填充 + `MediaOverlayTokens.ProgressTrack` 中性灰半透明轨道，无衬底/无描边/无端帽/无点击交互，与播放页常驻进度条同款；`RootTabBar` 顶部叠加且不进入页签按压/选中胶囊区域；下载完成或失败经 `AnimatedVisibility` 淡出消失；删除旧 `updateBottomCard*` token、`AppInverseLinearProgress`、`UpdateProgressHitHeight` 与旧卡片文案资源）。G-21 更新横幅在可见且当前横幅键无用户操作时经 `InteractionTiming.UpdateBannerAutoDismissMs`（5000ms）自动淡出收起并写入 `dismissedKey` 使同一次更新不重复弹出；Initial 阶段 `pointerInput` 监听 Press（点击/滑动/按钮）取消本次自动收起计时且不消费事件；就绪横幅同样自动收起，设置页仍保留立即更新入口。G-22 手势信息气泡（临时倍速 / 逐秒位移 / 双击累加）改为 `appDesignPalette.accent` 实心胶囊 + `onAccent` 前景（对比度 3 模式 × 3 强调色 ≥4.5:1，圆角 `AppRadii.pill`）；G-09 进度位置对齐与 G-10 系统栏规则保持不变。 |
 | 3.30 | active | Q6 看图验收阻断项修复：转场进行中经 `shouldHideSharedContainerOverlays` 隐藏参与共享缩略图（`AppMediaCard`/`MediaListRow`/`FolderMediaGridTile`）的角标/进度条/文案叠加层，`HomeHeroCard` 同规则透明化渐变与文案层，避免 `ResizeMode.scaleToBounds(Crop)` 裁切出 Finished 残字；`PlayerScreenLayout` 依据 `LocalMediaSharedTransitionLeaving`（路由 `targetState == PostExit`）与 `shouldHidePlayerChromeDuringSharedTransition` 在离场转场期间隐藏全部控件层；`MediaWatchStatusPolicy.unfinishedProgressFraction` 仅观看中返回进度比例，目录网格/列表缩略图不再为已看完条目绘制进度条；`PlayerTransitionFlowTest` 增根内容铺满窗口几何与落定后播放器 chrome 语义清零断言、两个新仪器测试 20 处超时对齐 `15_000L`；`PlayerTransitionEvidenceTest` 扩展采集 206 帧并回首页重进目录采集无焦点伪影静止落定帧；24 张浅深证据图重出。 |
 | 3.29 | active | Q6 转场批次（G-19）：新增 `ui.navigation.MediaSharedTransition`，`AppNavHost` 外层经 `MediaSharedTransitionRoot` 提供 `SharedTransitionLayout`，首页、目录与播放页路由经 `MediaSharedRouteHost` 注入路由共享转场作用域；目录网格卡/列表行（`AppMediaCard`/`MediaListRow` 新增可选 `mediaSharedTransitionId`）与首页继续观看 Hero 的缩略图容器经 `rememberMediaSharedContainerModifier` 挂载 `sharedBounds`（`Motion.mediumSpring<Rect>` 边界、`Motion.Enter/Exit` 内容淡入淡出、`Crop` 缩放到边界、卡片圆角 OverlayClip），与 `PlayerRoute` 根 `AnimatedContent` 以同一媒体 key 在播放页 ↔ 媒体库之间展开/收缩；`PageTransitions.isPlayerRoutePair` 使起止路由任一为播放页时路由层只淡入淡出、不做纵向位移；共享转场进行中 `PlayerScreenLayout` 不挂载视频表面层避免 SurfaceView 脱离容器变换。横屏退出连贯：`PlayerExitRotationPolicy`/`PlayerDeviceOrientation` 判定横屏窗口且还原方向最终为竖屏时，`PlayerScreen` 先经 `PlayerOrientationEffects(exitRestoring=true)` 写入还原方向并等待旋转过渡落定（即时模式等窗口变竖屏再过一帧）后再停播并出栈，超时兜底 1500ms。 |
 | 3.28 | active | Q5 首页卡片与入口位置批次（G-15–G-16）：G-15 继续播放 Hero 整卡成为 Role.Button 可点击表面（根 Box clip(AppRadii.card) + clickable + rememberAppFocusIndication(cornerRadius = AppRadii.card, drawPressOverlay = true)，整卡按压覆盖层覆盖整卡并触发 TAP 触觉播放主媒体，内部主播放/下一项/打开目录按钮独立消费点击）；标签与进度文案退为 overlayText / overlayTextSoft 次级文字色、标题保持白色；次级「下一个」去掉 1dp 描边装饰改为无底无框 overlayText 文字，主次按钮按压统一使用遮罩专用 OverlayControlPressed，主按钮保留主题 accent 实底 + onAccent 文字与 AppRadii.control 12dp 圆角，按钮与进度条间距收紧到 inlineGap 8dp。G-16 最近播放分组标题经 SectionHeader baselineAlignedTrailing 与行尾「查看全部」（AppButton Ghost compact 12dp 横向内边距、accent 可点按文字）、「清空」（AppButton Neutral compact、textSecondary 中性文字按钮）通过 Modifier.alignByBaseline() 共用文字基线；AppButton 新增 compact 选项（取消 88dp 最小宽、12dp 横向内边距）并由 AppButtonLabelLayout + TouchTargetLayout 转发文案 FirstBaseline/LastBaseline；两入口紧邻右对齐到内容盒右缘，文字可见间距 24dp（各自 12dp 内边距），大字号 ≥1.3× 仍移至标题下方独立右对齐行。 |

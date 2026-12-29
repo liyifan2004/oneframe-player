@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn、fadeOut）、foundation.layout（Arrangement、Box、Column、fillMaxWidth、height、padding）、Material3（Surface、Text）、runtime（Composable）、ui（Alignment、Modifier、platform.testTag、semantics.LiveRegionMode/liveRegion/semantics）与 ui.platform、ui.components.AppHudPill、ui.player.gesture.PlayerGestureUiState、R.string.player_locked_speed_pill_hint、ui.theme（AppComponentTokens、AppRadii、AppSpacing、AppTextStyles、MediaOverlayTokens、Motion、Spacing、tabular）、java.util.Locale 与 kotlin.math（abs、roundToInt、roundToLong）
+[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn、fadeOut）、foundation.layout（Arrangement、Box、Column、fillMaxWidth、height、padding）、Material3（Surface、Text）、runtime（Composable）、ui（Alignment、Modifier、platform.testTag、semantics.LiveRegionMode/liveRegion/semantics）与 ui.platform、ui.components.AppHudPill、ui.player.gesture.PlayerGestureUiState、R.string.player_locked_speed_pill_hint、ui.theme（AppComponentTokens、AppRadii、AppSpacing、AppTextStyles、Motion、Spacing、appDesignPalette、tabular）、java.util.Locale 与 kotlin.math（abs、roundToInt、roundToLong）
 [OUTPUT]: 导出 PlayerSeekAccumulationHud(visible, accumulatedMs, modifier)（「−3s」/「+7s」，负号 U+2212，等宽数字，不声明 liveRegion）、PlayerTemporarySpeedHud(visible, speed, modifier)（「2.0×」一位小数等宽数字，保留 polite liveRegion）、PlayerLockedSpeedPill(speed, onRelease, modifier)（基于 W0 AppHudPill 的常驻胶囊，点击取消锁定倍速，提示文案取资源）、PlayerGestureProgressBubble（TemporarySpeed/SeekAccumulation）、PLAYER_GESTURE_BUBBLE_TAG、PlayerGestureFeedbackState 与 PlayerGestureFeedbackStack(state, modifier, lockRing)（顶部固定锚点栈：24dp 槽 1 提示行 + 8dp 间距 + 48dp 槽 2，锁定圆环槽居中，尺寸恒定）、internal formatSeekAccumulation / formatSpeedMultiplier 与 internal resolveSeekEndAnnouncementSeconds（手势离开位移相位时返回带符号秒数，供结束时单次播报）；两个手势气泡统一携带 PLAYER_GESTURE_BUBBLE_TAG 供定位测量
-[POS]: ui/player 的区域 + 序列手势 HUD 纯展示组件，无播放器依赖、无业务状态。手势倍速与累计位移以进度条气泡承载（由 PlayerUnifiedSeekBar 定位到当前进度位置）；临时倍速气泡与位移累计气泡各只保留一个 Surface 胶囊，位移累计气泡仅视觉合并语义不逐 tick 播报，临时倍速气泡保留 polite liveRegion；下划锁定圆环由 PlayerGestureFeedbackStack 收纳于顶部固定锚点栈槽 2，元素只做透明度进出，任何显隐都不推动其他元素；锁定倍速胶囊直接复用 AppHudPill 的触觉热区、提示气泡与语义。
+[POS]: ui/player 的区域 + 序列手势 HUD 纯展示组件，无播放器依赖、无业务状态。手势倍速与累计位移以进度条气泡承载（由 PlayerUnifiedSeekBar 定位到当前进度位置）；临时倍速气泡与位移累计气泡各只保留一个主题强调色实心胶囊（背景取 appDesignPalette.accent、文字取 appDesignPalette.onAccent，圆角 AppRadii.pill），位移累计气泡仅视觉合并语义不逐 tick 播报，临时倍速气泡保留 polite liveRegion；下划锁定圆环由 PlayerGestureFeedbackStack 收纳于顶部固定锚点栈槽 2，元素只做透明度进出，任何显隐都不推动其他元素；锁定倍速胶囊直接复用 AppHudPill 的触觉热区、提示气泡与语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,9 +33,9 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppTextStyles
-import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
 import java.util.Locale
 import kotlin.math.abs
@@ -163,7 +163,7 @@ internal fun PlayerGestureFeedbackStack(
 }
 
 /**
- * 手势进度条气泡唯一实现：scrimStrong 胶囊 + 等宽标签文字，只做淡入淡出；
+ * 手势进度条气泡唯一实现：主题强调色实心胶囊 + onAccent 等宽标签文字，只做淡入淡出；
  * 不声明倍速气泡以外的播报（位移累计由结束时单次播报），并暴露 PLAYER_GESTURE_BUBBLE_TAG。
  */
 @Composable
@@ -173,6 +173,7 @@ private fun GestureStatusHud(
     announce: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val palette = appDesignPalette
     val semanticsModifier = if (announce) {
         Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
     } else {
@@ -185,14 +186,15 @@ private fun GestureStatusHud(
         exit = fadeOut(animationSpec = Motion.Exit.spec),
     ) {
         Surface(
-            color = MediaOverlayTokens.scrimStrong,
+            color = palette.accent,
+            contentColor = palette.onAccent,
             shape = AppRadii.pill,
             modifier = Modifier.testTag(PLAYER_GESTURE_BUBBLE_TAG).then(semanticsModifier),
         ) {
             Text(
                 text = text,
                 style = AppTextStyles.label.tabular(),
-                color = MediaOverlayTokens.OverlayTextPrimary,
+                color = palette.onAccent,
                 modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s4),
             )
         }
