@@ -46,6 +46,7 @@ members:
   PlayerTimeLabelResourceTest.kt: 播放器文案资源断言（中英未知时长分隔符、手势进度时间格式、分隔符模板与非重试错误恢复/移除进行中文案键存在且一致、错误页打开所在文件夹术语统一，4 个用例）
   PlayerOverlayInteractionPolicyTest.kt: 播放页模态焦点、手势提示与全局提示投递纯规则测试（终态/错误遮罩关闭目录行/录制指示条/根节点焦点入口矩阵、真触屏且至少一项手势开启才首次展示并写已读偏好矩阵、队列撤销提示去重、截图分享动作准入与唯一提示 id 矩阵，4 个用例）
   PlayerScreenLayoutStructureTest.kt: 播放页结构门禁（根 focusable 与 AudioPlayerLayout 目录回调/录制指示条终态关闭接线、手势提示门控与 clearAndSetSemantics 的关闭手势提示 onClickLabel 与 liveRegion 及中英资源、截图与队列撤销经全局提示控制器投递且 id 唯一、无自建 Snackbar 宿主与旧分流规则，3 个用例）
+  PlayerExitRotationPolicyTest.kt: 横屏退出回转决策纯规则单测（角度映射、还原方向分辨率与需回转矩阵，6 个用例）
   PlayerScreenStateSaverTest.kt: 播放页状态 saver 纯规则单测（endedBySleepTimer 与 activeSheet 随 savePlayerScreenState 保存并经 restorePlayerScreenState 恢复、pendingSheet 先关旧再开、旧版缺字段回退 false 与常规 UI 状态往返，3 个用例）
   PlayerSeventhRoundStructureTest.kt: 第七轮复验结构门禁（外挂字幕一次性强制选中与移除配置、定时播完 HUD 顺序、切集解锁、打开目录先停播、实时续播回退与恢复库进度、音频隐藏画面比例、播放器弹层不自叠 navigationBarsPadding、底部控制层与常驻进度条 displayCutout 避让、底栏大字号拆行与 HUD 合并语义 liveRegion，7 个用例）
   PlayerEighthRoundStructureTest.kt: 第八轮复验结构门禁与纯规则（根布局 paneTitle 与首次进入/item.id 变化单一 announce 正在播放标题及中英资源、控制层媒体标题 heading、PlayerErrorContent 仅保留 EmptyState 单一 liveRegion、底栏工具按钮可访问名称含标签与数值且保留 onClickLabel/tooltip/可见文本、resolvePlayerMediaTitle 回退链、PiP 隐藏 EndedOverlay/ErrorOverlay 且播放页不自建 Snackbar 宿主，5 个用例）

@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.28
+  version: 3.30
 
 palette:
   modes: [system, light, dark, black]
@@ -457,6 +457,7 @@ omitted: []
 |---|---|---|---|
 | 提示条 / 列表项 / 底栏 | 淡入 + 位移 Y 8dp→0 | 淡出 + 位移 Y 0→4dp | 进 `motionShort`；出 `motionMicro` |
 | 页面转场 | 淡入 + 位移 8dp→0 | 淡出 + 位移 0→4dp | 进 `motionShort`；出 `motionMicro` |
+| 播放页 ↔ 媒体库共享容器转场 | 媒体缩略图容器经 sharedBounds 展开为播放页全屏容器，内容交叉淡换；路由层只淡入不做位移；转场进行中隐藏参与共享缩略图的角标/进度/文案叠加层与播放页视频表面层 | 播放页容器经 sharedBounds 收缩回媒体缩略图并交叉淡换；路由层只淡出不做位移；横屏退出先按旋转过渡回转竖屏再收缩；离场转场中隐藏播放页全部控件层仅保留容器底色，落定后叠加层恢复 | 边界 `motionMedium`；内容进 `motionShort` / 出 `motionMicro`；横屏退出回转 `rotation` |
 | 底部弹层 / 展开区 / 进度条展开收回 | 淡入 + 位移 8dp→0（弹层由底部滑入） | 淡出 + 位移 0→4dp（弹层向下滑出） | `motionMedium` |
 | 主题切换 | 同一元素颜色过渡（`animateColorAsState`，短 spring） | 同左 | `motionShort` |
 | 按压反馈 | 缩放至 0.98 | 回到 1.0 | `motionMicro` |
@@ -735,6 +736,8 @@ omitted: []
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.30 | active | Q6 看图验收阻断项修复：转场进行中经 `shouldHideSharedContainerOverlays` 隐藏参与共享缩略图（`AppMediaCard`/`MediaListRow`/`FolderMediaGridTile`）的角标/进度条/文案叠加层，`HomeHeroCard` 同规则透明化渐变与文案层，避免 `ResizeMode.scaleToBounds(Crop)` 裁切出 Finished 残字；`PlayerScreenLayout` 依据 `LocalMediaSharedTransitionLeaving`（路由 `targetState == PostExit`）与 `shouldHidePlayerChromeDuringSharedTransition` 在离场转场期间隐藏全部控件层；`MediaWatchStatusPolicy.unfinishedProgressFraction` 仅观看中返回进度比例，目录网格/列表缩略图不再为已看完条目绘制进度条；`PlayerTransitionFlowTest` 增根内容铺满窗口几何与落定后播放器 chrome 语义清零断言、两个新仪器测试 20 处超时对齐 `15_000L`；`PlayerTransitionEvidenceTest` 扩展采集 206 帧并回首页重进目录采集无焦点伪影静止落定帧；24 张浅深证据图重出。 |
+| 3.29 | active | Q6 转场批次（G-19）：新增 `ui.navigation.MediaSharedTransition`，`AppNavHost` 外层经 `MediaSharedTransitionRoot` 提供 `SharedTransitionLayout`，首页、目录与播放页路由经 `MediaSharedRouteHost` 注入路由共享转场作用域；目录网格卡/列表行（`AppMediaCard`/`MediaListRow` 新增可选 `mediaSharedTransitionId`）与首页继续观看 Hero 的缩略图容器经 `rememberMediaSharedContainerModifier` 挂载 `sharedBounds`（`Motion.mediumSpring<Rect>` 边界、`Motion.Enter/Exit` 内容淡入淡出、`Crop` 缩放到边界、卡片圆角 OverlayClip），与 `PlayerRoute` 根 `AnimatedContent` 以同一媒体 key 在播放页 ↔ 媒体库之间展开/收缩；`PageTransitions.isPlayerRoutePair` 使起止路由任一为播放页时路由层只淡入淡出、不做纵向位移；共享转场进行中 `PlayerScreenLayout` 不挂载视频表面层避免 SurfaceView 脱离容器变换。横屏退出连贯：`PlayerExitRotationPolicy`/`PlayerDeviceOrientation` 判定横屏窗口且还原方向最终为竖屏时，`PlayerScreen` 先经 `PlayerOrientationEffects(exitRestoring=true)` 写入还原方向并等待旋转过渡落定（即时模式等窗口变竖屏再过一帧）后再停播并出栈，超时兜底 1500ms。 |
 | 3.28 | active | Q5 首页卡片与入口位置批次（G-15–G-16）：G-15 继续播放 Hero 整卡成为 Role.Button 可点击表面（根 Box clip(AppRadii.card) + clickable + rememberAppFocusIndication(cornerRadius = AppRadii.card, drawPressOverlay = true)，整卡按压覆盖层覆盖整卡并触发 TAP 触觉播放主媒体，内部主播放/下一项/打开目录按钮独立消费点击）；标签与进度文案退为 overlayText / overlayTextSoft 次级文字色、标题保持白色；次级「下一个」去掉 1dp 描边装饰改为无底无框 overlayText 文字，主次按钮按压统一使用遮罩专用 OverlayControlPressed，主按钮保留主题 accent 实底 + onAccent 文字与 AppRadii.control 12dp 圆角，按钮与进度条间距收紧到 inlineGap 8dp。G-16 最近播放分组标题经 SectionHeader baselineAlignedTrailing 与行尾「查看全部」（AppButton Ghost compact 12dp 横向内边距、accent 可点按文字）、「清空」（AppButton Neutral compact、textSecondary 中性文字按钮）通过 Modifier.alignByBaseline() 共用文字基线；AppButton 新增 compact 选项（取消 88dp 最小宽、12dp 横向内边距）并由 AppButtonLabelLayout + TouchTargetLayout 转发文案 FirstBaseline/LastBaseline；两入口紧邻右对齐到内容盒右缘，文字可见间距 24dp（各自 12dp 内边距），大字号 ≥1.3× 仍移至标题下方独立右对齐行。 |
 | 3.27 | active | Q4 手势气泡与系统栏批次（G-09–G-10）：G-09 手势倍速与位移累计改为进度条气泡：`PlayerGestureProgressBubble`（倍速一位小数/位移累计带符号秒数）由 `PlayerUnifiedSeekBar` 内的 `PlayerSeekBarGestureBubble` 定位到当前进度位置（气泡中心对齐进度并夹取在轨道内，底边位于轨道顶上方 8dp，RTL 镜像物理分数，不新增衬底/描边/外框/端帽）；常驻进度条开启时无论是否呼出控件都显示在进度条上，常驻关闭且控件收起时经 `resolvePlayerBottomChromePresentation` 在操作期间临时显示同款 2dp 收起细条承载气泡；横向滑动进度由进度条自身拖动时间气泡承担，不再弹居中 HUD；顶部手势反馈栈移除倍速胶囊槽，锁定圆环槽居中；拖动进度条气泡在收起态按轨道顶向上放置不出屏。G-10 系统栏只随单击呼出的控制层显示：`PlayerChromeState.shouldHideSystemBars` 改为 `(!controlsVisible \|\| gestureInProgress)`，不再因 `longPressHolding` 呼出；`isGestureInProgress` 覆盖指针按下、单击待定窗口与调速/逐秒位移/双击累加/拖动/竖向调节相位，由布局写入 `PlayerScreenState.gestureInProgress`。 | 
 | 3.26 | active | Q3 播放器紧凑化批次（G-05–G-08）：G-05 新增 `shouldInlineTimeAndTools(fontScale, availableWidthDp)`，字号在 (0, 1.3) 且可用宽度 ≥ 256 + 4 + 96 × fontScale 时时间与工具合回同一行（行内间距 4dp，预算有效拆行同步扣除）；G-06 新增 `AppPlayerLayout.landscapeCompactTitleHeight` 24dp 与 `landscapeSeekBarCenterY` 36dp，横屏 `TopBarOverlay` 标题与路径单行同行，`PlayerSeekBar`/`SeekBarExpansionState` 支持 `expandedTrackCenterY` 使横屏展开态轨道下移；G-07 `PlayerGestureFeedbackLayer` 仅消费 `appTopSafeInsets().only(WindowInsetsSides.Top)`，避免横屏不对称左右开孔/导航栏把倍速 HUD 推离水平中心；G-08 `PlayerSettingsSheetContent` 滚动 Column 在 `verticalScroll` 后增加 `padding(top = AppSize.ScrollHintTopFadeHeight)`，让位顶部 12dp 渐隐使首项「播放速度」标题完整可见。 |

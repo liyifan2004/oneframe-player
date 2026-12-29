@@ -36,7 +36,7 @@ members:
   ImportedFolderOrganizationPolicyTest.kt: 文件夹整理纯规则测试（pathKey 合并/拆分稳定、根路径、分组顺序、子目录提取与自然序，4 个用例）
   SeekPreviewPolicyTest.kt: 缩略图时间轴纯规则测试（400ms 时间桶、短/长视频预加载采样、最近缓存桶，4 个用例）
   AppSettingsDefaultsTest.kt: 设置默认值一致性（外观默认 LIGHT + AMBER、应用语言默认 SYSTEM 与常驻进度条默认开启）、默认对象备份往返（导出 themeMode/accent 与 appLanguage=system）与清键解析回退测试（3 个用例）
-  ResourceLocalePolicyTest.kt: 资源语言解析纯规则与宿主接线门禁（中/英保留系统解析、其他系统语言回退英文、显式 CHINESE/ENGLISH 覆盖系统 Locale、SYSTEM 保持回退策略、OneFrameApplication/MainActivity attachBaseContext 经 withAppLocale 与 AppLocale 助手读取 AppLanguageStore 并 resolveResourceLocaleOverride + createConfigurationContext，4 个用例）
+  ResourceLocalePolicyTest.kt: 资源语言解析纯规则与宿主接线门禁（中/英保留系统解析、其他系统语言回退英文、显式 CHINESE/ENGLISH 覆盖系统 Locale、SYSTEM 保持回退策略、OneFrameApplication/MainActivity attachBaseContext 经 withAppLocale 与 AppLocale 助手读取 AppLanguageStore 并 resolveResourceLocaleOverride + 仅 Locale 增量 Configuration + createConfigurationContext，4 个用例）
   PlaybackSharePolicyTest.kt: 播放时间点分享纯规则测试：正常文本、标题回退文件名与未命名、未知/零/负时长、小时级、相对路径空/有、空白换行折叠、超长按码点截断、emoji 代理对安全与分享主题（10 个用例）
   FolderListMetaPolicyTest.kt: 目录列表元信息纯规则测试：五种排序字段输出、日期时区与非法值、大小格式化、目录/文件名回退、百分比夹取与时长未知（13 个用例）
   FileNameEllipsisPolicyTest.kt: 长文件名中间省略测试（短名原样、扩展名与集数保留、emoji 码点安全、路径与非法上限边界，4 个用例）

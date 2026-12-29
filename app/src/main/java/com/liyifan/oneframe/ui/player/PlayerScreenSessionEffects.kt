@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.pm.ActivityInfo、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、SideEffect、remember）、Media3（Player、VideoSize）、domain（AppSettings、PipAspectPolicy、PlaybackSpeedPolicy、PlayerLockPolicy、PlayerOrientationOption）、playback.PlaybackEngine 与 ui.components（AppWindowSize、isTelevisionUi、rememberAppWindowSize）；依赖同包 canApplyPlayerOrientation、PipModeState、PlayerScreenState、PlayerItemState
-[OUTPUT]: 导出 internal 可组合 PlayerOrientationEffects（含会话方向覆盖参数）、PlayerVideoPipEffects、AccessibilityTouchExplorationEffect、PlayerPipTransitionEffect 与 PlayerEngineEffects
-[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 记录初始方向并在 dispose 恢复，经 DisposableEffect 在组合应用阶段同步写入方向偏好并以 rememberAppWindowSize 的宽高为 key，使声明 configChanges 后分屏/折叠屏尺寸变化重新判定：经 canApplyPlayerOrientation 统一判定紧凑手机、非 TV、非多窗口且非 PiP 才应用设置方向，显式会话覆盖（进入全屏或退出全屏）优先于窗口判定并不再被重置为 UNSPECIFIED，无会话覆盖且不可应用设置方向时才显式恢复 UNSPECIFIED，会话覆盖随 ViewModel 配置重建保持；PlayerVideoPipEffects 监听 VideoSize 仅更新 PipModeState 宽高比（完整 PiP 参数与动作统一由 MainActivity 刷新），非视频分支清理；AccessibilityTouchExplorationEffect 监听触摸探索；PiP 进出经状态意图方法收起弹层/隐藏控制层/解锁；均衡器恢复与播放中绑定经 PlaybackEngine 挂起接口在 IO 线程执行后经 setter 写入 UI 状态，不阻塞主线程。
+[OUTPUT]: 导出 internal 可组合 PlayerOrientationEffects（含会话方向覆盖、还原方向与退出回转参数）、PlayerVideoPipEffects、AccessibilityTouchExplorationEffect、PlayerPipTransitionEffect 与 PlayerEngineEffects
+[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 接收调用方计算的 PlayerOrientationRestore（disposeTarget 离场还原、exitTarget 非空表示退出回转进行中），经 DisposableEffect 在组合应用阶段同步写入方向偏好并以 rememberAppWindowSize 的宽高为 key，使声明 configChanges 后分屏/折叠屏尺寸变化重新判定：exitRestoring 为真（横屏退出前回转）时只写入 restoreOrientation 并跳过设置方向重写，否则经 canApplyPlayerOrientation 统一判定紧凑手机、非 TV、非多窗口且非 PiP 才应用设置方向，显式会话覆盖（进入全屏或退出全屏）优先于窗口判定并不再被重置为 UNSPECIFIED，无会话覆盖且不可应用设置方向时才显式恢复 UNSPECIFIED，会话覆盖随 ViewModel 配置重建保持；PlayerVideoPipEffects 监听 VideoSize 仅更新 PipModeState 宽高比（完整 PiP 参数与动作统一由 MainActivity 刷新），非视频分支清理；AccessibilityTouchExplorationEffect 监听触摸探索；PiP 进出经状态意图方法收起弹层/隐藏控制层/解锁；均衡器恢复与播放中绑定经 PlaybackEngine 挂起接口在 IO 线程执行后经 setter 写入 UI 状态，不阻塞主线程。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,31 +36,44 @@ internal fun PlayerOrientationEffects(
     orientation: PlayerOrientationOption,
     isInPip: Boolean,
     sessionOverride: Int? = null,
+    orientationRestore: PlayerOrientationRestore = PlayerOrientationRestore(),
 ) {
     val windowSize = rememberAppWindowSize()
+    val exitRestoring = orientationRestore.exitTarget != null
     DisposableEffect(activity) {
-        val targetActivity = activity
-        val initialOrientation = targetActivity?.requestedOrientation
-        val restoreOrientation = if (sessionOverride != null) {
-            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        } else {
-            initialOrientation
-        }
-        onDispose {
-            if (targetActivity != null &&
-                restoreOrientation != null &&
-                !targetActivity.isFinishing &&
-                !targetActivity.isDestroyed
-            ) {
-                targetActivity.requestedOrientation = restoreOrientation
-            }
-        }
+        val disposeTarget = orientationRestore.disposeTarget
+        onDispose { restoreOrientationIfPossible(activity, disposeTarget) }
     }
-    // 方向偏好、PiP 状态、会话覆盖或窗口尺寸变化时在组合应用阶段重新写入，保证首帧前按偏好排布。
+    // 方向偏好、PiP 状态、会话覆盖或窗口尺寸变化时在组合应用阶段重新写入，保证首帧前按偏好排布；退出回转期间跳过设置方向重写。
     DisposableEffect(activity, orientation, isInPip, sessionOverride, windowSize) {
-        applyRequestedOrientation(activity, orientation, isInPip, sessionOverride, windowSize)
+        if (!exitRestoring) {
+            applyRequestedOrientation(activity, orientation, isInPip, sessionOverride, windowSize)
+        }
         onDispose { }
     }
+    // 退出回转期间只写入还原方向，避免窗口尺寸变化时被设置方向再次锁定。
+    val exitTarget = orientationRestore.exitTarget
+    DisposableEffect(activity, exitTarget) {
+        if (exitTarget != null) {
+            applyRestoreOrientation(activity, exitTarget)
+        }
+        onDispose { }
+    }
+}
+
+private fun applyRestoreOrientation(activity: Activity?, restoreOrientation: Int?) {
+    val targetActivity = activity ?: return
+    val target = restoreOrientation ?: return
+    if (targetActivity.requestedOrientation != target) {
+        targetActivity.requestedOrientation = target
+    }
+}
+
+private fun restoreOrientationIfPossible(activity: Activity?, restoreOrientation: Int?) {
+    val targetActivity = activity ?: return
+    val target = restoreOrientation ?: return
+    if (targetActivity.isFinishing || targetActivity.isDestroyed) return
+    targetActivity.requestedOrientation = target
 }
 
 private fun applyRequestedOrientation(
