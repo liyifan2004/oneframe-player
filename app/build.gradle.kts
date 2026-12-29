@@ -99,7 +99,7 @@ android {
         applicationId = "com.liyifan.oneframe"
         minSdk = 26
         targetSdk = 36
-        versionCode = 294
+        versionCode = 295
         versionName = libs.versions.appVersionName.get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
