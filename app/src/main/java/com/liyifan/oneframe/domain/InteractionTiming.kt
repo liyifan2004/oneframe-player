@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 InteractionTiming（PressRepeatDelayMs 350、PressRepeatIntervalMs 150、SpeedStepRepeatDelayMs 400、SpeedStepRepeatInitialIntervalMs 120、SpeedStepRepeatMinIntervalMs 40、SpeedStepRepeatDecrementMs 12、HudVisibleMs 1100、ControlsAutoHideMs 5000、LockAutoHideMs 3000、SheetFocusReturnDelayMs 240、GestureHintDurationMs 4000、SheetInitialFocusRetryDelayMs 120、TrackSwitchConfirmDelayMs 1200、FocusRetryDelayMs 80、SeekPreviewDebounceMs 12、ProgressSnapshotIntervalMs 200、SheetDismissPollIntervalMs 16、GestureGuideResetNoticeMs 2000）
-[POS]: domain 层的交互停留、重试与轮询时序纯常量真相源。PlayerControlMath 的步长键长按延迟/间隔、播放器 HUD 停留、控制层收起、锁层隐藏、弹层焦点重试/归还、手势提示停留、轨道切换确认回滚、播放器焦点重试、帧预览防抖、进度快照与弹层退场轮询、播放设置面板重置手势引导内联提示停留统一引用本对象，不引入 Android 依赖。
+[OUTPUT]: 导出 InteractionTiming（PressRepeatDelayMs 350、PressRepeatIntervalMs 150、SpeedStepRepeatDelayMs 400、SpeedStepRepeatInitialIntervalMs 120、SpeedStepRepeatMinIntervalMs 40、SpeedStepRepeatDecrementMs 12、HudVisibleMs 1100、ControlsAutoHideMs 5000、UpdateBannerAutoDismissMs 5000、LockAutoHideMs 3000、SheetFocusReturnDelayMs 240、GestureHintDurationMs 4000、SheetInitialFocusRetryDelayMs 120、TrackSwitchConfirmDelayMs 1200、FocusRetryDelayMs 80、SeekPreviewDebounceMs 12、ProgressSnapshotIntervalMs 200、SheetDismissPollIntervalMs 16、GestureGuideResetNoticeMs 2000）
+[POS]: domain 层的交互停留、重试与轮询时序纯常量真相源。PlayerControlMath 的步长键长按延迟/间隔、播放器 HUD 停留、控制层收起、锁层隐藏、更新提示横幅自动收起、弹层焦点重试/归还、手势提示停留、轨道切换确认回滚、播放器焦点重试、帧预览防抖、进度快照与弹层退场轮询、播放设置面板重置手势引导内联提示停留统一引用本对象，不引入 Android 依赖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,6 +31,9 @@ object InteractionTiming {
 
     /** 播放器控制层无操作自动隐藏时长（毫秒）。 */
     const val ControlsAutoHideMs: Long = 5_000L
+
+    /** 全局更新提示横幅无操作自动收起时长（毫秒）。 */
+    const val UpdateBannerAutoDismissMs: Long = 5_000L
 
     /** 锁定浮层自动隐藏时长（毫秒）。 */
     const val LockAutoHideMs: Long = 3_000L

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取主源码 ui/update/UpdatePrompt.kt 与 ui/components/MediaBadges.kt
-[OUTPUT]: 导出 UpdatePromptProgressContrastTest（横幅与设置卡进度条不得覆盖 trackColor/progressColor、不得关闭分隔带；顶部更新横幅浮层边界对页面底与卡底三模式 ≥3:1；底部下载进度卡逆向卡底对页面底、未填充轨道对卡底、已播强调色对轨道均 ≥3:1 且内容文字对卡底 ≥4.5:1）
-[POS]: ui/update 的源码回归门禁。锁定横幅与设置卡下载进度条使用默认高对比轨道，底部进度卡以逆向表面 token 保证卡底、轨道、已播段与文字四组对比达标。
+[INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取主源码 ui/update/UpdatePrompt.kt、ui/components/MediaBadges.kt、ui/components/AppLinearProgress.kt、ui/theme/Color.kt 与 ui/components/PlayerSeekBar.kt
+[OUTPUT]: 导出 UpdatePromptProgressContrastTest（横幅与设置卡进度条不得覆盖 trackColor/progressColor、不得关闭分隔带；顶部更新横幅浮层边界对页面底与卡底三模式 ≥3:1；底部下载进度细线为 2dp 强调色填充 + 中性灰半透明轨道且无衬底/无描边/无端帽/无文字卡片，与播放页常驻进度条同款；旧逆向卡 token 与 AppInverseLinearProgress 已删除）
+[POS]: ui/update 的源码回归门禁。锁定横幅与设置卡下载进度条使用默认高对比轨道，底部进度细线复用播放页常驻进度条配色与 2dp 高度，不再使用逆向卡片与文字。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,11 +11,9 @@ import androidx.compose.ui.graphics.Color
 import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.testing.KotlinSourceScanner
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.updateBannerBorder
-import com.liyifan.oneframe.ui.theme.updateBottomCardContent
-import com.liyifan.oneframe.ui.theme.updateBottomCardSurface
-import com.liyifan.oneframe.ui.theme.updateBottomCardTrack
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -63,15 +61,14 @@ class UpdatePromptProgressContrastTest {
         val source = syntaxOnly(updatePrompt)
         val calls = appLinearProgressCalls(source)
         assertTrue("UpdatePrompt 应保留至少两处默认轨道 AppLinearProgress 调用", calls.size >= 2)
-        val bottomCardStart = source.indexOf("internal fun UpdateBottomProgressBarContent(")
-        val bottomCardEnd = source.indexOf("private fun MobileDownloadConfirmSheet(", bottomCardStart)
-        assertTrue("找不到底部进度卡实现块", bottomCardStart >= 0 && bottomCardEnd > bottomCardStart)
-        val bottomCard = source.substring(bottomCardStart, bottomCardEnd)
-        assertTrue(
-            "底部进度卡进度条必须使用承载 updateBottomCardTrack 的 AppInverseLinearProgress",
-            bottomCard.contains("AppInverseLinearProgress(") &&
-                !bottomCard.contains("AppLinearProgress(") &&
-                bottomCard.contains("fraction = clampedProgress"),
+        val bottomLineStart = source.indexOf("internal fun UpdateBottomProgressBarContent(")
+        val bottomLineEnd = source.indexOf("private fun MobileDownloadConfirmSheet(", bottomLineStart)
+        assertTrue("找不到底部进度细线实现块", bottomLineStart >= 0 && bottomLineEnd > bottomLineStart)
+        val bottomLine = source.substring(bottomLineStart, bottomLineEnd)
+        assertFalse(
+            "底部下载进度改为 2dp 细线，不再使用卡片内的 AppLinearProgress/AppInverseLinearProgress",
+            bottomLine.contains("AppLinearProgress(") ||
+                bottomLine.contains("AppInverseLinearProgress("),
         )
         calls.forEachIndexed { index, call ->
             assertFalse(
@@ -87,49 +84,84 @@ class UpdatePromptProgressContrastTest {
                 call.contains("showSeparator = false"),
             )
         }
+        val appLinearProgress = syntaxOnly(File(mainJavaDir, "com/liyifan/oneframe/ui/components/AppLinearProgress.kt"))
+        assertFalse(
+            "逆向卡进度条 AppInverseLinearProgress 已无调用方，必须删除",
+            appLinearProgress.contains("fun AppInverseLinearProgress("),
+        )
+        val color = syntaxOnly(File(mainJavaDir, "com/liyifan/oneframe/ui/theme/Color.kt"))
+        assertFalse(
+            "旧底部下载卡逆向 token 已无调用方，必须删除",
+            color.contains("updateBottomCardSurface") ||
+                color.contains("updateBottomCardContent") ||
+                color.contains("updateBottomCardTrack"),
+        )
     }
 
     @Test
-    fun bottom_progress_card_separates_track_from_surface_and_fill_from_track() {
+    fun bottom_progress_line_matches_player_persistent_bar_without_card_surface_or_text() {
         val updatePrompt = File(mainJavaDir, "com/liyifan/oneframe/ui/update/UpdatePrompt.kt")
         val code = syntaxOnly(updatePrompt)
-        val bottomCard = code.substringAfter("internal fun UpdateBottomProgressBarContent(")
+        val bottomLine = code.substringAfter("internal fun UpdateBottomProgressBarContent(")
             .substringBefore("private fun MobileDownloadConfirmSheet(")
         assertTrue(
-            "底部下载进度卡必须使用逆向卡底 + borderHairline 边界 + 内容色与 AppInverseLinearProgress 高对比轨道",
-            bottomCard.contains(".background(palette.updateBottomCardSurface)") &&
-                bottomCard.contains("palette.borderHairline") &&
-                bottomCard.contains("color = palette.updateBottomCardContent") &&
-                bottomCard.contains("AppInverseLinearProgress(") &&
-                bottomCard.contains("fraction = clampedProgress"),
+            "底部下载进度细线必须为 2dp 高、全宽、Canvas 直接绘制强调色填充与中性灰半透明轨道",
+            bottomLine.contains("Canvas(") &&
+                bottomLine.contains(".fillMaxWidth()") &&
+                bottomLine.contains(".height(AppComponentTokens.ProgressThinHeight)") &&
+                bottomLine.contains("color = MediaOverlayTokens.ProgressTrack") &&
+                bottomLine.contains("color = palette.accent") &&
+                bottomLine.contains("cornerRadius = corner"),
         )
-        val resolvedModes = listOf(AppThemeMode.LIGHT, AppThemeMode.DARK, AppThemeMode.BLACK)
-        resolvedModes.forEach { mode ->
+        assertFalse(
+            "底部下载进度细线不得使用衬底、描边、圆角卡片、文字或点击交互",
+            bottomLine.contains(".background(") ||
+                bottomLine.contains(".border(") ||
+                bottomLine.contains("RoundedCornerShape") ||
+                bottomLine.contains("Text(") ||
+                bottomLine.contains("clickable(") ||
+                bottomLine.contains("borderHairline") ||
+                bottomLine.contains("updateBottomCard"),
+        )
+        val playerSeekBar = syntaxOnly(File(mainJavaDir, "com/liyifan/oneframe/ui/components/PlayerSeekBar.kt"))
+        assertTrue(
+            "细线轨道与填充必须与播放页常驻进度条同源 token",
+            playerSeekBar.contains("MediaOverlayTokens.ProgressTrack") &&
+                playerSeekBar.contains("palette.accent"),
+        )
+    }
+
+    @Test
+    fun bottom_progress_line_fill_and_track_meet_visibility_in_all_appearances() {
+        listOf(AppThemeMode.LIGHT, AppThemeMode.DARK, AppThemeMode.BLACK).forEach { mode ->
             AppAccentId.entries.forEach { accent ->
                 val palette = appDesignPalette(mode, accent)
-                val cardVsPage = contrast(palette.updateBottomCardSurface, palette.bg)
-                val trackVsCard = contrast(palette.updateBottomCardTrack, palette.updateBottomCardSurface)
-                val fillVsTrack = contrast(palette.accent, palette.updateBottomCardTrack)
-                val contentVsCard = contrast(palette.updateBottomCardContent, palette.updateBottomCardSurface)
+                val trackOverSurface = MediaOverlayTokens.ProgressTrack
+                    .copy(alpha = MediaOverlayTokens.ProgressTrack.alpha)
+                    .compositeOverSurface(palette.surface)
+                val fillVsTrack = contrast(palette.accent, trackOverSurface)
                 assertTrue(
-                    "$mode/$accent 底部卡底对页面底对比 ${"%.2f".format(cardVsPage)} < 3",
-                    cardVsPage >= 3.0,
+                    "$mode/$accent 底部细线强调色填充对导航栏表面上的中性灰轨道对比 ${"%.2f".format(fillVsTrack)} < 2",
+                    fillVsTrack >= 2.0,
+                )
+                assertFalse(
+                    "$mode/$accent 底部细线轨道必须为半透明中性灰",
+                    MediaOverlayTokens.ProgressTrack.alpha >= 1f,
                 )
                 assertTrue(
-                    "$mode/$accent 未填充轨道与卡底对比 ${"%.2f".format(trackVsCard)} < 3",
-                    trackVsCard >= 3.0,
-                )
-                assertTrue(
-                    "$mode/$accent 已播强调色对轨道对比 ${"%.2f".format(fillVsTrack)} < 3",
-                    fillVsTrack >= 3.0,
-                )
-                assertTrue(
-                    "$mode/$accent 卡内文字对卡底对比 ${"%.2f".format(contentVsCard)} < 4.5",
-                    contentVsCard >= 4.5,
+                    "$mode/$accent 底部细线填充必须为不透明主题强调色",
+                    palette.accent.alpha == 1f,
                 )
             }
         }
     }
+
+    private fun Color.compositeOverSurface(surface: Color): Color = Color(
+        red = surface.red * (1f - alpha) + red * alpha,
+        green = surface.green * (1f - alpha) + green * alpha,
+        blue = surface.blue * (1f - alpha) + blue * alpha,
+        alpha = 1f,
+    )
 
     @Test
     fun update_banner_border_is_distinct_from_page_and_card_in_all_modes() {

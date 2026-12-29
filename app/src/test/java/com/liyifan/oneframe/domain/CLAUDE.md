@@ -49,7 +49,7 @@ members:
   NumeralOrderTest.kt: F-33 中文数字自然排序规则测试（第1集/第一集/第十集/第100集、一百零五、一〇二、中阿混合、同值原文字兜底、解析失败回退、量词排除、单位解析与大数比较，9 个用例）
   TagPolicyTest.kt: 媒体标签纯规则测试：名称空白折叠与空串、空名拒绝、按码点限制与 emoji 代理对不切坏、首尾空白不计长度、控制字符/换行/制表符/斜杠拒绝、超长校验、错误文案可读性、查询空白与大小写不敏感匹配、自然序排序与 id 兜底、三态 ALL/SOME/NONE 判定、缺失媒体条目与重复 id、空媒体集合返回 NONE、applyToggle 全选移除与部分/未选添加、全选状态逐媒体切换后归零、标签合并校验 SAME_TAG/SOURCE_NOT_FOUND/TARGET_NOT_FOUND、合并目标过滤与说明文案、TagMergeStats 统计、filterSummaries 过滤保序与空白/大小写/无匹配（25 个用例）
   PlayerControlMathTest.kt: 双击区域、长按连续跳转阈值/边界/步数、手势进度、进度边缘磁吸、亮度与音量计算规则测试（9 个用例）
-  InteractionTimingTest.kt: 交互时序常量（含弹层焦点/手势提示/轨道确认/焦点重试/帧预览防抖/进度快照/弹层退场轮询）与 PlayerControlMath 长按常量引用一致性测试（2 个用例）
+  InteractionTimingTest.kt: 交互时序常量（含弹层焦点/手势提示/轨道确认/焦点重试/帧预览防抖/进度快照/弹层退场轮询/更新提示横幅自动收起 5000ms）与 PlayerControlMath 长按常量引用一致性测试（2 个用例）
   PlaybackSpeedPolicyTest.kt: 倍速范围、步进、预设、预设磁吸、长按 2x 与格式化测试（6 个用例）
   VolumeGainPolicyTest.kt: 应用内音量 0–300% 映射、拖拽、关键档位磁吸、1x 采样原样直通、0 增益静音、PCM16/PCM Float 线性区与软限幅、softLimit 单调不硬削波与非有限值保护测试（11 个用例）
   AudioEqualizerPolicyTest.kt: 音频均衡器纯规则测试：六种预设固定 5 段增益表与范围、5 个中心频率升序、增益格式化、默认与自定义边界夹取及上下界颠倒、归一化越界夹取与错长度/null 回退、5 段范围校验、预设解析大小写与非法回退 FLAT、资源化预设标签、可选项不含 CUSTOM、默认常量、5→3/1/10 段与非法段数映射、resetCustom/normalizeBandValues/updateBand 编辑夹取与非法长度回退、assignedPresetAfterManualEdit 归属识别为预设或 CUSTOM、frequencyLabel/customLabel 频段标签（20 个用例）

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、onNodeWithText、assertDoesNotExist）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、domain（AppAccentId、AppAppearance、AppThemeMode）、ui.navigation（CurrentAppRoute、RootTab、RootTabShell、Routes）、ui.settings（CurrentSettingsPage、SettingsPage、SettingsPageRequest）、ui.theme（AppSpacing、AppTextStyles、appDesignPalette）、ui.update（LocalUpdateManager、UpdateBannerCallbacks、UpdateBannerDismissState、UpdatePromptHost、UpdateSettingsCard、UpdateStatusBanner、bannerKey）、ui.components.AppTopBar、update（UpdateDownloadSessionStore、UpdateDownloadSession、UpdateDownloadSessionState、UpdateDownloadFiles、UpdateDownloader、UpdateManager、UpdateReadyPackageVerifier、UpdateGlobalBannerKind、UpdateUiState）、同包 ScreenshotVersionFixture（pinUpdateManagerVersion 把当前版本固定为 0.0.0）与测试替身 CountingReleaseSource/FakeHttpTransport，R.string.settings_section_updates
-[OUTPUT]: 导出 UpdateW20ScreenshotTest（W20 更新体验 golden 截图：提示卡收起后的导航栏上方下载进度卡下载中/完成 × 浅深、设置软件更新页内更新不弹提示卡 × 浅深、设置卡等待 Wi-Fi 两动作并排 × 浅深、手动与自动取消文案 × 浅深，共 14 张 PNG 到 app/src/test/screenshots）
+[OUTPUT]: 导出 UpdateW20ScreenshotTest（W20 更新体验 golden 截图：提示卡收起后导航条上边界 2dp 下载进度细线下载中/完成 × 浅深、设置软件更新页内更新不弹提示卡 × 浅深、设置卡等待 Wi-Fi 两动作并排 × 浅深、手动与自动取消文案 × 浅深，共 14 张 PNG 到 app/src/test/screenshots）
 [POS]: test/ui/screenshots 的 W20 更新体验 Roborazzi 截图回归测试。仅在 Roborazzi record/verify/compare 任务下执行，普通 testDebugUnitTest 经前置假设跳过；使用真实 RootTabShell、UpdateSettingsCard、UpdatePromptHost 与 UpdateStatusBanner 组合验证。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

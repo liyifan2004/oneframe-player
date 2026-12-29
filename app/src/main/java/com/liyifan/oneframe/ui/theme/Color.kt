@@ -38,28 +38,6 @@ private const val DISABLED_ICON_ALPHA = 0.55f
 val AppDesignPalette.disabledIcon: Color
     get() = textTertiary.copy(alpha = DISABLED_ICON_ALPHA)
 
-/**
- * 更新底部下载进度卡的逆向表面：浅色下取深墨底、深色与纯黑下取暖白底，
- * 卡底对页面底在 3 模式 × 3 强调色均 ≥ 3:1，文字内容取 bg 保持 ≥ 4.5:1。
- */
-val AppDesignPalette.updateBottomCardSurface: Color
-    get() = textPrimary
-
-/** 更新底部下载进度卡文字色：取 page bg，与逆向卡底保持高对比。 */
-val AppDesignPalette.updateBottomCardContent: Color
-    get() = bg
-
-/**
- * 更新底部下载进度卡未填充轨道：浅色逆向卡上朝纯白混 80%，深色/纯黑逆向卡上朝纯黑混 70%，
- * 对卡底与各强调色已播填充均 ≥ 3:1。
- */
-val AppDesignPalette.updateBottomCardTrack: Color
-    get() = if (resolvedMode == AppThemeMode.LIGHT) {
-        mixColors(base = textPrimary, overlay = Color.White, overlayRatio = 0.80f)
-    } else {
-        mixColors(base = textPrimary, overlay = Color.Black, overlayRatio = 0.70f)
-    }
-
 /** 顶部更新横幅边界混色比例：textPrimary 占 4 成，令边界对页面底与卡底三模式均 ≥ 3:1。 */
 private const val UPDATE_BANNER_BORDER_TEXT_RATIO = 0.4f
 
