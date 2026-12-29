@@ -32,7 +32,7 @@ meta:
 | 线稿规格 | 24×24 网格；描边可在 0.5–3 之间调整，默认 2；线端可选圆头/平头、转角可调；单色 `currentColor`；`svg-line` 静态文件可独立使用 |
 | 动画规格 | 运行时 `motion.js` 注释与源码：`460ms on cubic-bezier(.22, 1, .36, 1), every number interpolated on its own`；每个图标定义 `svg` 静止态 + `target` 目标几何 + `draw` 插值函数；浏览器运行时用 `requestAnimationFrame` 驱动，支持 `prefers-reduced-motion` |
 | 触发方式 | 以 hover / focus / 父容器触发为主；静止时保持 rest pose，运行时只在动画期间工作；另提供 `trigger` 参数按状态或父元素触发 |
-| 平台包 | React 18+、Vue 3、Svelte 5、Solid 1.9+、React Native 0.79+（Expo）、`kubai-icons`（JS/Web Component）、`kubai-icons-static`（纯 SVG 文件）、SwiftUI（Swift Package）、Flutter（`kubai_icons`）、Rust、Go（MyGo / NSGo）。**无 Android Kotlin/Compose、无 Java/Kotlin JVM 包** |
+| 平台包 | React 18+、Vue 3、Svelte 5、Solid 1.9+、React Native 0.79+（Expo）、`kubai-icons`（JS/Web Component）、`kubai-icons-static`（纯 SVG 文件）、SwiftUI（Swift Package）、Flutter（`kubai_icons`）、Rust、Go（MyGo / NSGo）、`kubai-icons-nsh`（crates.io，Native Shell/NSH 的 Rust/TSX）。**无 Android Kotlin/Compose、无 Java/Kotlin JVM 包** |
 | 导出格式 | 静态 SVG / PNG；无 Lottie JSON、无 AnimatedVectorDrawable、无帧序列导出 |
 | 许可证 | 图标与软件包 MIT（成品不要求署名，需在源码保留版权声明）；样式引擎 `kubai-icons-style` 为独立 Kubai Style Engine License（可商用，不得把重绘结果作为图标库发布）；网站内容 All rights reserved（网站上的图标仍为 MIT） |
 
@@ -46,7 +46,7 @@ meta:
 | `svg-line/search.svg` | 391 B | 2 条 path，同上 |
 | `svg-line/folder.svg` | 751 B | 2 条 path，同上 |
 | `svg-line/settings.svg` | 2,572 B | 2 条长 path，同上 |
-| `kubai-icons@0` line 图标 JS 模块 | 1.3–14.6 KB / 个 | 采样：search 1,307 B、play 2,085 B、folder 3,686 B、star 6,077 B、settings 14,582 B；模块内含多档描边（如 `w:2`、`w:1.5`）与动画目标数据 |
+| `kubai-icons@0` line 图标 JS 模块 | 1.3–14.6 KB / 个 | 实测路径为 `dist/line/icons/*.js`；同包 `dist/cdn/line/icons/*.js` 体积约小 6%。采样：search 1,307 B、play 2,085 B、folder 3,686 B、star 6,077 B、settings 14,582 B；模块内含多档描边（如 `w:2`、`w:1.5`）与动画目标数据 |
 | 核心 JS 运行时（dist） | 约 13 KB | `runtime.js` 3,615 B + `line.js` 5,991 B + `icon.js` 1,333 B + `motion.js` 892 B + `api.js` 1,539 B（未含其它工具模块） |
 | 当前 `AppIcons.kt` | 19,503 B（74 个图标） | 源码单文件，零第三方运行时依赖 |
 
