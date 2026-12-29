@@ -30,8 +30,12 @@ meta:
   - 说明：旧证据 `light_landscape_collapse_mid` 右缘疑似「半截圆形按钮」实为测试视频自带的深色圆形图案被容器右缘裁切，不是 UI 控件；本次 UI 控件层已完全隐藏。
 - **顺带项（逐项闭环）**：
   1. `PlayerTransitionEvidenceTest` 仍按 `q6Capture=true` 门控，但几何/朝向/控件残留断言已移入不带门控的 `PlayerTransitionFlowTest`：横竖屏断言根内容 bounds 与窗口视图完全重合（宽度/高度差 ≤1px）且方向几何一致，退出落定后等待并断言播放器 chrome 语义标签（`player_chrome_progress` / `player_chrome_top_actions` / `player_chrome_transport`）全部消失。
-  2. 两个新 androidTest 的 20 处 `timeoutMillis = 20_000L` 全部对齐仓库约定 `15_000L`（无实测放宽理由，实测用例耗时 5–9s）。
+  2. 两个新 androidTest 的 20 处 `timeoutMillis = 20_000L` 全部对齐仓库约定 `15_000L`；`showPlayerControlsIfHidden` 内部两处 5_000L 同步对齐 `15_000L`（见下方 CI 返工说明）。
   3. `redline-self-check.md` 与本文均补充：`config/detekt/baseline.xml` 仅 5 条既有条目签名更新、无新增豁免、条目总数 1252 未变。
+- **CI 第二轮返工（run 52482087430，head 4f382dd7，line 226 超时）**：
+  - 根因：CI 模拟器无 GPU（整轮 13m24s，远慢于本地 6m），测试 6s 视频片段在横屏切换后的主线程卡顿（`Skipped 85 frames`）与约 3s 的 `activityOrientation()` waitForIdleSync 阻塞期间继续真实播放并**播完进入终态**（logcat：`AudioTrack stop position 6026`），`chromeAvailable=false` 隐藏顶栏与退全屏按钮；同时控件自动隐藏，导致 `waitUntil { hasNodeWithContentDescription(exitFullscreenLabel) }` 在 15s 内永远不满足。不是等待预算不足（20s 同样永远不满足），也不是 `AppLocale` 旋转修复回退。
+  - 修法（改确定状态，不靠时间碰运气）：`waitForPlaybackStarted` 取得引擎后即设置 `Media3 Player.REPEAT_MODE_ONE`，测试片段循环播放不进入终态；横屏切换并 `waitForIdle()` 后先调用 `showPlayerControlsIfHidden()` 重新唤出控制层，再等待退全屏按钮；`showPlayerControlsIfHidden` 内部等待与其余条件统一 15_000L。本地通过临时在横屏等待前注入 7s 延迟（模拟无 GPU CI 卡顿）复现原 line 226 超时，修复后同一延迟下通过；移除临时延迟后用例与全量套件通过。
+  - 未把任何断言超时放宽到 20s，也未删除或跳过用例；证据图与 Roborazzi 基线均未改动。
 
 ## 2. 验收证据（绝对路径）
 
@@ -85,9 +89,9 @@ meta:
 
 ## 4. 行为与结构验证
 
-- `PlayerTransitionFlowTest`（androidTest，2 个用例，生产 `MainActivity` + `OneFrameApplication.container` 真实 Room/ExoPlayer，导入缓存 `assets/q6_transition_clip.mp4`，超时统一 15_000L）：
+- `PlayerTransitionFlowTest`（androidTest，2 个用例，生产 `MainActivity` + `OneFrameApplication.container` 真实 Room/ExoPlayer，导入缓存 `assets/q6_transition_clip.mp4`，播放开始即设置 `REPEAT_MODE_ONE` 防止 CI 慢机下片段播完进入终态，超时统一 15_000L）：
   - 竖屏：首页 → 目录 → 点击视频进入播放页（真实播放中）→ 点击顶栏返回 → 目录页媒体卡可见、等待并断言播放器 chrome 语义（`player_chrome_progress`/`player_chrome_top_actions`/`player_chrome_transport`）全部消失、播放器 `currentMediaItem == null` 且停止。
-  - 横屏：进入播放页 → 顶栏全屏按钮切横屏（`ORIENTATION_LANDSCAPE`）→ 断言根内容 bounds 与窗口视图宽高差 ≤1px 且为横向几何；点击返回 → 回转瞬间断言 `currentMediaItem != null` → 目录可见、播放器 chrome 语义清零、播放器停止、窗口与根内容恢复竖向几何且铺满窗口。
+  - 横屏：进入播放页 → 顶栏全屏按钮切横屏（`ORIENTATION_LANDSCAPE`）→ `waitForIdle()` 后经 `showPlayerControlsIfHidden()` 确保控制层可见，再等待退全屏按钮 → 断言根内容 bounds 与窗口视图宽高差 ≤1px 且为横向几何；点击返回 → 回转瞬间断言 `currentMediaItem != null` → 目录可见、播放器 chrome 语义清零、播放器停止、窗口与根内容恢复竖向几何且铺满窗口。
 - `PlayerTransitionEvidenceTest`（androidTest，默认 `Assume` 跳过；仅 `-e q6Capture=true` 时逐帧采集 206 帧并渲染落定静止帧，支持 `-e q6Appearance=dark`）。
 - `PlayerExitRotationPolicyTest`（6 个用例）：角度映射、方向还原、需回转矩阵与 1500ms 兜底常量。
 - `MediaSharedTransitionPolicyTest`（3 个用例）：共享容器 key 稳定唯一与非正 mediaId 拒绝；转场进行中隐藏库内叠加层与播放页离场隐藏控件层规则；`isPlayerRoutePair` 与 `enterRouteTransition/exitRouteTransition` 播放页路由对仅淡入淡出、普通路由透传。

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Android 清单权限与 Configuration、ActivityScenario/InstrumentationRegistry、Compose UI Test（hasClickAction、hasText、onAllNodesWithContentDescription、onNodeWithContentDescription、onNodeWithText、performClick、waitUntil）、Room 真实生产容器 OneFrameApplication/AppContainer、AppSettingsRepository、MediaRepository、domain（AppAccentId、AppAppearance、AppThemeMode、MediaCandidate、MediaType、PlannedImportFolder、PlannedImportItem）、PlaybackService、MainActivity 与 R.string 的 player_* 与 folder_* 文案
+[INPUT]: 依赖 Android 清单权限与 Configuration、ActivityScenario/InstrumentationRegistry、Media3 Player.REPEAT_MODE_ONE、Compose UI Test（hasClickAction、hasText、onAllNodesWithContentDescription、onNodeWithContentDescription、onNodeWithText、performClick、waitUntil）、Room 真实生产容器 OneFrameApplication/AppContainer、AppSettingsRepository、MediaRepository、domain（AppAccentId、AppAppearance、AppThemeMode、MediaCandidate、MediaType、PlannedImportFolder、PlannedImportItem）、PlaybackService、MainActivity 与 R.string 的 player_* 与 folder_* 文案
 [OUTPUT]: 导出 PlayerTransitionFlowTest（真实 MainActivity + 应用容器 + ExoPlayer：竖屏目录 ↔ 视频播放页进入退出回到目录且播放器停止、播放器控件层清零；横屏全屏播放页退出时先回转竖屏再出栈回到竖屏目录并铺满窗口，2 个用例）
-[POS]: androidTest/flow 的播放页转场端到端仪器测试。经 TestRule 在 MainActivity 启动前向生产容器导入测试视频文件夹（assets/q6_transition_clip.mp4 复制到缓存目录），锁定 G-19 共享容器转场入口、横屏退出先回转再返回的时序、落定后播放器控件层无残留以及根内容与窗口的几何铺满关系。
+[POS]: androidTest/flow 的播放页转场端到端仪器测试。经 TestRule 在 MainActivity 启动前向生产容器导入测试视频文件夹（assets/q6_transition_clip.mp4 复制到缓存目录），播放开始即设置 Media3 REPEAT_MODE_ONE 防止慢速无 GPU 模拟器上 6 秒测试片段播完进入终态隐藏控件，横屏切换后经 showPlayerControlsIfHidden 确保退全屏按钮可见；锁定 G-19 共享容器转场入口、横屏退出先回转再返回的时序、落定后播放器控件层无残留以及根内容与窗口的几何铺满关系。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -136,6 +136,7 @@ class PlayerTransitionFlowTest {
 
     private fun waitForPlaybackStarted() {
         val player = playbackEnginePlayer()
+        onMain { player.repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE }
         val pauseLabel = context.getString(R.string.player_pause)
         composeRule.waitUntil(timeoutMillis = 15_000L) {
             onMain { player.isPlaying && player.currentPosition > 0L }
@@ -147,11 +148,11 @@ class PlayerTransitionFlowTest {
         val backLabel = context.getString(R.string.player_back)
         if (!hasNodeWithContentDescription(backLabel)) {
             val showControlsLabel = context.getString(R.string.player_show_controls)
-            composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.waitUntil(timeoutMillis = 15_000L) {
                 hasNodeWithContentDescription(showControlsLabel)
             }
             composeRule.onNodeWithContentDescription(showControlsLabel).performClick()
-            composeRule.waitUntil(timeoutMillis = 5_000L) { hasNodeWithContentDescription(backLabel) }
+            composeRule.waitUntil(timeoutMillis = 15_000L) { hasNodeWithContentDescription(backLabel) }
         }
     }
 
@@ -223,6 +224,8 @@ class PlayerTransitionFlowTest {
         composeRule.waitUntil(timeoutMillis = 15_000L) {
             activityOrientation() == Configuration.ORIENTATION_LANDSCAPE
         }
+        composeRule.waitForIdle()
+        showPlayerControlsIfHidden()
         composeRule.waitUntil(timeoutMillis = 15_000L) { hasNodeWithContentDescription(exitFullscreenLabel) }
         composeRule.waitForIdle()
 
