@@ -33,10 +33,11 @@ class AppLocalePropagationTest {
                 helper.contains("LocaleManager"),
         )
         assertTrue(
-            "AppLocale 必须显式 setLocale 并 createConfigurationContext 包装任意 Context",
-            helper.contains("Configuration(context.resources.configuration)") &&
+            "AppLocale 必须以仅含 Locale 增量的 Configuration 经 createConfigurationContext 包装任意 Context，不得复制完整系统配置覆盖方向与尺寸",
+            helper.contains("Configuration().apply") &&
                 helper.contains("setLocale(targetLocale)") &&
                 helper.contains("context.createConfigurationContext(configuration)") &&
+                !helper.contains("Configuration(context.resources.configuration)") &&
                 helper.contains("fun Context.withAppLocale(): Context"),
         )
         val hosts = mapOf(

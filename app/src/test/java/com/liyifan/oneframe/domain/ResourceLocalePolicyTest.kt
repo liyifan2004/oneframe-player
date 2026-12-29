@@ -95,10 +95,11 @@ class ResourceLocalePolicyTest {
                 helper.contains("resolveResourceLocaleOverride(systemLocale, appLanguage)"),
         )
         assertTrue(
-            "统一助手应复制配置并调用 createConfigurationContext",
-            helper.contains("Configuration(context.resources.configuration)") &&
+            "统一助手应仅以 Locale 增量配置调用 createConfigurationContext，不复制完整系统配置",
+            helper.contains("Configuration().apply") &&
                 helper.contains("setLocale(targetLocale)") &&
-                helper.contains("createConfigurationContext(configuration)"),
+                helper.contains("createConfigurationContext(configuration)") &&
+                !helper.contains("Configuration(context.resources.configuration)"),
         )
         assertTrue(
             "统一助手应暴露 Context.withAppLocale 并兼容 API 33+ 系统每应用语言",
