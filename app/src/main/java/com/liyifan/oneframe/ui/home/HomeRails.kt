@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、MutableInteractionSource、RoundedCornerShape、布局/LazyRow）、Material3.Text、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源、ui.components（AppButton、AppButtonVariant、AppMediaCard、SectionHeader、HapticTier、appHaptic、interactivePointerIcon）、ui.formatDuration、ui.theme（AppRadii、AppIconSize、AppSpacing、AppTextStyles、Spacing、appDesignPalette、rememberAppFocusIndication、tabular）、ui.focus（focusRestorer）、data（MediaItemEntity、progressFraction）、domain
-[OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel
-[POS]: ui/home 的横向轨道层。FavoriteCard 与 RecentCard 进度比例复用 MediaItemEntity.progressFraction()，缩略图/时长角标/续播进度条/两行标题/元信息统一经共享 AppMediaCard 渲染（16:9、AppRadii.card 圆角、AppIconSize.control 图标尺寸、item 字阶标题与 caption 字阶元信息），卡片外层不做圆角裁切，保留 MutableInteractionSource + rememberAppFocusIndication(cornerRadius = AppRadii.card) 焦点环、clickable Role.Button/onClickLabel、appHaptic(HapticTier.TAP) 与 interactivePointerIcon；最近播放与收藏轨道标题统一复用 SectionHeader，最近播放「查看全部」使用 AppButton Ghost（accent 可点按文字）、「清空」使用 AppButton Neutral（textSecondary 中性文字按钮，页面正文破坏性触发器，清空确认由 HomeScreen 的 AppConfirmSheet 承担），常规字号放 trailing、字号倍率 ≥1.3 时操作移至标题下方；收藏卡片展示去重后的位置与类型元信息（间隔号分隔）；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；全部可见文案取自字符串/复数资源。
+[INPUT]: 依赖 Compose foundation（clickable、MutableInteractionSource、RoundedCornerShape、RowScope、alignByBaseline、布局/LazyRow）、Material3.Text、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源、ui.components（AppButton、AppButtonOptions、AppButtonVariant、AppMediaCard、SectionHeader、HapticTier、appHaptic、interactivePointerIcon）、ui.formatDuration、ui.theme（AppRadii、AppIconSize、AppSpacing、AppTextStyles、Spacing、appDesignPalette、rememberAppFocusIndication、tabular）、ui.focus（focusRestorer）、data（MediaItemEntity、progressFraction）、domain
+[OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel 与 RowScope.RecentRailActions
+[POS]: ui/home 的横向轨道层。FavoriteCard 与 RecentCard 进度比例复用 MediaItemEntity.progressFraction()，缩略图/时长角标/续播进度条/两行标题/元信息统一经共享 AppMediaCard 渲染（16:9、AppRadii.card 圆角、AppIconSize.control 图标尺寸、item 字阶标题与 caption 字阶元信息），卡片外层不做圆角裁切，保留 MutableInteractionSource + rememberAppFocusIndication(cornerRadius = AppRadii.card) 焦点环、clickable Role.Button/onClickLabel、appHaptic(HapticTier.TAP) 与 interactivePointerIcon；最近播放与收藏轨道标题统一复用 SectionHeader，最近播放常规字号经 baselineAlignedTrailing 使标题与行尾「查看全部」（AppButton Ghost compact 12dp 横向内边距，accent 可点按文字）、「清空」（AppButton Neutral compact，textSecondary 中性文字按钮，页面正文破坏性触发器，清空确认由 HomeScreen 的 AppConfirmSheet 承担）共用文字基线且两入口等内边距紧邻右对齐，字号倍率 ≥1.3 时操作移至标题下方独立右对齐行；收藏卡片展示去重后的位置与类型元信息（间隔号分隔）；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；全部可见文案取自字符串/复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
 
@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
@@ -44,6 +44,7 @@ import com.liyifan.oneframe.domain.MediaWatchStatus
 import com.liyifan.oneframe.domain.MediaWatchStatusPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppButton
+import com.liyifan.oneframe.ui.components.AppButtonOptions
 import com.liyifan.oneframe.ui.components.AppButtonVariant
 import com.liyifan.oneframe.ui.components.AppMediaCard
 import com.liyifan.oneframe.ui.components.HapticTier
@@ -90,6 +91,7 @@ internal fun RecentRail(
         } else {
             SectionHeader(
                 title = stringResource(R.string.home_recently_played),
+                baselineAlignedTrailing = true,
                 trailing = {
                     RecentRailActions(
                         hasItems = items.isNotEmpty(),
@@ -120,27 +122,26 @@ internal fun RecentRail(
 }
 
 @Composable
-private fun RecentRailActions(
+private fun RowScope.RecentRailActions(
     hasItems: Boolean,
     onHistoryClick: () -> Unit,
     onClearRequest: () -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
-    ) {
+    AppButton(
+        text = stringResource(R.string.home_view_all),
+        onClick = onHistoryClick,
+        variant = AppButtonVariant.Ghost,
+        options = AppButtonOptions(compact = true),
+        modifier = Modifier.alignByBaseline(),
+    )
+    if (hasItems) {
         AppButton(
-            text = stringResource(R.string.home_view_all),
-            onClick = onHistoryClick,
-            variant = AppButtonVariant.Ghost,
+            text = stringResource(R.string.home_clear),
+            onClick = onClearRequest,
+            variant = AppButtonVariant.Neutral,
+            options = AppButtonOptions(compact = true),
+            modifier = Modifier.alignByBaseline(),
         )
-        if (hasItems) {
-            AppButton(
-                text = stringResource(R.string.home_clear),
-                onClick = onClearRequest,
-                variant = AppButtonVariant.Neutral,
-            )
-        }
     }
 }
 

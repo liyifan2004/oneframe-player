@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.27
+  version: 3.28
 
 palette:
   modes: [system, light, dark, black]
@@ -622,7 +622,7 @@ omitted: []
 | 组件 | 用途 | 变体 | 状态 | 尺寸与内边距 | Token 用法 | 何时不用 |
 |---|---|---|---|---|---|---|
 | `AppTopBar` | 页面顶栏 | 标准 / 带副标题 / 搜索态 / 多选态 | 默认 | 高 56dp，左右 20dp；可选 `contentMaxWidth` 使标题行随内容列限宽居中（设置页取 640dp）；返回与操作图标按钮热区 48dp、视觉 40dp；标题 `title` 22/600，副标题 `caption`；操作间距 8dp | `bg` 底、无底线、标题 `textPrimary`、副标题 `textSecondary` | 播放器沉浸页（用覆盖层顶栏）；空态页可用标题块代替。 |
-| `AppButton` | 文字按钮唯一组件 | `primary` / `secondary` / `destructive` / `ghost` / `neutral` | 默认 / 按下 / 禁用 / 加载 | 热区 48dp、视觉 44dp（`destructive` 与 `ghost` 视觉 40dp），最小宽 88dp，左右内边距 20dp；文字 `label` 13/500；图标 16dp；图标间距 8dp；按钮间距 8dp | `primary`：`accent` 底 `onAccent` 字 `radiusControl` 12dp；`secondary`：`surface` 底 1dp `borderControl` `textPrimary` `radiusControl`；`destructive`：无底无框 `danger` 字（仅确认弹层破坏确认等规范豁免场景）；`ghost`：无底无框 `accent` 字可点按文字；`neutral`：无底无框 `textSecondary` 字中性文字按钮（页面正文破坏性触发器，配二次确认）；可点按文字统一 0.98 + 按压覆盖层（见 §2.5） | 列表行整行操作用行点击；图标专用操作用图标按钮；破坏性操作必须配确认。 |
+| `AppButton` | 文字按钮唯一组件 | `primary` / `secondary` / `destructive` / `ghost` / `neutral` | 默认 / 按下 / 禁用 / 加载 | 热区 48dp、视觉 44dp（`destructive` 与 `ghost` 视觉 40dp），默认最小宽 88dp、左右内边距 20dp（`AppButtonOptions(compact = true)` 取消最小宽并取左右 12dp 内边距，用于区块标题行尾短暂文字操作）；文字 `label` 13/500；图标 16dp；图标间距 8dp；按钮间距 8dp | `primary`：`accent` 底 `onAccent` 字 `radiusControl` 12dp；`secondary`：`surface` 底 1dp `borderControl` `textPrimary` `radiusControl`；`destructive`：无底无框 `danger` 字（仅确认弹层破坏确认等规范豁免场景）；`ghost`：无底无框 `accent` 字可点按文字；`neutral`：无底无框 `textSecondary` 字中性文字按钮（页面正文破坏性触发器，配二次确认）；可点按文字统一 0.98 + 按压覆盖层（见 §2.5） | 列表行整行操作用行点击；图标专用操作用图标按钮；破坏性操作必须配确认。 |
 | `AppIconButton` | 图标按钮 | 顶栏 / 列表行次要操作 / 圆形（播放器） | 默认 / 按下 / 选中 / 禁用 | 热区 48×48dp、视觉 40×40dp，圆角 `radiusControl` 12dp（圆形变体 `radiusPill`）；图标 24dp（列表行 20dp）；按下缩放 0.98 | `textSecondary` 默认，激活 `textPrimary` 或 `accent`，禁用 `textTertiary`；按下底 `surfaceSunken` 40dp 单层；共享指示层只画焦点环，不叠加按压覆盖层 | 有文字含义更清楚的操作用 `AppButton` 或菜单文字项；禁止无说明图标按钮。 |
 | `AppTextField` | 单行/多行输入 | 标准 / 错误 / 多行 / 搜索框 | 默认 / 聚焦 / 错误 / 禁用 | 高 48dp，左右内边距 16dp，圆角 `radiusControl` 12dp；输入文字 `body` 15/400 `textPrimary`；标签/占位 `caption`；前置图标 20dp | `surface` 底 + 1dp `borderControl`；聚焦 2dp `focusRing`；错误 1dp `danger` + `caption` `danger`；禁用 `surfaceSunken` + `textTertiary` | 只读信息用文本行；无需输入的筛选用芯片。 |
 | `AppSearchField` | 搜索输入 | 折叠 / 展开 | 默认 / 聚焦 / 有内容 | 高 44dp，左右 12dp，圆角 `radiusControl` 12dp；前导 `Search` 20dp；清除 `Close` 20dp 图标按钮热区 48dp、视觉 40dp | `surfaceSunken` 底无描边；聚焦 2dp `focusRing` | 全局搜索入口用顶栏图标按钮；单项筛选用芯片。 |
@@ -735,6 +735,7 @@ omitted: []
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.28 | active | Q5 首页卡片与入口位置批次（G-15–G-16）：G-15 继续播放 Hero 整卡成为 Role.Button 可点击表面（根 Box clip(AppRadii.card) + clickable + rememberAppFocusIndication(cornerRadius = AppRadii.card, drawPressOverlay = true)，整卡按压覆盖层覆盖整卡并触发 TAP 触觉播放主媒体，内部主播放/下一项/打开目录按钮独立消费点击）；标签与进度文案退为 overlayText / overlayTextSoft 次级文字色、标题保持白色；次级「下一个」去掉 1dp 描边装饰改为无底无框 overlayText 文字，主次按钮按压统一使用遮罩专用 OverlayControlPressed，主按钮保留主题 accent 实底 + onAccent 文字与 AppRadii.control 12dp 圆角，按钮与进度条间距收紧到 inlineGap 8dp。G-16 最近播放分组标题经 SectionHeader baselineAlignedTrailing 与行尾「查看全部」（AppButton Ghost compact 12dp 横向内边距、accent 可点按文字）、「清空」（AppButton Neutral compact、textSecondary 中性文字按钮）通过 Modifier.alignByBaseline() 共用文字基线；AppButton 新增 compact 选项（取消 88dp 最小宽、12dp 横向内边距）并由 AppButtonLabelLayout + TouchTargetLayout 转发文案 FirstBaseline/LastBaseline；两入口紧邻右对齐到内容盒右缘，文字可见间距 24dp（各自 12dp 内边距），大字号 ≥1.3× 仍移至标题下方独立右对齐行。 |
 | 3.27 | active | Q4 手势气泡与系统栏批次（G-09–G-10）：G-09 手势倍速与位移累计改为进度条气泡：`PlayerGestureProgressBubble`（倍速一位小数/位移累计带符号秒数）由 `PlayerUnifiedSeekBar` 内的 `PlayerSeekBarGestureBubble` 定位到当前进度位置（气泡中心对齐进度并夹取在轨道内，底边位于轨道顶上方 8dp，RTL 镜像物理分数，不新增衬底/描边/外框/端帽）；常驻进度条开启时无论是否呼出控件都显示在进度条上，常驻关闭且控件收起时经 `resolvePlayerBottomChromePresentation` 在操作期间临时显示同款 2dp 收起细条承载气泡；横向滑动进度由进度条自身拖动时间气泡承担，不再弹居中 HUD；顶部手势反馈栈移除倍速胶囊槽，锁定圆环槽居中；拖动进度条气泡在收起态按轨道顶向上放置不出屏。G-10 系统栏只随单击呼出的控制层显示：`PlayerChromeState.shouldHideSystemBars` 改为 `(!controlsVisible \|\| gestureInProgress)`，不再因 `longPressHolding` 呼出；`isGestureInProgress` 覆盖指针按下、单击待定窗口与调速/逐秒位移/双击累加/拖动/竖向调节相位，由布局写入 `PlayerScreenState.gestureInProgress`。 | 
 | 3.26 | active | Q3 播放器紧凑化批次（G-05–G-08）：G-05 新增 `shouldInlineTimeAndTools(fontScale, availableWidthDp)`，字号在 (0, 1.3) 且可用宽度 ≥ 256 + 4 + 96 × fontScale 时时间与工具合回同一行（行内间距 4dp，预算有效拆行同步扣除）；G-06 新增 `AppPlayerLayout.landscapeCompactTitleHeight` 24dp 与 `landscapeSeekBarCenterY` 36dp，横屏 `TopBarOverlay` 标题与路径单行同行，`PlayerSeekBar`/`SeekBarExpansionState` 支持 `expandedTrackCenterY` 使横屏展开态轨道下移；G-07 `PlayerGestureFeedbackLayer` 仅消费 `appTopSafeInsets().only(WindowInsetsSides.Top)`，避免横屏不对称左右开孔/导航栏把倍速 HUD 推离水平中心；G-08 `PlayerSettingsSheetContent` 滚动 Column 在 `verticalScroll` 后增加 `padding(top = AppSize.ScrollHintTopFadeHeight)`，让位顶部 12dp 渐隐使首项「播放速度」标题完整可见。 |
 | 3.25 | active | Q2 播放队列批次（G-11–G-14）：队列顶部紧凑化（竖屏单行「播放顺序」标题 + 本地化模式摘要 + 一行芯片；横屏标题与数量同行单行头并收起摘要行；移除堆叠分区标题与独立说明行）；队列列表头新增中性「清空队列」文字入口（多条目时显示），经破坏性确认弹层确认后只保留当前播放条目、关闭随机并清除保存的手动顺序与撤销记录；队列手动顺序存储改同步 `commit` 落盘并与兄弟队列标识双写，恢复兄弟队列时按持久化目录排序偏好（含自然排序数字与方向）排序并复用目录队列标识，继续播放入口与目录入口共享同一手动顺序；`PlayerViewModel` 新增 `clearQueue` 并注入目录排序偏好 provider。 |
