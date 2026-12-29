@@ -1,14 +1,15 @@
 /*
-[INPUT]: 依赖 Compose foundation（Brush/布局/FlowRow）、Material3（Icon、Text）、ui.platform.LocalDensity、ui.res.stringResource 与 R.string.home_* 资源；依赖同包 ContinueCardState、WIDE_HERO_ASPECT_RATIO、wideHeroMinHeight、heroProgressStacksVertically；依赖 ui.components（MediaThumbnail、PlaybackProgressBar、AppIconButton、AppIconButtonOptions、AppClickableSurface）、ui.formatDuration、ui.theme（AppRadii、Spacing、AppSpacing、AppComponentTokens、AppIconSize、AppIcons、AppHomeLayout、AppLayout、AppTextStyles、AppTransparent、MediaOverlayTokens、tabular）、data.progressFraction 与 domain.MediaItemEntity
-[OUTPUT]: 导出 internal 可组合 ContinueHeroCard；文件内私有可组合 HeroPrimaryButton
-[POS]: ui/home 的继续观看 Hero 卡片。展示当前主媒体封面与四段渐变遮罩、继续观看/接下来观看标签、display 字阶标题与 caption 等宽数字观看进度（大字号 ≥1.3× 改为上下两行）、主播放按钮与可选的下一项次级按钮；宽屏 ≥840dp 经 BoxWithConstraints 以可用宽与 AppLayout.bannerMaxWidth 限制并按 maxOf(w / 16:9, wideHeroMinHeight(fontScale)) 显式定高；卡片圆角与按钮圆角取 AppRadii.card / AppRadii.control；封面经 MediaThumbnail 隐藏占位图标（showPlaceholderIcon=false）直接露出生成封面；目录按钮为带必填 hint 的 AppIconButton（overlayTextPrimary 图标色），主按钮使用主题 accent 实底 + onAccent 文字与 12dp 圆角并接收 primaryActionModifier 供初始焦点直达，次级按钮取 AppTransparent 底 + 1dp OverlayHairline 描边与 overlayText 文字，按钮图标 16dp。
+[INPUT]: 依赖 Compose foundation（clickable、interaction.MutableInteractionSource、Brush/布局/FlowRow）、Material3（Icon、Text）、runtime（remember）、ui（Modifier、testTag、semantics.Role、platform.LocalDensity）、ui.res.stringResource 与 R.string.home_* 资源；依赖同包 ContinueCardState、WIDE_HERO_ASPECT_RATIO、wideHeroMinHeight、heroProgressStacksVertically；依赖 ui.components（MediaThumbnail、PlaybackProgressBar、AppIconButton、AppIconButtonOptions、AppClickableSurface、LocalAppHaptics、HapticTier、interactivePointerIcon）、ui.formatDuration、ui.theme（AppRadii、Spacing、AppSpacing、AppComponentTokens、AppIconSize、AppIcons、AppHomeLayout、AppLayout、AppTextStyles、AppTransparent、MediaOverlayTokens、rememberAppFocusIndication、tabular）、data.progressFraction 与 domain.MediaItemEntity
+[OUTPUT]: 导出 internal 可组合 ContinueHeroCard 与测试标签常量 HERO_CARD_TAG、HERO_PRIMARY_ACTION_TAG、HERO_NEXT_ACTION_TAG；文件内私有可组合 HeroPrimaryButton
+[POS]: ui/home 的继续观看 Hero 卡片。整卡为 Role.Button 可点击表面：根 Box 经 clip(AppRadii.card) 后挂 clickable + rememberAppFocusIndication(cornerRadius = AppRadii.card, drawPressOverlay = true)，按压覆盖层覆盖整卡并触发 TAP 触觉播放主媒体；内部主播放/下一项/打开目录按钮各自独立消费点击且不触发整卡。展示当前主媒体封面与四段渐变遮罩、继续观看/接下来观看标签、display 字阶标题与 caption 等宽数字观看进度（大字号 ≥1.3× 改为上下两行）、主播放按钮与可选的下一项次级按钮；宽屏 ≥840dp 经 BoxWithConstraints 以可用宽与 AppLayout.bannerMaxWidth 限制并按 maxOf(w / 16:9, wideHeroMinHeight(fontScale)) 显式定高；卡片圆角与按钮圆角取 AppRadii.card / AppRadii.control；封面经 MediaThumbnail 隐藏占位图标（showPlaceholderIcon=false）直接露出生成封面；目录按钮为带必填 hint 的 AppIconButton（overlayText 图标色），主按钮使用主题 accent 实底 + onAccent 文字与 12dp 圆角、按压切遮罩专用 OverlayControlPressed 底色并接收 primaryActionModifier 供初始焦点直达，次级按钮取 AppTransparent 底无描边 + overlayText 文字，按压底色使用 OverlayControlPressed，按钮图标 16dp。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
 
 package com.liyifan.oneframe.ui.home
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,15 +30,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.progressFraction
@@ -45,8 +47,10 @@ import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppIconButton
 import com.liyifan.oneframe.ui.components.AppIconButtonOptions
 import com.liyifan.oneframe.ui.components.HapticTier
+import com.liyifan.oneframe.ui.components.LocalAppHaptics
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
+import com.liyifan.oneframe.ui.components.interactivePointerIcon
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppHomeLayout
@@ -60,7 +64,12 @@ import com.liyifan.oneframe.ui.theme.AppTransparent
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 import com.liyifan.oneframe.ui.theme.tabular
+
+internal const val HERO_CARD_TAG: String = "home_continue_hero_card"
+internal const val HERO_PRIMARY_ACTION_TAG: String = "home_continue_hero_primary"
+internal const val HERO_NEXT_ACTION_TAG: String = "home_continue_hero_next"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -105,6 +114,12 @@ internal fun ContinueHeroCard(
     )
     val fontScale = LocalDensity.current.fontScale
     val stackProgressText = heroProgressStacksVertically(fontScale)
+    val haptics = LocalAppHaptics.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndication(
+        cornerRadius = AppRadii.card,
+        drawPressOverlay = true,
+    )
 
     val heroContainerModifier = if (wideLayout) {
         modifier
@@ -135,7 +150,20 @@ internal fun ContinueHeroCard(
                 )
         }
         Box(
-            modifier = heroModifier.clip(shape),
+            modifier = heroModifier
+                .clip(shape)
+                .testTag(HERO_CARD_TAG)
+                .interactivePointerIcon()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = focusIndication,
+                    role = Role.Button,
+                    onClickLabel = primaryLabel,
+                    onClick = {
+                        haptics.perform(HapticTier.TAP)
+                        onPlayItem(primary.id)
+                    },
+                ),
         ) {
             MediaThumbnail(
                 uri = primary.uri,
@@ -169,7 +197,7 @@ internal fun ContinueHeroCard(
                     Text(
                         text = heroLabel,
                         style = AppTextStyles.label,
-                        color = MediaOverlayTokens.OverlayTextPrimary,
+                        color = MediaOverlayTokens.overlayText,
                         modifier = Modifier.weight(1f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -179,7 +207,7 @@ internal fun ContinueHeroCard(
                         icon = AppIcons.FolderOpen,
                         hint = openFolderLabel,
                         onClick = onOpenDirectory,
-                        options = AppIconButtonOptions(tint = MediaOverlayTokens.OverlayTextPrimary),
+                        options = AppIconButtonOptions(tint = MediaOverlayTokens.overlayText),
                     )
                 }
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -200,14 +228,14 @@ internal fun ContinueHeroCard(
                                 Text(
                                     text = watchedProgress,
                                     style = AppTextStyles.caption.tabular(),
-                                    color = MediaOverlayTokens.OverlayTextPrimary,
+                                    color = MediaOverlayTokens.overlayTextSoft,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = remainingLabel,
                                     style = AppTextStyles.caption.tabular(),
-                                    color = MediaOverlayTokens.OverlayTextPrimary,
+                                    color = MediaOverlayTokens.overlayTextSoft,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -217,7 +245,7 @@ internal fun ContinueHeroCard(
                                 Text(
                                     text = watchedProgress,
                                     style = AppTextStyles.caption.tabular(),
-                                    color = MediaOverlayTokens.OverlayTextPrimary,
+                                    color = MediaOverlayTokens.overlayTextSoft,
                                     modifier = Modifier.weight(1f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -226,7 +254,7 @@ internal fun ContinueHeroCard(
                                 Text(
                                     text = remainingLabel,
                                     style = AppTextStyles.caption.tabular(),
-                                    color = MediaOverlayTokens.OverlayTextPrimary,
+                                    color = MediaOverlayTokens.overlayTextSoft,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -238,12 +266,12 @@ internal fun ContinueHeroCard(
                         Text(
                             text = nextUpDescription,
                             style = AppTextStyles.caption,
-                            color = MediaOverlayTokens.OverlayTextPrimary,
+                            color = MediaOverlayTokens.overlayTextSoft,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+                    Spacer(Modifier.height(AppSpacing.inlineGap))
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
@@ -261,12 +289,11 @@ internal fun ContinueHeroCard(
                                 shape = secondaryButtonShape,
                                 color = AppTransparent,
                                 contentColor = MediaOverlayTokens.overlayText,
-                                border = BorderStroke(
-                                    AppComponentTokens.HairlineWidth,
-                                    MediaOverlayTokens.OverlayHairline,
-                                ),
+                                pressedColor = MediaOverlayTokens.OverlayControlPressed,
                                 focusCornerRadius = AppRadii.control,
-                                modifier = Modifier.heightIn(min = AppComponentTokens.ButtonHeight),
+                                modifier = Modifier
+                                    .testTag(HERO_NEXT_ACTION_TAG)
+                                    .heightIn(min = AppComponentTokens.ButtonHeight),
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s8),
@@ -307,9 +334,12 @@ private fun HeroPrimaryButton(
         shape = RoundedCornerShape(AppRadii.control),
         color = palette.accent,
         contentColor = palette.onAccent,
+        pressedColor = MediaOverlayTokens.OverlayControlPressed,
         focusCornerRadius = AppRadii.control,
         hapticTier = HapticTier.PRIMARY,
-        modifier = modifier.heightIn(min = AppComponentTokens.ButtonHeight),
+        modifier = modifier
+            .testTag(HERO_PRIMARY_ACTION_TAG)
+            .heightIn(min = AppComponentTokens.ButtonHeight),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s8),
