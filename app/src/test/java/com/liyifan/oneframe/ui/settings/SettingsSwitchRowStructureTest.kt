@@ -30,9 +30,9 @@ class SettingsSwitchRowStructureTest {
         val block = switchRowBlock()
         val heightIndex = block.indexOf("heightIn(min = AppSettingsLayout.entryRowMinHeight)")
         val toggleIndex = block.indexOf(".toggleable(")
-        val paddingIndex = block.indexOf(".padding(vertical = Spacing.s4)")
+        val paddingIndex = block.indexOf(".padding(contentPadding)")
         assertTrue(
-            "SwitchRow 必须恢复行级 toggleable 且在 heightIn 之后、padding 之前包裹整行热区",
+            "SwitchRow 必须恢复行级 toggleable 且在 heightIn 之后、contentPadding 之前包裹整行热区（行铺满设置卡使按压层与卡片边界齐平）",
             heightIndex >= 0 && toggleIndex > heightIndex && paddingIndex > toggleIndex,
         )
         assertTrue(

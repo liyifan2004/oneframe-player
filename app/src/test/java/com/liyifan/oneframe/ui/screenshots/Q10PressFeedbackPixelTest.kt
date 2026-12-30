@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、android.graphics.BitmapFactory；读取 app/src/test/screenshots 下 Q10RedesignScreenshotTest 产出的 q10_g29_* 与 q10_g35_* PNG
-[OUTPUT]: 导出 Q10PressFeedbackPixelTest（G-29 真实缩略图 Hero 四角内侧亮边像素门禁、G-35 五类控件按压层单层/形状/边界/非黑实块/非大圆角像素实测门禁，7 个用例）
+[OUTPUT]: 导出 Q10PressFeedbackPixelTest（G-29 真实缩略图 Hero 四角内侧亮边像素门禁、G-35 五类控件按压层单层/形状/边界/非黑实块/非大圆角与设置入口/开关行贴卡一致性及内容不位移像素实测门禁，8 个用例）
 [POS]: test/ui/screenshots 的 Q10 按压反馈与圆角白线像素门禁。q10_* 截图由 verifyRoborazziDebug 保证与代码一致，本测试在普通 testDebugUnitTest 里直接量取截图差异区域的边界、等效圆角、圆形填充率与按压背景亮度，防止整块变黑、大圆角块、圆角矩形套圆形与圆角亮边回流。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -193,29 +193,22 @@ class Q10PressFeedbackPixelTest {
     }
 
     @Test
-    fun g35_settings_entry_row_press_is_single_12dp_overlay_scaled_to_row() {
+    fun g35_settings_entry_row_press_is_card_flush_overlay_without_content_shift() {
         listOf("light", "dark").forEach { theme ->
             val normal = image("q10_g35_settings_normal_${theme}_w400dp.png")
             val pressed = image("q10_g35_settings_entry_pressed_${theme}_w400dp.png")
             val metrics = pressMetrics(normal, pressed)
-            assertBounds("$theme 设置入口行按压层", metrics, bounds(47, 33, 752, 169))
-            assertRoundedRect("$theme 设置入口行", metrics, minRadiusDp = 10.5, maxRadiusDp = 12.8)
-            val width = metrics.maxX - metrics.minX + 1
-            val height = metrics.maxY - metrics.minY + 1
-            val widthRatio = width.toDouble() / SETTINGS_CARD_WIDTH_PX
-            val heightRatio = height.toDouble() / SETTINGS_ENTRY_CARD_HEIGHT_PX
-            assertTrue(
-                "$theme 设置入口行按压层宽高比 $widthRatio/$heightRatio 应贴合 0.98 按压缩放后的整行边界",
-                widthRatio in 0.965..0.995 && heightRatio in 0.965..0.995,
+            assertBounds("$theme 设置入口行按压层", metrics, bounds(40, 32, 759, 170))
+            assertRoundedRect("$theme 设置入口行", metrics, minRadiusDp = 15.0, maxRadiusDp = 16.6)
+            assertContentUnchanged(
+                label = "$theme 设置入口行",
+                normal = normal,
+                pressed = pressed,
+                titleRegion = GLYPH_ENTRY_TITLE_REGION,
+                trailingRegion = GLYPH_ENTRY_TRAILING_REGION,
             )
-            val centerX = (metrics.minX + metrics.maxX) / 2.0
-            val centerY = (metrics.minY + metrics.maxY) / 2.0
-            assertTrue(
-                "$theme 设置入口行按压层中心 ($centerX,$centerY) 必须与行中心 (399.5,101.0) 对齐",
-                abs(centerX - 399.5) <= 1.0 && abs(centerY - 101.0) <= 1.0,
-            )
-            val normalColor = normal.rgb(700, 50)
-            val pressedColor = pressed.rgb(700, 50)
+            val normalColor = normal.rgb(600, 50)
+            val pressedColor = pressed.rgb(600, 50)
             assertTrue(
                 "$theme 设置入口行按压层必须是强调色暖调覆盖而非大圆角灰块：正常 $normalColor 按压 $pressedColor",
                 pressedColor[0] - pressedColor[2] >= 20,
@@ -224,13 +217,20 @@ class Q10PressFeedbackPixelTest {
     }
 
     @Test
-    fun g35_settings_switch_row_press_is_single_12dp_overlay_exact_row_bounds() {
+    fun g35_settings_switch_row_press_is_card_flush_overlay_without_content_shift() {
         listOf("light", "dark").forEach { theme ->
             val normal = image("q10_g35_settings_normal_${theme}_w400dp.png")
             val pressed = image("q10_g35_settings_switch_pressed_${theme}_w400dp.png")
             val metrics = pressMetrics(normal, pressed)
-            assertBounds("$theme 设置开关行按压层", metrics, bounds(72, 227, 727, 338))
-            assertRoundedRect("$theme 设置开关行", metrics, minRadiusDp = 10.2, maxRadiusDp = 12.8)
+            assertBounds("$theme 设置开关行按压层", metrics, bounds(40, 203, 759, 362))
+            assertRoundedRect("$theme 设置开关行", metrics, minRadiusDp = 15.0, maxRadiusDp = 16.6)
+            assertContentUnchanged(
+                label = "$theme 设置开关行",
+                normal = normal,
+                pressed = pressed,
+                titleRegion = GLYPH_SWITCH_TITLE_REGION,
+                trailingRegion = GLYPH_SWITCH_CONTROL_REGION,
+            )
             val normalColor = normal.rgb(600, 250)
             val pressedColor = pressed.rgb(600, 250)
             assertTrue(
@@ -238,6 +238,65 @@ class Q10PressFeedbackPixelTest {
                 pressedColor[0] - pressedColor[2] >= 20,
             )
         }
+    }
+
+    @Test
+    fun g35_settings_entry_and_switch_share_card_flush_boundary_strategy() {
+        listOf("light", "dark").forEach { theme ->
+            val normal = image("q10_g35_settings_normal_${theme}_w400dp.png")
+            val entry = pressMetrics(normal, image("q10_g35_settings_entry_pressed_${theme}_w400dp.png"))
+            val switchRow = pressMetrics(normal, image("q10_g35_settings_switch_pressed_${theme}_w400dp.png"))
+            val entryCard = bounds(40, 32, 759, 170)
+            val switchCard = bounds(40, 203, 759, 362)
+            assertBounds("$theme 设置入口行一致性", entry, entryCard)
+            assertBounds("$theme 设置开关行一致性", switchRow, switchCard)
+            assertEquals("$theme 入口行与开关行按压层宽度均须等于卡片 720px", 720, entry.maxX - entry.minX + 1)
+            assertEquals("$theme 开关行按压层宽度均须等于卡片 720px", 720, switchRow.maxX - switchRow.minX + 1)
+            assertRoundedRect("$theme 设置入口行一致性", entry, minRadiusDp = 15.0, maxRadiusDp = 16.6)
+            assertRoundedRect("$theme 设置开关行一致性", switchRow, minRadiusDp = 15.0, maxRadiusDp = 16.6)
+            assertEquals("$theme 入口行与开关行按压层起止边界须一致贴卡", entryCard.left, entry.minX)
+            assertEquals("$theme 开关行按压层起止边界须一致贴卡", switchCard.right, switchRow.maxX)
+        }
+    }
+
+    private fun assertContentUnchanged(
+        label: String,
+        normal: ImageData,
+        pressed: ImageData,
+        titleRegion: IntRect,
+        trailingRegion: IntRect,
+    ) {
+        listOf("标题" to titleRegion, "尾部控件" to trailingRegion).forEach { (name, region) ->
+            val before = glyphBounds(normal, region)
+            val after = glyphBounds(pressed, region)
+            assertTrue(
+                "$label $name 按压前后位置不得漂移：正常 $before 按压 $after",
+                abs(before.left - after.left) <= 1 &&
+                    abs(before.right - after.right) <= 1 &&
+                    abs(before.top - after.top) <= 1 &&
+                    abs(before.bottom - after.bottom) <= 1,
+            )
+        }
+    }
+
+    private fun glyphBounds(image: ImageData, region: IntRect): IntRect {
+        val background = relativeLuminance(image.rgb(region.left, region.top))
+        var minX = Int.MAX_VALUE
+        var minY = Int.MAX_VALUE
+        var maxX = Int.MIN_VALUE
+        var maxY = Int.MIN_VALUE
+        for (y in region.top until region.bottom) {
+            for (x in region.left until region.right) {
+                val luminance = relativeLuminance(image.rgb(x, y))
+                if (abs(luminance - background) <= GLYPH_LUMINANCE_DELTA) continue
+                minX = min(minX, x)
+                minY = min(minY, y)
+                maxX = max(maxX, x)
+                maxY = max(maxY, y)
+            }
+        }
+        assertTrue("区域 $region 必须包含可测控件像素", minX != Int.MAX_VALUE)
+        return IntRect(minX, minY, maxX + 1, maxY + 1)
     }
 
     private fun pressMetrics(normal: ImageData, pressed: ImageData): PressMetrics {
@@ -331,6 +390,13 @@ class Q10PressFeedbackPixelTest {
         val bottom: Int,
     )
 
+    private data class IntRect(
+        val left: Int,
+        val top: Int,
+        val right: Int,
+        val bottom: Int,
+    )
+
     private data class CornerContext(
         val image: ImageData,
         val centerX: Int,
@@ -374,7 +440,10 @@ class Q10PressFeedbackPixelTest {
         const val OUTSIDE_BACKGROUND_TOLERANCE = 8
         const val CORNER_SCAN_RADIUS = 40
         const val CORNER_BOX_SIZE = CORNER_SCAN_RADIUS * 2
-        const val SETTINGS_CARD_WIDTH_PX = 720.0
-        const val SETTINGS_ENTRY_CARD_HEIGHT_PX = 139.0
+        const val GLYPH_LUMINANCE_DELTA = 0.025
+        val GLYPH_ENTRY_TITLE_REGION = IntRect(60, 60, 400, 100)
+        val GLYPH_ENTRY_TRAILING_REGION = IntRect(680, 80, 740, 120)
+        val GLYPH_SWITCH_TITLE_REGION = IntRect(60, 220, 300, 270)
+        val GLYPH_SWITCH_CONTROL_REGION = IntRect(640, 220, 740, 290)
     }
 }

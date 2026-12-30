@@ -61,8 +61,10 @@ import com.liyifan.oneframe.ui.settings.SettingsCard
 import com.liyifan.oneframe.ui.settings.SettingsEntryRow
 import com.liyifan.oneframe.ui.settings.SettingsEntryRowContent
 import com.liyifan.oneframe.ui.settings.SwitchRow
+import com.liyifan.oneframe.ui.settings.switchRowPadding
 import com.liyifan.oneframe.ui.theme.AppSettingsLayout
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
+import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -230,7 +232,7 @@ class Q10RedesignScreenshotTest {
                         .fillMaxSize()
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                 ) {
-                    SettingsCard(contentPadding = PaddingValues(0.dp)) {
+                    SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
                         SettingsEntryRow(
                             content = SettingsEntryRowContent(
                                 title = "播放与媒体库",
@@ -241,12 +243,13 @@ class Q10RedesignScreenshotTest {
                         )
                     }
                     Spacer(Modifier.height(16.dp))
-                    SettingsCard {
+                    SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
                         SwitchRow(
                             title = "自动下一集",
                             subtitle = "播完自动播放队列下一项",
                             checked = true,
                             onCheckedChange = {},
+                            contentPadding = switchRowPadding(top = Spacing.s16, bottom = Spacing.s16),
                         )
                     }
                 }
