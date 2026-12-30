@@ -24,32 +24,35 @@ meta:
 
 ## 2. 验收截图（绝对路径）
 
-按压态证据位于 `/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/`。
+G-35 继续播放按钮：
+- 浅色按压：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_hero_play_pressed_light_w400dp.png`
+- 深色按压：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_hero_play_pressed_dark_w400dp.png`
+- 正常参考：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_hero_normal_light_w400dp.png`、`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_hero_normal_dark_w400dp.png`
 
-G-35 继续播放按钮（正常参考 + 按压，浅/深）：
-- 正常 浅：`q10_g35_hero_normal_light_w400dp.png`、正常 深：`q10_g35_hero_normal_dark_w400dp.png`
-- 按压 浅：`q10_g35_hero_play_pressed_light_w400dp.png`、按压 深：`q10_g35_hero_play_pressed_dark_w400dp.png`
+G-35 下一个按钮：
+- 浅色按压：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_hero_next_pressed_light_w400dp.png`
+- 深色按压：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_hero_next_pressed_dark_w400dp.png`
 
-G-35 下一个按钮（浅/深按压）：
-- 浅：`q10_g35_hero_next_pressed_light_w400dp.png`、深：`q10_g35_hero_next_pressed_dark_w400dp.png`
+G-35 已导入文件夹右上角三点：
+- 浅色按压：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_folder_more_pressed_light_w400dp.png`
+- 深色按压：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_folder_more_pressed_dark_w400dp.png`
+- 正常参考：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_folder_more_normal_light_w400dp.png`、`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_folder_more_normal_dark_w400dp.png`
 
-G-35 已导入文件夹右上角三点（正常参考 + 按压，浅/深）：
-- 正常 浅：`q10_g35_folder_more_normal_light_w400dp.png`、正常 深：`q10_g35_folder_more_normal_dark_w400dp.png`
-- 按压 浅：`q10_g35_folder_more_pressed_light_w400dp.png`、按压 深：`q10_g35_folder_more_pressed_dark_w400dp.png`
+G-35 播放历史每个视频行：
+- 浅色按压：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_history_pressed_light_w400dp.png`
+- 深色按压：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_history_pressed_dark_w400dp.png`
+- 正常参考：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_history_normal_light_w400dp.png`、`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_history_normal_dark_w400dp.png`
 
-G-35 播放历史每个视频行（正常参考 + 按压，浅/深）：
-- 正常 浅：`q10_g35_history_normal_light_w400dp.png`、正常 深：`q10_g35_history_normal_dark_w400dp.png`
-- 按压 浅：`q10_g35_history_pressed_light_w400dp.png`、按压 深：`q10_g35_history_pressed_dark_w400dp.png`
+G-35 设置页每个设置项（入口行 + 开关行）：
+- 入口行浅色按压：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_settings_entry_pressed_light_w400dp.png`
+- 入口行深色按压：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_settings_entry_pressed_dark_w400dp.png`
+- 开关行浅色按压：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_settings_switch_pressed_light_w400dp.png`
+- 开关行深色按压：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_settings_switch_pressed_dark_w400dp.png`
+- 正常参考：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_settings_normal_light_w400dp.png`、`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g35_settings_normal_dark_w400dp.png`
 
-G-35 设置页每个设置项（入口行 + 开关行，正常参考 + 按压，浅/深）：
-- 正常 浅：`q10_g35_settings_normal_light_w400dp.png`、正常 深：`q10_g35_settings_normal_dark_w400dp.png`
-- 入口行按压 浅：`q10_g35_settings_entry_pressed_light_w400dp.png`、深：`q10_g35_settings_entry_pressed_dark_w400dp.png`
-- 开关行按压 浅：`q10_g35_settings_switch_pressed_light_w400dp.png`、深：`q10_g35_settings_switch_pressed_dark_w400dp.png`
-
-G-29 真实缩略图 Hero 卡片（浅/深原图，四角放大图由其裁剪）：
-- 原图 浅：`q10_g29_hero_image_light_w400dp.png`、深：`q10_g29_hero_image_dark_w400dp.png`
-- 四角放大 浅：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/docs/backlog/redesign-2026-12/q10-press-feedback-2026-12-31/screenshots/q10_g29_hero_corners_light.png`
-- 四角放大 深：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/docs/backlog/redesign-2026-12/q10-press-feedback-2026-12-31/screenshots/q10_g29_hero_corners_dark.png`
+G-29 继续播放卡片四角放大图（真实缩略图 Hero 卡片原图：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g29_hero_image_light_w400dp.png`、`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/app/src/test/screenshots/q10_g29_hero_image_dark_w400dp.png`）：
+- 浅色四角放大：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/docs/backlog/redesign-2026-12/q10-press-feedback-2026-12-31/screenshots/q10_g29_hero_corners_light.png`
+- 深色四角放大：`/Users/liyifan/Projects/oneframe-player/.claude/worktrees/q10-press-feedback/docs/backlog/redesign-2026-12/q10-press-feedback-2026-12-31/screenshots/q10_g29_hero_corners_dark.png`
 
 证据测试：`app/src/test/java/com/liyifan/oneframe/ui/screenshots/Q10RedesignScreenshotTest.kt`（Roborazzi record/verify，q10_* 共 22 张 PNG）与 `app/src/test/java/com/liyifan/oneframe/ui/screenshots/Q10PressFeedbackPixelTest.kt`（7 个像素实测门禁，普通单测执行）。
 
