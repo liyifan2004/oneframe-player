@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.31
+  version: 3.32
 
 palette:
   modes: [system, light, dark, black]
@@ -591,7 +591,7 @@ omitted: []
 | `AppAlertDialog` | 仅输入表单等必须模态且不适合弹层的场景 | 宽最大 360dp，`radiusCard` 16dp，`surface` 底，`scrim` 遮罩，无投影，内边距 24dp，按钮右对齐间距 8dp。 |
 | HUD | 播放器瞬时状态（音量、位移、倍速、定时） | 仅播放器覆盖层使用；无操作 1.1s 自动消失；锁定倍速胶囊常驻到取消；不承载可撤销操作。 |
 | 手势进度条气泡 | 播放器手势倍速（如 `2.0×`）与位移累计（如 `−3s` / `+7s`）瞬时信息 | 进度条气泡承载，不悬在画面中部；常驻进度条开启时无论是否呼出控件都在进度条上显示；常驻关闭且控件收起时操作期间底部临时出现同款 2dp 收起细条并显示气泡；气泡中心对齐当前进度位置（轨道内夹取）、底边位于轨道顶上方 8dp，RTL 镜像；主题强调色实心胶囊（背景 `accent`、前景 `onAccent`，圆角 `radiusPill`，对比 ≥4.5:1）；不新增衬底、描边、外框、端帽或实心激活底块；不承载可撤销操作。 |
-| 更新提示与下载进度细线 | 顶部更新横幅（发现/下载中/等待 Wi-Fi/失败/就绪）与底栏下载进度细线 | 横幅 `surface` 底 + `updateBannerBorder` 边界 + `AppRadii.card`；无操作 5 秒自动淡出收起（记录当前横幅键不重复弹出），用户点击/滑动/按按钮取消本次计时；收起后仍可在「设置 → 软件更新」查看与操作。下载中且横幅收起时，在底部导航条上边界画 2dp 进度细线（强调色填充 + `ProgressTrack` 中性灰半透明轨道，无衬底、无描边、无端帽、无文字卡片、无点击交互，不进入导航按压/选中胶囊区域），下载完成或失败后淡出消失。 |
+| 更新提示与下载进度细线 | 顶部更新横幅（发现/下载中/等待 Wi-Fi/失败/就绪）与底栏下载进度细线 | 横幅为独立卡片：`surface` 底 + `updateBannerBorder` 边界 + `AppRadii.card` 16dp 圆角，与页面内容同水平边距 16dp；宿主把卡片布局底边经 `AppTopBarBannerReservation` 发布，页面顶栏末端占位把内容推下，横幅不压住其它卡片；内容左右内边距 16dp、标题行 + 内容区纵向排布，主操作 `AppButton Primary` 全宽实底、次操作 `AppButton Secondary` 全宽描边（含「开启通知」与取消下载），按钮左/右缘与卡片内容盒对齐；滑动位移修饰符先于 border，拖动与收起时边框与内容同步位移淡出；设置 → 软件更新页内不显示全局横幅与就绪弹层；无操作 5 秒自动淡出收起（记录当前横幅键不重复弹出），用户点击/滑动/按按钮取消本次计时；收起后仍可在「设置 → 软件更新」查看与操作。下载中且横幅收起时，在底部导航条上边界画 2dp 进度细线（强调色填充 + `ProgressTrack` 中性灰半透明轨道，无衬底、无描边、无端帽、无文字卡片、无点击交互，不进入导航按压/选中胶囊区域），下载完成或失败后淡出消失。检查更新失败显示「无法检查更新」与全宽「重试」入口，不得显示已是最新版本；更新相关弹层关闭后焦点回到触发元素或后备更新操作，失败转入不可见焦点回收锚点，不跳到页面首个按钮。 |
 
 ## 12. 可逆性与撤销
 ### 12.1 判定规则
@@ -737,6 +737,7 @@ omitted: []
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.32 | active | Q9 更新流程批次（G-23–G-28）：G-23 全局更新横幅改为独立卡片：与页面内容同水平边距 16dp、`AppRadii.card` 16dp 圆角，宿主发布卡片底边经 `AppTopBarBannerReservation` 在顶栏末端撑出占位推下页面内容不压住下方卡片；内容左右 16dp、主操作 `AppButton Primary` 全宽实底、次操作 `AppButton Secondary` 全宽描边，按钮左右缘对齐卡片内容盒 ±1dp。G-24 更新相关弹层焦点归还增加 `fallbackRequester`/`allowMoveFocusFallback`，触发控件经 `focusReturnAnchor` 观测真实焦点，失败转全局不可见 `AppFocusReturnSink` 回收锚点，软件更新页恢复焦点失败不再 moveFocus 到页面首个按钮。G-25 设置卡操作区改 `Column` 纵向排布，等待 Wi-Fi 与离线态按钮不再压住文字。G-26 设置 → 软件更新页内隐藏全局更新横幅，离页恢复。G-27 横幅滑动位移修饰符提前到 border 之前，边框与内容同步位移淡出无残影。G-28 检查更新失败（网络不可达/超时/连接失败/解析失败）显示「无法检查更新」与全宽「重试」入口，不显示已是最新版本；设置卡失败态 advisory copy 中性化。 |
 | 3.31 | active | Q8 反馈批次（G-20–G-22）：G-20 去掉底部下载进度卡片与百分比文案，改为导航条上边界 2dp 进度细线（`UpdateBottomProgressBarContent` 以 Canvas 全宽绘制，强调色填充 + `MediaOverlayTokens.ProgressTrack` 中性灰半透明轨道，无衬底/无描边/无端帽/无点击交互，与播放页常驻进度条同款；`RootTabBar` 顶部叠加且不进入页签按压/选中胶囊区域；下载完成或失败经 `AnimatedVisibility` 淡出消失；删除旧 `updateBottomCard*` token、`AppInverseLinearProgress`、`UpdateProgressHitHeight` 与旧卡片文案资源）。G-21 更新横幅在可见且当前横幅键无用户操作时经 `InteractionTiming.UpdateBannerAutoDismissMs`（5000ms）自动淡出收起并写入 `dismissedKey` 使同一次更新不重复弹出；Initial 阶段 `pointerInput` 监听 Press（点击/滑动/按钮）取消本次自动收起计时且不消费事件；就绪横幅同样自动收起，设置页仍保留立即更新入口。G-22 手势信息气泡（临时倍速 / 逐秒位移 / 双击累加）改为 `appDesignPalette.accent` 实心胶囊 + `onAccent` 前景（对比度 3 模式 × 3 强调色 ≥4.5:1，圆角 `AppRadii.pill`）；G-09 进度位置对齐与 G-10 系统栏规则保持不变。 |
 | 3.30 | active | Q6 看图验收阻断项修复：转场进行中经 `shouldHideSharedContainerOverlays` 隐藏参与共享缩略图（`AppMediaCard`/`MediaListRow`/`FolderMediaGridTile`）的角标/进度条/文案叠加层，`HomeHeroCard` 同规则透明化渐变与文案层，避免 `ResizeMode.scaleToBounds(Crop)` 裁切出 Finished 残字；`PlayerScreenLayout` 依据 `LocalMediaSharedTransitionLeaving`（路由 `targetState == PostExit`）与 `shouldHidePlayerChromeDuringSharedTransition` 在离场转场期间隐藏全部控件层；`MediaWatchStatusPolicy.unfinishedProgressFraction` 仅观看中返回进度比例，目录网格/列表缩略图不再为已看完条目绘制进度条；`PlayerTransitionFlowTest` 增根内容铺满窗口几何与落定后播放器 chrome 语义清零断言、两个新仪器测试 20 处超时对齐 `15_000L`；`PlayerTransitionEvidenceTest` 扩展采集 206 帧并回首页重进目录采集无焦点伪影静止落定帧；24 张浅深证据图重出。 |
 | 3.29 | active | Q6 转场批次（G-19）：新增 `ui.navigation.MediaSharedTransition`，`AppNavHost` 外层经 `MediaSharedTransitionRoot` 提供 `SharedTransitionLayout`，首页、目录与播放页路由经 `MediaSharedRouteHost` 注入路由共享转场作用域；目录网格卡/列表行（`AppMediaCard`/`MediaListRow` 新增可选 `mediaSharedTransitionId`）与首页继续观看 Hero 的缩略图容器经 `rememberMediaSharedContainerModifier` 挂载 `sharedBounds`（`Motion.mediumSpring<Rect>` 边界、`Motion.Enter/Exit` 内容淡入淡出、`Crop` 缩放到边界、卡片圆角 OverlayClip），与 `PlayerRoute` 根 `AnimatedContent` 以同一媒体 key 在播放页 ↔ 媒体库之间展开/收缩；`PageTransitions.isPlayerRoutePair` 使起止路由任一为播放页时路由层只淡入淡出、不做纵向位移；共享转场进行中 `PlayerScreenLayout` 不挂载视频表面层避免 SurfaceView 脱离容器变换。横屏退出连贯：`PlayerExitRotationPolicy`/`PlayerDeviceOrientation` 判定横屏窗口且还原方向最终为竖屏时，`PlayerScreen` 先经 `PlayerOrientationEffects(exitRestoring=true)` 写入还原方向并等待旋转过渡落定（即时模式等窗口变竖屏再过一帧）后再停播并出栈，超时兜底 1500ms。 |

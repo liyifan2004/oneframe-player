@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation.AnimatedVisibility、foundation（background、FlowRow、布局、windowInsetsPadding）、Material3.Text、ui.res（pluralStringResource、stringResource）与 folder_* 资源、ui.components（AppTopBar、AppIconButton、AppIconButtonOptions、AppTextButton、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem）、ui.theme（appDesignPalette、AppIcons、AppSpacing、AppTextStyles、Spacing）、ui.focus.FocusRequester 与同包 FolderUiState、FolderUiActions、FolderTopBarState、FolderQueueMenuDescriptions、FolderVisibilityTransition、FolderFilterToggle、FilterChipsRow、activeFolderFilterCount
 [OUTPUT]: 导出 internal FolderTopBar 组合函数；文件内私有 FolderTopBarMain、FolderTopBarActions、FolderQueueMenuTrigger、folderPlayQueueDescriptions、FolderTopBarToolbar、FolderSortControl、FolderViewModeButton、FolderFilterEntryButton、FolderEnterSelectionButton、FolderFilterPanel
-[POS]: ui/folder 的目录页顶栏与工具栏层。FolderScreen 经 Scaffold topBar 挂载 FolderTopBar：浏览态标题为当前目录名与可见媒体数副标题并展示播放队列菜单与搜索按钮，多选态就地切换为已选数量与相对路径；工具栏经 FlowRow 排布排序、视图切换、筛选入口与进入多选，筛选面板以 AnimatedVisibility 显隐。不持有业务状态。
+[POS]: ui/folder 的目录页顶栏与工具栏层。FolderScreen 经 Scaffold topBar 挂载 FolderTopBar（AppTopBar 传 reserveBannerSpace=false，根 Column 末尾挂载 AppTopBarBannerReservationSpacer 为全局更新横幅预留占位）：浏览态标题为当前目录名与可见媒体数副标题并展示播放队列菜单与搜索按钮，多选态就地切换为已选数量与相对路径；工具栏经 FlowRow 排布排序、视图切换、筛选入口与进入多选，筛选面板以 AnimatedVisibility 显隐。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -38,6 +38,7 @@ import com.liyifan.oneframe.ui.components.AppPlayQueueMenuItem
 import com.liyifan.oneframe.ui.components.AppSortMenu
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
+import com.liyifan.oneframe.ui.components.AppTopBarBannerReservationSpacer
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppDesignPalette
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -87,6 +88,7 @@ private fun FolderTopBarMain(
         subtitle = topBarSubtitle,
         onBack = if (uiState.selectionMode) actions.onClearSelection else actions.onNavigateUp,
         backContentDescription = backDescription,
+        reserveBannerSpace = false,
         actions = { FolderTopBarActions(state, actions, palette) },
     )
 }
@@ -371,5 +373,6 @@ internal fun FolderTopBar(
         if (!uiState.selectionMode && folder != null && searchExpanded) {
             FolderSearchBlock(state, actions)
         }
+        AppTopBarBannerReservationSpacer()
     }
 }

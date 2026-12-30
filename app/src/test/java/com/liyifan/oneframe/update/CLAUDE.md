@@ -2,6 +2,7 @@ module: test/update/
 level: L2
 parent: ../../../../../../../../CLAUDE.md
 members:
+  UpdateCheckFailureTest.kt: Q9 G-28 断网与弱网检查更新行为测试（网络不可达/超时/连接失败/解析异常归类检查失败、manualCheck 立即进入检查中且失败保留旧 lastCheckedAtMs 不落回已是最新版本、GitHubReleaseSource 响应解析对非 3xx/缺 Location/无 tag 地址抛 IOException、检查失败类错误判定矩阵，5 个用例）
   UpdateTestFakes.kt: 下载续传行为测试共享替身：CountingReleaseSource 记录探测次数、FakeHttpTransport/FakeHttpResponse 可注入假响应与请求头、ChunkedBlockingInputStream 写入部分字节后阻塞并响应关闭
   UpdateVerificationTest.kt: 下载地址白名单（HTTPS、github.com、githubusercontent 子域、伪造域名与非法协议）、SHA-256 已知向量与更新目录路径边界测试（7 个用例）
   UpdateManualSkipPolicyTest.kt: 手动检查清除忽略版本、自动检查尊重同版本忽略与新版本清除忽略规则测试（3 个用例）

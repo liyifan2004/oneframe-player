@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.content.res.Configuration、Compose foundation 布局无关焦点修饰（focusProperties、focusRequester、focusTarget、onFocusChanged）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui（Dp、focus.FocusDirection/FocusManager/FocusRequester、input.InputMode、input.key（Key、KeyEventType、key、onPreviewKeyEvent、type）、input.pointer（PointerIcon、pointerHoverIcon）、platform（LocalConfiguration、LocalContext、LocalFocusManager、LocalInputModeManager、SoftwareKeyboardController））、util.AppLog、ui.theme.Spacing
-[OUTPUT]: 导出 isTelevisionUi(context, configuration)、纯规则 resolveTelevisionUi(uiModeType, hasLeanbackFeature, hasTelevisionHardwareFeature)、rememberTelevisionDevice()、rememberTelevisionOrKeyboardInput()、Modifier.interactivePointerIcon()、TelevisionOverscanHorizontal/Vertical、rememberTelevisionOverscanHorizontal()/rememberTelevisionOverscanVertical()、rememberInitialScreenFocusRequester(isReady, key, enabled) 与纯规则 shouldStartInitialScreenFocus(isReady, enabled, lastRequestedKey, currentKey)、Modifier.initialFocusGroup(requester)、Modifier.releaseFocusOnBack(enabled, focusManager, keyboardController, onFocusReleased) 与焦点确认辅助 FocusObservationRegistry、FocusRequester.requestFocusBestEffort()、FocusRequester.requestFocusVerified(focusManager, hasFocus, tag)、FocusManager.moveFocusOrClear()、FocusManager.restoreFocusOrFallback(requester)
-[POS]: ui/components 的输入设备判定、TV 过扫描边距与焦点交互辅助。isTelevisionUi 仅按 UI 模式 TELEVISION、FEATURE_LEANBACK 或 FEATURE_TELEVISION 硬件特性判定电视，无触屏桌面与手机均返回 false；rememberTelevisionOrKeyboardInput 在 TV 判定之上叠加 InputMode.Keyboard 供 TV/键盘交互辅助使用；触屏手机返回 false 不主动请求焦点；interactivePointerIcon 为可交互控件提供桌面鼠标手型指针，触屏无指针时无效果；TV 过扫描引用 Spacing.s32 横向 / Spacing.s24 纵向，手机与桌面返回 Spacing.none；releaseFocusOnBack 在 TV/键盘输入下先消费 Back/Escape 释放输入焦点与软键盘，避免直接退出页面；rememberInitialScreenFocusRequester 以 isReady/key 为 LaunchedEffect 键并经 rememberUpdatedState 读取 enabled，输入模式翻转不重跑首焦；initialFocusGroup 把不可聚焦容器作为焦点组并经 onFocusChanged 把组内实际 hasFocus 写入 FocusObservationRegistry；requestFocus 在 Compose 1.7 返回 Unit，焦点成败一律以 FocusState.hasFocus 或 moveFocus 返回的 Boolean 判定，失败重试一次并回退；requestFocusVerified 读取调用方 onFocusChanged 实际焦点状态，失败重试一次仍失败时记录 AppLog 并经 moveFocusOrClear 兜底。
+[OUTPUT]: 导出 isTelevisionUi(context, configuration)、纯规则 resolveTelevisionUi(uiModeType, hasLeanbackFeature, hasTelevisionHardwareFeature)、rememberTelevisionDevice()、rememberTelevisionOrKeyboardInput()、Modifier.interactivePointerIcon()、TelevisionOverscanHorizontal/Vertical、rememberTelevisionOverscanHorizontal()/rememberTelevisionOverscanVertical()、rememberInitialScreenFocusRequester(isReady, key, enabled) 与纯规则 shouldStartInitialScreenFocus(isReady, enabled, lastRequestedKey, currentKey)、Modifier.initialFocusGroup(requester)、Modifier.focusReturnAnchor(requester)、AppFocusReturnSink 与 AppFocusReturnSinkHost()、Modifier.releaseFocusOnBack(enabled, focusManager, keyboardController, onFocusReleased) 与焦点确认辅助 FocusObservationRegistry、FocusRequester.requestFocusBestEffort()、FocusRequester.requestFocusVerified(focusManager, hasFocus, tag, moveFocusOnFailure)、FocusManager.moveFocusOrClear()、FocusManager.restoreFocusOrFallback(requester)
+[POS]: ui/components 的输入设备判定、TV 过扫描边距与焦点交互辅助。isTelevisionUi 仅按 UI 模式 TELEVISION、FEATURE_LEANBACK 或 FEATURE_TELEVISION 硬件特性判定电视，无触屏桌面与手机均返回 false；rememberTelevisionOrKeyboardInput 在 TV 判定之上叠加 InputMode.Keyboard 供 TV/键盘交互辅助使用；触屏手机返回 false 不主动请求焦点；AppFocusReturnSink 为全局不可见 1dp 焦点回收锚点（无视觉、无读屏语义），由 MainActivity 根部挂载，更新操作无可用焦点目标时承接焦点避免 Compose 把焦点落到页面首个按钮；focusReturnAnchor 为直接挂 focusRequester 的触发控件登记真实焦点观测；interactivePointerIcon 为可交互控件提供桌面鼠标手型指针，触屏无指针时无效果；TV 过扫描引用 Spacing.s32 横向 / Spacing.s24 纵向，手机与桌面返回 Spacing.none；releaseFocusOnBack 在 TV/键盘输入下先消费 Back/Escape 释放输入焦点与软键盘，避免直接退出页面；rememberInitialScreenFocusRequester 以 isReady/key 为 LaunchedEffect 键并经 rememberUpdatedState 读取 enabled，输入模式翻转不重跑首焦；initialFocusGroup 把不可聚焦容器作为焦点组并经 onFocusChanged 把组内实际 hasFocus 写入 FocusObservationRegistry；requestFocus 在 Compose 1.7 返回 Unit，焦点成败一律以 FocusState.hasFocus 或 moveFocus 返回的 Boolean 判定，失败重试一次并回退；requestFocusVerified 读取调用方 onFocusChanged 实际焦点状态，失败重试一次仍失败时记录 AppLog 并经 moveFocusOrClear 兜底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,9 @@ package com.liyifan.oneframe.ui.components
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,7 +42,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.util.AppLog
 import java.util.WeakHashMap
@@ -200,6 +205,7 @@ internal suspend fun FocusRequester.requestFocusVerified(
     focusManager: FocusManager,
     hasFocus: () -> Boolean,
     tag: String = "Focus",
+    moveFocusOnFailure: Boolean = true,
 ): Boolean {
     withFrameNanos { }
     runCatching { requestFocus() }
@@ -209,6 +215,27 @@ internal suspend fun FocusRequester.requestFocusVerified(
     runCatching { requestFocus() }
     withFrameNanos { }
     if (hasFocus()) return true
+    return if (moveFocusOnFailure) {
+        fallbackMoveFocus(focusManager, tag)
+    } else {
+        fallbackToFocusReturnSink(focusManager, tag)
+    }
+}
+
+private suspend fun fallbackToFocusReturnSink(focusManager: FocusManager, tag: String): Boolean {
+    FocusObservationRegistry.reset(AppFocusReturnSink.requester)
+    runCatching { AppFocusReturnSink.requester.requestFocus() }
+    withFrameNanos { }
+    if (FocusObservationRegistry.hasFocus(AppFocusReturnSink.requester)) {
+        AppLog.w(tag, "焦点请求失败，已转移到不可见焦点回收锚点")
+        return true
+    }
+    AppLog.w(tag, "焦点请求失败，已清除焦点避免跳转到页面首个按钮")
+    runCatching { focusManager.clearFocus() }
+    return false
+}
+
+private fun fallbackMoveFocus(focusManager: FocusManager, tag: String): Boolean {
     AppLog.w(tag, "焦点请求失败，尝试 moveFocus 兜底")
     val moved = focusManager.moveFocusOrClear(FocusDirection.Next)
     if (moved) {
@@ -314,4 +341,35 @@ fun Modifier.initialFocusGroup(requester: FocusRequester): Modifier {
         .focusRequester(requester)
         .focusProperties { canFocus = false }
         .focusTarget()
+}
+
+/**
+ * 焦点归还锚点：为直接挂 focusRequester 的触发控件同步登记 FocusObservationRegistry，
+ * 供 rememberFocusReturnOnDismiss 以真实 hasFocus 判定归还是否成功，节点被移除时能转入后备目标或清焦点。
+ */
+fun Modifier.focusReturnAnchor(requester: FocusRequester): Modifier {
+    FocusObservationRegistry.observe(requester)
+    return this
+        .onFocusChanged { FocusObservationRegistry.update(requester, it.hasFocus) }
+        .focusRequester(requester)
+}
+
+/**
+ * 更新操作焦点回收锚点：全部可见更新目标均不可用时承接焦点，
+ * 避免 Compose 清焦点或焦点节点移除后把焦点自动落到页面首个按钮（顶栏返回）并显示焦点环与气泡。
+ */
+object AppFocusReturnSink {
+    val requester: FocusRequester = FocusRequester()
+}
+
+/** 全局唯一不可见焦点回收锚点，挂载在 MainActivity 根部；无视觉、无读屏语义。 */
+@Composable
+fun AppFocusReturnSinkHost() {
+    Box(
+        modifier = Modifier
+            .size(AppComponentTokens.SemanticsAnchorSize)
+            .focusReturnAnchor(AppFocusReturnSink.requester)
+            .focusable()
+            .clearAndSetSemantics { },
+    )
 }

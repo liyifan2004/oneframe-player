@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Android View.requestFocusFromTouch、Compose ui.window.Dialog/DialogProperties、foundation（background、gestures.detectTapGestures、gestures.detectDragGestures、input.pointer.pointerInput）、Material3（LocalContentColor、ProvideTextStyle、Surface）、foundation（layout.Box/Column/Row/Spacer/Arrangement/fillMaxSize/fillMaxWidth/height/width/widthIn/padding）、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableFloatStateOf、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、setValue、withFrameNanos）、animation.core（SpringSpec、VectorConverter、animate）、ui（Alignment、Modifier、MotionDurationScale、focus.FocusRequester、focus.focusProperties、focus.focusTarget、focus.onFocusChanged、geometry.Offset、graphics.Color、graphics.Shape、graphics.graphicsLayer、platform.LocalDensity、platform.LocalFocusManager、platform.LocalView、platform.LocalWindowInfo、platform.testTag、semantics.heading、semantics.semantics、unit.Dp、window.DialogProperties）、ui.notice.AppNoticeHost、ui.theme（AppComponentTokens、AppLayout、AppSpacing、AppTextStyles、Motion、Spacing、appDesignPalette）与同包 rememberTelevisionOrKeyboardInput、initialFocusGroup、FocusObservationRegistry、requestFocusBestEffort、moveFocusOrClear、restoreFocusOrFallback；kotlinx.coroutines（CoroutineScope、Job、launch）与 kotlin.math.hypot
-[OUTPUT]: 导出 AppAlertDialog（标准对话框包装与自定义 content 重载，默认 shapes.medium 18dp radiusCard 圆角、surface 底、scrim 遮罩、无投影无色调抬升、内边距 24dp、标题 heading、按钮右对齐间距 8dp；卡片支持上滑/左滑/右滑滑动关闭：松手累计位移 ≥ TouchTarget 48dp 且允许关闭时沿滑动方向淡出并追加 Motion.Exit.offsetY 位移，Motion.Exit.spec/microSpring 动画结束才回调 onDismissRequest，未过阈值或取消经 microSpring 归位，MotionDurationScale 为 0 时直接到位并回调，下滑不累计，退出中忽略新手势，回调后仍未移除时归位恢复）、AlertDialogInitialFocus（CONFIRM/DISMISS/NONE）、rememberFocusReturnOnDismiss(visible, restoreRequester, enabled)、internal AppAlertDialogSwipeState 与测试标签常量
+[OUTPUT]: 导出 AppAlertDialog（标准对话框包装与自定义 content 重载，默认 shapes.medium 18dp radiusCard 圆角、surface 底、scrim 遮罩、无投影无色调抬升、内边距 24dp、标题 heading、按钮右对齐间距 8dp；卡片支持上滑/左滑/右滑滑动关闭：松手累计位移 ≥ TouchTarget 48dp 且允许关闭时沿滑动方向淡出并追加 Motion.Exit.offsetY 位移，Motion.Exit.spec/microSpring 动画结束才回调 onDismissRequest，未过阈值或取消经 microSpring 归位，MotionDurationScale 为 0 时直接到位并回调，下滑不累计，退出中忽略新手势，回调后仍未移除时归位恢复）、AlertDialogInitialFocus（CONFIRM/DISMISS/NONE）、rememberFocusReturnOnDismiss(visible, restoreRequester, enabled, fallbackRequester, allowMoveFocusFallback)（关闭后优先归还 restoreRequester 失败再试 fallbackRequester，allowMoveFocusFallback=false 时失败转入 AppFocusReturnSink 回收锚点而不跳到页面首个按钮）、internal AppAlertDialogSwipeState 与测试标签常量
 [POS]: ui/components 的统一对话框包装。重载经自建全屏 scrim 遮罩 + 非点击 Surface 自绘内容，不再使用 Material3 AlertDialog 外观：palette.scrim 遮罩、surface 底、radiusCard 18dp、内边距 24dp、标题 AppTextStyles.heading、正文 AppTextStyles.body、按钮右对齐间距 8dp；同一 Dialog 窗口内挂载 AppNoticeHost 使全局提示显示在对话框之上且不阻塞与可滑动关闭；卡片外层挂 detectDragGestures 滑动关闭，子组件消费的拖拽（可滚动正文、文本选择、按钮点击）不触发关闭，遮罩点击与返回键仍走原有 onDismissRequest，properties 两个关闭开关都为 false 时滑动也不关闭；TV/键盘输入下在弹窗内容自身的 FocusManager 内于弹窗窗口获得焦点后确定性聚焦确认或取消按钮（危险操作默认取消、输入弹窗设为 NONE 保留输入框焦点），以按钮容器 onFocusChanged 的真实 FocusState.hasFocus 判定成败，失败时先对弹窗视图调用 requestFocusFromTouch 退出触摸模式再重试一次并回退到另一个按钮，仍失败经弹窗内 moveFocusOrClear 兜底；关闭时仅在显式提供 returnFocusRequester 时经它归还打开前节点，未提供时不调用父窗 moveFocus；标准 title 槽统一经 mergeDescendants + heading 语义包裹；rememberFocusReturnOnDismiss 仅在显式请求失败时兜底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -649,43 +649,63 @@ private suspend fun FocusRequester.requestDialogInitialFocus(
 
 /**
  * 弹层/对话框可见性关闭后的焦点归还：在 TV/键盘输入下等待下一帧，
- * 仅在显式提供 [restoreRequester] 且请求失败时才移到父窗口下一个可聚焦控件，
- * 仍失败则清焦点；未提供 [restoreRequester] 时不干预，保留调用方自身的聚焦逻辑。
+ * 优先归还 [restoreRequester]；请求失败而提供 [fallbackRequester] 时再尝试后备目标，
+ * 仍未成功且 [allowMoveFocusFallback] 为真时移到父窗口下一个可聚焦控件，否则清焦点，避免跳到页面首个按钮。
+ * 两者均未提供且允许兜底时不干预；触屏手机不干预。
  * 经 initialFocusGroup 观测的目标以 FocusObservationRegistry 的真实 hasFocus 判定并重试一次；
- * 未观测的外部触发节点以请求是否抛出判定并重试一次。触屏手机不干预。
+ * 未观测的外部触发节点以请求是否抛出判定并重试一次。
  */
 @Composable
 fun rememberFocusReturnOnDismiss(
     visible: Boolean,
     restoreRequester: FocusRequester? = null,
     enabled: Boolean = rememberTelevisionOrKeyboardInput(),
+    fallbackRequester: FocusRequester? = null,
+    allowMoveFocusFallback: Boolean = true,
 ) {
     val focusManager = LocalFocusManager.current
     val currentRestoreRequester by rememberUpdatedState(restoreRequester)
+    val currentFallbackRequester by rememberUpdatedState(fallbackRequester)
+    val currentAllowMoveFocusFallback by rememberUpdatedState(allowMoveFocusFallback)
     var wasVisible by remember { mutableStateOf(visible) }
     LaunchedEffect(visible, enabled) {
         val shouldRestore = wasVisible && !visible && enabled
         wasVisible = visible
         if (!shouldRestore) return@LaunchedEffect
+        // 等待新树完成布局，再在后备目标与焦点回收锚点策略下覆盖焦点目标移除触发的自动焦点迁移。
+        repeat(2) { withFrameNanos { } }
+        val requester = currentRestoreRequester
+        val fallback = currentFallbackRequester
+        if (requester == null && fallback == null && currentAllowMoveFocusFallback) {
+            return@LaunchedEffect
+        }
+        var restored = requester?.let { restoreFocusToRequester(it) } ?: false
+        if (!restored) {
+            restored = fallback?.let { restoreFocusToRequester(it) } ?: false
+        }
+        if (!restored) {
+            if (currentAllowMoveFocusFallback) {
+                focusManager.moveFocusOrClear()
+            } else {
+                restoreFocusToRequester(AppFocusReturnSink.requester)
+            }
+        }
+    }
+}
+
+private suspend fun restoreFocusToRequester(requester: FocusRequester): Boolean {
+    if (FocusObservationRegistry.isObserved(requester)) {
+        FocusObservationRegistry.reset(requester)
+        runCatching { requester.requestFocus() }
         withFrameNanos { }
-        val requester = currentRestoreRequester ?: return@LaunchedEffect
-        var restored: Boolean
-        if (FocusObservationRegistry.isObserved(requester)) {
-            FocusObservationRegistry.reset(requester)
+        var restored = FocusObservationRegistry.hasFocus(requester)
+        if (!restored) {
+            withFrameNanos { }
             runCatching { requester.requestFocus() }
             withFrameNanos { }
             restored = FocusObservationRegistry.hasFocus(requester)
-            if (!restored) {
-                withFrameNanos { }
-                runCatching { requester.requestFocus() }
-                withFrameNanos { }
-                restored = FocusObservationRegistry.hasFocus(requester)
-            }
-        } else {
-            restored = requester.requestFocusBestEffort()
         }
-        if (!restored) {
-            focusManager.moveFocusOrClear()
-        }
+        return restored
     }
+    return requester.requestFocusBestEffort()
 }

@@ -42,7 +42,7 @@ members:
   FolderScreenSupport.kt: 目录页纯规则与辅助：shouldCollapseFolderSearch、shouldRestoreFolderSearchButtonFocus、resolveFolderScreenInitialFocusKey、canFolderHandleBack、rememberFirstEntryFocusRequester 与 buildBreadcrumbs
   FolderScreenScaffold.kt: 目录页 Scaffold 装配：测量搜索块高度写入 AppTopBarObstruction、筛选面板展开状态 rememberFolderFilterUiState、列表头/双窗格头、顶栏、多选底栏与 FolderScreenBody
   FolderToolbarFilterPanel.kt: FolderFilterPanel 展开筛选面板（FilterChipsRow showToggle=false，叠加 screenHorizontal 横向内边距），由顶栏工具栏 AnimatedVisibility 挂载
-  FolderScreenTopBar.kt: 目录顶栏与工具栏：FolderTopBar 在浏览态/多选态使用同一 AppTopBar；浏览态展示播放队列菜单触发器 FolderQueueMenuTrigger（加载/失败/不存在隐藏，含导出/导入与状态描述）、FolderSortControl、FolderViewModeButton、FolderFilterEntryButton、FolderEnterSelectionButton 与搜索 AppIconButton，并在非多选且搜索展开时挂载 FolderSearchBlock
+  FolderScreenTopBar.kt: 目录顶栏与工具栏：FolderTopBar 根 Column 末尾挂 AppTopBarBannerReservationSpacer 为全局更新横幅预留占位，浏览态/多选态使用同一 AppTopBar（reserveBannerSpace=false）；浏览态展示播放队列菜单触发器 FolderQueueMenuTrigger（加载/失败/不存在隐藏，含导出/导入与状态描述）、FolderSortControl、FolderViewModeButton、FolderFilterEntryButton、FolderEnterSelectionButton 与搜索 AppIconButton，并在非多选且搜索展开时挂载 FolderSearchBlock
   FolderScreenSearchBlock.kt: 目录搜索块 FolderSearchBlock（测量高度上报 topBarExtraHeight、FolderSearchInput 与 FolderSearchOptionsRow）
   FolderScreenHeaders.kt: 列表头 FolderListHeader（面包屑与未展开筛选摘要行）与双窗格头 FolderDualPaneHeader（筛选摘要与 FilterChipsRow）
   FolderScreenStates.kt: 目录页全屏状态：FolderLoadingState、FolderLoadFailedState、FolderNotFoundState、FolderEmptyDirectoryState 与 FolderEmptyDirectoryContent（滚动消费 safeDrawing 与底部留白，含隐藏说明入口）
