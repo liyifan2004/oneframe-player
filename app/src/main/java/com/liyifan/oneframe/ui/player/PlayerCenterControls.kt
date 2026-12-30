@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation.core.animateFloatAsState、foundation（ExperimentalFoundationApi、background、combinedClickable、hoverable、interaction.MutableInteractionSource/collectIsPressedAsState、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Text）、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color/graphicsLayer/vector.ImageVector、platform.LocalLayoutDirection、res.stringResource、semantics.Role/contentDescription/semantics、unit.Dp/LayoutDirection/dp）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、Motion、appColors、mediaPrimaryButtonColors、rememberAppFocusIndication、tabular、seekIconScaleX）、ui.components（AppTooltip、HapticTier、HintBubblePopup、LocalAppHaptics、ProvideHintLongPressTimeout、interactivePointerIcon、rememberHintVisibilityState、hideHintOnPointerMove）、PlayerPressRepeat.seekPressRepeat 与同包 resolvePlayerCenterControlsLayout、R.string.player_* 资源
-[OUTPUT]: 导出 PlayerCenterControls；文件内私有可组合 PlayerCircleButton（整体按压缩放 0.98 + 整体透明度 0.72，Motion.micro，无 ripple 无内层方形压感底，保留 contentDescription、长按 400ms 或悬停 500ms 的 HintBubblePopup 说明气泡、TV/键盘焦点环、interactivePointerIcon 与可注入触觉档位）、PlayerIconButton 与 SeekStepButton
-[POS]: ui/player 的中心播放控制组。PlayerCenterControls 经 BoxWithConstraints 与 resolvePlayerCenterControlsLayout 在可用宽度不足 304dp 时切换紧凑按钮与 4dp 间距，常规间距按 playerChromeMetrics 区分竖屏 8dp 与横屏 16dp，支持 primaryOnly 仅渲染紧凑主播放键；整个圆（72dp，紧凑 48dp）即主播放/暂停可点击节点，视频覆盖层主键为 scrimStrong 半透明深色圆盘 + OverlayTextPrimary 32dp 线性图标（不描边、不投影、无 88% 白圆），音频主题表面主键沿用 accent/onAccent；次级图标按钮共用 PlayerCircleButton 整体按压，步进按钮为 widthIn(min)/heightIn(min) 自适应胶囊并在 RTL 镜像图标，快退按钮取 rewindStepMs、快进按钮取 forwardStepMs 保证显示秒数与实际步长一致。
+[OUTPUT]: 导出 PlayerCenterControls；文件内私有可组合 PlayerCircleButton（整体按压缩放 0.98 + 共享 AppFocusIndication 整圆按压覆盖层，Motion.micro，无透明度变暗叠层、无 ripple 无内层方形压感底，保留 contentDescription、长按 400ms 或悬停 500ms 的 HintBubblePopup 说明气泡、TV/键盘焦点环、interactivePointerIcon 与可注入触觉档位）、PlayerIconButton 与 SeekStepButton
+[POS]: ui/player 的中心播放控制组。PlayerCenterControls 经 BoxWithConstraints 与 resolvePlayerCenterControlsLayout 在可用宽度不足 304dp 时切换紧凑按钮与 4dp 间距，常规间距按 playerChromeMetrics 区分竖屏 8dp 与横屏 16dp，支持 primaryOnly 仅渲染紧凑主播放键；整个圆（72dp，紧凑 48dp）即主播放/暂停可点击节点，视频覆盖层主键为 scrimStrong 半透明深色圆盘 + OverlayTextPrimary 32dp 线性图标（不描边、不投影、无 88% 白圆），音频主题表面主键沿用 accent/onAccent；次级图标按钮共用 PlayerCircleButton 整体缩放与整圆共享按压覆盖层，步进按钮为 widthIn(min)/heightIn(min) 自适应胶囊并在 RTL 镜像图标，快退按钮取 rewindStepMs、快进按钮取 forwardStepMs 保证显示秒数与实际步长一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -68,7 +68,6 @@ import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 import com.liyifan.oneframe.ui.theme.tabular
 
 private const val PLAYER_BUTTON_PRESS_SCALE: Float = 0.98f
-private const val PLAYER_BUTTON_PRESS_ALPHA: Float = 0.72f
 
 /** 圆形播放器按钮的无障碍与触觉规格：说明文案同时作为长按气泡标题与 contentDescription。 */
 private data class PlayerButtonSpec(
@@ -80,7 +79,7 @@ private data class PlayerButtonSpec(
 
 /**
  * 播放器中心控制组专用圆形按钮：整个圆即唯一可点击与可聚焦节点。
- * 按下时整体缩放 0.98 并整体降到 72% 透明度（Motion.micro），不叠加 ripple 与内层方形压感底；
+ * 按下时整体缩放 0.98 并只由共享 AppFocusIndication 在整圆边界内绘制唯一按压覆盖层（Motion.micro），不叠加透明度变暗、不叠加 ripple 与内层方形压感底；
  * 焦点环、桌面手型指针与触觉档位由入参保留，长按 400ms 或悬停 500ms 由 hint 入参显示说明气泡。
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -100,11 +99,6 @@ private fun PlayerCircleButton(
         animationSpec = Motion.micro,
         label = "playerCircleButtonPressScale",
     )
-    val pressAlpha by animateFloatAsState(
-        targetValue = if (pressActive) PLAYER_BUTTON_PRESS_ALPHA else 1f,
-        animationSpec = Motion.micro,
-        label = "playerCircleButtonPressAlpha",
-    )
     val focusIndication = rememberAppFocusIndication(
         cornerRadius = spec.focusCornerRadius,
         drawPressOverlay = true,
@@ -117,7 +111,6 @@ private fun PlayerCircleButton(
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
-                    alpha = pressAlpha
                 }
                 .then(modifier)
                 .interactivePointerIcon()

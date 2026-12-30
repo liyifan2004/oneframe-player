@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、border、BorderStroke、clickable、interaction.MutableInteractionSource、collectIsPressedAsState、layout.Column/padding）、animation.core.animateFloatAsState、runtime（Composable、getValue、remember）、ui（Modifier、draw.clip、graphics.Shape/graphicsLayer、semantics.Role/selected/semantics、unit.Dp）、ui.theme（AppComponentTokens、AppRadii、AppSpacing、Motion、appDesignPalette、rememberAppFocusIndication）与同包（LocalAppHaptics、HapticTier）
-[OUTPUT]: 导出 AppCard(modifier, onClick, selected, contentPadding, content) 内容卡片：静态 surface 底无描边无投影 radiusCard 18dp 内边距 16dp；可点击卡 1dp borderHairline，按下 surfaceSunken + 0.98，选中 accentSoft 底，Role.Button 与 TAP 触觉
-[POS]: ui/components 的新设计内容卡片唯一容器。静态与可点击共用同一圆角与内边距；静态容器不描边不投影，可点击卡片以弱边界标识并提供按压缩放、焦点环与触觉；自绘按下 surfaceSunken 底色作为唯一按压层，指示层 drawPressOverlay = false 只画焦点环，供 W1–W4 卡片表面接入。
+[OUTPUT]: 导出 AppCard(modifier, onClick, selected, contentPadding, content) 内容卡片：静态 surface 底无描边无投影 radiusCard 16dp 内边距 16dp；可点击卡 1dp borderHairline，按下走共享 AppFocusIndication 圆角按压覆盖层 + 0.98（不切换底色），选中 accentSoft 底，Role.Button 与 TAP 触觉
+[POS]: ui/components 的新设计内容卡片唯一容器。静态与可点击共用同一圆角与内边距；静态容器不描边不投影，可点击卡片以弱边界标识并提供按压缩放、焦点环与触觉；共享 AppFocusIndication（drawPressOverlay = true）在整卡圆角边界内绘制唯一按压覆盖层，选中态以 accentSoft 静态底色表达。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -59,13 +59,11 @@ fun AppCard(
     )
     val focusIndication = rememberAppFocusIndication(
         cornerRadius = AppRadii.card,
-        drawPressOverlay = false,
+        drawPressOverlay = true,
     )
     val haptics = LocalAppHaptics.current
     val containerColor = when {
-        !clickable -> palette.surface
-        selected -> palette.accentSoft
-        pressed -> palette.surfaceSunken
+        clickable && selected -> palette.accentSoft
         else -> palette.surface
     }
     val surfaceModifier = if (clickable) {

@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.32
+  version: 3.33
 
 palette:
   modes: [system, light, dark, black]
@@ -299,7 +299,7 @@ omitted: []
 
 - 可点按文字包括面包屑父级、弹窗与提示条动作、区块标题行尾操作、行内「管理 / 移除 / 取消隐藏 / 清除筛选 / 清空」等；全部归位到「强调色 + 按压反馈」同一视觉语言，不以字重区分。
 - 页面正文里的破坏性触发器（清空最近播放、清空历史、清空播放记录、清空网络媒体最近、恢复默认设置、清理失效媒体等）使用**中性文字按钮** `AppButton(variant = Neutral)`（无底无框 `textSecondary` 字 + 按压反馈），仍配二次确认；`danger` 只用于规范豁免的三处：破坏性菜单项、多选底栏破坏操作图标、确认弹层破坏确认按钮。
-- 视频播放器覆盖层内的图标 + 文字控件沿用 `overlayText` / `OverlayTextPrimary` 并以遮罩专用深色按压底色保证对比度，不套用页面浅色 `surfaceSunken`。
+- 视频播放器覆盖层内的图标 + 文字控件沿用 `overlayText` / `OverlayTextPrimary`，按压与全应用一致走共享 `16% accent + 12% onAccent` 圆角覆盖层（叠在 `scrimStrong` 最坏合成底上仍保持白字对比度 ≥4.5:1），不套用页面浅色 `surfaceSunken`，也不整块变黑。
 
 ## 3. 形状
 | Token | 值 | 用途 |
@@ -473,6 +473,7 @@ omitted: []
 - 禁止两个元素交叉淡入淡出（顶层标题、常驻进度条与完整进度条必须同元素过渡）。
 - 禁止 `tween`、Material 3 easing 曲线、关键帧动画与自写缓动；禁止页面散落数字时长与自定义曲线。
 - 禁止去掉按压反馈或跳过减动降级。
+- 按压覆盖层唯一实现为 `AppFocusIndication` / `AppPressIndication`（16% `accent` + 12% `onAccent` 圆角矩形，沿控件自身形状与边界绘制）：触控热区与视觉盒分离时经 `rememberAppPressIndication` 只铺在视觉盒（如 40dp 图标容器、20dp 复选框/单选框、40×24dp 开关轨道、芯片视觉盒、44/40dp 按钮视觉盒）；不得用整块底色替换（78% 黑或 `surfaceSunken` 大圆角底块）、不得让圆形控件出现圆角矩形按压层、不得出现多层嵌套。
 
 ## 8. 触觉反馈
 四档语义，全部通过 `AppHaptics` 调用；所有共享可点击组件内置触觉，页面不得手写平台触觉 API。
@@ -625,11 +626,11 @@ omitted: []
 |---|---|---|---|---|---|---|
 | `AppTopBar` | 页面顶栏 | 标准 / 带副标题 / 搜索态 / 多选态 | 默认 | 高 56dp，左右 20dp；可选 `contentMaxWidth` 使标题行随内容列限宽居中（设置页取 640dp）；返回与操作图标按钮热区 48dp、视觉 40dp；标题 `title` 22/600，副标题 `caption`；操作间距 8dp | `bg` 底、无底线、标题 `textPrimary`、副标题 `textSecondary` | 播放器沉浸页（用覆盖层顶栏）；空态页可用标题块代替。 |
 | `AppButton` | 文字按钮唯一组件 | `primary` / `secondary` / `destructive` / `ghost` / `neutral` | 默认 / 按下 / 禁用 / 加载 | 热区 48dp、视觉 44dp（`destructive` 与 `ghost` 视觉 40dp），默认最小宽 88dp、左右内边距 20dp（`AppButtonOptions(compact = true)` 取消最小宽并取左右 12dp 内边距，用于区块标题行尾短暂文字操作）；文字 `label` 13/500；图标 16dp；图标间距 8dp；按钮间距 8dp | `primary`：`accent` 底 `onAccent` 字 `radiusControl` 12dp；`secondary`：`surface` 底 1dp `borderControl` `textPrimary` `radiusControl`；`destructive`：无底无框 `danger` 字（仅确认弹层破坏确认等规范豁免场景）；`ghost`：无底无框 `accent` 字可点按文字；`neutral`：无底无框 `textSecondary` 字中性文字按钮（页面正文破坏性触发器，配二次确认）；可点按文字统一 0.98 + 按压覆盖层（见 §2.5） | 列表行整行操作用行点击；图标专用操作用图标按钮；破坏性操作必须配确认。 |
-| `AppIconButton` | 图标按钮 | 顶栏 / 列表行次要操作 / 圆形（播放器） | 默认 / 按下 / 选中 / 禁用 | 热区 48×48dp、视觉 40×40dp，圆角 `radiusControl` 12dp（圆形变体 `radiusPill`）；图标 24dp（列表行 20dp）；按下缩放 0.98 | `textSecondary` 默认，激活 `textPrimary` 或 `accent`，禁用 `textTertiary`；按下底 `surfaceSunken` 40dp 单层；共享指示层只画焦点环，不叠加按压覆盖层 | 有文字含义更清楚的操作用 `AppButton` 或菜单文字项；禁止无说明图标按钮。 |
+| `AppIconButton` | 图标按钮 | 顶栏 / 列表行次要操作 / 圆形（播放器、封面叠加） | 默认 / 按下 / 选中 / 禁用 | 热区 48×48dp、视觉 40×40dp，圆角 `radiusControl` 12dp（圆形变体 `radiusPill`）；图标 24dp（列表行 20dp）；按下缩放 0.98 | `textSecondary` 默认，激活 `textPrimary` 或 `accent`，禁用 `textTertiary`；按压覆盖层经 `rememberAppPressIndication` 只铺在 40dp 视觉盒内（圆形变体为圆形、与圆形衬底同形同界）；共享指示层只画焦点环 | 有文字含义更清楚的操作用 `AppButton` 或菜单文字项；禁止无说明图标按钮。 |
 | `AppTextField` | 单行/多行输入 | 标准 / 错误 / 多行 / 搜索框 | 默认 / 聚焦 / 错误 / 禁用 | 高 48dp，左右内边距 16dp，圆角 `radiusControl` 12dp；输入文字 `body` 15/400 `textPrimary`；标签/占位 `caption`；前置图标 20dp | `surface` 底 + 1dp `borderControl`；聚焦 2dp `focusRing`；错误 1dp `danger` + `caption` `danger`；禁用 `surfaceSunken` + `textTertiary` | 只读信息用文本行；无需输入的筛选用芯片。 |
 | `AppSearchField` | 搜索输入 | 折叠 / 展开 | 默认 / 聚焦 / 有内容 | 高 44dp，左右 12dp，圆角 `radiusControl` 12dp；前导 `Search` 20dp；清除 `Close` 20dp 图标按钮热区 48dp、视觉 40dp | `surfaceSunken` 底无描边；聚焦 2dp `focusRing` | 全局搜索入口用顶栏图标按钮；单项筛选用芯片。 |
-| `AppCard` | 内容卡片 | 静态 / 可点击 | 默认 / 按下 / 选中 | 圆角 `radiusCard` 16dp，内边距 16dp；卡片间距 12dp；可点击卡 1dp 描边 | 静态：`surface` 底无描边；可点击：1dp `borderHairline`（例外：卡片靠标题文字标识可点击性）；按下底 `surfaceSunken` + 0.98；选中 `accentSoft` 底 | 单个条目用列表行；不做无意义卡片套卡片。 |
-| `MediaListRow` | 媒体/文件夹/设置列表行 | 媒体行 / 文件夹行 / 设置项行 / 开关行 | 默认 / 按下 / 选中 / 禁用 | 左右 16dp、上下 12dp，最小高 64dp；缩略图 96×54dp 圆角 `radiusSmall` 8dp；文字与缩略图间距 12dp；标题 `item` 15/500 最多 2 行，副信息 `caption`；行尾图标按钮热区 48dp、视觉 40dp；分隔线 1dp 左右缩进 16dp | `bg` 底；按下与长按仅在内容同宽范围绘制单层 `surfaceSunken` 卡片圆角高亮（左右各内缩 16dp、上下内缩 4dp、圆角 16dp、无描边），选中同范围 `accentSoft`；指示层只画焦点环；分隔线 `borderHairline`；缩略图无静态描边 | 详情正文用页面段落；空态用 `EmptyState`。 |
+| `AppCard` | 内容卡片 | 静态 / 可点击 | 默认 / 按下 / 选中 | 圆角 `radiusCard` 16dp，内边距 16dp；卡片间距 12dp；可点击卡 1dp 描边 | 静态：`surface` 底无描边；可点击：1dp `borderHairline`（例外：卡片靠标题文字标识可点击性）；按下走共享圆角按压覆盖层 + 0.98（不切换底色）；选中 `accentSoft` 底 | 单个条目用列表行；不做无意义卡片套卡片。 |
+| `MediaListRow` | 媒体/文件夹/设置列表行 | 媒体行 / 文件夹行 / 设置项行 / 开关行 | 默认 / 按下 / 选中 / 禁用 | 左右 16dp、上下 12dp，最小高 64dp；缩略图 96×54dp 圆角 `radiusSmall` 8dp；文字与缩略图间距 12dp；标题 `item` 15/500 最多 2 行，副信息 `caption`；行尾图标按钮热区 48dp、视觉 40dp；分隔线 1dp 左右缩进 16dp | `bg` 底；按压与长按走共享 12dp 圆角按压覆盖层（沿主点击行边界，不含右侧独立菜单列），选中以内容同宽 `accentSoft` 底色表达；设置项入口行与开关行同样使用 12dp 共享覆盖层（入口行随按压缩放 0.98）；指示层只画焦点环；分隔线 `borderHairline`；缩略图无静态描边 | 详情正文用页面段落；空态用 `EmptyState`。 |
 | `AppChoiceChip` | 单选/多选/筛选芯片 | 单选 / 开关筛选 / 标签筛选 / 倍速预设档 | 未选 / 选中 / 禁用 | 热区 48dp、视觉 36dp，最小宽 44dp，左右 12dp，圆角 `radiusSmall` 8dp；文字 `label` 13/500；图标 20dp；芯片间距 8dp；倍速面板预设档例外：视觉高 48dp、4 列等宽网格（4×2，末格留空占位）、去掉勾选线索 | 未选：`surface` 底 + 1dp `borderControl` + `textSecondary`；选中：`accentSoft` 底 + `onAccentSoft` + 1dp `accent`；禁用 `surfaceSunken` + `textTertiary` + `borderHairline`；预设档选中只换描边/底色不改宽度 | 长文字选项或 ≥4 项用底部弹层单选列表；纯执行操作不用芯片。 |
 | `AppSwitch` | 布尔开关 | 设置行内 / 独立 | 开 / 关 / 禁用 | 轨道 40×24dp 圆角 `radiusPill`，滑块 20dp，热区 48dp | 开：`accent` 轨道 + `surface` 滑块；关：`surfaceSunken` 轨道 + 1dp `borderControl`；禁用 `textTertiary` | 多选一用分段芯片；立即执行动作不用开关。 |
 | `AppCheckbox` / `AppRadio` | 勾选与单选 | 复选框 / 单选圆点 / 三态 | 未选 / 选中 / 部分 / 禁用 | 图形 20dp，热区 48dp；复选框 `radiusSmall` 8dp，单选 `radiusPill` | 选中 `accent` 填充 + `onAccent` `Check` 20dp；未选 1dp `textTertiary`（复选框例外，对三级表面 ≥3:1）；`AppRadio` 未选仍用 `borderControl` | 单个布尔项用 `AppSwitch`；选项少且需全宽点击用列表行单选。 |
@@ -737,6 +738,7 @@ omitted: []
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.33 | active | Q10 按压反馈统一与继续播放卡片圆角白线（G-35、G-29）：新增共享 `AppPressIndication` / `rememberAppPressIndication` 只绘制与 `AppFocusIndication` 相同的 `16% accent + 12% onAccent` 圆角按压覆盖层；`AppClickableSurface`/`AppCard`/`MediaListRow` 统一启用共享覆盖层并移除 `surfaceSunken` 底色替换与 `pressedColor`；`AppButton`/`AppButtons`/`AppIconButton`/`AppFocusIconButton`/`ChoiceChip`/`FilterToggleChip`/`AppCheckbox`/`AppRadio`/`AppSwitch`/`AppHudPill`/播放器底栏工具按钮把按压层挂在视觉盒自身形状边界内（圆形变体为圆形、按钮 44/40dp、图标 40dp、芯片 36dp、复选框/单选框 20dp、开关 40×24dp）；删除 `MediaOverlayTokens.OverlayControlPressed`（78% 黑整块按压底色）与 `PlayerCircleButton` 透明度变暗叠层；文件夹/媒体网格卡更多按钮圆形衬底传 `circular = true`；设置入口行圆角由 18dp 改为 `AppShapeControl` 12dp；继续播放 Hero 的 `MediaThumbnail` 传 `clipToShape = false` 由根卡片单层 `clip(shape)` 完成圆角裁切，消除双层圆角抗锯齿透底亮边。新增 `Q10RedesignScreenshotTest`（22 张 q10_* 浅深证据截图）与 `Q10PressFeedbackPixelTest`（7 个像素实测门禁）。 |
 | 3.32 | active | Q9 更新流程批次（G-23–G-28）：G-23 全局更新横幅改为独立卡片：与页面内容同水平边距 16dp、`AppRadii.card` 16dp 圆角，宿主发布卡片底边经 `AppTopBarBannerReservation` 在顶栏末端撑出占位推下页面内容不压住下方卡片；内容左右 16dp、主操作 `AppButton Primary` 全宽实底、次操作 `AppButton Secondary` 全宽描边，按钮左右缘对齐卡片内容盒 ±1dp。G-24 更新相关弹层焦点归还增加 `fallbackRequester`/`allowMoveFocusFallback`，触发控件经 `focusReturnAnchor` 观测真实焦点，失败转全局不可见 `AppFocusReturnSink` 回收锚点，软件更新页恢复焦点失败不再 moveFocus 到页面首个按钮。G-25 设置卡操作区改 `Column` 纵向排布，等待 Wi-Fi 与离线态按钮不再压住文字。G-26 设置 → 软件更新页内隐藏全局更新横幅，离页恢复。G-27 横幅滑动位移修饰符提前到 border 之前，边框与内容同步位移淡出无残影。G-28 检查更新失败（网络不可达/超时/连接失败/解析失败）显示「无法检查更新」与全宽「重试」入口，不显示已是最新版本；设置卡失败态 advisory copy 中性化。 |
 | 3.31 | active | Q8 反馈批次（G-20–G-22）：G-20 去掉底部下载进度卡片与百分比文案，改为导航条上边界 2dp 进度细线（`UpdateBottomProgressBarContent` 以 Canvas 全宽绘制，强调色填充 + `MediaOverlayTokens.ProgressTrack` 中性灰半透明轨道，无衬底/无描边/无端帽/无点击交互，与播放页常驻进度条同款；`RootTabBar` 顶部叠加且不进入页签按压/选中胶囊区域；下载完成或失败经 `AnimatedVisibility` 淡出消失；删除旧 `updateBottomCard*` token、`AppInverseLinearProgress`、`UpdateProgressHitHeight` 与旧卡片文案资源）。G-21 更新横幅在可见且当前横幅键无用户操作时经 `InteractionTiming.UpdateBannerAutoDismissMs`（5000ms）自动淡出收起并写入 `dismissedKey` 使同一次更新不重复弹出；Initial 阶段 `pointerInput` 监听 Press（点击/滑动/按钮）取消本次自动收起计时且不消费事件；就绪横幅同样自动收起，设置页仍保留立即更新入口。G-22 手势信息气泡（临时倍速 / 逐秒位移 / 双击累加）改为 `appDesignPalette.accent` 实心胶囊 + `onAccent` 前景（对比度 3 模式 × 3 强调色 ≥4.5:1，圆角 `AppRadii.pill`）；G-09 进度位置对齐与 G-10 系统栏规则保持不变。 |
 | 3.30 | active | Q6 看图验收阻断项修复：转场进行中经 `shouldHideSharedContainerOverlays` 隐藏参与共享缩略图（`AppMediaCard`/`MediaListRow`/`FolderMediaGridTile`）的角标/进度条/文案叠加层，`HomeHeroCard` 同规则透明化渐变与文案层，避免 `ResizeMode.scaleToBounds(Crop)` 裁切出 Finished 残字；`PlayerScreenLayout` 依据 `LocalMediaSharedTransitionLeaving`（路由 `targetState == PostExit`）与 `shouldHidePlayerChromeDuringSharedTransition` 在离场转场期间隐藏全部控件层；`MediaWatchStatusPolicy.unfinishedProgressFraction` 仅观看中返回进度比例，目录网格/列表缩略图不再为已看完条目绘制进度条；`PlayerTransitionFlowTest` 增根内容铺满窗口几何与落定后播放器 chrome 语义清零断言、两个新仪器测试 20 处超时对齐 `15_000L`；`PlayerTransitionEvidenceTest` 扩展采集 206 帧并回首页重进目录采集无焦点伪影静止落定帧；24 张浅深证据图重出。 |

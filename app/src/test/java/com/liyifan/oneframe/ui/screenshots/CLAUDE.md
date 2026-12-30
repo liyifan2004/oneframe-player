@@ -22,5 +22,7 @@ members:
   Q2QueueScreenshotTest.kt: Q2 播放队列批次（G-11–G-14）Roborazzi 证据截图（G-11 队列顶部紧凑化竖/横屏浅深 4 张、G-12 手动顺序经真实 SharedPreferencesQueueOrderStorage 往返恢复浅深 2 张、G-13 清空队列确认弹层与确认后仅保留当前条目浅深 4 张、G-14 继续播放入口按持久化自然排序浅深 2 张，共 12 张 q2_* PNG 到 app/src/test/screenshots）
   Q3PlayerCompactScreenshotTest.kt: Q3 播放器紧凑化批次（G-05–G-08）Roborazzi 验收证据截图（G-05 竖屏 w400dp chrome 浅/深 2 张、G-06 横屏 w800dp chrome 浅/深 2 张、G-07 横屏倍速气泡位于进度条当前进度位置（Q4 G-09 迁移后）浅/深 2 张、G-08 播放设置底部弹层浅/深 2 张，共 8 张 q3_* PNG 到 app/src/test/screenshots）
   Q4GestureHudScreenshotTest.kt: Q4 手势气泡与系统栏批次（G-09）Roborazzi 验收证据截图（常驻收起细条倍速气泡浅/深 2 张、常驻展开进度条倍速气泡浅/深 2 张、常驻关临时细条位移累计气泡浅/深 2 张，共 6 张 q4_g09_* PNG 到 app/src/test/screenshots）
+  Q10RedesignScreenshotTest.kt: Q10 反馈批次（G-35、G-29）Roborazzi 验收证据截图（G-35 继续播放按钮/下一个按钮/已导入文件夹三点/播放历史行/设置入口行与开关行浅深 normal 与 pressed 共 20 张，G-29 真实缩略图 Hero 卡片浅深 2 张，共 22 张 q10_* PNG 到 app/src/test/screenshots）
+  Q10PressFeedbackPixelTest.kt: Q10 像素实测门禁（读取 q10_* 截图：G-29 Hero 四角内侧无亮边、G-35 五类控件按压差异区域边界/等效圆角/圆形填充率/暖调非黑/单层无嵌套，7 个用例）
   Q5HomeScreenshotTest.kt: Q5 首页卡片与入口位置批次（G-15、G-16）Roborazzi 验收证据截图（G-15 真实 HomeScreen 首页浅/深 2 张、整卡中心按下后浅/深按压态 2 张，G-16 最近播放区块浅/深 2 张，共 6 张 q5_* PNG 到 app/src/test/screenshots）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

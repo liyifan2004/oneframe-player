@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn/fadeOut、slideInVertically/slideOutVertically）、foundation（ExperimentalFoundationApi、combinedClickable、border、background、interaction.MutableInteractionSource、Arrangement、FlowRow、布局）、Material3（Text、MaterialTheme shapes）、runtime（mutableStateOf/remember）、platform.LocalDensity、semantics（Role/selected）、ui（draw.clip、res.stringResource 与 R.string.folder_* 资源）、ui.components（AppMediaCard、MediaTagChips、WatchStatusBadge、interactivePointerIcon、rememberTelevisionDevice、rememberTelevisionOrKeyboardInput、LocalAppHaptics、HapticTier）与 ui.components.tv（TvMediaCard、shouldUseTvComponents）、ui.theme（AppIconSize、AppSpacing、Motion、AppTextStyles、appDesignPalette、AppComponentTokens、AppRadii、MediaOverlayTokens、rememberAppFocusIndicationForShape）与 ui.navigation（LocalMediaSharedTransitionActive、shouldHideSharedContainerOverlays）、data.MediaItemEntity、domain（MediaType、MediaWatchStatusPolicy、TagSummary）；依赖同包 FOLDER_GRID_CARD_ASPECT_RATIO、FolderMediaActionsMenu、SelectionMarker、MediaMoreActionsButton、FavoriteToggleButton、MediaMetaText
 [OUTPUT]: 导出 internal MediaGridTile（目录媒体网格卡，经共享 AppMediaCard 渲染缩略图、时长角标、续播进度条、高亮标题与相对路径/元信息槽并向其传入 mediaSharedTransitionId=item.id 参与播放页共享容器转场；TV 设备经 ui.components.tv.TvMediaCard 承载同一内容与底部操作行；新增可选 modifier 参数由列表项动画传入）
-[POS]: ui/folder 的媒体网格卡视觉层。整卡在手机/平板路径 combinedClickable 声明 Role.Button 并经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.medium) 接入共享焦点环（TV 与键盘只留焦点环，不放大）并经 interactivePointerIcon 显示桌面手型指针，点击触发 TAP 或选择切换 SELECT 触觉、长按触发 TAP 或选择切换 SELECT 触觉；TV 设备经 shouldUseTvComponents(rememberTelevisionDevice()) 分流到 ui/components/tv/TvMediaCard（保留点击/长按标签、选中语义与收藏/更多操作行）。共享转场进行中按 shouldHideSharedContainerOverlays 隐藏右上叠加层只保留封面画面；更多操作按钮在封面右上角统一衬 MediaOverlayTokens.scrim 圆底并取 OverlayTextPrimary 图标色（视频与音频一致）；媒体缩略图与文件夹封面共用 FOLDER_GRID_CARD_ASPECT_RATIO（16:10）；非多选态在封面右上角（Alignment.TopEnd、Spacing.s8 内边距）叠加更多操作按钮（触屏仅此按钮，TV/键盘输入另加左置收藏星标，顺序为星标在左、更多在右，间距 AppSpacing.controlGap 8dp），卡片外列不预留底部操作条，视频封面时更多按钮衬 40dp scrimSoft 圆形底并取 overlayTextPrimary 图标色、非视频取 textSecondary；右上叠加层与选中边框、缩略图左上选中标记载体经 Motion.Enter / Motion.Exit 淡入淡出并以 Motion.shortSpring<IntOffset>()/Motion.microSpring<IntOffset>() 位移进出，多选态隐藏右上叠加层；选中态叠加 accent 边框与选中标记，常态无边框；缩略图、时长角标、仅观看中条目显示的续播进度条（已看完/未看不绘制）、高亮标题（AppTextStyles.item）与相对路径/元信息槽委托共享 AppMediaCard 渲染，观看状态徽标或选中标记经缩略图左上叠加槽挂载，标题下方以单个 FlowRow 短信息块把类型元信息与非多选态标签芯片就近成组展示；长按与按钮菜单经共享 FolderMediaActionsMenu（含 onPlaybackHistory 播放记录入口）挂在封面右上角 ⋮ 按钮同一 Box 内使菜单右对齐锚定 ⋮，统一 AppDropdownMenuItem、48dp 菜单项高与全项图标列并在关闭后归还实际触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；不持有业务状态。
+[POS]: ui/folder 的媒体网格卡视觉层。整卡在手机/平板路径 combinedClickable 声明 Role.Button 并经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.medium) 接入共享焦点环（TV 与键盘只留焦点环，不放大）并经 interactivePointerIcon 显示桌面手型指针，点击触发 TAP 或选择切换 SELECT 触觉、长按触发 TAP 或选择切换 SELECT 触觉；TV 设备经 shouldUseTvComponents(rememberTelevisionDevice()) 分流到 ui/components/tv/TvMediaCard（保留点击/长按标签、选中语义与收藏/更多操作行）。共享转场进行中按 shouldHideSharedContainerOverlays 隐藏右上叠加层只保留封面画面；更多操作按钮在封面右上角统一衬 MediaOverlayTokens.scrim 圆底并取 OverlayTextPrimary 图标色（视频与音频一致），圆形衬底经 MediaMoreActionsButton 传 options circular = true 使按压覆盖层同为圆形；媒体缩略图与文件夹封面共用 FOLDER_GRID_CARD_ASPECT_RATIO（16:10）；非多选态在封面右上角（Alignment.TopEnd、Spacing.s8 内边距）叠加更多操作按钮（触屏仅此按钮，TV/键盘输入另加左置收藏星标，顺序为星标在左、更多在右，间距 AppSpacing.controlGap 8dp），卡片外列不预留底部操作条，视频封面时更多按钮衬 40dp scrimSoft 圆形底并取 overlayTextPrimary 图标色、非视频取 textSecondary；右上叠加层与选中边框、缩略图左上选中标记载体经 Motion.Enter / Motion.Exit 淡入淡出并以 Motion.shortSpring<IntOffset>()/Motion.microSpring<IntOffset>() 位移进出，多选态隐藏右上叠加层；选中态叠加 accent 边框与选中标记，常态无边框；缩略图、时长角标、仅观看中条目显示的续播进度条（已看完/未看不绘制）、高亮标题（AppTextStyles.item）与相对路径/元信息槽委托共享 AppMediaCard 渲染，观看状态徽标或选中标记经缩略图左上叠加槽挂载，标题下方以单个 FlowRow 短信息块把类型元信息与非多选态标签芯片就近成组展示；长按与按钮菜单经共享 FolderMediaActionsMenu（含 onPlaybackHistory 播放记录入口）挂在封面右上角 ⋮ 按钮同一 Box 内使菜单右对齐锚定 ⋮，统一 AppDropdownMenuItem、48dp 菜单项高与全项图标列并在关闭后归还实际触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -52,6 +52,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaWatchStatusPolicy
 import com.liyifan.oneframe.domain.TagSummary
+import com.liyifan.oneframe.ui.components.AppIconButtonOptions
 import com.liyifan.oneframe.ui.components.AppMediaCard
 import com.liyifan.oneframe.ui.components.HapticTier
 import com.liyifan.oneframe.ui.components.LocalAppHaptics
@@ -315,7 +316,10 @@ internal fun MediaGridTile(
                             title = item.title,
                             onClick = openMoreMenu,
                             focusRequester = moreButtonRequester,
-                            tint = MediaOverlayTokens.OverlayTextPrimary,
+                            options = AppIconButtonOptions(
+                                circular = true,
+                                tint = MediaOverlayTokens.OverlayTextPrimary,
+                            ),
                         )
                     }
                     FolderMediaActionsMenu(

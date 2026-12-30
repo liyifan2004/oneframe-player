@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BorderStroke、background、border、interaction.MutableInteractionSource、collectIsPressedAsState、selection.toggleable、layout.Box/offset/size）、animation.core.animateFloatAsState、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color/lerp/graphicsLayer、platform.LocalDensity、semantics.Role/contentDescription/semantics、unit.IntOffset）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、Motion、appDesignPalette、rememberAppFocusIndication）与同包（LocalAppHaptics、HapticTier）
 [OUTPUT]: 导出 AppSwitch(checked, onCheckedChange, modifier, enabled, contentDescription) 自绘布尔开关（轨道 40×24dp radiusPill、滑块 20dp、热区 48dp、开 accent 轨 + surface 滑块、关 surfaceSunken 轨 + 1dp borderControl、禁用 textTertiary、SELECT 触觉）与 internal 纯规则 resolveAppSwitchTrackColor、resolveAppSwitchThumbColor、resolveAppSwitchTrackBorderColor
-[POS]: ui/components 的新设计开关唯一实现。不使用 M3 Switch 外观，动画经 Motion.micro 弹簧驱动滑块位移与轨道混色；焦点环圆角取 SwitchFocusCornerRadius 24dp，无 ripple、不投影。
+[POS]: ui/components 的新设计开关唯一实现。不使用 M3 Switch 外观，动画经 Motion.micro 弹簧驱动滑块位移与轨道混色；焦点环圆角取 SwitchFocusCornerRadius 24dp，按压覆盖层经 rememberAppPressIndication 只铺在 40×24dp 轨道内并与控件同界，无 ripple、不投影。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -35,10 +36,12 @@ import androidx.compose.ui.unit.IntOffset
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppDesignPalette
 import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppPressIndication
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
+import com.liyifan.oneframe.ui.theme.rememberAppPressIndication
 import kotlin.math.roundToInt
 
 private const val PRESSED_SCALE: Float = 0.98f
@@ -102,11 +105,17 @@ private fun AppSwitchTrack(
     fraction: Float,
     visual: AppSwitchVisual,
     travelPx: Float,
+    interactionSource: MutableInteractionSource,
+    pressIndication: AppPressIndication,
 ) {
     Box(
         modifier = Modifier
             .size(width = TrackWidth, height = TrackHeight)
             .clip(AppRadii.pill)
+            .indication(
+                interactionSource = interactionSource,
+                indication = pressIndication,
+            )
             .background(visual.trackColor, AppRadii.pill)
             .then(
                 if (visual.borderColor != null) {
@@ -159,8 +168,9 @@ fun AppSwitch(
     )
     val focusIndication = rememberAppFocusIndication(
         cornerRadius = AppComponentTokens.SwitchFocusCornerRadius,
-        drawPressOverlay = true,
+        drawPressOverlay = false,
     )
+    val pressIndication = rememberAppPressIndication(cornerRadius = AppComponentTokens.SwitchFocusCornerRadius)
     val visual = resolveAppSwitchVisual(palette, checked, enabled, fraction)
     val travelPx = with(LocalDensity.current) { ThumbTravel.toPx() }
     Box(
@@ -188,6 +198,12 @@ fun AppSwitch(
             },
         contentAlignment = Alignment.Center,
     ) {
-        AppSwitchTrack(fraction = fraction, visual = visual, travelPx = travelPx)
+        AppSwitchTrack(
+            fraction = fraction,
+            visual = visual,
+            travelPx = travelPx,
+            interactionSource = interactionSource,
+            pressIndication = pressIndication,
+        )
     }
 }

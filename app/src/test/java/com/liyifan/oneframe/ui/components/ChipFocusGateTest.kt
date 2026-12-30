@@ -48,10 +48,12 @@ class ChipFocusGateTest {
     fun choice_chip_keeps_shape_focus_ring_and_touch_targets() {
         val code = codeOnly("ui/components/ChoiceChip.kt")
         assertTrue(
-            "ChoiceChip 必须经 rememberAppFocusIndicationForShape 按 shape 推导焦点环并启用按压覆盖层",
+            "ChoiceChip 焦点环按 shape 推导且只画焦点环，按压覆盖层经共享 AppPressIndication 只铺在芯片视觉盒内",
             code.contains("rememberAppFocusIndication(") &&
                 code.contains("appFocusCornerRadiusFor(shape)") &&
-                code.contains("drawPressOverlay = true"),
+                code.contains("drawPressOverlay = false") &&
+                code.contains("rememberAppPressIndication(cornerRadius = cornerRadius)") &&
+                code.contains("indication = pressIndication"),
         )
         assertTrue(
             "ChoiceChip 必须经 LocalIndication 向 selectable 提供统一焦点环",
@@ -98,10 +100,12 @@ class ChipFocusGateTest {
     fun filter_toggle_chip_keeps_shape_focus_ring_and_touch_targets() {
         val code = codeOnly("ui/components/FilterChips.kt")
         assertTrue(
-            "FilterToggleChip 必须经 rememberAppFocusIndicationForShape 按 shape 推导焦点环并启用按压覆盖层",
+            "FilterToggleChip 焦点环按 shape 推导且只画焦点环，按压覆盖层经共享 AppPressIndication 只铺在芯片视觉盒内",
             code.contains("rememberAppFocusIndication(") &&
                 code.contains("appFocusCornerRadiusFor(shape)") &&
-                code.contains("drawPressOverlay = true"),
+                code.contains("drawPressOverlay = false") &&
+                code.contains("rememberAppPressIndication(cornerRadius = cornerRadius)") &&
+                code.contains("indication = pressIndication"),
         )
         assertTrue(
             "FilterToggleChip 必须经 LocalIndication 向 toggleable 提供统一焦点环并保持 Switch 语义",

@@ -94,7 +94,6 @@ internal fun TvCard(
                     contentColor = resolvedContent,
                     focusedContainerColor = resolvedContainer,
                     focusedContentColor = resolvedContent,
-                    pressedContainerColor = palette.surfaceSunken,
                     pressedContentColor = resolvedContent,
                 ),
                 scale = CardDefaults.scale(focusedScale = policy.focusedScale),

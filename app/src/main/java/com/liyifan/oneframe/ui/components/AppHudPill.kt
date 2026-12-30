@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（ExperimentalFoundationApi、background、border、BorderStroke、combinedClickable、hoverable、interaction.MutableInteractionSource、collectIsPressedAsState、layout.Arrangement/Row/heightIn/widthIn/padding/size）、animation.core.animateFloatAsState、Material3（Icon、Text）、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Shape/graphicsLayer、graphics.vector.ImageVector、semantics.Role/contentDescription/semantics）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppTextStyles、Motion、Spacing、appDesignPalette、rememberAppFocusIndication、tabular）与同包（LocalAppHaptics、HapticTier、rememberHintVisibilityState、ProvideHintLongPressTimeout、HintBubblePopup、hideHintOnPointerMove）
 [OUTPUT]: 导出 AppHudPill(text, hint, onClick, modifier, icon) 播放器 HUD 胶囊（surface 底 + 1dp borderHairline + radiusPill、label 等宽数字、48dp 触觉热区、点击取消锁定、长按 400ms 弹 AppHintBubble 并给一次 TAP 轻触觉、悬停 500ms 弹气泡，长按后松手不触发点击、移动超过触摸容差隐藏气泡、hint 同时作为 contentDescription）
-[POS]: ui/components 的播放器 HUD 胶囊唯一实现。用于锁定倍速等可点击取消的常驻胶囊提示；不投影、无 ripple，点击触发 TAP 触觉，焦点环为圆形，视觉尺寸紧凑而非 HUD 瞬时浮层。
+[POS]: ui/components 的播放器 HUD 胶囊唯一实现。用于锁定倍速等可点击取消的常驻胶囊提示；不投影、无 ripple，点击触发 TAP 触觉，焦点环为圆形，按压覆盖层经 rememberAppPressIndication 只铺在胶囊视觉盒内，视觉尺寸紧凑而非 HUD 瞬时浮层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -37,12 +38,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppPressIndication
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
+import com.liyifan.oneframe.ui.theme.rememberAppPressIndication
 import com.liyifan.oneframe.ui.theme.tabular
 
 private const val PRESSED_SCALE: Float = 0.98f
@@ -51,11 +54,17 @@ private const val PRESSED_SCALE: Float = 0.98f
 private fun AppHudPillVisual(
     text: String,
     icon: ImageVector?,
+    interactionSource: MutableInteractionSource,
+    pressIndication: AppPressIndication,
 ) {
     val palette = appDesignPalette
     Row(
         modifier = Modifier
             .clip(AppRadii.pill)
+            .indication(
+                interactionSource = interactionSource,
+                indication = pressIndication,
+            )
             .background(palette.surface, AppRadii.pill)
             .border(
                 BorderStroke(AppComponentTokens.HairlineWidth, palette.borderHairline),
@@ -104,8 +113,9 @@ fun AppHudPill(
     )
     val focusIndication = rememberAppFocusIndication(
         cornerRadius = AppComponentTokens.IconButtonCornerRadius,
-        drawPressOverlay = true,
+        drawPressOverlay = false,
     )
+    val pressIndication = rememberAppPressIndication(cornerRadius = AppComponentTokens.IconButtonCornerRadius)
     ProvideHintLongPressTimeout {
         Row(
             modifier = modifier
@@ -135,7 +145,12 @@ fun AppHudPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            AppHudPillVisual(text = text, icon = icon)
+            AppHudPillVisual(
+                text = text,
+                icon = icon,
+                interactionSource = interactionSource,
+                pressIndication = pressIndication,
+            )
             if (hintState.visible && hint.isNotBlank()) {
                 HintBubblePopup(text = hint)
             }
