@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Kotlin 标准库 kotlin.math.roundToInt 与 Media3 androidx.media3.common.PlaybackParameters
-[OUTPUT]: 导出 PlaybackSpeedPolicy（倍速预设、快捷档位 QUICK_PRESETS、刻度尺主刻度与强震整档 RULER_MAJOR_SPEEDS、范围夹取、0.05x 微调与吸附 snapToFineStep、预设磁吸、长按临时倍速、格式化 format 与面板显示 formatDisplay、playbackParameters 纯函数）
+[OUTPUT]: 导出 PlaybackSpeedPolicy（倍速预设、快捷档位 QUICK_PRESETS、刻度尺主刻度与强震整档 RULER_MAJOR_SPEEDS、刻度尺次刻度步长 RULER_MINOR_TICK_STEP 0.25、范围夹取、0.05x 微调与吸附 snapToFineStep、预设磁吸、长按临时倍速、格式化 format 与面板显示 formatDisplay、playbackParameters 纯函数）
 [POS]: domain 层的播放速度规则。PlayerScreen、播放设置面板的速度分区、长按 2x 手势、播放引擎与设置持久化共用它；playbackParameters 统一按保持音高开关生成 Media3 播放参数。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -26,6 +26,8 @@ object PlaybackSpeedPolicy {
     const val MIN_SPEED: Float = 0.25f
     const val MAX_SPEED: Float = 4f
     const val FINE_STEP: Float = 0.05f
+    /** 倍速刻度尺次刻度步长：按 0.25× 抽稀，仅决定绘制密度，不改 0.05× 吸附精度与强震档位。 */
+    const val RULER_MINOR_TICK_STEP: Float = 0.25f
     const val LONG_PRESS_SPEED: Float = 2f
     const val PRESET_SNAP_THRESHOLD: Float = 0.02f
 

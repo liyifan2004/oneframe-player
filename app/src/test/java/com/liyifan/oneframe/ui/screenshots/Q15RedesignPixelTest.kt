@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、android.graphics.BitmapFactory；读取 app/src/test/screenshots 下 Q15RedesignScreenshotTest 产出的 q15_g38、q15_g39 与 q15_g40 系列 PNG；依赖 domain（AppAccentId、AppThemeMode）与 ui.theme（appDesignPalette）
-[OUTPUT]: 导出 Q15RedesignPixelTest（Q15 像素实测门禁：浅深两套已选区间填充左缘等于刻度原点 44dp（88px ±1px）、圆形标签 1dp textTertiary 圆环像素对比度 ≥3:1、睡眠定时与倍速面板头部无 1dp 分隔线，6 个用例）
-[POS]: test/ui/screenshots 的 Q15 返工像素门禁。q15_* 截图由 recordRoborazziDebug 产出并由 verifyRoborazziDebug 防回归；本测试在普通单测中直接量取修改后截图的关键像素，锁定已选区间几何、圆环对比度与分隔线移除。
+[OUTPUT]: 导出 Q15RedesignPixelTest（Q15 像素实测门禁：浅深两套已选区间填充左缘等于刻度原点 44dp（88px ±1px）、圆形标签 1dp textTertiary 圆环像素对比度 ≥3:1、睡眠定时与倍速面板头部无 1dp 分隔线、倍速面板与刻度尺组件截图次刻度 0.25× 抽稀（16 根刻度 / 8 根次刻度、pitch 20.8dp 或 18.1dp ≥8dp、无 0.05× 残余刻度、次刻度核心线宽 2–3px / 主刻度 4–5px、主刻度较次刻度底端长 16–17px ≈8dp、游标中心 148.0dp 不变），8 个用例）
+[POS]: test/ui/screenshots 的 Q15 像素门禁。q15_* 截图由 recordRoborazziDebug 产出并由 verifyRoborazziDebug 防回归；本测试在普通单测中直接量取修改后截图的关键像素，锁定已选区间几何、圆环对比度、分隔线移除与倍速次刻度抽稀后的相对边界。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppThemeMode
 import com.liyifan.oneframe.ui.theme.appDesignPalette
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +25,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -61,6 +64,198 @@ class Q15RedesignPixelTest {
             assertNoHeaderDivider(theme, "q15_g39_speed_mid_${theme}_w400dp.png")
         }
     }
+
+    @Test
+    fun speed_ruler_minor_ticks_are_thinned_to_quarter_step_light_and_dark() {
+        listOf("light", "dark").forEach { theme ->
+            assertSpeedRulerThinned(
+                theme = theme,
+                fileName = "q15_g39_speed_mid_${theme}_w400dp.png",
+                expectedOriginPx = 88f,
+                expectedUsablePx = 624f,
+            )
+        }
+    }
+
+    @Test
+    fun ruler_component_speed_minor_ticks_are_thinned_to_quarter_step_light_and_dark() {
+        listOf("light", "dark").forEach { theme ->
+            assertSpeedRulerThinned(
+                theme = theme,
+                fileName = "q15_g40_ruler_speed_mid_${theme}_w400dp.png",
+                expectedOriginPx = 88f,
+                expectedUsablePx = 544f,
+            )
+        }
+    }
+
+    /**
+     * 从真实截图量取倍速刻度尺：16 根刻度（8 次 + 8 主，1.5× 主刻度被游标覆盖）、
+     * pitch ≥ 8dp 且等于 0.25× 网格、0.05× 残余刻度不存在、次/主刻度线宽与高度差、游标位置。
+     */
+    private fun assertSpeedRulerThinned(
+        theme: String,
+        fileName: String,
+        expectedOriginPx: Float,
+        expectedUsablePx: Float,
+    ) {
+        val image = image(fileName)
+        val palette = appDesignPalette(
+            mode = if (theme == "light") AppThemeMode.LIGHT else AppThemeMode.DARK,
+            accent = AppAccentId.AMBER,
+        )
+        val surface = palette.surface.toRgb()
+        val selection = palette.accentSoft.toRgb()
+        val tick = palette.textTertiary.toRgb()
+        val accent = palette.accent.toRgb()
+        val density = 2f
+        // 已选区间带（accentSoft）定位刻度中心：带高 28dp，中心与刻度区中心重合。
+        val bandRows = (0 until image.height).filter { y ->
+            (0 until image.width).count { x -> image.near(image.rgb(x, y), selection, tolerance = 6) } > 20
+        }
+        assertTrue("$fileName 未找到 accentSoft 已选区间带", bandRows.isNotEmpty())
+        val centerY = (bandRows.first() + bandRows.last()) / 2
+        val selectionXs = (0 until image.width).filter { x ->
+            image.near(image.rgb(x, centerY), selection, tolerance = 6)
+        }
+        val selectionLeft = selectionXs.first()
+        val selectionRight = selectionXs.last()
+        fun backgroundAt(x: Int): IntArray = if (x in selectionLeft - 2..selectionRight + 2) selection else surface
+        fun isInk(pixel: IntArray, x: Int): Boolean =
+            colorDistance(pixel, tick) < colorDistance(pixel, backgroundAt(x)) || image.near(pixel, accent, tolerance = 12)
+        fun isAccent(pixel: IntArray): Boolean = image.near(pixel, accent, tolerance = 8)
+
+        val rowBothTicks = centerY - 12
+        val rowMajorOnly = centerY + 12
+        fun runsAt(rowY: Int): List<IntRange> {
+            val runs = mutableListOf<IntRange>()
+            var x = 60
+            val maxX = image.width - 20
+            while (x < maxX) {
+                if (isInk(image.rgb(x, rowY), x)) {
+                    val start = x
+                    while (x < maxX && isInk(image.rgb(x, rowY), x)) x++
+                    runs.add(start..(x - 1))
+                } else {
+                    x++
+                }
+            }
+            return runs
+        }
+        val allRuns = runsAt(rowBothTicks)
+        val majorRuns = runsAt(rowMajorOnly)
+        val majorCenters = majorRuns.map { (it.first + it.last) / 2f }
+        val minorRuns = allRuns.filter { run ->
+            val center = (run.first + run.last) / 2f
+            majorCenters.none { majorCenter -> abs(center - majorCenter) <= 4f }
+        }
+        assertEquals("$fileName 总刻度应为 16 根（8 次 + 8 主）", 16, allRuns.size)
+        assertEquals("$fileName 次刻度应为 8 根（每 0.5× 主刻度区间 1 根）", 8, minorRuns.size)
+        assertEquals("$fileName 主刻度应为 8 根", 8, majorRuns.size)
+
+        // 相邻刻度中心距 = 0.25× / 3.75× × 可用宽；面板 312dp → 20.8dp，组件 272dp → 18.13dp。
+        val expectedPitchPx = expectedUsablePx * 0.25f / 3.75f
+        val expectedPitchDp = expectedPitchPx / density
+        assertTrue("$fileName 期望次刻度 pitch 应 ≥8dp：$expectedPitchDp", expectedPitchDp >= 8f)
+        val centers = allRuns.map { (it.first + it.last) / 2f }.sorted()
+        centers.zipWithNext().forEachIndexed { index, (left, right) ->
+            val gapDp = (right - left) / density
+            assertTrue("$fileName 第 ${index + 1} 段刻度间距 $gapDp dp 应 ≥8dp", gapDp >= 8f)
+            assertEquals("$fileName 第 ${index + 1} 段刻度间距", expectedPitchDp, gapDp, 0.6f)
+            assertEquals(
+                "$fileName 第 ${index + 1} 段刻度间距应保持 0.25× 等距",
+                expectedPitchPx,
+                right - left,
+                1.2f,
+            )
+        }
+        centers.forEachIndexed { index, center ->
+            val expectedCenter = expectedOriginPx + expectedPitchPx * index
+            assertTrue(
+                "$fileName 第 ${index + 1} 根刻度中心应在 0.25× 网格 $expectedCenter px，实测 $center px",
+                abs(center - expectedCenter) <= 1.5f,
+            )
+        }
+        // 0.05× 旧刻度必须全部消失（跳过已被 0.25× 网格覆盖的位置与游标遮挡区域）。
+        val cursorXs = (0 until image.width).filter { x ->
+            (centerY - 40..centerY + 40).count { y -> isAccent(image.rgb(x, y)) } > 30
+        }
+        assertTrue("$fileName 未找到强调色游标", cursorXs.isNotEmpty())
+        val cursorLeft = cursorXs.first()
+        val cursorRight = cursorXs.last()
+        for (stepIndex in 1..74) {
+            if (stepIndex % 5 == 0) continue
+            val speed = 0.25f + stepIndex * 0.05f
+            val expectedX = expectedOriginPx + expectedUsablePx * ((speed - 0.25f) / 3.75f)
+            val probeX = expectedX.roundToInt()
+            if (probeX in cursorLeft - 3..cursorRight + 3) continue
+            for (x in (probeX - 1)..(probeX + 1)) {
+                if (x !in 0 until image.width) continue
+                assertFalse(
+                    "$fileName 旧 0.05× 刻度 $speed 不应再绘制（x=$x）",
+                    isInk(image.rgb(x, rowBothTicks), x),
+                )
+            }
+        }
+        // 线宽：次刻度核心 1dp≈2–3px，主刻度核心 2dp≈4–5px。
+        fun coreWidth(run: IntRange): Int = run.count { x -> isInk(image.rgb(x, rowBothTicks), x) }
+        val minorWidths = minorRuns.map(::coreWidth)
+        val majorWidths = majorRuns.map(::coreWidth)
+        minorWidths.forEach { width ->
+            assertTrue("$fileName 次刻度核心线宽 $width px 应为 2–3px（1dp 含抗锯齿）", width in 2..3)
+        }
+        majorWidths.forEach { width ->
+            assertTrue("$fileName 主刻度核心线宽 $width px 应为 4–5px（2dp 含抗锯齿）", width in 4..5)
+        }
+        // 高度与高度差：次刻度 10dp（20–22px，含圆头），主刻度 18dp（38–40px）；底端主刻度长 16–17px ≈ 8dp。
+        fun tickExtent(run: IntRange): Pair<Int, Int>? {
+            val x = run.maxByOrNull { candidate ->
+                colorDistance(image.rgb(candidate, rowBothTicks), backgroundAt(candidate))
+            } ?: return null
+            if ((centerY - 40..centerY + 40).count { y -> isAccent(image.rgb(x, y)) } > 30) return null
+            var top = -1
+            var bottom = -1
+            for (y in centerY - 60..centerY + 60) {
+                if (y !in 0 until image.height) continue
+                val pixel = image.rgb(x, y)
+                if (colorDistance(pixel, tick) < colorDistance(pixel, backgroundAt(x))) {
+                    if (top < 0) top = y
+                    bottom = y
+                }
+            }
+            return if (top >= 0) top to bottom else null
+        }
+        val minorExtents = minorRuns.map { tickExtent(it) }
+        minorExtents.forEach { extent ->
+            assertTrue("$fileName 次刻度高度应为 20–22px", extent != null && extent.second - extent.first + 1 in 20..22)
+        }
+        val minorBottom = minorExtents.filterNotNull().map { it.second }.average()
+        val minorTop = minorExtents.filterNotNull().map { it.first }.average()
+        val majorExtents = majorRuns.map { tickExtent(it) }
+        val measuredMajors = majorExtents.filterNotNull()
+        assertEquals("$fileName 主刻度中 7 根可见（1 根与游标重合）", 7, measuredMajors.size)
+        measuredMajors.forEach { extent ->
+            assertTrue("$fileName 主刻度高度应为 38–40px", extent.second - extent.first + 1 in 38..40)
+            val bottomDiff = extent.second - minorBottom
+            assertTrue("$fileName 主刻度底端应比次刻度长 16–17px（≈8dp）：$bottomDiff px", bottomDiff in 15f..18f)
+            assertTrue("$fileName 主刻度顶端应与次刻度基本齐平：${extent.first - minorTop}", abs(extent.first - minorTop) <= 1.5f)
+        }
+        // 游标位置不变：1.5× 处 cursor = 原点 + 可用宽 × (1.5−0.25)/3.75（面板 148.0dp）。
+        val expectedCursorPx = expectedOriginPx + expectedUsablePx * (1.25f / 3.75f)
+        val cursorCenterPx = (cursorLeft + cursorRight) / 2f
+        assertTrue(
+            "$fileName 游标中心应在 ${expectedCursorPx / density}dp，实测 ${cursorCenterPx / density}dp",
+            abs(cursorCenterPx - expectedCursorPx) <= 1.5f,
+        )
+        assertTrue("$fileName 游标核心宽应为 3–5px（2dp 含抗锯齿）", cursorRight - cursorLeft + 1 in 3..5)
+        val cursorExtent = (centerY - 50..centerY + 50).count { y ->
+            isAccent(image.rgb(cursorLeft + (cursorRight - cursorLeft) / 2, y))
+        }
+        assertTrue("$fileName 游标高度应约 36dp：$cursorExtent px", cursorExtent in 68..78)
+    }
+
+    private fun colorDistance(first: IntArray, second: IntArray): Int =
+        abs(first[0] - second[0]) + abs(first[1] - second[1]) + abs(first[2] - second[2])
 
     private fun assertSelectionStartsAtTickOrigin(theme: String, fileName: String) {
         val image = image(fileName)

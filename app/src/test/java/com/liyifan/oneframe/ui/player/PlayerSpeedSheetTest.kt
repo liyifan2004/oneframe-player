@@ -325,6 +325,12 @@ class PlayerSpeedSheetTest {
                 speedSheetSource.contains("PlaybackSpeedPolicy.snapToFineStep("),
         )
         assertTrue(
+            "倍速次刻度必须按 0.25× 抽稀且不改 0.05× 吸附步长",
+            speedSheetSource.contains("minorTickStep = PlaybackSpeedPolicy.RULER_MINOR_TICK_STEP") &&
+                speedSheetSource.contains("step = PlaybackSpeedPolicy.FINE_STEP") &&
+                !speedSheetSource.contains("minorTickStep = PlaybackSpeedPolicy.FINE_STEP"),
+        )
+        assertTrue(
             "倍速面板不得保留胶囊堆、加减按钮与旧滑杆",
             !speedSheetSource.contains("ChoiceChip") &&
                 !speedSheetSource.contains("AppSlider(") &&

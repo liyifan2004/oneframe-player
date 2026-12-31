@@ -283,6 +283,7 @@ class PlayerEleventhRoundStructureTest {
                 speedPanel.contains("PlaybackSpeedPolicy.MIN_SPEED..PlaybackSpeedPolicy.MAX_SPEED") &&
                 speedPanel.contains("PlaybackSpeedPolicy.FINE_STEP") &&
                 speedPanel.contains("PlaybackSpeedPolicy.RULER_MAJOR_SPEEDS") &&
+                speedPanel.contains("minorTickStep = PlaybackSpeedPolicy.RULER_MINOR_TICK_STEP") &&
                 speedPanel.contains("PlaybackSpeedPolicy.snapToFineStep(") &&
                 speedPanel.contains("selectSpeed(value, commit = false)") &&
                 speedPanel.contains("onValueChangeFinished = { selectSpeed(draftSpeed, commit = true) }"),

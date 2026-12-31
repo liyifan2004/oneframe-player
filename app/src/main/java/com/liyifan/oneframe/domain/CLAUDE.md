@@ -60,7 +60,7 @@ members:
   PlaybackResumePolicy.kt: 续播起点、进度落盘阈值与立即落盘准入规则
   PlaybackSharePolicy.kt: 播放时间点分享文本构建规则；正文、主题、回退标题与未知时长经 UserFacingText 读取资源
   PlaybackShufflePolicy.kt: 播放队列洗牌与原始索引恢复规则
-  PlaybackSpeedPolicy.kt: 倍速范围、步进、预设与格式化规则；刻度尺主刻度与强震整档 RULER_MAJOR_SPEEDS=0.5 的倍数 0.5–4.0
+  PlaybackSpeedPolicy.kt: 倍速范围、步进、预设与格式化规则；刻度尺主刻度与强震整档 RULER_MAJOR_SPEEDS=0.5 的倍数 0.5–4.0，刻度尺次刻度步长 RULER_MINOR_TICK_STEP=0.25（仅绘制密度，0.05 吸附不变）
   PlaybackTrackPolicy.kt: 轨道标签、语言偏好匹配、排序与 id 解析规则（常见语言码与 ISO 别名归一含 zh/en/ja/ko/fr/de/es/ru/pt/it，首选语言本地化标签覆盖同一集合；标签经 UserFacingText 读取 player_language_*/player_channel_* 等资源，LEGACY_LANGUAGE_NAMES 仅保留旧存储标签前缀解析）
   PlaybackTransportPolicy.kt: 网络 URI 判定与播放超时/重试/缓冲阈值常量
   PlayerControlMath.kt: 双击区域、长按重复、手势进度、磁吸与亮度音量计算

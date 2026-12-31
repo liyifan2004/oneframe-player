@@ -280,7 +280,7 @@ class Q15RedesignScreenshotTest {
     private fun speedRulerOptions(): AppRulerOptions = AppRulerOptions(
         valueRange = PlaybackSpeedPolicy.MIN_SPEED..PlaybackSpeedPolicy.MAX_SPEED,
         step = PlaybackSpeedPolicy.FINE_STEP,
-        minorTickStep = PlaybackSpeedPolicy.FINE_STEP,
+        minorTickStep = PlaybackSpeedPolicy.RULER_MINOR_TICK_STEP,
         majorTicks = PlaybackSpeedPolicy.RULER_MAJOR_SPEEDS.map { speed ->
             val label = PlaybackSpeedPolicy.formatDisplay(speed)
             AppRulerMajorTick(value = speed, label = label, contentDescription = label)
