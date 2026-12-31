@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、AndroidX Activity（BackEventCompat、ComponentActivity）、Compose（foundation background/Box/fillMaxSize、runtime CompositionLocalProvider/LaunchedEffect/collectAsState/mutableStateOf、ui Modifier）、navigation.compose（NavHost、rememberNavController、composable）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、domain（AppAppearance、AppThemeMode、AppAccentId、MediaType）、data（AppSettingsRepository、ThumbnailStore、MediaRepository、ImportedFolderEntity、TagEntity、MediaTagCrossRef）、testing（DebugVariantComposeUiRule、makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、cancelAndJoinScope、cancelViewModelScopeAndJoin）、ui.settings（LocalAppSettingsRepository、SettingsRoute、SettingsPage、SettingsPageRequest）、ui.components（AppTopBar、LocalThumbnailStore）、ui.search（SearchRoute、SearchViewModel、SearchHistoryStore、SearchSessionStore、SearchSession）、ui.navigation.PageTransitions、ui.theme（Motion、appDesignPalette）与 NoThumbnailStore
+[INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、AndroidX Activity（BackEventCompat、ComponentActivity）、Compose（foundation background/Box/fillMaxSize、runtime CompositionLocalProvider/LaunchedEffect/collectAsState/mutableStateOf、ui Modifier）、navigation.compose（NavHost、rememberNavController、composable）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、domain（AppAppearance、AppThemeMode、AppAccentId、MediaType）、data（AppSettingsRepository、ThumbnailStore、MediaRepository、ImportedFolderEntity、TagEntity、MediaTagCrossRef）、testing（DebugVariantComposeUiRule、makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、cancelAndJoinScope、cancelViewModelScopeAndJoin）、ui.settings（LocalAppSettingsRepository、LocalSettingsVersionName、SettingsRoute、SettingsPage、SettingsPageRequest）、ui.components（AppTopBar、LocalThumbnailStore）、ui.search（SearchRoute、SearchViewModel、SearchHistoryStore、SearchSessionStore、SearchSession）、ui.navigation.PageTransitions、ui.theme（Motion、appDesignPalette）与 NoThumbnailStore
 [OUTPUT]: 导出 Q12RedesignScreenshotTest（G-34 侧滑返回跟手验收证据：设置七个类别页返回手势中段浅/深 14 张、外观页返回逐帧（静止/p025/p050/p075/完成概览）浅/深 10 张、搜索页 NavHost 预测式返回中段浅/深 2 张，共 26 张 q12_* PNG 到 app/src/test/screenshots）
-[POS]: test/ui/screenshots 的 Q12 侧滑返回跟手批次（G-34）Roborazzi 验收证据测试。经 ComponentActivity.onBackPressedDispatcher 派发真实 BackEventCompat 开始/进度/取消/完成事件驱动 SettingsRoute 与 NavHost 的预测式返回，渲染真实 SettingsRoute 与 SearchRoute；仅在 Roborazzi record/verify/compare 任务下执行，普通单测经 RuleChain 前置假设跳过。
+[POS]: test/ui/screenshots 的 Q12 侧滑返回跟手批次（G-34）Roborazzi 验收证据测试。经 ComponentActivity.onBackPressedDispatcher 派发真实 BackEventCompat 开始/进度/取消/完成事件驱动 SettingsRoute 与 NavHost 的预测式返回，渲染真实 SettingsRoute 与 SearchRoute；SettingsRoute 经 LocalSettingsVersionName 固定概览版本号为 SCREENSHOT_CURRENT_VERSION_NAME，手势跟手阶段关闭 Compose 自动时钟并推进固定帧数后截图；仅在 Roborazzi record/verify/compare 任务下执行，普通单测经 RuleChain 前置假设跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -60,6 +60,7 @@ import com.liyifan.oneframe.ui.search.SearchSession
 import com.liyifan.oneframe.ui.search.SearchSessionStore
 import com.liyifan.oneframe.ui.search.SearchViewModel
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
+import com.liyifan.oneframe.ui.settings.LocalSettingsVersionName
 import com.liyifan.oneframe.ui.settings.SettingsPage
 import com.liyifan.oneframe.ui.settings.SettingsPageRequest
 import com.liyifan.oneframe.ui.settings.SettingsRoute
@@ -152,6 +153,7 @@ class Q12RedesignScreenshotTest {
             CompositionLocalProvider(
                 LocalAppSettingsRepository provides repository,
                 LocalThumbnailStore provides thumbnailStore,
+                LocalSettingsVersionName provides SCREENSHOT_CURRENT_VERSION_NAME,
             ) {
                 OneFrameTheme(appearance = appearance) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -169,6 +171,7 @@ class Q12RedesignScreenshotTest {
             dispatchBackStarted()
             dispatchBackProgress(0.5f)
             captureLightAndDark("q12_settings_${slug}_back_p050", appearanceSetter = { appearance = it })
+            resumeAutoAdvance()
             composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
             composeRule.mainClock.advanceTimeBy(1_000)
             composeRule.waitForIdle()
@@ -186,6 +189,7 @@ class Q12RedesignScreenshotTest {
             CompositionLocalProvider(
                 LocalAppSettingsRepository provides repository,
                 LocalThumbnailStore provides thumbnailStore,
+                LocalSettingsVersionName provides SCREENSHOT_CURRENT_VERSION_NAME,
             ) {
                 OneFrameTheme(appearance = appearance) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -205,6 +209,7 @@ class Q12RedesignScreenshotTest {
             dispatchBackProgress(progress)
             captureLightAndDark("q12_settings_appearance_back_$label", appearanceSetter = { appearance = it })
         }
+        resumeAutoAdvance()
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.waitForIdle()
@@ -226,6 +231,7 @@ class Q12RedesignScreenshotTest {
         dispatchBackStarted()
         dispatchBackProgress(0.5f)
         captureLightAndDark("q12_search_back_p050", appearanceSetter = { appearance = it })
+        resumeAutoAdvance()
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
         composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.waitForIdle()
@@ -314,12 +320,13 @@ class Q12RedesignScreenshotTest {
     }
 
     private fun dispatchBackStarted() {
+        composeRule.mainClock.autoAdvance = false
         composeRule.runOnUiThread {
             composeRule.activity.onBackPressedDispatcher.dispatchOnBackStarted(
                 BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT),
             )
         }
-        composeRule.waitForIdle()
+        advanceGestureFrames()
     }
 
     private fun dispatchBackProgress(progress: Float) {
@@ -328,8 +335,19 @@ class Q12RedesignScreenshotTest {
                 BackEventCompat(240f, 1200f, progress, BackEventCompat.EDGE_LEFT),
             )
         }
-        composeRule.waitForIdle()
-        composeRule.mainClock.advanceTimeByFrame()
+        advanceGestureFrames()
+    }
+
+    /** 手势跟手阶段关闭自动时钟，只推进固定帧数，让 snapshotFlow 的 seekTo 与重组在确定的虚拟时刻落定。 */
+    private fun advanceGestureFrames() {
+        repeat(GESTURE_SETTLE_FRAMES) {
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.waitForIdle()
+        }
+    }
+
+    private fun resumeAutoAdvance() {
+        composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
     }
 
@@ -339,7 +357,7 @@ class Q12RedesignScreenshotTest {
     ) {
         composeRule.runOnUiThread { appearanceSetter(lightAppearance) }
         composeRule.waitForIdle()
-        composeRule.mainClock.advanceTimeBy(500)
+        composeRule.mainClock.advanceTimeBy(THEME_SETTLE_MS)
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(
             filePath = "${namePrefix}_light_w400dp.png",
@@ -347,7 +365,7 @@ class Q12RedesignScreenshotTest {
         )
         composeRule.runOnUiThread { appearanceSetter(darkAppearance) }
         composeRule.waitForIdle()
-        composeRule.mainClock.advanceTimeBy(500)
+        composeRule.mainClock.advanceTimeBy(THEME_SETTLE_MS)
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(
             filePath = "${namePrefix}_dark_w400dp.png",
@@ -425,6 +443,8 @@ class Q12RedesignScreenshotTest {
 
     private companion object {
         const val CLEANUP_TIMEOUT_MS: Long = 5_000L
+        const val GESTURE_SETTLE_FRAMES: Int = 2
+        const val THEME_SETTLE_MS: Long = 500L
 
         val ROBORAZZI_TASK_PROPERTIES: List<String> = listOf(
             "roborazzi.test.record",
