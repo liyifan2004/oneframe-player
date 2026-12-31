@@ -175,9 +175,9 @@ class Q3PlayerCompactTest {
             orientation = PlayerChromeOrientation.Landscape,
             layoutWidthDp = 800f,
         )
-        assertEquals("横屏顶部 = 48 + 8 + 24", 80f, landscape.top.value, 0.001f)
+        assertEquals("横屏顶部单行 = 返回 + 标题路径 + 按钮同处 48dp", 48f, landscape.top.value, 0.001f)
         assertEquals("横屏底部 = 进度槽 48 + 时间工具同行 48", 96f, landscape.bottom.value, 0.001f)
-        assertEquals("横屏合计 176dp", 176f, landscape.total.value, 0.001f)
+        assertEquals("横屏合计 144dp", 144f, landscape.total.value, 0.001f)
         assertTrue("横屏比例仍 ≤ 55%", landscape.total.value / 400f <= 0.55f + 0.0001f)
 
         val portrait = resolvePlayerCalloutHeights(
@@ -256,10 +256,12 @@ class Q3PlayerCompactTest {
             }
         }
         composeRule.waitForIdle()
-        val title = composeRule.onNodeWithText("深潜第一集").assertExists().getUnclippedBoundsInRoot()
-        val path = composeRule.onNodeWithText("电影收藏/第 1 季/深潜第一集.mp4")
-            .assertExists()
-            .getUnclippedBoundsInRoot()
+        assertLandscapeTopRowGeometry(titleText = "深潜第一集", pathText = "电影收藏/第 1 季/深潜第一集.mp4")
+    }
+
+    private fun assertLandscapeTopRowGeometry(titleText: String, pathText: String) {
+        val title = composeRule.onNodeWithText(titleText).assertExists().getUnclippedBoundsInRoot()
+        val path = composeRule.onNodeWithText(pathText).assertExists().getUnclippedBoundsInRoot()
         val titleCenterY = (title.top.value + title.bottom.value) / 2f
         val pathCenterY = (path.top.value + path.bottom.value) / 2f
         assertTrue(
@@ -271,8 +273,49 @@ class Q3PlayerCompactTest {
             .assertExists()
             .getUnclippedBoundsInRoot()
         assertTrue(
-            "横屏 A2 标题容器单行高度应 ≤32dp：$container",
+            "横屏标题容器单行高度应 ≤32dp：$container",
             (container.bottom - container.top).value <= 32f,
+        )
+        val row = composeRule.onNodeWithTag(PLAYER_CHROME_TOP_ACTIONS_TAG)
+            .assertExists()
+            .getUnclippedBoundsInRoot()
+        assertEquals("横屏顶部整行高度固定 48dp", 48f, (row.bottom - row.top).value, 0.5f)
+        val back = composeRule.onNodeWithContentDescription(context.getString(R.string.player_back))
+            .assertExists()
+            .getUnclippedBoundsInRoot()
+        val actionBounds = listOf(
+            context.getString(R.string.player_exit_fullscreen),
+            context.getString(R.string.player_player_settings),
+        ).map { label ->
+            composeRule.onNodeWithContentDescription(label)
+                .assertExists()
+                .getUnclippedBoundsInRoot()
+        }
+        val rowCenterY = (row.top.value + row.bottom.value) / 2f
+        (listOf(back, title, path, container) + actionBounds).forEach { bound ->
+            val centerY = (bound.top.value + bound.bottom.value) / 2f
+            assertTrue(
+                "横屏返回/标题/路径/按钮必须同一行居中对齐：centerY=$centerY rowCenterY=$rowCenterY",
+                abs(centerY - rowCenterY) <= 1f,
+            )
+            assertTrue(
+                "横屏顶部元素必须落在 48dp 行内：bound=$bound row=$row",
+                bound.top.value >= row.top.value - 1f && bound.bottom.value <= row.bottom.value + 1f,
+            )
+        }
+        val firstActionLeft = actionBounds.minOf { it.left.value }
+        assertTrue(
+            "返回按钮在左、标题紧跟其右且不重叠：back=$back container=$container",
+            container.left.value >= back.right.value - 0.5f,
+        )
+        assertTrue(
+            "标题/路径容器右缘与右侧按钮组保持不重叠：container=$container actionsLeft=$firstActionLeft",
+            container.right.value <= firstActionLeft + 0.5f,
+        )
+        assertTrue(
+            "右侧按钮组靠右且最右缘落在内容盒右缘：lastAction=${actionBounds.last()}",
+            actionBounds.last().right.value <= row.right.value + 0.5f &&
+                actionBounds.zipWithNext().all { (first, second) -> second.left.value >= first.right.value },
         )
     }
 

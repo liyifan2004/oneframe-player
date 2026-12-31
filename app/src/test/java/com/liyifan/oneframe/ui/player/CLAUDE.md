@@ -73,6 +73,7 @@ members:
   PlayerGestureFixRegressionTest.kt: 手势与播放页缺陷修复回归测试（离开位移相位单次播报、手势位移绕过旧 HUD 与位移 HUD 无 liveRegion 源码门禁、媒体条目变化重置引擎解除锁定、锁定期间保持音高沿用实际倍速、锁定完成相位圆环可见性、窗口尺寸变化重跑方向效果源码门禁，6 个用例）
   PlayerSpeedGuideOverlayTest.kt: 临时倍速引导浮层 Robolectric + Compose UI 测试（不可见不渲染、可见后显示资源文案并在约 2 秒后隐藏、firstTime 停留约 3 秒、系统动画时长缩放为 0 时禁用箭头微动画，4 个用例）
   PlayerSpeedLockRingTest.kt: 下划锁定圆环 Robolectric + Compose UI 测试（progress 为 0 或不可见时不存在、未锁定显示「继续下划」并暴露 progressBarRangeInfo、progress 变化更新圆环语义、locked 填满并在 600ms 停留后淡出、圆环固定于 48dp 槽位且不随手指坐标移动、PlayerGestureLockRingHost 锁定完成相位保留闭合展示且锚点不变、栈内提示行显隐切换不推动圆环、锁定圆环槽水平居中于顶部锚点栈、shouldShowLockContinueHint 纯规则，9 个用例）
+  Q11PlayerPolishTest.kt: Q11 播放器打磨批次（G-30–G-33）纯规则、Robolectric + Compose 测距与源码门禁（G-30 SeekUndoRecorder 逐秒位移/双击累加/拖动起点与结束回调、shouldOfferSeekUndo、4 秒自动消失窗口、resolveSeekUndoBottomOffsetPx 与撤销入口点击/超时/常驻细条及展开底栏 8dp 间隙边界；G-31 PlayerTopBarVisibilityHost 顶部整层高度向上滑出并与底部向下位移对称源码门禁；G-32 顶部/底部遮罩 4 色标近线性梯度与标题路径/底部按钮无阴影源码门禁；G-33 横屏单行顶部常规与超长标题 62% 上限、路径省略且不与按钮重叠，7 个用例）
   PlayerTitleTextPolicyTest.kt: 播放页标题与副标题纯规则测试（文件名去扩展名、已导入文件夹名加相对路径、根目录文件显示 A/c.mp4、文件夹名缺失或空白退回仅相对路径且根目录不重复显示文件名、无扩展名保留原名与外部媒体回退 URI 所在目录，5 个用例）
   StepSeekPlaybackControllerTest.kt: 逐秒位移播放控制器单元测试（播放中进入暂停并松手恢复、进入前已暂停保持暂停、缓冲中 playWhenReady 仍暂停并恢复、未进入或多调用幂等退出，4 个用例）
   gesture/CLAUDE.md: 手势引擎单元测试子包（事件驱动封装、区域/点击/累加/逐秒位移/倍速/锁定/拖动/开关重置与纯计算测试）
@@ -88,7 +89,7 @@ members:
   PlayerChromePolishTest.kt: 播放器 chrome 修正结构门禁（进度条轨道铺满内容盒无额外内缩、常驻细条无衬底无描边无端帽且 2dp 槽位贴底、视频底部导航栏 inset 随展开分数收放、激活态只用 accent 颜色无底色块描边、底栏五按钮使用遮罩专用 OverlayControlPressed 与统一 40dp 视觉框、展开态槽位恒为 48dp，7 个用例）
   VolumeSheetVisibilityTest.kt: 音量面板可见性 Robolectric + Compose UI 测试（首屏可见均衡器标题与开关、>100% 时可见软件增益标识，2 个用例）
   PlayerRegressionsA1ToA4Test.kt: A1–A4 播放器回归 Robolectric + Compose 与纯规则门禁（竖屏 320/360/400dp × 1.0/1.5/2.0 字号底栏工具行恒为单行且音量仅图标、顶栏标题固定在 A1 下方不随呼出分数移动或缩放、锁定图标 16dp 光学尺寸、进度条轨道横跨内容盒无额外内缩，4 个用例）
-  Q3PlayerCompactTest.kt: Q3 播放器紧凑化批次（G-05–G-08）纯规则、Robolectric + Compose 渲染测距与源码门禁（shouldInlineTimeAndTools 阈值矩阵、400dp 竖屏时间与工具同行且工具未缩放、resolvePlayerCalloutHeights 横 176dp/竖 280dp 预算、seekBarTrackCenterY 横屏 36dp 与默认 28dp、横屏 TopBarOverlay 单行标题与容器高度 ≤32dp、PlayerGestureFeedbackLayer 仅消费顶部 inset 且左侧 40dp cutout 下锁定圆环槽居中（倍速信息已迁至进度条气泡）、播放设置滚动区顶部让位与首项播放速度可见，8 个用例）
+  Q3PlayerCompactTest.kt: Q3 播放器紧凑化批次（G-05–G-08）纯规则、Robolectric + Compose 渲染测距与源码门禁（shouldInlineTimeAndTools 阈值矩阵、400dp 竖屏时间与工具同行且工具未缩放、resolvePlayerCalloutHeights 横 144dp/竖 280dp 预算、seekBarTrackCenterY 横屏 36dp 与默认 28dp、横屏 TopBarOverlay 单行标题与 48dp 整行内返回/标题路径/按钮同行居中且不重叠、PlayerGestureFeedbackLayer 仅消费顶部 inset 且左侧 40dp cutout 下锁定圆环槽居中（倍速信息已迁至进度条气泡）、播放设置滚动区顶部让位与首项播放速度可见，8 个用例）
   Q4PlayerGestureHudTest.kt: Q4 手势气泡与系统栏批次（G-09、G-10）纯规则、Robolectric + Compose 渲染测距与源码门禁（底部层显隐矩阵、手势气泡解析与手势进行中规则、系统栏隐藏矩阵与长按不呼出、气泡在常驻收起细条/展开进度条/临时细条/RTL 下对齐当前进度位置且底边位于轨道顶上方 8dp、收起态拖动时间气泡不出屏、布局与手势宿主接线，10 个用例）
   Q8GestureBubbleTest.kt: Q8 反馈批次（G-22）源码与对比度门禁（手势信息气泡取主题强调色实心背景 appDesignPalette.accent + onAccent 前景并沿用 AppRadii.pill，不得回退 scrimStrong/OverlayTextPrimary，3 模式 × 3 强调色 onAccent/accent 对比 ≥4.5:1；G-09 进度位置对齐与 8dp 间距、G-10 系统栏隐藏规则源码不回退，3 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

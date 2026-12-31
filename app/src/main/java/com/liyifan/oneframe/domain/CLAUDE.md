@@ -2,7 +2,7 @@ module: domain/
 level: L2
 parent: ../CLAUDE.md
 members:
-  InteractionTiming.kt: 交互停留、重试与轮询时序纯常量真相源（步长键长按 350ms 延迟/150ms 间隔、HUD 停留 1100ms、控制层自动隐藏 5000ms、更新提示横幅无操作自动收起 5000ms、锁层隐藏 3000ms、弹层焦点归还等待 240ms、手势提示停留 4000ms、弹层初始焦点重试 120ms、轨道切换确认 1200ms、焦点重试 80ms、帧预览防抖 12ms、进度快照轮询 200ms、弹层退场轮询 16ms、重置手势引导内联提示停留 2000ms）
+  InteractionTiming.kt: 交互停留、重试与轮询时序纯常量真相源（步长键长按 350ms 延迟/150ms 间隔、HUD 停留 1100ms、控制层自动隐藏 5000ms、更新提示横幅无操作自动收起 5000ms、锁层隐藏 3000ms、弹层焦点归还等待 240ms、手势提示停留 4000ms、播放页手势撤销入口停留 4000ms、弹层初始焦点重试 120ms、轨道切换确认 1200ms、焦点重试 80ms、帧预览防抖 12ms、进度快照轮询 200ms、弹层退场轮询 16ms、重置手势引导内联提示停留 2000ms）
   UserFacingStrings.kt: 领域层用户文案注入点（DomainStringKey/DomainPluralKey 资源键与 resourceName、UserFacingStrings 接口、UserFacingText.install/resetForTest/string/plural；未注入返回键名占位，由 data.AndroidUserFacingStrings 注入当前语言资源实现与测试注入中文资源）
   AbRepeatPolicy.kt: A-B 循环点校验、循环触发与显示格式化纯规则
   AppAppearance.kt: 主题外观模型与旧九套存储迁移唯一入口：AppThemeMode（SYSTEM/LIGHT/DARK/BLACK 与 storageKey、resolve(systemDark) 把 SYSTEM 解析为 LIGHT 或 DARK），AppAccentId（AMBER/MOSS/BERRY 与 storageKey），AppAppearance（mode + accent，默认 LIGHT + AMBER），AppAppearancePolicy（KEY_THEME_MODE="theme_mode"、KEY_ACCENT="accent"、KEY_LEGACY_THEME_ID="theme_id"、KEY_LEGACY_FOLLOW_SYSTEM_THEME="follow_system_theme"，parseMode/parseAccent 非法回退默认，migrateLegacy(themeIdKey, followSystemTheme) 按旧九套主题与跟随系统开关映射新外观），LegacyThemeId 九套旧存储键（只保留 storageKey 与 toAppearance(followSystemTheme) 映射：跟随系统→SYSTEM，其余 ZINC_LIGHT/PAPER_CINNABAR/ROSE_PLUM/MOON_BAMBOO→LIGHT、ZINC_DARK/INK_GILT/PINE_PERSIMMON/NIGHT_BERRY→DARK、AMOLED_BLACK→BLACK；强调色 ZINC_*/INK_GILT/PINE_PERSIMMON/AMOLED_BLACK→AMBER、MOON_BAMBOO→MOSS、PAPER_CINNABAR/ROSE_PLUM/NIGHT_BERRY→BERRY）

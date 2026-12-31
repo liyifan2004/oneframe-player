@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.33
+  version: 3.34
 
 palette:
   modes: [system, light, dark, black]
@@ -203,7 +203,7 @@ omitted: []
 
 | Token | 值 | 用途 |
 |---|---|---|
-| `scrimSoft` / `scrim` / `scrimStrong` / `scrimDense` | 黑 40% / 60% / 78% / 88% | 媒体缩略图角标、Hero 与播放器顶底遮罩、终态遮罩；播放器顶部呼出遮罩以 `scrimStrong` 起、中点回落 `scrim`、底部归零；播放器底部呼出遮罩 112dp 自上沿 0 起，45% 高度到 `scrim`，贴底达 `scrimDense`，纯白帧底栏工具区白图标 ≥3:1。 |
+| `scrimSoft` / `scrim` / `scrimStrong` / `scrimDense` | 黑 40% / 60% / 78% / 88% | 媒体缩略图角标、Hero 与播放器顶底遮罩、终态遮罩；播放器顶部呼出遮罩 144dp 以 `scrimStrong` 起、30% 高度回落 `scrim`、60% 高度回落 `scrimSoft`、底部归零（近线性渐变而非深色平台段；纯白帧退出全屏图标逐 dp ≥3:1）；播放器底部呼出遮罩 112dp 自上沿 0 起，22% 高度到 `scrimSoft`、42% 高度到 `scrim`、贴底达 `scrimDense`（纯白帧底栏工具区白图标 ≥3:1）；底部按钮与标题/路径不叠加任何投影/文字阴影，阴影只经这两条渐变遮罩保证可读性。 |
 | `overlayTextPrimary` / `overlayText` / `overlayTextSoft` | 纯白 / 白 88% / 白 64% | 遮罩上的一级文字 / 次级文字与图标 / 弱化文字。 |
 | `PlayIconInk` | `#14120F` | 白色主播放键圆底上的图标。 |
 | `CardProgressTrack` | `#D0D0D0` 中性浅灰 | 媒体卡片封面进度条底轨：配 1dp `scrimStrong` 深色衬底，在浅色与深色封面上均 ≥3:1；已播段取主题 `accent`。 |
@@ -567,9 +567,10 @@ omitted: []
 |---|---|
 | 进度条 | 播放页唯一进度条元素：同一元素在常驻细条（2dp 视觉高、槽位 2dp、贴屏幕最底边 bottom 0dp 且不加导航栏 inset；无衬底、无描边、无外框、无端帽圆点，两端最多 1dp 圆角；无滑块、无交互）与完整进度条（48dp 热区、A-B 标记、拖动帧预览与时间码）之间连续过渡；展开与常驻同色：轨道 `ProgressTrack`（`#808080` 60%）与缓冲 `ProgressBufferedTrack`（`#808080` 85%），填充取主题 `accent`；展开态轨道左右缘与内容盒完全重合（竖屏 16dp、横屏 max(cutout 左右, 导航栏水平) + 16dp），常驻收起态轨道左右内缩取 `max(内容盒内缩, 屏幕底部圆角半径 + 2dp)`（API 31+ 读 `WindowInsets.getRoundedCorner` 左右下角较大值，API < 31 读不到时回退 32dp 安全内缩），收起/展开内缩差随现有 spring 展开分数连续过渡，`PlayerSeekBar` 内部不做额外绘制内缩；滑块圆心只在轨道两端之间移动，圆点半径允许溢出内容盒；常驻细条不接收点击，热区在展开后的完整进度条上。手势倍速与位移累计以进度条气泡显示在当前进度位置（气泡中心对齐当前进度并夹取在轨道内，底边位于轨道顶上方 8dp，RTL 镜像物理分数），气泡为主体强调色实心胶囊（背景 `accent`、前景 `onAccent`，圆角 `radiusPill`，对比度 ≥4.5:1），不新增衬底、描边、外框或端帽，也不增加实心激活底块。 |
 | 对齐网格 | 播放器 chrome 共用三段式内容盒：竖屏左右 16dp，横屏左右 `max(cutout 左右, 导航栏水平) + 16dp`；展开态进度条、时间、传输组、工具组与标题同用内容盒左右缘。竖屏呼出态传输组（上一首/快退/播放暂停/快进/下一首）整体水平居中于内容盒与屏幕中心（±1dp），时间恒靠左对齐内容盒，工具组恒靠右对齐内容盒；横屏传输组居中于画面层。 |
-| 标题区 | 顶栏标题固定在 A1 按钮行下方 8dp 处，仅随控件一起淡入淡出，不做上移或缩小动画；主行取去扩展名的文件名，用 `heading` 17/600；副行取含已导入文件夹名的完整路径（`A/B/c.mp4`，根目录文件同样显示 `A/c.mp4`），用 `caption` 13/400；均为单行省略且左缘对齐内容盒；文件夹名缺失或空白时退回仅相对路径且根目录文件不重复显示副行；外部媒体保持 URI 所在目录。 |
+| 标题区 | 竖屏顶栏标题固定在 A1 按钮行下方 8dp 处（两行：`heading` 17/600 主行 + `caption` 13/400 路径副行），仅随控件一起显隐，不做位移或缩小动画；横屏呼出态顶部只有一行 48dp：返回在左、标题与路径同行紧跟（标题最多占标题容器宽度 62%，路径占剩余宽度，均单行省略）、右侧按钮组靠右，三者居中对齐且互不重叠。主行取去扩展名的文件名；副行取含已导入文件夹名的完整路径（`A/B/c.mp4`，根目录文件同样显示 `A/c.mp4`）；文件夹名缺失或空白时退回仅相对路径且根目录文件不重复显示副行；外部媒体保持 URI 所在目录。收起控件时顶部整层（按钮行、标题/路径）按整层高度向上位移淡出，与底部控制层向下位移淡出方向对称，不得原地消失。 |
 | 常驻显示 | 设置只保留「常驻显示进度条」开关（默认开启，显式关闭保持关闭）；收起控件时标题与路径完全隐藏，只保留贴屏幕底边的常驻细进度条，与完整进度条为同一元素的状态过渡。常驻关闭且控件收起时，手势操作期间底部临时显示与常驻同款的 2dp 收起细条承载气泡，操作结束淡出；常驻开启时无论是否呼出控件，气泡始终显示在进度条上。 |
 | 系统栏 | 视频播放页仅在控制层被单击呼出时显示系统栏；长按调速、双击位移累加、逐秒位移、横向/纵向滑动、拖动进度与单击待定窗口等手势进行期间系统栏保持隐藏（含长按不因 holding 状态呼出系统栏），控件收起时全程沉浸。 |
+| 手势进度撤销 | 逐秒位移、双击累加与横向拖动改变进度后，底部右上方短暂出现 `AppHudPill`「撤销」胶囊（`surface` 底 + 1px 发型描边 + `radiusPill`，与锁定倍速胶囊同款），点击回到手势前进度；无操作 4 秒后自动消失（3–5 秒窗口），新手势开始时暂时隐藏并在结束时替换撤销目标；收起态高于常驻细进度条与底部安全区，展开底栏时抬到底栏上沿上方 8dp，不与常驻进度条/展开底栏/手势气泡重叠。 |
 | 底部工具激活态 | 倍速 ≠ 1.0、定时已设、锁定已开、音量 >100% 时只把图标或文字本身染成 `appDesignPalette.accent`，不得画任何实心底块或描边；倍速文字放在 48dp 槽位内居中、无背景、无描边、宽度固定不随数值跳宽；非激活态保持中性 `overlayText` / `OverlayTextPrimary`。 |
 | 锁定 | 锁定后不显示全屏黑遮罩与居中大锁，画面保持完全可见；只保留不遮挡画面的解锁入口（屏幕边缘 48dp 圆形按钮；触屏唤醒后定时自动隐藏，单击或确认键唤出）。 |
 | 播放设置 | 播放设置是单层内联面板，无二级弹页与嵌套弹层；分区顺序为播放速度、画面、手势、其他、媒体工具、媒体信息与 A-B 循环。 |
@@ -738,6 +739,7 @@ omitted: []
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.34 | active | Q11 播放器打磨批次（G-30–G-33）：G-30 手势改变进度后经 `SeekUndoRecorder` 记录手势前位置并由 `PlayerSeekUndoHost` 在底栏右上方显示 `AppHudPill`「撤销」胶囊，点击经 `undoGestureSeek` 回到手势前进度，`InteractionTiming.SeekUndoVisibleMs` 4 秒无操作自动消失，展开底栏时抬到底栏上沿上方 8dp、其余高于底部安全区 8dp，不覆盖常驻细进度条与展开底栏。G-31 抽出 `PlayerTopBarVisibilityHost`：顶栏进入自上方整层高度滑入、退出按整层高度向上位移淡出，与底部控制层向下位移淡出方向对称；竖屏传输组在控件收起时保留到展开分数归零随底栏一起向下位移淡出。G-32 顶栏遮罩改 `0% scrimStrong→30% scrim→60% scrimSoft→100% 0`、底栏遮罩改 `0→22% scrimSoft→42% scrim→100% scrimDense` 近线性渐变，底部按钮与标题/路径不叠加投影/文字阴影。G-33 横屏顶部返回/标题路径/右侧按钮组同处一行 48dp：标题上限 62% 容器宽、路径占剩余宽度省略，互不重叠；`resolvePlayerCalloutHeights` 横屏顶部 48dp、合计 144dp。新增 `Q11PlayerPolishTest`（7 用例）、`Q11RedesignScreenshotTest`（30 张 q11_* 浅深证据截图）与 `Q11PlayerPolishPixelTest`（5 个像素门禁）。 |
 | 3.33 | active | Q10 按压反馈统一与继续播放卡片圆角白线（G-35、G-29）：新增共享 `AppPressIndication` / `rememberAppPressIndication` 只绘制与 `AppFocusIndication` 相同的 `16% accent + 12% onAccent` 圆角按压覆盖层；`AppClickableSurface`/`AppCard`/`MediaListRow` 统一启用共享覆盖层并移除 `surfaceSunken` 底色替换与 `pressedColor`；`AppButton`/`AppButtons`/`AppIconButton`/`AppFocusIconButton`/`ChoiceChip`/`FilterToggleChip`/`AppCheckbox`/`AppRadio`/`AppSwitch`/`AppHudPill`/播放器底栏工具按钮把按压层挂在视觉盒自身形状边界内（圆形变体为圆形、按钮 44/40dp、图标 40dp、芯片 36dp、复选框/单选框 20dp、开关 40×24dp）；删除 `MediaOverlayTokens.OverlayControlPressed`（78% 黑整块按压底色）与 `PlayerCircleButton` 透明度变暗叠层；文件夹/媒体网格卡更多按钮圆形衬底传 `circular = true`；设置入口行与开关行圆角统一取 `AppShapeCard` 16dp 并与卡片边界四边贴齐 0px（行铺满零内边距卡片，入口行 `scaleOnPress = false`、开关行不缩放，内容不位移）；继续播放 Hero 的 `MediaThumbnail` 传 `clipToShape = false` 由根卡片单层 `clip(shape)` 完成圆角裁切，消除双层圆角抗锯齿透底亮边。新增 `Q10RedesignScreenshotTest`（22 张 q10_* 浅深证据截图）与 `Q10PressFeedbackPixelTest`（7 个像素实测门禁）。 |
 | 3.32 | active | Q9 更新流程批次（G-23–G-28）：G-23 全局更新横幅改为独立卡片：与页面内容同水平边距 16dp、`AppRadii.card` 16dp 圆角，宿主发布卡片底边经 `AppTopBarBannerReservation` 在顶栏末端撑出占位推下页面内容不压住下方卡片；内容左右 16dp、主操作 `AppButton Primary` 全宽实底、次操作 `AppButton Secondary` 全宽描边，按钮左右缘对齐卡片内容盒 ±1dp。G-24 更新相关弹层焦点归还增加 `fallbackRequester`/`allowMoveFocusFallback`，触发控件经 `focusReturnAnchor` 观测真实焦点，失败转全局不可见 `AppFocusReturnSink` 回收锚点，软件更新页恢复焦点失败不再 moveFocus 到页面首个按钮。G-25 设置卡操作区改 `Column` 纵向排布，等待 Wi-Fi 与离线态按钮不再压住文字。G-26 设置 → 软件更新页内隐藏全局更新横幅，离页恢复。G-27 横幅滑动位移修饰符提前到 border 之前，边框与内容同步位移淡出无残影。G-28 检查更新失败（网络不可达/超时/连接失败/解析失败）显示「无法检查更新」与全宽「重试」入口，不显示已是最新版本；设置卡失败态 advisory copy 中性化。 |
 | 3.31 | active | Q8 反馈批次（G-20–G-22）：G-20 去掉底部下载进度卡片与百分比文案，改为导航条上边界 2dp 进度细线（`UpdateBottomProgressBarContent` 以 Canvas 全宽绘制，强调色填充 + `MediaOverlayTokens.ProgressTrack` 中性灰半透明轨道，无衬底/无描边/无端帽/无点击交互，与播放页常驻进度条同款；`RootTabBar` 顶部叠加且不进入页签按压/选中胶囊区域；下载完成或失败经 `AnimatedVisibility` 淡出消失；删除旧 `updateBottomCard*` token、`AppInverseLinearProgress`、`UpdateProgressHitHeight` 与旧卡片文案资源）。G-21 更新横幅在可见且当前横幅键无用户操作时经 `InteractionTiming.UpdateBannerAutoDismissMs`（5000ms）自动淡出收起并写入 `dismissedKey` 使同一次更新不重复弹出；Initial 阶段 `pointerInput` 监听 Press（点击/滑动/按钮）取消本次自动收起计时且不消费事件；就绪横幅同样自动收起，设置页仍保留立即更新入口。G-22 手势信息气泡（临时倍速 / 逐秒位移 / 双击累加）改为 `appDesignPalette.accent` 实心胶囊 + `onAccent` 前景（对比度 3 模式 × 3 强调色 ≥4.5:1，圆角 `AppRadii.pill`）；G-09 进度位置对齐与 G-10 系统栏规则保持不变。 |

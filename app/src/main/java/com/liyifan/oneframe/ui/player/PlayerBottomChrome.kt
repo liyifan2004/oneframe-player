@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、layout（Box/BoxWithConstraints/Layout/Row、fillMaxWidth）、runtime（Composable、CompositionLocalProvider、State、remember）、ui（Alignment/Modifier、draw.clipToBounds、geometry、graphics.Color/ImageBitmap/TransformOrigin/graphicsLayer、layout.layout、platform.LocalDensity/LocalLayoutDirection、unit.Constraints/Dp/LayoutDirection/lerp）、ui.components（PlayerSeekBar、LocalSeekBarExpansion、SeekBarExpansionState、seekBarTrackCenterY）、ui.theme（AppComponentTokens、AppPlayerLayout、MediaOverlayTokens、Spacing）、domain（AbRepeatPolicy、AbRepeatState）与同包 PlayerGestureProgressBubble、PlayerSeekBarGestureBubble
-[OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、Modifier.playerChromeExpansionPaddings、Modifier.playerChromeProgressHorizontalInset、PlayerUnifiedSeekBar、PlayerUtilityButtonRow、PlayerToolSlotVisual、BottomPortraitTransportSection、BottomTimeAndToolsSection 与 BottomTimeAndToolsStyle（底部层显隐规则与手势气泡布局规则在 PlayerGestureProgress.kt）
+[OUTPUT]: 导出 internal Modifier.playerChromeSectionCollapse、PlayerChromeCollapsibleSection、shouldShowPortraitTransportSection、Modifier.playerChromeExpansionPaddings、Modifier.playerChromeProgressHorizontalInset、PlayerUnifiedSeekBar、PlayerUtilityButtonRow、PlayerToolSlotVisual、BottomPortraitTransportSection、BottomTimeAndToolsSection 与 BottomTimeAndToolsStyle（底部层显隐规则与手势气泡布局规则在 PlayerGestureProgress.kt）
 [POS]: ui/player 的 C 底部层唯一进度条与工具行排版载体；PlayerToolSlotVisual 为底栏工具按钮提供统一 48dp 槽位内居中 40dp 视觉框（AppShapeControl 12dp 圆角）并经 Modifier.indication 挂共享 AppPressIndication 按压覆盖层（与视觉框同形同界、不切换底色），五个工具按钮共用同一视觉框尺寸与圆角且按压框不贴屏幕底边。PlayerScreenLayout 创建展开分数 State<Float> 经 LocalPlayerBottomChromeState 下发给底部控制层与遮罩；PlayerChromeProgressHorizontalInset 以展开分数在常驻圆角安全内缩与展开内容盒内缩之间连续插值，spring 过渡不硬切；PlayerUnifiedSeekBar 以同一元素承载常驻细条（2dp 视觉高、贴底无衬底无描边无端帽、无滑块、无交互）到完整进度条（48dp 槽位、A-B 标记、时间气泡与拖动）的连续 spring 过渡，并经 onSeekBarPositioned 上报进度条顶边根坐标供单击收起选区判定；进度条绘制不做任何额外左右内缩，轨道左右缘贴合外层内容盒；PlayerUnifiedSeekBar 在进度条当前进度位置调用 PlayerSeekBarGestureBubble 叠加手势气泡（倍速/位移累计，气泡中心对齐进度并夹取在轨道内，垂直位于轨道顶上方 8dp，RTL 镜像物理分数），气泡不新增衬底/描边/端帽；playerChromeSectionCollapse 与 PlayerChromeCollapsibleSection 让其余底部控件高度与透明度同步收展；BottomPortraitTransportSection 在 C 层最上方按 PLAYER_PORTRAIT_TRANSPORT_EDGE（Center 居中）对齐内容盒渲染竖屏 B1 传输组且不挂手势屏障；BottomTimeAndToolsSection 把时间按 PLAYER_PORTRAIT_TIME_EDGE 靠左、工具行靠右排成同一行（非 stacked 行间距取 style.inlineGap）或上下两行（stacked 行间 Spacer 取 style.rowGap）；PlayerUnifiedSeekBar 接收 expandedTrackCenterY 驱动展开态轨道中心并经 A-B 标记层同步；PlayerUtilityButtonRow 以固定 48dp 等宽槽位、4dp 簇间距、靠右对齐单行呈现全部工具按钮，取消横向滚动区，放不下时整行等比缩小，绝不换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -71,6 +71,16 @@ internal fun PlayerToolSlotVisual(
         content()
     }
 }
+
+/**
+ * 竖屏传输组在底栏中的可见规则：控件可见且传输组本身允许显示；控件收起过程中（expanded=false）
+ * 保留到展开分数归零随底栏一起向下位移淡出，弹层/拖动等临时隐藏（expanded=true 且 transportVisible=false）仍立即移除。
+ */
+internal fun shouldShowPortraitTransportSection(
+    chromeControlsVisible: Boolean,
+    expanded: Boolean,
+    transportVisible: Boolean,
+): Boolean = chromeControlsVisible && (transportVisible || !expanded)
 
 /** 其余底部控件收起时高度与透明度同步过渡：收起过程只裁剪高度和淡出，不引入第二套可见性状态。 */
 internal fun Modifier.playerChromeSectionCollapse(expansion: State<Float>): Modifier = this

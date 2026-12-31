@@ -29,6 +29,8 @@
     <string name="player_speed_lock_ring_locked_state">Locked</string>
     <string name="player_speed_lock_ring_continue_hint">Keep swiping down</string>
     <string name="player_locked_speed_pill_hint">Tap to cancel locked speed</string>
+    <string name="player_seek_undo">Undo</string>
+    <string name="player_seek_undo_hint">Undo last seek</string>
     <string name="player_hud_volume">Volume %1$s</string>
     <string name="player_hud_muted">Muted</string>
     <string name="player_hud_speed">Speed %1$s</string>

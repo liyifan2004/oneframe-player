@@ -29,6 +29,8 @@
     <string name="player_speed_lock_ring_locked_state">已锁定</string>
     <string name="player_speed_lock_ring_continue_hint">继续下划</string>
     <string name="player_locked_speed_pill_hint">点击取消锁定倍速</string>
+    <string name="player_seek_undo">撤销</string>
+    <string name="player_seek_undo_hint">撤销上次进度调整</string>
     <string name="player_hud_volume">音量 %1$s</string>
     <string name="player_hud_muted">已静音</string>
     <string name="player_hud_speed">倍速 %1$s</string>
