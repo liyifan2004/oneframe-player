@@ -91,17 +91,19 @@ internal fun PlayerSpeedSheetContent(
         PlayerSheetHeader(
             title = stringResource(R.string.player_playback_speed),
             onClose = onClose,
-            trailing = if (abs(draftSpeed - 1f) > SPEED_EPSILON) {
-                {
-                    AppButton(
-                        text = stringResource(R.string.player_speed_reset_one),
-                        onClick = { selectSpeed(1f, commit = true) },
-                        variant = AppButtonVariant.Ghost,
-                    )
-                }
-            } else {
-                null
-            },
+            slots = PlayerSheetHeaderSlots(
+                trailing = if (abs(draftSpeed - 1f) > SPEED_EPSILON) {
+                    {
+                        AppButton(
+                            text = stringResource(R.string.player_speed_reset_one),
+                            onClick = { selectSpeed(1f, commit = true) },
+                            variant = AppButtonVariant.Ghost,
+                        )
+                    }
+                } else {
+                    null
+                },
+            ),
         )
         Column(
             modifier = Modifier

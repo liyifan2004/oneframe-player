@@ -66,6 +66,7 @@ members:
   PlayerControlMath.kt: 双击区域、长按重复、手势进度、磁吸与亮度音量计算
   PlayerGesturePolicy.kt: 手势开关生效判定
   PlayerLockPolicy.kt: 播放页触控锁定拦截与解锁规则
+  QueueDurationPolicy.kt: 播放队列总时长汇总纯规则（QueueDurationSummary 持有 totalKnownMs/knownCount/unknownCount 及 itemCount/hasItems/totalSeconds/showsHours/hours/minutes/seconds 派生展示值，summarize 遍历全部传入时长：正时长累加求和，非正时长计为未知，溢出饱和；供 QueueSheetContent 在顶部标题行显示总时长、说明行显示未知时长数量）
   QueuePlaybackPolicy.kt: 目录可见列表播放顺序、洗牌与起始媒体解析
   RelativeFolderTree.kt: 相对目录树索引与计数（含 FolderCover 封面来源模型（uri、isVideo）、FolderDirectoryNode.covers、normalizePath 与 isWithinDirectory 子树归属判定，供目录隐藏空态统计）
   ScreenLayoutPolicy.kt: 横竖屏与宽度分级纯规则（ScreenWidthClass COMPACT<600/MEDIUM 600–840/EXPANDED≥840；contentMaxWidthDp 宽屏 840dp；recentCardWidthDp 随字体倍率放大；themeGridColumns(widthDp, fontScale) 默认 2 列/expanded 4 列、字体倍率 ≥ THEME_GRID_LARGE_FONT_SCALE(1.5f) 降为单列避免英文标题截断；gridColumns(widthDp, minTileWidthDp, horizontalPaddingDp, spacingDp, fontScale) 按字体倍率放大最小瓦片宽度，常规字号最少两列、字体倍率 ≥ GRID_LARGE_FONT_SCALE(1.3f) 允许降为单列；audioArtworkSizeDp）

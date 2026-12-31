@@ -214,6 +214,12 @@
     </plurals>
     <string name="player_queue_clear_confirm_action">清空</string>
     <string name="player_queue_clear_cancel">取消</string>
+    <string name="player_queue_total_duration_hours_format">总时长 %1$d 小时 %2$d 分</string>
+    <string name="player_queue_total_duration_minutes_format">总时长 %1$d 分 %2$d 秒</string>
+    <plurals name="player_queue_total_duration_unknown_format">
+        <item quantity="one">另有 %1$d 项时长未知</item>
+        <item quantity="other">另有 %1$d 项时长未知</item>
+    </plurals>
     <string name="player_ab_repeat_title">A-B 循环</string>
     <string name="player_ab_repeat_description">选择片段后将循环播放 A 到 B 之间内容</string>
     <string name="player_ab_point_a_label">A 点 %1$s</string>

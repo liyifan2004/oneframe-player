@@ -214,6 +214,12 @@
     </plurals>
     <string name="player_queue_clear_confirm_action">Clear</string>
     <string name="player_queue_clear_cancel">Cancel</string>
+    <string name="player_queue_total_duration_hours_format">Total %1$d h %2$d min</string>
+    <string name="player_queue_total_duration_minutes_format">Total %1$d min %2$d s</string>
+    <plurals name="player_queue_total_duration_unknown_format">
+        <item quantity="one">%1$d item has unknown duration</item>
+        <item quantity="other">%1$d items have unknown duration</item>
+    </plurals>
     <string name="player_ab_repeat_title">A-B loop</string>
     <string name="player_ab_repeat_description">Loops between points A and B after you set them</string>
     <string name="player_ab_point_a_label">Point A %1$s</string>
