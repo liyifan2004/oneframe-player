@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -264,9 +263,14 @@ internal fun MediaMoreActionsButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
-    tint: Color? = null,
+    options: AppIconButtonOptions = AppIconButtonOptions(),
 ) {
     val description = stringResource(R.string.folder_more_actions_title_format, title)
+    val resolvedOptions = if (options.tint == null) {
+        options.copy(tint = appDesignPalette.textTertiary)
+    } else {
+        options
+    }
     AppIconButton(
         icon = AppIcons.MoreVert,
         hint = description,
@@ -276,9 +280,7 @@ internal fun MediaMoreActionsButton(
         } else {
             modifier
         },
-        options = AppIconButtonOptions(
-            tint = tint ?: appDesignPalette.textTertiary,
-        ),
+        options = resolvedOptions,
     )
 }
 

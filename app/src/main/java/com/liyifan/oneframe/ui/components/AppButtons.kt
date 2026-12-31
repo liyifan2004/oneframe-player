@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BorderStroke、clickable、interaction.MutableInteractionSource、interaction.collectIsPressedAsState、layout、shape.RoundedCornerShape）、animation.core（animateFloatAsState）、graphics.graphicsLayer、Material3（Icon、Surface、Text）、runtime（Composable、getValue、remember）、ui.res.stringResource 与 R.string.components_processing；依赖 ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSpacing、AppTextStyles、Motion、Spacing、appDesignPalette、rememberAppFocusIndication）与同包 InputDeviceFocus.interactivePointerIcon、LocalAppHaptics、HapticTier、AppSpinner/AppSpinnerDefaults、TouchTargetLayout
 [OUTPUT]: 导出 AppButtonHeight（44dp 视觉高）、AppPrimaryButton（accent 底 + onAccent 字 + radiusControl 12dp、48dp 触控热区包围 44dp 视觉、加载态、前置图标与「正在处理」无障碍播报、触觉 PRIMARY）与 AppSecondaryButton（surface 底 + 1dp borderControl + textPrimary + radiusControl 12dp、48dp 触控热区包围 44dp 视觉、按下 0.98、触觉 TAP、destructive 危险语义变体）
-[POS]: ui/components 的按钮统一组件。首页空态与主卡片、导入确认、目录空态、播放器弹层与播完/错误弹层共用；外层 TouchTargetLayout 承载 clickable 语义与不小于 48dp 的触控热区，内层非点击 Material3 Surface 保持 44dp 视觉高并随内容与大字号撑高；禁用态为 surfaceSunken 底 + textTertiary 字；共享 AppFocusIndication（drawPressOverlay = true）统一绘制焦点环与按压覆盖层且不叠加 Material3 ripple，按下经 Motion.micro 缩放至 0.98；点击时经 LocalAppHaptics 触发对应触觉档位。
+[POS]: ui/components 的按钮统一组件。首页空态与主卡片、导入确认、目录空态、播放器弹层与播完/错误弹层共用；外层 TouchTargetLayout 承载 clickable 语义与不小于 48dp 的触控热区，内层非点击 Material3 Surface 保持 44dp 视觉高并随内容与大字号撑高；禁用态为 surfaceSunken 底 + textTertiary 字；共享 AppFocusIndication（drawPressOverlay = false）只绘制焦点环且不叠加 Material3 ripple，按压覆盖层经 rememberAppPressIndication 只铺在视觉按钮盒内并与控件同形同界，按下经 Motion.micro 缩放至 0.98；点击时经 LocalAppHaptics 触发对应触觉档位。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +51,7 @@ import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
+import com.liyifan.oneframe.ui.theme.rememberAppPressIndication
 
 /** 按钮基准高度：48dp 触控基线减 4dp = 44dp。 */
 internal val AppButtonHeight: Dp = AppComponentTokens.ButtonHeight - AppSpacing.tightGap
@@ -124,10 +126,8 @@ fun AppPrimaryButton(
     val processingDescription = stringResource(R.string.components_processing)
     val interactionSource = remember { MutableInteractionSource() }
     val scale = rememberButtonPressScale(interactionSource, active)
-    val focusIndication = rememberAppFocusIndication(
-        cornerRadius = AppRadii.control,
-        drawPressOverlay = true,
-    )
+    val focusIndication = rememberAppFocusIndication(cornerRadius = AppRadii.control, drawPressOverlay = false)
+    val pressIndication = rememberAppPressIndication(cornerRadius = AppRadii.control)
     val haptics = LocalAppHaptics.current
     val handleClick = {
         haptics.perform(HapticTier.PRIMARY)
@@ -153,7 +153,12 @@ fun AppPrimaryButton(
             },
     ) {
         Surface(
-            modifier = Modifier.heightIn(min = height),
+            modifier = Modifier
+                .indication(
+                    interactionSource = interactionSource,
+                    indication = pressIndication,
+                )
+                .heightIn(min = height),
             shape = RoundedCornerShape(AppRadii.control),
             color = if (emphasized) palette.accent else palette.surfaceSunken,
             contentColor = if (emphasized) palette.onAccent else palette.textTertiary,
@@ -183,10 +188,8 @@ fun AppSecondaryButton(
     val palette = appDesignPalette
     val interactionSource = remember { MutableInteractionSource() }
     val scale = rememberButtonPressScale(interactionSource, enabled)
-    val focusIndication = rememberAppFocusIndication(
-        cornerRadius = AppRadii.control,
-        drawPressOverlay = true,
-    )
+    val focusIndication = rememberAppFocusIndication(cornerRadius = AppRadii.control, drawPressOverlay = false)
+    val pressIndication = rememberAppPressIndication(cornerRadius = AppRadii.control)
     val haptics = LocalAppHaptics.current
     val contentColor = when {
         !enabled -> palette.textTertiary
@@ -216,7 +219,12 @@ fun AppSecondaryButton(
             .semantics { role = Role.Button },
     ) {
         Surface(
-            modifier = Modifier.heightIn(min = height),
+            modifier = Modifier
+                .indication(
+                    interactionSource = interactionSource,
+                    indication = pressIndication,
+                )
+                .heightIn(min = height),
             shape = AppShapeControl,
             color = if (enabled) palette.surface else palette.surfaceSunken,
             contentColor = contentColor,

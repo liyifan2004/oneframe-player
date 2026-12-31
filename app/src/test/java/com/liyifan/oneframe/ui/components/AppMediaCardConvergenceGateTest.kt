@@ -90,7 +90,7 @@ class AppMediaCardConvergenceGateTest {
                 shared.contains("this.selected = selected") &&
                 shared.contains("val shape = RoundedCornerShape(AppRadii.control)") &&
                 shared.contains("heightIn(min = AppList.mediaRowMinHeight)") &&
-                shared.contains("val focusIndication = rememberAppFocusIndicationForShape(shape, drawPressOverlay = false)") &&
+                shared.contains("val focusIndication = rememberAppFocusIndicationForShape(shape, drawPressOverlay = true)") &&
                 shared.contains("mainRow(Modifier.weight(1f))") &&
                 shared.contains("trailing?.invoke()"),
         )

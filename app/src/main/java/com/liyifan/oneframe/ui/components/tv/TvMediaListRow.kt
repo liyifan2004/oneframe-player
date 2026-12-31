@@ -302,7 +302,6 @@ private fun TvListRowItem(
                 contentColor = palette.textPrimary,
                 focusedContainerColor = palette.surfaceSunken,
                 focusedContentColor = palette.textPrimary,
-                pressedContainerColor = palette.surfaceSunken,
                 pressedContentColor = palette.textPrimary,
                 selectedContainerColor = palette.accentSoft,
                 selectedContentColor = palette.onAccentSoft,

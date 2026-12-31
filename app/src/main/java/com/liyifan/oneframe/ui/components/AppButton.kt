@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、border、BorderStroke、clickable、interaction.MutableInteractionSource、collectIsPressedAsState、layout.heightIn/widthIn/padding）、animation.core.animateFloatAsState、runtime（Composable、getValue、remember）、ui（Modifier、draw.clip、graphics.Color、graphics.Shape、graphics.graphicsLayer、graphics.vector.ImageVector、res.stringResource、semantics.Role、semantics.semantics、semantics.stateDescription、unit.Dp）、R.string.components_processing、ui.theme（AppComponentTokens、AppDesignPalette、AppIconSize、AppRadii、AppTextStyles、Motion、Spacing、appDesignPalette、rememberAppFocusIndication）与同包（AppButtonLabelLayout、LocalAppHaptics、HapticTier、TouchTargetLayout）
 [OUTPUT]: 导出 AppButtonVariant（Primary/Secondary/Destructive/Ghost/Neutral）、AppButtonOptions(enabled, loading, leadingIcon, compact)、AppButton(text, onClick, modifier, variant, options) 统一文字按钮（五变体非 M3 外观、48dp 触控热区包围 44dp 视觉高（Ghost 40dp）、默认 88dp 最小宽与 20dp 横向内边距、compact 取消最小宽并取 12dp 横向内边距、16dp 前置图标、加载/禁用态、按压 0.98 缩放与内建触觉）及 internal 纯规则 resolveAppButtonContentColor
-[POS]: ui/components 的新设计文字按钮唯一入口。外层 TouchTargetLayout 承载 clickable 语义、48dp 触控热区与按压缩放并把视觉层首尾基线转发给父布局，内层 AppButtonLabelLayout 保持 44dp 高（幽灵与中性文字按钮 40dp）并绘制背景描边、按布局方向居中排列图标与文案并报告文案基线；主按钮 accent 实底 radiusControl 12dp 触觉 PRIMARY、次按钮 surface 底 1dp borderControl radiusControl 触觉 TAP；无底无描边的可点按文字中 Ghost 用 accent 字、Neutral 用中性 textSecondary 字（页面正文破坏性触发器专用，配二次确认）、Destructive 用 danger 字（仅确认弹层破坏确认按钮等规范豁免场景），高度均 40dp，触觉 TAP / DESTRUCTIVE；所有变体经 rememberAppFocusIndication 绘制焦点环与按压覆盖层（无 ripple）、不投影，供 W1–W4 全面替换旧按钮。
+[POS]: ui/components 的新设计文字按钮唯一入口。外层 TouchTargetLayout 承载 clickable 语义、48dp 触控热区与按压缩放并把视觉层首尾基线转发给父布局，内层 AppButtonLabelLayout 保持 44dp 高（幽灵与中性文字按钮 40dp）并绘制背景描边、按布局方向居中排列图标与文案并报告文案基线；主按钮 accent 实底 radiusControl 12dp 触觉 PRIMARY、次按钮 surface 底 1dp borderControl radiusControl 触觉 TAP；无底无描边的可点按文字中 Ghost 用 accent 字、Neutral 用中性 textSecondary 字（页面正文破坏性触发器专用，配二次确认）、Destructive 用 danger 字（仅确认弹层破坏确认按钮等规范豁免场景），高度均 40dp，触觉 TAP / DESTRUCTIVE；所有变体经 rememberAppFocusIndication 绘制焦点环，按压覆盖层经 rememberAppPressIndication 只铺在视觉按钮盒（44dp/幽灵 40dp）内并与控件同形同界（无 ripple）、不投影，供 W1–W4 全面替换旧按钮。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.heightIn
@@ -41,6 +42,7 @@ import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
+import com.liyifan.oneframe.ui.theme.rememberAppPressIndication
 
 private const val PRESSED_SCALE: Float = 0.98f
 
@@ -195,8 +197,9 @@ fun AppButton(
     )
     val focusIndication = rememberAppFocusIndication(
         cornerRadius = visual.focusCornerRadius,
-        drawPressOverlay = true,
+        drawPressOverlay = false,
     )
+    val pressIndication = rememberAppPressIndication(cornerRadius = visual.focusCornerRadius)
     TouchTargetLayout(
         modifier = modifier
             .graphicsLayer {
@@ -224,6 +227,10 @@ fun AppButton(
             leadingIcon = options.leadingIcon,
             modifier = Modifier
                 .appButtonVisual(visual)
+                .indication(
+                    interactionSource = interactionSource,
+                    indication = pressIndication,
+                )
                 .padding(
                     horizontal = if (visual.compact) Spacing.s12 else Spacing.s20,
                     vertical = Spacing.s8,

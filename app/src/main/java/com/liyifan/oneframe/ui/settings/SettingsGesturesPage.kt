@@ -8,8 +8,10 @@
 package com.liyifan.oneframe.ui.settings
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.Modifier
+import com.liyifan.oneframe.ui.theme.Spacing
 
 internal fun LazyListScope.settingsGesturesItems(
     state: SettingsScreenState,
@@ -21,7 +23,7 @@ internal fun LazyListScope.settingsGesturesItems(
         Box(
             modifier = Modifier.settingsPageFocusTarget(SettingsPage.GESTURES, focus),
         ) {
-            SettingsCard {
+            SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
                 PlayerGestureSettingsSection(
                     hapticsEnabled = settings.hapticsEnabled,
                     onHapticsChange = actions.onHapticsEnabledChange,

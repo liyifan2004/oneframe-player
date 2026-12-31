@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、border、BorderStroke、interaction.MutableInteractionSource、collectIsPressedAsState、selection.selectable、layout.Box/size）、animation.core.animateFloatAsState、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color/graphicsLayer、semantics.Role/contentDescription/semantics）、ui.theme（AppComponentTokens、AppIconSize、AppRadii、Motion、appDesignPalette、rememberAppFocusIndication）与同包（LocalAppHaptics、HapticTier）
 [OUTPUT]: 导出 AppRadio(selected, onClick, modifier, enabled, contentDescription) 自绘单选圆点（图形 20dp radiusPill、热区 48dp、选中 accent 填充 + onAccent 圆点、未选 1dp borderControl、Role.RadioButton、SELECT 触觉）与 internal 纯规则 resolveAppRadioFillColor、resolveAppRadioBorderColor、resolveAppRadioDotColor
-[POS]: ui/components 的新设计单选圆点唯一实现。不使用 M3 RadioButton 外观，selectable 暴露选中语义，按压 0.98、焦点环圆形半径 24dp、无 ripple 不投影。
+[POS]: ui/components 的新设计单选圆点唯一实现。不使用 M3 RadioButton 外观，selectable 暴露选中语义，按压 0.98、焦点环圆形半径 24dp、共享按压覆盖层只铺在 20dp 圆形图形盒内并与控件同界、无 ripple 不投影。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -30,10 +31,12 @@ import androidx.compose.ui.semantics.semantics
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppDesignPalette
 import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppPressIndication
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
+import com.liyifan.oneframe.ui.theme.rememberAppPressIndication
 
 private const val PRESSED_SCALE: Float = 0.98f
 
@@ -62,28 +65,38 @@ internal fun resolveAppRadioDotColor(
     enabled: Boolean,
 ): Color = if (enabled) palette.onAccent else palette.textTertiary
 
+private data class AppRadioVisualColors(
+    val fill: Color?,
+    val border: Color?,
+    val dot: Color,
+)
+
 @Composable
 private fun AppRadioVisual(
     selected: Boolean,
-    fillColor: Color?,
-    borderColor: Color?,
-    dotColor: Color,
+    colors: AppRadioVisualColors,
+    interactionSource: MutableInteractionSource,
+    pressIndication: AppPressIndication,
 ) {
     Box(
         modifier = Modifier
             .size(AppIconSize.control)
             .clip(AppRadii.pill)
+            .indication(
+                interactionSource = interactionSource,
+                indication = pressIndication,
+            )
             .then(
-                if (fillColor != null) {
-                    Modifier.background(fillColor, AppRadii.pill)
+                if (colors.fill != null) {
+                    Modifier.background(colors.fill, AppRadii.pill)
                 } else {
                     Modifier
                 },
             )
             .then(
-                if (borderColor != null) {
+                if (colors.border != null) {
                     Modifier.border(
-                        BorderStroke(AppComponentTokens.HairlineWidth, borderColor),
+                        BorderStroke(AppComponentTokens.HairlineWidth, colors.border),
                         AppRadii.pill,
                     )
                 } else {
@@ -97,7 +110,7 @@ private fun AppRadioVisual(
                 modifier = Modifier
                     .size(AppComponentTokens.StatusDotSize)
                     .clip(AppRadii.pill)
-                    .background(dotColor, AppRadii.pill),
+                    .background(colors.dot, AppRadii.pill),
             )
         }
     }
@@ -122,8 +135,9 @@ fun AppRadio(
     )
     val focusIndication = rememberAppFocusIndication(
         cornerRadius = AppComponentTokens.IconButtonCornerRadius,
-        drawPressOverlay = true,
+        drawPressOverlay = false,
     )
+    val pressIndication = rememberAppPressIndication(cornerRadius = AppComponentTokens.IconButtonCornerRadius)
     Box(
         modifier = modifier
             .size(AppComponentTokens.TouchTarget)
@@ -151,9 +165,13 @@ fun AppRadio(
     ) {
         AppRadioVisual(
             selected = selected,
-            fillColor = resolveAppRadioFillColor(palette, selected, enabled),
-            borderColor = resolveAppRadioBorderColor(palette, selected, enabled),
-            dotColor = resolveAppRadioDotColor(palette, enabled),
+            colors = AppRadioVisualColors(
+                fill = resolveAppRadioFillColor(palette, selected, enabled),
+                border = resolveAppRadioBorderColor(palette, selected, enabled),
+                dot = resolveAppRadioDotColor(palette, enabled),
+            ),
+            interactionSource = interactionSource,
+            pressIndication = pressIndication,
         )
     }
 }

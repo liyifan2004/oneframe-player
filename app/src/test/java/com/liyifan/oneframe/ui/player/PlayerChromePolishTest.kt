@@ -190,29 +190,32 @@ class PlayerChromePolishTest {
     }
 
     @Test
-    fun bottom_tools_use_overlay_pressed_token_and_unified_visual_frame() {
+    fun bottom_tools_use_shared_press_layer_and_unified_visual_frame() {
         val controls = source("ui/player/PlayerControls.kt")
         assertTrue(
-            "视频遮罩底栏工具按压底色必须使用遮罩专用 OverlayControlPressed，不得复用页面 surfaceSunken",
-            controls.contains("MediaOverlayTokens.OverlayControlPressed.takeIf { darkOverlay }") &&
-                controls.contains("pressedContainerColor = if (darkOverlay) MediaOverlayTokens.OverlayControlPressed else appDesignPalette.surfaceSunken") &&
-                controls.contains("PlayerToolSlotVisual("),
+            "底栏工具按压走共享 AppPressIndication，不得整块变黑或切页面 surfaceSunken",
+            controls.contains("rememberAppPressIndication(cornerRadius = AppComponentTokens.ButtonCornerRadius)") &&
+                controls.contains("PlayerToolSlotVisual(") &&
+                !controls.contains("OverlayControlPressed") &&
+                !controls.contains("pressedContainerColor"),
         )
         val lock = source("ui/player/PlayerLockOverlay.kt")
         val entry = lock.substringAfter("internal fun PlayerLockEntryButton")
             .substringBefore("internal fun BoxScope.PlayerLockOverlay")
         assertTrue(
-            "锁定入口按钮按下按压底色同样使用 OverlayControlPressed 且不加圆形裁切，保持 40dp 视觉框",
-            entry.contains("pressedContainerColor = MediaOverlayTokens.OverlayControlPressed") &&
+            "锁定入口按钮走共享按压覆盖层且不加圆形裁切，保持 40dp 视觉框",
+            !entry.contains("pressedContainerColor") &&
+                !entry.contains("OverlayControlPressed") &&
                 !entry.contains(".clip(CircleShape)"),
         )
         val chrome = source("ui/player/PlayerBottomChrome.kt")
         assertTrue(
-            "五按钮共享 PlayerToolSlotVisual：40dp 视觉框（AppShapeControl 12dp 圆角）居中于 48dp 槽位",
+            "五按钮共享 PlayerToolSlotVisual：40dp 视觉框（AppShapeControl 12dp 圆角）居中于 48dp 槽位，按压覆盖层与视觉框同界",
             chrome.contains("internal fun PlayerToolSlotVisual(") &&
                 chrome.contains(".size(AppComponentTokens.IconButtonVisualSize)") &&
                 chrome.contains(".clip(AppShapeControl)") &&
-                chrome.contains(".background(pressedBackground, AppShapeControl)"),
+                chrome.contains(".indication(") &&
+                !chrome.contains(".background(pressedBackground"),
         )
     }
 }

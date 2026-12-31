@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.ui.theme.Spacing
 
 @Composable
 internal fun PlayerGestureSettingsSection(
@@ -21,5 +22,6 @@ internal fun PlayerGestureSettingsSection(
         subtitle = stringResource(R.string.settings_gesture_haptics_subtitle),
         checked = hapticsEnabled,
         onCheckedChange = onHapticsChange,
+        contentPadding = switchRowPadding(top = Spacing.s16, bottom = Spacing.s16),
     )
 }

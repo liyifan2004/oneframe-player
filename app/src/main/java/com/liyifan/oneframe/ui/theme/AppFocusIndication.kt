@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 的 IndicationNodeFactory、InteractionSource、FocusInteraction、PressInteraction，runtime（Composable、getValue、remember、rememberUpdatedState），ui 的 Modifier.Node、DrawModifierNode、invalidateDraw、几何与绘图（CornerRadius、Offset、Size、Color、ContentDrawScope、Stroke、RectangleShape）及 Dp；依赖 material3.Shapes、MaterialTheme、ui.graphics.Shape；依赖同包 AppComponentTokens、appColors 与 ui.components.rememberTelevisionOrKeyboardInput
-[OUTPUT]: 导出 AppFocusDefaults 常量（含 TV 描边、焦点底色、NeutralPressAlpha 10% 中性按压透明度与 cornerRadiusFor(shape, shapes) 形状半径推导，RectangleShape 推导 0dp）、AppFocusIndication（IndicationNodeFactory，颜色与 TV 增强经快照读取的动态提供者，手机双色 2dp 内描边 / TV 与键盘输入 3dp 外圈 + 2dp 内圈 + 焦点底色，含按压覆盖层；另由 NeutralPressIndication 提供 10% 单色中性按压）、rememberAppFocusIndication、rememberAppFocusIndicationForShape 与 rememberNeutralPressIndication 组合函数
-[POS]: ui/theme 的 TV 与键盘焦点视觉及全局唯一按压反馈唯一实现。drawPressOverlay 默认 true；OneFrameTheme 把 drawPressOverlay = true 的实例注入 LocalIndication，供 clickable/combinedClickable/selectable/toggleable 与共享交互组件（AppClickableSurface/AppButtons/AppTextButton/AppFocusIconButton/ChoiceChip/FilterChip/MediaListRow/AppDropdownMenuItem/RootTabShell 页签项）全局统一绘制焦点环与按压覆盖层且不叠加 Material3 ripple；drawPressOverlay = false 仅用于只需焦点环的滑块与可聚焦状态控件经 Modifier.indication 叠加焦点环；按形状圆角对齐的组件经 rememberAppFocusIndicationForShape 以 MaterialTheme.shapes 推导焦点环半径。焦点环实例跨主题动画与输入模式切换保持稳定，节点在绘制期读取最新 accent/onAccent 与 TV 增强标记并仅触发重绘，不重建节点、不丢已聚焦状态。触屏手机维持边界内侧 accent 2dp + onAccent 2dp 双色内描边；TV/键盘输入下 enhancedForTv = true 时外扩视觉强度：3dp accent 外圈 + 2dp onAccent 内圈 + 16% accent 焦点底色。按压覆盖层叠加 16% accent 与 12% onAccent 圆角矩形；rememberNeutralPressIndication 经 NeutralPressIndication 为 RootTabShell 页签项绘制单层 10% textPrimary 中性按压。
+[OUTPUT]: 导出 AppFocusDefaults 常量（含 TV 描边、焦点底色、NeutralPressAlpha 10% 中性按压透明度与 cornerRadiusFor(shape, shapes) 形状半径推导，RectangleShape 推导 0dp）、AppFocusIndication（IndicationNodeFactory，颜色与 TV 增强经快照读取的动态提供者，手机双色 2dp 内描边 / TV 与键盘输入 3dp 外圈 + 2dp 内圈 + 焦点底色，含按压覆盖层；另由 NeutralPressIndication 提供 10% 单色中性按压）、AppPressIndication（仅绘制同一按压覆盖层的 IndicationNodeFactory）与 rememberAppFocusIndication、rememberAppFocusIndicationForShape、rememberAppPressIndication、rememberNeutralPressIndication 组合函数
+[POS]: ui/theme 的 TV 与键盘焦点视觉及全局唯一按压反馈唯一实现。drawPressOverlay 默认 true；OneFrameTheme 把 drawPressOverlay = true 的实例注入 LocalIndication，供 clickable/combinedClickable/selectable/toggleable 与共享交互组件全局统一绘制焦点环与按压覆盖层且不叠加 Material3 ripple；drawPressOverlay = false 仅用于只需焦点环的滑块与可聚焦状态控件经 Modifier.indication 叠加焦点环；触控热区与视觉盒分离的控件在视觉盒上挂 rememberAppPressIndication 只绘制同一按压覆盖层，使按压层形状与边界等于控件自身；按形状圆角对齐的组件经 rememberAppFocusIndicationForShape 以 MaterialTheme.shapes 推导焦点环半径。焦点环实例跨主题动画与输入模式切换保持稳定，节点在绘制期读取最新 accent/onAccent 与 TV 增强标记并仅触发重绘，不重建节点、不丢已聚焦状态。触屏手机维持边界内侧 accent 2dp + onAccent 2dp 双色内描边；TV/键盘输入下 enhancedForTv = true 时外扩视觉强度：3dp accent 外圈 + 2dp onAccent 内圈 + 16% accent 焦点底色。按压覆盖层叠加 16% accent 与 12% onAccent 圆角矩形；rememberNeutralPressIndication 经 NeutralPressIndication 为 RootTabShell 页签项绘制单层 10% textPrimary 中性按压。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -131,6 +131,46 @@ class AppFocusIndication(
     }
 }
 
+/** 仅绘制统一按压覆盖层的指示：用于触控热区与视觉盒分离的控件，使按压层贴在视觉盒形状边界内。 */
+class AppPressIndication(
+    private val accentColor: () -> Color,
+    private val onAccentColor: () -> Color,
+    private val cornerRadius: Dp = AppFocusDefaults.CornerRadius,
+) : IndicationNodeFactory {
+
+    constructor(
+        accentColor: Color,
+        onAccentColor: Color,
+        cornerRadius: Dp = AppFocusDefaults.CornerRadius,
+    ) : this(
+        accentColor = { accentColor },
+        onAccentColor = { onAccentColor },
+        cornerRadius = cornerRadius,
+    )
+
+    override fun create(interactionSource: InteractionSource): DelegatableNode = AppPressIndicationNode(
+        interactionSource = interactionSource,
+        accentColor = accentColor,
+        onAccentColor = onAccentColor,
+        cornerRadius = cornerRadius,
+    )
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is AppPressIndication) return false
+        return accentColor == other.accentColor &&
+            onAccentColor == other.onAccentColor &&
+            cornerRadius == other.cornerRadius
+    }
+
+    override fun hashCode(): Int {
+        var result = accentColor.hashCode()
+        result = 31 * result + onAccentColor.hashCode()
+        result = 31 * result + cornerRadius.hashCode()
+        return result
+    }
+}
+
 /** 底部导航等场景的按压指示：焦点环保留 accent 双色，按压覆盖层改为单层 10% 中性色。 */
 private class NeutralPressIndication(
     private val accentColor: () -> Color,
@@ -213,6 +253,23 @@ fun rememberAppFocusIndicationForShape(
     )
 }
 
+/** 共享按压覆盖层指示：只绘制 16% accent + 12% onAccent 圆角矩形，不绘制焦点环，供视觉盒单独挂载。 */
+@Composable
+fun rememberAppPressIndication(
+    cornerRadius: Dp = AppFocusDefaults.CornerRadius,
+): AppPressIndication {
+    val colors = appColors
+    val currentAccent by rememberUpdatedState(colors.accent)
+    val currentOnAccent by rememberUpdatedState(colors.onAccent)
+    return remember(cornerRadius) {
+        AppPressIndication(
+            accentColor = { currentAccent },
+            onAccentColor = { currentOnAccent },
+            cornerRadius = cornerRadius,
+        )
+    }
+}
+
 /** 中性按压指示：焦点环保持 accent 双色，按压覆盖层改为单层 10% textPrimary。 */
 @Composable
 fun rememberNeutralPressIndication(
@@ -233,6 +290,77 @@ fun rememberNeutralPressIndication(
             cornerRadius = cornerRadius,
             drawPressOverlay = drawPressOverlay,
             enhancedForTv = { currentEnhancedForTv },
+        )
+    }
+}
+
+private fun ContentDrawScope.drawAppPressOverlay(
+    radius: Float,
+    accent: Color,
+    onAccent: Color,
+    tint: (() -> Color)? = null,
+) {
+    val corner = CornerRadius(radius, radius)
+    if (tint != null) {
+        drawRoundRect(
+            color = tint().copy(alpha = AppFocusDefaults.NeutralPressAlpha),
+            cornerRadius = corner,
+        )
+        return
+    }
+    drawRoundRect(
+        color = onAccent.copy(alpha = AppFocusDefaults.PressOnAccentAlpha),
+        cornerRadius = corner,
+    )
+    drawRoundRect(
+        color = accent.copy(alpha = AppFocusDefaults.PressAccentAlpha),
+        cornerRadius = corner,
+    )
+}
+
+private class AppPressIndicationNode(
+    private val interactionSource: InteractionSource,
+    private val accentColor: () -> Color,
+    private val onAccentColor: () -> Color,
+    private val cornerRadius: Dp,
+) : Modifier.Node(),
+    DrawModifierNode {
+
+    private var pressed = false
+
+    override fun onAttach() {
+        coroutineScope.launch {
+            interactionSource.interactions.collect { interaction ->
+                when (interaction) {
+                    is PressInteraction.Press -> {
+                        pressed = true
+                        invalidateDraw()
+                    }
+                    is PressInteraction.Release -> {
+                        if (pressed) {
+                            pressed = false
+                            invalidateDraw()
+                        }
+                    }
+                    is PressInteraction.Cancel -> {
+                        if (pressed) {
+                            pressed = false
+                            invalidateDraw()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun ContentDrawScope.draw() {
+        drawContent()
+        if (!pressed || size.width <= 0f || size.height <= 0f) return
+        val radius = cornerRadius.toPx().coerceIn(0f, minOf(size.width, size.height) / 2f)
+        drawAppPressOverlay(
+            radius = radius,
+            accent = accentColor(),
+            onAccent = onAccentColor(),
         )
     }
 }
@@ -301,22 +429,11 @@ private class AppFocusIndicationNode(
     }
 
     private fun ContentDrawScope.drawPressOverlay(radius: Float, accent: Color, onAccent: Color) {
-        val corner = CornerRadius(radius, radius)
-        val tint = colors.pressTint
-        if (tint != null) {
-            drawRoundRect(
-                color = tint().copy(alpha = AppFocusDefaults.NeutralPressAlpha),
-                cornerRadius = corner,
-            )
-            return
-        }
-        drawRoundRect(
-            color = onAccent.copy(alpha = AppFocusDefaults.PressOnAccentAlpha),
-            cornerRadius = corner,
-        )
-        drawRoundRect(
-            color = accent.copy(alpha = AppFocusDefaults.PressAccentAlpha),
-            cornerRadius = corner,
+        drawAppPressOverlay(
+            radius = radius,
+            accent = accent,
+            onAccent = onAccent,
+            tint = colors.pressTint,
         )
     }
 

@@ -67,17 +67,15 @@ class ComponentRound20GateTest {
     @Test
     fun shared_interactive_components_use_single_press_layer_without_ripple() {
         val ripplePattern = Regex("""(?i)\bripple\b|LocalRippleConfiguration|rememberRipple""")
-        // 按压背景由组件自身绘制（surfaceSunken/容器色变化）的组件，指示层只画焦点环；
-        // 无按压背景的组件才由共享指示层绘制按压覆盖层，任一组件都只有一层按压反馈。
-        val surfacePressedWrappers = listOf(
+        val clickableSurfaceWrappers = listOf(
             "ui/components/AppClickableSurface.kt",
-            "ui/components/AppFocusIconButton.kt",
-        )
-        val overlayPressedWrappers = listOf(
-            "ui/components/AppButtons.kt",
             "ui/components/AppTextButton.kt",
         )
-        (surfacePressedWrappers + overlayPressedWrappers).forEach { path ->
+        val separateVisualPressWrappers = listOf(
+            "ui/components/AppButtons.kt",
+            "ui/components/AppFocusIconButton.kt",
+        )
+        (clickableSurfaceWrappers + separateVisualPressWrappers).forEach { path ->
             val code = codeOf(path)
             assertTrue(
                 "$path 必须经 rememberAppFocusIndication 创建共享 indication",
@@ -93,20 +91,22 @@ class ComponentRound20GateTest {
                 ripplePattern.containsMatchIn(code),
             )
         }
-        surfacePressedWrappers.forEach { path ->
+        clickableSurfaceWrappers.forEach { path ->
             val code = codeOf(path)
             assertTrue(
-                "$path 自绘按压底色，必须关闭指示层按压覆盖层以避免双层高亮",
-                code.contains("drawPressOverlay = false") &&
-                    !code.contains("drawPressOverlay = true"),
-            )
-        }
-        overlayPressedWrappers.forEach { path ->
-            val code = codeOf(path)
-            assertTrue(
-                "$path 无按压背景，必须启用 AppFocusIndication 按压覆盖层",
+                "$path 由共享 AppFocusIndication 在控件边界内启用唯一按压覆盖层",
                 code.contains("drawPressOverlay = true") &&
                     !code.contains("drawPressOverlay = false"),
+            )
+        }
+        separateVisualPressWrappers.forEach { path ->
+            val code = codeOf(path)
+            assertTrue(
+                "$path 焦点环只画焦点，按压覆盖层经共享 AppPressIndication 贴在视觉盒上",
+                code.contains("drawPressOverlay = false") &&
+                    !code.contains("drawPressOverlay = true") &&
+                    code.contains("rememberAppPressIndication(") &&
+                    code.contains("indication = pressIndication"),
             )
         }
     }

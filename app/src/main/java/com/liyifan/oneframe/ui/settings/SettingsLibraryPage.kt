@@ -147,26 +147,34 @@ internal fun LazyListScope.settingsLibraryItems(
         }
     }
     item(key = "advanced-privacy-card", contentType = "settings-group-card") {
-        SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
+        SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
             SwitchRow(
                 title = stringResource(R.string.settings_ab_repeat_title),
                 subtitle = stringResource(R.string.settings_ab_repeat_subtitle),
                 checked = settings.abRepeatEnabled,
                 onCheckedChange = actions.onAbRepeatEnabledChange,
+                contentPadding = switchRowPadding(top = Spacing.s8, bottom = Spacing.s4),
             )
-            HorizontalDivider(color = appDesignPalette.borderHairline)
+            HorizontalDivider(
+                color = appDesignPalette.borderHairline,
+                modifier = Modifier.padding(horizontal = Spacing.s16),
+            )
             SwitchRow(
                 title = stringResource(R.string.settings_incognito_title),
                 subtitle = stringResource(R.string.settings_incognito_subtitle),
                 checked = settings.incognitoPlayback,
                 onCheckedChange = actions.onIncognitoPlaybackChange,
             )
-            HorizontalDivider(color = appDesignPalette.borderHairline)
+            HorizontalDivider(
+                color = appDesignPalette.borderHairline,
+                modifier = Modifier.padding(horizontal = Spacing.s16),
+            )
             SwitchRow(
                 title = stringResource(R.string.settings_offline_mode_title),
                 subtitle = stringResource(R.string.settings_offline_mode_subtitle),
                 checked = settings.offlineMode,
                 onCheckedChange = actions.onOfflineModeChange,
+                contentPadding = switchRowPadding(top = Spacing.s4, bottom = Spacing.s8),
             )
         }
     }

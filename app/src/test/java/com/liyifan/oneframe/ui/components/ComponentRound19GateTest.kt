@@ -29,7 +29,7 @@ class ComponentRound19GateTest {
         assertTrue(
             "MediaListRow 主点击目标必须接入共享 interactionSource 与 rememberAppFocusIndicationForShape 焦点环",
             Regex("""interactionSource[^\n]*remember \{ MutableInteractionSource\(\) \}""").containsMatchIn(row) &&
-                row.contains("val focusIndication = rememberAppFocusIndicationForShape(shape, drawPressOverlay = false)") &&
+                row.contains("val focusIndication = rememberAppFocusIndicationForShape(shape, drawPressOverlay = true)") &&
                 row.contains("interactionSource = interactionSource,") &&
                 row.contains("indication = focusIndication,"),
         )
@@ -87,12 +87,14 @@ class ComponentRound19GateTest {
     fun media_list_row_highlight_is_content_width_card_rounded_without_border() {
         val row = codeOf("ui/components/MediaListRow.kt")
         assertTrue(
-            "列表按压/长按/选中高亮经 drawBehind 在内容同宽范围内绘制单层圆角底色",
-            row.contains("Modifier.mediaRowHighlight(highlightColor)") &&
+            "列表按压/长按走共享 AppFocusIndication 按压覆盖层且与主点击行形状同界，选中态以内容同宽圆角底色表达",
+            row.contains("rememberAppFocusIndicationForShape(shape, drawPressOverlay = true)") &&
+                row.contains("Modifier.mediaRowHighlight(highlightColor)") &&
                 row.contains("drawRoundRect(") &&
                 row.contains("AppList.mediaRowPaddingHorizontal.toPx()") &&
                 row.contains("AppSpacing.tightGap.toPx()") &&
-                row.contains("CornerRadius(AppRadii.card.toPx(), AppRadii.card.toPx())"),
+                row.contains("CornerRadius(AppRadii.card.toPx(), AppRadii.card.toPx())") &&
+                !row.contains("pressed -> palette.surfaceSunken"),
         )
         assertFalse("列表高亮不得绘制 1dp 描边或边线", row.contains(".border("))
     }

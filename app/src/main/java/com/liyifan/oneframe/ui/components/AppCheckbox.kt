@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、border、BorderStroke、interaction.MutableInteractionSource、collectIsPressedAsState、selection.triStateToggleable、layout.Box/size）、animation.core.animateFloatAsState、Material3.Icon、runtime（Composable、getValue、remember）、ui（Alignment、Modifier、draw.clip、graphics.Color/Shape/graphicsLayer、semantics.Role/contentDescription/semantics、state.ToggleableState）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppRadii、Motion、appDesignPalette、rememberAppFocusIndication）与同包（LocalAppHaptics、HapticTier）
 [OUTPUT]: 导出 AppCheckboxOptions(enabled, indeterminate, contentDescription) 与 AppCheckbox(checked, onCheckedChange, modifier, options) 自绘复选框（图形 20dp radiusSmall 8dp、热区 48dp、选中 accent 填充 + onAccent Check 20dp、未选 1dp textTertiary 描边（对 surface ≥3:1）、三态、SELECT 触觉）与 internal 纯规则 resolveAppCheckboxFillColor、resolveAppCheckboxBorderColor、resolveAppCheckboxMarkColor
-[POS]: ui/components 的新设计复选框唯一实现。使用 triStateToggleable 暴露 ToggleableState 语义（On/Off/Indeterminate）与 Role.Checkbox，不使用 M3 Checkbox 外观，按压 0.98、焦点环 radiusSmall、无 ripple 不投影。
+[POS]: ui/components 的新设计复选框唯一实现。使用 triStateToggleable 暴露 ToggleableState 语义（On/Off/Indeterminate）与 Role.Checkbox，不使用 M3 Checkbox 外观，按压 0.98、焦点环 radiusSmall、共享按压覆盖层只铺在 20dp 图形盒内并与图形同界、无 ripple 不投影。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -35,10 +36,12 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppDesignPalette
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppPressIndication
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
+import com.liyifan.oneframe.ui.theme.rememberAppPressIndication
 
 private const val PRESSED_SCALE: Float = 0.98f
 
@@ -88,11 +91,17 @@ private fun AppCheckboxBox(
     checked: Boolean,
     indeterminate: Boolean,
     colors: AppCheckboxColors,
+    interactionSource: MutableInteractionSource,
+    pressIndication: AppPressIndication,
 ) {
     Box(
         modifier = Modifier
             .size(AppIconSize.control)
             .clip(CheckboxShape)
+            .indication(
+                interactionSource = interactionSource,
+                indication = pressIndication,
+            )
             .then(
                 if (colors.fill != null) {
                     Modifier.background(colors.fill, CheckboxShape)
@@ -156,8 +165,9 @@ fun AppCheckbox(
     )
     val focusIndication = rememberAppFocusIndication(
         cornerRadius = AppRadii.small,
-        drawPressOverlay = true,
+        drawPressOverlay = false,
     )
+    val pressIndication = rememberAppPressIndication(cornerRadius = AppRadii.small)
     val colors = AppCheckboxColors(
         fill = resolveAppCheckboxFillColor(palette, checked, options.indeterminate, options.enabled),
         border = resolveAppCheckboxBorderColor(palette, checked, options.indeterminate, options.enabled),
@@ -188,6 +198,12 @@ fun AppCheckbox(
             },
         contentAlignment = Alignment.Center,
     ) {
-        AppCheckboxBox(checked = checked, indeterminate = options.indeterminate, colors = colors)
+        AppCheckboxBox(
+            checked = checked,
+            indeterminate = options.indeterminate,
+            colors = colors,
+            interactionSource = interactionSource,
+            pressIndication = pressIndication,
+        )
     }
 }

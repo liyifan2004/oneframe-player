@@ -172,10 +172,16 @@ class FolderMetaAndActionGateTest {
         val moreBlock = menu.substring(moreStart, favoriteStart)
         val favoriteBlock = menu.substring(favoriteStart)
         assertTrue(
-            "目录行尾更多按钮默认使用 textTertiary，并允许网格卡按封面场景传入可选 tint",
-            moreBlock.contains("tint: Color? = null") &&
-                moreBlock.contains("tint = tint ?: appDesignPalette.textTertiary") &&
+            "目录行尾更多按钮默认使用 textTertiary，并允许网格卡按封面场景传入 AppIconButtonOptions（含圆形按压态）",
+            moreBlock.contains("options: AppIconButtonOptions = AppIconButtonOptions()") &&
+                moreBlock.contains("options.copy(tint = appDesignPalette.textTertiary)") &&
                 !moreBlock.contains("tint = appDesignPalette.textSecondary"),
+        )
+        val gridTile = codeOf("ui/folder/FolderMediaGridTile.kt")
+        assertTrue(
+            "网格卡更多按钮圆形衬底必须传 circular = true 使按压层为圆形",
+            gridTile.contains("MediaMoreActionsButton(") &&
+                gridTile.contains("circular = true"),
         )
         assertTrue(
             "收藏星标未选态保持 textTertiary、已收藏使用 accent",

@@ -55,11 +55,13 @@ class DesignPrincipleSeparationGateTest {
         )
         val surface = codeOf("ui/components/AppClickableSurface.kt")
         assertTrue(
-            "可点击表面按下 0.98 并切换 surfaceSunken 底，焦点环按 shape 推导",
+            "可点击表面按下 0.98 并走共享按压覆盖层（不更换容器底色），焦点环按 shape 推导",
             surface.contains("SURFACE_PRESS_SCALE = 0.98f") &&
                 surface.contains("animationSpec = Motion.micro") &&
-                surface.contains("palette.surfaceSunken") &&
-                surface.contains("rememberAppFocusIndication("),
+                surface.contains("drawPressOverlay = true") &&
+                surface.contains("rememberAppFocusIndication(") &&
+                !surface.contains("palette.surfaceSunken") &&
+                !surface.contains("pressedColor"),
         )
     }
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -61,7 +62,7 @@ internal fun LazyListScope.settingsPlaybackItems(
                 Modifier.settingsPageFocusTarget(SettingsPage.PLAYBACK, focus)
             },
         ) {
-            SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
+            SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
                 SwitchRow(
                     title = stringResource(R.string.settings_auto_play_next_title),
                     subtitle = stringResource(R.string.settings_auto_play_next_subtitle),
@@ -72,26 +73,34 @@ internal fun LazyListScope.settingsPlaybackItems(
         }
     }
     item(key = "screen-card", contentType = "settings-group-card") {
-        SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
+        SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
             SwitchRow(
                 title = stringResource(R.string.settings_keep_screen_on_title),
                 subtitle = stringResource(R.string.settings_keep_screen_on_subtitle),
                 checked = settings.keepScreenOnVideo,
                 onCheckedChange = actions.onKeepScreenOnChange,
+                contentPadding = switchRowPadding(top = Spacing.s8, bottom = Spacing.s4),
             )
-            HorizontalDivider(color = appDesignPalette.borderHairline)
+            HorizontalDivider(
+                color = appDesignPalette.borderHairline,
+                modifier = Modifier.padding(horizontal = Spacing.s16),
+            )
             SwitchRow(
                 title = stringResource(R.string.settings_background_playback_title),
                 subtitle = stringResource(R.string.settings_background_playback_subtitle),
                 checked = settings.backgroundPlayback,
                 onCheckedChange = actions.onBackgroundPlaybackChange,
             )
-            HorizontalDivider(color = appDesignPalette.borderHairline)
+            HorizontalDivider(
+                color = appDesignPalette.borderHairline,
+                modifier = Modifier.padding(horizontal = Spacing.s16),
+            )
             SwitchRow(
                 title = stringResource(R.string.settings_auto_pip_title),
                 subtitle = stringResource(R.string.settings_auto_pip_subtitle),
                 checked = settings.autoPipEnabled,
                 onCheckedChange = actions.onAutoPipEnabledChange,
+                contentPadding = switchRowPadding(top = Spacing.s4, bottom = Spacing.s8),
             )
         }
     }
