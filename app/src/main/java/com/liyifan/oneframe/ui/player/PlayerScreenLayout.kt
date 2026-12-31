@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation（animateFloatAsState）、foundation（background/focusable/layout/windowInsetsPadding）、runtime（Composable/CompositionLocalProvider/State/getValue/mutableStateOf/remember/setValue）、lifecycle.compose.collectAsStateWithLifecycle、ui（Alignment/Modifier/Color/LocalContext/LocalDensity/LocalLayoutDirection/LocalResources/HapticFeedback）、ui.focus（focusRequester/onFocusChanged）、ui.input.pointer、ui.semantics（clearAndSetSemantics/invisibleToUser/paneTitle/semantics）、Media3 Player、data（AppSettingsRepository/MediaItemEntity）、domain（LrcLine/ResolvedSubtitleStyle/RotationTransition/ScreenLayoutPolicy/SleepTimerState）、ui.components（appTopSafeInsets/rememberAppWindowSize/rememberTelevisionDevice/rememberTelevisionOrKeyboardInput/rememberTelevisionOverscanHorizontal/rememberTelevisionOverscanVertical）、ui.theme（AppPlayerLayout/AppSpacing/AppTransparent/MediaOverlayTokens/Motion/Spacing/appColors）、R.string.player_rewind_seconds/player_forward_seconds、同包组件（PlayerPlaybackPolicies、PlayerKeyboardShortcuts、PlayerFoldLayout、PlayerGestureHost、PlayerOverlays、PlayerVideoSurfaceLayer、PlayerOverlayLayers、PlayerScreenControlLayers、PlayerScreenAudioLayer、PlayerScreenFocusEffects、PlayerScreenFeedbackEffects、PlayerScreenKeyEventModifier、PlayerScreenTabletopControls、PlayerScreenErrorState、PlayerScreenChromeLabels、PlayerBottomChrome、PlayerGestureHud、PlayerSpeedGuideOverlay、PlayerSpeedLockRing）与 ui.navigation（LocalMediaSharedTransitionActive、LocalMediaSharedTransitionLeaving、shouldHidePlayerChromeDuringSharedTransition）、ui.player.gesture.PlayerGestureUiState、rotation.playerRotationTransition、kotlin.math.abs
 [OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（receive rewindStepMs/forwardStepMs、persistentProgress 与 gestureStepSeekEnabled 参数）、internal BoxScope.PlayerGestureFeedbackLayer 与 internal GestureHintItem/gestureHintItems 纯规则
-[POS]: ui/player 的播放页编排层。读取窗口尺寸、折叠姿态与 rotationTransition 设置，维护派生显隐状态、底部控制层展开动画状态与 tabletop 放置状态，根容器开启 testTagsAsResourceId 暴露三段式 chrome 容器资源 id 供验收读取 bounds；横屏或 tabletop 时渲染画面层 B1 传输组，竖屏把同一传输组经 portraitTransport 注入 C 底部层；并以普通 Compose 状态持有手势状态、引导可见性与锁定倍速释放入口（不进 listSaver），把手势状态映射为 gestureInProgress（写入 PlayerScreenState 供系统栏手势期间保持隐藏）、进度条手势气泡（经 resolveGestureProgressBubble 传入底部控制内容，由唯一进度条在当前进度位置绘制）、顶部固定锚点栈内的倍速引导与居中下划锁定圆环（PlayerGestureFeedbackLayer 仅消费 appTopSafeInsets 顶部 inset 保持横屏水平居中）与常驻锁定倍速胶囊，底部控制层显隐经 resolvePlayerBottomChromePresentation 统一（常驻开始终可见，常驻关且控件收起时手势进度期间临时显示同款收起细条），PlayerGestureHost 经随 itemId+uri 重建的 itemUi 在换条目时重置手势引擎；在手势离开逐秒位移/累加相位时经 LiveAnnouncementNode 单次播报累计位移；装配焦点/弹层回归、手势提示、PlayerScreenNoticeEffects 全局提示投递、错误移除状态与键盘事件副作用，并组装视频表面、手势层、音频层、三段式控制层与浮层宿主，顶栏只在 controlsShown 时显示标题与路径，收起态不再渲染常驻标题；不再持有 SnackbarHostState 也不渲染自建 Snackbar 宿主（全局提示宿主位于应用根部，弹层内容窗口自挂默认参数 AppNoticeHost，不随 PiP 或弹层隐藏）；锁定倍速胶囊置顶栏下方右上角并位于锁定捕获层之上，控件或触控锁定后仍可点击解除；根容器挂载 playerRotationTransition 把翻转过渡开始/结束写入 PlayerScreenState，开启常驻进度条（由 settings.persistentPlayerProgress 传入的 persistentProgress 驱动）时底部控制层常驻并按 controlsShown 驱动同一进度条展开收回；经 state.folderNames[item.folderId] 取当前媒体文件夹名传给音频层与顶栏；读取 LocalMediaSharedTransitionActive，播放页共享容器转场进行中时不挂载视频表面层（避免 SurfaceView 脱离共享容器变换）；读取 LocalMediaSharedTransitionLeaving，播放页路由离场且共享转场进行中时按 shouldHidePlayerChromeDuringSharedTransition 把内层控件与内容透明度置 0，仅保留容器底色避免控件残留在收缩容器内；副作用与视觉实现下沉到同包各层文件。
+[POS]: ui/player 的播放页编排层。读取窗口尺寸、折叠姿态与 rotationTransition 设置，维护派生显隐状态、底部控制层展开动画状态与 tabletop 放置状态，根容器开启 testTagsAsResourceId 暴露三段式 chrome 容器资源 id 供验收读取 bounds；横屏或 tabletop 时渲染画面层 B1 传输组，竖屏把同一传输组经 portraitTransport 注入 C 底部层；并以普通 Compose 状态持有手势状态、引导可见性与锁定倍速释放入口（不进 listSaver），把手势状态映射为 gestureInProgress（写入 PlayerScreenState 供系统栏手势期间保持隐藏）、进度条手势气泡（经 resolveGestureProgressBubble 传入底部控制内容，由唯一进度条在当前进度位置绘制）、顶部固定锚点栈内的倍速引导与居中下划锁定圆环（PlayerGestureFeedbackLayer 仅消费 appTopSafeInsets 顶部 inset 保持横屏水平居中）与常驻锁定倍速胶囊，底部控制层显隐经 resolvePlayerBottomChromePresentation 统一（常驻开始终可见，常驻关且控件收起时手势进度期间临时显示同款收起细条），PlayerGestureHost 经随 itemId+uri 重建的 itemUi 在换条目时重置手势引擎；在手势离开逐秒位移/累加相位时经 LiveAnnouncementNode 单次播报累计位移；装配焦点/弹层回归、手势提示、PlayerScreenNoticeEffects 全局提示投递、错误移除状态与键盘事件副作用，并组装视频表面、手势层、音频层、三段式控制层与浮层宿主，顶栏只在 controlsShown 时显示标题与路径，收起态不再渲染常驻标题；不再持有 SnackbarHostState 也不渲染自建 Snackbar 宿主（全局提示宿主位于应用根部，弹层内容窗口自挂默认参数 AppNoticeHost，不随 PiP 或弹层隐藏）；锁定倍速胶囊置顶栏下方右上角并位于锁定捕获层之上，控件或触控锁定后仍可点击解除；根容器挂载 playerRotationTransition 把翻转过渡开始/结束写入 PlayerScreenState，开启常驻进度条（由 settings.persistentPlayerProgress 传入的 persistentProgress 驱动）时底部控制层常驻并按 controlsShown 驱动同一进度条展开收回；经 state.folderNames[item.folderId] 取当前媒体文件夹名传给音频层与顶栏；读取 LocalMediaSharedTransitionActive，播放页共享容器转场进行中时不挂载视频表面层（避免 SurfaceView 脱离共享容器变换）；读取 LocalMediaSharedTransitionLeaving，播放页路由离场且共享转场进行中时按 shouldHidePlayerChromeDuringSharedTransition 把内层控件与内容透明度置 0，仅保留容器底色避免控件残留在收缩容器内；并以普通状态持有手势进度撤销报价，由 PlayerSeekUndoHost 在底栏右上方显示 4 秒自动消失的撤销胶囊，换条目或收到过期回调时清空；副作用与视觉实现下沉到同包各层文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -167,6 +169,8 @@ internal fun PlayerScreenLayout(
     var lockedSpeedRelease by remember { mutableStateOf<(() -> Unit)?>(null) }
     var seekEndAnnouncement by remember { mutableStateOf("") }
     var seekEndAnnouncementRevision by remember { mutableStateOf(0) }
+    var seekUndoOffer by remember { mutableStateOf<PlayerSeekUndoOffer?>(null) }
+    var seekUndoRevision by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val resources = LocalResources.current
     val layoutDirection = LocalLayoutDirection.current
@@ -196,6 +200,13 @@ internal fun PlayerScreenLayout(
     val centerPlayFocusTarget = focusTargets.centerPlayFocusTarget(isVideo)
     val windowSize = rememberAppWindowSize()
     val isLandscape = windowSize.isLandscape
+    val undoInsets = rememberPlayerChromeInsets(
+        orientation = resolvePlayerChromeOrientation(isLandscape),
+    )
+    val undoBottomInsetPx = with(screenDensity) { undoInsets.bottom.roundToPx() }
+    LaunchedEffect(item.id) {
+        seekUndoOffer = null
+    }
     val foldPosture = rememberPlayerFoldPosture()
     val tabletopState = rememberPlayerTabletopControlsState(foldPosture, screenDensity, bottomControlsHeight)
     val tabletopControlsPlacement: (Float) -> TabletopCenterControlsPlacement =
@@ -215,6 +226,7 @@ internal fun PlayerScreenLayout(
         gestureProgressActive = gestureProgressActive,
     )
     val bottomChromeExpanded = bottomChromePresentation.expanded
+    val undoVisible = chromeAvailable && !modalVisible && !gestureProgressActive
     val gestureBubble = resolveGestureProgressBubble(
         phase = gestureUiState.phase,
         temporarySpeed = gestureUiState.temporarySpeed,
@@ -484,6 +496,10 @@ internal fun PlayerScreenLayout(
                     speedGuideVisible = visible
                     speedGuideFirstTime = firstTime
                 },
+                onSeekUndoOffer = { previousPositionMs ->
+                    seekUndoRevision += 1
+                    seekUndoOffer = PlayerSeekUndoOffer(previousPositionMs, seekUndoRevision)
+                },
                 onLockedSpeedReleaseReady = { release ->
                     lockedSpeedRelease = release
                     actions.bindLockedSpeedRelease(release)
@@ -506,6 +522,7 @@ internal fun PlayerScreenLayout(
                         centerControlsContent(appColors.surfaceElevated, appColors.textPrimary, primaryOnly)
                     },
                     bottomControls = { bottomControlsContent(controlsFocusModifier, false, null, false) },
+                    bottomControlsHeight = bottomControlsHeight,
                 )
             }
 
@@ -671,6 +688,29 @@ internal fun PlayerScreenLayout(
                     top = AppPlayerLayout.recordingIndicatorTop + tvOverscanVertical,
                     end = AppSpacing.screenHorizontal + tvOverscanHorizontal,
                 ),
+        )
+
+        PlayerSeekUndoHost(
+            offer = seekUndoOffer,
+            visible = undoVisible,
+            placement = PlayerSeekUndoPlacement(
+                bottomChromeExpanded = if (isVideo) {
+                    bottomChromePresentation.visible && bottomChromePresentation.expanded
+                } else {
+                    chromeAvailable
+                },
+                bottomChromeHeightProvider = {
+                    if (isVideo) {
+                        bottomControlsHeight.heightPx
+                    } else {
+                        bottomControlsHeight.heightPx + undoBottomInsetPx
+                    }
+                },
+                bottomInset = undoInsets.bottom,
+                horizontalPadding = undoInsets.horizontal,
+            ),
+            onUndo = actions.undoGestureSeek,
+            onExpired = { seekUndoOffer = null },
         )
 
         LiveAnnouncementNode(

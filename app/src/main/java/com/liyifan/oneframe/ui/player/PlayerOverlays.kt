@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.pm.PackageManager、Compose animation（AnimatedVisibility、fadeIn、fadeOut、slideInVertically、slideOutVertically）、foundation.layout（Box、BoxScope、Column、fillMaxWidth、heightIn、padding、windowInsetsPadding、offset）、Material3（MaterialTheme、Text）、runtime（Composable、key、remember、mutableStateOf、getValue、setValue）、ui（Alignment、Modifier、focus.FocusRequester、graphics.Color、platform.LocalContext、platform.LocalDensity、unit.IntOffset）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.components（AppClickableSurface、AppConfirmSheet、AppConfirmSheetTexts、rememberFocusReturnOnDismiss、rememberTelevisionDevice、rememberTelevisionOverscanHorizontal）、ui.theme（AppComponentTokens、Spacing、appColors、Motion、MediaOverlayTokens）、ui.semantics.stateDescription、R.string.player_incognito_*、同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions
-[OUTPUT]: 导出 PlayerTopBarOverlay（modifier 为首个可选参数，支持 downFocusRequester、onSettingsClick、settingsTriggerModifier、gestureHint 顶栏下方插槽与 folderName 透传至 TopBarOverlay）、IncognitoBadgeHost（可点「无痕播放中」徽标与 AppConfirmSheet 关闭确认弹层）与 PlayerHudOverlay（直接读取 PlayerScreenState 的 hud/hudVisible/hudRevision，仅在子组合内重组）可组合函数（BoxScope 扩展）
-[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并经 modifier 传入 onFocusChanged 观察顶栏焦点与中心播放键 FocusRequester；焦点观察 modifier 挂在 PlayerTopBarOverlay 外层 Column，覆盖 TopBarOverlay 操作按钮、无痕徽标与 gestureHint 可聚焦插槽，徽标聚焦时 controlsHaveFocus=true 阻止自动隐藏；顶栏仅在 controlsVisible 时显示，按 Motion.Enter.spec 淡入 + 8dp→0 位移与 Motion.Exit.spec 淡出 + 0→4dp 位移，锁定/PiP/终态/错误隐藏，收起态不保留标题、路径或任何常驻标题层；操作区与顶部 144dp 黑渐变遮罩共用 Motion.medium 淡入淡出分数；无痕徽标由 IncognitoBadgeHost 渲染并纳入顶栏布局流（位于标题块之后），视频徽标使用 MediaOverlayTokens.scrim 与 OverlayTextPrimary，控制层隐藏时由 PlayerScreenLayout 置于顶部独立兜底位，点按弹出非破坏性 AppConfirmSheet 确认弹层（默认焦点在取消、下滑关闭等于继续无痕，关闭后经 rememberFocusReturnOnDismiss 归还徽标焦点）确认后经 actions.disableIncognito 关闭无痕，语义描述仅补充关闭动作避免重复朗读可见文字；gestureHint 插槽在顶栏标题下方按流排布手势首次提示，不覆盖中央控制区；HUD 在自身组合读取 ui 状态并以 hudRevision 为 key 重建 PlayerHudPill 触发 polite liveRegion，避免高频 HUD 状态驱动整页重组；HUD 显隐只用 Motion.Enter.spec 淡入与 Motion.Exit.spec 淡出，无缩放。
+[INPUT]: 依赖 android.content.pm.PackageManager、Compose animation（AnimatedVisibility、fadeIn、fadeOut、slideInVertically、slideOutVertically）、foundation.layout（Box、BoxScope、Column、fillMaxWidth、heightIn、padding、windowInsetsPadding、offset）、Material3（MaterialTheme、Text）、runtime（Composable、key、remember、mutableStateOf、getValue、setValue）、ui（Alignment、Modifier、focus.FocusRequester、graphics.Color、platform.LocalContext、unit.IntOffset）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.components（AppClickableSurface、AppConfirmSheet、AppConfirmSheetTexts、rememberFocusReturnOnDismiss、rememberTelevisionDevice、rememberTelevisionOverscanHorizontal）、ui.theme（AppComponentTokens、Spacing、appColors、Motion、MediaOverlayTokens）、ui.semantics.stateDescription、R.string.player_incognito_*、同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions
+[OUTPUT]: 导出 PlayerTopBarOverlay（modifier 为首个可选参数，支持 downFocusRequester、onSettingsClick、settingsTriggerModifier、gestureHint 顶栏下方插槽与 folderName 透传至 TopBarOverlay）、internal PlayerTopBarVisibilityHost（顶栏显隐与向上位移淡出容器）与 IncognitoBadgeHost（可点「无痕播放中」徽标与 AppConfirmSheet 关闭确认弹层）与 PlayerHudOverlay（直接读取 PlayerScreenState 的 hud/hudVisible/hudRevision，仅在子组合内重组）可组合函数（BoxScope 扩展）
+[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并经 modifier 传入 onFocusChanged 观察顶栏焦点与中心播放键 FocusRequester；焦点观察 modifier 挂在 PlayerTopBarOverlay 外层 Column，覆盖 TopBarOverlay 操作按钮、无痕徽标与 gestureHint 可聚焦插槽，徽标聚焦时 controlsHaveFocus=true 阻止自动隐藏；顶栏仅在 controlsVisible 时显示，经 PlayerTopBarVisibilityHost 进入时按 Motion.Enter.spec 淡入并自上方滑入（整层高度 → 0）、退出时按 Motion.Exit.spec 淡出并向上滑出（0 → −整层高度），与底部控制层向下位移淡出对称且不得原地消失，锁定/PiP/终态/错误隐藏，收起态不保留标题、路径或任何常驻标题层；操作区与顶部 144dp 黑渐变遮罩共用 Motion.medium 淡入淡出分数；无痕徽标由 IncognitoBadgeHost 渲染并纳入顶栏布局流（位于标题块之后），视频徽标使用 MediaOverlayTokens.scrim 与 OverlayTextPrimary，控制层隐藏时由 PlayerScreenLayout 置于顶部独立兜底位，点按弹出非破坏性 AppConfirmSheet 确认弹层（默认焦点在取消、下滑关闭等于继续无痕，关闭后经 rememberFocusReturnOnDismiss 归还徽标焦点）确认后经 actions.disableIncognito 关闭无痕，语义描述仅补充关闭动作避免重复朗读可见文字；gestureHint 插槽在顶栏标题下方按流排布手势首次提示，不覆盖中央控制区；HUD 在自身组合读取 ui 状态并以 hudRevision 为 key 重建 PlayerHudPill 触发 polite liveRegion，避免高频 HUD 状态驱动整页重组；HUD 显隐只用 Motion.Enter.spec 淡入与 Motion.Exit.spec 淡出，无缩放。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -91,9 +90,6 @@ internal fun BoxScope.PlayerTopBarOverlay(
     }
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
-    val density = LocalDensity.current
-    val enterOffsetPx = remember(density) { with(density) { Motion.Enter.offsetY.roundToPx() } }
-    val exitOffsetPx = remember(density) { with(density) { Motion.Exit.offsetY.roundToPx() } }
     val topBarVisible = listOf(isInPip, isLocked, hasPlaybackError, isEnded).none { it } &&
         controlsVisible
     // 呼出与收起共用 Motion.medium 同一曲线：仅操作区透明度与顶部渐变遮罩随分数过渡。
@@ -120,13 +116,9 @@ internal fun BoxScope.PlayerTopBarOverlay(
             end = AppSpacing.cardPaddingCompact + tvOverscanHorizontal,
             bottom = AppSpacing.inlineGap + tvOverscanVertical,
         )
-    AnimatedVisibility(
+    PlayerTopBarVisibilityHost(
         visible = topBarVisible,
         modifier = Modifier.align(Alignment.TopCenter),
-        enter = fadeIn(animationSpec = Motion.Enter.spec) +
-            slideInVertically(animationSpec = Motion.shortSpring<IntOffset>()) { enterOffsetPx },
-        exit = fadeOut(animationSpec = Motion.Exit.spec) +
-            slideOutVertically(animationSpec = Motion.microSpring<IntOffset>()) { exitOffsetPx },
     ) {
         CompositionLocalProvider(LocalPlayerTopBarTransition provides transitionState) {
             Column(modifier = Modifier.fillMaxWidth().then(modifier)) {
@@ -165,6 +157,28 @@ internal fun BoxScope.PlayerTopBarOverlay(
                 }
             }
         }
+    }
+}
+
+/**
+ * 顶栏显隐容器：进入时淡入并自上方按整层高度滑入，退出时淡出并向上按整层高度滑出，
+ * 与底部控制层向下位移淡出方向对称，顶部元素不得原地淡出。
+ */
+@Composable
+internal fun PlayerTopBarVisibilityHost(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(animationSpec = Motion.Enter.spec) +
+            slideInVertically(animationSpec = Motion.shortSpring<IntOffset>()) { fullHeight -> -fullHeight },
+        exit = fadeOut(animationSpec = Motion.Exit.spec) +
+            slideOutVertically(animationSpec = Motion.microSpring<IntOffset>()) { fullHeight -> -fullHeight },
+    ) {
+        content()
     }
 }
 

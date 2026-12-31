@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose BoxWithConstraints/布局/语义/焦点/图形、runtime（derivedStateOf/getValue）、domain.AbRepeatPolicy/AbRepeatState/VolumeGainPolicy、ui.components（AppFocusIconButton、AppTooltip、rememberAppWindowSize、rememberTelevisionDevice/Overscan）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、Spacing、MediaOverlayTokens、appColors、appDesignPalette、playerAudioSeekBarColors、rememberAppFocusIndicationForShape、tabular）、同包 PlayerBottomChromeState/LocalPlayerBottomChromeState/AlwaysExpandedChromeExpansion/PlayerUnifiedSeekBar/PlayerUtilityButtonRow/playerChromeSectionCollapse/PlayerChromeCollapsibleSection/playerChromeProgressHorizontalInset/PlayerLockEntryButton、rememberPlayerChromeInsets/playerChromeMetrics/resolvePlayerChromeOrientation/PLAYER_PORTRAIT_TRANSPORT_EDGE/PlayerChromeEdge/rememberPlayerScreenCornerRadiusDp/resolveCollapsedPlayerProgressHorizontalInset、PlayerHaptics、formatPlaybackTime、formatPlaybackSpeed、bottomBarUsableWidthDp、shouldStackBottomControls、formatPlaybackDurationLabel、playerUtilityButtonDescription、shouldStackTimeAndTools 与 R.string.player_* 资源
 [OUTPUT]: 导出 PlayerBottomControls、internal PlayerBottomControlsLive；文件内私有可组合 PlayerIconUtilityButton、PlayerVolumeUtilityButton、PlayerSpeedUtilityButton、BottomTimerLabelRow、LivePlaybackTimeTexts 与 PlayerUtilityButton（参数对象 PlayerUtilityButtonParams/PlayerIconUtilityParams）；C 层竖屏传输组与时间/工具行子区段由 PlayerBottomChrome 的 BottomPortraitTransportSection/BottomTimeAndToolsSection 承接
-[POS]: ui/player 的 C 底部层唯一实现（横竖屏同构）：C1 进度条展开态左右缘与内容盒完全重合（竖屏 16dp、横屏 max(cutout,nav)+16dp），常驻收起态左右内缩取 max(内容盒内缩, 屏幕底部圆角半径 + 2dp；API < 31 回退 32dp) 并经 playerChromeProgressHorizontalInset 随 spring 展开分数连续过渡、C2 时间靠左、C3 工具按钮行固定 48dp 等宽槽位（竖屏默认字号且可用宽度足够时经 shouldStackTimeAndTools 与时间合回同一行，4dp 行内间距）（含倍速文字三态等宽）+ 4dp 簇间距 + 靠右 + 顺序 队列→倍速→定时→音量→锁定；竖屏额外在 C 层最上方渲染 B1 传输组（PLAYER_PORTRAIT_TRANSPORT_EDGE 居中，4dp 簇间距）；作品根节点挂手势屏障消费指针事件；经 LocalPlayerBottomChromeState 读取展开分数驱动唯一进度条与可折叠区段同步收放；手势气泡经 gestureBubble 透传到唯一进度条当前进度位置显示（倍速/位移累计，常驻开关不影响气泡宿主，仅决定收起态进度条是否临时出现）；激活态（倍速 ≠ 1.0、定时已设、锁定已开、音量 >100%）只把图标或文字染成 appDesignPalette.accent，不画任何实心底块或描边，非激活态中性色；五个工具按钮统一 48dp 槽位内居中 40dp 视觉框（PlayerToolSlotVisual，12dp 圆角），按压经共享 rememberAppPressIndication 只铺在 40dp 视觉框内（不整块变黑、不切换底色），按压框距屏幕底边保留槽位内边距；视频深色遮罩进度条使用 accent 填充与中性灰轨道（展开与常驻同色），音频页使用 playerAudioSeekBarColors。
+[POS]: ui/player 的 C 底部层唯一实现（横竖屏同构）：C1 进度条展开态左右缘与内容盒完全重合（竖屏 16dp、横屏 max(cutout,nav)+16dp），常驻收起态左右内缩取 max(内容盒内缩, 屏幕底部圆角半径 + 2dp；API < 31 回退 32dp) 并经 playerChromeProgressHorizontalInset 随 spring 展开分数连续过渡、C2 时间靠左、C3 工具按钮行固定 48dp 等宽槽位（竖屏默认字号且可用宽度足够时经 shouldStackTimeAndTools 与时间合回同一行，4dp 行内间距）（含倍速文字三态等宽）+ 4dp 簇间距 + 靠右 + 顺序 队列→倍速→定时→音量→锁定；竖屏额外在 C 层最上方渲染 B1 传输组（PLAYER_PORTRAIT_TRANSPORT_EDGE 居中，4dp 簇间距），控件收起时保留到展开分数归零以随底栏一起向下位移淡出（弹层/拖动等临时隐藏仍立即移除）；作品根节点挂屏障消费指针事件；经 LocalPlayerBottomChromeState 读取展开分数驱动唯一进度条与可折叠区段同步收放；手势气泡经 gestureBubble 透传到唯一进度条当前进度位置显示（倍速/位移累计，常驻开关不影响气泡宿主，仅决定收起态进度条是否临时出现）；激活态（倍速 ≠ 1.0、定时已设、锁定已开、音量 >100%）只把图标或文字染成 appDesignPalette.accent，不画任何实心底块或描边，非激活态中性色；五个工具按钮统一 48dp 槽位内居中 40dp 视觉框（PlayerToolSlotVisual，12dp 圆角），按压经共享 rememberAppPressIndication 只铺在 40dp 视觉框内（不整块变黑、不切换底色），按压框距屏幕底边保留槽位内边距；视频深色遮罩进度条使用 accent 填充与中性灰轨道（展开与常驻同色），音频页使用 playerAudioSeekBarColors。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -283,6 +283,11 @@ internal fun PlayerBottomControlsLive(
         val expanded = chromeState?.expanded ?: true
         val expansionVisible by remember(expansion) { derivedStateOf { expansion.value > 0f } }
         val showChromeControls = expanded || expansionVisible
+        val transportSectionVisible = shouldShowPortraitTransportSection(
+            chromeControlsVisible = showChromeControls,
+            expanded = expanded,
+            transportVisible = transportVisible,
+        )
         val seekBarContent: @Composable () -> Unit = {
             CompositionLocalProvider(
                 LocalHapticFeedback provides seekBarHaptic,
@@ -322,7 +327,7 @@ internal fun PlayerBottomControlsLive(
                 ),
         ) {
             BottomPortraitTransportSection(
-                visible = showChromeControls && transportVisible,
+                visible = transportSectionVisible,
                 expansion = expansion,
                 horizontalPadding = horizontalPadding,
                 rowGap = metrics.rowGap,

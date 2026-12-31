@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose 布局/背景/焦点与无障碍语义（invisibleToUser、clearAndSetSemantics、focusProperties）/图标与文本、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、MediaOverlayTokens、AppTextStyles、AppSpacing、AppComponentTokens、domain.MediaType、data.MediaItemEntity、同包 rememberPlayerChromeInsets、playerChromeMetrics、resolvePlayerChromeOrientation 与 R.string.player_* 资源
-[OUTPUT]: 导出 TopBarOverlay、MediaItemEntity.displayDirectory、PlayerTitleHeader 与 playerTitleText/playerPathText/externalMediaDirectory 纯规则；文件内私有可组合 TopBarActionParams、TopBarActionButtons、TopBarBackButton、TopBarTitleBlock（singleLine 控制横屏单行标题）与 overlayScrimBrush
-[POS]: ui/player 的 A 顶部层唯一实现（横竖屏同构）：A1 按钮行（左返回，右全屏/画中画/设置，4dp 簇间距）恒在安全区最上方；A2 标题块固定在 A1 下方 8dp 处（竖屏两行：heading 17sp 主行 + caption 13sp 路径；横屏单行：标题与路径同行并由路径占满剩余宽度），随控件一起淡入淡出，不做位移或字号缩放；全屏按钮仅按视频与媒体类型显隐，图标与说明文案随当前横屏状态在进入全屏 / 退出全屏间切换；顶部渐变遮罩覆盖 topBarScrimHeight（144dp）高度；收起态 A1 按钮行显式退出无障碍树与焦点遍历并禁用工具提示；PlayerTitleHeader 主行与路径行均 maxLines=1、softWrap=false、overflow=Ellipsis 单行省略且左缘贴三段式内容盒。
+[INPUT]: 依赖 Compose 布局/背景/焦点与无障碍语义（invisibleToUser、clearAndSetSemantics、focusProperties）/图标与文本、BoxWithConstraints/widthIn、rememberAppWindowSize/rememberTelevisionDevice/TelevisionOverscan、MediaOverlayTokens、AppTextStyles、AppSpacing、Spacing、AppComponentTokens、domain.MediaType、data.MediaItemEntity、同包 rememberPlayerChromeInsets、playerChromeMetrics、resolvePlayerChromeOrientation 与 R.string.player_* 资源
+[OUTPUT]: 导出 TopBarOverlay、MediaItemEntity.displayDirectory、PlayerTitleHeader 与 playerTitleText/playerPathText/externalMediaDirectory 纯规则；文件内私有可组合 TopBarActionParams、TopBarActionButtons、TopBarBackButton、TopBarTitleBlock（singleLine 控制横屏单行标题，标题最多占 62% 宽度、路径占满剩余宽度）与 overlayScrimBrush
+[POS]: ui/player 的 A 顶部层唯一实现（竖屏两行 / 横屏一行）：竖屏 A1 按钮行（左返回，右全屏/画中画/设置，4dp 簇间距）恒在安全区最上方，A2 标题块固定在 A1 下方 8dp 处（heading 17sp 主行 + caption 13sp 路径两行）；横屏返回按钮在左、标题与路径同行紧跟并占剩余宽度、右侧按钮组靠右，全部元素同处一行 48dp 且不重叠；随控件一起显隐，不做位移或字号缩放；全屏按钮仅按视频与媒体类型显隐，图标与说明文案随当前横屏状态在进入全屏 / 退出全屏间切换；顶部渐变遮罩覆盖 topBarScrimHeight（144dp）高度；收起态按钮行显式退出无障碍树与焦点遍历并禁用工具提示；PlayerTitleHeader 主行与路径行均 maxLines=1、softWrap=false、overflow=Ellipsis 单行省略且左缘贴三段式内容盒。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +59,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Motion
+import com.liyifan.oneframe.ui.theme.Spacing
 
 /** 媒体相对路径的所在目录部分；根目录文件返回空字符串。 */
 fun MediaItemEntity.displayDirectory(): String = relativePath.substringBeforeLast('/', missingDelimiterValue = "")
@@ -199,6 +202,13 @@ fun TopBarOverlay(
         actionsAlpha = transition.actionsAlpha,
         actionSpacing = metrics.actionButtonSpacing,
     )
+    val rowVisibilityModifier = if (transition.actionsVisible) {
+        Modifier
+    } else {
+        Modifier
+            .semantics { invisibleToUser() }
+            .focusProperties { canFocus = false }
+    }
     Box(modifier = Modifier.fillMaxWidth()) {
         TopBarScrimLayer(
             withScrim = withScrim,
@@ -208,27 +218,15 @@ fun TopBarOverlay(
                 .fillMaxWidth()
                 .height(metrics.scrimHeight),
         )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = insets.top, start = insets.horizontal, end = insets.horizontal),
-        ) {
-            // A1 按钮行：恒在安全区最上方，左返回、右全屏/画中画/设置，组内 4dp 簇间距。
-            // 收起常驻态时 A1 与上移后的 A2 标题容器重合，必须显式退出无障碍树且不可交互，不能只靠 alpha 0 隐藏。
+        if (orientation == PlayerChromeOrientation.Landscape && showTitle) {
+            // 横屏单行顶部：返回在左，标题与路径紧跟并占剩余宽度，右侧按钮组靠右，三者居中对齐不重叠。
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(top = insets.top, start = insets.horizontal, end = insets.horizontal)
                     .height(AppComponentTokens.IconButtonSize)
                     .testTag(PLAYER_CHROME_TOP_ACTIONS_TAG)
-                    .then(
-                        if (transition.actionsVisible) {
-                            Modifier
-                        } else {
-                            Modifier
-                                .semantics { invisibleToUser() }
-                                .focusProperties { canFocus = false }
-                        },
-                    ),
+                    .then(rowVisibilityModifier),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TopBarBackButton(
@@ -237,15 +235,10 @@ fun TopBarOverlay(
                     downFocusModifier = downFocusModifier,
                     onBack = onBack,
                 )
-                Spacer(Modifier.weight(1f))
-                TopBarActionButtons(actionParams)
-            }
-            // A2 标题块：固定在 A1 下方 8dp 处，收起时随顶栏一起淡出，不做上移或缩小动画。
-            if (showTitle) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = metrics.rowGap)
+                        .weight(1f)
+                        .padding(start = Spacing.s8)
                         .testTag(PLAYER_CHROME_TOP_TITLE_TAG),
                 ) {
                     TopBarTitleBlock(
@@ -253,8 +246,53 @@ fun TopBarOverlay(
                         folderName = folderName,
                         foreground = titleForeground,
                         secondaryForeground = titleSecondaryForeground,
-                        singleLine = isLandscape,
+                        singleLine = true,
                     )
+                }
+                Spacer(Modifier.width(Spacing.s8))
+                TopBarActionButtons(actionParams)
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = insets.top, start = insets.horizontal, end = insets.horizontal),
+            ) {
+                // A1 按钮行：恒在安全区最上方，左返回、右全屏/画中画/设置，组内 4dp 簇间距。
+                // 收起常驻态时 A1 与上移后的 A2 标题容器重合，必须显式退出无障碍树且不可交互，不能只靠 alpha 0 隐藏。
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(AppComponentTokens.IconButtonSize)
+                        .testTag(PLAYER_CHROME_TOP_ACTIONS_TAG)
+                        .then(rowVisibilityModifier),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TopBarBackButton(
+                        televisionUi = televisionUi,
+                        foreground = titleForeground,
+                        downFocusModifier = downFocusModifier,
+                        onBack = onBack,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TopBarActionButtons(actionParams)
+                }
+                // A2 标题块：固定在 A1 下方 8dp 处，收起时随顶栏一起淡出，不做上移或缩小动画。
+                if (showTitle) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = metrics.rowGap)
+                            .testTag(PLAYER_CHROME_TOP_TITLE_TAG),
+                    ) {
+                        TopBarTitleBlock(
+                            item = item,
+                            folderName = folderName,
+                            foreground = titleForeground,
+                            secondaryForeground = titleSecondaryForeground,
+                            singleLine = isLandscape,
+                        )
+                    }
                 }
             }
         }
@@ -434,30 +472,40 @@ private fun TopBarTitleBlock(
     }
     val title = playerTitleText(item)
     val path = playerPathText(item, folderName)
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            style = AppTextStyles.heading,
-            color = foreground,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { heading() },
-        )
-        if (path.isNotEmpty()) {
-            Spacer(Modifier.width(AppSpacing.tightGap))
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val titleModifier = if (path.isNotEmpty()) {
+            Modifier.widthIn(max = maxWidth * PLAYER_TITLE_MAX_WIDTH_FRACTION)
+        } else {
+            Modifier
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                text = path,
-                style = AppTextStyles.caption,
-                color = secondaryForeground,
+                text = title,
+                style = AppTextStyles.heading,
+                color = foreground,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = titleModifier.semantics { heading() },
             )
+            if (path.isNotEmpty()) {
+                Spacer(Modifier.width(AppSpacing.tightGap))
+                Text(
+                    text = path,
+                    style = AppTextStyles.caption,
+                    color = secondaryForeground,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
+
+/** 横屏单行标题最多占标题容器宽度的比例：为路径保留至少 38% 宽度，标题过长时先省略标题再省略路径。 */
+private const val PLAYER_TITLE_MAX_WIDTH_FRACTION: Float = 0.62f
