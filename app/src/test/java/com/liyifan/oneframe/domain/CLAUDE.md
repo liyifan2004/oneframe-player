@@ -11,8 +11,8 @@ members:
   PlaybackShufflePolicyTest.kt: 播放队列洗牌纯规则测试：空/单/越界、当前项索引保留、元素完整性、注入随机源确定性与越界夹取、重复调用、originalIndexOf 与关闭洗牌恢复定位（12 个用例）
   QueuePlaybackPolicyTest.kt: 整目录播放队列纯规则测试：过滤非法/去重保序、空输入、顺序不调用随机源、Fisher-Yates 注入随机源确定性/越界/完整置换/首项可变、起始媒体解析与下标（17 个用例）
   PlaybackQueuePolicyTest.kt: 播放队列顺序规则测试：手动下一首、播放结束自动前进、OFF/ALL/ONE 循环、单条目、空队列、越界索引与本地化标签（经 DomainStringsTestRule 注入中文资源）；resolveEndAction 与 autoPlayNext 组合；removeQueueItem 移除当前项/前后项/单条目/越界/下标调整与 restoreQueueItem 撤销恢复；moveQueueItem 拖动排序重算当前下标与非法规格拒绝（39 个用例）
-  ContinueWatchingShortcutPolicyTest.kt: 继续观看快捷方式目标选择测试：空/无效时间戳/乱序/跳过已看完与零进度/未知时长/片尾 3 秒边界/同 id 去重/并列 id 兜底/全看完返回 null（10 个用例）
-  ContinueWatchingPolicyTest.kt: 首页继续观看建议规则测试（11 个用例：手动标记已播完与片尾阈值推进下一项、已看完回退未看完、目录隔离与自然排序）
+  ContinueWatchingShortcutPolicyTest.kt: 继续观看快捷方式目标选择测试：空/无效时间戳/乱序/仍取最近条目不受已播完与进度影响/同 id 去重/并列 id 兜底（7 个用例）
+  ContinueWatchingPolicyTest.kt: 首页继续观看建议规则测试（14 个用例：第二轮播放仍指向当前条目、片尾阈值与零进度改用重新播放语义、主次条目不重复、未知时长正进度续播、不再回退旧未看完、目录隔离与自然排序、判定源码不读取 isWatchedCompleted/MediaWatchStatusPolicy 门禁）
   HomeLibraryPolicyTest.kt: 首页区块顺序、可见区块过滤、空态判断、最近播放排序截断与兜底、收藏目录/类型标签与按文件夹分组、收藏筛选与类型计数、标签过滤与叠加、组内排序升降序与稳定兜底、按位置分组测试（29 个用例）
   LyricsPolicyTest.kt: LRC 歌词解析纯规则测试（各种时间格式/多标签/offset 正负与夹取/BOM/元数据/坏行/间奏空行/当前行与下一行边界，16 个用例）
   TileStatePolicyTest.kt: 快速设置磁贴纯规则测试（三态判定、仅播放中激活、PLAY/PAUSE/APP 图标互异、opensApp、本地化 label 优先与空白/null 回退、默认标签互异，9 个用例）

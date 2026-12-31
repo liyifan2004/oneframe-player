@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖同包的 NaturalOrder 与 MediaWatchStatusPolicy
-[OUTPUT]: 导出 ContinueCandidate、ContinueSuggestion 与 ContinueWatchingPolicy（首页继续观看建议）
-[POS]: domain 层的续播入口规则。ContinueCandidate/ResumeHistoryEntry 携带 isWatchedCompleted 持久已看完标记；HomeViewModel 把媒体条目映射为 ContinueCandidate 后调用 suggest，得到一键继续/下一个的目标。
+[INPUT]: 依赖同包的 NaturalOrder、HistoryPolicy 与 PlaybackResumePolicy
+[OUTPUT]: 导出 ContinueCandidate、ContinueSuggestion、ResumeHistoryEntry 与 ContinueWatchingPolicy（首页继续观看建议与快捷方式目标）
+[POS]: domain 层的续播入口规则。候选与目标只按最近播放时间选取，不读取「已播完」等完成标签；primaryIsResume 只表示最近播放条目当前持有未落入片尾阈值的正进度（续播与重新播放的按钮语义），主条目始终是最近播放条目本身。HomeViewModel 把媒体条目映射为 ContinueCandidate 后调用 suggest；ShortcutNavigator 调用 latestResumable。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,7 +16,6 @@ data class ContinueCandidate(
     val positionMs: Long,
     val durationMs: Long,
     val lastPlayedAtMs: Long?,
-    val isWatchedCompleted: Boolean = false,
 )
 
 data class ContinueSuggestion(
@@ -32,18 +31,16 @@ data class ContinueSuggestion(
 data class ResumeHistoryEntry(
     val id: Long,
     val lastPlayedAtMs: Long?,
-    val positionMs: Long,
-    val durationMs: Long,
-    val isWatchedCompleted: Boolean = false,
 )
 
 object ContinueWatchingPolicy {
     /**
      * 规则：
-     * 1. 取最近播放过的条目（lastPlayedAtMs 最大）。
-     * 2. 它有未看完进度（MediaWatchStatusPolicy.isUnfinished，片尾 3 秒内视为已看完）时：一键继续它；同时给出同目录同类型自然排序的下一个。
-     * 3. 它已看完（零进度或有播放时间但进度落在片尾阈值内）时：一键开始同目录的下一个。
-     * 4. 它已看完且同目录没有下一个时：回退到最近一个未看完的条目；仍没有则返回 null。
+     * 1. 取最近播放过的条目（lastPlayedAtMs 最大，并列取 id 最大）。
+     * 2. 主条目永久指向该条目本身，即使它在上一轮已经播完；「已播完」标签不参与选择。
+     * 3. 仅按该条目当前进度决定主按钮语义：正进度未落入片尾 3 秒阈值时为续播；
+     *    零进度（含自然播完归零）、片尾阈值内或未知时长零进度为重播（primaryIsResume=false）。
+     * 4. 次条目为同目录同类型自然排序的下一个条目；没有下一个时为 null。
      */
     fun suggest(candidates: List<ContinueCandidate>): ContinueSuggestion? {
         val played = candidates.filter { it.lastPlayedAtMs != null }
@@ -53,25 +50,34 @@ object ContinueWatchingPolicy {
                     .thenBy { it.id },
             )
             ?: return null
-        val latestSuggestion = suggestionFor(candidates, latest)
-        if (latestSuggestion != null) return latestSuggestion
-        val fallback = played
-            .filter { it.id != latest.id && isUnfinishedCandidate(it) }
-            .maxWithOrNull(
-                compareBy<ContinueCandidate> { it.lastPlayedAtMs ?: Long.MIN_VALUE }
-                    .thenBy { it.id },
-            )
-            ?: return null
-        return suggestionFor(candidates, fallback)
+        val siblings = candidates
+            .filter {
+                it.folderId == latest.folderId &&
+                    it.parentPath == latest.parentPath &&
+                    it.mediaType == latest.mediaType
+            }
+            .sortedWith { first, second ->
+                val nameComparison = NaturalOrder.compare(first.fileName, second.fileName)
+                if (nameComparison != 0) nameComparison else first.id.compareTo(second.id)
+            }
+        val index = siblings.indexOfFirst { it.id == latest.id }
+        val next = if (index >= 0) siblings.getOrNull(index + 1) else null
+        return ContinueSuggestion(
+            primaryItemId = latest.id,
+            nextItemId = next?.id,
+            primaryIsResume = hasResumableProgress(latest),
+            lastPlayedItemId = latest.id,
+            lastPlayedPositionMs = latest.positionMs,
+            lastPlayedDurationMs = latest.durationMs,
+        )
     }
 
     /**
      * 从播放历史选取「继续观看」快捷方式目标 id：
      * 1. 过滤 lastPlayedAtMs 为空或非正的条目；
      * 2. 同 id 去重并保留最大时间戳；
-     * 3. 按 lastPlayedAtMs 倒序、id 倒序取首个未看完条目；
-     * 4. 未看完要求 positionMs > 0、durationMs > 0 且距片尾超过 3 秒；
-     * 5. 没有未看完条目返回 null。
+     * 3. 按 lastPlayedAtMs 倒序、id 倒序取首个条目，不受完成标签与当前进度影响；
+     * 4. 没有有效历史条目返回 null。
      */
     fun latestResumable(entries: List<ResumeHistoryEntry>): Long? {
         val latestById = LinkedHashMap<Long, ResumeHistoryEntry>()
@@ -85,67 +91,17 @@ object ContinueWatchingPolicy {
             }
         }
         return latestById.values
-            .sortedWith(
-                compareByDescending<ResumeHistoryEntry> { it.lastPlayedAtMs ?: Long.MIN_VALUE }
-                    .thenByDescending { it.id },
+            .maxWithOrNull(
+                compareBy<ResumeHistoryEntry> { it.lastPlayedAtMs ?: Long.MIN_VALUE }
+                    .thenBy { it.id },
             )
-            .firstOrNull { isResumableEntry(it) }
             ?.id
     }
 
-    private fun isResumableEntry(entry: ResumeHistoryEntry): Boolean = entry.durationMs > 0L &&
-        MediaWatchStatusPolicy.isUnfinished(
-            positionMs = entry.positionMs,
-            durationMs = entry.durationMs,
-            lastPlayedAt = entry.lastPlayedAtMs,
-            isWatchedCompleted = entry.isWatchedCompleted,
-        )
-
-    private fun isUnfinishedCandidate(candidate: ContinueCandidate): Boolean = MediaWatchStatusPolicy.isUnfinished(
-        positionMs = candidate.positionMs,
-        durationMs = candidate.durationMs,
-        lastPlayedAt = candidate.lastPlayedAtMs,
-        isWatchedCompleted = candidate.isWatchedCompleted,
-    )
-
-    private fun suggestionFor(
-        candidates: List<ContinueCandidate>,
-        target: ContinueCandidate,
-    ): ContinueSuggestion? {
-        val siblings = candidates
-            .filter {
-                it.folderId == target.folderId &&
-                    it.parentPath == target.parentPath &&
-                    it.mediaType == target.mediaType
-            }
-            .sortedWith { first, second ->
-                val nameComparison = NaturalOrder.compare(first.fileName, second.fileName)
-                if (nameComparison != 0) nameComparison else first.id.compareTo(second.id)
-            }
-        val index = siblings.indexOfFirst { it.id == target.id }
-        if (index < 0) return null
-        val next = siblings.getOrNull(index + 1)
-        val afterNext = siblings.getOrNull(index + 2)
-        return when {
-            isUnfinishedCandidate(target) -> ContinueSuggestion(
-                primaryItemId = target.id,
-                nextItemId = next?.id,
-                primaryIsResume = true,
-                lastPlayedItemId = target.id,
-                lastPlayedPositionMs = target.positionMs,
-                lastPlayedDurationMs = target.durationMs,
-            )
-
-            next != null -> ContinueSuggestion(
-                primaryItemId = next.id,
-                nextItemId = afterNext?.id,
-                primaryIsResume = false,
-                lastPlayedItemId = target.id,
-                lastPlayedPositionMs = target.positionMs,
-                lastPlayedDurationMs = target.durationMs,
-            )
-
-            else -> null
-        }
+    /** 仅有未落入片尾阈值的正进度才续播；未知时长但正进度按续播，零进度或片尾内从头重播。 */
+    private fun hasResumableProgress(candidate: ContinueCandidate): Boolean {
+        if (candidate.positionMs <= 0L) return false
+        if (candidate.durationMs <= 0L) return true
+        return candidate.positionMs < candidate.durationMs - PlaybackResumePolicy.END_THRESHOLD_MS
     }
 }

@@ -115,4 +115,53 @@ class MediaWatchStatusConsistencyTest {
         assertTrue(MediaSearchPolicy.isUnfinished(5_000L, 0L))
         assertEquals(HistoryProgressKind.IN_PROGRESS, HistoryPolicy.progressKind(5_000L, 0L))
     }
+
+    @Test
+    fun current_playback_position_uses_positive_progress_even_when_watched_completed_flag_is_set() {
+        val playedAt = 1_700_000_000_000L
+        assertEquals(
+            MediaWatchStatus.WATCHED,
+            MediaWatchStatusPolicy.status(
+                positionMs = 10_000L,
+                durationMs = 60_000L,
+                lastPlayedAt = playedAt,
+                isWatchedCompleted = true,
+            ),
+        )
+        assertEquals(
+            "第二轮开头进度必须原样作为当前播放进度展示，不受已播完标签影响",
+            10_000L,
+            MediaWatchStatusPolicy.currentPlaybackPositionMs(10_000L, 60_000L, playedAt),
+        )
+        assertEquals(
+            "正进度超过全长时夹取到全长",
+            60_000L,
+            MediaWatchStatusPolicy.currentPlaybackPositionMs(75_000L, 60_000L, playedAt),
+        )
+    }
+
+    @Test
+    fun current_playback_position_handles_natural_completion_and_unknown_duration() {
+        val playedAt = 1_700_000_000_000L
+        assertEquals(
+            "零进度但存在播放时间且时长已知视为自然播完到结尾",
+            60_000L,
+            MediaWatchStatusPolicy.currentPlaybackPositionMs(0L, 60_000L, playedAt),
+        )
+        assertEquals(
+            "未知时长正进度原样返回",
+            12_000L,
+            MediaWatchStatusPolicy.currentPlaybackPositionMs(12_000L, 0L, playedAt),
+        )
+        assertEquals(
+            "未播放返回 0",
+            0L,
+            MediaWatchStatusPolicy.currentPlaybackPositionMs(0L, 60_000L, lastPlayedAt = null),
+        )
+        assertEquals(
+            "负进度返回 0",
+            0L,
+            MediaWatchStatusPolicy.currentPlaybackPositionMs(-1L, 60_000L, playedAt),
+        )
+    }
 }

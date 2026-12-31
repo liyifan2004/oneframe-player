@@ -389,8 +389,22 @@ class PaletteContrastTest {
         assertTrue("Hero 遮罩至少需要三段色标", stops.size >= 3)
         assertTrue("Hero 遮罩首段位置必须为 0", stops.first().first == 0f)
         assertTrue("Hero 遮罩末段位置必须为 1", stops.last().first == 1f)
-        assertTrue("Hero 顶部遮罩 alpha ${stops.first().second} < 0.65", stops.first().second >= 0.65f)
-        assertTrue("Hero 正文区遮罩 alpha 必须 ≥0.75：${stops.drop(1)}", stops.drop(1).all { it.second >= 0.75f })
+        assertTrue(
+            "Hero 顶部遮罩必须为 scrim 60% 且不过黑：${stops.first().second}",
+            abs(stops.first().second - MediaOverlayTokens.scrim.alpha) < 0.001f,
+        )
+        assertTrue(
+            "Hero 遮罩 alpha 不得低于 scrim 60%：$stops",
+            stops.all { it.second >= MediaOverlayTokens.scrim.alpha - 0.001f },
+        )
+        assertTrue(
+            "Hero 遮罩 alpha 不得高于 scrimStrong 78% 以免过黑：$stops",
+            stops.all { it.second <= MediaOverlayTokens.scrimStrong.alpha + 0.001f },
+        )
+        assertTrue(
+            "Hero 底部遮罩必须收束到 scrimStrong 78%：${stops.last().second}",
+            abs(stops.last().second - MediaOverlayTokens.scrimStrong.alpha) < 0.001f,
+        )
         assertTrue(
             "Hero 遮罩 alpha 必须在 0..1 且自顶向下单调不降：$stops",
             stops.all { it.second in 0f..1f } &&

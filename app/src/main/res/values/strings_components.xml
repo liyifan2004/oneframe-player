@@ -18,6 +18,7 @@
     <string name="media_status_watched">已播完</string>
     <string name="media_status_unwatched">未播放</string>
     <string name="media_status_in_progress_format">播放中 %1$d%%</string>
+    <string name="media_progress_played_to_format">播放到 %1$s</string>
     <string name="media_tags_add">添加标签</string>
     <string name="media_tags_more_format">+%1$d</string>
 

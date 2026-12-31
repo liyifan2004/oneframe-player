@@ -18,6 +18,7 @@
     <string name="media_status_watched">Finished</string>
     <string name="media_status_unwatched">Not played</string>
     <string name="media_status_in_progress_format">%1$d%% played</string>
+    <string name="media_progress_played_to_format">Played to %1$s</string>
     <string name="media_tags_add">Add tag</string>
     <string name="media_tags_more_format">+%1$d</string>
 

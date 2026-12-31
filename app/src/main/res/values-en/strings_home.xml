@@ -13,13 +13,11 @@
     <string name="home_folders_section_title">Imported folders</string>
     <string name="home_open_containing_folder">Open containing folder</string>
     <string name="home_continue_play">Resume</string>
-    <string name="home_play_next">Play next</string>
+    <string name="home_replay">Replay</string>
     <string name="home_continue_watching">Continue playing</string>
-    <string name="home_up_next">Up next</string>
     <string name="home_watched_percent_format">%1$d%% played</string>
     <string name="home_watched_progress_format">Playing %1$s / %2$s</string>
     <string name="home_remaining_format">%1$s left</string>
-    <string name="home_next_up_description_format">Finished “%1$s”. Next up from the same folder.</string>
     <string name="home_action_next">Next</string>
     <string name="home_folder_actions">Folder actions</string>
     <string name="home_scanning">Scanning…</string>
