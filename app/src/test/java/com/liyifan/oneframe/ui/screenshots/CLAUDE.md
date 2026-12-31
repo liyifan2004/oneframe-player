@@ -25,6 +25,7 @@ members:
   Q10RedesignScreenshotTest.kt: Q10 反馈批次（G-35、G-29）Roborazzi 验收证据截图（G-35 继续播放按钮/下一个按钮/已导入文件夹三点/播放历史行/设置入口行与开关行浅深 normal 与 pressed 共 20 张，G-29 真实缩略图 Hero 卡片浅深 2 张，共 22 张 q10_* PNG 到 app/src/test/screenshots）
   Q10PressFeedbackPixelTest.kt: Q10 像素实测门禁（读取 q10_* 截图：G-29 Hero 四角内侧无亮边、G-35 五类控件按压差异区域边界/等效圆角/圆形填充率/暖调非黑/单层无嵌套、设置入口/开关行贴卡 0px 与内容不位移及两者一致性，8 个用例）
   Q5HomeScreenshotTest.kt: Q5 首页卡片与入口位置批次（G-15、G-16）Roborazzi 验收证据截图（G-15 真实 HomeScreen 首页浅/深 2 张、整卡中心按下后浅/深按压态 2 张，G-16 最近播放区块浅/深 2 张，共 6 张 q5_* PNG 到 app/src/test/screenshots）
+  Q12RedesignScreenshotTest.kt: Q12 侧滑返回跟手批次（G-34）Roborazzi 验收证据截图（设置七个类别页返回手势中段浅/深 14 张、外观页返回逐帧静止/p025/p050/p075/完成概览浅/深 10 张、搜索页 NavHost 预测式返回中段浅/深 2 张，共 26 张 q12_* PNG 到 app/src/test/screenshots）
   Q11RedesignScreenshotTest.kt: Q11 播放器打磨批次（G-30–G-33）Roborazzi 验收证据截图（G-30 撤销入口收起态/展开态出现与消失前后 × 浅深 8 张、G-31 控件收起逐帧（静止/起始/32ms/64ms/96ms/隐藏）× 浅深 12 张、G-32 顶部遮罩/无标题参照/底部遮罩 × 浅深 6 张、G-33 横屏单行顶部常规与超长标题 × 浅深 4 张，共 30 张 q11_* PNG 到 app/src/test/screenshots）
   Q17RedesignScreenshotTest.kt: Q17 继续播放逻辑修复与卡片遮罩批次（G-42–G-45）Roborazzi 验收证据截图（第二轮开头/中段继续播放卡片、播到结尾重新播放卡片、最近播放当前进度、目录已播完标签、白底缩略图遮罩覆盖 × 浅深，共 12 张 q17_* PNG 到 app/src/test/screenshots）
   Q17RedesignPixelTest.kt: Q17 像素实测门禁（读取 q17_g45_scrim_* 截图：卡片顶部/底部/四角/底部逐行遮罩合成亮度匹配 HeroScrimStops 60%→78% 且无底部亮条、HeroScrimStops 边界锁定，2 个用例）

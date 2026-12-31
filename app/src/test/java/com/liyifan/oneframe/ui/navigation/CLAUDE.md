@@ -12,5 +12,6 @@ members:
   ExternalMediaLimitNoticeTest.kt: 外部分享/打开超限提示测试（resolveExternalMediaLimitNotice 合并格式忽略数与 droppedCount 截断数及负数防御、isGenericMimeType 通用 MIME 判定纯规则、ExternalMediaResolver 以 AppNotice.plural + danger 经 AppNoticeBus 投递且 id 带数量、不再使用 Toast 的源码门禁、external_media_dropped_over_limit_format 中英复数资源、MainActivity 不得只记日志静默截断，5 个用例）
   MainActivityRepositoryWarmupTest.kt: MainActivity 仓库预热源码门禁（AppContainer 保持 repository 懒初始化并暴露 warmUpRepository/isRepositoryWarmedUp、MainActivity 在 onCreate 经进程 IO 作用域预热并在组合前等待完成、缓存重建守卫与不主线程读 SharedPreferences，2 个用例）
   NavigationTransitionsAndRoutesTest.kt: 导航页签、遮挡状态与转场规格单测（RootTab 四项页签映射根路由且标签与图标唯一、AppTopBarObstruction.extraHeightDp 默认 0f 可写并可复位、PageTransitions 使用 Motion.Enter/Exit 弹簧预设组合非空进出转场且页签纯淡入淡出转场与位移转场互不相同、deepLinkErrorMessageRes 区分失效目标与格式错误资源，4 个用例）
+  Q12PredictiveBackTest.kt: Q12（G-34）侧滑返回跟手门禁（设置类别页经 backGestureProgress 驱动 SeekableTransitionState seekTo/取消回弹/完成回概览的 Robolectric + Compose 行为测试、NavHost 预测式返回在页面内处理器启用时被拦截与无处理器时按进度显示双页并取消恢复、设置/搜索/关于/标签/隐藏媒体/播放记录详情/导入/目录/播放页返回入口与进度预览源码门禁，3 个用例）
   RootTabBarStabilityTest.kt: 页签底栏布局稳定性 Robolectric + Compose UI 测试（400dp 紧凑宽度组合真实 RootTabShell，记录点击前后 4 个页签项 boundsInRoot 并断言切换页签与来回切换后横向与纵向边界保持不变，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

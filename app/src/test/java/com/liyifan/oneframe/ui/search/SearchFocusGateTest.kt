@@ -214,19 +214,24 @@ class SearchFocusGateTest {
     }
 
     @Test
-    fun search_back_uses_predictive_back_handler_and_preserves_back_entry() {
+    fun search_back_is_handled_by_navhost_predictive_back_and_clears_session_on_pop() {
         val source = rawCode()
         val code = KotlinSourceScanner.maskNonCode(source)
-        assertTrue(
-            "搜索页必须使用 AppNavigationBackHandler 并在手势完成后调用统一 onBack",
-            code.contains("import com.liyifan.oneframe.ui.components.AppNavigationBackHandler") &&
-                Regex("""AppNavigationBackHandler\(enabled = true\)\s*\{\s*onBack\(\)\s*\}""")
-                    .containsMatchIn(code),
-        )
         assertFalse(
-            "搜索页不得残留旧 BackHandler 导入或调用",
-            source.contains("import androidx.activity.compose.BackHandler") ||
+            "搜索页不得在页面内启用返回处理器拦截系统返回，由 NavHost 预测式返回按手势进度驱动转场与出栈",
+            code.contains("AppNavigationBackHandler(") ||
+                source.contains("import com.liyifan.oneframe.ui.components.AppNavigationBackHandler") ||
+                source.contains("import androidx.activity.compose.BackHandler") ||
                 Regex("""(?<!AppNavigation)(?<!Predictive)BackHandler\s*[({]""").containsMatchIn(code),
+        )
+        val viewModel = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/search/SearchViewModel.kt" }
+            .readText(Charsets.UTF_8)
+        val viewModelCode = KotlinSourceScanner.maskNonCode(viewModel)
+        assertTrue(
+            "系统返回出栈后由 SearchViewModel.onCleared 调用 clearSessionOnLeave 清理会话",
+            Regex("""override fun onCleared\(\)\s*\{\s*if \(!sessionCleared\) clearSessionOnLeave\(\)""")
+                .containsMatchIn(viewModelCode),
         )
     }
 }
