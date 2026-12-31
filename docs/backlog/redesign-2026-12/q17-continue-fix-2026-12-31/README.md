@@ -86,6 +86,17 @@ meta:
 - `./gradlew :app:testReleaseUnitTest`：通过。
 - `./gradlew :app:verifyRoborazziDebug`：通过（全部 golden 一致）。
 - `./gradlew :app:ktlintCheck :app:detekt`：通过。
-- `./gradlew :app:connectedDebugAndroidTest`：通过（API 34 只读模拟器 `emulator-5560` 实跑 `Finished 138 tests`，1 skipped、0 failed，`BUILD SUCCESSFUL in 10m 59s`）。
+- `./gradlew :app:connectedDebugAndroidTest`：通过（API 34 只读模拟器 `emulator-5560` 实跑 `Finished 138 tests`，1 skipped、0 failed，`BUILD SUCCESSFUL in 10m 59s`；CI 掉线复验见第 5 节）。
 
 设计规范已升至 3.35（Hero 遮罩色标与 G-43 标签规则写入 `docs/design-system.md`）。
+
+
+## 5. CI 仪器测试掉线复验（PR #85 CI run 52907567630）
+
+- **CI 现象与判断依据**：job 163796946157 的日志在 05:20:04Z 先出现 `adb: device offline` 与 `[EmulatorConsole]: Failed to start Emulator console for 5554`；05:23:41Z 只完成 `12/137`（0 failed）；05:24:22Z 报 `AppPlayerFlowTest > home_to_folder_to_player_play_pause_back_and_progress_persist FAILED`（无断言正文）；05:24:24Z `AndroidTestApkInstallerPlugin.onAfterAll` 抛 `com.android.ddmlib.AdbCommandRejectedException: device offline`，随后 `Test run failed to complete. Expected 137 tests, received 12`。判断为**模拟器掉线导致测试进程被中断**，不是 Q17 功能回归。
+- **本地复验（rebase 到最新 origin/main `e5f1e5c5` 后；API 34 只读模拟器 q6_api34 / emulator-5560）**：
+  - 单用例 `AppPlayerFlowTest#home_to_folder_to_player_play_pause_back_and_progress_persist` 连续 3 次：每次 `Finished 1 tests`、`BUILD SUCCESSFUL`（28s / 18s / 15s）。
+  - 完整 `./gradlew :app:connectedDebugAndroidTest` 连续 2 次 post-rebase：每次 `Finished 138 tests`、1 skipped、0 failed、`BUILD SUCCESSFUL`（7m 7s / 7m 41s）。
+  - 加上 rebase 前同代码完整 1 次：`Finished 138 tests`、1 skipped、0 failed（10m 59s）；合计**完整套件 3 次全绿、单用例 3 次全绿**。
+  - 未删用例、未改断言、未改超时。
+- **门禁复跑**：`scripts/preflight.sh` exit 0；`./gradlew :app:testReleaseUnitTest` exit 0。
