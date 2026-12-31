@@ -128,6 +128,7 @@
     <string name="player_timer_ruler_description">定时时长刻度尺</string>
     <string name="player_timer_ruler_value_minutes">%1$d 分钟</string>
     <string name="player_timer_ruler_value_off">关闭定时</string>
+    <string name="player_timer_ruler_remaining">剩余 %1$s</string>
     <string name="player_timer_end_of_current">播完当前媒体后停止</string>
     <string name="player_timer_end_of_current_row_title">定时到本集结束</string>
     <string name="player_timer_end_of_current_row_desc">当前媒体播完后自动停止播放</string>

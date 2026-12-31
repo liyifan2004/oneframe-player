@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖 Compose ui.graphics.Color、domain（AppThemeMode、AppAccentId、SubtitleBackground、SubtitleStylePolicy、SubtitleTextColor）与 ui.theme（AppDesignPalette、appDesignPalette、withHighContrast、toLegacyAppColors、MediaOverlayTokens、controlTrack、controlBorder、inactiveTrackSeparator、themePreviewPrimaryLine、themePreviewSecondaryLine、hiddenLabelSlotColor、thumbnailPlaceholderIcon、errorContainerColor、scrim、overlayAccent、overlayWarning）
-[OUTPUT]: 导出 PaletteContrastTest（遍历 3 已解析模式 × 3 强调色断言一级文字对三级表面 ≥7:1、controlTrack 对 surface 与 bg 对比度在 1.8–3.0 之间、次级与三级文字 ≥4.5:1、强调色色相差 ≥30° 且两两 hex 不同、onAccent/accent、onDanger/danger、onAccentSoft/accentSoft 与 surface、danger/dangerSoft、textPrimary/textSecondary 对 accentSoft/dangerSoft、borderControl 与 borderHairline 同值、focusRing ≥3:1、accentSoft/dangerSoft 由 compositeOver(surface) 合成、scrim 按模式 40%/60%/70%、禁止蓝紫色相、新语义色板与 legacy AppColors 高对比模式增强；媒体遮罩 SubtitleTextColor、Hero/顶栏/底栏遮罩、视频进度中性灰轨道与缓冲段、HUD 进度、锁定遮罩与派生透明度门禁）
+[OUTPUT]: 导出 PaletteContrastTest（遍历 3 已解析模式 × 3 强调色断言一级文字对三级表面 ≥7:1、controlTrack 对 surface 与 bg 对比度在 1.8–3.0 之间、次级与三级文字 ≥4.5:1、强调色色相差 ≥30° 且两两 hex 不同、onAccent/accent、onDanger/danger、onAccentSoft/accentSoft 与 surface、danger/dangerSoft、textPrimary/textSecondary 对 accentSoft/dangerSoft、borderControl 与 borderHairline 同值、focusRing ≥3:1、刻度尺圆形标签圆环 textTertiary 对三级表面 ≥3:1、accentSoft/dangerSoft 由 compositeOver(surface) 合成、scrim 按模式 40%/60%/70%、禁止蓝紫色相、新语义色板与 legacy AppColors 高对比模式增强；媒体遮罩 SubtitleTextColor、Hero/顶栏/底栏遮罩、视频进度中性灰轨道与缓冲段、HUD 进度、锁定遮罩与派生透明度门禁）
 [POS]: ui/theme 新色板契约的对比度单元测试门禁。锁定四档模式 × 三强调色工厂产物的语义对比度与合成规则，旧九套字面色值断言已移除；MediaOverlayTokens 的媒体覆盖层对比度与固定透明度派生继续由本测试守护。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -60,6 +60,25 @@ class PaletteContrastTest {
     private fun allCombos(): List<Combo> = resolvedModes.flatMap { mode ->
         accents.map { accent ->
             Combo(mode, accent, appDesignPalette(mode, accent))
+        }
+    }
+
+    @Test
+    fun ruler_label_ring_text_tertiary_meets_three_to_one_on_all_three_surfaces() {
+        allCombos().forEach { combo ->
+            val palette = combo.palette
+            listOf(
+                "bg" to palette.bg,
+                "surface" to palette.surface,
+                "surfaceSunken" to palette.surfaceSunken,
+            ).forEach { (surfaceName, surface) ->
+                assertContrast(
+                    "${combo.label} ruler ring textTertiary/$surfaceName",
+                    palette.textTertiary,
+                    surface,
+                    3.0,
+                )
+            }
         }
     }
 

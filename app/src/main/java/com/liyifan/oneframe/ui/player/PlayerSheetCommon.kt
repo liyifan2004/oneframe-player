@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose Material3 ButtonDefaults/Icon/MaterialTheme/Text、foundation.layout（Arrangement/Column/PaddingValues/Row/Spacer/height/fillMaxWidth/heightIn/padding/size/width）、runtime.Composable、ui（Alignment、Modifier、graphics.Color、graphics.Brush、graphics.vector.ImageVector、platform.LocalDensity、res.stringResource、text.style.TextOverflow、semantics（contentDescription、heading、semantics））、ui.components（AppFocusIconButton、AppTextButton）与 ui.theme（AppIconSize、AppIcons、AppComponentTokens、AppSpacing、AppTextStyles、Spacing、appColors、appDesignPalette）与 R.string.components_dismiss 资源
-[OUTPUT]: 导出 internal 的共享面板固定头部 PlayerSheetHeader（标题 + 可选说明副标题 + 可选 slots 插槽组（PlayerSheetHeaderSlots：trailing 整行尾插槽与 row 标题行/说明行行尾插槽组）+ 48dp 触控 20dp textTertiary 关闭 ×，标题带 heading 语义与关闭可访问名称；挂行尾插槽时对应行以 weight(1f) 留给主文本并在行尾挂附加信息，头部下方附内缩 20dp 的 hairline 分隔线隔离滚动内容）、横屏队列紧凑头部 PlayerSheetCompactHeader（标题行与说明行上下紧贴，常规字号约束在 48dp 与关闭按钮同高以保持 57dp 头部总高，大字号自然增高，支持 rowTrailing 行尾插槽组）与共享滚动区顶部渐隐容器 PlayerSheetScrollTopFade 与可复用文本操作按钮 SheetTextAction（可选 modifier 与 leadingIcon；48dp 最小触达高度，禁用态使用三级文字色，复用 AppTextButton 统一焦点环与内置 ripple，图标仅装饰不重复朗读）
+[OUTPUT]: 导出 internal 的共享面板固定头部 PlayerSheetHeader（标题 + 可选说明副标题 + 可选 slots 插槽组（PlayerSheetHeaderSlots：trailing 整行尾插槽与 row 标题行/说明行行尾插槽组）+ 48dp 触控 20dp textTertiary 关闭 ×，标题带 heading 语义与关闭可访问名称；挂行尾插槽时对应行以 weight(1f) 留给主文本并在行尾挂附加信息，头部下方默认附内缩 20dp 的 hairline 分隔线隔离滚动内容（slots.showDivider=false 时不绘制，睡眠定时与倍速面板采用））、横屏队列紧凑头部 PlayerSheetCompactHeader（标题行与说明行上下紧贴，常规字号约束在 48dp 与关闭按钮同高以保持 57dp 头部总高，大字号自然增高，支持 rowTrailing 行尾插槽组）与共享滚动区顶部渐隐容器 PlayerSheetScrollTopFade 与可复用文本操作按钮 SheetTextAction（可选 modifier 与 leadingIcon；48dp 最小触达高度，禁用态使用三级文字色，复用 AppTextButton 统一焦点环与内置 ripple，图标仅装饰不重复朗读）
 [POS]: ui/player 弹层集合的共享基础组件。PlayerSheetHeader 固定在各播放器面板滚动区之外，由播放设置、音轨与字幕、音量、定时停止、倍速与播放队列面板统一复用，滚动只作用于内容区；PlayerSheetCompactHeader 供横屏队列弹层在保持与 v0.11.48 相同头部总高的前提下展示标题、数量与总时长；行尾插槽组使队列总时长与未知时长标注落在现有标题行与说明行内而不新增行；PlayerSheetScrollTopFade 为固定头部下方滚动区提供 12dp surface 顶部渐隐；SheetTextAction 被 PlayerSettingsSpeedSection、VolumeSheets、BrightnessTimerSheets、TrackSelectionSheet 与 QueueSheet 引用，继续统一各弹层底部文本按钮与队列撤销按钮的排版、可选前置图标、圆角点击态与禁用配色（复用 AppTextButton 默认 accent 字、label 字阶与按压反馈，不再覆盖文字色或字阶），不再维护自定义 indication=null、裸 TextButton 与局部圆角常量。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -97,7 +97,9 @@ internal fun PlayerSheetHeader(
             )
         }
         Spacer(Modifier.height(Spacing.s4))
-        PlayerSheetDivider(color = palette.borderHairline)
+        if (slots?.showDivider != false) {
+            PlayerSheetDivider(color = palette.borderHairline)
+        }
     }
 }
 

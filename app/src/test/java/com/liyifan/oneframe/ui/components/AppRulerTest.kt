@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.ext.junit.runners.AndroidJUnit4、Compose runtime（CompositionLocalProvider、getValue、mutableFloatStateOf、mutableStateOf、setValue）、Compose UI Test（createComposeRule、onNodeWithContentDescription、assertExists、assertHasClickAction、performClick、performTouchInput、down/moveTo/up、performSemanticsAction、assert）、Compose semantics（SemanticsActions、SemanticsProperties）、OneFrameTheme、AppAppearance、testing.DebugVariantComposeUiRule、同包 AppRuler/AppRulerMajorTick/AppRulerOptions/AppHapticsController/HapticTier/LocalAppHaptics 与 ui.theme（AppComponentTokens、OneFrameTheme）
-[OUTPUT]: 导出 AppRulerTest（刻度尺组件：拖动吸附到步长并连续更新、点击主刻度标签跳值并提交、震动轻/强两档与松手确认、slider progressBarRangeInfo/stateDescription/setProgress 无障碍语义、0–120 每分钟精确吸附纯规则，8 个用例）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.ext.junit.runners.AndroidJUnit4、Compose runtime（CompositionLocalProvider、getValue、mutableFloatStateOf、mutableStateOf、setValue）、Compose foundation（Box、width、testTag）、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithTag、assertExists、assertHasClickAction、performClick、performTouchInput、click/down/moveTo/up、performSemanticsAction、assert）、Compose semantics（SemanticsActions、SemanticsProperties）、OneFrameTheme、AppAppearance、testing.DebugVariantComposeUiRule、同包 AppRuler/AppRulerMajorTick/AppRulerOptions/AppHapticsController/HapticTier/LocalAppHaptics 与 ui.theme（AppComponentTokens、OneFrameTheme）
+[OUTPUT]: 导出 AppRulerTest（刻度尺组件：拖动吸附到步长并连续更新、点击主刻度标签跳值并提交、震动轻/强两档与松手确认、slider progressBarRangeInfo/stateDescription/setProgress 无障碍语义、0–120 每分钟精确吸附纯规则、最近标签中心命中与重叠热区点击归属、非吸附原始值游标与语义、非零值已选区间左缘等于刻度原点（±0.5dp），12 个用例）
 [POS]: test/ui/components 的刻度尺组件行为与纯规则测试。经真实触摸事件与语义动作驱动 AppRuler，通过 CompositionLocalProvider 替换 LocalAppHaptics 记录触觉档位，验证 G-40 判据。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,22 +8,30 @@
 package com.liyifan.oneframe.ui.components
 
 import android.app.Application
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
@@ -296,6 +304,104 @@ class AppRulerTest {
         assertEquals(1.5f, appRulerSnapValue(1.52f, range, step), 0.0001f)
         assertEquals(1.5f, appRulerSnapValue(1.48f, range, step), 0.0001f)
         assertEquals(1.25f, appRulerSnapValue(1.25f, range, step), 0.0001f)
+    }
+
+    @Test
+    fun nearest_major_tick_uses_pointer_x_not_draw_order() {
+        // 360px 宽度、左右内缩 24px：0 标签中心 24px、15 标签中心 63px，中点 43.5px。
+        assertEquals(0, appRulerNearestMajorTickIndex(40f, 360f, 24f, timerMajorValues, timerRange))
+        assertEquals(0, appRulerNearestMajorTickIndex(43.5f, 360f, 24f, timerMajorValues, timerRange))
+        assertEquals(1, appRulerNearestMajorTickIndex(44f, 360f, 24f, timerMajorValues, timerRange))
+        assertEquals(1, appRulerNearestMajorTickIndex(48f, 360f, 24f, timerMajorValues, timerRange))
+        // 倍速：0.5× 中心 44.8px、1.0× 中心 86.4px（按 0.25–4.0 范围换算）。
+        val speedTicks = listOf(0.5f, 1f)
+        assertEquals(0, appRulerNearestMajorTickIndex(65f, 360f, 24f, speedTicks, 0.25f..4f))
+        assertEquals(1, appRulerNearestMajorTickIndex(67f, 360f, 24f, speedTicks, 0.25f..4f))
+        assertEquals(-1, appRulerNearestMajorTickIndex(100f, 360f, 24f, emptyList(), timerRange))
+    }
+
+    @Test
+    fun tapping_overlapping_label_hot_zones_selects_nearest_center_not_draw_order() {
+        val previews = mutableListOf<Float>()
+        var commits = 0
+        var value by mutableFloatStateOf(60f)
+        composeRule.setContent {
+            OneFrameTheme(appearance = AppAppearance()) {
+                CompositionLocalProvider(LocalAppHaptics provides recordingController) {
+                    Box(modifier = Modifier.width(360.dp).testTag("ruler_overlap")) {
+                        AppRuler(
+                            value = value,
+                            onValueChange = {
+                                value = it
+                                previews += it
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            options = timerOptions(onFinished = { commits++ }),
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val density = composeRule.density
+        val rowY = with(density) { 24.dp.toPx() }
+        // x=40dp 同时落在标签 0（0–48dp 热区）与标签 15（39–87dp 热区）重叠区，
+        // 距离中心 24dp 为 16dp、距离 63dp 为 23dp，应命中标签 0 而非后绘制的标签 15。
+        composeRule.onNodeWithTag("ruler_overlap").performTouchInput {
+            click(Offset(with(density) { 40.dp.toPx() }, rowY))
+        }
+        composeRule.waitForIdle()
+        assertEquals(0f, previews.last(), 0.0001f)
+        // x=44dp 距中心 24dp 为 20dp、距 63dp 为 19dp，应命中标签 15。
+        composeRule.onNodeWithTag("ruler_overlap").performTouchInput {
+            click(Offset(with(density) { 44.dp.toPx() }, rowY))
+        }
+        composeRule.waitForIdle()
+        assertEquals(15f, previews.last(), 0.0001f)
+        assertEquals(2, commits)
+    }
+
+    @Test
+    fun raw_display_value_is_not_snapped_for_cursor_or_semantics() {
+        composeRule.setContent {
+            OneFrameTheme(appearance = AppAppearance()) {
+                AppRuler(
+                    value = 24.65f,
+                    onValueChange = {},
+                    options = timerOptions().copy(
+                        valueDescription = { value -> value.toString() },
+                    ),
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("定时时长刻度尺")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "24.65"))
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ProgressBarRangeInfo,
+                    androidx.compose.ui.semantics.ProgressBarRangeInfo(
+                        current = 24.65f / 120f,
+                        range = 0f..1f,
+                        steps = 119,
+                    ),
+                ),
+            )
+    }
+
+    @Test
+    fun selected_range_starts_at_tick_origin_for_non_zero_values() {
+        val widthPx = 360f
+        val insetPx = 24f
+        val originPx = insetPx + (widthPx - insetPx * 2f) * appRulerFractionForValue(timerRange.start, timerRange)
+        listOf(1f, 45f, 120f).forEach { value ->
+            val startPx = appRulerSelectionStartPx(insetPx, timerRange, value)
+            assertTrue("非零值 $value 必须绘制已选区间", startPx != null)
+            assertEquals("非零值 $value 已选区间左缘应等于刻度原点", originPx, startPx ?: 0f, 0.5f)
+        }
+        assertNull("值为范围起点时不绘制已选区间", appRulerSelectionStartPx(insetPx, timerRange, 0f))
+        val speedRange = 0.25f..4f
+        assertEquals(24f, appRulerSelectionStartPx(24f, speedRange, 1.5f) ?: 0f, 0.5f)
+        assertNull(appRulerSelectionStartPx(24f, speedRange, 0.25f))
     }
 
     @Test

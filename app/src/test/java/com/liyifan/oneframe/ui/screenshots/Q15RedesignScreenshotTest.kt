@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、Compose foundation（background、layout（Box/Column/fillMaxSize/fillMaxWidth/heightIn/padding/size）、shape）、runtime（getValue、key、mutableFloatStateOf、mutableStateOf、setValue）、ui（Alignment、Modifier、draw.clip、unit.dp）、OneFrameTheme、domain（AppAccentId、AppAppearance、AppThemeMode、SleepTimerOption、SleepTimerPolicy、PlaybackSpeedPolicy）、testing.DebugVariantComposeUiRule、ui.components（AppRuler、AppRulerMajorTick、AppRulerOptions）、ui.player（SleepTimerSheetContent、PlayerSpeedSheetContent）与 ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSheetShape、appDesignPalette）
-[OUTPUT]: 导出 Q15RedesignScreenshotTest（G-38 定时面板关闭/开启/倒计时中 × 浅深 6 张、G-39 倍速面板 1.0×/1.5×/4.0× 三态 × 浅深 6 张、G-40 刻度尺组件 0/45/倍速 1.5× 三态 × 浅深 6 张，共 18 张 q15_* PNG 到 app/src/test/screenshots）
+[OUTPUT]: 导出 Q15RedesignScreenshotTest（G-38 定时面板关闭/开启/倒计时中/定时到本集结束 × 浅深 8 张、G-39 倍速面板 1.0×/1.5×/4.0× 三态 × 浅深 6 张、G-40 刻度尺组件 0/45/倍速 1.5× 三态 × 浅深 6 张，共 20 张 q15_* PNG 到 app/src/test/screenshots）
 [POS]: test/ui/screenshots 的 Q15 刻度尺与面板重做批次（G-38–G-40）Roborazzi 验收证据测试。使用真实 SleepTimerSheetContent、PlayerSpeedSheetContent 与 AppRuler 渲染，仅在 Roborazzi record/verify/compare 任务下执行，普通单测经 RuleChain 前置假设跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -144,6 +144,13 @@ class Q15RedesignScreenshotTest {
             }
             composeRule.waitForIdle()
             capture("q15_g38_timer_countdown_${theme}_w400dp.png")
+            composeRule.runOnUiThread {
+                activeOption = SleepTimerOption.END_OF_CURRENT
+                customMinutes = null
+                remaining = null
+            }
+            composeRule.waitForIdle()
+            capture("q15_g38_timer_end_of_current_${theme}_w400dp.png")
         }
     }
 
@@ -279,7 +286,7 @@ class Q15RedesignScreenshotTest {
             AppRulerMajorTick(value = speed, label = label, contentDescription = label)
         },
         strongHapticValues = PlaybackSpeedPolicy.RULER_MAJOR_SPEEDS,
-        circularLabels = false,
+        circularLabels = true,
         contentDescription = "播放速度刻度尺",
         valueDescription = { value -> PlaybackSpeedPolicy.formatDisplay(value) },
     )

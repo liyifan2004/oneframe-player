@@ -18,8 +18,8 @@ members:
   PlayerBackgroundPlaybackControllerBehaviorTest.kt: 后台播放结束协调器行为单测（前台处理器优先于睡眠定时与自动连播、END_OF_CURRENT 先写 endedBySleepTimer 再暂停且不连播、非活跃/其他活跃页静默与 release 移除监听、按 mediaId 归属自动连播且仅准备成功标记 handled、非结束态忽略与无痕跳过结束进度落盘，5 个用例）
   PlayerBackgroundPlaybackControllerTest.kt: 后台播放结束事件归属纯规则测试（前台处理器/活跃播放页优先、其他活跃页存在时静默旧实例、后台连播要求 mediaId 匹配、ActivePlaybackScreenRegistry 仅保留最新激活所有者与注销回退，4 个用例）
   PlayerSleepTimerCoordinatorTest.kt: 睡眠定时协调器单测（虚拟时间到期渐弱暂停清理与完成事件、END_OF_CURRENT 消费清除、异步 wall-clock 快照恢复与过期清理、恢复期间用户写入不被迟到恢复覆盖、纯恢复解析校验，5 个用例）
-  PlayerSleepTimerSheetTest.kt: 睡眠定时面板 G-38 Robolectric + Compose 交互测试（关闭态「关」与 0 分钟、开启态同源实时倒计时逐秒刷新、0/15/30/45/60/90/120 圆形标签可点跳值、拖到 0 取消与大于 0 启动仅一个控制、5 的倍数强震其余轻震与松手确认、无障碍 SetProgress 精确选分钟、定时到本集结束独立开关行，7 个用例）
-  Q15RulerLayoutTest.kt: Q15 刻度尺面板相对边界实测门禁（睡眠定时标题与状态 8dp 间隙且状态不压关闭按钮热区、0–120 主刻度 48dp 热区中心距 39dp/78dp 与 32dp 视觉圆净距 ≥7dp、开关行文字与开关 ≥8dp、倍速标题与当前值 8dp 间隙及主刻度中心距 41–43dp，4 个用例）
+  PlayerSleepTimerSheetTest.kt: 睡眠定时面板 G-38 Robolectric + Compose 交互测试（关闭态「关」与 0 分钟、开启态同源实时倒计时逐秒刷新、0/15/30/45/60/90/120 圆形标签可点跳值、拖到 0 取消与大于 0 启动仅一个控制、5 的倍数强震其余轻震与松手确认、无障碍 SetProgress 精确选分钟、定时到本集结束独立开关行与剩余时间解析，8 个用例）
+  Q15RulerLayoutTest.kt: Q15 刻度尺面板相对边界实测门禁（睡眠定时标题与状态 8dp 间隙且状态不压关闭按钮热区、0–120 主刻度 48dp 热区中心距 39dp/78dp 与 32dp 视觉圆净距 ≥7dp、开关行文字与开关 ≥8dp、倍速标题与当前值 8dp 间隙及主刻度中心距 41–43dp、刻度宽 2dp/1dp 与圆环 textTertiary 及两面板圆形标签/无分隔线源码门禁，5 个用例）
   PlayerHapticsTest.kt: 播放页触觉统一闸门测试（开关过滤与 gatedPlayerHapticFeedback 实时读取最新状态，3 个用例）
   ExternalMediaHandoffTest.kt: 外部媒体交接纯规则测试（负值 id 唯一、isExternalMediaId、单条目兼容构造、消费清空、截断与 startIndex 夹取、空列表处理）
   PlayerNotificationPermissionTest.kt: 通知权限引导纯规则测试（SDK<33/已授权/未询问/已提示/拒绝后不弹/允许条件，6 个用例）

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、Compose runtime（CompositionLocalProvider、getValue、mutableIntStateOf、mutableStateOf、remember、setValue）、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、onAllNodesWithText、hasClickAction、assertExists、assertDoesNotExist、assertCountEquals、assertHasClickAction、performClick、performTouchInput、down/moveTo/up/center、performSemanticsAction、assert）、Compose semantics（SemanticsActions、SemanticsProperties）、OneFrameTheme、AppAppearance、domain（SleepTimerOption、SleepTimerPolicy）、ui.components（AppHapticsController、HapticTier、LocalAppHaptics）、testing.DebugVariantComposeUiRule、同包 SleepTimerSheetContent 与 R.string.player_* 资源
-[OUTPUT]: 导出 PlayerSleepTimerSheetTest（G-38 睡眠定时面板：关闭态显示「关」与 0 分钟、开启态显示与呼出控件同源的实时倒计时并逐秒刷新、0/15/30/45/60/90/120 主刻度标签可点跳值、拖到 0 取消与拖到大于 0 启动仅由刻度尺一个控制、5 的倍数强震其余轻震与松手确认、定时到本集结束独立开关行，7 个用例）
+[OUTPUT]: 导出 PlayerSleepTimerSheetTest（G-38 睡眠定时面板：关闭态显示「关」与 0 分钟、开启态显示与呼出控件同源的实时倒计时并逐秒刷新、0/15/30/45/60/90/120 主刻度标签可点跳值、拖到 0 取消与拖到大于 0 启动仅由刻度尺一个控制、5 的倍数强震其余轻震与松手确认、定时到本集结束独立开关行与剩余时间解析，8 个用例）
 [POS]: test/ui/player 的睡眠定时面板 Robolectric + Compose 交互测试。经真实触摸事件与语义动作驱动 AppRuler 与 AppSwitch，锁定 G-38 的五条判据。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -128,7 +128,7 @@ class PlayerSleepTimerSheetTest {
             .assert(
                 SemanticsMatcher.expectValue(
                     SemanticsProperties.StateDescription,
-                    minutesDescription(25),
+                    context.getString(R.string.player_timer_ruler_remaining, "25:39"),
                 ),
             )
         composeRule.runOnUiThread { remaining = "25:38" }
@@ -339,5 +339,17 @@ class PlayerSleepTimerSheetTest {
         composeRule.onNodeWithText(context.getString(R.string.player_timer_status_off)).assertExists()
         // 主刻度标签与开关行互不混淆：标签是按钮，开关是独立行。
         composeRule.onNodeWithContentDescription(minutesDescription(15)).assertHasClickAction()
+    }
+
+    @Test
+    fun remaining_text_parses_to_remaining_minutes_without_snapping() {
+        assertEquals(24.65f, parseSleepTimerRemainingMinutes("24:39")!!, 0.0001f)
+        assertEquals(65.15f, parseSleepTimerRemainingMinutes("1:05:09")!!, 0.0001f)
+        assertEquals(0f, parseSleepTimerRemainingMinutes("00:00")!!, 0.0001f)
+        assertEquals(120f, parseSleepTimerRemainingMinutes("2:00:00")!!, 0.0001f)
+        assertEquals(null, parseSleepTimerRemainingMinutes(null))
+        assertEquals(null, parseSleepTimerRemainingMinutes(""))
+        assertEquals(null, parseSleepTimerRemainingMinutes("abc"))
+        assertEquals(null, parseSleepTimerRemainingMinutes("1:99"))
     }
 }

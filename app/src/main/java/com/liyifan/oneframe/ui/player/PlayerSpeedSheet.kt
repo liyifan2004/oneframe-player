@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（layout.Column/Spacer/fillMaxWidth/height/padding、rememberScrollState、verticalScroll）、Material3.Text、runtime（Composable、getValue、mutableFloatStateOf、remember、setValue）、ui（Modifier、res.stringResource）、domain.PlaybackSpeedPolicy、ui.components（AppRuler、AppRulerMajorTick、AppRulerOptions）、ui.theme（AppSpacing、AppTextStyles、appDesignPalette、tabular）、同包 PlayerSheetHeader、PlayerSheetHeaderSlots、PlayerSheetRowTrailing 与 R.string.player_* 资源
-[OUTPUT]: 导出 internal 数据类 PlayerSpeedSheetState（当前倍速读取、预览、提交与关闭回调）与 internal 可组合 PlayerSpeedSheetContent（倍速专属面板：固定 PlayerSheetHeader 标题「播放速度」+ 标题行右侧当前倍速（强调色）+ 说明副标题 + 关闭 ×；0.25×–4.0× 步进 0.05× 的 AppRuler 刻度尺，主刻度标签 0.5/1.0/1.5/2.0/2.5/3.0/3.5/4.0 可点击跳值，0.5 的倍数强震，拖动实时预览并在松手提交，无档位胶囊堆与加减按钮）
+[OUTPUT]: 导出 internal 数据类 PlayerSpeedSheetState（当前倍速读取、预览、提交与关闭回调）与 internal 可组合 PlayerSpeedSheetContent（倍速专属面板：固定 PlayerSheetHeader 标题「播放速度」+ 标题行右侧当前倍速（强调色）+ 说明副标题 + 关闭 ×；0.25×–4.0× 步进 0.05× 的 AppRuler 刻度尺，主刻度标签 0.5/1.0/1.5/2.0/2.5/3.0/3.5/4.0 为 32dp 圆形可点按钮（1dp textTertiary 圆环，与睡眠定时同组件外观）可点击跳值，0.5 的倍数强震；头部不绘制 1dp 分隔线，拖动实时预览并在松手提交，无档位胶囊堆与加减按钮）
 [POS]: ui/player 的倍速专属底部面板内容，由 PlayerSheets.kt 的 PlayerSpeedSheetHost 调用。只负责倍速选择：标题与关闭 × 固定在滚动区之外，刻度尺拖动与标签点击实时预览播放器倍速并在松手/点击时提交持久化；「倍速生效范围」与「保持音高」仍留在播放设置面板。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -76,7 +76,7 @@ internal fun PlayerSpeedSheetContent(
         minorTickStep = SPEED_RULER_MINOR_TICK_STEP,
         majorTicks = majorTicks,
         strongHapticValues = PlaybackSpeedPolicy.RULER_MAJOR_SPEEDS,
-        circularLabels = false,
+        circularLabels = true,
         contentDescription = rulerDescription,
         valueDescription = { value -> PlaybackSpeedPolicy.formatDisplay(value) },
         onValueChangeFinished = { selectSpeed(draftSpeed, commit = true) },
@@ -88,6 +88,7 @@ internal fun PlayerSpeedSheetContent(
             subtitle = stringResource(R.string.player_speed_sheet_description),
             onClose = onClose,
             slots = PlayerSheetHeaderSlots(
+                showDivider = false,
                 row = PlayerSheetRowTrailing(
                     title = {
                         Text(

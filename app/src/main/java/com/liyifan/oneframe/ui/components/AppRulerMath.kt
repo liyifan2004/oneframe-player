@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 kotlin.math.roundToInt 与同包 AppHapticsController 无关的 HapticTier；无 Android/Compose 状态依赖
-[OUTPUT]: 导出 internal 纯规则 appRulerStepCount、appRulerValueForIndex、appRulerSnapValue、appRulerFractionForValue、appRulerValueForFraction、appRulerValueForPosition、appRulerHapticTier（previousValue 非空按跨档判定，null 按目标整档判定）
+[OUTPUT]: 导出 internal 纯规则 appRulerStepCount、appRulerValueForIndex、appRulerSnapValue、appRulerFractionForValue、appRulerValueForFraction、appRulerValueForPosition、appRulerSelectionStartPx、appRulerNearestMajorTickIndex、appRulerHapticTier（previousValue 非空按跨档判定，null 按目标整档判定）
 [POS]: ui/components 刻度尺组件 AppRuler 的纯数值与触觉规则层。负责步长吸附、像素位置与档位换算以及轻/强两档震动分级，供 AppRuler 手势与主刻度标签复用并供 JVM/组件单测直接验证。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,8 +20,6 @@ internal fun appRulerStepCount(
     return (span / step).roundToInt().coerceAtLeast(1)
 }
 
-private fun roundRulerValue(value: Float): Float = (value * RULER_VALUE_SCALE).roundToInt() / RULER_VALUE_SCALE
-
 internal fun appRulerValueForIndex(
     index: Int,
     range: ClosedFloatingPointRange<Float>,
@@ -30,7 +28,9 @@ internal fun appRulerValueForIndex(
     val count = appRulerStepCount(range, step)
     val clampedIndex = index.coerceIn(0, count)
     if (step <= 0f || count == 0) return range.start
-    return roundRulerValue(range.start + clampedIndex * step).coerceIn(range.start, range.endInclusive)
+    val raw = range.start + clampedIndex * step
+    val rounded = (raw * RULER_VALUE_SCALE).roundToInt() / RULER_VALUE_SCALE
+    return rounded.coerceIn(range.start, range.endInclusive)
 }
 
 private fun appRulerIndexForValue(
@@ -88,13 +88,41 @@ internal fun appRulerValueForPosition(
     return appRulerValueForFraction(fraction, range, step)
 }
 
-private fun strongHapticIndices(
+/**
+ * 按指针 x 坐标取主刻度标签中心最近的下标；热区重叠时归最近中心而非绘制顺序。
+ * 无主刻度返回 -1。
+ */
+/** 已选区间（刻度原点 → 当前值）的左缘像素：值为范围起点时为 null（不绘制），否则恒等于刻度比例尺原点 insetPx。 */
+internal fun appRulerSelectionStartPx(
+    insetPx: Float,
     range: ClosedFloatingPointRange<Float>,
-    step: Float,
-    strongValues: List<Float>,
-): Set<Int> = strongValues
-    .map { appRulerIndexForValue(it, range, step) }
-    .toSet()
+    value: Float,
+): Float? {
+    val fraction = appRulerFractionForValue(value, range)
+    return if (fraction > 0f) insetPx else null
+}
+
+internal fun appRulerNearestMajorTickIndex(
+    x: Float,
+    widthPx: Float,
+    insetPx: Float,
+    tickValues: List<Float>,
+    range: ClosedFloatingPointRange<Float>,
+): Int {
+    if (tickValues.isEmpty()) return -1
+    val usable = (widthPx - insetPx * 2f).coerceAtLeast(1f)
+    var nearestIndex = 0
+    var nearestDistance = Float.MAX_VALUE
+    tickValues.forEachIndexed { index, value ->
+        val centerX = insetPx + usable * appRulerFractionForValue(value, range)
+        val distance = kotlin.math.abs(x - centerX)
+        if (distance < nearestDistance) {
+            nearestDistance = distance
+            nearestIndex = index
+        }
+    }
+    return nearestIndex
+}
 
 /**
  * 刻度尺震动档位：previousValue 为 null 时按直接选中目标判定（点击主刻度标签）；
@@ -110,7 +138,7 @@ internal fun appRulerHapticTier(
 ): HapticTier? {
     if (step <= 0f || appRulerStepCount(range, step) == 0) return null
     val to = appRulerIndexForValue(newValue, range, step)
-    val strong = strongHapticIndices(range, step, strongValues)
+    val strong = strongValues.map { appRulerIndexForValue(it, range, step) }.toSet()
     if (previousValue == null) {
         return if (to in strong) HapticTier.SELECT else HapticTier.TAP
     }

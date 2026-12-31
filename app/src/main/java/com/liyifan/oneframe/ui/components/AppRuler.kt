@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、border、clickable、gestures.awaitEachGesture/awaitFirstDown/drag、interaction.MutableInteractionSource/collectIsPressedAsState、layout（Box/Column/Layout/fillMaxWidth/height/size））、animation.core.animateFloatAsState、Material3.Text、runtime（Composable/State/getValue/mutableIntStateOf/remember/rememberUpdatedState/setValue）、ui（Alignment/Modifier/geometry.CornerRadius/Offset/Size/graphics.Color/graphics.StrokeCap/graphics.graphicsLayer/input.pointer.pointerInput/layout.onSizeChanged/platform.LocalDensity/semantics（ProgressBarRangeInfo/contentDescription/progressBarRangeInfo/semantics/setProgress/stateDescription）/text.style.TextAlign/unit.Constraints）、domain 无关；ui.theme（AppComponentTokens、AppDesignPalette、AppRadii、AppTextStyles、Motion、Spacing、appDesignPalette、rememberAppFocusIndication、tabular）与同包（AppHapticsController、HapticTier、LocalAppHaptics、interactivePointerIcon）
-[OUTPUT]: 导出 AppRulerMajorTick、AppRulerOptions、AppRuler 可复用横向刻度尺组件（中性灰主/次刻度与强调色当前值游标、accentSoft 左侧已选区间高亮、主刻度标签按钮点击跳值、步长吸附、震动轻/强两档与松手确认、progressBarRangeInfo/stateDescription/setProgress 语义）；纯数值与触觉规则见同包 AppRulerMath.kt
-[POS]: ui/components 的可复用刻度尺组件。视觉由中性灰刻度、强调色当前值游标与标签、accentSoft 左侧已选区间组成，无衬底无描边无外框无端帽；供播放速度与睡眠定时面板复用，调用方传入范围、步长、主刻度标签、次刻度步长与强震整档值。
+[OUTPUT]: 导出 AppRulerMajorTick、AppRulerOptions、AppRuler 可复用横向刻度尺组件（中性灰主刻度 2dp/次刻度 1dp 与强调色当前值游标、accentSoft 左侧已选区间高亮且左缘等于刻度原点、32dp 圆形主刻度标签 1dp textTertiary 圆环按钮点击跳值、标签行统一命中层按指针 x 取最近中心、步长吸附、非吸附原始显示值游标、震动轻/强两档与松手确认、progressBarRangeInfo/stateDescription/setProgress 语义）；纯数值/选区/命中/触觉规则见同包 AppRulerMath.kt
+[POS]: ui/components 的可复用刻度尺组件。视觉由 2dp/1dp 中性灰主/次刻度、强调色当前值游标与当前标签、accentSoft 左侧已选区间（从刻度原点起）与 textTertiary 圆形标签圆环组成，无衬底无描边无外框无端帽；供播放速度（0.25×–4.0×）与睡眠定时（0–120 分钟）面板复用，运行态剩余时间游标不吸附整数网格，编辑态步长吸附。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,10 +13,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +69,7 @@ import kotlin.math.roundToInt
 
 private const val RULER_PRESS_SCALE = 0.98f
 private const val RULER_MAJOR_TICK_TOLERANCE_RATIO = 0.1f
+private const val RULER_LABEL_SELECTED_EPSILON = 0.01f
 
 /** 主刻度标签：value 为吸附档位，label 为可见文案，contentDescription 为无障碍朗读名。 */
 data class AppRulerMajorTick(
@@ -109,7 +113,7 @@ private fun resolveAppRulerVisual(
     selectionColor = if (enabled) palette.accentSoft else palette.surfaceSunken,
     labelColor = palette.textTertiary,
     currentLabelColor = if (enabled) palette.accent else palette.textTertiary,
-    labelBorderColor = palette.borderControl,
+    labelBorderColor = palette.textTertiary,
 )
 
 private data class AppRulerGestureSpec(
@@ -123,17 +127,17 @@ private data class AppRulerGestureSpec(
 )
 
 private fun Modifier.appRulerSemantics(
-    snappedValue: Float,
+    displayValue: Float,
     options: AppRulerOptions,
     onValueChange: (Float) -> Unit,
 ): Modifier {
     val stepCount = appRulerStepCount(options.valueRange, options.step)
-    val fraction = appRulerFractionForValue(snappedValue, options.valueRange)
+    val fraction = appRulerFractionForValue(displayValue, options.valueRange)
     return semantics(mergeDescendants = false) {
         if (options.contentDescription != null) {
             contentDescription = options.contentDescription
         }
-        stateDescription = options.valueDescription(snappedValue)
+        stateDescription = options.valueDescription(displayValue)
         progressBarRangeInfo = ProgressBarRangeInfo(
             current = fraction,
             range = 0f..1f,
@@ -159,7 +163,7 @@ private suspend fun PointerInputScope.appRulerDrag(specProvider: () -> AppRulerG
             return@awaitEachGesture
         }
         val down = awaitFirstDown()
-        var lastValue = appRulerSnapValue(spec.currentValue, spec.options.valueRange, spec.options.step)
+        var lastValue = spec.currentValue
         fun emitForPosition(x: Float) {
             val latest = specProvider()
             val target = appRulerValueForPosition(
@@ -197,29 +201,32 @@ private suspend fun PointerInputScope.appRulerDrag(specProvider: () -> AppRulerG
 }
 
 private fun DrawScope.drawAppRuler(
-    snappedValue: Float,
+    displayValue: Float,
     options: AppRulerOptions,
     visual: AppRulerVisual,
 ) {
     val insetPx = AppComponentTokens.RulerHorizontalInset.toPx()
     val usable = (size.width - insetPx * 2f).coerceAtLeast(1f)
-    val fraction = appRulerFractionForValue(snappedValue, options.valueRange)
-    val cursorX = insetPx + usable * fraction
+    val fraction = appRulerFractionForValue(displayValue, options.valueRange)
+    val originX = insetPx
+    val cursorX = originX + usable * fraction
     val selectionHeightPx = AppComponentTokens.RulerSelectionHeight.toPx()
     val selectionTop = (size.height - selectionHeightPx) / 2f
     val selectionCorner = CornerRadius(AppRadii.small.toPx(), AppRadii.small.toPx())
-    if (fraction > 0f && cursorX > 0f) {
+    val selectionStartX = appRulerSelectionStartPx(insetPx = insetPx, range = options.valueRange, value = displayValue)
+    if (selectionStartX != null && cursorX > selectionStartX) {
         drawRoundRect(
             color = visual.selectionColor,
-            topLeft = Offset(0f, selectionTop),
-            size = Size(cursorX, selectionHeightPx),
+            topLeft = Offset(selectionStartX, selectionTop),
+            size = Size(cursorX - selectionStartX, selectionHeightPx),
             cornerRadius = selectionCorner,
         )
     }
     val majorHeightPx = AppComponentTokens.RulerMajorTickHeight.toPx()
     val minorHeightPx = AppComponentTokens.RulerMinorTickHeight.toPx()
     val tickTop = (size.height - majorHeightPx) / 2f
-    val tickWidthPx = AppComponentTokens.RulerTickWidth.toPx()
+    val majorWidthPx = AppComponentTokens.RulerMajorTickWidth.toPx()
+    val minorWidthPx = AppComponentTokens.RulerMinorTickWidth.toPx()
     val majorValues = options.majorTicks.map { it.value }
     val minorStep = options.minorTickStep.takeIf { it > 0f } ?: options.step
     val tickCount = appRulerStepCount(options.valueRange, minorStep)
@@ -228,12 +235,13 @@ private fun DrawScope.drawAppRuler(
         val tickValue = appRulerValueForIndex(index, options.valueRange, minorStep)
         val isMajor = majorValues.any { majorValue -> abs(majorValue - tickValue) <= majorTolerance }
         val tickHeight = if (isMajor) majorHeightPx else minorHeightPx
+        val tickWidth = if (isMajor) majorWidthPx else minorWidthPx
         val tickX = insetPx + usable * appRulerFractionForValue(tickValue, options.valueRange)
         drawLine(
             color = visual.tickColor,
             start = Offset(tickX, tickTop),
             end = Offset(tickX, tickTop + tickHeight),
-            strokeWidth = tickWidthPx,
+            strokeWidth = tickWidth,
             cap = StrokeCap.Round,
         )
     }
@@ -248,57 +256,150 @@ private fun DrawScope.drawAppRuler(
     )
 }
 
+private data class RulerLabelItem(
+    val tick: AppRulerMajorTick,
+    val selected: Boolean,
+    val options: AppRulerOptions,
+    val visual: AppRulerVisual,
+)
+
+private fun selectRulerTick(
+    index: Int,
+    options: AppRulerOptions,
+    haptics: AppHapticsController,
+    onValueChange: (Float) -> Unit,
+) {
+    val tick = options.majorTicks.getOrNull(index) ?: return
+    haptics.perform(
+        appRulerHapticTier(
+            previousValue = null,
+            newValue = tick.value,
+            range = options.valueRange,
+            step = options.step,
+            strongValues = options.strongHapticValues,
+        ) ?: HapticTier.TAP,
+    )
+    onValueChange(tick.value)
+    options.onValueChangeFinished?.invoke()
+}
+
+private data class RulerLabelTapSpec(
+    val options: AppRulerOptions,
+    val widthPx: Int,
+    val insetPx: Float,
+    val pressSources: List<MutableInteractionSource>,
+    val onSelect: (Int) -> Unit,
+)
+
 @Composable
 private fun RulerLabelRow(
-    snappedValue: Float,
+    displayValue: Float,
     options: AppRulerOptions,
     visual: AppRulerVisual,
     onValueChange: (Float) -> Unit,
 ) {
-    val horizontalInset = AppComponentTokens.RulerHorizontalInset
-    Layout(
+    val pressSources = remember(options.majorTicks.size) { List(options.majorTicks.size) { MutableInteractionSource() } }
+    val haptics = LocalAppHaptics.current
+    var widthPx by remember { mutableIntStateOf(0) }
+    val insetPx = with(LocalDensity.current) { AppComponentTokens.RulerHorizontalInset.toPx() }
+    val selectTick: (Int) -> Unit = { index ->
+        selectRulerTick(index = index, options = options, haptics = haptics, onValueChange = onValueChange)
+    }
+    val tapSpec = RulerLabelTapSpec(
+        options = options,
+        widthPx = widthPx,
+        insetPx = insetPx,
+        pressSources = pressSources,
+        onSelect = selectTick,
+    )
+    val latestTapSpec = rememberUpdatedState(tapSpec)
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(AppComponentTokens.TouchTarget),
-        content = {
-            options.majorTicks.forEach { tick ->
-                val selected = abs(tick.value - snappedValue) < options.step / 2f
-                RulerLabelButton(
-                    tick = tick,
-                    selected = selected,
-                    options = options,
-                    visual = visual,
-                    onValueChange = onValueChange,
-                )
-            }
-        },
-    ) { measurables, constraints ->
-        val widthPx = constraints.maxWidth
-        val heightPx = constraints.maxHeight
-        val insetPx = horizontalInset.toPx()
-        val usable = (widthPx - insetPx * 2f).coerceAtLeast(1f)
-        val placeables = measurables.map { it.measure(Constraints()) }
-        layout(widthPx, heightPx) {
-            placeables.forEachIndexed { index, placeable ->
-                val tick = options.majorTicks[index]
-                val centerX = insetPx + usable * appRulerFractionForValue(tick.value, options.valueRange)
-                val x = (centerX - placeable.width / 2f).roundToInt()
-                val y = ((heightPx - placeable.height) / 2f).roundToInt()
-                placeable.placeRelative(x, y)
+            .height(AppComponentTokens.TouchTarget)
+            .onSizeChanged { widthPx = it.width },
+    ) {
+        Layout(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(AppComponentTokens.TouchTarget),
+            content = {
+                options.majorTicks.forEachIndexed { index, tick ->
+                    RulerLabelButton(
+                        item = RulerLabelItem(
+                            tick = tick,
+                            selected = abs(tick.value - displayValue) <= options.step * RULER_LABEL_SELECTED_EPSILON,
+                            options = options,
+                            visual = visual,
+                        ),
+                        interactionSource = pressSources[index],
+                        onSelect = { selectTick(index) },
+                    )
+                }
+            },
+        ) { measurables, constraints ->
+            val rowWidthPx = constraints.maxWidth
+            val rowHeightPx = constraints.maxHeight
+            val usable = (rowWidthPx - insetPx * 2f).coerceAtLeast(1f)
+            val placeables = measurables.map { it.measure(Constraints()) }
+            layout(rowWidthPx, rowHeightPx) {
+                placeables.forEachIndexed { index, placeable ->
+                    val tick = options.majorTicks[index]
+                    val centerX = insetPx + usable * appRulerFractionForValue(tick.value, options.valueRange)
+                    val x = (centerX - placeable.width / 2f).roundToInt()
+                    val y = ((rowHeightPx - placeable.height) / 2f).roundToInt()
+                    placeable.placeRelative(x, y)
+                }
             }
         }
+        RulerLabelTapOverlay(latestSpec = latestTapSpec)
     }
+}
+
+/**
+ * 标签行统一命中层：按指针 x 取最近标签中心，重叠的 48dp 热区不再由绘制顺序决定归属。
+ * 通过向对应标签的 interactionSource 发送 PressInteraction，保留按压缩放与共享按压覆盖层。
+ */
+@Composable
+private fun BoxScope.RulerLabelTapOverlay(latestSpec: State<RulerLabelTapSpec>) {
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = { offset ->
+                        val spec = latestSpec.value
+                        if (!spec.options.enabled) return@detectTapGestures
+                        val index = appRulerNearestMajorTickIndex(
+                            x = offset.x,
+                            widthPx = spec.widthPx.toFloat(),
+                            insetPx = spec.insetPx,
+                            tickValues = spec.options.majorTicks.map { it.value },
+                            range = spec.options.valueRange,
+                        )
+                        val source = spec.pressSources.getOrNull(index) ?: return@detectTapGestures
+                        val press = PressInteraction.Press(offset)
+                        source.tryEmit(press)
+                        if (tryAwaitRelease()) {
+                            source.tryEmit(PressInteraction.Release(press))
+                            spec.onSelect(index)
+                        } else {
+                            source.tryEmit(PressInteraction.Cancel(press))
+                        }
+                    },
+                )
+            },
+    )
 }
 
 @Composable
 private fun RulerLabelButton(
-    tick: AppRulerMajorTick,
-    selected: Boolean,
-    options: AppRulerOptions,
-    visual: AppRulerVisual,
-    onValueChange: (Float) -> Unit,
+    item: RulerLabelItem,
+    interactionSource: MutableInteractionSource,
+    onSelect: () -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
+    val options = item.options
+    val visual = item.visual
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && options.enabled) RULER_PRESS_SCALE else 1f,
@@ -309,8 +410,7 @@ private fun RulerLabelButton(
         cornerRadius = AppComponentTokens.IconButtonCornerRadius,
         drawPressOverlay = true,
     )
-    val haptics = LocalAppHaptics.current
-    val labelColor = if (selected) visual.currentLabelColor else visual.labelColor
+    val labelColor = if (item.selected) visual.currentLabelColor else visual.labelColor
     Box(
         modifier = Modifier
             .size(AppComponentTokens.TouchTarget)
@@ -324,26 +424,14 @@ private fun RulerLabelButton(
                 indication = focusIndication,
                 enabled = options.enabled,
                 role = Role.Button,
-                onClickLabel = tick.contentDescription,
-                onClick = {
-                    haptics.perform(
-                        appRulerHapticTier(
-                            previousValue = null,
-                            newValue = tick.value,
-                            range = options.valueRange,
-                            step = options.step,
-                            strongValues = options.strongHapticValues,
-                        ) ?: HapticTier.TAP,
-                    )
-                    onValueChange(tick.value)
-                    options.onValueChangeFinished?.invoke()
-                },
+                onClickLabel = item.tick.contentDescription,
+                onClick = onSelect,
             )
-            .semantics { contentDescription = tick.contentDescription },
+            .semantics { contentDescription = item.tick.contentDescription },
         contentAlignment = Alignment.Center,
     ) {
         RulerLabelVisual(
-            tick = tick,
+            tick = item.tick,
             labelColor = labelColor,
             circularLabels = options.circularLabels,
             borderColor = visual.labelBorderColor,
@@ -384,7 +472,11 @@ fun AppRuler(
     options: AppRulerOptions,
 ) {
     val palette = appDesignPalette
-    val snappedValue = appRulerSnapValue(value, options.valueRange, options.step)
+    val displayValue = if (value.isNaN()) {
+        options.valueRange.start
+    } else {
+        value.coerceIn(options.valueRange.start, options.valueRange.endInclusive)
+    }
     val visual = resolveAppRulerVisual(palette, options.enabled)
     val latestOnValueChange = rememberUpdatedState(onValueChange)
     val latestOnFinished = rememberUpdatedState(options.onValueChangeFinished)
@@ -395,7 +487,7 @@ fun AppRuler(
         options = options,
         widthPx = widthPx,
         insetPx = insetPx,
-        currentValue = snappedValue,
+        currentValue = displayValue,
         latestOnValueChange = latestOnValueChange,
         latestOnFinished = latestOnFinished,
         latestHaptics = latestHaptics,
@@ -405,7 +497,7 @@ fun AppRuler(
     Column(modifier = modifier.fillMaxWidth()) {
         if (options.majorTicks.isNotEmpty()) {
             RulerLabelRow(
-                snappedValue = snappedValue,
+                displayValue = displayValue,
                 options = options,
                 visual = visual,
                 onValueChange = onValueChange,
@@ -416,10 +508,10 @@ fun AppRuler(
                 .fillMaxWidth()
                 .height(AppComponentTokens.RulerHeight)
                 .onSizeChanged { widthPx = it.width }
-                .appRulerSemantics(snappedValue = snappedValue, options = options, onValueChange = onValueChange)
+                .appRulerSemantics(displayValue = displayValue, options = options, onValueChange = onValueChange)
                 .pointerInput(Unit) { appRulerDrag { latestSpec.value } },
         ) {
-            drawAppRuler(snappedValue = snappedValue, options = options, visual = visual)
+            drawAppRuler(displayValue = displayValue, options = options, visual = visual)
         }
     }
 }
