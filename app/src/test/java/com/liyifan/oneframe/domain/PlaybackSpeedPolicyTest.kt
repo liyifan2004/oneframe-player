@@ -61,14 +61,21 @@ class PlaybackSpeedPolicyTest {
         assertEquals(15, minorTickIntervals)
         val tickValues = (0..minorTickIntervals).map { PlaybackSpeedPolicy.MIN_SPEED + it * PlaybackSpeedPolicy.RULER_MINOR_TICK_STEP }
         PlaybackSpeedPolicy.RULER_MAJOR_SPEEDS.forEach { major ->
-            assertTrue("主刻度 $major 必须落在 0.25× 刻度网格上", tickValues.any { kotlin.math.abs(it - major) < 0.0001f })
+            assertTrue(
+                "主刻度 $major 必须落在 0.25× 刻度网格上",
+                tickValues.any { kotlin.math.abs(it - major) < 0.0001f },
+            )
         }
         tickValues.forEach { tick ->
             assertEquals("刻度 $tick 必须落在 0.05× 吸附档位", 0f, tick * 20f - (tick * 20f).roundToInt(), 0.001f)
         }
-        assertEquals("每 0.5× 主刻度区间仅 1 根次刻度", 8, tickValues.count { tick ->
-            PlaybackSpeedPolicy.RULER_MAJOR_SPEEDS.none { kotlin.math.abs(it - tick) < 0.0001f }
-        })
+        assertEquals(
+            "每 0.5× 主刻度区间仅 1 根次刻度",
+            8,
+            tickValues.count { tick ->
+                PlaybackSpeedPolicy.RULER_MAJOR_SPEEDS.none { kotlin.math.abs(it - tick) < 0.0001f }
+            },
+        )
         // 吸附精度保持 0.05×：任意 0.05 档位仍可达。
         assertEquals(0.30f, PlaybackSpeedPolicy.snapToFineStep(0.30f), 0.0001f)
         assertEquals(0.95f, PlaybackSpeedPolicy.snapToFineStep(0.95f), 0.0001f)

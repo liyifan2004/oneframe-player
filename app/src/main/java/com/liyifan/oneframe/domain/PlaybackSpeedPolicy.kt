@@ -26,8 +26,10 @@ object PlaybackSpeedPolicy {
     const val MIN_SPEED: Float = 0.25f
     const val MAX_SPEED: Float = 4f
     const val FINE_STEP: Float = 0.05f
+
     /** 倍速刻度尺次刻度步长：按 0.25× 抽稀，仅决定绘制密度，不改 0.05× 吸附精度与强震档位。 */
     const val RULER_MINOR_TICK_STEP: Float = 0.25f
+
     const val LONG_PRESS_SPEED: Float = 2f
     const val PRESET_SNAP_THRESHOLD: Float = 0.02f
 

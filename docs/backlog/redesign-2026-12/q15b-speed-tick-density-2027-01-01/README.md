@@ -81,6 +81,7 @@ meta:
 - `app/src/main/java/com/liyifan/oneframe/domain/PlaybackSpeedPolicy.kt`
 - `app/src/main/java/com/liyifan/oneframe/domain/CLAUDE.md`
 - `app/src/main/java/com/liyifan/oneframe/ui/player/PlayerSpeedSheet.kt`
+- `app/src/main/java/com/liyifan/oneframe/ui/player/PlayerSpeedSheetState.kt`（detekt 返工：`PlayerSpeedSheetState` 拆出独立文件，使文件名与顶层声明同名）
 - `app/src/main/java/com/liyifan/oneframe/ui/player/CLAUDE.md`
 - `app/src/test/java/com/liyifan/oneframe/domain/PlaybackSpeedPolicyTest.kt`
 - `app/src/test/java/com/liyifan/oneframe/domain/CLAUDE.md`
