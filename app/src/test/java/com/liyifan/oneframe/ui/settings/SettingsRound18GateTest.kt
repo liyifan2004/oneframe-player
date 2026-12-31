@@ -171,9 +171,12 @@ class SettingsRound18GateTest {
         val raw = rawSource("ui/settings/SettingsScreen.kt")
         val code = codeOf("ui/settings/SettingsScreen.kt")
         assertTrue(
-            "设置页返回拦截经 AppNavigationBackHandler 在手势完成后调用 returnToOverview",
+            "设置页返回经 AppNavigationBackHandler（带状态）在手势完成后调用 returnToOverview",
             raw.contains("import com.liyifan.oneframe.ui.components.AppNavigationBackHandler") &&
-                code.contains("AppNavigationBackHandler(enabled = page != SettingsPage.OVERVIEW)") &&
+                raw.contains("import com.liyifan.oneframe.ui.components.rememberAppBackState") &&
+                code.contains("AppNavigationBackHandler(") &&
+                code.contains("enabled = page != SettingsPage.OVERVIEW") &&
+                code.contains("state = backState") &&
                 code.indexOf("returnToOverview()", code.indexOf("AppNavigationBackHandler(")) > code.indexOf("AppNavigationBackHandler("),
         )
         assertTrue(
@@ -186,6 +189,24 @@ class SettingsRound18GateTest {
             code.contains("lastFocusedSubPage = null") &&
                 code.contains("overviewFocusEpoch += 1") &&
                 code.contains("page = SettingsPage.OVERVIEW"),
+        )
+    }
+
+    @Test
+    fun settings_return_follows_gesture_progress_with_seekable_transition() {
+        val raw = rawSource("ui/settings/SettingsScreen.kt")
+        val code = codeOf("ui/settings/SettingsScreen.kt")
+        assertTrue(
+            "设置页系统侧滑返回按 backGestureProgress 驱动 SeekableTransitionState 跟手过渡并支持取消回弹",
+            raw.contains("import androidx.compose.animation.core.SeekableTransitionState") &&
+                raw.contains("import com.liyifan.oneframe.ui.components.backGestureProgress") &&
+                code.contains("val pageTransitionState = remember { SeekableTransitionState(page) }") &&
+                code.contains("pageTransitionState.seekTo(") &&
+                code.contains("targetState = SettingsPage.OVERVIEW") &&
+                code.contains("backState.backGestureProgress") &&
+                code.contains("onBackCancelled =") &&
+                Regex("""pageTransitionState\.animateTo\(""").containsMatchIn(code) &&
+                Regex("""pageTransition\.AnimatedContent\(""").containsMatchIn(code),
         )
     }
 
