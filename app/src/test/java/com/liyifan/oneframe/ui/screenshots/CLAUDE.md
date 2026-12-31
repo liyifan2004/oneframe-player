@@ -2,6 +2,7 @@ module: test/ui/screenshots/
 level: L2
 parent: ../CLAUDE.md
 members:
+  Q14RedesignScreenshotTest.kt: Q14 播放队列总时长批次（G-37）Roborazzi 验收证据截图（空队列无总时长、单项「总时长 42 分 15 秒」、多项「总时长 3 小时 42 分」、含未知时长「总时长 50 分 0 秒 + 另有 2 项时长未知」× 浅色/深色 w400dp 共 8 张，另加 400dp 横屏侧栏多项与含未知时长 × 浅色/深色 4 张，共 12 张 q14_g37_* PNG 到 app/src/test/screenshots）
   ScreenshotVersionFixture.kt: 截图版本号夹具（SCREENSHOT_CURRENT_VERSION_NAME 固定为 0.0.0，pinUpdateManagerVersion 经反射固定 UpdateManager 当前版本，供关于页与软件更新页 golden 使用，避免发版漂移）
   PageBaselineScreenshotTest.kt: Roborazzi + Robolectric B5 页面基线 golden 截图回归（播放历史页与收藏页套真实 RootTabShell 一级页签骨架、隐藏媒体页与导入页直接注入真实状态、标签管理页走真实 TagsRoute/TagsViewModel、关于页走真实 AboutRoute 与 UpdateManager/AppSettingsRepository 且当前版本经 ScreenshotVersionFixture 固定为 0.0.0，各浅色/深色 w400dp 共 12 张，历史页今天/昨天相对日期分组与固定过去日期 2025年11月15日）
   AppearanceDistinctnessTest.kt: 外观区分度门禁（纯 JVM 读取已提交的 400dp 外观矩阵 PNG：含强调色首屏首页的强调色系像素占比 ≥1%、同模式三强调色两两像素差占比 ≥1%、首页与目录网格同强调色三模式两两像素差占比 ≥30%，3 个用例）

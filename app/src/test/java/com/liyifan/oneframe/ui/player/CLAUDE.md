@@ -2,6 +2,7 @@ module: test/ui/player/
 level: L2
 parent: ../CLAUDE.md
 members:
+  Q14QueueDurationTest.kt: Q14 播放队列总时长批次（G-37）Robolectric + Compose 行为与相对边界测试（空队列不显示总时长、单项等于该项时长、多项求和、超过 1 小时取小时与分钟、含未知时长按已知项求和并标注数量、全部未知仍显示零总和与标注、30 条长队列覆盖全部条目、队列增删后同一面板立即刷新、竖屏与 400dp 横屏侧栏标题行总时长与说明行未知标注不压相邻文本与关闭按钮且总时长在标题行/未知标注与说明行同高、竖屏与横屏头部高度锁定 v0.11.48 实测基线 64.5dp/57dp，12 个用例）
   PlayerSafSubtitleAutoMatchGateTest.kt: Android 11+ SAF 目录授权自动匹配结构门禁（纯规则树根提取/树内相对层级/文件名筛选复用、AppInitiatedOpenDocumentTreeContract 与 launchAppInitiatedExternalActivity 守卫、授权目录树经 AppPreferences 持久化、DocumentFile 在 IO 线程扫描并交纯规则筛选且未授权静默返回空、字幕/歌词控制器 authorization 后 forceAutoMatch 复用 forceSelect=false 既有附加流程且恢复不自动弹授权、弹层仅无关联时按 API ≥ 30 展示入口并校验中英资源，5 个用例）
   PlayerKeyboardShortcutsTest.kt: 桌面键盘快捷键与悬停/指针门禁（快捷键映射与修饰键/KeyUp 透传、根焦点/控制层隐藏/D-pad 冲突准入矩阵、隐藏控制层非电视硬件键盘快捷键先于唤出分支消费纯规则且 F/M/DirectionCenter 落回唤出或常规分支不被吞、音量/亮度步进与静音切换纯规则、PlayerScreenLayout onPreviewKeyEvent 抢占分支条件与短路不吞键门禁及播放暂停 player_hud_playing/paused HUD、音量/静音 HUD（含 VolumeX）/touchControls 反馈、AppTooltip 自建气泡长按 400ms/悬停 500ms 且不使用 Material3 TooltipBox/PlainTooltip、interactivePointerIcon 手型指针与图标按钮说明接线（目录页搜索/视图切换用 AppIconButton 的 hint，搜索/首页用 tooltip），8 个用例）
   PlayerRound25StructureTest.kt: 第二十五轮验收纯规则与结构门禁（tabletop 字幕安全区排除下区底栏控件高度、tabletop 中心控制组按实测底栏高度与净距夹取且空间不足切换 compact 仅保留主播放键并在更矮时隐藏中心控制组、tabletop 音频上区按实际高度预算优先收缩标题行数并仅歌词块以 weight(1f) 实测剩余高度滚动（封面/标题固定保留手势命中）、整块上区滚动兜底且非折叠路径保持原样、AppIcons.VolumeX Lucide 静音图标与 HUD 接线含静音文案、静音 HUD 中英资源，5 个用例）

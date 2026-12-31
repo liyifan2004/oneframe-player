@@ -88,23 +88,25 @@ fun VolumeSheetContent(
             title = stringResource(R.string.player_playback_volume),
             subtitle = stringResource(R.string.player_volume_description),
             onClose = onDismiss,
-            trailing = if (boosted) {
-                {
-                    Surface(
-                        shape = CircleShape,
-                        color = appColors.surfaceHigh,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.player_volume_software_gain),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = appColors.textSecondary,
-                            modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
-                        )
+            slots = PlayerSheetHeaderSlots(
+                trailing = if (boosted) {
+                    {
+                        Surface(
+                            shape = CircleShape,
+                            color = appColors.surfaceHigh,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.player_volume_software_gain),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = appColors.textSecondary,
+                                modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
+                            )
+                        }
                     }
-                }
-            } else {
-                null
-            },
+                } else {
+                    null
+                },
+            ),
         )
         Spacer(Modifier.height(AppSpacing.blockGap))
         Column(
