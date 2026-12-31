@@ -96,7 +96,14 @@ meta:
 - `./gradlew :app:ktlintCheck :app:detekt`：通过（未改 detekt 基线）。
 - `./gradlew :app:connectedDebugAndroidTest`：见本轮执行日志。
 
-## 6. 改动文件清单
+## 6. CI 仪器测试修复（PR #86 失败项）
+
+- 现象：PR #86 的 Instrumented Tests（run 52907807624）仅 `PlayerTransitionFlowTest.portrait_player_enter_and_exit_returns_to_folder_and_stops_playback` 失败，应用主进程抛 `IllegalArgumentException: performMeasureAndLayout called during measure layout`，栈为 `AndroidComposeView.dispatchDraw -> MeasureAndLayoutDelegate.measureAndLayout`。
+- 根因：Q12 主源码只改 `SettingsScreen.kt` 与 `SearchScreen.kt`，该用例路径（首页→目录→播放页→返回目录）不经过这两页，主源码改动与崩溃无关。失败来自**测试规则**：`PlayerTransitionFlowTest` 使用已弃用的 `androidx.compose.ui.test.junit4.createAndroidComposeRule`，其副作用调度器为 `UnconfinedTestDispatcher`；当 `NavHost` 转场在 `BoxWithConstraints` 测量中组合页面时，`LaunchedEffect` 被同步执行，在测量/布局尚未结束时触发同步重排（测量回调内改状态 / 布局请求），Compose 的 `MeasureAndLayoutDelegate` 中 `performMeasureAndLayout called during measure layout` 检查抛出重入异常；生产运行时副作用经主调度器延后执行，不会出现该路径。CI 机器更快，恰好在转场测量窗口内触发，本地 arm64 模拟器复跑 20 次未复现（与 Compose issue 中 Lightning `BoxWithConstraints` + 无约束测试规则的机理一致）。
+- 修法：`PlayerTransitionFlowTest` 改用 `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule`（默认 `StandardTestDispatcher`，与 Compose 弃用提示一致），使 `LaunchedEffect` 排队到测量结束后执行；不删用例、不改任何 `waitUntil` 超时与断言。
+- 验证：本机 API 34 模拟器（`q10_api34`，禁用动画，`emulator-5558`）单跑该用例通过；`./gradlew :app:connectedDebugAndroidTest` 全套通过（138 tests，1 skipped，0 failed；BUILD SUCCESSFUL in 4m 42s）；`scripts/preflight.sh` 通过；`./gradlew :app:testReleaseUnitTest --rerun-tasks` 通过（36 tasks executed）。
+
+## 7. 改动文件清单
 
 主源码：
 - `app/src/main/java/com/liyifan/oneframe/ui/settings/SettingsScreen.kt`
@@ -116,5 +123,7 @@ meta:
 - `app/src/test/java/com/liyifan/oneframe/ui/screenshots/Q12RedesignScreenshotTest.kt`（新增）
 - `app/src/test/java/com/liyifan/oneframe/ui/settings/SettingsRound18GateTest.kt`
 - `app/src/test/java/com/liyifan/oneframe/ui/search/SearchFocusGateTest.kt`
+- `app/src/androidTest/java/com/liyifan/oneframe/flow/PlayerTransitionFlowTest.kt`（测试规则切到 Compose Test v2，修 CI 重入 measure 崩溃）
+- `app/src/androidTest/java/com/liyifan/oneframe/flow/CLAUDE.md`
 - `app/src/test/screenshots/q12_*.png`（新增 26 张）
 - `docs/backlog/redesign-2026-12/q12-predictive-back-2026-12-31/README.md`
