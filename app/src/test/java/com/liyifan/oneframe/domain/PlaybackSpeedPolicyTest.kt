@@ -43,6 +43,12 @@ class PlaybackSpeedPolicyTest {
     }
 
     @Test
+    fun rulerMajorSpeeds_are_half_step_labels_from_half_to_four() {
+        assertEquals(listOf(0.5f, 1f, 1.5f, 2f, 2.5f, 3f, 3.5f, 4f), PlaybackSpeedPolicy.RULER_MAJOR_SPEEDS)
+        assertTrue(PlaybackSpeedPolicy.RULER_MAJOR_SPEEDS.all { it in PlaybackSpeedPolicy.MIN_SPEED..PlaybackSpeedPolicy.MAX_SPEED })
+    }
+
+    @Test
     fun formatDisplay_uses_multiplication_sign_with_one_or_two_decimals() {
         assertEquals("1.0×", PlaybackSpeedPolicy.formatDisplay(1f))
         assertEquals("2.0×", PlaybackSpeedPolicy.formatDisplay(2f))

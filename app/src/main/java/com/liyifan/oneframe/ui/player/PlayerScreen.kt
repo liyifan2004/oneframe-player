@@ -1177,7 +1177,10 @@ internal fun PlayerScreen(
                 sheetStates = sheetStates,
             ),
             context = PlayerSheetsBindingContext(
-                sleepTimerState = sleepTimerState,
+                sleepTimer = PlayerSleepTimerBinding(
+                    state = sleepTimerState,
+                    remainingText = sleepTimerRemainingTextState,
+                ),
                 trackUiState = trackUiState,
                 subtitleState = subtitleState,
                 lyricsState = lyricsState,

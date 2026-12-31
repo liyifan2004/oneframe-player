@@ -102,7 +102,8 @@
     <string name="player_network_url_error_unsupported_scheme">Only HTTPS links are supported</string>
     <string name="player_network_url_error_missing_host">Link is missing a host</string>
     <string name="player_action_done">Done</string>
-    <string name="player_speed_slider_description">Playback speed slider</string>
+    <string name="player_speed_slider_description">Playback speed ruler</string>
+    <string name="player_speed_sheet_description">Drag to adjust, 0.25×–4.0×, 0.05× steps</string>
     <string name="player_volume_software_gain">Software gain</string>
     <string name="player_volume_description" formatted="false">0–300%; above 100% enables software gain to exceed system maximum volume</string>
     <string name="player_volume_gain_format">Gain ×%1$s</string>
@@ -123,28 +124,14 @@
     <string name="player_brightness_slider_description">Display brightness slider</string>
     <string name="player_sleep_timer_title">Sleep timer</string>
     <string name="player_sleep_timer_description">Pauses playback when time is up, even with the screen off</string>
-    <plurals name="player_timer_minutes_format">
-        <item quantity="one">Stop in %1$d minute</item>
-        <item quantity="other">Stop in %1$d minutes</item>
-    </plurals>
+    <string name="player_timer_status_off">Off</string>
+    <string name="player_timer_ruler_description">Sleep timer duration ruler</string>
+    <string name="player_timer_ruler_value_minutes">%1$d min</string>
+    <string name="player_timer_ruler_value_off">Timer off</string>
+    <string name="player_timer_ruler_remaining">%1$s remaining</string>
     <string name="player_timer_end_of_current">Stop after current media</string>
-    <string name="player_timer_off">Turn off timer</string>
-    <plurals name="player_timer_custom_active">
-        <item quantity="one">Using custom %1$d minute</item>
-        <item quantity="other">Using custom %1$d minutes</item>
-    </plurals>
-    <string name="player_timer_custom_title">Custom duration</string>
-    <plurals name="player_timer_custom_decrease">
-        <item quantity="one">Decrease custom duration by %1$d minute</item>
-        <item quantity="other">Decrease custom duration by %1$d minutes</item>
-    </plurals>
-    <plurals name="player_timer_custom_increase">
-        <item quantity="one">Increase custom duration by %1$d minute</item>
-        <item quantity="other">Increase custom duration by %1$d minutes</item>
-    </plurals>
-    <string name="player_timer_custom_minutes">%1$d min</string>
-    <string name="player_timer_custom_hint">1–180 minutes in 5-minute steps</string>
-    <string name="player_timer_start">Start</string>
+    <string name="player_timer_end_of_current_row_title">Stop at end of this item</string>
+    <string name="player_timer_end_of_current_row_desc">Pauses automatically when the current media ends</string>
     <string name="player_selected">Selected</string>
     <string name="player_hud_timer_off">Sleep timer off</string>
     <string name="player_hud_timer_set">Sleep timer · %1$d min</string>
@@ -422,9 +409,6 @@
     <string name="player_settings_section_other">Other</string>
     <string name="player_settings_speed_current">Current speed</string>
     <string name="player_settings_speed_current_desc">Tap to open the speed panel, 0.25×–4.0×</string>
-    <string name="player_speed_step_decrease">Decrease speed by 0.05×</string>
-    <string name="player_speed_step_increase">Increase speed by 0.05×</string>
-    <string name="player_speed_reset_one">Reset to 1.0×</string>
     <string name="player_settings_speed_preserve_pitch">Preserve pitch</string>
     <string name="player_settings_speed_preserve_pitch_desc">Keep original pitch; turn off to let pitch follow speed</string>
     <string name="player_settings_gesture_step_seek_title">Press and hold after tap to step seek</string>

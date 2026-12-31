@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SleepTimerOption、SpeedScopePolicy、VolumeGainPolicy）、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components（appWindowSize、isTelevisionUi）、R.string.player_* 资源、kotlinx.coroutines（CoroutineScope、Dispatchers、launch、withContext）与同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerCoordinator、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、PlayerEqualizerActions、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerAutoAdvanceController、PlayerBrightnessStorage、PlayerTrackPreferenceStorage、TrackFingerprint、PlayerTrackUiState、abRepeatEndLoopTargetMs、canApplyPlayerOrientation
+[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SpeedScopePolicy、VolumeGainPolicy）、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components（appWindowSize、isTelevisionUi）、R.string.player_* 资源、kotlinx.coroutines（CoroutineScope、Dispatchers、launch、withContext）与同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerCoordinator、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、PlayerEqualizerActions、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerAutoAdvanceController、PlayerBrightnessStorage、PlayerTrackPreferenceStorage、TrackFingerprint、PlayerTrackUiState、abRepeatEndLoopTargetMs、canApplyPlayerOrientation
 [OUTPUT]: 导出 PlayerScreenActions（含 onEqualizerBandPreview、onEqualizerBandChange、persistBrightness/onBrightnessCommit、disableIncognito、onTrackSelectionFailed、currentPlaybackSpeed 等）、AB_LOOP_SEEK_THROTTLE_MS（250ms）、abRepeatErrorMessage(context, error) 与 internal resolveActualPlaybackSpeed(actualSpeed, fallbackSpeed)
 [POS]: ui/player 的播放页动作集合。PlayerScreen 以稳定键 remember 构造并注入 scope、亮度/轨道偏好存储与轨道状态 provider；seekTo 展示的快退/快进 HUD 标记 mirrorInRtl 供 RTL 镜像图标方向（与步进按钮及横滑 HUD 一致），seekByGesture 为手势位移专用入口只跳转不触发旧 HUD，undoGestureSeek 为手势进度撤销入口回到手势前进度且不弹旧 HUD；全屏方向切换中仅进入全屏经 canApplyPlayerOrientation 判定紧凑手机、TV、多窗口与 PiP 并弹不可用 HUD，退出全屏（回到竖屏）不依赖允许进入判定恒可执行；后台自动连播准备媒体后记录已处理 playRequestId，同一媒体重播/单曲循环经 shouldClearPlaybackForNextItem 判定跳过清理外挂字幕与轨道覆盖，切换到不同媒体仍清理；会话方向覆盖经 onSessionOrientationChange 写回 ViewModel 且 TV 不切换方向；中心播放对 UI 结束态或播放器 STATE_ENDED 统一经 replayCurrent 重新准备从 0 播放；replayCurrent 与 retryCurrent 请求新 playRequestId 前先 applyEnded(false) 并清除 endedBySleepTimer，结束遮罩不残留；睡眠定时改用 PlayerSleepTimerCoordinator；倍速写入统一经 PlaybackSpeedPolicy.playbackParameters 并按设置仓库 speedPreservePitch 决定是否保持音高，onSpeedPreservePitchChange 切换后以经 resolveActualPlaybackSpeed 解析的播放器实际倍速重放参数（锁定与临时倍速期间不改实际倍速），currentPlaybackSpeed 供设置面板当前倍速显示与实际一致；applySpeed 手动改速前经 bindLockedSpeedRelease 登记的入口解除手势锁定倍速，改速统一经 SpeedScopePolicy.resolveManualSpeedUpdate 裁决并在全局记住档立即持久化 rememberedSpeed（预览与提交均生效；临时与锁定倍速不经本策略）；无痕/触觉实时读取设置仓库；切歌写入轨道指纹、切字幕写入指纹或关闭标志；失败切换经 onTrackSelectionFailed 提示；播放结束先由 abRepeatEndLoopTargetMs 判定 A-B 回环回 A（定时播完除外），否则委托 PlayerAutoAdvanceController，showEndedState 在定时播完停止时保留定时停止 HUD；画面比例经 selectResize 按模式下标直接选择并拒绝音频/越界请求（cycleResize 保留循环切换）；togglePlayPause 单次触觉并同步 isPlaying/playWhenReady；亮度变更/手势提交经 PlayerBrightnessWriteCoordinator 以持久化代际合并串行写入并丢弃过期在途写入，跟随系统以代际清除并异步读系统亮度防旧值覆盖；音量变更 HUD 归零时显示静音文案与 AppIcons.VolumeX；disableIncognito 关闭无痕并提示；弹层单源 activeSheet，底部倍速按钮与播放设置里的当前倍速入口只打开倍速专属面板，播放设置里的音轨与字幕入口只打开音轨字幕弹层（从设置面板进入时先关旧再开新），顶部设置按钮打开播放设置面板；锁定浮层经 lockControls 默认收起为角落闭锁图标，toggleLockUnlockOverlay 切换展开/收起，仅 unlockControls 真正解除锁定。 后台自动连播经 engine.prepareAndPlay 准备下一条媒体并标记播放会话来源为队列连播。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -28,7 +28,6 @@ import com.liyifan.oneframe.domain.PipAspectPolicy
 import com.liyifan.oneframe.domain.PlaybackSessionSource
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.RepeatMode
-import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.playback.PlaybackEngine
@@ -431,9 +430,9 @@ internal class PlayerScreenActions(
         touchControls = touchControls,
     )
 
-    val selectSleepTimer: (SleepTimerOption?) -> Unit = sleepTimerActions.selectSleepTimer
+    val selectSleepTimerMinutes: (Int) -> Unit = sleepTimerActions.selectSleepTimerMinutes
 
-    val selectCustomSleepTimer: (Int) -> Unit = sleepTimerActions.selectCustomSleepTimer
+    val setSleepTimerEndOfCurrent: (Boolean) -> Unit = sleepTimerActions.setSleepTimerEndOfCurrent
 
     private val abLoopActions = PlayerAbLoopActions(
         context = context,

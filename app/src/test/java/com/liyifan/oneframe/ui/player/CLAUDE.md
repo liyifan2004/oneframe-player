@@ -18,6 +18,8 @@ members:
   PlayerBackgroundPlaybackControllerBehaviorTest.kt: 后台播放结束协调器行为单测（前台处理器优先于睡眠定时与自动连播、END_OF_CURRENT 先写 endedBySleepTimer 再暂停且不连播、非活跃/其他活跃页静默与 release 移除监听、按 mediaId 归属自动连播且仅准备成功标记 handled、非结束态忽略与无痕跳过结束进度落盘，5 个用例）
   PlayerBackgroundPlaybackControllerTest.kt: 后台播放结束事件归属纯规则测试（前台处理器/活跃播放页优先、其他活跃页存在时静默旧实例、后台连播要求 mediaId 匹配、ActivePlaybackScreenRegistry 仅保留最新激活所有者与注销回退，4 个用例）
   PlayerSleepTimerCoordinatorTest.kt: 睡眠定时协调器单测（虚拟时间到期渐弱暂停清理与完成事件、END_OF_CURRENT 消费清除、异步 wall-clock 快照恢复与过期清理、恢复期间用户写入不被迟到恢复覆盖、纯恢复解析校验，5 个用例）
+  PlayerSleepTimerSheetTest.kt: 睡眠定时面板 G-38 Robolectric + Compose 交互测试（关闭态「关」与 0 分钟、开启态同源实时倒计时逐秒刷新、0/15/30/45/60/90/120 圆形标签可点跳值、拖到 0 取消与大于 0 启动仅一个控制、5 的倍数强震其余轻震与松手确认、无障碍 SetProgress 精确选分钟、定时到本集结束独立开关行与剩余时间解析，8 个用例）
+  Q15RulerLayoutTest.kt: Q15 刻度尺面板相对边界实测门禁（睡眠定时标题与状态 8dp 间隙且状态不压关闭按钮热区、0–120 主刻度 48dp 热区中心距 39dp/78dp 与 32dp 视觉圆净距 ≥7dp、开关行文字与开关 ≥8dp、倍速标题与当前值 8dp 间隙及主刻度中心距 41–43dp、刻度宽 2dp/1dp 与圆环 textTertiary 及两面板圆形标签/无分隔线源码门禁，5 个用例）
   PlayerHapticsTest.kt: 播放页触觉统一闸门测试（开关过滤与 gatedPlayerHapticFeedback 实时读取最新状态，3 个用例）
   ExternalMediaHandoffTest.kt: 外部媒体交接纯规则测试（负值 id 唯一、isExternalMediaId、单条目兼容构造、消费清空、截断与 startIndex 夹取、空列表处理）
   PlayerNotificationPermissionTest.kt: 通知权限引导纯规则测试（SDK<33/已授权/未询问/已提示/拒绝后不弹/允许条件，6 个用例）
@@ -52,7 +54,7 @@ members:
   PlayerSeventhRoundStructureTest.kt: 第七轮复验结构门禁（外挂字幕一次性强制选中与移除配置、定时播完 HUD 顺序、切集解锁、打开目录先停播、实时续播回退与恢复库进度、音频隐藏画面比例、播放器弹层不自叠 navigationBarsPadding、底部控制层与常驻进度条 displayCutout 避让、底栏大字号拆行与 HUD 合并语义 liveRegion，7 个用例）
   PlayerEighthRoundStructureTest.kt: 第八轮复验结构门禁与纯规则（根布局 paneTitle 与首次进入/item.id 变化单一 announce 正在播放标题及中英资源、控制层媒体标题 heading、PlayerErrorContent 仅保留 EmptyState 单一 liveRegion、底栏工具按钮可访问名称含标签与数值且保留 onClickLabel/tooltip/可见文本、resolvePlayerMediaTitle 回退链、PiP 隐藏 EndedOverlay/ErrorOverlay 且播放页不自建 Snackbar 宿主，5 个用例）
   PlayerTenthRoundStructureTest.kt: 第十轮复验结构门禁与纯规则（竖屏音频中心控制组居中与内容安全边距、横屏中心控制组水平安全边距、焦点目标 onFocusChanged 实际 hasFocus 判定与禁止 requestFocus().isSuccess/isFailure、外部媒体动作与权限请求统一应用内主动启动守卫并叠加 NO_USER_ACTION 且媒体外部动作与通知设置跳转 suppressPause=false、PiP 抑制标记 StateFlow 驱动参数刷新、HUD 与音量倍速状态下沉子组合并引用 InteractionTiming.HudVisibleMs、CurrentAppRoute 路由状态同步、第九轮关键修复未回归，6 个用例）
-  PlayerEleventhRoundStructureTest.kt: 第十一轮复验结构门禁与纯规则（均衡器松手提交必落盘、旋转复用引擎不退控制层/轨道/AB/弹层、手势提示偏好 IO 读取、弹层反馈 HUD 浮层与弹层窗口默认参数 AppNoticeHost、播放器对话框弹层化与移除 legacy 外观覆盖、外挂入口按媒体类型显隐与共享分区标题、遮罩 token 与 InteractionTiming 常量、步进按钮动态 stateDescription、48dp 触达与音频目录最小宽、详情语义与错误页按钮、弹层先关旧再开与队列 focusRestorer/设置值权重、弹层切换 activeSheet 焦点记录与标签弹层 tagDialogVisible 阻塞退焦，10 个用例）
+  PlayerEleventhRoundStructureTest.kt: 第十一轮复验结构门禁与纯规则（均衡器松手提交必落盘、旋转复用引擎不退控制层/轨道/AB/弹层、手势提示偏好 IO 读取、弹层反馈 HUD 浮层与弹层窗口默认参数 AppNoticeHost、播放器对话框弹层化与移除 legacy 外观覆盖、外挂入口按媒体类型显隐与共享分区标题、遮罩 token 与 InteractionTiming 常量、倍速与定时刻度尺语义及旧控件移除、48dp 触达与音频目录最小宽、详情语义与错误页按钮、弹层先关旧再开与队列 focusRestorer/设置值权重、弹层切换 activeSheet 焦点记录与标签弹层 tagDialogVisible 阻塞退焦，10 个用例）
   PlayerNinthRoundStructureTest.kt: 第九轮复验结构门禁与纯规则（竖屏中心控制组按底栏实测高度加最小间距偏移、PlayerErrorContent 可滚动与 safeDrawing/imePadding、音频竖屏 BoxWithConstraints/预算收缩封面与歌词行数且控制栏固定于加权区外且内容列垂直居中、portraitArtworkRequestDp 宽度自适应与 256dp 上限及 portraitArtworkMedallionSizeDp 占位徽章纯规则、重新输入链接弹窗保留 AppAlertDialog、initialUrl 预填、移除 legacy 外观覆盖与 AppTextButton 默认禁用色、关闭归还实际触发焦点、PiP 隐藏全局更新 UI、应用内主动启动外部 Activity 抑制自动画中画覆盖外挂字幕/歌词/录屏/通知入口且通知设置跳转 suppressPause=false，8 个用例）
   PlayerTwelfthRoundStructureTest.kt: 第十二轮复验结构门禁与纯规则（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、PredictiveBackHandler 与 resolvePlayerBackAction 返回优先级、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度（disabledOverlayTint/emphasizedOverlayText/scrimColors/abLoopHighlight）、常驻标题两行层级且不重复文件名、ErrorOverlay 与 EndedOverlay 经 Motion.Enter/Exit 淡入淡出且不得含 tween、唤出层 contentDescription，9 个用例）
   PlayerThirteenthRoundStructureTest.kt: 第十三轮复验结构门禁与纯规则（新请求准备前清除错误态与结束态并保留配置重建 ENDED 复用、顶栏标题不可点击且保留设置弹层与音频目录明确打开入口、播放器设置弹层媒体信息展开状态经 rememberSaveable 旋转保留、输入设备统一复用 rememberTelevisionOrKeyboardInput、底栏实测高度在 offset lambda 布局期读取、全屏旋转 State 下沉 graphicsLayer、chrome 快照下沉效果子组合，7 个用例）
@@ -79,7 +81,7 @@ members:
   StepSeekPlaybackControllerTest.kt: 逐秒位移播放控制器单元测试（播放中进入暂停并松手恢复、进入前已暂停保持暂停、缓冲中 playWhenReady 仍暂停并恢复、未进入或多调用幂等退出，4 个用例）
   gesture/CLAUDE.md: 手势引擎单元测试子包（事件驱动封装、区域/点击/累加/逐秒位移/倍速/锁定/拖动/开关重置与纯计算测试）
   rotation/CLAUDE.md: 旋转过渡单元测试子包（PlayerRotationTransition 行为测试与 MainActivity 旋转不重建配置验证）
-  PlayerSpeedSheetTest.kt: 倍速专属面板交互测试（滑杆按下后连续拖动实时预览并吸附到 0.05、−/+ 每次 ±0.05 且长按连续加速、常用档位点击即选且高亮、面板不展开其他播放设置项、倍速入口只打开倍速弹层而不打开播放设置，5 个用例）
+  PlayerSpeedSheetTest.kt: 倍速面板刻度尺交互测试（拖动实时预览并吸附 0.05 且覆盖 0.25×–4.0×、主刻度标签点击跳值与 1.0× 重置、0.5 倍数强震其余轻震与松手确认、去掉胶囊堆与加减按钮并保留三态范围、面板只含刻度尺且入口只打开倍速弹层，5 个用例）
   PlayerSettingsBatchG2bTest.kt: G2b 批量反馈回归测试（播放设置承载音轨字幕入口且底栏无字幕图标、快退/快进步长双分段行与中心控制按钮一致、常驻进度条开关生效而常驻标题开关已移除、双击与按钮共源步长源码门禁，4 个用例）
   PlayerSettingsRowContainerGateTest.kt: 播放设置行容器门禁（播放设置行只在面板文件声明；全部行必须走 PlayerSettingsRowFrame，未走容器的行必须为空集，2 个用例）
   PlayerPersistentChromeAdaptationTest.kt: 播放器 chrome 修正 R1–R9 结构与纯规则门禁（单一对齐网格与展开态进度条无额外内缩、R9 常驻圆角安全内缩含 24dp/8dp/API<31 回退 32dp 纯规则与平台读数源码、常驻细条 2dp 贴底无衬底无描边无端帽、两态同色中性灰轨道 + accent 填充、常驻标题层/设置项/字符串移除与固定标题淡出、工具按钮激活态只用颜色、竖屏传输组 Center 居中且时间恒靠左工具恒靠右与横屏居中，10 个用例）

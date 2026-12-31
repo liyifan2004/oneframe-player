@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.SleepTimerPolicy、SleepTimerOption、SleepTimerState
-[OUTPUT]: 导出 SleepTimerPolicyTest（定时停止截止时间、到期判断、倒计时格式化、播完当前停止与自定义分钟规则测试）
+[OUTPUT]: 导出 SleepTimerPolicyTest（定时停止截止时间、到期判断、倒计时格式化、播完当前停止、自定义分钟规则与刻度尺 0–120 分钟/主刻度/强震整档/状态映射测试）
 [POS]: domain 层定时停止规则的单元测试。锁定定时选项、自定义分钟夹取与截止时间、剩余时间不为负与显示格式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -128,6 +128,31 @@ class SleepTimerPolicyTest {
         assertFalse(SleepTimerPolicy.isExpired(state, 12 * 60_000L - 1L))
         assertTrue(SleepTimerPolicy.isExpired(state, 12 * 60_000L))
         assertEquals("12:00", SleepTimerPolicy.formatRemaining(12 * 60_000L))
+    }
+
+    @Test
+    fun ruler_range_major_ticks_and_strong_steps_match_spec() {
+        assertEquals(120, SleepTimerPolicy.RULER_MAX_MINUTES)
+        assertEquals(5, SleepTimerPolicy.RULER_STRONG_STEP_MINUTES)
+        assertEquals(listOf(0, 15, 30, 45, 60, 90, 120), SleepTimerPolicy.RULER_MAJOR_MINUTES)
+        assertEquals((0..120 step 5).toList(), SleepTimerPolicy.RULER_STRONG_MINUTES)
+        assertEquals(0, SleepTimerPolicy.rulerMinutesFor(SleepTimerOption.CUSTOM, -3))
+        assertEquals(120, SleepTimerPolicy.rulerMinutesFor(SleepTimerOption.CUSTOM, 121))
+        assertEquals(1, SleepTimerPolicy.rulerMinutesFor(SleepTimerOption.CUSTOM, 1))
+        assertEquals(119, SleepTimerPolicy.rulerMinutesFor(SleepTimerOption.CUSTOM, 119))
+    }
+
+    @Test
+    fun ruler_minutes_mapping_covers_every_timer_option() {
+        assertEquals(0, SleepTimerPolicy.rulerMinutesFor(null, null))
+        assertEquals(0, SleepTimerPolicy.rulerMinutesFor(SleepTimerOption.END_OF_CURRENT, 30))
+        assertEquals(15, SleepTimerPolicy.rulerMinutesFor(SleepTimerOption.FIFTEEN, null))
+        assertEquals(30, SleepTimerPolicy.rulerMinutesFor(SleepTimerOption.THIRTY, null))
+        assertEquals(45, SleepTimerPolicy.rulerMinutesFor(SleepTimerOption.FORTY_FIVE, null))
+        assertEquals(60, SleepTimerPolicy.rulerMinutesFor(SleepTimerOption.SIXTY, null))
+        assertEquals(73, SleepTimerPolicy.rulerMinutesFor(SleepTimerOption.CUSTOM, 73))
+        assertEquals(0, SleepTimerPolicy.rulerMinutesFor(SleepTimerOption.CUSTOM, null))
+        assertEquals(120, SleepTimerPolicy.rulerMinutesFor(SleepTimerOption.CUSTOM, 180))
     }
 
     @Test

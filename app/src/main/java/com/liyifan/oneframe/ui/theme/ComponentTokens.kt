@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.ui.unit.dp 与 Dp、androidx.compose.foundation.shape.CircleShape 与 androidx.compose.ui.graphics.Shape
-[OUTPUT]: 导出 AppRadii（small 8dp、control 12dp、card 16dp、sheet 24dp、pill 全圆角 CircleShape）、AppSheetShape（仅顶部 24dp 圆角的底部弹层形状）、AppComponentTokens（HairlineWidth 1dp、TouchTarget 48dp、ButtonHeight 48dp、ButtonCornerRadius 12dp、FieldLeadingIconSize 20dp、ChipMinHeight 48dp/ChipMinWidth 48dp、IconButtonSize 48dp、IconButtonVisualSize 40dp、IconTextGap 8dp 与 IconButtonIconInset 8dp（图标按钮统一 24dp 光学网格）、IconButtonCornerRadius 24dp、形状体系圆角 ShapeCornerRadiusExtraSmall 8dp/ShapeCornerRadiusSmall 12dp/ShapeCornerRadiusMedium 16dp/ShapeCornerRadiusLarge 24dp/ShapeCornerRadiusExtraLarge 24dp（large 别名）、CardBorderWidth 1dp、SelectionBorderWidth 2dp/紧凑 1.5dp、CheckboxSize 24dp/边框 1.5dp/标题对齐上移量 CheckboxTitleAlignOffset 12dp、GroupedCardCornerRadius 16dp、NoElevation 0dp、SemanticsAnchorSize 1dp、BadgePaddingVertical 2dp/BadgeContentGap 2dp/BadgeMaxWidth 96dp/StatusDotSize 6dp、EmptyStateIconContainerSize 56dp、BrandMarkSize 72dp、SwitchFocusCornerRadius 24dp、BadgeRadius 8dp、ProgressHeight 4dp、ProgressThinHeight 2dp、ProgressCollapsedSlotHeight 2dp（与 ProgressThinHeight 同值）、ProgressSeparatorWidth 1dp、MenuShadowElevation 3dp、MenuItemLeadingSlotEndPadding 44dp、Spinner 小/中/大三档尺寸与线宽、ScrubBubbleWidth 76dp 最小宽/ScrubBubblePreviewWidth 188dp 最小宽/ScrubPreviewWidth 176dp/ScrubPreviewHeight 100dp/ScrubPreviewLift 140dp）、AppLayout（页面左右/底部基线、顶栏分隔线间距、分组 inset、对话框尺寸、单栏/横幅限宽）、AppList（列表行最小高度/内边距/行距/媒体缩略图尺寸，新增共享媒体列表行 mediaRowMinHeight 64dp / mediaRowPaddingHorizontal 16dp / mediaRowPaddingVertical 12dp / mediaRowThumbWidth 96dp / mediaRowThumbHeight 54dp）、AppCard（卡片内边距与行内边距）、AppHomeLayout（首页 Hero 横竖屏最小高度）、AppThemePreviewTokens（主题迷你样张色块与线条尺寸及 previewHeight 64dp 预览容器高度）、AppSettingsLayout（设置一级菜单与入口行尺寸、大屏单列内容限宽 contentMaxWidth 640dp、带图标行分隔线左起偏移 dividerInsetWithLeadingIcon 56dp）、AppPlayerLayout（播放器布局与进度条/按钮保留尺寸、步进按钮最小边 52dp 自适应胶囊宽与 28dp 圆角、中心控制组 304dp 常规所需宽与 48/48/48dp 紧凑尺寸/24dp 圆角 token、呼出态底部遮罩高度 chromeScrimHeight 112dp、顶部遮罩高度 topBarScrimHeight 144dp、横屏展开态进度条轨道中心 landscapeSeekBarCenterY 36dp、横屏音频页歌词块/封面信息区/封面最小边长预留 token 与横屏队列面板限宽 queueSheetLandscapeMaxWidth 400dp、常驻进度条圆角安全间隙 collapsedProgressCornerGap 2dp 与 API < 31 回退内缩 collapsedProgressFallbackInset 32dp）
+[OUTPUT]: 导出 AppRadii（small 8dp、control 12dp、card 16dp、sheet 24dp、pill 全圆角 CircleShape）、AppSheetShape（仅顶部 24dp 圆角的底部弹层形状）、AppComponentTokens（HairlineWidth 1dp、TouchTarget 48dp、ButtonHeight 48dp、ButtonCornerRadius 12dp、FieldLeadingIconSize 20dp、ChipMinHeight 48dp/ChipMinWidth 48dp、IconButtonSize 48dp、IconButtonVisualSize 40dp、IconTextGap 8dp 与 IconButtonIconInset 8dp（图标按钮统一 24dp 光学网格）、IconButtonCornerRadius 24dp、形状体系圆角 ShapeCornerRadiusExtraSmall 8dp/ShapeCornerRadiusSmall 12dp/ShapeCornerRadiusMedium 16dp/ShapeCornerRadiusLarge 24dp/ShapeCornerRadiusExtraLarge 24dp（large 别名）、CardBorderWidth 1dp、SelectionBorderWidth 2dp/紧凑 1.5dp、CheckboxSize 24dp/边框 1.5dp/标题对齐上移量 CheckboxTitleAlignOffset 12dp、GroupedCardCornerRadius 16dp、NoElevation 0dp、SemanticsAnchorSize 1dp、BadgePaddingVertical 2dp/BadgeContentGap 2dp/BadgeMaxWidth 96dp/StatusDotSize 6dp、EmptyStateIconContainerSize 56dp、BrandMarkSize 72dp、SwitchFocusCornerRadius 24dp、BadgeRadius 8dp、ProgressHeight 4dp、ProgressThinHeight 2dp、ProgressCollapsedSlotHeight 2dp（与 ProgressThinHeight 同值）、ProgressSeparatorWidth 1dp、MenuShadowElevation 3dp、MenuItemLeadingSlotEndPadding 44dp、Spinner 小/中/大三档尺寸与线宽、ScrubBubbleWidth 76dp 最小宽/ScrubBubblePreviewWidth 188dp 最小宽/ScrubPreviewWidth 176dp/ScrubPreviewHeight 100dp/ScrubPreviewLift 140dp、刻度尺组件尺寸 RulerHorizontalInset 24dp/RulerHeight 48dp/RulerLabelCircleSize 32dp/RulerMajorTickWidth 2dp/RulerMinorTickWidth 1dp/RulerCursorWidth 2dp/RulerMajorTickHeight 18dp/RulerMinorTickHeight 10dp/RulerCursorHeight 36dp/RulerSelectionHeight 28dp）、AppLayout（页面左右/底部基线、顶栏分隔线间距、分组 inset、对话框尺寸、单栏/横幅限宽）、AppList（列表行最小高度/内边距/行距/媒体缩略图尺寸，新增共享媒体列表行 mediaRowMinHeight 64dp / mediaRowPaddingHorizontal 16dp / mediaRowPaddingVertical 12dp / mediaRowThumbWidth 96dp / mediaRowThumbHeight 54dp）、AppCard（卡片内边距与行内边距）、AppHomeLayout（首页 Hero 横竖屏最小高度）、AppThemePreviewTokens（主题迷你样张色块与线条尺寸及 previewHeight 64dp 预览容器高度）、AppSettingsLayout（设置一级菜单与入口行尺寸、大屏单列内容限宽 contentMaxWidth 640dp、带图标行分隔线左起偏移 dividerInsetWithLeadingIcon 56dp）、AppPlayerLayout（播放器布局与进度条/按钮保留尺寸、步进按钮最小边 52dp 自适应胶囊宽与 28dp 圆角、中心控制组 304dp 常规所需宽与 48/48/48dp 紧凑尺寸/24dp 圆角 token、呼出态底部遮罩高度 chromeScrimHeight 112dp、顶部遮罩高度 topBarScrimHeight 144dp、横屏展开态进度条轨道中心 landscapeSeekBarCenterY 36dp、横屏音频页歌词块/封面信息区/封面最小边长预留 token 与横屏队列面板限宽 queueSheetLandscapeMaxWidth 400dp、常驻进度条圆角安全间隙 collapsedProgressCornerGap 2dp 与 API < 31 回退内缩 collapsedProgressFallbackInset 32dp）
 [POS]: ui/theme 的组件级 token 真相源。AppRadii 定义新四档圆角与胶囊形状，legacy AppComponentTokens.ShapeCornerRadius* 与 AppShapes 同源重指向 8/12/16/24/24；按钮、芯片、图标按钮、描边与角标尺寸统一引用，避免界面散落魔法常量；播放器步进按钮按宽度自适应胶囊且中心控制组在窄宽下切换紧凑尺寸；常驻进度条圆角安全间隙与低版本回退内缩收口于此。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -165,6 +165,28 @@ object AppComponentTokens {
 
     /** 含帧预览气泡相对进度条的上移距离。 */
     val ScrubPreviewLift: Dp = 140.dp
+
+    /** 刻度尺组件左右边缘内缩：等于圆形标签触控热区的一半，使两端主刻度标签不越界。 */
+    val RulerHorizontalInset: Dp = TouchTarget / 2
+
+    /** 刻度尺刻度与指针绘制区高度（与触控基线一致）。 */
+    val RulerHeight: Dp = TouchTarget
+
+    /** 刻度尺圆形主刻度标签的视觉圆直径（外层仍为 48dp 触控热区）。 */
+    val RulerLabelCircleSize: Dp = 32.dp
+
+    /** 刻度尺主/次刻度线与当前值游标的线宽：主刻度 2dp、次刻度 1dp，游标 2dp。 */
+    val RulerMajorTickWidth: Dp = 2.dp
+    val RulerMinorTickWidth: Dp = 1.dp
+    val RulerCursorWidth: Dp = 2.dp
+
+    /** 刻度尺主/次刻度线高度与游标高度。 */
+    val RulerMajorTickHeight: Dp = 18.dp
+    val RulerMinorTickHeight: Dp = 10.dp
+    val RulerCursorHeight: Dp = 36.dp
+
+    /** 刻度尺左侧已选区间高亮带高度。 */
+    val RulerSelectionHeight: Dp = 28.dp
 }
 
 /** 页面级布局基线。 */

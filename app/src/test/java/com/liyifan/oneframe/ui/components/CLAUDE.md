@@ -2,6 +2,7 @@ module: test/ui/components/
 level: L2
 parent: ../CLAUDE.md
 members:
+  AppRulerTest.kt: 刻度尺组件 Robolectric + Compose 行为与纯规则测试（拖动吸附整数分钟并连续更新、主刻度标签点击跳值提交与强档触觉、5 的倍数强震其余轻震与松手确认、progressBarRangeInfo/stateDescription/setProgress 语义、haptic 纯规则轻/强/起点不计/跨档、0–120 每分钟精确吸附、0.25×–4.0× 0.05 范围边界、像素位置与边缘夹取、最近主刻度中心命中纯规则、重叠 48dp 热区点击按最近中心归属、非吸附原始值游标与语义、非零值已选区间左缘等于刻度原点（±0.5dp），12 个用例）
   AppButtonTest.kt: AppButton Robolectric + Compose UI 测试（四变体点击与触觉档映射、禁用/加载不触发点击与触觉、状态描述语义、internal 内容色纯规则 token 断言含 Ghost=accent），经 CompositionLocalProvider 注入记录用 AppHapticsController
   AppConfirmSheetTest.kt: AppConfirmSheet Robolectric + Compose UI 测试（默认焦点在取消按钮、取消点击触发 onDismiss 与 TAP 触觉、破坏确认按钮触发 onConfirm 与 DESTRUCTIVE 触觉、确认中禁用确认并保留加载态、标题 heading 与正文 body 且正文 polite liveRegion、弹层根按 texts.title 声明 paneTitle、确认按钮可选 stateDescription、确认中取消禁用且遮罩/下滑/取消不触发关闭，8 个用例）
   AppAlertDialogTest.kt: AppAlertDialog 滑动关闭 Robolectric + Compose UI 行为测试（上滑/左滑/右滑超过 48dp 阈值在退出动画结束后回调、MotionDurationScale 为 0 时同步回调、未过阈值回弹后仍可再滑关闭、下滑不关闭、可滚动正文拖动只滚动不关闭、SelectionContainer 内子组件消费的文本选择/光标拖拽不关闭、按钮点击与遮罩点击照旧、两个关闭属性都为 false 时滑动不关闭、退出动画进行中再次滑动只回调一次、cancelDrag 回弹不回调、47dp/48dp 阈值两侧边界、忙碌守卫拒绝关闭只回调一次且归位后可再次滑动，14 个用例）

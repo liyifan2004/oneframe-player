@@ -102,7 +102,8 @@
     <string name="player_network_url_error_unsupported_scheme">仅支持 HTTPS 链接</string>
     <string name="player_network_url_error_missing_host">链接缺少主机地址</string>
     <string name="player_action_done">完成</string>
-    <string name="player_speed_slider_description">播放速度调节</string>
+    <string name="player_speed_slider_description">播放速度刻度尺</string>
+    <string name="player_speed_sheet_description">左右拖动调节，0.25×–4.0×，步进 0.05×</string>
     <string name="player_volume_software_gain">软件增益</string>
     <string name="player_volume_description" formatted="false">0–300%，超过 100% 时启用软件增益突破系统最大音量</string>
     <string name="player_volume_gain_format">增益 ×%1$s</string>
@@ -121,30 +122,16 @@
     <string name="player_eq_preset_bass_boost">低音增强</string>
     <string name="player_eq_preset_custom">自定义</string>
     <string name="player_brightness_slider_description">画面亮度调节</string>
-    <string name="player_sleep_timer_title">定时停止播放</string>
+    <string name="player_sleep_timer_title">睡眠定时</string>
     <string name="player_sleep_timer_description">到点自动暂停，息屏后依然生效</string>
-    <plurals name="player_timer_minutes_format">
-        <item quantity="one">%1$d 分钟后停止</item>
-        <item quantity="other">%1$d 分钟后停止</item>
-    </plurals>
+    <string name="player_timer_status_off">关</string>
+    <string name="player_timer_ruler_description">定时时长刻度尺</string>
+    <string name="player_timer_ruler_value_minutes">%1$d 分钟</string>
+    <string name="player_timer_ruler_value_off">关闭定时</string>
+    <string name="player_timer_ruler_remaining">剩余 %1$s</string>
     <string name="player_timer_end_of_current">播完当前媒体后停止</string>
-    <string name="player_timer_off">关闭定时</string>
-    <plurals name="player_timer_custom_active">
-        <item quantity="one">正在使用自定义 %1$d 分钟</item>
-        <item quantity="other">正在使用自定义 %1$d 分钟</item>
-    </plurals>
-    <string name="player_timer_custom_title">自定义时长</string>
-    <plurals name="player_timer_custom_decrease">
-        <item quantity="one">减少 %1$d 分钟自定义时长</item>
-        <item quantity="other">减少 %1$d 分钟自定义时长</item>
-    </plurals>
-    <plurals name="player_timer_custom_increase">
-        <item quantity="one">增加 %1$d 分钟自定义时长</item>
-        <item quantity="other">增加 %1$d 分钟自定义时长</item>
-    </plurals>
-    <string name="player_timer_custom_minutes">%1$d 分钟</string>
-    <string name="player_timer_custom_hint">1–180 分钟，步进 5 分钟</string>
-    <string name="player_timer_start">开始</string>
+    <string name="player_timer_end_of_current_row_title">定时到本集结束</string>
+    <string name="player_timer_end_of_current_row_desc">当前媒体播完后自动停止播放</string>
     <string name="player_selected">已选中</string>
     <string name="player_hud_timer_off">已关闭定时停止</string>
     <string name="player_hud_timer_set">定时停止 · %1$d 分钟</string>
@@ -422,9 +409,6 @@
     <string name="player_settings_section_other">其他</string>
     <string name="player_settings_speed_current">当前倍速</string>
     <string name="player_settings_speed_current_desc">点按打开倍速面板，范围 0.25×–4.0×</string>
-    <string name="player_speed_step_decrease">降低倍速 0.05×</string>
-    <string name="player_speed_step_increase">提高倍速 0.05×</string>
-    <string name="player_speed_reset_one">恢复 1.0×</string>
     <string name="player_settings_speed_preserve_pitch">保持音高</string>
     <string name="player_settings_speed_preserve_pitch_desc">保持原始音高，关闭后音调随倍速变化</string>
     <string name="player_settings_gesture_step_seek_title">单击后长按逐秒位移</string>

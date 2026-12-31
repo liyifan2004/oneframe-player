@@ -275,15 +275,23 @@ class PlayerEleventhRoundStructureTest {
     }
 
     @Test
-    fun stepButtonsExposeDynamicStateDescriptions() {
+    fun speedRulerRetainsExistingRangeAndDropsLegacyControls() {
         val speedPanel = source("ui/player/PlayerSpeedSheet.kt")
         assertTrue(
-            "倍速专属面板经 W0 滑杆按 0.05 吸附并在松手时提交当前倍速",
-            speedPanel.contains("AppSliderOptions(") &&
-                speedPanel.contains("contentDescription = sliderDescription") &&
+            "倍速专属面板必须改用 AppRuler 刻度尺并保持 0.25×–4.0× 与 0.05 吸附和松手提交",
+            speedPanel.contains("AppRuler(") &&
+                speedPanel.contains("PlaybackSpeedPolicy.MIN_SPEED..PlaybackSpeedPolicy.MAX_SPEED") &&
+                speedPanel.contains("PlaybackSpeedPolicy.FINE_STEP") &&
+                speedPanel.contains("PlaybackSpeedPolicy.RULER_MAJOR_SPEEDS") &&
                 speedPanel.contains("PlaybackSpeedPolicy.snapToFineStep(") &&
-                speedPanel.contains("selectSpeed(raw, commit = false)") &&
-                speedPanel.contains("onValueChangeFinished = { onSpeedCommit(draftSpeed) }"),
+                speedPanel.contains("selectSpeed(value, commit = false)") &&
+                speedPanel.contains("onValueChangeFinished = { selectSpeed(draftSpeed, commit = true) }"),
+        )
+        assertTrue(
+            "倍速面板不得保留胶囊堆、加减按钮与旧滑杆",
+            !speedPanel.contains("ChoiceChip") &&
+                !speedPanel.contains("AppSlider(") &&
+                !speedPanel.contains("seekPressRepeat"),
         )
         val speedSection = source("ui/player/PlayerSettingsSpeedSection.kt")
         assertTrue(
@@ -291,21 +299,40 @@ class PlayerEleventhRoundStructureTest {
             speedSection.contains("callbacks.onOpenSpeedSheet") &&
                 !speedSection.contains("AppSlider("),
         )
+    }
+
+    @Test
+    fun timerPanelUsesRulerCountdownAndEndOfCurrentSwitch() {
         val timer = source("ui/player/BrightnessTimerSheets.kt")
         assertTrue(
-            "定时自定义步进按钮必须带当前分钟数 stateDescription",
-            timer.contains("stateDescription = customMinutesLabel") &&
-                countOccurrences(timer, "stateDescription = customMinutesLabel") >= 2 &&
-                timer.contains("stateDescription: String,"),
+            "睡眠定时面板必须使用 0–120 分钟步长 1 的 AppRuler 刻度尺与圆形可点主刻度标签",
+            timer.contains("AppRuler(") &&
+                timer.contains("0f..SleepTimerPolicy.RULER_MAX_MINUTES.toFloat()") &&
+                timer.contains("step = 1f") &&
+                timer.contains("minorTickStep = SleepTimerPolicy.RULER_STRONG_STEP_MINUTES.toFloat()") &&
+                timer.contains("SleepTimerPolicy.RULER_MAJOR_MINUTES.map") &&
+                timer.contains("SleepTimerPolicy.RULER_STRONG_MINUTES.map") &&
+                timer.contains("circularLabels = true") &&
+                timer.contains("onSelectMinutes(target)"),
         )
         assertTrue(
-            "自定义时长标题行作为 RadioButton 并入单选组并承载选中 stateDescription",
-            timer.contains(".selectable(") &&
-                timer.contains("role = Role.RadioButton") &&
-                timer.contains("onClick = { onSelectCustom(clampedDraft) }") &&
-                timer.contains("if (activeStateDescription != null)") &&
-                timer.indexOf("CustomDurationSection(") > timer.indexOf("selectableGroup()"),
+            "睡眠定时面板必须显示与呼出控件同源的实时倒计时与「定时到本集结束」开关行",
+            timer.contains("remainingText: String?") &&
+                timer.contains("state.remainingText != null -> state.remainingText") &&
+                timer.contains("AppSwitch(") &&
+                timer.contains("player_timer_end_of_current_row_title"),
         )
+        assertTrue(
+            "睡眠定时面板不得保留旧的单选列表、自定义 ±5 步进与分散开始按钮",
+            !timer.contains("CustomDurationSection") &&
+                !timer.contains("TimerOptionRow") &&
+                !timer.contains("player_timer_start") &&
+                !timer.contains("onSelectCustom"),
+        )
+    }
+
+    @Test
+    fun trackOffsetStepButtonsExposeStateDescriptions() {
         val track = source("ui/player/TrackSelectionSheet.kt")
         assertTrue(
             "字幕偏移步进按钮携带当前偏移 stateDescription",

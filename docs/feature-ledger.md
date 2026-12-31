@@ -51,7 +51,7 @@
 | 上一集/下一集/重新播放/播完弹层 | 补充需求 2/3 | ✅ | 模拟器验证 | 自动连播开关 |
 | 画面比例切换（适应/铺满/拉伸） | 自驱体验优化 | 🧪 | 模拟器验证按钮存在与状态 | 横屏手势锁定选项 |
 | 文件失效/格式不支持错误提示 | 健壮性 | 🧪 | 代码路径 + 模拟器曾验证 | — |
-| 播放速度预设（0.25x–4x 滑杆 + ±0.05x 微调 + 恢复 1x，内联于播放设置面板） | 补充需求 2 + 播放交互决策 v2 | 🧪 | `PlaybackSpeedPolicyTest`；`PlayerSheetsTest` 播放设置面板结构；模拟器验证 | 补充滑杆 Compose 手势测试 |
+| 播放速度刻度尺（倍速专属面板：0.25×–4.0× 步长 0.05 拖拽实时预览松手提交，主刻度标签 0.5–4.0 为 32dp 圆形按钮点击跳值，0.5 的倍数强震，标题行右侧当前倍速，次刻度 1dp 宽，移除胶囊堆与加减按钮，倍速生效范围与保持音高仍在播放设置速度分区） | 用户 2026-12-31 反馈 G-39（Q15） | 🧪 | `PlaybackSpeedPolicyTest`、`PlayerSpeedSheetTest`、`AppRulerTest`；`Q15RedesignScreenshotTest` 三态浅深 | 真机手感与触觉强度验证 |
 | 倍速保持音高开关（默认开启，切换立即生效） | 播放交互决策 v2 | 🧪 | `PlaybackSpeedPolicyTest`、`PlaybackEngineAssemblyGateTest`；播放设置面板开关 | 真机不同机型音质对比 |
 | 长按临时倍速：倍率恒等于「长按倍速」设定值（默认 2.0×，档位 1.5× / 2.0× / 3.0×），横滑 48dp 一档 0.5× 调速（0.5×–4.0×）、下划圆环约 0.5 秒锁定、上划取消，松手未锁定回原速，不写入持久状态 | 播放交互决策 v2 | 🧪 | `ui/player/gesture/PlayerGestureSpeedTest`、`PlayerGestureSpeedLockTest`、`PlayerGestureMathTest`、`PlayerGestureHudTest`、`PlayerSpeedGuideOverlayTest`、`PlayerSpeedLockRingTest`；待真机实测 | 真机手感与锁定圆环时长调优 |
 | 三区双击：左区快退 5 秒、右区快进 10 秒、中区播放 / 暂停；同区 1.2 秒内连点累加步长并显示累计位移 HUD；暂停状态同样按步长执行（不做逐帧） | 原补充需求 + 播放交互决策 v2 | 🧪 | `ui/player/gesture/PlayerGestureTapTest`、`PlayerGestureAccumulationTest`、`PlayerGestureZoneTest`、`PlayerGestureHudTest`、`PlayerControlMathTest`、`PlayerGestureLayerLandscapeTest`（5，横屏三区双击与序列窗口）；待真机实测 | — |
@@ -82,8 +82,8 @@
 | 九套浅深主题（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED），全部不含蓝色系，shadcn/ui 式圆角卡片与发丝描边，无装饰渐变 | 本轮主题扩展与整体设计优化 | ✅ | `SettingsCodecTest`（6）、`PaletteContrastTest`（22 个用例，含九套主题对比度、色弱模拟、遮罩合成与高对比模式）；42 张主题/字号巡检基线；模拟器设置页截图验证 | 选定默认主题与最终保留方案；跟随系统明暗 |
 | 全局主题切换即时生效与持久化、系统栏图标随明暗切换 | 本轮需求 1 + 主题扩展 | ✅ | `SettingsCodecTest`；模拟器切换与截图验证 | 跟随系统明暗模式开关 |
 | 设置页面（九套主题 2 列卡片含浅深色标注、分类概览入口与 10 个二级页） | 本轮需求 1 | 🧪 | `SettingsCodecTest`；`SettingsScreenTest`；模拟器页面与持久化验证 | 主题保留方案收敛 |
-| 定时停止播放（15/30/45/60 分钟） | 本轮需求 1 | ✅ | `SleepTimerPolicyTest`（4）；模拟器验证倒计时胶囊 14:58 | 真机后台倒计时验证 |
-| 定时停止「播完当前媒体」 | 本轮需求 1 | ✅ | `SleepTimerPolicyTest`；模拟器验证播完弹层隐藏下一集且清空定时 | — |
+| 睡眠定时刻度尺（0–120 分钟步长 1 拖拽，主刻度 32dp 圆形可点按钮 0/15/30/45/60/90/120（1dp textTertiary 圆环），5 的倍数强震，运行态游标按剩余时间显示（24:39→24.65），拖到 0 取消/大于 0 启动单一控制，面板标题行右侧实时倒计时与呼出控件同源，保留「定时到本集结束」独立开关行） | 用户 2026-12-31 反馈 G-38（Q15） | 🧪 | `SleepTimerPolicyTest`、`AppRulerTest`、`PlayerSleepTimerSheetTest`；`Q15RedesignScreenshotTest` 三态浅深 | 真机后台倒计时与触觉强度验证 |
+| 睡眠定时「定时到本集结束」独立开关行 | 本轮需求 1 + 用户 2026-12-31 反馈 G-38 | ✅ | `SleepTimerPolicyTest`、`PlayerSleepTimerSheetTest`；模拟器验证播完弹层隐藏下一集且清空定时 | — |
 | 息屏/切后台继续播放（前台服务+媒体通知+唤醒锁） | 本轮需求 1「息屏播放」 | ✅ | 模拟器息屏 4 秒后播放位置继续前进；dumpsys 验证 FGS 与 wake lock | 通知栏切集/进度拖动的 MediaSession 升级 |
 | 唤醒锁仅播放时持有（省电） | 本轮需求 1「适合长时间使用」 | ✅ | 代码路径 + dumpsys 验证 | 补充电量长测 |
 | 设置项 SharedPreferences 持久化（含应用内音量） | 本轮需求 1 | ✅ | `SettingsCodecTest`（5）；模拟器重启验证主题持久化 | — |
