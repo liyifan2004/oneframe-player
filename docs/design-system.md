@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.34
+  version: 3.35
 
 palette:
   modes: [system, light, dark, black]
@@ -203,7 +203,7 @@ omitted: []
 
 | Token | 值 | 用途 |
 |---|---|---|
-| `scrimSoft` / `scrim` / `scrimStrong` / `scrimDense` | 黑 40% / 60% / 78% / 88% | 媒体缩略图角标、Hero 与播放器顶底遮罩、终态遮罩；播放器顶部呼出遮罩 144dp 以 `scrimStrong` 起、30% 高度回落 `scrim`、60% 高度回落 `scrimSoft`、底部归零（近线性渐变而非深色平台段；纯白帧退出全屏图标逐 dp ≥3:1）；播放器底部呼出遮罩 112dp 自上沿 0 起，22% 高度到 `scrimSoft`、42% 高度到 `scrim`、贴底达 `scrimDense`（纯白帧底栏工具区白图标 ≥3:1）；底部按钮与标题/路径不叠加任何投影/文字阴影，阴影只经这两条渐变遮罩保证可读性。 |
+| `scrimSoft` / `scrim` / `scrimStrong` / `scrimDense` | 黑 40% / 60% / 78% / 88% | 媒体缩略图角标、Hero 与播放器顶底遮罩、终态遮罩；播放器顶部呼出遮罩 144dp 以 `scrimStrong` 起、30% 高度回落 `scrim`、60% 高度回落 `scrimSoft`、底部归零（近线性渐变而非深色平台段；纯白帧退出全屏图标逐 dp ≥3:1）；播放器底部呼出遮罩 112dp 自上沿 0 起，22% 高度到 `scrimSoft`、42% 高度到 `scrim`、贴底达 `scrimDense`（纯白帧底栏工具区白图标 ≥3:1）；底部按钮与标题/路径不叠加任何投影/文字阴影，阴影只经这两条渐变遮罩保证可读性；首页 Hero 遮罩铺满整卡（根 Box 与内容容器 `propagateMinConstraints=true` 使高度仅设 min 时遮罩与内容列同铺满卡片），色标 `0% scrim 60% → 30% scrim 60% → 60% scrimStrong 78% → 100% scrimStrong 78%`，不过黑且底部不露亮条。 |
 | `overlayTextPrimary` / `overlayText` / `overlayTextSoft` | 纯白 / 白 88% / 白 64% | 遮罩上的一级文字 / 次级文字与图标 / 弱化文字。 |
 | `PlayIconInk` | `#14120F` | 白色主播放键圆底上的图标。 |
 | `CardProgressTrack` | `#D0D0D0` 中性浅灰 | 媒体卡片封面进度条底轨：配 1dp `scrimStrong` 深色衬底，在浅色与深色封面上均 ≥3:1；已播段取主题 `accent`。 |
@@ -739,6 +739,7 @@ omitted: []
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.35 | active | Q17 继续播放逻辑修复与卡片遮罩批次（G-42–G-45）：继续播放候选模型移除 `isWatchedCompleted`，`ContinueWatchingPolicy` 只按最近播放时间选主条目且主条目恒为当前/最近视频，「已播完」不参与候选选择与按钮语义；主按钮仅在当前正进度未落入片尾 3 秒阈值时为「继续播放」，片尾/零进度/满进度改为「重新播放」，次按钮恒为「下一个」，移除「播放下一个」「接下来播放」与「上次 X 已播完，接着播放同文件夹」文案；快捷方式 `latestResumable` 同样只取最近有效历史条目。`MediaWatchStatusPolicy.currentPlaybackPositionMs` 提供不读取完成标签的当前播放进度位置；「已播完」标签只保留于已导入文件夹视图（`WatchStatusBadge`），首页最近播放、搜索、收藏改用 `PlaybackProgressBadge`「播放到 时间」与 `MediaItemEntity.progressFraction` 当前进度比例，历史行与行菜单状态描述改为「看到 时间/已播放」，历史菜单的「标记为已播完」动作与筛选芯片保留。Hero 卡片遮罩铺满整卡并改为 `scrim 60% → scrimStrong 78%`，消除底部亮条与过黑。新增 `Q17ContinueCardTest`（5 用例）、`Q17RedesignScreenshotTest`（12 张 q17_* 浅深证据截图）与 `Q17RedesignPixelTest`（2 个像素门禁）。 |
 | 3.34 | active | Q11 播放器打磨批次（G-30–G-33）：G-30 手势改变进度后经 `SeekUndoRecorder` 记录手势前位置并由 `PlayerSeekUndoHost` 在底栏右上方显示 `AppHudPill`「撤销」胶囊，点击经 `undoGestureSeek` 回到手势前进度，`InteractionTiming.SeekUndoVisibleMs` 4 秒无操作自动消失，展开底栏时抬到底栏上沿上方 8dp、其余高于底部安全区 8dp，不覆盖常驻细进度条与展开底栏。G-31 抽出 `PlayerTopBarVisibilityHost`：顶栏进入自上方整层高度滑入、退出按整层高度向上位移淡出，与底部控制层向下位移淡出方向对称；竖屏传输组在控件收起时保留到展开分数归零随底栏一起向下位移淡出。G-32 顶栏遮罩改 `0% scrimStrong→30% scrim→60% scrimSoft→100% 0`、底栏遮罩改 `0→22% scrimSoft→42% scrim→100% scrimDense` 近线性渐变，底部按钮与标题/路径不叠加投影/文字阴影。G-33 横屏顶部返回/标题路径/右侧按钮组同处一行 48dp：标题上限 62% 容器宽、路径占剩余宽度省略，互不重叠；`resolvePlayerCalloutHeights` 横屏顶部 48dp、合计 144dp。新增 `Q11PlayerPolishTest`（7 用例）、`Q11RedesignScreenshotTest`（30 张 q11_* 浅深证据截图）与 `Q11PlayerPolishPixelTest`（5 个像素门禁）。 |
 | 3.33 | active | Q10 按压反馈统一与继续播放卡片圆角白线（G-35、G-29）：新增共享 `AppPressIndication` / `rememberAppPressIndication` 只绘制与 `AppFocusIndication` 相同的 `16% accent + 12% onAccent` 圆角按压覆盖层；`AppClickableSurface`/`AppCard`/`MediaListRow` 统一启用共享覆盖层并移除 `surfaceSunken` 底色替换与 `pressedColor`；`AppButton`/`AppButtons`/`AppIconButton`/`AppFocusIconButton`/`ChoiceChip`/`FilterToggleChip`/`AppCheckbox`/`AppRadio`/`AppSwitch`/`AppHudPill`/播放器底栏工具按钮把按压层挂在视觉盒自身形状边界内（圆形变体为圆形、按钮 44/40dp、图标 40dp、芯片 36dp、复选框/单选框 20dp、开关 40×24dp）；删除 `MediaOverlayTokens.OverlayControlPressed`（78% 黑整块按压底色）与 `PlayerCircleButton` 透明度变暗叠层；文件夹/媒体网格卡更多按钮圆形衬底传 `circular = true`；设置入口行与开关行圆角统一取 `AppShapeCard` 16dp 并与卡片边界四边贴齐 0px（行铺满零内边距卡片，入口行 `scaleOnPress = false`、开关行不缩放，内容不位移）；继续播放 Hero 的 `MediaThumbnail` 传 `clipToShape = false` 由根卡片单层 `clip(shape)` 完成圆角裁切，消除双层圆角抗锯齿透底亮边。新增 `Q10RedesignScreenshotTest`（22 张 q10_* 浅深证据截图）与 `Q10PressFeedbackPixelTest`（7 个像素实测门禁）。 |
 | 3.32 | active | Q9 更新流程批次（G-23–G-28）：G-23 全局更新横幅改为独立卡片：与页面内容同水平边距 16dp、`AppRadii.card` 16dp 圆角，宿主发布卡片底边经 `AppTopBarBannerReservation` 在顶栏末端撑出占位推下页面内容不压住下方卡片；内容左右 16dp、主操作 `AppButton Primary` 全宽实底、次操作 `AppButton Secondary` 全宽描边，按钮左右缘对齐卡片内容盒 ±1dp。G-24 更新相关弹层焦点归还增加 `fallbackRequester`/`allowMoveFocusFallback`，触发控件经 `focusReturnAnchor` 观测真实焦点，失败转全局不可见 `AppFocusReturnSink` 回收锚点，软件更新页恢复焦点失败不再 moveFocus 到页面首个按钮。G-25 设置卡操作区改 `Column` 纵向排布，等待 Wi-Fi 与离线态按钮不再压住文字。G-26 设置 → 软件更新页内隐藏全局更新横幅，离页恢复。G-27 横幅滑动位移修饰符提前到 border 之前，边框与内容同步位移淡出无残影。G-28 检查更新失败（网络不可达/超时/连接失败/解析失败）显示「无法检查更新」与全宽「重试」入口，不显示已是最新版本；设置卡失败态 advisory copy 中性化。 |

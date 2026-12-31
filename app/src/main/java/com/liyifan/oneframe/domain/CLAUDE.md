@@ -13,7 +13,7 @@ members:
   AudioEqualizerPolicy.kt: 均衡器预设表、频段映射与自定义 5 段增益规则；presetLabel 经 UserFacingText 读取 player_eq_preset_* 资源
   AutoPipPolicy.kt: 自动画中画进入判定（含配置重建与应用内主动启动外部 Activity 否决、API 31+ 旧回调边界）与宽高比换算入口
   BackupJson.kt: 手写 JSON 解析与转义基础设施
-  ContinueWatchingPolicy.kt: 首页继续观看建议与排序规则（经 MediaWatchStatusPolicy.isUnfinished 判定未看完，手动标记已播完或进入片尾阈值时推进同目录下一项并回退最近未看完；快捷方式未看完筛选同源）
+  ContinueWatchingPolicy.kt: 首页继续观看建议与快捷方式目标规则（主条目恒为最近播放条目，候选与目标只按 lastPlayedAt 选取且模型不携带 isWatchedCompleted、不调用 MediaWatchStatusPolicy；primaryIsResume 仅表示当前正进度未落入片尾 3 秒阈值用于区分继续播放与重新播放，nextItemId 为同目录同类型自然排序下一项；快捷方式 latestResumable 取最近有效历史条目）
   DeepLinkPolicy.kt: oneframe:// 深链解析与目标校验（Player/PlayerSession/Folder；oneframe://player/external 会话深链与 playerSessionDeepLink）
   DynamicShortcutPolicy.kt: 动态快捷方式条目选择、标题清洗（空标题经 MediaTitlePolicy 本地化回退）、HISTORY_FETCH_LIMIT 历史映射上限与深链生成
   ExternalFilePolicy.kt: 外部打开/分享 URI 校验（content:// 要求非空 authority；file:// 仅接受 /sdcard/、/storage/、/mnt/sdcard/ 共享存储根下的绝对路径并拒绝 authority、查询/片段与 .、.. 路径段含编码穿越）、selectIncomingUris 上限截断与丢弃计数、经 UserFacingText 读取资源的标题回退与媒体类型推断
@@ -47,7 +47,7 @@ members:
   MediaSelectionPolicy.kt: 目录页多选、全选与批量操作规则
   MediaTitlePolicy.kt: 媒体显示标题规范化、校验与回退规则；回退标题与校验/结果文案经 UserFacingText 读取资源
   MediaType.kt: 媒体类型枚举 VIDEO/AUDIO
-  MediaWatchStatusPolicy.kt: 媒体观看状态权威判定规则（可选 isWatchedCompleted 持久已看完标记优先判定 WATCHED）；unfinishedProgressFraction 仅观看中条目返回进度比例，已看完与未看返回 0 用于目录缩略图进度条
+  MediaWatchStatusPolicy.kt: 媒体观看状态权威判定规则（可选 isWatchedCompleted 持久已看完标记优先判定 WATCHED）；unfinishedProgressFraction 仅观看中条目返回进度比例，已看完与未看返回 0 用于目录缩略图进度条；currentPlaybackPositionMs 提供不读取完成标签的当前播放进度位置（正进度夹取全长、零进度有播放时间按自然播完取全长）供目录外展示
   NaturalOrder.kt: 文件名自然排序比较器
   NumeralOrder.kt: 阿拉伯数字与中文数字统一按数值比较的自然排序比较器 NumeralOrder 与纯函数 parseChineseNumeral（解析十二/一百零五/一〇二/两/万/亿，同值按原文字兜底，单个中文数字后紧跟量词起个次样些点般时不视为数字，无法解析片段回退文字比较）
   NetworkMediaPolicy.kt: 网络媒体 HTTPS 直链校验与音视频类型推断；回退标题与 URL 错误文案经 UserFacingText 读取资源

@@ -237,15 +237,15 @@ object MediaOverlayTokens {
     val OverlayPrimaryContent = PlayIconInk
 
     /**
-     * 首页继续观看 Hero 的四段黑遮罩色标（位置 0..1 → alpha），取自 scrimStrong 与 scrimDense。
-     * 顶部 0.78、正文区 0.78 且自顶向下单调加深；在纯白/中灰/纯黑缩略图合成后，
-     * 白字与 overlayAccent/overlayWarning 仍保持 ≥4.5:1。
+     * 首页继续观看 Hero 的四段黑遮罩色标（位置 0..1 → alpha），取自 scrim 与 scrimStrong。
+     * 顶部 0.60、正文区 0.60、底部 0.78 且自顶向下单调加深；遮罩铺满整卡，不在底部露亮条，
+     * 在纯白/中灰/纯黑缩略图合成后，白字与 overlayAccent/overlayWarning 仍保持 ≥4.5:1。
      */
     val HeroScrimStops: List<Pair<Float, Float>> = listOf(
-        0f to scrimStrong.alpha,
-        0.30f to scrimStrong.alpha,
-        0.60f to scrimDense.alpha,
-        1f to scrimDense.alpha,
+        0f to scrim.alpha,
+        0.30f to scrim.alpha,
+        0.60f to scrimStrong.alpha,
+        1f to scrimStrong.alpha,
     )
 
     /**

@@ -783,5 +783,4 @@ private fun MediaItemEntity.toContinueCandidate(): ContinueCandidate = ContinueC
     positionMs = positionMs,
     durationMs = durationMs,
     lastPlayedAtMs = lastPlayedAt,
-    isWatchedCompleted = isWatchedCompleted,
 )

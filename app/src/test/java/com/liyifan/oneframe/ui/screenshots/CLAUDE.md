@@ -26,5 +26,7 @@ members:
   Q10PressFeedbackPixelTest.kt: Q10 像素实测门禁（读取 q10_* 截图：G-29 Hero 四角内侧无亮边、G-35 五类控件按压差异区域边界/等效圆角/圆形填充率/暖调非黑/单层无嵌套、设置入口/开关行贴卡 0px 与内容不位移及两者一致性，8 个用例）
   Q5HomeScreenshotTest.kt: Q5 首页卡片与入口位置批次（G-15、G-16）Roborazzi 验收证据截图（G-15 真实 HomeScreen 首页浅/深 2 张、整卡中心按下后浅/深按压态 2 张，G-16 最近播放区块浅/深 2 张，共 6 张 q5_* PNG 到 app/src/test/screenshots）
   Q11RedesignScreenshotTest.kt: Q11 播放器打磨批次（G-30–G-33）Roborazzi 验收证据截图（G-30 撤销入口收起态/展开态出现与消失前后 × 浅深 8 张、G-31 控件收起逐帧（静止/起始/32ms/64ms/96ms/隐藏）× 浅深 12 张、G-32 顶部遮罩/无标题参照/底部遮罩 × 浅深 6 张、G-33 横屏单行顶部常规与超长标题 × 浅深 4 张，共 30 张 q11_* PNG 到 app/src/test/screenshots）
+  Q17RedesignScreenshotTest.kt: Q17 继续播放逻辑修复与卡片遮罩批次（G-42–G-45）Roborazzi 验收证据截图（第二轮开头/中段继续播放卡片、播到结尾重新播放卡片、最近播放当前进度、目录已播完标签、白底缩略图遮罩覆盖 × 浅深，共 12 张 q17_* PNG 到 app/src/test/screenshots）
+  Q17RedesignPixelTest.kt: Q17 像素实测门禁（读取 q17_g45_scrim_* 截图：卡片顶部/底部/四角/底部逐行遮罩合成亮度匹配 HeroScrimStops 60%→78% 且无底部亮条、HeroScrimStops 边界锁定，2 个用例）
   Q11PlayerPolishPixelTest.kt: Q11 像素实测门禁（读取 q11_* 截图：G-30 撤销入口差异边界右缘对齐 768px 且高于常驻细进度条与展开传输组、消失后恢复底色；G-31 t032/t064 帧顶部标题路径上移与底部锁定图标下移反向位移、隐藏帧只剩底色；G-32 顶部/底部遮罩逐行对照 TopBarScrimStops/BottomBarScrimStops 线性渐变且标题路径差异外围 2–4px 环与底部按钮周围采样点无阴影像素；G-33 横屏顶部亮像素带单行 ≤96px、返回/标题路径/按钮区不重叠，5 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

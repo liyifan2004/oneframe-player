@@ -11,7 +11,7 @@ members:
   MediaRepositoryBatchItemsTest.kt: getItemsByIds 保序、缺失跳过、重复去重与跨 400 分块批量查询测试；收藏/隐藏/观看/移除批量 IN 操作按 400 分块并汇总受影响行数（分块记录双测）
   MediaAssociationSnapshotTest.kt: 移除前外挂字幕/歌词关联快照、空输入与缺失存储回退、按 URI 过滤、移除后清理与撤销写回、读取/写回失败记录 AppLog 且不外泄异常的纯 JVM 测试（6 个用例）
   MediaRepositoryRecentHistoryTest.kt: getRecentHistory 按 lastPlayedAt/id 倒序、排除隐藏与未播放条目、limit 截断与默认上限测试；getHistoryIncludingHidden 保留隐藏已播条目顺序测试
-  MediaItemProgressTest.kt: MediaItemEntity.progressFraction() 扩展单测（正常比例、越界夹取、未播放/未知时长回退 0）
+  MediaItemProgressTest.kt: MediaItemEntity.progressFraction() 扩展单测（正常比例、越界夹取、未播放/未知时长回退 0、零进度有播放时间按自然播完取全长、第二轮正进度忽略 isWatchedCompleted，4 个用例）
   MediaLibrarySchemaGateTest.kt: 纯 JVM 迁移/索引源码门禁（校验 schema 11.json 版本 11 与 identityHash 闭环、playback_sessions 与 playback_session_ranges 建表 SQL 与 index_playback_sessions_mediaId 索引且既有六表保留、MIGRATION_10_11 注册且仅新建会话两表与索引不含 INSERT/ALTER 不回填旧进度；校验 schema 10.json 版本 10 与 identityHash 闭环、undo_log 建表字段与 index_undo_log_expiresAt 索引且既有五表保留；校验 schema 9.json 版本 9 与 identityHash 闭环、四个 media_items 索引含复合搜索索引 index_media_items_isHidden_addedAt_id 的列顺序、不含 media_items_fts 与 FTS 触发器；校验 8.json 历史基线无 FTS 与 7.json 仍保留 FTS4 配置；校验数据库 version 11、MIGRATION_9_10 新建 undo_log 与 expiresAt 索引且不修改既有表并注册、MIGRATION_8_9 新建复合索引并注册、MIGRATION_7_8 删除触发器与虚拟表、MIGRATION_6_7 历史保留、FTS 实体文件已删与 DAO 含 searchIdsByPatterns 且无 FTS 查询）
   MediaRepositorySearchTest.kt: MediaRepository.searchItems 搜索路径单测（单次多模式 id 查询后批量取实体保序与多词 AND/隐藏过滤/排序、man 同时命中 Man 与 Batman、tar 命中 Star Wars 词中子串且 art 不误命中的子串语义、词元跨标题与文件名命中、LIKE 通配符转义与空格查询不查库、与 matchesQuery 语义一致）
   PlaybackStateSnapshotStoreTest.kt: 进程内播放状态快照单测（初始未观测、noteEngineObserved、record 写入并标记观测、覆盖旧快照、noteEngineObserved 保留既有快照、resetForTest 清空快照与观测标记、并发读写快照配对一致）

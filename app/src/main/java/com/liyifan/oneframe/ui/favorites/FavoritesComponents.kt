@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（FlowRow、LazyColumn、布局、background、border、clip）、ui.focus（FocusRequester、focusRequester、focusRestorer）、Material3（Icon、Text）、图标 AppIcons（Star/StarBorder/VisibilityOff/Check/MoreVert/PlayArrow）、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 favorites_* 字符串资源、semantics（selected/contentDescription/liveRegion/stateDescription）、ui.components（AppButton、AppButtonOptions、AppButtonVariant、AppCheckbox、AppCheckboxOptions、AppDropdownMenu、AppDropdownMenuItem、AppIconButton、AppIconButtonOptions、ChoiceChip、HapticTier、LocalAppHaptics、MediaListRow、MediaRowStackPolicy、MediaTagChips、SectionHeader、TagFilterChip、WatchStatusBadge）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、AppTextStyles、Spacing、appDesignPalette）、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary）、kotlin.random.Random；标签筛选复用 ui.components 共享 TagFilterChip
+[INPUT]: 依赖 Compose foundation（FlowRow、LazyColumn、布局、background、border、clip）、ui.focus（FocusRequester、focusRequester、focusRestorer）、Material3（Icon、Text）、图标 AppIcons（Star/StarBorder/VisibilityOff/Check/MoreVert/PlayArrow）、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 favorites_* 字符串资源、semantics（selected/contentDescription/liveRegion/stateDescription）、ui.components（AppButton、AppButtonOptions、AppButtonVariant、AppCheckbox、AppCheckboxOptions、AppDropdownMenu、AppDropdownMenuItem、AppIconButton、AppIconButtonOptions、ChoiceChip、HapticTier、LocalAppHaptics、MediaListRow、MediaRowStackPolicy、MediaTagChips、PlaybackProgressBadge、SectionHeader、TagFilterChip）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、AppTextStyles、Spacing、appDesignPalette）、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary）、kotlin.random.Random；标签筛选复用 ui.components 共享 TagFilterChip
 [OUTPUT]: 导出 internal 可组合 FavoritesFilterRow、FavoritesGroupList、FavoritesSelectionActionBar、资源化筛选标签 favoritesFilterLabel，以及纯函数 flattenVisibleFavoriteIds、toggleFavoriteSelection、buildSelectedFavoritePlayOrder、buildFavoritePlayOrder；文件内私有可组合 FavoriteRow 与 SelectionMarker
-[POS]: ui/favorites 的筛选芯片行、分组列表层、多选操作栏与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行；Compose 文案全部取自字符串资源 favorites_*，位置标签按结构化 isLibraryRoot 把「媒体库」映射为资源并保留目录路径；筛选行以 Column 分组（间距 8dp）让标签下拉入口独占首行、类型计数芯片位于 FlowRow selectableGroup（与历史页一致）；FavoritesGroupList 的 LazyColumn 挂 focusRestorer 记忆行焦点，contentPadding 底部叠加 bottomInset 使列表可滚到系统栏后，紧凑标志由 MediaRowStackPolicy 计算传入；FavoriteRow 经共享 MediaListRow 内置点击与长按路径（TAP 触觉、长按补 SELECT 触觉）渲染无描边缩略图、时长角标、续播进度条、caption 副标题、观看状态与标签芯片，多选态声明 selected 语义并使用行内选中底色与 SelectionMarker，尾部 AppIconButton 更多菜单（danger 取消收藏/隐藏/进入多选，进入多选无图标），多选态隐藏尾部菜单；FavoritesSelectionActionBar 以 FlowRow 换行（不横向滚动）、48dp 最小触达、独立已选数量 contentDescription + polite liveRegion 播报，提供 AppCheckbox 全选/取消全选（三态 SELECT 触觉）、danger AppButton 取消收藏所选（带读屏状态描述）与 AppIconButton 播放所选（带 hint 与 stateDescription，零选中禁用）；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列，用 buildSelectedFavoritePlayOrder 把已选媒体按当前可见顺序组成播放队列。
+[POS]: ui/favorites 的筛选芯片行、分组列表层、多选操作栏与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行；Compose 文案全部取自字符串资源 favorites_*，位置标签按结构化 isLibraryRoot 把「媒体库」映射为资源并保留目录路径；筛选行以 Column 分组（间距 8dp）让标签下拉入口独占首行、类型计数芯片位于 FlowRow selectableGroup（与历史页一致）；FavoritesGroupList 的 LazyColumn 挂 focusRestorer 记忆行焦点，contentPadding 底部叠加 bottomInset 使列表可滚到系统栏后，紧凑标志由 MediaRowStackPolicy 计算传入；FavoriteRow 经共享 MediaListRow 内置点击与长按路径（TAP 触觉、长按补 SELECT 触觉）渲染无描边缩略图、时长角标、续播进度条（经 MediaWatchStatusPolicy.currentPlaybackPositionMs 计算当前播放进度）、caption 副标题、当前播放进度徽标 PlaybackProgressBadge「播放到 时间」与标签芯片（不展示已播完标签），多选态声明 selected 语义并使用行内选中底色与 SelectionMarker，尾部 AppIconButton 更多菜单（danger 取消收藏/隐藏/进入多选，进入多选无图标），多选态隐藏尾部菜单；FavoritesSelectionActionBar 以 FlowRow 换行（不横向滚动）、48dp 最小触达、独立已选数量 contentDescription + polite liveRegion 播报，提供 AppCheckbox 全选/取消全选（三态 SELECT 触觉）、danger AppButton 取消收藏所选（带读屏状态描述）与 AppIconButton 播放所选（带 hint 与 stateDescription，零选中禁用）；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列，用 buildSelectedFavoritePlayOrder 把已选媒体按当前可见顺序组成播放队列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -56,6 +56,7 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FavoritesFilter
 import com.liyifan.oneframe.domain.FavoritesStats
 import com.liyifan.oneframe.domain.HistoryPolicy
+import com.liyifan.oneframe.domain.MediaWatchStatusPolicy
 import com.liyifan.oneframe.domain.QueuePlaybackPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppButton
@@ -73,9 +74,9 @@ import com.liyifan.oneframe.ui.components.LocalAppHaptics
 import com.liyifan.oneframe.ui.components.MediaListRow
 import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
 import com.liyifan.oneframe.ui.components.MediaTagChips
+import com.liyifan.oneframe.ui.components.PlaybackProgressBadge
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.TagFilterChip
-import com.liyifan.oneframe.ui.components.WatchStatusBadge
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -334,7 +335,12 @@ private fun FavoriteRow(
         enterSelectionLabel
     }
     val durationMs = item.durationMs
-    val progress = HistoryPolicy.progressFraction(item.positionMs, durationMs)
+    val progressPositionMs = MediaWatchStatusPolicy.currentPlaybackPositionMs(
+        positionMs = item.positionMs,
+        durationMs = durationMs,
+        lastPlayedAt = item.lastPlayedAt,
+    )
+    val progress = HistoryPolicy.progressFraction(progressPositionMs, durationMs)
     val selectionAdornment: (@Composable () -> Unit)? = if (isSelectionMode) {
         {
             SelectionMarker(
@@ -362,11 +368,10 @@ private fun FavoriteRow(
         stackActions = stackActions,
         titleAdornment = selectionAdornment,
         status = {
-            WatchStatusBadge(
+            PlaybackProgressBadge(
                 positionMs = item.positionMs,
                 durationMs = durationMs,
                 lastPlayedAt = item.lastPlayedAt,
-                isWatchedCompleted = item.isWatchedCompleted,
             )
         },
         tags = {

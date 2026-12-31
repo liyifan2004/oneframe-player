@@ -13,4 +13,5 @@ members:
   HomeImportResultFocusAnchorTest.kt: 导入结果「打开」目标解析纯规则与首页弹窗焦点持久锚点门禁（保留空字符串内部存储根路径匹配、非空路径与空列表边界、resolveImportedTargetFolder 接线、文件夹弹窗旋转后回退顶栏导入按钮持久锚点，2 个用例）
   HomeGridLargeFontTest.kt: 首页大字号网格与页脚计数门禁（Hero 进度上下两行与宽屏最小高度纯规则及内容列 fillMaxHeight、宽屏 BoxWithConstraints 取大定高源码门禁、gridColumns 随字体倍率放大最小瓦片宽度且 360dp 2.0×/≥1.3× 降为单列、宽屏降列后仍满足放大后的最小瓦片宽度、folderTileFooterMaxLines 1.3× 阈值双行规则、HomeScreen 传入 LocalDensity.current.fontScale、FolderTile 页脚按 AppTextStyles.caption 行高 × 最大行数预留等高并保留省略号兜底与 16:9 无描边，6 个用例）
   Q5HomeRedesignTest.kt: Q5 首页卡片与入口位置批次（G-15、G-16）Robolectric + Compose 行为与相对边界回归测试（真实触摸整卡/主按钮/下一项/目录按钮各自独立触发且整卡按压覆盖、Hero 整卡可点与视觉结构源码门禁、最近播放「查看全部」「清空」与分组标题文字基线差 ≤1px 且统一 12dp 内边距/24dp 可见间距/右缘对齐 384dp、紧凑 AppButton 与 SectionHeader 基线转发源码门禁，5 个用例）
+  Q17ContinueCardTest.kt: Q17 继续播放逻辑修复行（G-42/G-44 第二轮开头/mid/结尾主按钮继续播放或重新播放且次按钮下一个、副标题不出现已播完引导、G-43 最近播放展示当前进度且无已播完标签、目录外使用 PlaybackProgressBadge 而目录视图保留 WatchStatusBadge 源码门禁，5 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

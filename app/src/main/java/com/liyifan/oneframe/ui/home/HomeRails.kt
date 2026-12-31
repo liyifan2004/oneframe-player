@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable、MutableInteractionSource、RoundedCornerShape、RowScope、alignByBaseline、布局/LazyRow）、Material3.Text、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源、ui.components（AppButton、AppButtonOptions、AppButtonVariant、AppMediaCard、SectionHeader、HapticTier、appHaptic、interactivePointerIcon）、ui.formatDuration、ui.theme（AppRadii、AppIconSize、AppSpacing、AppTextStyles、Spacing、appDesignPalette、rememberAppFocusIndication、tabular）、ui.focus（focusRestorer）、data（MediaItemEntity、progressFraction）、domain
 [OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel 与 RowScope.RecentRailActions
-[POS]: ui/home 的横向轨道层。FavoriteCard 与 RecentCard 进度比例复用 MediaItemEntity.progressFraction()，缩略图/时长角标/续播进度条/两行标题/元信息统一经共享 AppMediaCard 渲染（16:9、AppRadii.card 圆角、AppIconSize.control 图标尺寸、item 字阶标题与 caption 字阶元信息），卡片外层不做圆角裁切，保留 MutableInteractionSource + rememberAppFocusIndication(cornerRadius = AppRadii.card) 焦点环、clickable Role.Button/onClickLabel、appHaptic(HapticTier.TAP) 与 interactivePointerIcon；最近播放与收藏轨道标题统一复用 SectionHeader，最近播放常规字号经 baselineAlignedTrailing 使标题与行尾「查看全部」（AppButton Ghost compact 12dp 横向内边距，accent 可点按文字）、「清空」（AppButton Neutral compact，textSecondary 中性文字按钮，页面正文破坏性触发器，清空确认由 HomeScreen 的 AppConfirmSheet 承担）共用文字基线且两入口等内边距紧邻右对齐，字号倍率 ≥1.3 时操作移至标题下方独立右对齐行；收藏卡片展示去重后的位置与类型元信息（间隔号分隔）；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；全部可见文案取自字符串/复数资源。
+[POS]: ui/home 的横向轨道层。FavoriteCard 与 RecentCard 进度比例复用 MediaItemEntity.progressFraction()，缩略图/时长角标/续播进度条/两行标题/元信息统一经共享 AppMediaCard 渲染（16:9、AppRadii.card 圆角、AppIconSize.control 图标尺寸、item 字阶标题与 caption 字阶元信息），卡片外层不做圆角裁切，保留 MutableInteractionSource + rememberAppFocusIndication(cornerRadius = AppRadii.card) 焦点环、clickable Role.Button/onClickLabel、appHaptic(HapticTier.TAP) 与 interactivePointerIcon；最近播放与收藏轨道标题统一复用 SectionHeader，最近播放常规字号经 baselineAlignedTrailing 使标题与行尾「查看全部」（AppButton Ghost compact 12dp 横向内边距，accent 可点按文字）、「清空」（AppButton Neutral compact，textSecondary 中性文字按钮，页面正文破坏性触发器，清空确认由 HomeScreen 的 AppConfirmSheet 承担）共用文字基线且两入口等内边距紧邻右对齐，字号倍率 ≥1.3 时操作移至标题下方独立右对齐行；最近播放卡片进度与文案经 MediaWatchStatusPolicy.currentPlaybackPositionMs 恒显示当前播放进度（「播放到 时间」与进度条），不读取已播完标签；收藏卡片展示去重后的位置与类型元信息（间隔号分隔）；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；全部可见文案取自字符串/复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
 
@@ -40,7 +40,6 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.progressFraction
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.MediaType
-import com.liyifan.oneframe.domain.MediaWatchStatus
 import com.liyifan.oneframe.domain.MediaWatchStatusPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppButton
@@ -266,21 +265,16 @@ internal fun RecentCard(
     item: MediaItemEntity,
     onClick: () -> Unit,
 ) {
-    val progress = item.progressFraction()
-    val watchStatus = MediaWatchStatusPolicy.status(
+    val progressPositionMs = MediaWatchStatusPolicy.currentPlaybackPositionMs(
         positionMs = item.positionMs,
         durationMs = item.durationMs,
         lastPlayedAt = item.lastPlayedAt,
-        isWatchedCompleted = item.isWatchedCompleted,
     )
-    val progressLabel = if (watchStatus == MediaWatchStatus.IN_PROGRESS) {
-        stringResource(
-            R.string.home_recent_watched_format,
-            formatDuration(item.positionMs),
-        )
-    } else {
-        stringResource(R.string.home_recent_finished)
-    }
+    val progress = item.progressFraction()
+    val progressLabel = stringResource(
+        R.string.home_recent_watched_format,
+        formatDuration(progressPositionMs),
+    )
     val cardWidth = ScreenLayoutPolicy.recentCardWidthDp(LocalDensity.current.fontScale)
     val playLabel = stringResource(R.string.home_play_action)
     val palette = appDesignPalette
