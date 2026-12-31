@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、onAllNodesWithText、onFirst、fetchSemanticsNode）、OneFrameTheme、AppAppearance、domain（PlaybackSpeedPolicy、SleepTimerOption、SleepTimerPolicy）、testing.DebugVariantComposeUiRule、同包 SleepTimerSheetContent、SleepTimerSheetState、PlayerSpeedSheetContent 与 R.string.player_* 资源
-[OUTPUT]: 导出 Q15RulerLayoutTest（G-38/G-39 相对边界实测：睡眠定时标题/状态/关闭按钮水平间隙与不重叠、0–120 主刻度标签 48dp 热区中心间距与 32dp 视觉圆间距、开关行文字与开关不重叠、倍速标题/当前值/关闭按钮与主刻度标签间距，5 个用例）
+[OUTPUT]: 导出 Q15RulerLayoutTest（G-38/G-39 相对边界实测：睡眠定时标题/状态/关闭按钮水平间隙与不重叠、0–120 主刻度标签 48dp 热区中心间距与 32dp 视觉圆间距、开关行文字与开关不重叠、倍速标题/当前值/关闭按钮与主刻度标签间距、倍速次刻度 0.25× 抽稀 pitch ≥8dp 与 16 根刻度门禁，6 个用例）
 [POS]: test/ui/player 的 Q15 相对边界门禁测试。以 Compose 语义 boundsInRoot 实测 400dp 宽面板内元素左右边界、中心距与热区尺寸，锁定验收报告中的相对边界数字。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -90,6 +90,9 @@ class Q15RulerLayoutTest {
         val speed = java.io.File(mainJavaDir, "com/liyifan/oneframe/ui/player/PlayerSpeedSheet.kt").readText(Charsets.UTF_8)
         assertTrue("倍速面板主刻度标签与定时面板统一圆形外观", speed.contains("circularLabels = true"))
         assertTrue("倍速面板头部不绘制 1dp 分隔线", speed.contains("showDivider = false"))
+        assertTrue("倍速次刻度必须使用抽稀步长常量", speed.contains("minorTickStep = PlaybackSpeedPolicy.RULER_MINOR_TICK_STEP"))
+        assertTrue("倍速吸附仍保持 0.05× FINE_STEP", speed.contains("step = PlaybackSpeedPolicy.FINE_STEP"))
+        assertTrue("倍速面板不得再以 FINE_STEP 作为次刻度步长", !speed.contains("minorTickStep = PlaybackSpeedPolicy.FINE_STEP"))
         val timer = java.io.File(mainJavaDir, "com/liyifan/oneframe/ui/player/BrightnessTimerSheets.kt").readText(Charsets.UTF_8)
         assertTrue("定时面板主刻度标签圆形外观", timer.contains("circularLabels = true"))
         assertTrue("定时面板头部不绘制 1dp 分隔线", timer.contains("showDivider = false"))
@@ -198,6 +201,23 @@ class Q15RulerLayoutTest {
         assertEquals(48f, pxToDp(switchRect.width, density), 0.5f)
         assertEquals(48f, pxToDp(switchRect.height, density), 0.5f)
         assertEquals(20f, pxToDp(titleRect.left, density), 0.5f)
+    }
+
+    @Test
+    fun speed_ruler_minor_ticks_are_thinned_to_at_least_eight_dp_pitch() {
+        assertEquals(0.25f, PlaybackSpeedPolicy.RULER_MINOR_TICK_STEP, 0.0001f)
+        assertEquals(0.05f, PlaybackSpeedPolicy.FINE_STEP, 0.0001f)
+        assertEquals(2f, AppComponentTokens.RulerMajorTickWidth.value, 0.01f)
+        assertEquals(1f, AppComponentTokens.RulerMinorTickWidth.value, 0.01f)
+        assertEquals(8f, (AppComponentTokens.RulerMajorTickHeight - AppComponentTokens.RulerMinorTickHeight).value, 0.01f)
+        val span = PlaybackSpeedPolicy.MAX_SPEED - PlaybackSpeedPolicy.MIN_SPEED
+        val usableWidthDp = 360f - 24f * 2f
+        val minorPitchDp = PlaybackSpeedPolicy.RULER_MINOR_TICK_STEP / span * usableWidthDp
+        assertTrue("倍速次刻度 pitch 应 ≥8dp：$minorPitchDp", minorPitchDp >= 8f)
+        val totalTicks = (span / PlaybackSpeedPolicy.RULER_MINOR_TICK_STEP).toInt() + 1
+        assertEquals(16, totalTicks)
+        val majorTicks = PlaybackSpeedPolicy.RULER_MAJOR_SPEEDS.size
+        assertEquals(8, totalTicks - majorTicks)
     }
 
     @Test
