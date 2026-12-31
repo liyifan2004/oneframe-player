@@ -12,6 +12,7 @@ package com.liyifan.oneframe.ui.player
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AppSettings
@@ -56,8 +57,14 @@ internal class PlayerSheetsBindingState(
 )
 
 @Stable
+internal class PlayerSleepTimerBinding(
+    val state: SleepTimerState,
+    val remainingText: State<String?>,
+)
+
+@Stable
 internal class PlayerSheetsBindingContext(
-    val sleepTimerState: SleepTimerState,
+    val sleepTimer: PlayerSleepTimerBinding,
     val trackUiState: PlayerTrackUiState,
     val subtitleState: PlayerExternalSubtitleController,
     val lyricsState: PlayerLyricsController,
@@ -113,14 +120,23 @@ private fun PlayerTimerSheetBinding(
     binding: PlayerSheetsBindingState,
     context: PlayerSheetsBindingContext,
 ) {
+    val sleepTimer = context.sleepTimer
+    val actions = context.actions
     PlayerTimerSheetHost(
         visible = binding.ui.timerSheetVisible,
         sheetState = binding.sheetStates.timer,
-        activeTimerOption = { context.sleepTimerState.option },
-        activeCustomMinutes = { context.sleepTimerState.customMinutes },
-        onTimerSelect = context.actions.selectSleepTimer,
-        onSelectCustom = context.actions.selectCustomSleepTimer,
-        onTimerDismiss = context.actions.closeTimerSheet,
+        state = {
+            SleepTimerSheetState(
+                activeOption = sleepTimer.state.option,
+                activeCustomMinutes = sleepTimer.state.customMinutes,
+                remainingText = sleepTimer.remainingText.value,
+            )
+        },
+        callbacks = PlayerTimerSheetCallbacks(
+            onSelectMinutes = actions.selectSleepTimerMinutes,
+            onEndOfCurrentChange = actions.setSleepTimerEndOfCurrent,
+            onDismiss = actions.closeTimerSheet,
+        ),
     )
 }
 

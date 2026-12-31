@@ -171,9 +171,10 @@ class PlayerFifteenthRoundStructureTest {
         assertIncognitoConfirmUsesConfirmSheet()
         val timer = source("ui/player/BrightnessTimerSheets.kt")
         assertTrue(
-            "关闭定时行属于非破坏性操作，使用 textPrimary 而非 error",
-            timer.contains("isDismiss -> appColors.textPrimary") &&
-                !timer.contains("isDismiss -> appColors.error"),
+            "睡眠定时面板将取消并入刻度尺且不使用破坏色，不误用 error/danger",
+            !timer.contains("appColors.error") &&
+                !timer.contains("palette.danger") &&
+                !timer.contains("AppAlertDialog("),
         )
         assertNotificationDialogsUseNewSheets()
         assertRecordingDialogsUseConfirmSheet()

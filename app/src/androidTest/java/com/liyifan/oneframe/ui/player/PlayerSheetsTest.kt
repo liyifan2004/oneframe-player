@@ -128,35 +128,55 @@ class PlayerSheetsTest {
     }
 
     @Test
-    fun timer_sheet_selects_option_and_shows_dismiss_row() {
-        var selected: SleepTimerOption? = null
+    fun timer_sheet_uses_ruler_with_clickable_labels_and_end_of_current_switch() {
+        var selectedMinutes: Int? = null
+        var endOfCurrent: Boolean? = null
         composeRule.setContent {
             OneFrameTheme(appearance = AppAppearance()) {
-                var active by remember { mutableStateOf<SleepTimerOption?>(null) }
+                var minutes by remember { mutableStateOf(0) }
+                var endOfCurrentActive by remember { mutableStateOf(false) }
                 SleepTimerSheetContent(
-                    activeOption = active,
-                    onSelect = {
-                        active = it
-                        selected = it
+                    state = SleepTimerSheetState(
+                        activeOption = when {
+                            endOfCurrentActive -> SleepTimerOption.END_OF_CURRENT
+                            minutes > 0 -> SleepTimerOption.CUSTOM
+                            else -> null
+                        },
+                        activeCustomMinutes = minutes,
+                        remainingText = if (minutes > 0) "%02d:00".format(minutes) else null,
+                    ),
+                    onSelectMinutes = {
+                        minutes = it
+                        if (it > 0) endOfCurrentActive = false
+                        selectedMinutes = it
+                    },
+                    onEndOfCurrentChange = {
+                        endOfCurrentActive = it
+                        endOfCurrent = it
                     },
                 )
             }
         }
-        val timerOffLabel = context.getString(R.string.player_timer_off)
-        composeRule.onNode(hasText(timerOffLabel) and hasClickAction()).assertDoesNotExist()
-        val row = composeRule.onNode(
-            hasText(context.resources.getQuantityString(R.plurals.player_timer_minutes_format, 15, 15)) and isSelectable(),
-        )
-        row.assertIsNotSelected()
-        row.performClick()
-        assertEquals(SleepTimerOption.FIFTEEN, selected)
-        row.assertIsSelected()
-        composeRule.onNode(hasText(timerOffLabel) and hasClickAction()).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.player_sleep_timer_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.player_timer_status_off)).assertIsDisplayed()
 
-        composeRule.onNode(hasText(timerOffLabel) and hasClickAction()).performClick()
-        assertEquals(null, selected)
-        composeRule.onNode(hasText(timerOffLabel) and hasClickAction()).assertDoesNotExist()
-        row.assertIsNotSelected()
+        composeRule.onNodeWithContentDescription(
+            context.getString(R.string.player_timer_ruler_value_minutes, 30),
+        ).performClick()
+        assertEquals(30, selectedMinutes)
+        composeRule.onNodeWithText("30:00").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.player_timer_ruler_value_off))
+            .performClick()
+        assertEquals(0, selectedMinutes)
+        composeRule.onNodeWithText(context.getString(R.string.player_timer_status_off)).assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription(
+            context.getString(R.string.player_timer_end_of_current_row_title),
+        ).performClick()
+        assertEquals(true, endOfCurrent)
+        composeRule.onNodeWithText(context.getString(R.string.player_timer_end_of_current_short))
+            .assertIsDisplayed()
     }
 
     @Test
