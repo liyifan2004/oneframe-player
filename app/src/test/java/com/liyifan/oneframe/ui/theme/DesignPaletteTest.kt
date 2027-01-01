@@ -270,4 +270,14 @@ class DesignPaletteTest {
         assertTrue("阻尼比不得小于 1.0", Motion.micro.dampingRatio >= 1f && Motion.short.dampingRatio >= 1f && Motion.medium.dampingRatio >= 1f)
         assertTrue("运动模块不得引入回弹", abs(Motion.micro.dampingRatio - 1f) < 0.0001f)
     }
+
+    @Test
+    fun optional_motion_tokens_expose_long_tier_and_enhanced_offsets() {
+        assertEquals(1f, Motion.long.dampingRatio, 0.0001f)
+        assertEquals(260f, Motion.long.stiffness, 0.0001f)
+        assertEquals(1f, Motion.longSpring<Float>().dampingRatio, 0.0001f)
+        assertEquals(260f, Motion.longSpring<Float>().stiffness, 0.0001f)
+        assertEquals(16.dp, Motion.Enhanced.enterOffsetY)
+        assertEquals(8.dp, Motion.Enhanced.exitOffsetY)
+    }
 }

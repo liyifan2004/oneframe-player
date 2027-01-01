@@ -60,7 +60,7 @@ members:
   SubtitleFilePolicyTest.kt: 外挂字幕文件规则测试：MIME/语言/标签推断、关联编解码边界、UTF-8/UTF-16/GB18030 编码识别与 SRT/VTT/SSA/TTML 结构校验（23 个用例）
   SubtitleAutoMatchPolicyTest.kt: 同目录同名字幕/歌词自动匹配纯规则测试：同名大小写不敏感与语言/标记后缀接受、语言后缀优先于标记与无后缀、srt 优先于其余字幕格式、候选顺序无关确定性、字幕/歌词分池与不支持扩展名跳过、异名/非法后缀/目录不符/空文件名/缺媒体名跳过原因、mediaStem 去目录去扩展名、存储根相对目录键与规范化/合成（根目录空键仅匹配根目录）、API ≤ 29 目录扫描能力矩阵、SAF 目录树文档 ID 卷前缀剥离与根目录、媒体目录在授权树内/树外相对层级判定、selectFromFileNames 复用 select 与跳过原因、API ≥ 30 授权树扫描能力矩阵（19 个用例）
   ScreenLayoutPolicyTest.kt: 横竖屏判断、扣除页面内边距与列间距的自适应列数（含 1280dp 6 列与最小瓦片校验）、主题网格列数与字体倍率 ≥1.5× 降单列与音频封面尺寸测试（5 个用例）
-  SettingsCodecTest.kt: 外观默认 LIGHT + AMBER、模式与强调色存储键解析与互不联动、旧主题键迁移回退、长按倍速选项、倍速作用域/双击步长/布尔与速度/应用内音量解析回退、常驻进度条默认开启且显式 false 保持关闭（常驻标题已移除）、字幕文字颜色 amber 与旧 cyan 映射 amber 测试
+  SettingsCodecTest.kt: 外观默认 LIGHT + AMBER、模式与强调色存储键解析与互不联动、增强动效与长动效键默认 false 与解析、旧主题键迁移回退、长按倍速选项、倍速作用域/双击步长/布尔与速度/应用内音量解析回退、常驻进度条默认开启且显式 false 保持关闭（常驻标题已移除）、字幕文字颜色 amber 与旧 cyan 映射 amber 测试
   AutoPipPolicyTest.kt: 自动画中画纯规则测试：进入条件与各否决条件（含配置重建与应用内主动启动外部 Activity）、API 31+ 旧回调边界、宽高比回退与夹取（12 个用例）
   BackupJsonTest.kt: 共享手写 JSON 解析器测试（嵌套对象/数组/标量、转义与 Unicode 代理对、长字符串、重复键、深度上限、畸形输入与 parseObject 根类型，8 个用例）
   AppSettingsBackupTest.kt: 设置备份 JSON 编解码测试（含字幕文字颜色、均衡器、屏幕方向、手势开关、自动连播、常驻进度条默认开启与显式 false 保留（已移除的 persistentPlayerTitle 忽略）等字段 round-trip/旧备份缺省/非法回退/类型错误/字段特征校验拒绝任意 v1/v2 JSON 与媒体库备份，31 个用例）：v2 全字段（含首选音轨/字幕语言及扩充语言码 fr/ko 与 ger/por 别名、续播回退、仅离线模式、无痕播放、自动画中画与字幕大小/背景）与非默认设置 round-trip、12 套外观与默认值 round-trip、新外观键 themeMode/accent 解析与优先级及类型错误、v1 旧备份兼容导入且新字段用默认值、离线/无痕/自动画中画布尔解析、默认 false 及类型错误、字幕大小/背景存储键解析、未知值回退 STANDARD/SEMI 与字段类型错误、续播回退仅接受 0/3/5/10 与非法回退 0、语言偏好规范化与回退（未知码 ar/xx 回退空串）、未知字段与嵌套值忽略、非法/缺失版本失败、坏 JSON 失败、字段类型错误、旧主题键回退 LIGHT + AMBER、缺失字段默认值、越界值夹取与不支持选项回退、Unicode 转义解析、超 64KB 拒绝（16 个用例）

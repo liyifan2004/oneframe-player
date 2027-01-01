@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3.Scaffold、foundation LazyColumn/布局（Box、PaddingValues、WindowInsets.safeDrawing、calculateStart/EndPadding、padding、widthIn）、animation（AnimatedContent 横向推入/返回的 fadeIn/fadeOut/slideInHorizontally/slideOutHorizontally）、animation.core（SeekableTransitionState、rememberTransition）、runtime（remember、rememberUpdatedState、rememberSaveable、rememberSaveableStateHolder、mutableIntStateOf、mutableStateMapOf、withFrameNanos、SideEffect、collectAsStateWithLifecycle、LifecycleResumeEffect、snapshotFlow）、navigationevent.NavigationEventTransitionState、ui.components（AppNavigationBackHandler、rememberAppBackState、backGestureProgress）、ui.focus（focusRestorer、onFocusChanged）、semantics（paneTitle、semantics）、平台上下文（LocalContext、LocalDensity、LocalLayoutDirection）与 ui.res.stringResource、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、kotlinx.coroutines（Dispatchers、withContext、flow.flowOf、flow.collectLatest）、ui.player（PipModeState、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）；依赖 ui.home.HomeViewModel 在应用语言切换时通知首页刷新本地化名称；依赖 ui.notice（AppNotice、AppNoticeBus、AppNoticeTone）；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SettingsScreenState、SettingsActions、SettingsPageFocus、SettingsOverviewPageState、settingsOverviewItems、settingsAppearanceItems、settingsPlaybackItems、settingsGesturesItems、settingsSubtitlesItems、settingsLibraryItems、settingsUpdatesItems、settingsAboutItems、SettingsOverviewSearchEntry、buildSettingsOverviewCategories、rememberSettingsBackupControls、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、rememberSettingsResetControls、SettingsResetControls、rememberLibraryStatsState、LibraryStatsUiState、ThumbnailCacheUiState、SettingsBackupOperation、isPlayerOrientationApplicable、rememberUpdateUiState、updateSettingsCardHasFocusableAction、AppIconStyleApply 与 ui.update.LocalUpdateManager、ui.components（AppTopBar、LocalThumbnailStore、rememberAppWindowSize、rememberInitialScreenFocusRequester、rememberFocusReturnOnDismiss、requestFocusVerified、requestFocusBestEffort、moveFocusOrClear、rememberTelevisionDevice、rememberTelevisionOrKeyboardInput）、ui.theme（AppLayout、AppSettingsLayout、AppSpacing、IntOffset、Motion、Spacing、appDesignPalette）、system.AppIconManager 与 domain（AppIconStyle、TagSummary）
+[INPUT]: 依赖 Compose Material3.Scaffold、foundation LazyColumn/布局（Box、PaddingValues、WindowInsets.safeDrawing、calculateStart/EndPadding、padding、widthIn）、animation（AnimatedContent 横向推入/返回的 fadeIn/fadeOut/slideInHorizontally/slideOutHorizontally）、animation.core（SeekableTransitionState、rememberTransition）、runtime（remember、rememberUpdatedState、rememberSaveable、rememberSaveableStateHolder、mutableIntStateOf、mutableStateMapOf、withFrameNanos、SideEffect、collectAsStateWithLifecycle、LifecycleResumeEffect、snapshotFlow）、navigationevent.NavigationEventTransitionState、ui.components（AppNavigationBackHandler、rememberAppBackState、backGestureProgress）、ui.focus（focusRestorer、onFocusChanged）、semantics（paneTitle、semantics）、平台上下文（LocalContext、LocalDensity、LocalLayoutDirection）与 ui.res.stringResource、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、kotlinx.coroutines（Dispatchers、withContext、flow.flowOf、flow.collectLatest）、ui.player（PipModeState、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）；依赖 ui.home.HomeViewModel 在应用语言切换时通知首页刷新本地化名称；依赖 ui.notice（AppNotice、AppNoticeBus、AppNoticeTone）；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SettingsScreenState、SettingsActions、SettingsPageFocus、SettingsOverviewPageState、settingsOverviewItems、settingsAppearanceItems、settingsPlaybackItems、settingsGesturesItems、settingsSubtitlesItems、settingsLibraryItems、settingsUpdatesItems、settingsAboutItems、SettingsOverviewSearchEntry、buildSettingsOverviewCategories、rememberSettingsBackupControls、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、rememberSettingsResetControls、SettingsResetControls、rememberLibraryStatsState、LibraryStatsUiState、ThumbnailCacheUiState、SettingsBackupOperation、isPlayerOrientationApplicable、rememberUpdateUiState、updateSettingsCardHasFocusableAction、AppIconStyleApply 与 ui.update.LocalUpdateManager、ui.components（AppTopBar、LocalThumbnailStore、rememberAppWindowSize、rememberInitialScreenFocusRequester、rememberFocusReturnOnDismiss、requestFocusVerified、requestFocusBestEffort、moveFocusOrClear、rememberTelevisionDevice、rememberTelevisionOrKeyboardInput）、ui.theme（AppLayout、AppSettingsLayout、AppSpacing、LocalMotionOptions、MotionPolicy、Spacing、appDesignPalette）、system.AppIconManager 与 domain（AppIconStyle、TagSummary）
 [OUTPUT]: 导出 SettingsRoute（含 showBack 是否显示顶栏返回键、onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数、applyAppIconStyleOnIo、SettingsPage 枚举与 shouldRestoreSettingsOverviewFocus 纯规则；组合期经 SideEffect 写入 CurrentSettingsPage 供更新提示判定软件更新页内抑制，并消费 SettingsPageRequest 跳转指定二级页；软件更新页二级页恢复焦点失败时 requestFocusVerified 传 moveFocusOnFailure=false 避免跳页面首个按钮
-[POS]: ui/settings 的设置页面入口、顶栏与页面切换编排。顶栏返回由 showBack 控制，作为一级页签根页面时隐藏，顶栏以 AppSettingsLayout.contentMaxWidth（640dp）与列表内容列同宽居中；SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量、隐藏计数、SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调，构造 SettingsScreenState 与 SettingsActions 后传入 SettingsScreen；应用图标切换失败经 AppNoticeBus 投递 AppNotice.resource(id = settings-app-icon-apply-failed-$revision, settings_app_icon_apply_failed, AppNoticeTone.DANGER)，页面不自建 Snackbar 宿主；备份导入确认弹层经 rememberFocusReturnOnDismiss 把焦点归还最近一次设置/媒体库导入触发 requester；SettingsScreen 负责应用语言切换后刷新更新通知/通知渠道/桌面挂件/首页本地化再重建 Activity、离线模式单点同步 UpdateManager、应用图标协调器状态与失败回滚、返回焦点恢复、二级页焦点判定与恢复、概览搜索状态、SeekableTransitionState + AnimatedContent 整页（含顶栏）横向推入/返回（Motion.Enter short spring 淡入 + 8dp→0 位移、Motion.Exit micro spring 淡出 + 0→4dp 位移，无 tween；系统侧滑返回手势进行中按 backGestureProgress 0..1 驱动 seekTo 跟手过渡，取消经 animateTo 回弹，手势完成继续动画到目标页）、LazyColumn 内边距、大屏单列最大宽度 AppSettingsLayout.contentMaxWidth（640dp）居中（顶栏同宽对齐）与按 page 保存的 rememberLazyListState、页面标题映射，并把状态、动作与焦点目标传给各页面渲染函数；概览版本号读取 LocalSettingsVersionName（默认 BuildConfig.VERSION_NAME，截图测试可固定）；容器底色取 appDesignPalette.bg；本文件仅外挂备份导入 AppConfirmSheet 确认弹层，恢复默认设置与失效媒体清理改为直接执行并由全局撤销提示承接；全部 Compose 文案经 stringResource 读取。
+[POS]: ui/settings 的设置页面入口、顶栏与页面切换编排。顶栏返回由 showBack 控制，作为一级页签根页面时隐藏，顶栏以 AppSettingsLayout.contentMaxWidth（640dp）与列表内容列同宽居中；SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量、隐藏计数、SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调，构造 SettingsScreenState 与 SettingsActions 后传入 SettingsScreen；应用图标切换失败经 AppNoticeBus 投递 AppNotice.resource(id = settings-app-icon-apply-failed-$revision, settings_app_icon_apply_failed, AppNoticeTone.DANGER)，页面不自建 Snackbar 宿主；备份导入确认弹层经 rememberFocusReturnOnDismiss 把焦点归还最近一次设置/媒体库导入触发 requester；SettingsScreen 负责应用语言切换后刷新更新通知/通知渠道/桌面挂件/首页本地化再重建 Activity、离线模式单点同步 UpdateManager、应用图标协调器状态与失败回滚、返回焦点恢复、二级页焦点判定与恢复、概览搜索状态、SeekableTransitionState + AnimatedContent 整页（含顶栏）横向推入/返回（经 LocalMotionOptions 读取两个默认关闭动效开关并按 MotionPolicy.resolve 解析：默认与 Motion.Enter short spring + 8dp 位移、Motion.Exit micro spring + 4dp 位移一致，开启增强动效为 medium/short + 16dp/8dp，开启长动效为 long/medium，无 tween；系统侧滑返回手势进行中按 backGestureProgress 0..1 驱动 seekTo 跟手过渡，取消经 animateTo 回弹，手势完成继续动画到目标页）、LazyColumn 内边距、大屏单列最大宽度 AppSettingsLayout.contentMaxWidth（640dp）居中（顶栏同宽对齐）与按 page 保存的 rememberLazyListState、页面标题映射，并把状态、动作与焦点目标传给各页面渲染函数；概览版本号读取 LocalSettingsVersionName（默认 BuildConfig.VERSION_NAME，截图测试可固定）；容器底色取 appDesignPalette.bg；本文件仅外挂备份导入 AppConfirmSheet 确认弹层，恢复默认设置与失效媒体清理改为直接执行并由全局撤销提示承接；全部 Compose 文案经 stringResource 读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -64,7 +64,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.zIndex
 import androidx.core.app.NotificationManagerCompat
@@ -102,7 +101,8 @@ import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSettingsLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.Motion
+import com.liyifan.oneframe.ui.theme.LocalMotionOptions
+import com.liyifan.oneframe.ui.theme.MotionPolicy
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
@@ -279,6 +279,8 @@ fun SettingsRoute(
             onIncognitoPlaybackChange = repository::setIncognitoPlayback,
             onAutoPipEnabledChange = repository::setAutoPipEnabled,
             onAutoPlayNextChange = repository::setAutoPlayNext,
+            onEnhancedMotionEnabledChange = repository::setEnhancedMotionEnabled,
+            onLongMotionEnabledChange = repository::setLongMotionEnabled,
             onAbRepeatEnabledChange = repository::setAbRepeatEnabled,
             onSubtitleSizeSelect = repository::setSubtitleSize,
             onSubtitlePositionSelect = repository::setSubtitlePosition,
@@ -535,6 +537,7 @@ private fun SettingsScreen(
         includeUpdates = updateManager != null,
         onNavigate = navigateTo,
     )
+    val motionOptions = LocalMotionOptions.current
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -545,18 +548,19 @@ private fun SettingsScreen(
             transitionSpec = {
                 val forward = targetState.ordinal > initialState.ordinal
                 val direction = (if (forward) 1 else -1) * rtlSign
-                // 页面横向转场复用 Motion.Enter/Exit 的位移幅度（8dp / 4dp），方向按前进、后退与 RTL 镜像。
-                val enterOffsetPx = with(density) { Motion.Enter.offsetY.roundToPx() }
-                val exitOffsetPx = with(density) { Motion.Exit.offsetY.roundToPx() }
+                // 默认关闭时解析结果与 Motion.Enter/Exit（8dp/4dp，short/micro）一致，方向按前进、后退与 RTL 镜像。
+                val transitionMotion = MotionPolicy.resolve(motionOptions)
+                val enterOffsetPx = with(density) { transitionMotion.enterOffsetY.roundToPx() }
+                val exitOffsetPx = with(density) { transitionMotion.exitOffsetY.roundToPx() }
                 (
-                    fadeIn(animationSpec = Motion.Enter.spec) +
+                    fadeIn(animationSpec = transitionMotion.enterSpec) +
                         slideInHorizontally(
-                            animationSpec = Motion.shortSpring<IntOffset>(),
+                            animationSpec = transitionMotion.enterSlideSpec,
                         ) { direction * enterOffsetPx }
                     ).togetherWith(
-                    fadeOut(animationSpec = Motion.Exit.spec) +
+                    fadeOut(animationSpec = transitionMotion.exitSpec) +
                         slideOutHorizontally(
-                            animationSpec = Motion.microSpring<IntOffset>(),
+                            animationSpec = transitionMotion.exitSlideSpec,
                         ) { -direction * exitOffsetPx },
                 )
             },

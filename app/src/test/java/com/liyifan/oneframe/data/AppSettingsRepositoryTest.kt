@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、主源码 data.AppSettingsRepository/AppPreferences/PreferenceFile/PreferenceEditor/AppSettingsRepository 键常量、domain（AppSettings、SettingsCodec、各枚举与 Policy）与 util.AppLog/AppLogWriter
-[OUTPUT]: 导出 AppSettingsRepositoryTest（空后端默认值、非法存储值读取回退、全部 setter 写库与 StateFlow 更新（含逐秒位移开关、全屏旋转过渡、倍速保持音高、临时倍速引导计数与 resetSpeedGestureGuide 归零）、applyBackup 清洗与语言同步、resetToDefaults 清空与失败保留、读写异常记录 AppLog 并安全降级，8 个用例）
+[OUTPUT]: 导出 AppSettingsRepositoryTest（空后端默认值、非法存储值读取回退、全部 setter 写库与 StateFlow 更新（含逐秒位移开关、全屏旋转过渡、倍速保持音高、临时倍速引导计数与 resetSpeedGestureGuide 归零、增强动效与长动效开关重建仓库后保持）、applyBackup 清洗与语言同步、resetToDefaults 清空与失败保留、读写异常记录 AppLog 并安全降级，8 个用例）
 [POS]: test/data 的设置仓库纯 JVM 单测。经 AppPreferences 可注入内存假后端与语言同步观察器驱动真实 AppSettingsRepository，锁定设置解析回退、逐秒位移/旋转过渡/倍速保持音高/引导计数持久化、备份清洗、恢复默认、语言小文件同步调用时机与异常降级。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -414,6 +414,33 @@ class AppSettingsRepositoryTest {
 
         repository.setAppLanguage(AppLanguage.ENGLISH)
         assertEquals(listOf(AppLanguage.SYSTEM, AppLanguage.ENGLISH), synced)
+    }
+
+    @Test
+    fun motion_option_switches_persist_and_survive_repository_recreation() {
+        val file = FakePreferenceFile()
+        val repository = repository(file)
+        assertFalse(repository.snapshot().enhancedMotionEnabled)
+        assertFalse(repository.snapshot().longMotionEnabled)
+
+        repository.setEnhancedMotionEnabled(true)
+        assertTrue(repository.snapshot().enhancedMotionEnabled)
+        assertFalse(repository.snapshot().longMotionEnabled)
+        assertEquals(true, file.values[SettingsCodec.KEY_ENHANCED_MOTION_ENABLED])
+        assertEquals(false, file.values[SettingsCodec.KEY_LONG_MOTION_ENABLED])
+
+        repository.setLongMotionEnabled(true)
+        assertEquals(true, file.values[SettingsCodec.KEY_LONG_MOTION_ENABLED])
+
+        val reopened = repository(file)
+        assertTrue("重建仓库（模拟杀进程重进）后增强动效保持开启", reopened.snapshot().enhancedMotionEnabled)
+        assertTrue("重建仓库（模拟杀进程重进）后长动效保持开启", reopened.snapshot().longMotionEnabled)
+
+        reopened.setEnhancedMotionEnabled(false)
+        reopened.setLongMotionEnabled(false)
+        val closedAgain = repository(file)
+        assertFalse(closedAgain.snapshot().enhancedMotionEnabled)
+        assertFalse(closedAgain.snapshot().longMotionEnabled)
     }
 
     @Test

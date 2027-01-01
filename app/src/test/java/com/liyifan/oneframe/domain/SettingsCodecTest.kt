@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.SettingsCodec、AppLanguage、AppLanguagePolicy、AppAppearance、AppAppearancePolicy、AppThemeMode、AppAccentId、SpeedApplyScope、RotationTransition、AppSettings、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor
-[OUTPUT]: 导出 SettingsCodecTest（外观默认 LIGHT + AMBER 与新键解析、旧主题键回退默认、倍速作用域、双击步长、长按倍速选项、播放手势三个开关键默认 true 与解析、逐秒位移开关/全屏旋转过渡/倍速保持音高/临时倍速引导计数键默认值与解析回退、触觉反馈键默认 true 与解析、播完自动下一集键默认 true 与解析、常驻标题与进度条键默认 true 与显式 false 保留、字幕文字颜色键解析与未知值回退白色、字幕位置键解析与未知值回退标准、字体大小四档解析回退、播放器屏幕方向键解析回退、应用语言键编解码与回退、均衡器开关/预设键/5 段增益编解码与回退测试及数值设置解析测试）
+[OUTPUT]: 导出 SettingsCodecTest（外观默认 LIGHT + AMBER 与新键解析、旧主题键回退默认、倍速作用域、双击步长、长按倍速选项、播放手势三个开关键默认 true 与解析、逐秒位移开关/全屏旋转过渡/倍速保持音高/临时倍速引导计数键默认值与解析回退、触觉反馈键默认 true 与解析、播完自动下一集键默认 true 与解析、增强动效与长动效键默认 false 与解析、常驻标题与进度条键默认 true 与显式 false 保留、字幕文字颜色键解析与未知值回退白色、字幕位置键解析与未知值回退标准、字体大小四档解析回退、播放器屏幕方向键解析回退、应用语言键编解码与回退、均衡器开关/预设键/5 段增益编解码与回退测试及数值设置解析测试）
 [POS]: domain 层设置编解码规则的单元测试。锁定外观默认 LIGHT + AMBER、模式与强调色存储键解析、旧主题键迁移回退、手势三个开关默认开启且解析布尔、haptics_enabled 默认开启且解析布尔、auto_play_next 默认开启且解析布尔、长按倍速仅接受 1.5/2/3x、非法步长回退 10 秒、font_scale 仅接受 0.9/1.0/1.15/1.3 与非法值回退 1.0f、player_orientation 键解析 auto/landscape/portrait 忽略大小写且非法回退 AUTO、均衡器默认关闭/FLAT/全 0、预设键小写枚举名往返、增益逗号编码夹取与非法输入回退全 0 及速度夹取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -268,6 +268,23 @@ class SettingsCodecTest {
         assertTrue(SettingsCodec.parseAutoPlayNext(true))
         assertFalse(SettingsCodec.parseAutoPlayNext(false))
         assertTrue(AppSettings().autoPlayNext)
+    }
+
+    @Test
+    fun motion_option_keys_default_false_and_parse_boolean() {
+        assertEquals("enhanced_motion_enabled", SettingsCodec.KEY_ENHANCED_MOTION_ENABLED)
+        assertEquals("long_motion_enabled", SettingsCodec.KEY_LONG_MOTION_ENABLED)
+        assertFalse(SettingsCodec.DEFAULT_ENHANCED_MOTION_ENABLED)
+        assertFalse(SettingsCodec.DEFAULT_LONG_MOTION_ENABLED)
+        assertFalse(SettingsCodec.parseEnhancedMotionEnabled(null))
+        assertFalse(SettingsCodec.parseEnhancedMotionEnabled(false))
+        assertTrue(SettingsCodec.parseEnhancedMotionEnabled(true))
+        assertFalse(SettingsCodec.parseLongMotionEnabled(null))
+        assertFalse(SettingsCodec.parseLongMotionEnabled(false))
+        assertTrue(SettingsCodec.parseLongMotionEnabled(true))
+        val defaults = AppSettings()
+        assertFalse(defaults.enhancedMotionEnabled)
+        assertFalse(defaults.longMotionEnabled)
     }
 
     @Test

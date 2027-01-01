@@ -55,6 +55,7 @@ gradle.taskGraph.whenReady {
         "com.liyifan.oneframe.ui.screenshots.Q14RedesignScreenshotTest",
         "com.liyifan.oneframe.ui.screenshots.Q15RedesignScreenshotTest",
         "com.liyifan.oneframe.ui.screenshots.Q17RedesignScreenshotTest",
+        "com.liyifan.oneframe.ui.screenshots.Q18RedesignScreenshotTest",
     )
     tasks.withType<Test>().configureEach {
         filter {

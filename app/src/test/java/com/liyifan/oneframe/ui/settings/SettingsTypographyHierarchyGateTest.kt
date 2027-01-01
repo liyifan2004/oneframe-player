@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下全部 Kotlin 源文件与主源码 libraryStatsColumns 纯规则
-[OUTPUT]: 导出 SettingsTypographyHierarchyGateTest（设置页禁止 legacy 字体角色与内联 FontWeight/裸 Color、禁止 tween 与 legacy 动效 token 并校验转场与选中描边使用 Motion 泛型 spring、分组标题用 AppTextStyles.heading、条目标题与子项标题用 AppTextStyles.item、说明文字用 AppTextStyles.caption 且为 textSecondary、统计大数字用 display 等宽数字、统计卡大字号降单列纯规则与源码门禁，6 个用例）
+[OUTPUT]: 导出 SettingsTypographyHierarchyGateTest（设置页禁止 legacy 字体角色与内联 FontWeight/裸 Color、禁止 tween 与 legacy 动效 token 并校验转场经 MotionPolicy 解析、选中描边使用 Motion 泛型 spring、分组标题用 AppTextStyles.heading、条目标题与子项标题用 AppTextStyles.item、说明文字用 AppTextStyles.caption 且为 textSecondary、统计大数字用 display 等宽数字、统计卡大字号降单列纯规则与源码门禁，6 个用例）
 [POS]: test/ui/settings 的设计字阶与语义色收敛门禁。把设置页三级字阶（分组标题 > 条目标题 > 说明文字）与 legacy token 清零沉降为可执行断言，防止字号层级倒挂与旧 MaterialTheme.typography 回潮。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -56,13 +56,15 @@ class SettingsTypographyHierarchyGateTest {
         assertTrue("ui/settings 不得残留 tween 或 legacy 动效 token：\n${violations.joinToString("\n")}", violations.isEmpty())
         val screen = rawSource("ui/settings/SettingsScreen.kt")
         assertTrue(
-            "设置页转场使用 Motion.Enter/Motion.Exit 进出预设与 short/micro 泛型弹簧",
-            screen.contains("fadeIn(animationSpec = Motion.Enter.spec)") &&
-                screen.contains("Motion.shortSpring<IntOffset>()") &&
-                screen.contains("fadeOut(animationSpec = Motion.Exit.spec)") &&
-                screen.contains("Motion.microSpring<IntOffset>()") &&
-                screen.contains("Motion.Enter.offsetY") &&
-                screen.contains("Motion.Exit.offsetY"),
+            "设置页转场按 LocalMotionOptions 经 MotionPolicy.resolve 解析进出规格、位移与横向滑动弹簧（默认关闭等价 Motion.Enter/Exit 与 short/micro，增强与长动效由 MotionOptionsTest 锁定数值）",
+            screen.contains("LocalMotionOptions.current") &&
+                screen.contains("MotionPolicy.resolve(motionOptions)") &&
+                screen.contains("transitionMotion.enterSpec") &&
+                screen.contains("transitionMotion.exitSpec") &&
+                screen.contains("transitionMotion.enterOffsetY") &&
+                screen.contains("transitionMotion.exitOffsetY") &&
+                screen.contains("transitionMotion.enterSlideSpec") &&
+                screen.contains("transitionMotion.exitSlideSpec"),
         )
         val components = rawSource("ui/settings/SettingsComponents.kt")
         assertTrue(

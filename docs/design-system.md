@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.38
+  version: 3.39
 
 palette:
   modes: [system, light, dark, black]
@@ -24,7 +24,8 @@ shape:
 motion:
   engine: spring
   damping_ratio: 1.0
-  tiers: { micro: 1200, short: 700, medium: 420 }
+  tiers: { micro: 1200, short: 700, medium: 420, long: 260 }
+  optional_switches: [enhanced_motion_enabled, long_motion_enabled]
   press_scale: 0.98
 haptics: [tap, select, primary, destructive]
 icons:
@@ -451,6 +452,7 @@ omitted: []
 | `motionMicro` | `spring(dampingRatio = 1f, stiffness = 1200f)` | 约 120ms | 按压、开关、选中态、退出、快速状态切换。 |
 | `motionShort` | `spring(dampingRatio = 1f, stiffness = 700f)` | 约 180ms | 提示进出、底栏显隐、列表项入场、页面转场。 |
 | `motionMedium` | `spring(dampingRatio = 1f, stiffness = 420f)` | 约 220ms | 底部弹层、展开与收回（同一元素）。 |
+| `motionLong`（可选） | `spring(dampingRatio = 1f, stiffness = 260f)` | 约 300ms（95% 收敛 294ms） | 关键转场仅在设置「长动效（motionLong）」开启时使用；默认关闭不启用。 |
 
 ### 7.2 进入与退出规范
 | 场景 | 进入 | 退出 | 档位 |
@@ -462,9 +464,11 @@ omitted: []
 | 主题切换 | 同一元素颜色过渡（`animateColorAsState`，短 spring） | 同左 | `motionShort` |
 | 按压反馈 | 缩放至 0.98 | 回到 1.0 | `motionMicro` |
 | 加载指示器 | 延迟 180ms 后才淡入 | 淡出 | 进 `motionShort`；出 `motionMicro` |
+| 关键转场可选档（设置「增强动效」「长动效（motionLong）」，默认关闭） | 默认关闭与页面转场一致（淡入 + 位移 8dp→0、进 `motionShort`）；开启增强动效为 16dp→0、进 `motionMedium`；开启长动效为进 `motionLong`（位移保持 8dp→0）；两档叠加为 16dp→0 + 进 `motionLong` | 默认关闭 0→4dp、出 `motionMicro`；开启增强动效 0→8dp、出 `motionShort`；开启长动效出 `motionMedium`（位移保持 0→4dp）；两档叠加 0→8dp、出 `motionMedium` | 默认 `motionShort`/`motionMicro`；增强 `motionMedium`/`motionShort`；长动效 `motionLong`/`motionMedium`；叠加 `motionLong`/`motionMedium` |
 
 - 同一事物的状态变化必须由同一元素完成（如播放器常驻细进度条 ↔ 完整进度条展开收回、锁定态显示 ↔ 解锁入口、顶部标题文本更新），禁止用两个元素交叉淡入淡出。
 - 遵循系统「移除动画」设置：系统动画时长缩放为 0 时，直接到达目标状态，不做位移、缩放与淡入淡出。
+- 关键转场可选档当前唯一消费方为设置二级页转场（`SettingsScreen` 经 `LocalMotionOptions` + `MotionPolicy.resolve` 解析）；两开关默认关闭时与既有 `Motion.Enter`/`Motion.Exit` 预设及 8dp/4dp 位移逐像素一致。
 - 禁止无限循环装饰动画；列表滚动落位可用 `motionMedium` spring。
 
 ### 7.3 禁止项
@@ -742,6 +746,7 @@ omitted: []
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.39 | active | Q18 动效可选项：新增 `Motion.long` / `longSpring<T>()`（阻尼比 1.0、stiffness 260、95% 收敛 294ms）与 `Motion.Enhanced`（进 16dp / 出 8dp）；设置播放页新增默认关闭的「增强动效」「长动效（motionLong）」两个开关（键 `enhanced_motion_enabled` / `long_motion_enabled`），`MotionOptions` + `MotionPolicy.resolve` 解析设置二级页转场规格（默认关闭与 `Motion.Enter/Exit` + short/micro 一致；增强 medium/short + 16dp/8dp；长动效 long/medium；两档叠加 long/medium + 16dp/8dp），`LocalMotionOptions` 由 MainActivity 注入；不改其他屏转场与既有断言值。 |
 | 3.38 | active | Q15b 倍速刻度尺次刻度抽稀：`PlaybackSpeedPolicy.RULER_MINOR_TICK_STEP = 0.25`（仅次刻度绘制密度，`FINE_STEP = 0.05` 吸附精度、0.5× 主刻度标签、强震整档与持久化不变）；倍速刻度尺次刻度根数由 68 根降为 8 根（总刻度 16 根），312dp 可用宽下 pitch 由 4.16dp 提升到 20.8dp（≥ 8dp），线宽保持次刻度 1dp / 主刻度 2dp、高度 10dp / 18dp（高度差 8dp 不变），标签与游标位置不变；不改共享 `AppRuler` token 数值与睡眠定时面板，无衬底/描边/外框/端帽与实心激活底块。 |
 | 3.37 | active | Q15 刻度尺组件与面板重做批次（G-38–G-40）：新增共享 `AppRuler`（纯规则 `AppRulerMath`）刻度尺组件，中性灰主刻度 2dp/次刻度 1dp、accent 当前值游标与当前标签、`accentSoft` 左侧已选区间高亮（左缘等于刻度原点，值为起点不绘制）、32dp 圆形主刻度标签 1dp `textTertiary` 圆环（对三级表面 ≥3:1，睡眠定时与倍速面板统一）、标签按钮点击跳值、步长吸附、重叠 48dp 热区按指针 x 取最近中心、轻/强两档震动与松手确认、slider 语义，无衬底无外框无端帽；睡眠定时面板头部不绘制 1dp 分隔线，0–120 分钟步长 1 刻度尺，圆形可点标签 0/15/30/45/60/90/120，5 的倍数强震，拖到 0 取消/大于 0 启动合并为唯一控制，标题行右侧实时倒计时与呼出控件同源（`PlayerSleepTimerBinding` 传递 `remainingText` State），运行态未编辑游标按剩余时间绘制（24:39→24.65 分钟，不在整数网格，属设计意图），「定时到本集结束」为独立 `AppSwitch` 行；倍速面板改为 0.25×–4.0× 步长 0.05 刻度尺（保留既有范围，主刻度 0.5–4.0），0.5 的倍数强震，标题行右侧当前倍速，头部不绘制分隔线，移除胶囊堆、加减按钮与旧滑杆。新增 `AppRulerTest`（12 用例）、`PlayerSleepTimerSheetTest`（8 用例）、`Q15RulerLayoutTest`（5 用例）、`Q15RedesignPixelTest`（6 用例），更新 `PlayerSpeedSheetTest`（5 用例）、`SleepTimerPolicyTest`/`PlaybackSpeedPolicyTest` 规则测试与 `Q15RedesignScreenshotTest`（20 张 q15_* 浅深证据截图）。 |
 | 3.36 | active | Q14 播放队列总时长批次（G-37）：新增 `domain.QueueDurationPolicy` 汇总当前队列全部条目的已知时长并统计未知时长数量；`PlayerSheetHeader` 与 `PlayerSheetCompactHeader` 新增标题行尾 `titleTrailing` 与说明行尾 `subtitleTrailing` 插槽，`QueueSheetContent` 在竖屏顶部标题行行尾显示「总时长 X 小时 Y 分 / 总时长 Y 分 Z 秒」（`label` 字阶 `textSecondary`）、说明行行尾在存在未知时长条目时显示「另有 N 项时长未知」（`caption` 字阶 `textTertiary`），空队列两者均不显示；横屏 `PlayerSheetCompactHeader` 改为标题行与说明行紧贴并约束在 48dp 与关闭按钮同高，面板顶部高度保持 v0.11.48 实测值（竖屏 64.5dp、横屏 57dp）不增加；队列增删后经 `remember(items)` 立即刷新。新增 `QueueDurationPolicyTest`（9 用例）、`Q14QueueDurationTest`（12 用例）与 `Q14RedesignScreenshotTest`（12 张 q14_g37_* 浅深证据截图）。 |
