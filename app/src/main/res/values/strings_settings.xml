@@ -107,6 +107,10 @@
     <string name="settings_incognito_subtitle">开启后播放不写入播放进度与最近播放记录</string>
     <string name="settings_auto_play_next_title">播完自动下一集</string>
     <string name="settings_auto_play_next_subtitle">开启后自动播放队列下一项；关闭后播完当前条目将停在结束页</string>
+    <string name="settings_enhanced_motion_title">增强动效</string>
+    <string name="settings_enhanced_motion_subtitle">开启后页面转场时长更长、位移更大；关闭时保持默认克制动效</string>
+    <string name="settings_long_motion_title">长动效（motionLong）</string>
+    <string name="settings_long_motion_subtitle">开启后关键页面转场使用更长时长档；可与增强动效叠加</string>
 
     <string name="settings_gesture_horizontal_title">横向滑动调进度</string>
     <string name="settings_gesture_horizontal_subtitle">在播放画面左右滑动跳转播放进度</string>

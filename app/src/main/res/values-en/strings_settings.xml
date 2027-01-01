@@ -107,6 +107,10 @@
     <string name="settings_incognito_subtitle">When enabled, playback does not save playback progress or recently played entries</string>
     <string name="settings_auto_play_next_title">Auto-play next</string>
     <string name="settings_auto_play_next_subtitle">Automatically play the next item in the queue; when off, playback stops on the end screen after the current item</string>
+    <string name="settings_enhanced_motion_title">Enhanced motion</string>
+    <string name="settings_enhanced_motion_subtitle">Longer page transitions with a larger travel distance; when off, motion stays understated by default</string>
+    <string name="settings_long_motion_title">Long motion (motionLong)</string>
+    <string name="settings_long_motion_subtitle">Key page transitions use the longer duration tier; can be combined with enhanced motion</string>
 
     <string name="settings_gesture_horizontal_title">Horizontal swipe to seek</string>
     <string name="settings_gesture_horizontal_subtitle">Swipe left or right on the video to seek</string>
