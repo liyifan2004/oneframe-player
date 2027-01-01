@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（Canvas、gestures.awaitEachGesture/awaitFirstDown/drag、layout.fillMaxWidth/height）、runtime（Composable、State、getValue、mutableIntStateOf、remember、rememberUpdatedState、setValue）、ui（Modifier、geometry.CornerRadius/Offset/Size、graphics.drawscope.DrawScope/Stroke、input.pointer.PointerInputScope/pointerInput、layout.onSizeChanged、platform.LocalDensity、semantics.ProgressBarRangeInfo/contentDescription/progressBarRangeInfo/semantics/setProgress）、ui.theme（AppComponentTokens、AppDesignPalette、AppIconSize、appDesignPalette）与同包（AppHapticsController、HapticTier、LocalAppHaptics）
-[OUTPUT]: 导出 AppSliderOptions(valueRange, steps, enabled, onValueChangeFinished, contentDescription) 与 AppSlider(value, onValueChange, modifier, options) 自绘滑杆（触摸热区 48dp、轨道 4dp radiusPill surfaceSunken、已播 accent、滑块 16dp 圆形 accent + 2dp surface 边、只在校验步进起步与松手各一次 TAP 触觉、progressBarRangeInfo 与 setProgress 语义）及 internal 纯规则 sliderFractionOf、snapAppSliderFraction、appSliderFractionForPosition
-[POS]: ui/components 的新设计滑杆唯一实现。不使用 M3 Slider 外观，手势经 awaitEachGesture + drag 独占处理并支持 steps 离散吸附与无障碍 setProgress；pointerInput 以 Unit 为键经 rememberUpdatedState 读取最新 spec，避免拖动中数值重组取消手势；禁用态用 textTertiary 且不响应手势，不投影。
+[INPUT]: 依赖 Compose foundation（Canvas、gestures.awaitEachGesture/awaitFirstDown/drag、layout.fillMaxWidth/height）、runtime（Composable、State、getValue、mutableIntStateOf、remember、rememberUpdatedState、setValue）、ui（Modifier、geometry.CornerRadius/Offset/Size、graphics.StrokeCap、graphics.drawscope.DrawScope/Stroke、input.pointer.PointerInputChange/PointerInputScope/pointerInput、layout.onSizeChanged、platform.LocalDensity、semantics.ProgressBarRangeInfo/contentDescription/progressBarRangeInfo/semantics/setProgress）、ui.theme（AppComponentTokens、AppDesignPalette、AppIconSize、appDesignPalette）与同包（AppHapticsController、HapticTier、LocalAppHaptics、AppSliderMath 纯规则）
+[OUTPUT]: 导出 AppSliderOptions(valueRange, steps, enabled, onValueChangeFinished, contentDescription, centerTickValue, magneticAnchors, magneticRange, strongHapticValues, onDoubleTap) 与 AppSlider(value, onValueChange, modifier, options) 自绘滑杆（触摸热区 48dp、轨道 4dp radiusPill surfaceSunken、已播 accent、滑块 16dp 圆形 accent + 2dp surface 边、可选 centerTickValue 中心刻度线（1dp×10dp textTertiary 中性灰）、magneticAnchors+magneticRange 磁吸、strongHapticValues 非空时按值变化逐档 TAP / 跨到强档 SELECT、为空时保持旧行为（起步与松手各一次 TAP）、onDoubleTap 双击回调（SELECT 触觉，回调自行提交）、progressBarRangeInfo 与 setProgress 语义（setProgress 后回调 onValueChangeFinished））；纯数值与触觉规则见同包 AppSliderMath.kt
+[POS]: ui/components 的新设计滑杆唯一实现。不使用 M3 Slider 外观，手势经 awaitEachGesture + drag 独占处理并支持 steps 离散吸附、磁吸与无障碍 setProgress；pointerInput 以 Unit 为键经 rememberUpdatedState 读取最新 spec，避免拖动中数值重组取消手势；double-tap 判定经组合内稳定 tracker 记录首击 down 时间与位置，第二击未拖动时触发 onDoubleTap 且不先改写数值；禁用态用 textTertiary 且不响应手势，不投影。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,8 +25,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -41,11 +43,11 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppDesignPalette
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.appDesignPalette
-import kotlin.math.round
 
 private val SliderThumbSize: Dp = AppIconSize.inline
 private val SliderTrackHeight: Dp = AppComponentTokens.ProgressHeight
 private val SliderThumbBorderWidth: Dp = AppComponentTokens.SelectionBorderWidth
+private const val DOUBLE_TAP_SLOP_MULTIPLIER: Float = 2f
 
 data class AppSliderOptions(
     val valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
@@ -53,6 +55,11 @@ data class AppSliderOptions(
     val enabled: Boolean = true,
     val onValueChangeFinished: (() -> Unit)? = null,
     val contentDescription: String? = null,
+    val centerTickValue: Float? = null,
+    val magneticAnchors: List<Float> = emptyList(),
+    val magneticRange: Float = 0f,
+    val strongHapticValues: List<Float> = emptyList(),
+    val onDoubleTap: (() -> Unit)? = null,
 )
 
 private data class AppSliderVisual(
@@ -60,46 +67,24 @@ private data class AppSliderVisual(
     val activeColor: Color,
     val thumbColor: Color,
     val thumbBorderColor: Color,
+    val centerTickColor: Color,
 )
+
+private class AppSliderTapTracker {
+    var lastTapDownUptimeMs: Long = 0L
+    var lastTapPosition: Offset = Offset.Unspecified
+}
 
 private data class AppSliderGestureSpec(
     val options: AppSliderOptions,
     val widthPx: Int,
     val thumbRadiusPx: Float,
-    val span: Float,
+    val currentValue: Float,
     val latestOnValueChange: State<(Float) -> Unit>,
     val latestOnFinished: State<(() -> Unit)?>,
     val latestHaptics: State<AppHapticsController>,
+    val tapTracker: AppSliderTapTracker,
 )
-
-internal fun sliderFractionOf(
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-): Float {
-    val span = range.endInclusive - range.start
-    if (span <= 0f) return 0f
-    return ((value - range.start) / span).coerceIn(0f, 1f)
-}
-
-internal fun snapAppSliderFraction(
-    fraction: Float,
-    steps: Int,
-): Float {
-    val clamped = fraction.coerceIn(0f, 1f)
-    if (steps <= 0) return clamped
-    val intervals = steps + 1
-    return (round(clamped * intervals) / intervals).coerceIn(0f, 1f)
-}
-
-internal fun appSliderFractionForPosition(
-    x: Float,
-    widthPx: Float,
-    thumbRadiusPx: Float,
-): Float {
-    if (widthPx <= 0f) return 0f
-    val usable = (widthPx - thumbRadiusPx * 2f).coerceAtLeast(1f)
-    return ((x - thumbRadiusPx) / usable).coerceIn(0f, 1f)
-}
 
 private fun resolveAppSliderVisual(
     palette: AppDesignPalette,
@@ -109,6 +94,7 @@ private fun resolveAppSliderVisual(
     activeColor = if (enabled) palette.accent else palette.textTertiary,
     thumbColor = if (enabled) palette.accent else palette.textTertiary,
     thumbBorderColor = palette.surface,
+    centerTickColor = if (enabled) palette.textTertiary else palette.borderControl,
 )
 
 private fun Modifier.appSliderSemantics(
@@ -124,12 +110,80 @@ private fun Modifier.appSliderSemantics(
         progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f, options.steps)
         if (options.enabled) {
             setProgress { target ->
-                val snapped = snapAppSliderFraction(target, options.steps)
-                onValueChange(options.valueRange.start + snapped * span)
+                val rawValue = options.valueRange.start + target.coerceIn(0f, 1f) * span
+                onValueChange(
+                    appSliderSnapValue(
+                        rawValue = rawValue,
+                        range = options.valueRange,
+                        steps = options.steps,
+                        magneticAnchors = options.magneticAnchors,
+                        magneticRange = options.magneticRange,
+                    ),
+                )
+                options.onValueChangeFinished?.invoke()
                 true
             }
         }
     }
+}
+
+private fun matchesDoubleTap(
+    down: PointerInputChange,
+    tracker: AppSliderTapTracker,
+    doubleTapTimeoutMs: Long,
+    touchSlopPx: Float,
+): Boolean {
+    if (tracker.lastTapDownUptimeMs <= 0L) return false
+    if (down.uptimeMillis - tracker.lastTapDownUptimeMs > doubleTapTimeoutMs) return false
+    return (down.position - tracker.lastTapPosition).getDistance() <= touchSlopPx * DOUBLE_TAP_SLOP_MULTIPLIER
+}
+
+private fun emitSliderHaptic(
+    spec: AppSliderGestureSpec,
+    previousValue: Float,
+    newValue: Float,
+    changed: Boolean,
+    fromDown: Boolean,
+) {
+    val strongValues = spec.options.strongHapticValues
+    if (strongValues.isEmpty()) {
+        if (fromDown) spec.latestHaptics.value.perform(HapticTier.TAP)
+        return
+    }
+    if (changed) {
+        appSliderHapticTier(previousValue, newValue, strongValues)?.let { tier ->
+            spec.latestHaptics.value.perform(tier)
+        }
+    } else if (fromDown) {
+        spec.latestHaptics.value.perform(HapticTier.TAP)
+    }
+}
+
+private fun applySliderPosition(
+    x: Float,
+    fromDown: Boolean,
+    previousValue: Float,
+    specProvider: () -> AppSliderGestureSpec,
+): Float {
+    val latest = specProvider()
+    val target = appSliderValueForPosition(
+        x = x,
+        widthPx = latest.widthPx.toFloat(),
+        thumbRadiusPx = latest.thumbRadiusPx,
+        options = latest.options,
+    )
+    val changed = target != previousValue
+    if (changed) {
+        latest.latestOnValueChange.value(target)
+    }
+    emitSliderHaptic(
+        spec = latest,
+        previousValue = previousValue,
+        newValue = target,
+        changed = changed,
+        fromDown = fromDown,
+    )
+    return target
 }
 
 private suspend fun PointerInputScope.appSliderDrag(specProvider: () -> AppSliderGestureSpec) {
@@ -140,27 +194,51 @@ private suspend fun PointerInputScope.appSliderDrag(specProvider: () -> AppSlide
             blocked.consume()
             return@awaitEachGesture
         }
-        val span = spec.span
-        val start = spec.options.valueRange.start
         val down = awaitFirstDown()
-        val downFraction = snapAppSliderFraction(
-            appSliderFractionForPosition(down.position.x, spec.widthPx.toFloat(), spec.thumbRadiusPx),
-            spec.options.steps,
-        )
-        spec.latestOnValueChange.value(start + downFraction * span)
-        spec.latestHaptics.value.perform(HapticTier.TAP)
-        drag(down.id) { change ->
-            // 每次移动读取最新 spec：拖动中数值重组不会取消 pointerInput 协程，回调与宽度始终为最新值。
-            val latest = specProvider()
-            val dragFraction = snapAppSliderFraction(
-                appSliderFractionForPosition(change.position.x, latest.widthPx.toFloat(), latest.thumbRadiusPx),
-                latest.options.steps,
+        val tracker = spec.tapTracker
+        val doubleTapEnabled = spec.options.onDoubleTap != null
+        val isDoubleTapCandidate = doubleTapEnabled &&
+            matchesDoubleTap(
+                down = down,
+                tracker = tracker,
+                doubleTapTimeoutMs = viewConfiguration.doubleTapTimeoutMillis,
+                touchSlopPx = viewConfiguration.touchSlop,
             )
-            latest.latestOnValueChange.value(latest.options.valueRange.start + dragFraction * latest.span)
+        var lastValue = spec.currentValue
+        var dragged = false
+        // 双击候选的第二次按下先不改值：若未构成拖动，抬手时交给 onDoubleTap 统一归零提交。
+        if (!isDoubleTapCandidate) {
+            lastValue = applySliderPosition(
+                x = down.position.x,
+                fromDown = true,
+                previousValue = lastValue,
+                specProvider = specProvider,
+            )
+        }
+        drag(down.id) { change ->
+            dragged = true
+            lastValue = applySliderPosition(
+                x = change.position.x,
+                fromDown = false,
+                previousValue = lastValue,
+                specProvider = specProvider,
+            )
             change.consume()
         }
         val latest = specProvider()
-        latest.latestHaptics.value.perform(HapticTier.TAP)
+        if (isDoubleTapCandidate && !dragged) {
+            tracker.lastTapDownUptimeMs = 0L
+            latest.latestHaptics.value.perform(HapticTier.SELECT)
+            latest.options.onDoubleTap?.invoke()
+            return@awaitEachGesture
+        }
+        if (doubleTapEnabled) {
+            tracker.lastTapDownUptimeMs = if (dragged) 0L else down.uptimeMillis
+            if (!dragged) tracker.lastTapPosition = down.position
+        }
+        if (latest.options.strongHapticValues.isEmpty()) {
+            latest.latestHaptics.value.perform(HapticTier.TAP)
+        }
         latest.latestOnFinished.value?.invoke()
     }
 }
@@ -169,6 +247,7 @@ private fun DrawScope.drawAppSlider(
     fraction: Float,
     visual: AppSliderVisual,
     thumbRadiusPx: Float,
+    centerTickFraction: Float?,
 ) {
     val centerY = size.height / 2f
     val trackHeightPx = SliderTrackHeight.toPx()
@@ -191,6 +270,17 @@ private fun DrawScope.drawAppSlider(
             cornerRadius = trackCorner,
         )
     }
+    if (centerTickFraction != null) {
+        val tickX = thumbRadiusPx + usableWidth * centerTickFraction
+        val tickHalfHeightPx = AppComponentTokens.RulerMinorTickHeight.toPx() / 2f
+        drawLine(
+            color = visual.centerTickColor,
+            start = Offset(tickX, centerY - tickHalfHeightPx),
+            end = Offset(tickX, centerY + tickHalfHeightPx),
+            strokeWidth = AppComponentTokens.RulerMinorTickWidth.toPx(),
+            cap = StrokeCap.Round,
+        )
+    }
     drawCircle(color = visual.thumbColor, radius = thumbRadiusPx, center = Offset(thumbX, centerY))
     drawCircle(
         color = visual.thumbBorderColor,
@@ -209,20 +299,25 @@ fun AppSlider(
 ) {
     val palette = appDesignPalette
     val fraction = sliderFractionOf(value, options.valueRange)
+    val centerTickFraction = options.centerTickValue?.let { tickValue ->
+        sliderFractionOf(tickValue, options.valueRange)
+    }
     val visual = resolveAppSliderVisual(palette, options.enabled)
     val latestOnValueChange = rememberUpdatedState(onValueChange)
     val latestOnFinished = rememberUpdatedState(options.onValueChangeFinished)
     val latestHaptics = rememberUpdatedState(LocalAppHaptics.current)
+    val tapTracker = remember { AppSliderTapTracker() }
     val thumbRadiusPx = with(LocalDensity.current) { (SliderThumbSize / 2f).toPx() }
     var widthPx by remember { mutableIntStateOf(0) }
     val spec = AppSliderGestureSpec(
         options = options,
         widthPx = widthPx,
         thumbRadiusPx = thumbRadiusPx,
-        span = options.valueRange.endInclusive - options.valueRange.start,
+        currentValue = value,
         latestOnValueChange = latestOnValueChange,
         latestOnFinished = latestOnFinished,
         latestHaptics = latestHaptics,
+        tapTracker = tapTracker,
     )
     // pointerInput 的 key 固定为 Unit：spec 每次重组都是新实例，作为 key 会在数值变化触发重组时
     // 取消拖动协程，表现为只识别第一次按下位置。手势全程经 provider 读取最新 spec。
@@ -235,6 +330,11 @@ fun AppSlider(
             .appSliderSemantics(fraction = fraction, options = options, onValueChange = onValueChange)
             .pointerInput(Unit) { appSliderDrag { latestSpec.value } },
     ) {
-        drawAppSlider(fraction = fraction, visual = visual, thumbRadiusPx = thumbRadiusPx)
+        drawAppSlider(
+            fraction = fraction,
+            visual = visual,
+            thumbRadiusPx = thumbRadiusPx,
+            centerTickFraction = centerTickFraction,
+        )
     }
 }

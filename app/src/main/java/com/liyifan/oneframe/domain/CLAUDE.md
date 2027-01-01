@@ -10,7 +10,7 @@ members:
   AppSettings.kt: 应用设置模型（seekForwardStepMs 默认 10 秒、seekBackwardStepMs 默认 5 秒，可选 1/3/5/10/15/30 秒，缺失或非法回退默认；persistentPlayerProgress 默认开启，缺失解析回退 true，显式 false 保持关闭（旧 persistentPlayerTitle 已移除）；enhancedMotionEnabled 与 longMotionEnabled 默认关闭（键 enhanced_motion_enabled / long_motion_enabled，缺失或非法回退 false））、应用语言枚举 AppLanguage/AppLanguagePolicy（system/zh/en，默认 SYSTEM）与存储键编解码，首选音轨/字幕语言支持跟随默认与 zh/en/ja/ko/fr/de/es/ru/pt/it 并接受语言别名与区域变体归一；AppSettings 持有 appearance（AppAppearance，默认 LIGHT + AMBER）；FontScaleOption.label 与 PlayerOrientationOption.label 经 UserFacingText 读取资源
   AppSettingsBackup.kt: 设置备份 JSON 编解码与校验（seekForwardStepMs/seekBackwardStepMs 与 persistentPlayerProgress 导出并兼容旧键 doubleTapSeekStepMs（回退为快进步长）与 persistentPlayerChrome（旧 persistentPlayerTitle 字段忽略），先拒绝含媒体库 items 的文件，再校验版本 v1/v2 与至少一个已识别设置字段，否则返回 NOT_SETTINGS_BACKUP 且不覆盖现有设置；导出写 themeMode 与 accent，导入同时接受新键与旧键 themeId/followSystemTheme（旧键经 AppAppearancePolicy.migrateLegacy 迁移），appLanguage 字段可选，缺失/非法回落 SYSTEM，类型错误触发 FIELD_TYPE_ERROR；Failure.message 经 UserFacingText 读取 settings_backup_detail_* 资源）
   AppVersion.kt: 版本标签规范化与语义版本比较
-  AudioEqualizerPolicy.kt: 均衡器预设表、频段映射与自定义 5 段增益规则；presetLabel 经 UserFacingText 读取 player_eq_preset_* 资源
+  AudioEqualizerPolicy.kt: 均衡器预设表、频段映射、自定义 5 段增益规则与频段滑杆常量（BAND_SLIDER_STEPS 29 对应 1 dB 离散、BAND_CENTER_GAIN_DB 0、BAND_MAGNETIC_RANGE_DB 1）；presetLabel 经 UserFacingText 读取 player_eq_preset_* 资源
   AutoPipPolicy.kt: 自动画中画进入判定（含配置重建与应用内主动启动外部 Activity 否决、API 31+ 旧回调边界）与宽高比换算入口
   BackupJson.kt: 手写 JSON 解析与转义基础设施
   ContinueWatchingPolicy.kt: 首页继续观看建议与快捷方式目标规则（主条目恒为最近播放条目，候选与目标只按 lastPlayedAt 选取且模型不携带 isWatchedCompleted、不调用 MediaWatchStatusPolicy；primaryIsResume 仅表示当前正进度未落入片尾 3 秒阈值用于区分继续播放与重新播放，nextItemId 为同目录同类型自然排序下一项；快捷方式 latestResumable 取最近有效历史条目）
@@ -79,7 +79,7 @@ members:
   SubtitleStylePolicy.kt: 字幕字号、位置、背景与文字颜色规则（NONE/OUTLINE 背景真透明、OUTLINE 黑描边、SEMI 85% 黑底、SOLID 实底；WHITE/YELLOW/AMBER/GREEN 暖调中性色，旧 cyan 存储值映射 AMBER；各枚举 displayLabel 经 UserFacingText 读取 settings_subtitle_* 资源）
   TagPolicy.kt: 媒体标签校验、匹配、切换与合并规则；错误与合并说明文案经 UserFacingText 读取 tags_* 资源
   TileStatePolicy.kt: 快速设置磁贴状态、仅播放中激活、PLAY/PAUSE/APP 图标语义与文案规则；默认标签经 UserFacingText 读取 tile_state_* 资源
-  VolumeGainPolicy.kt: 0–300% 应用音量映射、PCM16/Float 增益与软限幅规则（增益 ≤1 时采样原样直通不经软限幅，增益 0 输出静音）
+  VolumeGainPolicy.kt: 0–300% 应用音量映射、刻度尺常量（RULER_STEP 0.05、RULER_MINOR_TICK_STEP 0.25、RULER_MAJOR_LEVELS/RULER_STRONG_LEVELS 0–3.0 每 0.5）、PCM16/Float 增益与软限幅规则（增益 ≤1 时采样原样直通不经软限幅，增益 0 输出静音）
   WidgetPlaybackPolicy.kt: 桌面小组件播放按钮状态与动作规则
   WidgetPolicy.kt: 桌面小组件展示纯规则（含 COMPACT_WIDGET_MIN_HEIGHT_DP=120 与 isCompactWidgetHeight 紧凑高度判定）；displayTitle 折叠空白并按码点截断标题（默认总长 18 含省略号，空白回退 widget_unknown_title）、progressPercent 夹取 0–100、isResumable 判断正进度且距片尾超过 3 秒、formatClock、progressLabel 按 widget_progress_format 资源（未知时长回退 widget_unknown_duration）、formatUpdatedLabel 按 widget_updated_* 资源生成相对文案、emptyTitle/emptySubtitle 读取 widget_continue_watching_empty_* 资源，回退与标签文案均经 UserFacingText 注入，不依赖 Android
   RotationTransition.kt: 全屏旋转过渡模式枚举 RotationTransition（INSTANT 即时 / SMOOTH 连续过渡与 storageKey；经 SettingsCodec 编解码持久化，由 AppSettings 持有并供播放页旋转接线使用）

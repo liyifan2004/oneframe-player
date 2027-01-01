@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/Switch/SwitchDefaults/HorizontalDivider/MaterialTheme、foundation FlowRow/selectableGroup/verticalScroll、foundation.interaction.MutableInteractionSource、runtime（Composable、getValue、mutableIntStateOf、remember、setValue）、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、appSliderColors、tabular）、ui.res.stringResource、semantics（contentDescription、heading、stateDescription、semantics）、domain（VolumeGainPolicy、AudioEqualizerPolicy、EqualizerPreset）、R.string.player_* 资源与同包 PlayerSheetHeader/SheetTextAction
-[OUTPUT]: 导出 VolumeSheetContent（音量弹层内容，固定 PlayerSheetHeader 标题 + 说明 + 软件增益行尾徽标 + 关闭 ×，含 onBandChange 预览与 onBandChangeFinished 提交回调）与文件内私有 EqualizerHeader/EqualizerDetails/EqualizerBandRow
-[POS]: ui/player 弹层集合的音量调节层。顶部固定共享 PlayerSheetHeader（标题「播放音量」+ 说明副标题 + 软件增益徽标行尾槽 + 关闭 ×，onClose 与底部「完成」按钮共用 onDismiss）；音量滑杆覆盖 0–300%，使用 appSliderColors() 经 VolumeGainPolicy.snapToKeyLevel 磁吸并带本地化 contentDescription 与百分比 stateDescription，预设芯片为 0/50/100/150/200/250/300%；均衡器标题/说明/开关固定紧邻顶部标题区（打开面板即可见），启用后在分隔线下方展开预设与 5 段滑杆，预设与频段使用 appSliderColors()，频段频率与增益标签以 widthIn 最小宽度自适应大字号换行，拖动时仅调用 onBandChange 预览、松手调用 onBandChangeFinished 统一提交持久化（本地 pendingLevel 记录最终值），带频段语义；预设与均衡器芯片组均经 selectableGroup 分组，标题带 heading 语义；音量滑杆、频段滑杆与 Switch 均共享 InteractionSource 经 appFocusRing 绘制焦点环并保留 M3 ripple。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
+[INPUT]: 依赖 Compose foundation（interaction.MutableInteractionSource、layout（Arrangement/Box/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/heightIn/padding/width/widthIn）、rememberScrollState、selection.toggleable、shape.CircleShape、verticalScroll）、Material3（HorizontalDivider/Surface/Text）、runtime（Composable/LaunchedEffect/getValue/mutableFloatStateOf/mutableIntStateOf/remember/setValue）、ui（Alignment/Modifier/draw.alpha/focus.focusProperties/platform.LocalResources/platform.testTag/res.stringResource/semantics（clearAndSetSemantics/contentDescription/heading/semantics/stateDescription）/text.style.TextAlign/text.style.TextOverflow）、domain（VolumeGainPolicy/AudioEqualizerPolicy/EqualizerPreset）、ui.components（AppRuler/AppRulerMajorTick/AppRulerOptions/AppSlider/AppSliderOptions/AppSwitch/HapticTier/LocalAppHaptics）、ui.theme（AppComponentTokens/AppRadii/AppSize/AppSpacing/AppTextStyles/Spacing/appDesignPalette/rememberAppFocusIndication/tabular）、java.util.Locale、kotlin.math.roundToInt、R.string.player_* 资源与同包 PlayerSheetHeader/PlayerSheetHeaderSlots/PlayerSheetRowTrailing/SheetTextAction
+[OUTPUT]: 导出 VOLUME_SHEET_CONTENT_TEST_TAG 与 VolumeSheetContent（音量弹层内容：固定 PlayerSheetHeader 标题 + 说明副标题 + 标题行行尾定宽当前百分比槽 + 行尾定宽软件增益徽标槽（>100% 显现，隐藏态保留占位并清空语义）+ 关闭 ×，头部不绘制 1dp 分隔线；内容区为整行可点 AppSwitch 均衡器开关行（单一 Role.Switch 语义节点、SELECT 触觉）+ AppRuler 音量刻度尺 0–300% 步长 5%、次刻度 25%、圆形主刻度标签 0–300 每 50%、每 5% 轻震与 50% 倍数强震、100%/200%/300% 关键档停靠 + 定宽增益/范围说明 + 开启均衡器后的预设芯片与 5 段 AppSlider 频段滑杆（-15..+15 dB 每 1 dB 离散、0 dB 磁吸 ±1 dB 与 0 dB 强震/其余轻震、中心刻度线、双击归零；拖动预览松手提交）+ 系统音量说明与完成按钮）与文件内私有组件
+[POS]: ui/player 弹层集合的音量调节层。顶部共享 PlayerSheetHeader 与倍速/定时面板同款头部（标题行右侧当前百分比为强调色等宽数字，槽宽按最宽「300%」预留、可见文本填满槽宽保证拖动中零重排；软件增益徽标始终占位仅切透明度）。音量刻度尺与均衡器频段滑杆统一走自建设计组件（AppRuler/AppSlider/AppSwitch），音量值、软件增益与持久化回调不变；均衡器开关整行 toggleable 与软件设置 SwitchRow 一致，AppSwitch 清空语义并禁止焦点停靠；频段滑杆多段同屏对照并保留预设归属、预览与提交逻辑。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,43 +23,61 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AudioEqualizerPolicy
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.VolumeGainPolicy
+import com.liyifan.oneframe.ui.components.AppRuler
+import com.liyifan.oneframe.ui.components.AppRulerMajorTick
+import com.liyifan.oneframe.ui.components.AppRulerOptions
+import com.liyifan.oneframe.ui.components.AppSlider
+import com.liyifan.oneframe.ui.components.AppSliderOptions
+import com.liyifan.oneframe.ui.components.AppSwitch
 import com.liyifan.oneframe.ui.components.ChoiceChip
-import com.liyifan.oneframe.ui.components.appFocusRing
+import com.liyifan.oneframe.ui.components.HapticTier
+import com.liyifan.oneframe.ui.components.LocalAppHaptics
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppDesignPalette
+import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.appSliderColors
-import com.liyifan.oneframe.ui.theme.appSwitchColors
+import com.liyifan.oneframe.ui.theme.appDesignPalette
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 import com.liyifan.oneframe.ui.theme.tabular
-import kotlin.math.abs
+import java.util.Locale
 import kotlin.math.roundToInt
+
+internal const val VOLUME_SHEET_CONTENT_TEST_TAG: String = "volume_sheet_content"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -76,36 +95,61 @@ fun VolumeSheetContent(
     onBandChange: (Int, Int) -> Unit = { _, _ -> },
     onBandChangeFinished: (Int, Int) -> Unit = onBandChange,
 ) {
-    val boosted = level > 1f
-    val volumeSliderInteraction = remember { MutableInteractionSource() }
-    val volumeSliderDescription = stringResource(R.string.player_volume_slider_description)
-    val volumeStateDescription = stringResource(
-        R.string.player_hud_volume,
-        VolumeGainPolicy.percentLabel(level),
+    val palette = appDesignPalette
+    val resources = LocalResources.current
+    var draftLevel by remember { mutableFloatStateOf(VolumeGainPolicy.clampLevel(level)) }
+    LaunchedEffect(level) {
+        draftLevel = VolumeGainPolicy.clampLevel(level)
+    }
+    val boosted = draftLevel > VolumeGainPolicy.DEFAULT_LEVEL
+
+    fun selectLevel(nextLevel: Float, commit: Boolean) {
+        val snapped = VolumeGainPolicy.snapToKeyLevel(nextLevel)
+        if (snapped != draftLevel) {
+            draftLevel = snapped
+            onLevelChange(snapped)
+        }
+        if (commit) {
+            onCommit(snapped)
+        }
+    }
+
+    val rulerDescription = stringResource(R.string.player_volume_slider_description)
+    val rulerOptions = AppRulerOptions(
+        valueRange = VolumeGainPolicy.MIN_LEVEL..VolumeGainPolicy.MAX_LEVEL,
+        step = VolumeGainPolicy.RULER_STEP,
+        minorTickStep = VolumeGainPolicy.RULER_MINOR_TICK_STEP,
+        majorTicks = VolumeGainPolicy.RULER_MAJOR_LEVELS.map { tickLevel ->
+            AppRulerMajorTick(
+                value = tickLevel,
+                label = VolumeGainPolicy.percentLabel(tickLevel).removeSuffix("%"),
+                contentDescription = VolumeGainPolicy.percentLabel(tickLevel),
+            )
+        },
+        strongHapticValues = VolumeGainPolicy.RULER_STRONG_LEVELS,
+        circularLabels = true,
+        contentDescription = rulerDescription,
+        valueDescription = { value ->
+            resources.getString(R.string.player_hud_volume, VolumeGainPolicy.percentLabel(value))
+        },
+        onValueChangeFinished = { selectLevel(draftLevel, commit = true) },
     )
-    Column(modifier = Modifier.fillMaxWidth()) {
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(VOLUME_SHEET_CONTENT_TEST_TAG),
+    ) {
         PlayerSheetHeader(
             title = stringResource(R.string.player_playback_volume),
             subtitle = stringResource(R.string.player_volume_description),
             onClose = onDismiss,
             slots = PlayerSheetHeaderSlots(
-                trailing = if (boosted) {
-                    {
-                        Surface(
-                            shape = CircleShape,
-                            color = appColors.surfaceHigh,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.player_volume_software_gain),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = appColors.textSecondary,
-                                modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
-                            )
-                        }
-                    }
-                } else {
-                    null
-                },
+                trailing = { VolumeGainBadge(boosted = boosted) },
+                row = PlayerSheetRowTrailing(
+                    title = { VolumeCurrentValueLabel(level = draftLevel) },
+                ),
+                showDivider = false,
             ),
         )
         Spacer(Modifier.height(AppSpacing.blockGap))
@@ -119,89 +163,24 @@ fun VolumeSheetContent(
                     bottom = AppSpacing.sheetBottom,
                 ),
         ) {
-            // 均衡器开关固定紧邻标题区，保证打开音量面板即可看到均衡器/增益入口；预设与频段滑杆在其下方按需展开。
+            // 均衡器开关固定紧邻标题区，保证打开音量面板即可看到均衡器入口；预设与频段滑杆在其下方按需展开。
             EqualizerHeader(
                 supported = equalizerSupported,
                 enabled = equalizerEnabled,
                 onEnabledChange = onEqualizerEnabledChange,
             )
             Spacer(Modifier.height(AppSpacing.sectionGap))
-            Row(
+            AppRuler(
+                value = draftLevel,
+                onValueChange = { value -> selectLevel(value, commit = false) },
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Text(
-                    text = VolumeGainPolicy.percentLabel(level),
-                    style = MaterialTheme.typography.displaySmall.tabular(),
-                    color = appColors.textPrimary,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = if (boosted) {
-                        stringResource(
-                            R.string.player_volume_gain_format,
-                            String.format(java.util.Locale.US, "%.2f", level),
-                        )
-                    } else {
-                        stringResource(R.string.player_volume_standard_range)
-                    },
-                    style = MaterialTheme.typography.labelMedium.tabular(),
-                    color = if (boosted) appColors.textPrimary else appColors.textSecondary,
-                    modifier = Modifier.padding(bottom = Spacing.s4),
-                )
-            }
-            Slider(
-                value = level,
-                onValueChange = { onLevelChange(VolumeGainPolicy.snapToKeyLevel(it)) },
-                onValueChangeFinished = { onCommit(level) },
-                valueRange = VolumeGainPolicy.MIN_LEVEL..VolumeGainPolicy.MAX_LEVEL,
-                colors = appSliderColors(),
-                interactionSource = volumeSliderInteraction,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .appFocusRing(interactionSource = volumeSliderInteraction)
-                    .semantics {
-                        contentDescription = volumeSliderDescription
-                        stateDescription = volumeStateDescription
-                    },
+                options = rulerOptions,
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Spacing.s4),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = VolumeGainPolicy.percentLabel(VolumeGainPolicy.MIN_LEVEL),
-                    style = MaterialTheme.typography.labelSmall.tabular(),
-                    color = appColors.textTertiary,
-                )
-                Text(
-                    text = VolumeGainPolicy.percentLabel(VolumeGainPolicy.MAX_LEVEL),
-                    style = MaterialTheme.typography.labelSmall.tabular(),
-                    color = appColors.textTertiary,
-                )
-            }
-            Spacer(Modifier.height(AppSpacing.blockGap))
-            FlowRow(
-                modifier = Modifier.selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            ) {
-                listOf(0f, 0.5f, 1f, 1.5f, 2f, 2.5f, 3f).forEach { option ->
-                    ChoiceChip(
-                        text = VolumeGainPolicy.percentLabel(option),
-                        selected = abs(option - level) < 0.005f,
-                        onClick = {
-                            onLevelChange(option)
-                            onCommit(option)
-                        },
-                    )
-                }
-            }
+            Spacer(Modifier.height(Spacing.s8))
+            VolumeGainInfo(boosted = boosted, level = draftLevel)
             if (equalizerSupported && equalizerEnabled) {
                 Spacer(Modifier.height(AppSpacing.blockGap))
-                HorizontalDivider(color = appColors.borderSubtle)
+                HorizontalDivider(color = palette.borderHairline)
                 Spacer(Modifier.height(AppSpacing.blockGap))
                 EqualizerDetails(
                     selectedPreset = selectedPreset,
@@ -218,8 +197,8 @@ fun VolumeSheetContent(
             ) {
                 Text(
                     text = stringResource(R.string.player_volume_system_note),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = appColors.textTertiary,
+                    style = AppTextStyles.micro,
+                    color = palette.textTertiary,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(Spacing.s8))
@@ -233,58 +212,183 @@ fun VolumeSheetContent(
     }
 }
 
+/** 标题行右侧当前百分比：槽宽恒按最宽「300%」预留，可见文本填满槽宽并右对齐，数值变化不改变任何边界。 */
+@Composable
+private fun VolumeCurrentValueLabel(level: Float) {
+    val palette = appDesignPalette
+    val style = AppTextStyles.heading.tabular()
+    Box {
+        Text(
+            text = VolumeGainPolicy.percentLabel(VolumeGainPolicy.MAX_LEVEL),
+            style = style,
+            color = palette.accent,
+            maxLines = 1,
+            modifier = Modifier
+                .alpha(0f)
+                .clearAndSetSemantics { },
+        )
+        Text(
+            text = VolumeGainPolicy.percentLabel(level),
+            style = style,
+            color = palette.accent,
+            maxLines = 1,
+            textAlign = TextAlign.End,
+            modifier = Modifier.matchParentSize(),
+        )
+    }
+}
+
+/** 软件增益徽标：>100% 显现，≤100% 仅切透明度并清空语义，保留布局占位避免头部重排。 */
+@Composable
+private fun VolumeGainBadge(boosted: Boolean) {
+    val palette = appDesignPalette
+    Surface(
+        shape = CircleShape,
+        color = palette.surfaceSunken,
+        modifier = Modifier
+            .alpha(if (boosted) 1f else 0f)
+            .then(if (boosted) Modifier else Modifier.clearAndSetSemantics { }),
+    ) {
+        Text(
+            text = stringResource(R.string.player_volume_software_gain),
+            style = AppTextStyles.micro,
+            color = palette.textSecondary,
+            modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
+        )
+    }
+}
+
+/** 增益／范围说明：槽宽恒为最宽文案（最大增益格式或标准范围）宽度，切换内容不改变边界。 */
+@Composable
+private fun VolumeGainInfo(boosted: Boolean, level: Float) {
+    val palette = appDesignPalette
+    val style = AppTextStyles.label.tabular()
+    val gainText = if (boosted) {
+        stringResource(
+            R.string.player_volume_gain_format,
+            String.format(Locale.US, "%.2f", level),
+        )
+    } else {
+        stringResource(R.string.player_volume_standard_range)
+    }
+    val widestGainText = stringResource(
+        R.string.player_volume_gain_format,
+        String.format(Locale.US, "%.2f", VolumeGainPolicy.MAX_LEVEL),
+    )
+    val standardRangeText = stringResource(R.string.player_volume_standard_range)
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+            Text(
+                text = widestGainText,
+                style = style,
+                color = palette.textSecondary,
+                maxLines = 1,
+                modifier = Modifier
+                    .alpha(0f)
+                    .clearAndSetSemantics { },
+            )
+            Text(
+                text = standardRangeText,
+                style = style,
+                color = palette.textSecondary,
+                maxLines = 1,
+                modifier = Modifier
+                    .alpha(0f)
+                    .clearAndSetSemantics { },
+            )
+            Text(
+                text = gainText,
+                style = style,
+                color = if (boosted) palette.textPrimary else palette.textSecondary,
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+    }
+}
+
 @Composable
 private fun EqualizerHeader(
     supported: Boolean,
     enabled: Boolean,
     onEnabledChange: (Boolean) -> Unit,
 ) {
+    val palette = appDesignPalette
+    val haptics = LocalAppHaptics.current
     val equalizerSwitchDescription = stringResource(R.string.player_equalizer_switch_description)
-    val switchInteractionSource = remember { MutableInteractionSource() }
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndication(
+        cornerRadius = AppRadii.card,
+        drawPressOverlay = true,
+    )
+    val checked = enabled && supported
+    val handleToggle: (Boolean) -> Unit = { next ->
+        haptics.perform(HapticTier.SELECT)
+        onEnabledChange(next)
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = AppComponentTokens.TouchTarget)
+                .toggleable(
+                    value = checked,
+                    enabled = supported,
+                    interactionSource = interactionSource,
+                    indication = focusIndication,
+                    role = Role.Switch,
+                    onValueChange = handleToggle,
+                )
+                .semantics { contentDescription = equalizerSwitchDescription },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.player_equalizer_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = appColors.textPrimary,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                Text(
-                    text = stringResource(R.string.player_equalizer_description),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
-                )
-            }
-            Spacer(Modifier.width(Spacing.s8))
-            Switch(
-                checked = enabled && supported,
+            EqualizerHeaderTexts(
+                palette = palette,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(Spacing.s4))
+            // AppSwitch 仍接收指针点击，但清空语义并禁止焦点停靠；整行 toggleable 是唯一开关语义与焦点节点。
+            AppSwitch(
+                checked = checked,
                 onCheckedChange = onEnabledChange,
                 enabled = supported,
-                colors = appSwitchColors(),
-                interactionSource = switchInteractionSource,
                 modifier = Modifier
-                    .appFocusRing(
-                        interactionSource = switchInteractionSource,
-                        cornerRadius = AppComponentTokens.SwitchFocusCornerRadius,
-                    )
-                    .semantics {
-                        contentDescription = equalizerSwitchDescription
-                    },
+                    .clearAndSetSemantics { }
+                    .focusProperties { canFocus = false },
             )
         }
         if (!supported) {
             Spacer(Modifier.height(Spacing.s8))
             Text(
                 text = stringResource(R.string.player_equalizer_unsupported),
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
+                style = AppTextStyles.caption,
+                color = palette.textTertiary,
             )
         }
+    }
+}
+
+@Composable
+private fun EqualizerHeaderTexts(
+    palette: AppDesignPalette,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = stringResource(R.string.player_equalizer_title),
+            style = AppTextStyles.item,
+            color = palette.textPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = stringResource(R.string.player_equalizer_description),
+            style = AppTextStyles.caption,
+            color = palette.textSecondary,
+        )
     }
 }
 
@@ -341,14 +445,27 @@ private fun EqualizerBandRow(
     onBandChange: (Int, Int) -> Unit,
     onBandChangeFinished: (Int, Int) -> Unit,
 ) {
+    val palette = appDesignPalette
     val frequencyLabel = AudioEqualizerPolicy.customLabel(index)
     val gainLabel = AudioEqualizerPolicy.formatGain(level.toShort())
     val bandDescription = stringResource(
         R.string.player_equalizer_band_description,
         frequencyLabel,
     )
-    val bandInteractionSource = remember { MutableInteractionSource() }
     var pendingLevel by remember(index) { mutableIntStateOf(level) }
+    LaunchedEffect(level) {
+        pendingLevel = level
+    }
+    val centerLevel = AudioEqualizerPolicy.BAND_CENTER_GAIN_DB.toInt()
+    val sliderOptions = equalizerBandSliderOptions(
+        bandDescription = bandDescription,
+        onValueChangeFinished = { onBandChangeFinished(index, pendingLevel) },
+        onDoubleTap = {
+            pendingLevel = centerLevel
+            onBandChange(index, centerLevel)
+            onBandChangeFinished(index, centerLevel)
+        },
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -357,42 +474,50 @@ private fun EqualizerBandRow(
     ) {
         Text(
             text = frequencyLabel,
-            style = MaterialTheme.typography.labelSmall.tabular(),
-            color = appColors.textTertiary,
+            style = AppTextStyles.caption.tabular(),
+            color = palette.textTertiary,
             modifier = Modifier.widthIn(min = AppSize.EqualizerFrequencyLabelMinWidth),
         )
-        Slider(
+        AppSlider(
             value = level.toFloat(),
             onValueChange = { raw ->
                 val rounded = raw.roundToInt()
                 pendingLevel = rounded
                 onBandChange(index, rounded)
             },
-            onValueChangeFinished = {
-                onBandChangeFinished(index, pendingLevel)
-            },
-            valueRange = AudioEqualizerPolicy.MIN_GAIN_DB.toFloat()..AudioEqualizerPolicy.MAX_GAIN_DB.toFloat(),
-            enabled = true,
-            colors = appSliderColors(),
-            interactionSource = bandInteractionSource,
             modifier = Modifier
                 .weight(1f)
-                .appFocusRing(interactionSource = bandInteractionSource)
                 .semantics {
-                    contentDescription = bandDescription
                     stateDescription = "$frequencyLabel $gainLabel"
                 },
+            options = sliderOptions,
         )
         Spacer(Modifier.width(Spacing.s8))
         Text(
             text = gainLabel,
-            style = MaterialTheme.typography.labelMedium.tabular(),
-            color = appColors.textSecondary,
+            style = AppTextStyles.label.tabular(),
+            color = palette.textSecondary,
             textAlign = TextAlign.End,
             modifier = Modifier.widthIn(min = AppSize.EqualizerGainLabelMinWidth),
         )
     }
 }
+
+private fun equalizerBandSliderOptions(
+    bandDescription: String,
+    onValueChangeFinished: () -> Unit,
+    onDoubleTap: () -> Unit,
+): AppSliderOptions = AppSliderOptions(
+    valueRange = AudioEqualizerPolicy.MIN_GAIN_DB.toFloat()..AudioEqualizerPolicy.MAX_GAIN_DB.toFloat(),
+    steps = AudioEqualizerPolicy.BAND_SLIDER_STEPS,
+    onValueChangeFinished = onValueChangeFinished,
+    contentDescription = bandDescription,
+    centerTickValue = AudioEqualizerPolicy.BAND_CENTER_GAIN_DB,
+    magneticAnchors = listOf(AudioEqualizerPolicy.BAND_CENTER_GAIN_DB),
+    magneticRange = AudioEqualizerPolicy.BAND_MAGNETIC_RANGE_DB,
+    strongHapticValues = listOf(AudioEqualizerPolicy.BAND_CENTER_GAIN_DB),
+    onDoubleTap = onDoubleTap,
+)
 
 private fun equalizerPresetLabelRes(preset: EqualizerPreset): Int = when (preset) {
     EqualizerPreset.FLAT -> R.string.player_eq_preset_flat

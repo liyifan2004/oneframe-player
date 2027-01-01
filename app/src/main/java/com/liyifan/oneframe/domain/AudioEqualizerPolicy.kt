@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 kotlin.math.roundToInt；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
-[OUTPUT]: 导出 EqualizerPreset（FLAT/ROCK/POP/CLASSICAL/BASS_BOOST/CUSTOM，标签经 presetLabel 读取 UserFacingText 资源）、AudioEqualizerPolicy（5 段中心频率、-15..+15 dB 增益范围、预设段增益表 valuesFor、预设解析与非法回退、增益夹取 clampBandLevel、数值归一化与校验、增益格式化 formatGain、设备段数映射 mapValuesToBandCount、自定义调节 updateBand/assignedPresetAfterManualEdit/resetCustom/normalizeBandValues/presetLabel/customLabel 与 frequencyLabel）
+[OUTPUT]: 导出 EqualizerPreset（FLAT/ROCK/POP/CLASSICAL/BASS_BOOST/CUSTOM，标签经 presetLabel 读取 UserFacingText 资源）、AudioEqualizerPolicy（5 段中心频率、-15..+15 dB 增益范围、频段滑杆常量 BAND_SLIDER_STEPS / BAND_CENTER_GAIN_DB / BAND_MAGNETIC_RANGE_DB、预设段增益表 valuesFor、预设解析与非法回退、增益夹取 clampBandLevel、数值归一化与校验、增益格式化 formatGain、设备段数映射 mapValuesToBandCount、自定义调节 updateBand/assignedPresetAfterManualEdit/resetCustom/normalizeBandValues/presetLabel/customLabel 与 frequencyLabel）
 [POS]: domain 层的音频均衡器纯规则。PlaybackEngine 用预设增益表与自定义 5 段增益驱动 Android Equalizer 并映射到设备实际段数；PlayerScreenActions 用自定义调节规则更新状态并判定归属预设；VolumeSheets 用预设标签、频段标签与增益格式化渲染均衡器区块。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,6 +23,11 @@ object AudioEqualizerPolicy {
     const val MAX_GAIN_DB: Short = 15
     const val DEFAULT_ENABLED: Boolean = false
     val DEFAULT_PRESET: EqualizerPreset = EqualizerPreset.FLAT
+
+    /** 频段滑杆按 1 dB 离散停靠：-15..+15 共 31 档、30 个区间，AppSlider steps = 区间数 - 1。 */
+    val BAND_SLIDER_STEPS: Int = (MAX_GAIN_DB - MIN_GAIN_DB).toInt() - 1
+    const val BAND_CENTER_GAIN_DB: Float = 0f
+    const val BAND_MAGNETIC_RANGE_DB: Float = 1f
 
     /** 预设增益表对应的 5 个频段中心频率（Hz）。 */
     val BAND_CENTER_FREQUENCIES_HZ: List<Int> = listOf(60, 230, 910, 3600, 14000)

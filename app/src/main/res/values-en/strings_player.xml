@@ -108,7 +108,7 @@
     <string name="player_volume_description" formatted="false">0–300%; above 100% enables software gain to exceed system maximum volume</string>
     <string name="player_volume_gain_format">Gain ×%1$s</string>
     <string name="player_volume_standard_range">Standard range</string>
-    <string name="player_volume_slider_description">Playback volume slider</string>
+    <string name="player_volume_slider_description">Playback volume ruler</string>
     <string name="player_volume_system_note">System volume is controlled separately by volume keys; in-app volume adds on top</string>
     <string name="player_equalizer_title">Audio equalizer</string>
     <string name="player_equalizer_description">Affects local playback only; system sound effects stay unchanged</string>

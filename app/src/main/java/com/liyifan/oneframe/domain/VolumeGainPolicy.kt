@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 kotlin.math（abs、roundToInt、tanh）
-[OUTPUT]: 导出 VolumeGainPolicy（0–300% 应用内音量、拖拽调节、关键档位磁吸、播放器音量与软件增益拆分、PCM16 与 PCM Float 增益与软限幅）
+[OUTPUT]: 导出 VolumeGainPolicy（0–300% 应用内音量、拖拽调节、关键档位磁吸、刻度尺常量 RULER_STEP 0.05 / RULER_MINOR_TICK_STEP 0.25 / RULER_MAJOR_LEVELS 0–3.0 每 0.5 / RULER_STRONG_LEVELS 每 0.5 的倍数、percentLabel、播放器音量与软件增益拆分、PCM16 与 PCM Float 增益与软限幅）
 [POS]: domain 层的应用内音量规则。低于 100% 用播放器音量衰减以突破系统最小音量限制；高于 100% 用软件增益突破系统最大音量限制，超过膝点的采样经 tanh 软限幅平滑压缩到 [-1, 1] 避免硬削波失真。增益 ≤1 时 PCM16 与 PCM Float 采样原样直通不经软限幅，增益为 0 时输出静音。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -17,6 +17,14 @@ object VolumeGainPolicy {
     const val DEFAULT_LEVEL: Float = 1f
     const val DRAG_RANGE: Float = 3f
     const val KEY_LEVEL_SNAP_THRESHOLD: Float = 0.02f
+    const val RULER_STEP: Float = 0.05f
+    const val RULER_MINOR_TICK_STEP: Float = 0.25f
+    const val RULER_STRONG_STEP: Float = 0.5f
+    private const val RULER_MAJOR_INTERVALS: Int = 6
+
+    /** 刻度尺主刻度与强震档位：0%、50%、100%、150%、200%、250%、300%。 */
+    val RULER_MAJOR_LEVELS: List<Float> = (0..RULER_MAJOR_INTERVALS).map { it * RULER_STRONG_STEP }
+    val RULER_STRONG_LEVELS: List<Float> = RULER_MAJOR_LEVELS
 
     private val KEY_LEVELS: List<Float> = listOf(MIN_LEVEL, DEFAULT_LEVEL, 2f, MAX_LEVEL)
 
