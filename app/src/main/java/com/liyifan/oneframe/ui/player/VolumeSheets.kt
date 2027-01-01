@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 Compose foundation（interaction.MutableInteractionSource、layout（Arrangement/Box/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/heightIn/padding/width/widthIn）、rememberScrollState、selection.toggleable、shape.CircleShape、verticalScroll）、Material3（HorizontalDivider/Surface/Text）、runtime（Composable/LaunchedEffect/getValue/mutableFloatStateOf/mutableIntStateOf/remember/setValue）、ui（Alignment/Modifier/draw.alpha/focus.focusProperties/platform.LocalResources/platform.testTag/res.stringResource/semantics（clearAndSetSemantics/contentDescription/heading/semantics/stateDescription）/text.style.TextAlign/text.style.TextOverflow）、domain（VolumeGainPolicy/AudioEqualizerPolicy/EqualizerPreset）、ui.components（AppRuler/AppRulerMajorTick/AppRulerOptions/AppSlider/AppSliderOptions/AppSwitch/HapticTier/LocalAppHaptics）、ui.theme（AppComponentTokens/AppRadii/AppSize/AppSpacing/AppTextStyles/Spacing/appDesignPalette/rememberAppFocusIndication/tabular）、java.util.Locale、kotlin.math.roundToInt、R.string.player_* 资源与同包 PlayerSheetHeader/PlayerSheetHeaderSlots/PlayerSheetRowTrailing/SheetTextAction
-[OUTPUT]: 导出 VOLUME_SHEET_CONTENT_TEST_TAG 与 VolumeSheetContent（音量弹层内容：固定 PlayerSheetHeader 标题 + 说明副标题 + 标题行行尾定宽当前百分比槽 + 行尾定宽软件增益徽标槽（>100% 显现，隐藏态保留占位并清空语义）+ 关闭 ×，头部不绘制 1dp 分隔线；内容区为整行可点 AppSwitch 均衡器开关行（单一 Role.Switch 语义节点、SELECT 触觉）+ AppRuler 音量刻度尺 0–300% 步长 5%、次刻度 25%、圆形主刻度标签 0–300 每 50%、每 5% 轻震与 50% 倍数强震、100%/200%/300% 关键档停靠 + 定宽增益/范围说明 + 开启均衡器后的预设芯片与 5 段 AppSlider 频段滑杆（-15..+15 dB 每 1 dB 离散、0 dB 磁吸 ±1 dB 与 0 dB 强震/其余轻震、中心刻度线、双击归零；拖动预览松手提交）+ 系统音量说明与完成按钮）与文件内私有组件
-[POS]: ui/player 弹层集合的音量调节层。顶部共享 PlayerSheetHeader 与倍速/定时面板同款头部（标题行右侧当前百分比为强调色等宽数字，槽宽按最宽「300%」预留、可见文本填满槽宽保证拖动中零重排；软件增益徽标始终占位仅切透明度）。音量刻度尺与均衡器频段滑杆统一走自建设计组件（AppRuler/AppSlider/AppSwitch），音量值、软件增益与持久化回调不变；均衡器开关整行 toggleable 与软件设置 SwitchRow 一致，AppSwitch 清空语义并禁止焦点停靠；频段滑杆多段同屏对照并保留预设归属、预览与提交逻辑。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
+[INPUT]: 依赖 Compose foundation（background、interaction.MutableInteractionSource、layout（Arrangement/Box/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/heightIn/padding/width/widthIn）、rememberScrollState、selection.toggleable、shape.CircleShape、verticalScroll）、Material3（HorizontalDivider/Surface/Text）、runtime（Composable/LaunchedEffect/getValue/mutableFloatStateOf/mutableIntStateOf/remember/setValue）、ui（Alignment/Modifier/draw.alpha/focus.focusProperties/graphics.Brush/platform.LocalResources/platform.testTag/res.stringResource/semantics（clearAndSetSemantics/contentDescription/heading/semantics/stateDescription）/text.style.TextAlign/text.style.TextOverflow）、domain（VolumeGainPolicy/AudioEqualizerPolicy/EqualizerPreset）、ui.components（AppRuler/AppRulerMajorTick/AppRulerOptions/AppSlider/AppSliderOptions/AppSwitch/HapticTier/LocalAppHaptics）、ui.theme（AppComponentTokens/AppRadii/AppSize/AppSpacing/AppTextStyles/Spacing/appDesignPalette/rememberAppFocusIndication/tabular/withOverlayAlpha）、java.util.Locale、kotlin.math.roundToInt、R.string.player_* 资源与同包 PlayerSheetHeader/PlayerSheetHeaderSlots/PlayerSheetRowTrailing/SheetTextAction
+[OUTPUT]: 导出 VOLUME_SHEET_CONTENT_TEST_TAG、VOLUME_SHEET_SCROLL_HINT_TEST_TAG 与 VolumeSheetContent（音量弹层内容：固定 PlayerSheetHeader 标题 + 说明副标题 + 标题行行尾同排定宽当前百分比槽与定宽软件增益徽标槽（>100% 显现，隐藏态保留占位并清空语义，二者同处标题行垂直居中）+ 关闭 ×，头部不绘制 1dp 分隔线；固定头部下方为可滚动内容区（weight(1f, fill=false) + 底部 32dp surface 渐隐滚动提示仅在 canScrollForward 时显示）：整行可点 AppSwitch 均衡器开关行（单一 Role.Switch 语义节点、SELECT 触觉）+ AppRuler 音量刻度尺 0–300% 步长 5%、次刻度 25%、圆形主刻度标签 0–300 每 50%、每 5% 轻震与 50% 倍数强震、100% 阈值边界标记（boundaryValue，2dp×28dp textSecondary）+ 左对齐定宽增益/范围说明 + 开启均衡器后的预设芯片与 5 段 AppSlider 频段滑杆（-15..+15 dB 每 1 dB 离散、0 dB 磁吸 ±1 dB 与 0 dB 强震/其余轻震、0 dB 中心刻度线绘制在轨道下并外伸滑块上下、双击归零；拖动预览松手提交）+ 系统音量说明与完成按钮）与文件内私有组件
+[POS]: ui/player 弹层集合的音量调节层。顶部共享 PlayerSheetHeader 与倍速/定时面板同款头部（标题行行尾依次为当前百分比与软件增益徽标，百分比槽宽按最宽「300%」预留、可见文本填满槽宽、徽标始终占位仅切透明度，二者同排且拖动/跨 100% 零重排）。音量刻度尺与均衡器频段滑杆统一走自建设计组件（AppRuler/AppSlider/AppSwitch），音量值、软件增益与持久化回调不变；100% 刻度以更长 textSecondary 阈值线标记软件增益边界，增益说明左对齐到内容左缘避开 300% 刻度端；均衡器开关整行 toggleable 与软件设置 SwitchRow 一致，AppSwitch 清空语义并禁止焦点停靠；频段滑杆多段同屏对照并保留预设归属、预览与提交逻辑。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -74,10 +76,12 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 import com.liyifan.oneframe.ui.theme.tabular
+import com.liyifan.oneframe.ui.theme.withOverlayAlpha
 import java.util.Locale
 import kotlin.math.roundToInt
 
 internal const val VOLUME_SHEET_CONTENT_TEST_TAG: String = "volume_sheet_content"
+internal const val VOLUME_SHEET_SCROLL_HINT_TEST_TAG: String = "volume_sheet_scroll_hint"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -133,7 +137,9 @@ fun VolumeSheetContent(
             resources.getString(R.string.player_hud_volume, VolumeGainPolicy.percentLabel(value))
         },
         onValueChangeFinished = { selectLevel(draftLevel, commit = true) },
+        boundaryValue = VolumeGainPolicy.DEFAULT_LEVEL,
     )
+    val scrollState = rememberScrollState()
 
     Column(
         modifier = Modifier
@@ -145,67 +151,95 @@ fun VolumeSheetContent(
             subtitle = stringResource(R.string.player_volume_description),
             onClose = onDismiss,
             slots = PlayerSheetHeaderSlots(
-                trailing = { VolumeGainBadge(boosted = boosted) },
                 row = PlayerSheetRowTrailing(
-                    title = { VolumeCurrentValueLabel(level = draftLevel) },
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            VolumeCurrentValueLabel(level = draftLevel)
+                            Spacer(Modifier.width(Spacing.s8))
+                            VolumeGainBadge(boosted = boosted)
+                        }
+                    },
                 ),
                 showDivider = false,
             ),
         )
         Spacer(Modifier.height(AppSpacing.blockGap))
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = AppSpacing.sheetHorizontal,
-                    end = AppSpacing.sheetHorizontal,
-                    bottom = AppSpacing.sheetBottom,
-                ),
+                .weight(1f, fill = false),
         ) {
-            // 均衡器开关固定紧邻标题区，保证打开音量面板即可看到均衡器入口；预设与频段滑杆在其下方按需展开。
-            EqualizerHeader(
-                supported = equalizerSupported,
-                enabled = equalizerEnabled,
-                onEnabledChange = onEqualizerEnabledChange,
-            )
-            Spacer(Modifier.height(AppSpacing.sectionGap))
-            AppRuler(
-                value = draftLevel,
-                onValueChange = { value -> selectLevel(value, commit = false) },
-                modifier = Modifier.fillMaxWidth(),
-                options = rulerOptions,
-            )
-            Spacer(Modifier.height(Spacing.s8))
-            VolumeGainInfo(boosted = boosted, level = draftLevel)
-            if (equalizerSupported && equalizerEnabled) {
-                Spacer(Modifier.height(AppSpacing.blockGap))
-                HorizontalDivider(color = palette.borderHairline)
-                Spacer(Modifier.height(AppSpacing.blockGap))
-                EqualizerDetails(
-                    selectedPreset = selectedPreset,
-                    onPresetSelect = onPresetSelect,
-                    bandValues = bandValues,
-                    onBandChange = onBandChange,
-                    onBandChangeFinished = onBandChangeFinished,
-                )
-            }
-            Spacer(Modifier.height(AppSpacing.blockGap))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState)
+                    .padding(
+                        start = AppSpacing.sheetHorizontal,
+                        end = AppSpacing.sheetHorizontal,
+                        bottom = AppSpacing.sheetBottom,
+                    ),
             ) {
-                Text(
-                    text = stringResource(R.string.player_volume_system_note),
-                    style = AppTextStyles.micro,
-                    color = palette.textTertiary,
-                    modifier = Modifier.weight(1f),
+                // 均衡器开关固定紧邻标题区，保证打开音量面板即可看到均衡器入口；预设与频段滑杆在其下方按需展开。
+                EqualizerHeader(
+                    supported = equalizerSupported,
+                    enabled = equalizerEnabled,
+                    onEnabledChange = onEqualizerEnabledChange,
                 )
-                Spacer(Modifier.width(Spacing.s8))
-                SheetTextAction(
-                    text = stringResource(R.string.player_action_done),
-                    enabled = true,
-                    onClick = onDismiss,
+                Spacer(Modifier.height(AppSpacing.sectionGap))
+                AppRuler(
+                    value = draftLevel,
+                    onValueChange = { value -> selectLevel(value, commit = false) },
+                    modifier = Modifier.fillMaxWidth(),
+                    options = rulerOptions,
+                )
+                Spacer(Modifier.height(Spacing.s8))
+                VolumeGainInfo(boosted = boosted, level = draftLevel)
+                if (equalizerSupported && equalizerEnabled) {
+                    Spacer(Modifier.height(AppSpacing.blockGap))
+                    HorizontalDivider(color = palette.borderHairline)
+                    Spacer(Modifier.height(AppSpacing.blockGap))
+                    EqualizerDetails(
+                        selectedPreset = selectedPreset,
+                        onPresetSelect = onPresetSelect,
+                        bandValues = bandValues,
+                        onBandChange = onBandChange,
+                        onBandChangeFinished = onBandChangeFinished,
+                    )
+                }
+                Spacer(Modifier.height(AppSpacing.blockGap))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.player_volume_system_note),
+                        style = AppTextStyles.micro,
+                        color = palette.textTertiary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(Spacing.s8))
+                    SheetTextAction(
+                        text = stringResource(R.string.player_action_done),
+                        enabled = true,
+                        onClick = onDismiss,
+                    )
+                }
+            }
+            if (scrollState.canScrollForward) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(AppSize.ScrollHintFadeHeight)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    palette.surface.withOverlayAlpha(0f),
+                                    palette.surface,
+                                ),
+                            ),
+                        )
+                        .testTag(VOLUME_SHEET_SCROLL_HINT_TEST_TAG),
                 )
             }
         }
@@ -258,7 +292,7 @@ private fun VolumeGainBadge(boosted: Boolean) {
     }
 }
 
-/** 增益／范围说明：槽宽恒为最宽文案（最大增益格式或标准范围）宽度，切换内容不改变边界。 */
+/** 增益／范围说明：左对齐到内容左缘（避开 300% 刻度端），槽宽恒为最宽文案宽度，切换内容不改变边界。 */
 @Composable
 private fun VolumeGainInfo(boosted: Boolean, level: Float) {
     val palette = appDesignPalette
@@ -276,35 +310,33 @@ private fun VolumeGainInfo(boosted: Boolean, level: Float) {
         String.format(Locale.US, "%.2f", VolumeGainPolicy.MAX_LEVEL),
     )
     val standardRangeText = stringResource(R.string.player_volume_standard_range)
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-            Text(
-                text = widestGainText,
-                style = style,
-                color = palette.textSecondary,
-                maxLines = 1,
-                modifier = Modifier
-                    .alpha(0f)
-                    .clearAndSetSemantics { },
-            )
-            Text(
-                text = standardRangeText,
-                style = style,
-                color = palette.textSecondary,
-                maxLines = 1,
-                modifier = Modifier
-                    .alpha(0f)
-                    .clearAndSetSemantics { },
-            )
-            Text(
-                text = gainText,
-                style = style,
-                color = if (boosted) palette.textPrimary else palette.textSecondary,
-                maxLines = 1,
-                textAlign = TextAlign.End,
-                modifier = Modifier.matchParentSize(),
-            )
-        }
+    Box {
+        Text(
+            text = widestGainText,
+            style = style,
+            color = palette.textSecondary,
+            maxLines = 1,
+            modifier = Modifier
+                .alpha(0f)
+                .clearAndSetSemantics { },
+        )
+        Text(
+            text = standardRangeText,
+            style = style,
+            color = palette.textSecondary,
+            maxLines = 1,
+            modifier = Modifier
+                .alpha(0f)
+                .clearAndSetSemantics { },
+        )
+        Text(
+            text = gainText,
+            style = style,
+            color = if (boosted) palette.textPrimary else palette.textSecondary,
+            maxLines = 1,
+            textAlign = TextAlign.Start,
+            modifier = Modifier.matchParentSize(),
+        )
     }
 }
 

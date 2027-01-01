@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、onNodeWithTag）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、Compose foundation（background、layout（Box/BoxWithConstraints/Column/fillMaxSize/fillMaxWidth/heightIn/padding/size）、shape）、runtime（getValue、mutableFloatStateOf、mutableStateOf、setValue）、ui（Alignment、Modifier、draw.clip、platform.testTag、unit.dp）、OneFrameTheme、domain（AppAccentId、AppAppearance、AppThemeMode、AudioEqualizerPolicy、EqualizerPreset、VolumeGainPolicy）、testing.DebugVariantComposeUiRule、ui.components（AppRuler、AppRulerMajorTick、AppRulerOptions、AppSlider、AppSliderOptions）、ui.player.VolumeSheetContent 与 ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSheetShape、appDesignPalette、controlTrack）
-[OUTPUT]: 导出 Q20RedesignScreenshotTest（G-46 音量面板 0%/100%/300% 均衡器关与 100% 均衡器开 × 浅深 8 张、G-47 音量刻度尺组件 150% 与均衡器频段 AppSlider 组件 +6 dB × 浅深 4 张，共 12 张 q20_* PNG 到 app/src/test/screenshots）
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、onNodeWithTag、onNodeWithText、performScrollTo）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Roborazzi（captureRoboImage、RoborazziOptions）、Compose foundation（background、layout（Box/BoxWithConstraints/Column/fillMaxSize/fillMaxWidth/heightIn/padding/size）、shape）、runtime（getValue、key、mutableFloatStateOf、mutableStateOf、setValue）、ui（Alignment、Modifier、draw.clip、platform.testTag、unit.dp）、OneFrameTheme、domain（AppAccentId、AppAppearance、AppThemeMode、AudioEqualizerPolicy、EqualizerPreset、VolumeGainPolicy）、testing.DebugVariantComposeUiRule、ui.components（AppRuler、AppRulerMajorTick、AppRulerOptions、AppSlider、AppSliderOptions）、ui.player.VolumeSheetContent、ui.theme（AppComponentTokens、AppIconSize、AppRadii、AppSheetShape、appDesignPalette、controlTrack）、R.string.player_action_done 与 ApplicationProvider
+[OUTPUT]: 导出 Q20RedesignScreenshotTest（G-46 音量面板 0%/100%/300% 均衡器关与 100% 均衡器开 × 浅深 8 张、均衡器开启滚动到底 × 浅深 2 张、300% 软件增益 font 1.5 × 浅深 2 张、G-47 音量刻度尺组件 150%（含 100% 边界标记）与均衡器频段 AppSlider 组件 +5 dB / 0 dB × 浅深 4 张，共 16 张 q20_* PNG 到 app/src/test/screenshots）
 [POS]: test/ui/screenshots 的 Q20 音量面板与均衡器频段滑杆批次 Roborazzi 验收证据测试。使用真实 VolumeSheetContent、AppRuler 与 AppSlider 渲染，仅在 Roborazzi record/verify/compare 任务下执行，普通单测经 RuleChain 前置假设跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,12 +29,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppAccentId
 import com.liyifan.oneframe.domain.AppAppearance
 import com.liyifan.oneframe.domain.AppThemeMode
@@ -180,23 +185,31 @@ class Q20RedesignScreenshotTest {
     @Test
     @Config(qualifiers = "zh-rCN-w400dp-h800dp-port-xhdpi")
     fun capture_q20_equalizer_slider_component() {
+        captureSliderComponent(
+            filePattern = "q20_g47_slider_eq_band_{theme}_w400dp.png",
+            value = 5f,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-port-xhdpi")
+    fun capture_q20_equalizer_slider_component_zero_db() {
+        captureSliderComponent(
+            filePattern = "q20_g47_slider_eq_band_zero_{theme}_w400dp.png",
+            value = 0f,
+        )
+    }
+
+    private fun captureSliderComponent(filePattern: String, value: Float) {
         var appearance by mutableStateOf(lightAppearance)
         composeRule.setContent {
             OneFrameTheme(appearance = appearance, fontScale = 1f) {
                 ComponentStage(tag = "q20_slider_stage") {
                     AppSlider(
-                        value = 6f,
+                        value = value,
                         onValueChange = {},
                         modifier = Modifier.fillMaxWidth(),
-                        options = AppSliderOptions(
-                            valueRange = AudioEqualizerPolicy.MIN_GAIN_DB.toFloat()..AudioEqualizerPolicy.MAX_GAIN_DB.toFloat(),
-                            steps = AudioEqualizerPolicy.BAND_SLIDER_STEPS,
-                            contentDescription = "均衡器 60 Hz 频段",
-                            centerTickValue = AudioEqualizerPolicy.BAND_CENTER_GAIN_DB,
-                            magneticAnchors = listOf(AudioEqualizerPolicy.BAND_CENTER_GAIN_DB),
-                            magneticRange = AudioEqualizerPolicy.BAND_MAGNETIC_RANGE_DB,
-                            strongHapticValues = listOf(AudioEqualizerPolicy.BAND_CENTER_GAIN_DB),
-                        ),
+                        options = equalizerSliderOptions(),
                     )
                 }
             }
@@ -206,9 +219,79 @@ class Q20RedesignScreenshotTest {
             composeRule.runOnUiThread { appearance = target }
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("q20_slider_stage").captureRoboImage(
-                filePath = "q20_g47_slider_eq_band_${theme}_w400dp.png",
+                filePath = filePattern.replace("{theme}", theme),
                 roborazziOptions = roborazziOptions,
             )
+        }
+    }
+
+    private fun equalizerSliderOptions(): AppSliderOptions = AppSliderOptions(
+        valueRange = AudioEqualizerPolicy.MIN_GAIN_DB.toFloat()..AudioEqualizerPolicy.MAX_GAIN_DB.toFloat(),
+        steps = AudioEqualizerPolicy.BAND_SLIDER_STEPS,
+        contentDescription = "均衡器 60 Hz 频段",
+        centerTickValue = AudioEqualizerPolicy.BAND_CENTER_GAIN_DB,
+        magneticAnchors = listOf(AudioEqualizerPolicy.BAND_CENTER_GAIN_DB),
+        magneticRange = AudioEqualizerPolicy.BAND_MAGNETIC_RANGE_DB,
+        strongHapticValues = listOf(AudioEqualizerPolicy.BAND_CENTER_GAIN_DB),
+    )
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-port-xhdpi")
+    fun capture_q20_volume_panel_font_scale_15() {
+        var appearance by mutableStateOf(lightAppearance)
+        composeRule.setContent {
+            OneFrameTheme(appearance = appearance, fontScale = 1.5f) {
+                SheetStage {
+                    VolumeSheetContent(
+                        level = 3f,
+                        onLevelChange = {},
+                        onCommit = {},
+                        onDismiss = {},
+                        equalizerSupported = true,
+                        equalizerEnabled = false,
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        listOf(lightAppearance to "light", darkAppearance to "dark").forEach { (target, theme) ->
+            composeRule.runOnUiThread { appearance = target }
+            composeRule.waitForIdle()
+            capture("q20_g46_volume_300_font15_${theme}_w400dp.png")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w400dp-h800dp-port-xhdpi")
+    fun capture_q20_volume_panel_equalizer_scrolled_bottom() {
+        var appearance by mutableStateOf(lightAppearance)
+        val doneText = ApplicationProvider.getApplicationContext<Application>()
+            .getString(R.string.player_action_done)
+        composeRule.setContent {
+            OneFrameTheme(appearance = appearance, fontScale = 1f) {
+                SheetStage {
+                    key(appearance) {
+                        VolumeSheetContent(
+                            level = 1f,
+                            onLevelChange = {},
+                            onCommit = {},
+                            onDismiss = {},
+                            equalizerSupported = true,
+                            equalizerEnabled = true,
+                            selectedPreset = EqualizerPreset.CUSTOM,
+                            bandValues = equalizerBands,
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        listOf(lightAppearance to "light", darkAppearance to "dark").forEach { (target, theme) ->
+            composeRule.runOnUiThread { appearance = target }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText(doneText).performScrollTo()
+            composeRule.waitForIdle()
+            capture("q20_g46_volume_100_on_bottom_${theme}_w400dp.png")
         }
     }
 
@@ -227,6 +310,7 @@ class Q20RedesignScreenshotTest {
         circularLabels = true,
         contentDescription = "播放音量刻度尺",
         valueDescription = { value -> "音量 ${VolumeGainPolicy.percentLabel(value)}" },
+        boundaryValue = VolumeGainPolicy.DEFAULT_LEVEL,
     )
 
     private fun capture(fileName: String) {

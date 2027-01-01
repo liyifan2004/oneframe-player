@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、border、clickable、gestures.awaitEachGesture/awaitFirstDown/drag、interaction.MutableInteractionSource/collectIsPressedAsState、layout（Box/Column/Layout/fillMaxWidth/height/size））、animation.core.animateFloatAsState、Material3.Text、runtime（Composable/State/getValue/mutableIntStateOf/remember/rememberUpdatedState/setValue）、ui（Alignment/Modifier/geometry.CornerRadius/Offset/Size/graphics.Color/graphics.StrokeCap/graphics.graphicsLayer/input.pointer.pointerInput/layout.onSizeChanged/platform.LocalDensity/semantics（ProgressBarRangeInfo/contentDescription/progressBarRangeInfo/semantics/setProgress/stateDescription）/text.style.TextAlign/unit.Constraints）、domain 无关；ui.theme（AppComponentTokens、AppDesignPalette、AppRadii、AppTextStyles、Motion、Spacing、appDesignPalette、rememberAppFocusIndication、tabular）与同包（AppHapticsController、HapticTier、LocalAppHaptics、interactivePointerIcon）
-[OUTPUT]: 导出 AppRulerMajorTick、AppRulerOptions、AppRuler 可复用横向刻度尺组件（中性灰主刻度 2dp/次刻度 1dp 与强调色当前值游标、accentSoft 左侧已选区间高亮且左缘等于刻度原点、32dp 圆形主刻度标签 1dp textTertiary 圆环按钮点击跳值、标签行统一命中层按指针 x 取最近中心、步长吸附、非吸附原始显示值游标、震动轻/强两档与松手确认、progressBarRangeInfo/stateDescription/setProgress 语义）；纯数值/选区/命中/触觉规则见同包 AppRulerMath.kt
-[POS]: ui/components 的可复用刻度尺组件。视觉由 2dp/1dp 中性灰主/次刻度、强调色当前值游标与当前标签、accentSoft 左侧已选区间（从刻度原点起）与 textTertiary 圆形标签圆环组成，无衬底无描边无外框无端帽；供播放速度（0.25×–4.0×）与睡眠定时（0–120 分钟）面板复用，运行态剩余时间游标不吸附整数网格，编辑态步长吸附。
+[OUTPUT]: 导出 AppRulerMajorTick、AppRulerOptions（含可选 boundaryValue 阈值边界标记：2dp×28dp textSecondary 刻度线，高于 18dp 主刻度与 10dp 次刻度）、AppRuler 可复用横向刻度尺组件（中性灰主刻度 2dp/次刻度 1dp 与强调色当前值游标、accentSoft 左侧已选区间高亮且左缘等于刻度原点、32dp 圆形主刻度标签 1dp textTertiary 圆环按钮点击跳值、标签行统一命中层按指针 x 取最近中心、步长吸附、非吸附原始显示值游标、震动轻/强两档与松手确认、progressBarRangeInfo/stateDescription/setProgress 语义）；纯数值/选区/命中/触觉规则见同包 AppRulerMath.kt
+[POS]: ui/components 的可复用刻度尺组件。视觉由 2dp/1dp 中性灰主/次刻度、强调色当前值游标与当前标签、accentSoft 左侧已选区间（从刻度原点起）、可选阈值边界标记与 textTertiary 圆形标签圆环组成，无衬底无描边无外框无端帽；供播放速度（0.25×–4.0×）、睡眠定时（0–120 分钟）与播放音量（0–300%，100% 阈值边界）面板复用，运行态剩余时间游标不吸附整数网格，编辑态步长吸附。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -80,7 +80,8 @@ data class AppRulerMajorTick(
 
 /**
  * 刻度尺配置：valueRange 与 step 决定可选中档位，minorTickStep 决定绘制次刻度密度，
- * majorTicks 为带标签且可点击跳值的主刻度，strongHapticValues 为震感更强档位。
+ * majorTicks 为带标签且可点击跳值的主刻度，strongHapticValues 为震感更强档位，
+ * boundaryValue 为可选阈值边界标记（2dp×28dp textSecondary 刻度线，高于普通主刻度）。
  */
 data class AppRulerOptions(
     val valueRange: ClosedFloatingPointRange<Float>,
@@ -93,6 +94,7 @@ data class AppRulerOptions(
     val contentDescription: String? = null,
     val valueDescription: (Float) -> String = { it.toString() },
     val onValueChangeFinished: (() -> Unit)? = null,
+    val boundaryValue: Float? = null,
 )
 
 private data class AppRulerVisual(
@@ -102,6 +104,7 @@ private data class AppRulerVisual(
     val labelColor: Color,
     val currentLabelColor: Color,
     val labelBorderColor: Color,
+    val boundaryColor: Color,
 )
 
 private fun resolveAppRulerVisual(
@@ -114,6 +117,7 @@ private fun resolveAppRulerVisual(
     labelColor = palette.textTertiary,
     currentLabelColor = if (enabled) palette.accent else palette.textTertiary,
     labelBorderColor = palette.textTertiary,
+    boundaryColor = if (enabled) palette.textSecondary else palette.textTertiary,
 )
 
 private data class AppRulerGestureSpec(
@@ -244,6 +248,12 @@ private fun DrawScope.drawAppRuler(
             strokeWidth = tickWidth,
             cap = StrokeCap.Round,
         )
+    }
+    options.boundaryValue?.let { boundary ->
+        val x = insetPx + usable * appRulerFractionForValue(boundary, options.valueRange)
+        val h = AppComponentTokens.RulerBoundaryTickHeight.toPx()
+        val top = (size.height - h) / 2f
+        drawLine(visual.boundaryColor, Offset(x, top), Offset(x, top + h), AppComponentTokens.RulerMajorTickWidth.toPx(), StrokeCap.Round)
     }
     val cursorHeightPx = AppComponentTokens.RulerCursorHeight.toPx()
     val cursorTop = (size.height - cursorHeightPx) / 2f

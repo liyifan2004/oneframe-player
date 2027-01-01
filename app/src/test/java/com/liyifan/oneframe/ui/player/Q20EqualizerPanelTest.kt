@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、Compose foundation（background、Column、fillMaxWidth）、runtime（CompositionLocalProvider、getValue、mutableStateOf、remember、setValue）、Compose UI Test（createComposeRule、SemanticsNodeInteraction、onNodeWithContentDescription/onNodeWithText/onAllNodes、assert*、performTouchInput（click/down/moveTo/up/doubleClick/center））、Compose semantics（SemanticsMatcher、SemanticsProperties、Role/Text/getOrNull）、OneFrameTheme、AppAppearance、domain（AudioEqualizerPolicy、EqualizerPreset）、ui.components（AppHapticsController、HapticTier、LocalAppHaptics、AppSliderOptions、appSliderHapticTier、appSliderSnapValue、appSliderValueForPosition、snapAppSliderFraction）、ui.theme（AppIconSize、appDesignPalette）、testing.DebugVariantComposeUiRule、同包 VolumeSheetContent 与 R.string.player_* 资源
-[OUTPUT]: 导出 Q20EqualizerPanelTest（Q20 均衡器面板交互与相对边界门禁：开关行整行与开关本体点击一致且唯一 Role.Switch 节点与 SELECT 触觉、不支持时单开关禁用、频段 AppSlider 0 dB 磁吸 ±1 dB 与轻震/0 dB 强震与拖动预览松手提交及滑杆/增益标签零重排、双击归零提交、AppSlider 纯规则吸附/磁吸/触觉分级与整数网格窗口、5 段滑杆相对边界实测，7 个用例）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、Application、androidx.test.core.app.ApplicationProvider、Compose foundation（background、Column、fillMaxWidth、height）、runtime（CompositionLocalProvider、getValue、mutableStateOf、remember、setValue）、Compose UI Test（createComposeRule、SemanticsNodeInteraction、onNodeWithContentDescription/onNodeWithText/onNodeWithTag/onAllNodes、hasScrollAction、assert*、performTouchInput（click/down/moveTo/up/doubleClick/center）、performSemanticsAction）、Compose semantics（SemanticsActions、SemanticsMatcher、SemanticsProperties、Role/Text/getOrNull）、OneFrameTheme、AppAppearance、domain（AudioEqualizerPolicy、EqualizerPreset）、ui.components（AppHapticsController、HapticTier、LocalAppHaptics、AppSliderOptions、appSliderHapticTier、appSliderSnapValue、appSliderValueForPosition、snapAppSliderFraction）、ui.theme（AppIconSize、appDesignPalette）、testing.DebugVariantComposeUiRule、同包 VolumeSheetContent、VOLUME_SHEET_SCROLL_HINT_TEST_TAG 与 R.string.player_* 资源
+[OUTPUT]: 导出 Q20EqualizerPanelTest（Q20 均衡器面板交互与相对边界门禁：开关行整行与开关本体点击一致且唯一 Role.Switch 节点与 SELECT 触觉、不支持时单开关禁用、频段 AppSlider 0 dB 磁吸 ±1 dB 与轻震/0 dB 强震与拖动预览松手提交及滑杆/增益标签零重排、双击归零提交、AppSlider 纯规则吸附/磁吸/触觉分级与整数网格窗口、均衡器开启溢出时底部滚动提示出现并滚到底消失、5 段滑杆相对边界实测，8 个用例）
 [POS]: test/ui/player 的 Q20 均衡器开关行与 5 段频段滑杆验收测试。经真实触摸事件与语义 boundsInRoot 验证 AppSwitch 整行 toggleable、AppSlider 磁吸/触觉/双击与边界稳定。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,6 +11,7 @@ import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -32,14 +34,17 @@ import androidx.compose.ui.test.center
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.down
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.moveTo
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.up
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.R
@@ -393,6 +398,40 @@ class Q20EqualizerPanelTest {
         sliderBounds.zipWithNext().forEach { (upper, lower) ->
             assertEquals(52f, pxToDp(lower.top - upper.top, density), 0.5f)
         }
+    }
+
+    @Test
+    fun equalizer_on_overflow_shows_scroll_hint_until_scrolled_to_bottom() {
+        composeRule.setContent {
+            OneFrameTheme(appearance = AppAppearance(), fontScale = 1f) {
+                CompositionLocalProvider(LocalAppHaptics provides recordingController) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(520.dp)
+                            .background(appDesignPalette.surface),
+                    ) {
+                        VolumeSheetContent(
+                            level = 1f,
+                            onLevelChange = {},
+                            onCommit = {},
+                            onDismiss = {},
+                            equalizerSupported = true,
+                            equalizerEnabled = true,
+                            selectedPreset = EqualizerPreset.CUSTOM,
+                            bandValues = listOf(-6, 0, 5, 0, 8),
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(VOLUME_SHEET_SCROLL_HINT_TEST_TAG).assertExists()
+        composeRule.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { action ->
+            action(0f, 100_000f)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(VOLUME_SHEET_SCROLL_HINT_TEST_TAG).assertDoesNotExist()
     }
 
     @Test

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode）、android.graphics.BitmapFactory；读取 app/src/test/screenshots 下 Q20RedesignScreenshotTest 产出的 q20_g46 与 q20_g47 系列 PNG；依赖 domain（AppAccentId、AppThemeMode）与 ui.theme（appDesignPalette）
-[OUTPUT]: 导出 Q20RedesignPixelTest（Q20 像素实测门禁：音量刻度尺组件浅深截图 13 根刻度（7 主 + 6 次）、25% 抽稀网格 pitch 45.33px ≥ 8dp、无 5% 残余刻度、次刻度 2–3px 宽 20–22px 高 / 主刻度 4–5px 宽 38–40px 高、游标 150% 位于 360px 与已选区间左缘等于刻度原点；均衡器频段 AppSlider 组件 0 dB 中心刻度线 1dp×10dp 位于滑动区中心且非中心列无刻度、刻度对底色对比度 ≥3:1；音量面板头部无 1dp 分隔线，3 个用例）
-[POS]: test/ui/screenshots 的 Q20 像素门禁。q20_* 截图由 recordRoborazziDebug 产出并由 verifyRoborazziDebug 防回归；本测试在普通单测中读取截图实测量刻度尺抽稀几何、游标位置、滑杆中心刻度线与头部无分隔线。
+[OUTPUT]: 导出 Q20RedesignPixelTest（Q20 像素实测门禁：音量刻度尺组件浅深截图 13 根刻度（7 主 + 6 次）、25% 抽稀网格 pitch 45.33px ≥ 8dp、无 5% 残余刻度、次刻度 2–3px 宽 20–22px 高 / 普通主刻度 4–5px 宽 38–40px 高、100% 阈值边界标记 2dp×28dp 高 58–62px 且对底色 ≥3:1、游标 150% 位于 360px 与已选区间左缘等于刻度原点；均衡器频段 AppSlider 组件 +5 dB 与 0 dB 两态中心刻度线可见像素 >0、位于轨道之下（轨道中段不出现刻度）、上下外伸至 50±4/110±4px 且对 surface 对比度 ≥3:1；音量面板头部无 1dp 分隔线，3 个用例）
+[POS]: test/ui/screenshots 的 Q20 像素门禁。q20_* 截图由 recordRoborazziDebug 产出并由 verifyRoborazziDebug 防回归；本测试在普通单测中读取截图实测量刻度尺抽稀几何、100% 边界标记、游标位置、滑杆中心刻度线两态可见性与对比度及头部无分隔线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 @Config(sdk = [34])
 class Q20RedesignPixelTest {
     @Test
-    fun volume_ruler_uses_25_percent_thinned_ticks_and_half_scale_cursor_light_and_dark() {
+    fun volume_ruler_uses_25_percent_thinned_ticks_half_scale_cursor_and_100_percent_boundary() {
         listOf("light", "dark").forEach { theme ->
             assertVolumeRuler(
                 theme = theme,
@@ -44,9 +44,18 @@ class Q20RedesignPixelTest {
     }
 
     @Test
-    fun equalizer_slider_draws_center_zero_db_tick_line_light_and_dark() {
+    fun equalizer_slider_center_tick_is_visible_at_plus5_and_zero_db_light_and_dark() {
         listOf("light", "dark").forEach { theme ->
-            assertSliderCenterTick(theme = theme, fileName = "q20_g47_slider_eq_band_${theme}_w400dp.png")
+            assertSliderCenterTick(
+                theme = theme,
+                fileName = "q20_g47_slider_eq_band_${theme}_w400dp.png",
+                zeroDb = false,
+            )
+            assertSliderCenterTick(
+                theme = theme,
+                fileName = "q20_g47_slider_eq_band_zero_${theme}_w400dp.png",
+                zeroDb = true,
+            )
         }
     }
 
@@ -62,6 +71,7 @@ class Q20RedesignPixelTest {
         val selection: IntArray,
         val tick: IntArray,
         val accent: IntArray,
+        val boundary: IntArray,
     )
 
     private inner class VolumeRulerProbe(
@@ -139,6 +149,7 @@ class Q20RedesignPixelTest {
                 selection = selection,
                 tick = palette.textTertiary.toRgb(),
                 accent = palette.accent.toRgb(),
+                boundary = palette.textSecondary.toRgb(),
             ),
             centerY = centerY,
             selectionRange = selectionXs.first()..selectionXs.last(),
@@ -161,7 +172,8 @@ class Q20RedesignPixelTest {
         assertTrue("$fileName 未找到强调色游标", cursorColumns.isNotEmpty())
         val cursorRange = cursorColumns.first()..cursorColumns.last()
         assertNoLegacyTicks(probe, cursorRange, expectedOriginPx, expectedUsablePx)
-        assertRulerTickShapes(fileName, probe, minorRuns, majorRuns)
+        val boundaryX = expectedOriginPx + expectedUsablePx / 3f
+        assertRulerTickShapes(fileName, probe, minorRuns, majorRuns, boundaryX)
         assertRulerCursorPosition(fileName, probe, cursorRange, expectedOriginPx, expectedUsablePx)
         assertRulerSelectionLeftEdge(fileName, probe, expectedOriginPx)
     }
@@ -234,6 +246,7 @@ class Q20RedesignPixelTest {
         probe: VolumeRulerProbe,
         minorRuns: List<IntRange>,
         majorRuns: List<IntRange>,
+        boundaryX: Float,
     ) {
         minorRuns.map(probe::coreWidth).forEach { width ->
             assertTrue("$fileName 次刻度核心线宽 $width px 应为 2–3px（1dp 含抗锯齿）", width in 2..3)
@@ -245,19 +258,71 @@ class Q20RedesignPixelTest {
         minorExtents.forEach { extent ->
             assertTrue("$fileName 次刻度高度应为 20–22px", extent != null && extent.second - extent.first + 1 in 20..22)
         }
-        val measuredMinors = minorExtents.filterNotNull()
+        val boundaryRun = majorRuns.minByOrNull { run -> abs((run.first + run.last) / 2f - boundaryX) }
+        assertTrue("$fileName 未找到 100% 边界标记", boundaryRun != null)
+        val boundaryCenter = (requireNotNull(boundaryRun).first + boundaryRun.last) / 2f
+        assertTrue("$fileName 100% 边界标记应在 $boundaryX px，实测 $boundaryCenter", abs(boundaryCenter - boundaryX) <= 2f)
+        assertBoundaryMarker(fileName, probe, boundaryRun, minorExtents.filterNotNull())
+        assertRegularMajorTicks(fileName, probe, majorRuns.filter { it != boundaryRun }, minorExtents.filterNotNull())
+    }
+
+    private fun assertBoundaryMarker(
+        fileName: String,
+        probe: VolumeRulerProbe,
+        boundaryRun: IntRange,
+        measuredMinors: List<Pair<Int, Int>>,
+    ) {
+        val extent = probe.tickExtent(boundaryRun)
+        assertTrue("$fileName 100% 边界标记高度应为 58–62px（28dp 含端帽），实测 $extent", extent != null)
+        val heightPx = extent!!.second - extent.first + 1
+        assertTrue("$fileName 100% 边界标记高度应为 58–62px（28dp 含端帽），实测 $heightPx", heightPx in 58..62)
+        assertTrue(
+            "$fileName 100% 边界标记应居中于刻度区：$extent",
+            abs((extent.first + extent.second) / 2f - probe.centerY) <= 2f,
+        )
+        val centerX = (boundaryRun.first + boundaryRun.last) / 2
+        val sampleY = probe.centerY - 24
+        val sample = probe.image.rgb(centerX, sampleY)
+        assertTrue(
+            "$fileName 100% 边界标记应使用 textSecondary，实测 ${sample.joinToString()}",
+            colorDistance(sample, probe.colors.boundary) < 60,
+        )
+        val background = probe.backgroundAt(centerX)
+        val ratio = contrast(sample, background)
+        assertTrue(
+            "$fileName 100% 边界标记对所在底色对比度应 ≥3:1，实测 ${"%.2f".format(ratio)}",
+            ratio >= 3.0,
+        )
         val minorBottom = measuredMinors.map { it.second }.average()
         val minorTop = measuredMinors.map { it.first }.average()
-        val measuredMajors = majorRuns.map(probe::tickExtent).filterNotNull()
-        assertEquals("$fileName 主刻度中 6 根可见（150% 与游标重合）", 6, measuredMajors.size)
+        assertTrue(
+            "$fileName 100% 边界标记应长于普通主刻度（底端超出次刻度 ≥24px）：${extent.second - minorBottom}",
+            extent.second - minorBottom >= 24f,
+        )
+        assertTrue(
+            "$fileName 100% 边界标记顶端应高于普通主刻度（≥6px）：${extent.first - minorTop}",
+            extent.first - minorTop <= -6f,
+        )
+    }
+
+    private fun assertRegularMajorTicks(
+        fileName: String,
+        probe: VolumeRulerProbe,
+        regularMajorRuns: List<IntRange>,
+        measuredMinors: List<Pair<Int, Int>>,
+    ) {
+        val minorBottom = measuredMinors.map { it.second }.average()
+        val minorTop = measuredMinors.map { it.first }.average()
+        val measuredMajors = regularMajorRuns.map(probe::tickExtent).filterNotNull()
+        assertEquals("$fileName 普通主刻度中 5 根可见（150% 与游标重合）", 5, measuredMajors.size)
         measuredMajors.forEach { extent ->
-            assertTrue("$fileName 主刻度高度应为 38–40px", extent.second - extent.first + 1 in 38..40)
+            assertTrue("$fileName 普通主刻度高度应为 38–40px", extent.second - extent.first + 1 in 38..40)
             assertTrue(
-                "$fileName 主刻度底端应比次刻度长 16–17px（≈8dp）：${extent.second - minorBottom} px",
+                "$fileName 普通主刻度底端应比次刻度长 16–17px（≈8dp）：${extent.second - minorBottom} px",
                 extent.second - minorBottom in 15f..18f,
             )
             assertTrue(
-                "$fileName 主刻度顶端应与次刻度基本齐平：${extent.first - minorTop}",
+                "$fileName 普通主刻度顶端应与次刻度基本齐平：${extent.first - minorTop}",
                 abs(extent.first - minorTop) <= 1.5f,
             )
         }
@@ -311,56 +376,98 @@ class Q20RedesignPixelTest {
         }
     }
 
-    private fun assertSliderCenterTick(theme: String, fileName: String) {
+    private data class SliderColors(
+        val surface: IntArray,
+        val tick: IntArray,
+        val accent: IntArray,
+    )
+
+    private fun assertSliderCenterTick(theme: String, fileName: String, zeroDb: Boolean) {
         val image = image(fileName)
         val palette = appDesignPalette(
             mode = if (theme == "light") AppThemeMode.LIGHT else AppThemeMode.DARK,
             accent = AppAccentId.AMBER,
         )
-        val surface = palette.surface.toRgb()
-        val tick = palette.textTertiary.toRgb()
-        val accent = palette.accent.toRgb()
-        // 组件舞台：标签列内容宽 360dp（720px），内部左右 20dp（40px）+ 滑杆 320dp（640px），
-        // 上内边距 16dp（32px）+ 滑杆高 48dp（96px）→ 中心 (360px, 80px)；轨道高 4dp=8px 占 76..84px。
+        val colors = SliderColors(
+            surface = palette.surface.toRgb(),
+            tick = palette.textTertiary.toRgb(),
+            accent = palette.accent.toRgb(),
+        )
+        // 组件舞台：内容宽 320dp（640px 占 x=40..680），上内边距 32px + 滑杆高 96px → 中心 (360px, 80px)；
+        // 轨道高 8px 占 76..84px；28dp 中心刻度线从 y=52 到 y=108（圆头外伸至 ~50..110）。
         val centerX = 360
         val centerY = 80
-        fun rowBackground(y: Int): IntArray = if (y in centerY - 4..centerY + 4) accent else surface
-        val tickRows = (centerY - 20..centerY + 20).filter { y ->
-            val pixel = image.rgb(centerX, y)
-            colorDistance(pixel, tick) < colorDistance(pixel, rowBackground(y))
+        val trackTop = centerY - 4
+        val trackBottom = centerY + 4
+        fun isTickPixel(pixel: IntArray): Boolean = colorDistance(pixel, colors.tick) < colorDistance(pixel, colors.surface) &&
+            colorDistance(pixel, colors.tick) < colorDistance(pixel, colors.accent)
+        val visibleRows = (centerY - 40..centerY + 40).filter { y ->
+            y !in trackTop..trackBottom && isTickPixel(image.rgb(centerX, y))
         }
-        assertTrue("$fileName 中心刻度线不应为空", tickRows.isNotEmpty())
-        val startRow = tickRows.first()
-        val endRow = tickRows.last()
-        tickRows.zipWithNext().forEach { (upper, lower) ->
-            assertEquals("$fileName 中心刻度线应连续（$upper→$lower）", 1, lower - upper)
+        assertTrue("$fileName 中心刻度线可见像素应 >0", visibleRows.isNotEmpty())
+        val topRow = visibleRows.first()
+        val bottomRow = visibleRows.last()
+        assertTrue("$fileName 中心刻度线上端应外伸至 50±4px，实测 $topRow", topRow in 46..54)
+        assertTrue("$fileName 中心刻度线下端应外伸至 110±4px，实测 $bottomRow", bottomRow in 106..114)
+        assertTrue(
+            "$fileName 中心刻度线可见跨度应大于滑块直径：${bottomRow - topRow + 1}px",
+            bottomRow - topRow + 1 >= 44,
+        )
+        assertTrue(
+            "$fileName 中心刻度中段应被轨道或滑块覆盖（轨道不被刻度划开）：($centerX,$centerY)",
+            image.near(image.rgb(centerX, centerY), colors.accent, tolerance = 8),
+        )
+        if (zeroDb) {
+            assertTrue(
+                "$fileName 0 dB 滑块居中时中段（±10px）不应露出刻度像素",
+                (centerY - 10..centerY + 10).none { y -> isTickPixel(image.rgb(centerX, y)) },
+            )
         }
-        val tickHeightPx = endRow - startRow + 1
-        assertTrue("$fileName 中心刻度线高度应为 20–24px（10dp 含端帽），实测 $tickHeightPx", tickHeightPx in 20..24)
-        assertTrue("$fileName 中心刻度线应居中于 $centerY，实测 ${(startRow + endRow) / 2f}", abs((startRow + endRow) / 2f - centerY) <= 1.5f)
-        val probeRow = centerY - 6
-        val tickColumns = (centerX - 6..centerX + 6).filter { x ->
-            colorDistance(image.rgb(x, probeRow), tick) < colorDistance(image.rgb(x, probeRow), surface)
+        assertTickWidthAtVisibleRow(fileName, image, colors, centerY - 20)
+        assertNoTickOffCenter(fileName, image, colors.surface, centerX, centerY)
+        val sample = image.rgb(centerX, centerY - 20)
+        assertTrue("$fileName 中心刻度线采样点应接近 textTertiary：${sample.joinToString()}", isTickPixel(sample))
+        val ratio = contrast(sample, colors.surface)
+        assertTrue("$fileName 中心刻度线对 surface 对比度应 ≥3:1，实测 ${"%.2f".format(ratio)}", ratio >= 3.0)
+    }
+
+    private fun assertTickWidthAtVisibleRow(
+        fileName: String,
+        image: ImageData,
+        colors: SliderColors,
+        probeRow: Int,
+    ) {
+        val centerX = 360
+        val tickColumns = (centerX - 8..centerX + 8).filter { x ->
+            val pixel = image.rgb(x, probeRow)
+            colorDistance(pixel, colors.tick) < colorDistance(pixel, colors.surface) &&
+                colorDistance(pixel, colors.tick) < colorDistance(pixel, colors.accent)
         }
         assertTrue("$fileName 中心刻度线不应为空", tickColumns.isNotEmpty())
-        val tickWidthPx = tickColumns.last() - tickColumns.first() + 1
-        assertTrue("$fileName 中心刻度线核心宽应为 2–3px（1dp 含抗锯齿），实测 $tickWidthPx", tickWidthPx in 2..3)
+        val widthPx = tickColumns.last() - tickColumns.first() + 1
+        assertTrue("$fileName 中心刻度线核心宽应为 3–5px（2dp 含抗锯齿），实测 $widthPx", widthPx in 3..5)
         assertTrue(
             "$fileName 中心刻度线应位于 $centerX ±1.5px，实测 ${(tickColumns.first() + tickColumns.last()) / 2f}",
             abs((tickColumns.first() + tickColumns.last()) / 2f - centerX) <= 1.5f,
         )
+    }
+
+    private fun assertNoTickOffCenter(
+        fileName: String,
+        image: ImageData,
+        surface: IntArray,
+        centerX: Int,
+        centerY: Int,
+    ) {
         listOf(-40, 40).forEach { offset ->
-            val probeX = centerX + offset
-            assertTrue(
-                "$fileName 非中心列 x=$probeX 不应出现刻度线",
-                image.near(image.rgb(probeX, probeRow), surface, tolerance = 4),
-            )
+            listOf(centerY - 20, centerY + 20).forEach { y ->
+                val probeX = centerX + offset
+                assertTrue(
+                    "$fileName 非中心列 ($probeX,$y) 不应出现刻度线",
+                    image.near(image.rgb(probeX, y), surface, tolerance = 4),
+                )
+            }
         }
-        val tickSample = image.rgb(centerX, startRow + 3)
-        assertTrue(
-            "$fileName 中心刻度线对 surface 对比度应 ≥3:1，实测 ${"%.2f".format(contrast(tickSample, surface))}",
-            contrast(tickSample, surface) >= 3.0,
-        )
     }
 
     private fun assertNoHeaderDivider(theme: String, fileName: String) {
@@ -372,10 +479,10 @@ class Q20RedesignPixelTest {
         val surface = palette.surface.toRgb()
         val sheetTop = findSheetTop(image, surface)
         assertTrue("$fileName 未找到底部弹层面板顶部", sheetTop >= 0)
-        // 弹层内容顶边 = 面板顶边 + 48dp 拖柄（96px）；原 1dp 分隔线位于内容顶边下约 63.5dp（127px）。
+        // 弹层内容顶边 = 面板顶边 + 48dp 拖柄（96px）；原 1dp 分隔线位于头部副标题下方约 81.5dp（163px）。
         val contentTop = sheetTop + 96
-        val scanStart = contentTop + 112
-        val scanEnd = contentTop + 168
+        val scanStart = contentTop + 158
+        val scanEnd = contentTop + 170
         val probeX = 560
         for (y in scanStart..scanEnd) {
             val pixel = image.rgb(probeX, y)

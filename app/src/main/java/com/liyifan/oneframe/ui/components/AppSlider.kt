@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（Canvas、gestures.awaitEachGesture/awaitFirstDown/drag、layout.fillMaxWidth/height）、runtime（Composable、State、getValue、mutableIntStateOf、remember、rememberUpdatedState、setValue）、ui（Modifier、geometry.CornerRadius/Offset/Size、graphics.StrokeCap、graphics.drawscope.DrawScope/Stroke、input.pointer.PointerInputChange/PointerInputScope/pointerInput、layout.onSizeChanged、platform.LocalDensity、semantics.ProgressBarRangeInfo/contentDescription/progressBarRangeInfo/semantics/setProgress）、ui.theme（AppComponentTokens、AppDesignPalette、AppIconSize、appDesignPalette）与同包（AppHapticsController、HapticTier、LocalAppHaptics、AppSliderMath 纯规则）
-[OUTPUT]: 导出 AppSliderOptions(valueRange, steps, enabled, onValueChangeFinished, contentDescription, centerTickValue, magneticAnchors, magneticRange, strongHapticValues, onDoubleTap) 与 AppSlider(value, onValueChange, modifier, options) 自绘滑杆（触摸热区 48dp、轨道 4dp radiusPill surfaceSunken、已播 accent、滑块 16dp 圆形 accent + 2dp surface 边、可选 centerTickValue 中心刻度线（1dp×10dp textTertiary 中性灰）、magneticAnchors+magneticRange 磁吸、strongHapticValues 非空时按值变化逐档 TAP / 跨到强档 SELECT、为空时保持旧行为（起步与松手各一次 TAP）、onDoubleTap 双击回调（SELECT 触觉，回调自行提交）、progressBarRangeInfo 与 setProgress 语义（setProgress 后回调 onValueChangeFinished））；纯数值与触觉规则见同包 AppSliderMath.kt
-[POS]: ui/components 的新设计滑杆唯一实现。不使用 M3 Slider 外观，手势经 awaitEachGesture + drag 独占处理并支持 steps 离散吸附、磁吸与无障碍 setProgress；pointerInput 以 Unit 为键经 rememberUpdatedState 读取最新 spec，避免拖动中数值重组取消手势；double-tap 判定经组合内稳定 tracker 记录首击 down 时间与位置，第二击未拖动时触发 onDoubleTap 且不先改写数值；禁用态用 textTertiary 且不响应手势，不投影。
+[OUTPUT]: 导出 AppSliderOptions(valueRange, steps, enabled, onValueChangeFinished, contentDescription, centerTickValue, magneticAnchors, magneticRange, strongHapticValues, onDoubleTap) 与 AppSlider(value, onValueChange, modifier, options) 自绘滑杆（触摸热区 48dp、轨道 4dp radiusPill surfaceSunken、已播 accent、滑块 16dp 圆形 accent + 2dp surface 边、可选 centerTickValue 中心刻度线（2dp×28dp textTertiary 中性灰，绘制在轨道与滑块之下且高于 16dp 滑块直径，居中时上下各外伸 6dp）、magneticAnchors+magneticRange 磁吸、strongHapticValues 非空时按值变化逐档 TAP / 跨到强档 SELECT、为空时保持旧行为（起步与松手各一次 TAP）、onDoubleTap 双击回调（SELECT 触觉，回调自行提交）、progressBarRangeInfo 与 setProgress 语义（setProgress 后回调 onValueChangeFinished））；纯数值与触觉规则见同包 AppSliderMath.kt
+[POS]: ui/components 的新设计滑杆唯一实现。不使用 M3 Slider 外观，手势经 awaitEachGesture + drag 独占处理并支持 steps 离散吸附、磁吸与无障碍 setProgress；中心刻度线先画在轨道之下，已播轨道不被刻度切分、0 dB 滑块居中时上下外伸段仍可见；pointerInput 以 Unit 为键经 rememberUpdatedState 读取最新 spec，避免拖动中数值重组取消手势；double-tap 判定经组合内稳定 tracker 记录首击 down 时间与位置，第二击未拖动时触发 onDoubleTap 且不先改写数值；禁用态用 textTertiary 且不响应手势，不投影。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -254,13 +254,25 @@ private fun DrawScope.drawAppSlider(
     val borderWidthPx = SliderThumbBorderWidth.toPx()
     val trackTop = centerY - trackHeightPx / 2f
     val trackCorner = CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f)
+    val usableWidth = (size.width - thumbRadiusPx * 2f).coerceAtLeast(0f)
+    if (centerTickFraction != null) {
+        // 中心刻度线先于轨道与滑块绘制：中段被轨道覆盖、已播段不再被刻度划开，外伸段在 surface 上保持 ≥3:1。
+        val tickX = thumbRadiusPx + usableWidth * centerTickFraction
+        val tickHalfHeightPx = AppComponentTokens.SliderCenterTickHeight.toPx() / 2f
+        drawLine(
+            color = visual.centerTickColor,
+            start = Offset(tickX, centerY - tickHalfHeightPx),
+            end = Offset(tickX, centerY + tickHalfHeightPx),
+            strokeWidth = AppComponentTokens.SliderCenterTickWidth.toPx(),
+            cap = StrokeCap.Round,
+        )
+    }
     drawRoundRect(
         color = visual.trackColor,
         topLeft = Offset(0f, trackTop),
         size = Size(size.width, trackHeightPx),
         cornerRadius = trackCorner,
     )
-    val usableWidth = (size.width - thumbRadiusPx * 2f).coerceAtLeast(0f)
     val thumbX = thumbRadiusPx + usableWidth * fraction
     if (thumbX > 0f) {
         drawRoundRect(
@@ -268,17 +280,6 @@ private fun DrawScope.drawAppSlider(
             topLeft = Offset(0f, trackTop),
             size = Size(thumbX, trackHeightPx),
             cornerRadius = trackCorner,
-        )
-    }
-    if (centerTickFraction != null) {
-        val tickX = thumbRadiusPx + usableWidth * centerTickFraction
-        val tickHalfHeightPx = AppComponentTokens.RulerMinorTickHeight.toPx() / 2f
-        drawLine(
-            color = visual.centerTickColor,
-            start = Offset(tickX, centerY - tickHalfHeightPx),
-            end = Offset(tickX, centerY + tickHalfHeightPx),
-            strokeWidth = AppComponentTokens.RulerMinorTickWidth.toPx(),
-            cap = StrokeCap.Round,
         )
     }
     drawCircle(color = visual.thumbColor, radius = thumbRadiusPx, center = Offset(thumbX, centerY))
