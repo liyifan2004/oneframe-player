@@ -105,10 +105,10 @@
     <string name="player_speed_slider_description">播放速度刻度尺</string>
     <string name="player_speed_sheet_description">左右拖动调节，0.25×–4.0×，步进 0.05×</string>
     <string name="player_volume_software_gain">软件增益</string>
-    <string name="player_volume_description" formatted="false">0–300%，超过 100% 时启用软件增益突破系统最大音量</string>
+    <string name="player_volume_description" formatted="false">0–300%，超过 100% 启用软件增益突破系统最大音量</string>
     <string name="player_volume_gain_format">增益 ×%1$s</string>
     <string name="player_volume_standard_range">标准范围</string>
-    <string name="player_volume_slider_description">播放音量调节</string>
+    <string name="player_volume_slider_description">播放音量刻度尺</string>
     <string name="player_volume_system_note">系统音量由音量键单独控制，应用内音量叠加其上</string>
     <string name="player_equalizer_title">音频均衡器</string>
     <string name="player_equalizer_description">仅影响本机播放，不修改系统音效</string>
